@@ -961,11 +961,14 @@ if (typeof google === 'undefined') {
 });
 
 // Serve CSV files from root
-app.get('/*.csv', ensureAuthenticated, (req, res) => {
-  const filePath = path.join(__dirname, decodeURIComponent(req.path));
+app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
+  const decodedPath = decodeURIComponent(req.path);
+  const filePath = path.join(__dirname, decodedPath);
+  console.log(`> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
   if (fs.existsSync(filePath)) {
     res.sendFile(filePath);
   } else {
+    console.warn(`> [CSV] File not found: "${filePath}"`);
     res.status(404).send('CSV file not found');
   }
 });
@@ -1070,10 +1073,7 @@ app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
     // 3. Delete user favorite places
     await db.collection("favorite_places").deleteMany({ userId: userIdStr });
 
-    // 4. Delete user account
-    await User.deleteOne({ _id: req.user._id });
-
-    // 5. Logout session
+    // 4. Logout session
     req.logout((err) => {
       if (err) {
         console.error('Logout error during reset:', err);

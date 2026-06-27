@@ -67,7 +67,7 @@
     if (typeof GearDataImporter !== 'undefined' && GearDataImporter.loadGearData) {
       try {
         // Try to load from GearDataImporter first
-        const items = await GearDataImporter.loadGearData();
+        const items = await GearDataImporter.loadGearData('Master Gear', "atb1983's Pack.csv");
         window.cachedRichGearLibrary = items;
         await GearDB.save(items);
         localStorage.setItem(GEAR_VERSION_KEY, serverVersion);

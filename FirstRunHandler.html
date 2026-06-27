@@ -10,10 +10,64 @@
 async function handleFirstRun() {
   const hasSeenWelcome = localStorage.getItem('has_seen_welcome_message');
   if (!hasSeenWelcome) {
-    console.log("> [FIRST_RUN] Welcome message not seen, showing import dialog.");
-    showImportSampleDataDialog();
+    let hasData = false;
+    try {
+      if (typeof window.GearDataImporter !== 'undefined') {
+        const clothing = await window.GearDataImporter.getCachedData('Clothing & Activities');
+        const sleep = await window.GearDataImporter.getCachedData('Sleep System');
+        if ((clothing && clothing.length > 0) && (sleep && sleep.length > 0)) {
+          hasData = true;
+        }
+      }
+    } catch (e) {
+      console.warn("Error checking cached data:", e);
+    }
+
+    if (hasData) {
+      showWelcomeBackDialog();
+    } else {
+      console.log("> [FIRST_RUN] Welcome message not seen and no data available, showing import dialog.");
+      showImportSampleDataDialog();
+    }
   }
   localStorage.removeItem('show_dashboard_on_load');
+}
+
+/**
+ * Shows a welcome back message dialog.
+ */
+function showWelcomeBackDialog() {
+  console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
+  const overlay = document.createElement('div');
+  overlay.id = 'first-run-overlay';
+  overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); animation: fadeIn 0.3s ease;';
+  
+  const dialog = document.createElement('div');
+  dialog.id = 'first-run-dialog';
+  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
+  
+  dialog.innerHTML = `
+    <div style="font-size: 48px; margin-bottom: 15px;">👋</div>
+    <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome Back!</h2>
+    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">Great to see you again. Your existing gear libraries and planner profiles have been successfully loaded.</p>
+    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s; margin-top: 20px;">
+      OK, Let's Go!
+    </button>
+  `;
+  
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+  
+  document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
+    overlay.remove();
+    localStorage.setItem('has_seen_welcome_message', 'true');
+    if (typeof window.globalChangeStep === 'function') {
+      window.globalChangeStep(0);
+    }
+    if (typeof window.globalRefreshMissionData === 'function') {
+      window.globalRefreshMissionData(true);
+    }
+  });
 }
 
 /**
@@ -28,18 +82,38 @@ function showImportSampleDataDialog() {
   
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
-  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
+  dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 450px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333); transition: all 0.3s ease;';
   
   dialog.innerHTML = `
-    <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
-    <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
-    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">To get you started, would you like to import the recommended sample gear library? This will populate your clothing and sleep systems.</p>
-    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 25px;">
-      <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-        ✅ Yes, Import Sample Data (Recommended)
-      </button>
-      <button id="skip-import-btn" style="padding: 12px; background: transparent; color: var(--color-text-secondary, #888); border: none; cursor: pointer; font-size: 12px; font-weight: 600;">
-        No, I'll start from scratch
+    <div id="first-run-step-1">
+      <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px;">To get you started, would you like to import the recommended sample gear library? This will populate your clothing and sleep systems.</p>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 25px;">
+        <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+          ✅ Yes, Import Sample Data (Recommended)
+        </button>
+        <button id="skip-import-btn" style="padding: 12px; background: transparent; color: var(--color-text-secondary, #888); border: none; cursor: pointer; font-size: 12px; font-weight: 600;">
+          No, I'll start from scratch
+        </button>
+      </div>
+    </div>
+    
+    <div id="first-run-step-2" class="hidden">
+      <div style="font-size: 48px; margin-bottom: 15px;">📥</div>
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Importing Gear Systems</h2>
+      <p id="first-run-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 20px;">Initializing...</p>
+      <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 10px; overflow: hidden; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.05);">
+        <div id="first-run-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
+      </div>
+    </div>
+
+    <div id="first-run-step-3" class="hidden">
+      <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
+      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Import Successful!</h2>
+      <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
+      <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+        OK, Let's Go!
       </button>
     </div>
   `;
@@ -47,6 +121,14 @@ function showImportSampleDataDialog() {
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
   
+  // Helpers to hide/show steps
+  const showStep = (stepNumber) => {
+    document.getElementById('first-run-step-1').classList.add('hidden');
+    document.getElementById('first-run-step-2').classList.add('hidden');
+    document.getElementById('first-run-step-3').classList.add('hidden');
+    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+  };
+
   // Handle button clicks
   document.getElementById('skip-import-btn').addEventListener('click', () => {
     console.log("> [FIRST_RUN] User skipped importing sample data.");
@@ -56,21 +138,100 @@ function showImportSampleDataDialog() {
   
   document.getElementById('import-sample-data-btn').addEventListener('click', async () => {
     console.log("> [FIRST_RUN] User chose to import sample data.");
-    const btn = document.getElementById('import-sample-data-btn');
-    btn.disabled = true;
-    btn.textContent = 'Importing...';
+    showStep(2);
+    
+    const progressMsg = document.getElementById('first-run-progress-msg');
+    const progressBar = document.getElementById('first-run-progress-bar');
     
     try {
-      await importSampleData();
-      console.log("> [FIRST_RUN] Sample data imported successfully.");
+      if (typeof window.GearDataImporter === 'undefined') {
+        throw new Error("GearDataImporter not loaded on client");
+      }
       
-      showSuccessMessage('Sample data imported successfully!');
-      overlay.remove();
-      localStorage.setItem('has_seen_welcome_message', 'true');
+      // --- 1. CLOTHING & ACTIVITIES ---
+      progressMsg.innerText = "Loading Clothing & Activities system...";
+      progressBar.style.width = "10%";
+      await new Promise(r => setTimeout(r, 400));
+
+      const clothingCsvText = await fetch('UL Hiking System - Clothing & Activities.csv').then(res => {
+        if (!res.ok) throw new Error("Failed to fetch clothing CSV");
+        return res.text();
+      });
+      const clothingData = window.GearDataImporter.parseCSV(clothingCsvText);
+      const clothing2D = window.GearDataImporter.parseCSVTo2DArray(clothingCsvText);
+      
+      progressMsg.innerText = "Caching Clothing systems...";
+      progressBar.style.width = "30%";
+      await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
+      await google.script.run.seedCategoryServer('Clothing & Activities', clothing2D);
+      await new Promise(r => setTimeout(r, 400));
+
+      // --- 2. SLEEP SYSTEM ---
+      progressMsg.innerText = "Loading Sleep System...";
+      progressBar.style.width = "45%";
+      await new Promise(r => setTimeout(r, 400));
+
+      const sleepCsvText = await fetch('UL Hiking System - Sleep System.csv').then(res => {
+        if (!res.ok) throw new Error("Failed to fetch sleep CSV");
+        return res.text();
+      });
+      const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
+      const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
+      
+      progressMsg.innerText = "Caching Sleep systems...";
+      progressBar.style.width = "65%";
+      await window.GearDataImporter.cacheData('Sleep System', sleepData);
+      await google.script.run.seedCategoryServer('Sleep System', sleep2D);
+      await new Promise(r => setTimeout(r, 400));
+
+      // --- 3. MASTER GEAR (ATB1983'S PACK) ---
+      progressMsg.innerText = "Loading atb1983's Master Gear Pack...";
+      progressBar.style.width = "75%";
+      await new Promise(r => setTimeout(r, 400));
+
+      const masterCsvText = await fetch("atb1983's Pack.csv").then(res => {
+        if (!res.ok) throw new Error("Failed to fetch master gear CSV");
+        return res.text();
+      });
+      const masterData = window.GearDataImporter.parseCSV(masterCsvText);
+      const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+
+      progressMsg.innerText = "Caching Master Gear Pack...";
+      progressBar.style.width = "90%";
+      await window.GearDataImporter.cacheData('Master Gear', masterData);
+      await google.script.run.seedCategoryServer('Master Gear', master2D);
+      await new Promise(r => setTimeout(r, 400));
+      
+      progressBar.style.width = "100%";
+      localStorage.setItem('sampleDataImported', 'true');
+      
+      // Transition to final success step
+      showStep(3);
+      document.getElementById('first-run-success-msg').innerHTML = `
+        Successfully imported:<br>
+        • <b>${clothingData.length}</b> Clothing & Activities rules<br>
+        • <b>${sleepData.length}</b> Sleep System recommendations<br>
+        • <b>${masterData.length}</b> Master Gear Library items
+      `;
+
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
+      showStep(1);
+      const btn = document.getElementById('import-sample-data-btn');
       btn.disabled = false;
-      btn.textContent = 'Import Failed. Please try again.';
+      btn.textContent = 'Import Failed. Try Again.';
+    }
+  });
+
+  document.getElementById('first-run-ok-btn').addEventListener('click', () => {
+    overlay.remove();
+    localStorage.setItem('has_seen_welcome_message', 'true');
+    if (typeof window.globalChangeStep === 'function') {
+      window.globalChangeStep(0);
+    }
+    // Refresh the view if needed
+    if (typeof window.globalRefreshMissionData === 'function') {
+      window.globalRefreshMissionData(true);
     }
   });
 }
@@ -79,27 +240,7 @@ function showImportSampleDataDialog() {
  * Imports sample data from CSV files.
  */
 async function importSampleData() {
-  try {
-    if (typeof window.GearDataImporter === 'undefined') {
-      throw new Error("GearDataImporter not loaded on client");
-    }
-    const clothingData = await window.GearDataImporter.importGearDataFromCSV(
-      'UL Hiking System - Clothing & Activities.csv',
-      'Clothing & Activities'
-    );
-    const sleepData = await window.GearDataImporter.importGearDataFromCSV(
-      'UL Hiking System - Sleep System.csv',
-      'Sleep System'
-    );
-    
-    await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
-    await window.GearDataImporter.cacheData('Sleep System', sleepData);
-    
-    localStorage.setItem('sampleDataImported', 'true');
-  } catch (error) {
-    console.error("> [FIRST_RUN] Error importing sample data:", error);
-    throw error;
-  }
+  // Deprecated - inline implementation handles progress status updates
 }
 
 /**

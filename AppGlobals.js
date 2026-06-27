@@ -1961,3 +1961,12 @@ function bulkModifyGearLibraryCsvServer(itemNames, action) {
     throw e;
   }
 }
+
+function seedCategoryServer(categoryName, rows) {
+  try {
+    return ServiceRegistry.getGearRepository().seedCategory(categoryName, rows);
+  } catch (e) {
+    console.error("seedCategoryServer error:", e.message);
+    throw e;
+  }
+}

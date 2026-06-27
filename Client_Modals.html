@@ -188,8 +188,13 @@
   function globalLogout() {
     if (!confirm("Are you sure you want to sign out?")) return;
     
-    // Clear all local storage
+    // Clear all local storage and IndexedDB
     localStorage.clear();
+    try {
+      indexedDB.deleteDatabase('GearDataDB');
+    } catch (e) {
+      console.warn("Failed to delete IndexedDB:", e);
+    }
     
     // Call server logout endpoint
     fetch('/api/auth/logout', { method: 'POST' })
