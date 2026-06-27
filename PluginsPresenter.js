@@ -59,7 +59,7 @@ const PluginsPresenter = {
       });
     } catch (error) {
       console.error('Failed to get plugin status:', error);
-      return this._plugins.map(p => ({ ...p, isEnabled: false, isConfigured: false })).sort((a, b) => {
+      return this._plugins.map(p => ({ ...p, isEnabled: false, isConfigured: false, isDeveloper: false })).sort((a, b) => {
         if (a.category < b.category) return -1; // No changes here
         if (a.category > b.category) return 1;
         return a.name.localeCompare(b.name);
@@ -80,6 +80,13 @@ const PluginsPresenter = {
     }, {});
 
     let html = '<div class="plugins-container">';
+    
+    // Add "Select All" checkbox
+    html += `
+      <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+        <input type="checkbox" id="select-all-plugins" onchange="window.PluginsPresenter.toggleSelectAll(this.checked)">
+        <label for="select-all-plugins" style="font-weight: bold; color: #eee;">Select All Plugins</label>
+      </div>`;
     const sortedCategories = Object.keys(grouped).sort();
 
     for (const category of sortedCategories) {
@@ -101,12 +108,20 @@ const PluginsPresenter = {
     const actionHandler = isSystemCore ? '' : `onclick="window.ApiKeyManager.showModal().then(res => { if(res) window.location.reload(); })"`;
     const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
 
+    // Add individual checkbox for each plugin
+    const selectionCheckbox = `<input type="checkbox" class="plugin-select-checkbox" data-plugin-id="${plugin.id}" ${isSystemCore || isDevVerified ? 'disabled' : ''}>`;
+
     const statusIndicator = isSystemCore
       ? `<div class="plugin-status" style="background-color: #2ecc71;">SYSTEM</div>`
       : (isDevVerified ? `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`
       : (plugin.isConfigured
         ? `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`
         : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`));
+    
+    // If in dev mode and key is required, show as verified
+    if (isDevVerified && plugin.keyRequired) {
+      statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`;
+    }
 
     const ctaButton = isSystemCore
       ? ''
@@ -117,6 +132,7 @@ const PluginsPresenter = {
     return `
       <div class="plugin-card ${statusClass}">
         <div class="plugin-card-header">
+          ${selectionCheckbox}
           <span class="plugin-icon">🧩</span>
           <h4 class="plugin-name">${plugin.name}</h4>
           ${statusIndicator}
@@ -128,6 +144,13 @@ const PluginsPresenter = {
         </div>
       </div>
     `;
+  }
+  ,
+  /**
+   * Toggles the checked state of all individual plugin checkboxes.
+   */
+  toggleSelectAll(checked) {
+    document.querySelectorAll('.plugin-select-checkbox:not([disabled])').forEach(cb => cb.checked = checked);
   }
 };
 

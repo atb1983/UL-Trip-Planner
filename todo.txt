@@ -16,12 +16,6 @@ Gear closet:
 
    we need a way to view the table as we do right now but also a grouped view by category where the user can see separated tables each per each category
 
-profile
-Email not verified — check your inbox should try to be in one row instead of 2 if it´s possible
-
-
-order plugins by category and then by name.
-
 
 For me:
 - We need a ´clean´version of the csv files so it is not personalized ( remove my name from the csv files) 
