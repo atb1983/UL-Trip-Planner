@@ -496,14 +496,15 @@ async function sendEmail({ to, subject, html }) {
 
   if (!transporter) {
     // Dev mode: print to console
-    console.log('\n📧 ========== EMAIL (DEV MODE) ==========');
-    console.log(`To:      ${to}`);
-    console.log(`Subject: ${subject}`);
-    console.log(`Body:    (HTML email — open link in browser)`);
+    console.log('\n\n\x1b[33m📧 ========== DEV EMAIL SIMULATION ========== 📧\x1b[0m');
+    console.log(`\x1b[36mTo:\x1b[0m      ${to}`);
+    console.log(`\x1b[36mSubject:\x1b[0m ${subject}`);
     // Extract and print any links from the HTML for easy dev testing
     const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-    links.forEach(link => console.log(`Link:    ${link}`));
-    console.log('=========================================\n');
+    if (links.length > 0) {
+      console.log('\x1b[32mAction Link:\x1b[0m \x1b[4m' + links[0] + '\x1b[0m');
+    }
+    console.log('\x1b[33m==============================================\x1b[0m\n\n');
     return { devMode: true };
   }
 
@@ -543,8 +544,9 @@ function setupAuthentication() {
           return done(null, false, { message: 'Invalid email or password' });
         }
 
-        if (!user.isEmailVerified) {
-          return done(null, false, { message: 'Please verify your email before logging in.' });
+        // Allow developers to sign in without a confirmed email
+        if (!user.isEmailVerified && !user.isDeveloper) {
+          return done(null, false, { message: 'Please verify your email to log in.' });
         }
         
         return done(null, user);
