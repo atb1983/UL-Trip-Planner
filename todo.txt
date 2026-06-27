@@ -1,10 +1,22 @@
 bugs:
 Select Activity the icons seem height seems small and not vertically aligned with each other. 
-We need to be able to send a verification email to the user and if the user is a developer we should allow full access to the app even if email is not verified
-the cached data i.e. everything related to the gear, fav, etc. we need to make sure that if a new version is avaiable on mongodb, we fetch the new data and we dont´show the cached version. so we need some kind of sync date
+Fetching live data we ned some timeout just in case 
+
+location list
+- remove teh toggle favourite status 
+ - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
+
+🧩 SYSTEM PLUGINS
+  needs a loading indicator as it takes a while to load
+  select all checkbox is not vertically aligned with the checkbox icon
 
 
-
+⚙️ GEAR LOGIC MANAGER rename to item recomendation engine 
+  - we should be able to delete rules (the whole row we need confiramtion)
+  - we should be able to add new rules (we need at minimun the activity  (it can be all ) and teh tempeature (it can be any )))
+  - we should be able to copy rules (rows)
+  - if no rules are defined we need to suggest (on the table ) to import from CSV or import default rules or creat new rule (we need icon and highlighted text )
+  - the positionining of the preview clothing layout is incorrect . it shows offset down instead of vertically centered to the row 
 
 
 Gear closet:
