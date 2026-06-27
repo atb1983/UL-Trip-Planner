@@ -14,3 +14,4 @@ Future:
    - Dog places
 
 - ⚙️ GEAR LOGIC MANAGER, and aster gear library. is there a way to present this more easily to the user?
+donation screen

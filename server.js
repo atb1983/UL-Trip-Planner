@@ -583,6 +583,20 @@ function setupAuthentication() {
         displayName: username
       });
       
+      // Generate and send verification email
+      const verifyToken = crypto.randomBytes(32).toString('hex');
+      newUser.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+      newUser.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
+
+      const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
+      const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
+
+      await sendEmail({
+        to: newUser.email,
+        subject: 'UL Trip Planner - Verify Your Email',
+        html: emailHtml
+      });
+
       await newUser.save();
       
       req.login(newUser, (err) => {
@@ -594,7 +608,8 @@ function setupAuthentication() {
           user: { 
             id: newUser._id, 
             username: newUser.username, 
-            email: newUser.email 
+            email: newUser.email,
+            isEmailVerified: newUser.isEmailVerified
           } 
         });
       });
@@ -612,6 +627,12 @@ function setupAuthentication() {
       if (!user) {
         return res.status(401).json({ error: info ? info.message : 'Login failed' });
       }
+
+      // Handle "Remember Me"
+      if (req.body.rememberMe) {
+        req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+      }
+
       req.logIn(user, (err) => {
         if (err) {
           return res.status(500).json({ error: 'Login failed' });
@@ -622,7 +643,8 @@ function setupAuthentication() {
             id: user._id, 
             username: user.username, 
             email: user.email,
-            displayName: user.displayName
+            displayName: user.displayName,
+            isEmailVerified: user.isEmailVerified
           } 
         });
       });
@@ -648,7 +670,8 @@ function setupAuthentication() {
           email: req.user.email,
           displayName: req.user.displayName,
           photo: req.user.photo,
-          authType: req.user.authType
+          authType: req.user.authType,
+          isEmailVerified: req.user.isEmailVerified
         } 
       });
     }
@@ -685,7 +708,112 @@ function setupAuthentication() {
   app.get('/api/auth/logout', (req, res) => {
     req.logout(() => res.redirect('/login.html'));
   });
+
+  // Email Verification Route
+  app.get('/api/auth/verify-email/:token', async (req, res) => {
+    try {
+      const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+      const user = await User.findOne({
+        emailVerifyToken: hashedToken,
+        emailVerifyExpires: { $gt: Date.now() }
+      });
+
+      if (!user) {
+        return res.status(400).send('<h1>Email Verification Failed</h1><p>Token is invalid or has expired.</p><a href="/login.html">Go to Login</a>');
+      }
+
+      user.isEmailVerified = true;
+      user.emailVerifyToken = undefined;
+      user.emailVerifyExpires = undefined;
+      await user.save();
+
+      res.send('<h1>Email Verified!</h1><p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>');
+    } catch (err) {
+      console.error('Email verification error:', err);
+      res.status(500).send('<h1>Error</h1><p>An internal error occurred.</p>');
+    }
+  });
+
+  // Forgot Password Route
+  app.post('/api/auth/forgot-password', async (req, res) => {
+    try {
+      const { email } = req.body;
+      const user = await User.findOne({ email, authType: 'local' });
+
+      if (user) {
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+        user.passwordResetExpires = Date.now() + 3600000; // 1 hour
+        await user.save();
+
+        const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
+        const emailHtml = `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`;
+        await sendEmail({ to: user.email, subject: 'UL Trip Planner - Password Reset', html: emailHtml });
+      }
+
+      res.json({ success: true, message: 'If an account with that email exists, a password reset link has been sent.' });
+    } catch (err) {
+      console.error('Forgot password error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // Reset Password Route
+  app.post('/api/auth/reset-password', async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+      const user = await User.findOne({ passwordResetToken: hashedToken, passwordResetExpires: { $gt: Date.now() } }).select('+password');
+
+      if (!user) {
+        return res.status(400).json({ error: 'Password reset token is invalid or has expired.' });
+      }
+
+      user.password = await bcrypt.hash(password, 10);
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save();
+
+      res.json({ success: true, message: 'Password has been reset successfully.' });
+    } catch (err) {
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
   
+  // Resend Verification Email Route
+  app.post('/api/auth/resend-verification', ensureAuthenticated, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+      if (user.isEmailVerified) {
+        return res.status(400).json({ message: 'Your email is already verified.' });
+      }
+
+      // Re-generate token and send email
+      const verifyToken = crypto.randomBytes(32).toString('hex');
+      user.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+      user.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
+
+      const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
+      const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
+
+      await sendEmail({
+        to: user.email,
+        subject: 'UL Trip Planner - Verify Your Email',
+        html: emailHtml
+      });
+
+      await user.save();
+      res.json({ success: true, message: 'A new verification email has been sent.' });
+
+    } catch (err) {
+      console.error('Resend verification error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
   console.log('Authentication routes configured');
   console.log('Callback URL:', callbackURL);
 }
@@ -841,6 +969,36 @@ app.get('/login.html', (req, res) => {
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render login page: " + err.message);
+  }
+});
+
+// Serve forgot-password page
+app.get('/forgot-password.html', (req, res) => {
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'ForgotPassword.html'), 'utf8');
+    res.send(html);
+  } catch (err) {
+    res.status(500).send("Failed to render forgot password page: " + err.message);
+  }
+});
+
+// Serve reset-password page
+app.get('/reset-password.html', (req, res) => {
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'ResetPassword.html'), 'utf8');
+    res.send(html);
+  } catch (err) {
+    res.status(500).send("Failed to render reset password page: " + err.message);
+  }
+});
+
+// Serve terms page
+app.get('/terms.html', (req, res) => {
+  try {
+    let html = fs.readFileSync(path.join(__dirname, 'Terms.html'), 'utf8');
+    res.send(html);
+  } catch (err) {
+    res.status(500).send("Failed to render terms page: " + err.message);
   }
 });
 
