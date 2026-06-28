@@ -253,16 +253,25 @@ const context = vm.createContext({
           const stdout = execFileSync('node', args, { encoding: 'utf8' });
 
           let jsonLine = "";
-          const lines = stdout.trim().split('\n');
-          for (let i = lines.length - 1; i >= 0; i--) {
-            const line = lines[i].trim();
-            if (line.startsWith('[') || line.startsWith('{')) {
-              jsonLine = line;
-              break;
+          const trimmedStdout = stdout.trim();
+
+          // Handle case where query-db.js finds no document and outputs "null"
+          if (trimmedStdout === 'null') {
+            jsonLine = 'null';
+          } else {
+            const lines = trimmedStdout.split('\n');
+            for (let i = lines.length - 1; i >= 0; i--) {
+              const line = lines[i].trim();
+              if (line.startsWith('[') || line.startsWith('{')) {
+                jsonLine = line;
+                break;
+              }
             }
           }
+
           if (action === 'findOne' && !jsonLine) {
-            throw new Error("Could not find valid JSON in child process output. Raw output: " + stdout);
+            // Add more context to the error for easier debugging.
+            throw new Error(`Could not find valid JSON in child process output for action '${action}' with category '${category || "N/A"}'. Raw stdout: '${stdout || "<empty>"}'`);
           }
 
           let resBody = "";
