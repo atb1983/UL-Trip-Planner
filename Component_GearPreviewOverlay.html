@@ -571,11 +571,6 @@
     modal.appendChild(body);
     modal.appendChild(footer);
 
-    // Inline picker overlay inside the modal
-    const pickerOverlay = targetDoc.createElement('div');
-    pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
-    modal.appendChild(pickerOverlay);
-
     overlay.appendChild(modal);
     
     // Backdrop click close behavior
@@ -713,7 +708,15 @@
           e.stopPropagation();
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
-            showInlinePicker(apiLayerKey);
+            closePreview(); // Close the preview modal
+            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            if (tunerFn) {
+              const currentItem = gear[layerKey] || '-';
+              const logicSection = isSleep ? 'sleep' : 'clothing';
+              tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
+            } else {
+              console.error("openLogicTunerModal function not found.");
+            }
           } else {
             closePreview();
             if (onHotspotClick) {

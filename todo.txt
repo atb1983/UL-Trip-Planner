@@ -6,6 +6,21 @@ Profile
 add a way to send feedback
 
 
+⚙️ ITEM RECOMMENDATION ENGINE
+
+- ⚙️ Settigns shows in 2 rows insteado f 1.
+- when you click on settings the panel is not shown or hidden
+- 👁️ column, the content of this colum is not vertically centered to the row
+- ⚙️ Actions are not vertically centered either
+
+
+👕 Clothing Layout
+- put the activity and temperature controls above the ´body´
+- component_gearpreviewoverlay doesn´t show the logic-tuner-modal when we try to edit an element of the body
+- if the user doesn´t have a dog companion (adventure team) don´t show the dog svg or clothing options for that dog
+
+
+
 
 Gear closet:
    - undefined items on the items counter label   , when no items are found- which is incorrect it should say 0 elements.
@@ -23,6 +38,11 @@ Gear closet:
 For me:
 - We need a ´clean´version of the csv files so it is not personalized ( remove my name from the csv files) 
 - think of a better name for the app and icon
+
+
+login
+ fix google login
+ always shows email is not verified
 
 
 Future:
@@ -45,3 +65,4 @@ better error handling when trying to access a feature but you didn´t set the ap
    - Directions
    - Water
    - Dog places
+
