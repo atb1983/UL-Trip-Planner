@@ -676,66 +676,11 @@ function getExcelSyncStatus() {
  * Fallback RPC: Imports data from the CSV file in Drive if sheets are missing.
  */
 function importFromExcelFallback() {
-  const cache = CacheService.getScriptCache();
-  try {
-    let ui;
-    try {
-      ui = SpreadsheetApp.getUi();
-    } catch(e) {}
-
-    const setStatus = (pct, msg) => {
-      cache.put('IMPORT_PROGRESS_STATUS', JSON.stringify({ percent: pct, message: msg }), 120);
-      try {
-        if (ui) ui.toast(msg, 'Import Progress', 5);
-      } catch(e) {}
-    };
-
-    setStatus(10, 'Locating CSV files in Drive...');
-    
-    // Clothing CSV
-    const clothingFiles = DriveApp.getFilesByName('UL Hiking System - Clothing & Activities.csv');
-    if (!clothingFiles.hasNext()) {
-      setStatus(0, 'Error: Clothing CSV file not found.');
-      throw new Error("CSV file 'UL Hiking System - Clothing & Activities.csv' not found in Drive.");
-    }
-    
-    setStatus(30, 'Reading Clothing CSV data...');
-    const clothingCsv = clothingFiles.next().getBlob();
-    const clothingData = Utilities.parseCsv(clothingCsv.getDataAsString());
-    
-    // Sleep CSV
-    const sleepFiles = DriveApp.getFilesByName('UL Hiking System - Sleep System.csv');
-    if (!sleepFiles.hasNext()) {
-      setStatus(0, 'Error: Sleep CSV file not found.');
-      throw new Error("CSV file 'UL Hiking System - Sleep System.csv' not found in Drive.");
-    }
-    
-    setStatus(50, 'Reading Sleep CSV data...');
-    const sleepCsv = sleepFiles.next().getBlob();
-    const sleepData = Utilities.parseCsv(sleepCsv.getDataAsString());
-    
-    setStatus(70, 'Writing data to database...');
-    // Write to active provider (MongoDB or Google Sheets)
-    const repo = ServiceRegistry.getGearRepository();
-    repo.provider.writeCategory(CONFIG.SHEETS.CLOTHING, clothingData);
-    repo.provider.writeCategory(CONFIG.SHEETS.SLEEP, sleepData);
-    
-    setStatus(90, 'Caching imported data...');
-    // Cache imported CSV data
-    try {
-      const payload = JSON.stringify({ clothingCsv: clothingData, sleepCsv: sleepData });
-      cache.put('CSV_IMPORT_CACHE', payload, 21600); // 6 hours
-    } catch (cacheErr) {
-      console.warn('Failed to cache CSV import data:', cacheErr);
-    }
-    
-    setSyncTimestamp();
-    setStatus(100, 'Import completed successfully!');
-    return { success: true, message: 'Successfully synced from CSV fallback.' };
-  } catch (e) {
-    cache.put('IMPORT_PROGRESS_STATUS', JSON.stringify({ percent: -1, message: 'Error: ' + e.message }), 120);
-    return ErrorHandler.format(e);
-  }
+  // This feature has been disabled as per user request.
+  // The system now relies solely on the database as the source of truth for gear.
+  console.warn("> [FALLBACK] CSV fallback import is disabled.");
+  const err = new Error("CSV fallback import is no longer supported. Please manage gear data directly in the database.");
+  return ErrorHandler.format(err);
 }
 
 /**

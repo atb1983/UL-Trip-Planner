@@ -206,24 +206,6 @@ class GearRepository {
     console.log(`> [GEAR_REPO] Cache Miss or Stale for ${sheetName}. Fetching from provider (${this.dataSource})...`);
     let values = this.provider.readCategory(sheetName);
 
-    // If database has no info for clothing or sleep sheets, trigger automatic CSV fallback import
-    if ((!values || values.length <= 1) && (sheetName === CONFIG.SHEETS.CLOTHING || sheetName === CONFIG.SHEETS.SLEEP)) {
-      console.log(`> [GEAR_REPO] DB has no info for ${sheetName}. Triggering automatic CSV import fallback...`);
-      try {
-        if (typeof importFromExcelFallback === 'function') {
-          const res = importFromExcelFallback();
-          if (res && res.success) {
-            values = this.provider.readCategory(sheetName);
-            if (this.dataSource === 'MONGODB' && typeof this.provider.getCategoryTimestamp === 'function') {
-              dbUpdatedAt = this.provider.getCategoryTimestamp(sheetName);
-            }
-          }
-        }
-      } catch (e) {
-        console.error("> [GEAR_REPO] Automatic CSV fallback import failed: " + e.message);
-      }
-    }
-
     const dataToCache = {
       updatedAt: dbUpdatedAt || new Date().toISOString(),
       values: values
@@ -336,25 +318,6 @@ class GearRepository {
 
   getGearLibraryFull() {
     let masterGear = this.getMasterGearValues();
-    if (masterGear.length === 0) {
-      // In local dev, if DB is empty, try to read from the source CSV directly to avoid stale PackData.js
-      if (typeof DriveApp !== 'undefined' && this.dataSource !== 'MONGODB') {
-        try {
-          // The comment in PackData.js mentions this filename.
-          const files = DriveApp.getFilesByName("atb1983's Pack.csv");
-          if (files.hasNext()) {
-            console.log("> [GEAR_REPO] Found 'atb1983's Pack.csv', parsing for live fallback gear library...");
-            const csvData = files.next().getBlob().getDataAsString();
-            const data = Utilities.parseCsv(csvData);
-            if (data.length > 1) {
-              masterGear = data; // Populate masterGear with CSV data
-            }
-          }
-        } catch (e) {
-          console.warn("> [GEAR_REPO] Failed to parse fallback CSV: " + e.message);
-        }
-      }
-    }
     if (masterGear.length === 0) {
       if (this.dataSource !== 'MONGODB' && typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
         return STATIC_PACK_DATA.map(item => {
