@@ -1572,6 +1572,13 @@ const GearLogicManagerComponent = {
     localStorage.setItem('hide_glm_info_banner', 'true');
   };
 
+  window.globalToggleSettingsPanel = function() {
+    const settingsPanel = document.getElementById('glm-settings-column');
+    if (settingsPanel) {
+      settingsPanel.classList.toggle('glm-settings-hidden');
+    }
+  };
+
   // Show loading spinner during initial render (will be hidden later by code)
   const spinner = document.getElementById('glm-loading-spinner');
   if (spinner) { spinner.classList.remove('hidden'); }
