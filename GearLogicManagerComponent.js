@@ -341,7 +341,7 @@ const GearLogicManagerComponent = {
               <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
                 <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
                 <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('&apos;	ext{${r.key}}&apos;')" title="Reset Rule to Default">↩ Reset</button>` : ''}
+                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
               </div>
             </td>
           </tr>`;
@@ -903,7 +903,7 @@ const GearLogicManagerComponent = {
           box-sizing: border-box !important;
         }
         .glm-info-banner span {
-          font-size: 14px !important;
+          font-size: 18px !important;
           line-height: 1 !important;
         }
         .glm-info-close {
@@ -1560,10 +1560,12 @@ const GearLogicManagerComponent = {
   }
 
   // Override copy button to show feedback
-  const originalCopy = window.globalCopyLogicRule;
-  window.globalCopyLogicRule = function(key) {
-    if (typeof originalCopy === 'function') { originalCopy(key); }
-    showToast('Rule copied to clipboard');
+  const originalCopy = window.globalCopyLogicRuleRow;
+  window.globalCopyLogicRuleRow = function(section, key) {
+    if (typeof originalCopy === 'function') {
+      originalCopy(section, key);
+    }
+    showToast('Rule duplicated!');
   };
 
   // Hide info banner if setting is stored
