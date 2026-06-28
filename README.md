@@ -7,9 +7,6 @@ A modern, self-hostable trip planner application, migrated from a Google Apps Sc
 ✅ **Complete Node.js Backend** - Replaces Google Apps Script entirely  
 ✅ **MongoDB Database** - Persistent storage for locations and trips  
 ✅ **REST API** - Clean, modern API endpoints  
-✅ **Build System** - Converts GAS includes to static HTML  
-✅ **Migration Guides** - Step-by-step instructions  
-✅ **Error Fixes** - GearDataImporter issue resolved
 
 ## Quick Start
 
@@ -77,4 +74,4 @@ Contributions are welcome! Please feel free to open an issue or submit a pull re
 
 ## License
 
-This project is open-source and available under the MIT License.
+This project is open-source and available under the Apache License 2.0.
