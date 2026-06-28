@@ -915,15 +915,30 @@ function deleteLogicRule(section, key) {
     const values = repo._getValues(sheetName);
     if (!values || values.length < 2) return false;
 
-    const headers = values[0].map(h => h.toString().toLowerCase().trim());
+    let headerRowIdx = 0;
+    if (section === 'sleep') {
+      headerRowIdx = values.findIndex(row => row && row[0] && row[0].toString().toLowerCase().includes("min temp"));
+      if (headerRowIdx === -1) headerRowIdx = 0;
+    }
+    const headers = values[headerRowIdx].map(h => h ? h.toString().toLowerCase().trim() : '');
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
     const idxAct = findIdx(["activity"]);
     const idxTemp = findIdx(["temp", "min expected"]);
     const idxLoadout = findIdx(["loadout", "mode", "system"]);
 
-    const newValues = [values[0]];
-    for (let i = 1; i < values.length; i++) {
+    const newValues = [];
+    // Keep everything up to the header row (inclusive)
+    for (let i = 0; i <= headerRowIdx; i++) {
+      newValues.push(values[i]);
+    }
+
+    for (let i = headerRowIdx + 1; i < values.length; i++) {
       const row = values[i];
+      // Skip empty spacer lines or secondary header rows
+      if (!row || row.length === 0 || (row[0] && row[0].toString().toLowerCase().includes("min temp"))) {
+        newValues.push(row);
+        continue;
+      }
       const activity = idxAct !== -1 ? row[idxAct] : (row[0] || "");
       const temp = idxTemp !== -1 ? row[idxTemp] : (row[1] || "");
       const loadout = idxLoadout !== -1 ? (row[idxLoadout] || 'comfort') : (row[2] || 'comfort');
@@ -948,22 +963,29 @@ function copyLogicRule(section, key) {
     const values = repo._getValues(sheetName);
     if (!values || values.length < 2) return false;
 
-    const headers = values[0].map(h => h.toString().toLowerCase().trim());
+    let headerRowIdx = 0;
+    if (section === 'sleep') {
+      headerRowIdx = values.findIndex(row => row && row[0] && row[0].toString().toLowerCase().includes("min temp"));
+      if (headerRowIdx === -1) headerRowIdx = 0;
+    }
+    const headers = values[headerRowIdx].map(h => h ? h.toString().toLowerCase().trim() : '');
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
     const idxAct = findIdx(["activity"]);
     const idxTemp = findIdx(["temp", "min expected"]);
     const idxLoadout = findIdx(["loadout", "mode", "system"]);
 
-    const newValues = [...values];
     let rowToCopy = null;
-    for (let i = 1; i < values.length; i++) {
+    let loadout = 'comfort';
+    for (let i = headerRowIdx + 1; i < values.length; i++) {
       const row = values[i];
+      if (!row || row.length === 0 || (row[0] && row[0].toString().toLowerCase().includes("min temp"))) continue;
       const activity = idxAct !== -1 ? row[idxAct] : (row[0] || "");
       const temp = idxTemp !== -1 ? row[idxTemp] : (row[1] || "");
-      const loadout = idxLoadout !== -1 ? (row[idxLoadout] || 'comfort') : (row[2] || 'comfort');
-      const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+      const currentLoadout = idxLoadout !== -1 ? (row[idxLoadout] || 'comfort') : (row[2] || 'comfort');
+      const rowKey = `${activity}_${temp}_${currentLoadout}`.toLowerCase().replace(/\s+/g, '');
       if (rowKey === key) {
         rowToCopy = [...row];
+        loadout = currentLoadout;
         break;
       }
     }
@@ -974,7 +996,29 @@ function copyLogicRule(section, key) {
       } else {
         rowToCopy[0] = rowToCopy[0] + " (Copy)";
       }
-      newValues.push(rowToCopy);
+
+      let newValues;
+      if (section === 'sleep') {
+        const headerIndices = [];
+        values.forEach((row, idx) => {
+          if (row && row[0] && row[0].toString().toLowerCase().includes("min temp")) {
+            headerIndices.push(idx);
+          }
+        });
+
+        if (loadout === 'ultralight' || headerIndices.length < 2) {
+          newValues = [...values, rowToCopy];
+        } else {
+          const insertIdx = headerIndices[1];
+          newValues = [
+            ...values.slice(0, insertIdx),
+            rowToCopy,
+            ...values.slice(insertIdx)
+          ];
+        }
+      } else {
+        newValues = [...values, rowToCopy];
+      }
       repo.seedCategory(sheetName, newValues);
       return true;
     }
@@ -992,10 +1036,15 @@ function addLogicRule(section, newRule) {
     const values = repo._getValues(sheetName);
     if (!values || values.length === 0) return false;
 
-    const headers = values[0];
+    let headerRowIdx = 0;
+    if (section === 'sleep') {
+      headerRowIdx = values.findIndex(row => row && row[0] && row[0].toString().toLowerCase().includes("min temp"));
+      if (headerRowIdx === -1) headerRowIdx = 0;
+    }
+    const headers = values[headerRowIdx].map(h => h ? h.toString().toLowerCase().trim() : '');
     const newRow = new Array(headers.length).fill("-");
 
-    const findIdx = (keys) => headers.map(h => h.toString().toLowerCase().trim()).findIndex(h => keys.some(k => h.includes(k)));
+    const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
     
     const idx = {
       act: findIdx(["activity"]),
@@ -1008,23 +1057,32 @@ function addLogicRule(section, newRule) {
       socks: findIdx(["socks"]),
       shoes: findIdx(["shoes"]),
       gloves: findIdx(["gloves"]),
-      acc: findIdx(["accessories"]),
+      acc: findIdx(["accessories", "accesories", "acc"]),
       dog: findIdx(["dog"]),
       pad: findIdx(["pad"]),
       tent: findIdx(["tent"]),
       bag: findIdx(["bag"]),
-      base: findIdx(["base"])
+      base: findIdx(["base", "top"])
     };
 
     if (idx.act !== -1) newRow[idx.act] = newRule.activity || "All";
-    if (idx.temp !== -1) newRow[idx.temp] = newRule.temp || "Any";
+    if (idx.temp !== -1) newRow[idx.temp] = newRule.temp || "any";
     if (idx.loadout !== -1) newRow[idx.loadout] = newRule.loadout || "comfort";
 
     if (section === 'sleep') {
       if (idx.pad !== -1) newRow[idx.pad] = newRule.pad || "-";
       if (idx.tent !== -1) newRow[idx.tent] = newRule.tent || "-";
       if (idx.bag !== -1) newRow[idx.bag] = newRule.bag || "-";
-      if (idx.base !== -1) newRow[idx.base] = newRule.base || "-";
+      if (idx.base !== -1) {
+        const baseVal = newRule.base || "-";
+        const parts = baseVal.split('+').map(p => p.trim());
+        newRow[idx.base] = parts[0] || "-";
+        if (idx.base + 1 < newRow.length) {
+          newRow[idx.base + 1] = parts[1] || "-";
+        }
+      }
+      if (idx.acc !== -1) newRow[idx.acc] = newRule.accessories || "-";
+      if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
     } else {
       if (idx.active !== -1) newRow[idx.active] = newRule.active || "-";
       if (idx.static !== -1) newRow[idx.static] = newRule.static || "-";
@@ -1037,7 +1095,29 @@ function addLogicRule(section, newRule) {
       if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
     }
 
-    const newValues = [...values, newRow];
+    let newValues;
+    if (section === 'sleep') {
+      const headerIndices = [];
+      values.forEach((row, idx) => {
+        if (row && row[0] && row[0].toString().toLowerCase().includes("min temp")) {
+          headerIndices.push(idx);
+        }
+      });
+
+      if (newRule.loadout === 'ultralight' || headerIndices.length < 2) {
+        newValues = [...values, newRow];
+      } else {
+        const insertIdx = headerIndices[1];
+        newValues = [
+          ...values.slice(0, insertIdx),
+          newRow,
+          ...values.slice(insertIdx)
+        ];
+      }
+    } else {
+      newValues = [...values, newRow];
+    }
+
     repo.seedCategory(sheetName, newValues);
     return true;
   } catch (e) {
@@ -1053,8 +1133,13 @@ function importCSVRules(section, csvRules) {
     const values = repo._getValues(sheetName);
     if (!values || values.length === 0) return 0;
 
-    const headers = values[0];
-    const findIdx = (keys) => headers.map(h => h.toString().toLowerCase().trim()).findIndex(h => keys.some(k => h.includes(k)));
+    let headerRowIdx = 0;
+    if (section === 'sleep') {
+      headerRowIdx = values.findIndex(row => row && row[0] && row[0].toString().toLowerCase().includes("min temp"));
+      if (headerRowIdx === -1) headerRowIdx = 0;
+    }
+    const headers = values[headerRowIdx].map(h => h ? h.toString().toLowerCase().trim() : '');
+    const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
     
     const idx = {
       act: findIdx(["activity"]),
@@ -1067,17 +1152,18 @@ function importCSVRules(section, csvRules) {
       socks: findIdx(["socks"]),
       shoes: findIdx(["shoes"]),
       gloves: findIdx(["gloves"]),
-      acc: findIdx(["accessories"]),
+      acc: findIdx(["accessories", "accesories", "acc"]),
       dog: findIdx(["dog"]),
       pad: findIdx(["pad"]),
       tent: findIdx(["tent"]),
       bag: findIdx(["bag"]),
-      base: findIdx(["base"])
+      base: findIdx(["base", "top"])
     };
 
     const existingKeys = new Set();
-    for (let i = 1; i < values.length; i++) {
+    for (let i = headerRowIdx + 1; i < values.length; i++) {
       const row = values[i];
+      if (!row || row.length === 0 || (row[0] && row[0].toString().toLowerCase().includes("min temp"))) continue;
       const activity = idx.act !== -1 ? row[idx.act] : "";
       const temp = idx.temp !== -1 ? row[idx.temp] : "";
       const loadout = idx.loadout !== -1 ? row[idx.loadout] : "comfort";
@@ -1089,7 +1175,7 @@ function importCSVRules(section, csvRules) {
     const newValues = [...values];
     for (const newRule of csvRules) {
       const activity = newRule.activity || "All";
-      const temp = newRule.temp || "Any";
+      const temp = newRule.temp || "any";
       const loadout = newRule.loadout || "comfort";
       const rowKey = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
 
@@ -1117,7 +1203,25 @@ function importCSVRules(section, csvRules) {
           if (idx.acc !== -1) newRow[idx.acc] = newRule.accessories || "-";
           if (idx.dog !== -1) newRow[idx.dog] = newRule.dog || "-";
         }
-        newValues.push(newRow);
+
+        // Insert in the correct section for sleep system
+        if (section === 'sleep') {
+          const headerIndices = [];
+          newValues.forEach((row, idx) => {
+            if (row && row[0] && row[0].toString().toLowerCase().includes("min temp")) {
+              headerIndices.push(idx);
+            }
+          });
+          if (loadout === 'ultralight' || headerIndices.length < 2) {
+            newValues.push(newRow);
+          } else {
+            const insertIdx = headerIndices[1];
+            newValues.splice(insertIdx, 0, newRow);
+          }
+        } else {
+          newValues.push(newRow);
+        }
+
         existingKeys.add(rowKey);
         addedCount++;
       }
@@ -1147,11 +1251,26 @@ function exportLogicRules(section) {
 
 function importDefaultRules(section) {
   try {
-    if (typeof importFromExcelFallback === 'function') {
-      importFromExcelFallback();
-      return true;
+    const repo = ServiceRegistry.getGearRepository();
+    const importOne = (sec) => {
+      const sheetName = sec === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
+      const fileName = sec === 'sleep' ? "UL Hiking System - Sleep System.csv" : "UL Hiking System - Clothing & Activities.csv";
+      const files = DriveApp.getFilesByName(fileName);
+      if (!files.hasNext()) {
+        throw new Error(`Default rule file not found: ${fileName}`);
+      }
+      const csvContent = files.next().getBlob().getDataAsString();
+      const rows = Utilities.parseCsv(csvContent);
+      repo.seedCategory(sheetName, rows);
+    };
+
+    if (section === 'all') {
+      importOne('clothing');
+      importOne('sleep');
+    } else {
+      importOne(section);
     }
-    return false;
+    return true;
   } catch (e) {
     console.error("importDefaultRules failed:", e);
     return false;

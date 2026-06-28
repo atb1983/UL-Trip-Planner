@@ -7,7 +7,48 @@ const GearLogicManagerComponent = {
    * @param {Array<Object>} rules - An array of gear logic rules.
    * @returns {string} HTML string for the gear logic manager.
    */
-  render(rules, sleepRules = []) {
+  render(rules, sleepRules = [], dogComing = false) {
+
+    if (rules.length === 0 && sleepRules.length === 0) {
+      return `
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+        <div class="glm-onboarding-overlay" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 450px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; margin: 20px; box-sizing: border-box;">
+          <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🤖</div>
+          <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Item Recommendation Engine</h2>
+          <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
+            Get started by importing default rules or creating a custom recommendation rule to automatically suggest clothing layers and sleep system components based on your trip profile.
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
+            <button onclick="window.globalImportDefaultRules('all')" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;">
+              📥 Import Default Rules
+            </button>
+            <button onclick="window.globalTriggerCSVRuleImport('clothing')" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;">
+              📁 Import from CSV
+            </button>
+            <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;">
+              ➕ Create Custom Rule
+            </button>
+
+          </div>
+          <style>
+            @keyframes float {
+              0% { transform: translateY(0px); }
+              50% { transform: translateY(-10px); }
+              100% { transform: translateY(0px); }
+            }
+            .glm-onboarding-overlay button:hover {
+              transform: translateY(-2px);
+              filter: brightness(1.1);
+            }
+            .glm-onboarding-overlay button:active {
+              transform: translateY(0);
+            }
+          </style>
+          <div id="glm-loading-spinner" class="spinner hidden" style="margin-top:20px;"></div>
+        </div>
+      `;
+    }
+
 
     const selectHeaderClothing = `
                 <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
@@ -236,7 +277,7 @@ const GearLogicManagerComponent = {
     const renderSingleRow = (r, idx, isSleep, isGroupEnd = false) => {
       const isModified = !!r.override;
       const tStyles = getStylesForTemp(r.temp);
-      
+
       let rowBg = '#0b1021';
       if (isSleep) {
         rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
@@ -474,10 +515,10 @@ const GearLogicManagerComponent = {
                    class="glm-search-input"
                    onkeyup="window.globalFilterLogicTable(this.value)">
           </div>
-          <div class="glm-stats-wrap">
+          <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
-            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0;">⚙️ Settings</button>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add</button>
+            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
@@ -619,11 +660,10 @@ const GearLogicManagerComponent = {
           </table>
         </div>
       </div>
+      <div id="glm-clothing-grouped-view" class="glm-view-container hidden">
+        ${groupedClothingHtml}
+      </div>
     </div>
-    <div id="glm-clothing-grouped-view" class="glm-view-container hidden">
-      ${groupedClothingHtml}
-    </div>
-  </div>
 
   
   <div class="glm-tab-content sleep-tab-content hidden">
@@ -719,6 +759,7 @@ const GearLogicManagerComponent = {
         </div>
       </div>
       </div>
+      </div>
 
         <!-- Right Side: Settings Panel -->
         <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
@@ -758,11 +799,99 @@ const GearLogicManagerComponent = {
             </div>
           </div>
         </div>
-
-
-
+      </div>
+      <div id="glm-bulk-actions-bar" class="glm-bulk-actions-bar hidden">
+        <span id="glm-bulk-select-count">0 rows selected</span>
+        <div class="glm-bulk-divider"></div>
+        <button onclick="window.globalBulkDuplicateRules()" class="glm-bulk-btn bulk-dup-btn">📋 Duplicate</button>
+        <button onclick="window.globalBulkDeleteRules()" class="glm-bulk-btn bulk-del-btn">🗑️ Delete</button>
+        <button onclick="window.globalClearBulkSelection()" class="glm-bulk-cancel-btn">Cancel</button>
       </div>
       <style>
+        ${!dogComing ? `
+        .col-dog, .col-sleep-dog, th.col-dog, th.col-sleep-dog, td.col-dog, td.col-sleep-dog {
+          display: none !important;
+        }
+        ` : ''}
+
+        /* Floating Bulk Actions Bar */
+        .glm-bulk-actions-bar {
+          position: fixed;
+          bottom: 24px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: rgba(24, 28, 46, 0.95);
+          border: 1px solid rgba(52, 152, 219, 0.4);
+          box-shadow: 0 20px 40px rgba(0,0,0,0.6), 0 0 15px rgba(52,152,219,0.15);
+          border-radius: 12px;
+          padding: 8px 16px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          z-index: 10000;
+          backdrop-filter: blur(10px);
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .glm-bulk-actions-bar.hidden {
+          opacity: 0;
+          transform: translate(-50%, 40px) !important;
+          pointer-events: none;
+        }
+        #glm-bulk-select-count {
+          color: #fff;
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+        .glm-bulk-divider {
+          width: 1px;
+          height: 16px;
+          background: rgba(255,255,255,0.12);
+        }
+        .glm-bulk-btn {
+          border: none;
+          padding: 6px 12px;
+          border-radius: 6px;
+          font-size: 11px;
+          font-weight: bold;
+          cursor: pointer;
+          transition: all 0.2s;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .bulk-dup-btn {
+          background: rgba(52, 152, 219, 0.15);
+          border: 1px solid rgba(52, 152, 219, 0.3);
+          color: #5dade2;
+        }
+        .bulk-dup-btn:hover {
+          background: rgba(52, 152, 219, 0.3);
+          transform: translateY(-1px);
+        }
+        .bulk-del-btn {
+          background: rgba(231, 76, 60, 0.15);
+          border: 1px solid rgba(231, 76, 60, 0.3);
+          color: #ff7675;
+        }
+        .bulk-del-btn:hover {
+          background: rgba(231, 76, 60, 0.3);
+          transform: translateY(-1px);
+        }
+        .glm-bulk-cancel-btn {
+          background: transparent;
+          border: none;
+          color: rgba(255,255,255,0.4);
+          cursor: pointer;
+          font-size: 11px;
+          font-weight: 600;
+          transition: color 0.2s;
+        }
+        .glm-bulk-cancel-btn:hover {
+          color: #fff;
+        }
+
 :root {
   --control-height: 36px;
   --font-family: 'Inter', sans-serif;
@@ -1020,6 +1149,7 @@ const GearLogicManagerComponent = {
           display: flex !important;
           align-items: center !important;
           gap: 10px !important;
+          flex-shrink: 0 !important;
         }
         .glm-font-adjust {
           display: inline-flex !important;

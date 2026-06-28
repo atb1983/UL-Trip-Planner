@@ -2,34 +2,8 @@ location list
  - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
 
 
-bugs: are on teh step_dashboard -> plugins - > if selecting all plugins  - > save configruation. we take the user automatically to teh dashboard   to the tab briefing. this is not correct. 
-
-
 Profile
 add a way to send feedback
-
-
-⚙️  LOGIC engine screen  
-- we need a way to seelct all 
-- the settings  button doesnt´show the panel (which should be shown at the right side )
-- ➕ Add New Recommendation Rule add a new tag. that allow us to quickly select closet gear elements for each column (i.e. active, carry etc)
-
-- add new button and setting take too much space leavign the search input box (which is the most importatnt) without space. it should be the other way arround
-- on teh settings we should be able to switch between normal table view, group by activity (it shows different tables per each activity)
-- if on the plugins view some of the activities are hiddens, we need to gray out those rows beloging to those hidden activities and they should be locked 
-
-- panel should be moved to the right, and the settings button should be able to hide or show it
-- duplicate button, update should be a soft refresh
-- delete need some confirmation
-- import from csv need some validation , we need an export to csv as well. 
-- ➕ Add New Recommendation Rule fields are in a dropbox but the. text is not not vertically aligend and some Temperature Range are missing and the order is not correct
-
-  - we should be able to delete should be a soft update. 
-  - the positionining of the preview clothing layout is incorrect . it shows offset down instead of vertically centered to the row 
-📐 Display Preferences, View Layout segmented control doesn´t show icons but a text
-
-➕ Add or Edit Recommendation Rule, remove teh dialgo and show the  👕 Clothing Layout dialog instead but it is editable. where the temperature and category are editable, keep the design as it is but if you click on any of those it whould show a dropdownlist with the correct options
-    📋 View Layout segmeented control should have icons only instead of a dropdown list.   the checkbox of the table in order to select a table should be bigger and vertically centered to the row. 
 
 
 
