@@ -4,6 +4,13 @@
 const APP_VERSION = "v1.4.0-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd.HHmm");
 
 /**
+ * Global helper function for templates and scriptlets to include nested files.
+ */
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+/**
  * CommonUtils: Shared utility methods for string processing and HTML manipulation.
  */
 const CommonUtils = {
