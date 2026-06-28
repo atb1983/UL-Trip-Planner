@@ -38,13 +38,22 @@
           const status = await window.API.ImportAPI.checkStatus();
 
           if (!status.hasData) {
+        // Directly check if the gear library has items, which is more reliable
+        // than a separate status check.
+        if (typeof window.API !== 'undefined' && window.API.GearAPI && window.API.GearAPI.getLibrary) {
+          const gearLibrary = await window.API.GearAPI.getLibrary();
+          
+          // The library is considered empty if it's not an array or has 0 items.
+          if (!Array.isArray(gearLibrary) || gearLibrary.length === 0) {
             console.warn('⚠️  Gear data not found, showing import dialog');
             this.showImportDialog();
           } else {
             console.log(`✅ Gear data found (last updated: ${status.lastUpdated})`);
+            console.log(`✅ Gear data found (${gearLibrary.length} items in library)`);
           }
         } else {
           console.warn('⚠️  ImportAPI not available, skipping gear data check');
+          console.warn('⚠️  GearAPI.getLibrary not available, skipping gear data check');
         }
       } catch (error) {
         console.warn('⚠️  Could not check gear data status:', error.message);
