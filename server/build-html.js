@@ -65,6 +65,7 @@ function build() {
   
   const filesToProcess = [
     { input: 'Dialog.html', output: 'index.html' },
+    { input: 'Landing.html', output: 'landing.html' },
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
     { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },

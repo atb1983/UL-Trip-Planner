@@ -548,6 +548,14 @@
       }
     }
 
+    // Switch tab if mode or tab is set to register in the URL
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const mode = urlParams.get('mode') || urlParams.get('tab');
+      if (mode === 'register' || mode === 'signup') {
+        switchTab('register');
+      }
+    });
   </script>
 </body>
 
