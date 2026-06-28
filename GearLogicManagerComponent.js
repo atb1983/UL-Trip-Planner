@@ -802,6 +802,21 @@ const GearLogicManagerComponent = {
           vertical-align: middle !important;
         }
 
+        
+        /* Settings panel toggle */
+        .glm-settings-column.glm-settings-hidden {
+          display: none !important;
+        }
+
+        /* Duplicate highlight flash */
+        @keyframes row-flash {
+          0% { background: #2ecc71 !important; box-shadow: 0 0 15px #2ecc71; }
+          100% { }
+        }
+        .row-highlight {
+          animation: row-flash 2.5s ease-out !important;
+        }
+
         /* Sort indicators */
         .sort-indicator {
           display: inline-block;
