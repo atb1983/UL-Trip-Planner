@@ -1,0 +1,242 @@
+<script>
+/**
+ * Component_UserProfile.html
+ * Handles the UI and logic for the user profile and account management modal.
+ */
+
+async function globalOpenProfileModal() {
+  globalToggleGlobalMenu();
+  globalShowModalLoading("👥 USER PROFILE", "Loading profile stats...");
+  
+  google.script.run
+    .withSuccessHandler(async stats => {
+      const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
+      const userName = document.getElementById('menu-user-name')?.textContent || 'User';
+      const userEmail = document.getElementById('menu-user-email')?.textContent || '';
+      const initial = userName.charAt(0).toUpperCase();
+
+      // Fetch verification status from /api/auth/check
+      let isEmailVerified = true;
+      let isGoogleUser = false;
+      try {
+        const checkRes = await fetch('/api/auth/check');
+        const checkData = await checkRes.json();
+        if (checkData.authenticated && checkData.user) {
+          isEmailVerified = checkData.user.isEmailVerified;
+          isGoogleUser = checkData.user.authType === 'google';
+        }
+      } catch(e) {}
+
+      const verificationBanner = isGoogleUser ? '' : (isEmailVerified
+        ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
+             <span>✅</span><span>Email verified</span>
+           </div>`
+        : '');
+
+      const profileHtml = `
+        <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+          <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
+            <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: white;">
+              ${initial}
+            </div>
+            <div style="flex: 1; overflow: hidden;">
+              <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
+              <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+            </div>
+          </div>
+
+          ${verificationBanner}
+          <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
+              <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
+              <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+              <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
+              <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 25px;">
+            <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
+              👥 ADVENTURE TEAM
+            </button>
+          </div>
+
+          <!-- Account Section -->
+          <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
+          <div style="display: flex; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
+            <!-- Change Password Row -->
+            <div>
+              <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;">
+                🔒 CHANGE PASSWORD
+              </button>
+              <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+                <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+                <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+                <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                  Update Password
+                </button>
+                <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+              </div>
+            </div>
+
+            <!-- Delete Account Row -->
+            <div>
+              <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
+                🗑️ DELETE ACCOUNT
+              </button>
+              <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
+                <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
+                <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+                <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+                  Permanently Delete My Account
+                </button>
+                <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+              </div>
+            </div>
+
+            <!-- Sign Out Row -->
+            <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+              🚪 SIGN OUT
+            </button>
+          </div>
+        </div>
+      `;
+      globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+    })
+    .withFailureHandler(err => {
+      globalShowWebAppModal(`<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load profile stats: ${err.message}</div>`, "👥 USER PROFILE", false);
+    })
+    .getUserProfileStats();
+}
+window.globalOpenProfileModal = globalOpenProfileModal;
+
+function globalHandleProfileChangePassword() {
+  const oldPassword = document.getElementById('profile-old-password').value;
+  const newPassword = document.getElementById('profile-new-password').value;
+  const msgEl = document.getElementById('profile-pw-message');
+  const btn = document.getElementById('profile-save-pw-btn');
+
+  if (!oldPassword || !newPassword) {
+    msgEl.style.color = '#ff7675';
+    msgEl.textContent = 'Please fill out both fields.';
+    return;
+  }
+  if (newPassword.length < 6) {
+    msgEl.style.color = '#ff7675';
+    msgEl.textContent = 'New password must be at least 6 characters.';
+    return;
+  }
+
+  msgEl.style.color = '#888';
+  msgEl.textContent = 'Updating...';
+  btn.disabled = true;
+
+  fetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldPassword, newPassword })
+  })
+    .then(res => res.json().then(data => ({ status: res.status, data })))
+    .then(({ status, data }) => {
+      btn.disabled = false;
+      if (status === 200) {
+        msgEl.style.color = '#2ecc71';
+        msgEl.textContent = 'Password updated successfully!';
+        document.getElementById('profile-old-password').value = '';
+        document.getElementById('profile-new-password').value = '';
+      } else {
+        msgEl.style.color = '#ff7675';
+        msgEl.textContent = data.error || 'Failed to update password.';
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'Network error occurred.';
+      console.error(err);
+    });
+}
+window.globalHandleProfileChangePassword = globalHandleProfileChangePassword;
+
+function globalHandleDeleteAccount() {
+  const password = document.getElementById('profile-delete-password').value;
+  const msgEl = document.getElementById('profile-delete-message');
+  const btn = document.getElementById('profile-delete-btn');
+
+  if (!password) {
+    msgEl.style.color = '#ff7675';
+    msgEl.textContent = 'Please enter your password to confirm deletion.';
+    return;
+  }
+
+  if (!confirm('Are you absolutely sure you want to permanently delete your account? This cannot be undone.')) {
+    return;
+  }
+
+  msgEl.style.color = '#888';
+  msgEl.textContent = 'Deleting account...';
+  btn.disabled = true;
+
+  fetch('/api/auth/delete-account', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password })
+  })
+    .then(res => res.json().then(data => ({ status: res.status, data })))
+    .then(({ status, data }) => {
+      btn.disabled = false;
+      if (status === 200) {
+        msgEl.style.color = '#2ecc71';
+        msgEl.textContent = 'Account deleted. Redirecting...';
+        setTimeout(() => {
+          window.location.href = '/login.html';
+        }, 1500);
+      } else {
+        msgEl.style.color = '#ff7675';
+        msgEl.textContent = data.error || 'Failed to delete account.';
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'Network error occurred.';
+      console.error(err);
+    });
+}
+window.globalHandleDeleteAccount = globalHandleDeleteAccount;
+
+async function globalResendVerificationEmail(btn) {
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  try {
+    const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
+    const data = await res.json();
+    btn.textContent = '✓ Sent!';
+    btn.style.color = '#2ecc71';
+    btn.style.borderColor = 'rgba(46,204,113,0.4)';
+    setTimeout(() => {
+      btn.textContent = original;
+      btn.disabled = false;
+      btn.style.color = '#f1c40f';
+      btn.style.borderColor = 'rgba(241,196,15,0.4)';
+    }, 4000);
+  } catch(e) {
+    btn.textContent = 'Error';
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = original; }, 2000);
+  }
+}
+window.globalResendVerificationEmail = globalResendVerificationEmail;
+</script>
