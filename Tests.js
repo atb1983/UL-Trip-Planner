@@ -94,7 +94,7 @@ class SimpleTester {
     this.results.push({ group: this.currentGroup, desc, pass: !!condition });
   }
   report() {
-    console.log("🚀 UL TRIP PLANNER: TEST SUITE REPORT");
+    console.log("🚀 Pack Dialed: Trip PLanner: TEST SUITE REPORT");
     console.log("======================================");
     let passed = 0;
     this.results.forEach(r => {
