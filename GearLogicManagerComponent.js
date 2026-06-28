@@ -359,9 +359,9 @@ const GearLogicManagerComponent = {
           <div style="font-size: 32px; margin-bottom: 12px;">🏃</div>
           <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No recommendation rules defined.</div>
           <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom recommendation rule.</div>
-          <div style="display: inline-flex; justify-content: center; gap: 15px;">
+          <div style="display: inline-flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
             <button onclick="window.globalImportDefaultRules('clothing')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
-            <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">➕ Create New Rule</button>
+            <button onclick="window.globalTriggerCSVRuleImport('clothing')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📁 Import from CSV</button>
           </div>
         </td>
       </tr>
@@ -378,9 +378,9 @@ const GearLogicManagerComponent = {
           <div style="font-size: 32px; margin-bottom: 12px;">🛌</div>
           <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No sleep system rules defined.</div>
           <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom sleep system rule.</div>
-          <div style="display: inline-flex; justify-content: center; gap: 15px;">
+          <div style="display: inline-flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
             <button onclick="window.globalImportDefaultRules('sleep')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
-            <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">➕ Create New Rule</button>
+            <button onclick="window.globalTriggerCSVRuleImport('sleep')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📁 Import from CSV</button>
           </div>
         </td>
       </tr>
