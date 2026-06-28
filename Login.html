@@ -398,13 +398,9 @@
 
     <div id="unverified-message" class="error-message hidden"
       style="background: rgba(241,196,15,0.1); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); border-radius: 8px; padding: 12px 14px; margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left;">
-      <span>✉️</span>
-      <span>Your email is not verified.
-        <button id="resend-btn" onclick="resendVerification(event)"
-          style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">
-          Resend verification email
-        </button>
-      </span>
+    
+      <span id="unverified-message-text">Your email is not verified.
+
     </div>
 
     <div class="divider">
@@ -484,9 +480,10 @@
           errorDiv.style.color = '';
           errorDiv.style.borderColor = '';
           // Special handling for unverified email error on login
-          if (data.error === 'Please verify your email to log in.') {
-            unverifiedDiv.classList.remove('hidden');
-          }
+          const unverifiedText = document.getElementById('unverified-message-text');
+            if (unverifiedText) {
+              unverifiedText.innerHTML = `Your email <strong>${body.email}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">Resend verification email</button>`;
+            }
           errorDiv.textContent = data.error || defaultErrorMsg;
           errorDiv.classList.remove('hidden');
         }
