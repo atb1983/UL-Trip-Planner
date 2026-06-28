@@ -337,6 +337,25 @@ class GearRepository {
   getGearLibraryFull() {
     let masterGear = this.getMasterGearValues();
     if (masterGear.length === 0) {
+      // In local dev, if DB is empty, try to read from the source CSV directly to avoid stale PackData.js
+      if (typeof DriveApp !== 'undefined' && this.dataSource !== 'MONGODB') {
+        try {
+          // The comment in PackData.js mentions this filename.
+          const files = DriveApp.getFilesByName("atb1983's Pack.csv");
+          if (files.hasNext()) {
+            console.log("> [GEAR_REPO] Found 'atb1983's Pack.csv', parsing for live fallback gear library...");
+            const csvData = files.next().getBlob().getDataAsString();
+            const data = Utilities.parseCsv(csvData);
+            if (data.length > 1) {
+              masterGear = data; // Populate masterGear with CSV data
+            }
+          }
+        } catch (e) {
+          console.warn("> [GEAR_REPO] Failed to parse fallback CSV: " + e.message);
+        }
+      }
+    }
+    if (masterGear.length === 0) {
       if (this.dataSource !== 'MONGODB' && typeof STATIC_PACK_DATA !== 'undefined' && STATIC_PACK_DATA && STATIC_PACK_DATA.length > 0) {
         return STATIC_PACK_DATA.map(item => {
           const markedAsWeightType = item.markedAsWeightType !== undefined
@@ -396,10 +415,20 @@ class GearRepository {
     return masterGear.slice(1).map(row => {
       const weightVal = idxWeight !== -1 ? parseFloat(row[idxWeight]) || 0 : 0;
       const weightTypeVal = idxMarkedAsWeightType !== -1 && row[idxMarkedAsWeightType] !== "" ? parseInt(row[idxMarkedAsWeightType], 10) || 0 : 0;
+      const categoryVal = idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other";
+
+      let tagsArray = [];
+      if (idxTags !== -1 && row[idxTags]) {
+        tagsArray = Array.isArray(row[idxTags]) ? row[idxTags] : row[idxTags].toString().split(',').map(t => t.trim()).filter(Boolean);
+      }
+      // Per user request: if category is present, add it to tags.
+      if (categoryVal !== "Other" && !tagsArray.map(t => t.toLowerCase()).includes(categoryVal.toLowerCase())) {
+        tagsArray.push(categoryVal);
+      }
 
       const itemObj = {
         brand: idxBrand !== -1 && row[idxBrand] ? row[idxBrand].toString().trim() : "",
-        category: idxCategory !== -1 && row[idxCategory] ? row[idxCategory].toString().trim() : "Other",
+        category: categoryVal,
         description: idxDescription !== -1 && row[idxDescription] ? row[idxDescription].toString().trim() : "",
         imageUrl: idxImageUrl !== -1 && row[idxImageUrl] ? row[idxImageUrl].toString().trim() : "",
         item: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
@@ -413,7 +442,7 @@ class GearRepository {
         bestForTemp: idxBestForTemp !== -1 && row[idxBestForTemp] ? row[idxBestForTemp].toString().trim() : "any",
         bestForActivity: idxBestForActivity !== -1 && row[idxBestForActivity] ? row[idxBestForActivity].toString().trim() : "any",
         weight: weightVal,
-        tags: idxTags !== -1 && row[idxTags] ? (Array.isArray(row[idxTags]) ? row[idxTags] : row[idxTags].toString().split(',').map(t => t.trim()).filter(Boolean)) : [],
+        tags: tagsArray,
 
         name: idxItem !== -1 && row[idxItem] ? row[idxItem].toString().trim() : "",
         displayName: idxListSubtitle !== -1 && row[idxListSubtitle] ? row[idxListSubtitle].toString().trim() : "",
