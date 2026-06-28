@@ -399,7 +399,7 @@
     <div id="unverified-message" class="error-message hidden"
       style="background: rgba(241,196,15,0.1); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); border-radius: 8px; padding: 12px 14px; margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left;">
 
-      <span id="unverified-message-text">Your email is not verified.
+      <span id="unverified-message-text">Your email is not verified.</span>
 
     </div>
 
@@ -449,10 +449,10 @@
       unverifiedDiv.classList.add('hidden');
 
       try {
-        const response = await fetch(url, {
+        const response = await fetch(url, { // No change here
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
+          body: JSON.stringify(body) // No change here
         });
 
         const data = await response.json();
@@ -479,14 +479,18 @@
           errorDiv.style.background = '';
           errorDiv.style.color = '';
           errorDiv.style.borderColor = '';
-          // Special handling for unverified email error on login
-          const unverifiedText = document.getElementById('unverified-message-text');
-            if (unverifiedText) {
+
+          if (data.error && data.error.toLowerCase().includes('verify your email')) {
+            const unverifiedText = document.getElementById('unverified-message-text');
+            if (unverifiedText && body.email) {
               unverifiedText.innerHTML = `Your email <strong>${body.email}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">Resend verification email</button>`;
             }
-          errorDiv.textContent = data.error || defaultErrorMsg;
-          errorDiv.classList.remove('hidden');
-        }
+            unverifiedDiv.style.display = 'flex';
+          } else {
+            errorDiv.textContent = data.error || defaultErrorMsg;
+            errorDiv.classList.remove('hidden');
+          }
+        } // No change here
       } catch (err) {
         errorDiv.textContent = 'A network error occurred. Please try again.';
         errorDiv.classList.remove('hidden');
@@ -550,6 +554,11 @@
 
     // Switch tab if mode or tab is set to register in the URL
     window.addEventListener('DOMContentLoaded', () => {
+      // Always clear storage on loading the login page to ensure a clean state.
+      // This prevents any stale data from a previous session from interfering.
+      localStorage.clear();
+      sessionStorage.clear();
+
       const urlParams = new URLSearchParams(window.location.search);
       const mode = urlParams.get('mode') || urlParams.get('tab');
       if (mode === 'register' || mode === 'signup') {
