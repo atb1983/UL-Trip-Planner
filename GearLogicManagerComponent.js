@@ -461,8 +461,9 @@ const GearLogicManagerComponent = {
       <div class="glm-info-banner" id="glm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip. Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>. Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
+          <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
         </div>
+        <button class="glm-info-close" onclick="window.globalHideInfoBanner(event)" title="Dismiss forever">&times;</button>
       </div>
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
@@ -897,25 +898,33 @@ const GearLogicManagerComponent = {
           line-height: 1.5 !important;
           font-family: var(--font-family) !important;
           display: flex !important;
-          align-items: flex-start !important;
+          align-items: center !important;
           gap: 10px !important;
           box-sizing: border-box !important;
         }
         .glm-info-banner span {
           font-size: 14px !important;
-          line-height: 1.2 !important;
+          line-height: 1 !important;
         }
         .glm-info-close {
-          background: transparent !important;
-          border: none !important;
-          color: #888 !important;
-          font-size: 18px !important;
+          background: rgba(255,255,255,0.05) !important;
+          border: 1px solid rgba(255,255,255,0.1) !important;
+          color: #aaa !important;
+          font-size: 14px !important;
+          font-weight: bold !important;
           cursor: pointer !important;
-          margin: -6px -6px 0 0 !important;
-          padding: 0 4px !important;
-          opacity: 0.5 !important;
+          opacity: 0.6 !important;
           transition: all 0.2s ease !important;
           line-height: 1 !important;
+          width: 22px !important;
+          height: 22px !important;
+          border-radius: 50% !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          flex-shrink: 0 !important;
         }
         .glm-info-close:hover {
           opacity: 1 !important;
