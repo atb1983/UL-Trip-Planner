@@ -7079,57 +7079,10 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     badges.style.whiteSpace = 'nowrap';
     badges.style.flexShrink = '0';
 
-    if (isEditable) {
-      const actVal = activityText;
-      const tempVal = tempText.toLowerCase();
-      const loadoutVal = loadout.toLowerCase();
-      
-      const actSelectHtml = `
-        <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
-          <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
-          <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
-          <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
-          <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
-        </select>
-      `;
-      
-      const tempSelectHtml = `
-        <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
-          <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18</option>
-          <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
-          <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
-          <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
-          <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
-          <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
-          <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
-          <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0</option>
-        </select>
-      `;
-
-      const loadoutSelectHtml = isSleep ? `
-        <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
-          <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
-        </select>
-      ` : '';
-
-      badges.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      
-      // Bind update on select changes
-      const actSelect = badges.querySelector('#glm-preview-edit-act');
-      if (actSelect) {
-        actSelect.onchange = () => {
-          updateSvgAndHotspots();
-        };
-      }
-    } else {
-      badges.innerHTML = `
-        <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-        <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
-      `;
-    }
+    badges.innerHTML = `
+      <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+    `;
     
     titleContainer.appendChild(titleText);
     titleContainer.appendChild(badges);
@@ -7170,6 +7123,76 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       ? '💡 Click any hotspot on the figure to select recommended gear.'
       : '💡 Click any hotspot on the figure to customize its suggested gear.';
     
+    if (isEditable) {
+      const controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:0 0 8px 0;';
+      
+      const actVal = activityText;
+      const tempVal = tempText.toLowerCase();
+      const loadoutVal = loadout.toLowerCase();
+      
+      const actSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
+          <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
+            <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
+            <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
+            <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
+            <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
+          </select>
+        </div>
+      `;
+      
+      const tempSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
+          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
+            <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18 (>18°C)</option>
+            <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
+            <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
+            <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
+            <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
+            <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
+            <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
+            <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0 (<0°C)</option>
+          </select>
+        </div>
+      `;
+
+      const loadoutSelectHtml = isSleep ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
+          <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
+            <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
+          </select>
+        </div>
+      ` : '';
+
+      controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      footer.appendChild(controlsRow);
+      
+      const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
+      if (actSelect) {
+        actSelect.onchange = () => {
+          const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
+          if (actBadge) actBadge.textContent = actSelect.value;
+          updateSvgAndHotspots();
+        };
+      }
+      
+      const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      if (tempSelect) {
+        tempSelect.onchange = () => {
+          const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
+          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          updateSvgAndHotspots();
+        };
+      }
+    }
+
     const buttonRow = targetDoc.createElement('div');
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
 
@@ -7554,14 +7577,16 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     </div>
   `;
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
+    const lastApi = window.lastApiResult || (window.parent && window.parent.lastApiResult);
+    const currentActivity = (lastApi && lastApi.activity) || 'hiking';
+    const dogComing = !!(lastApi && lastApi.dogComing);
     google.script.run
       .withSuccessHandler(html => {
         cachedLogicHtml = html;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
       })
-      .getGearLogicHtml(clientOverrides, currentActivity);
+      .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
 
   window.invalidateLogicCache = function () {
@@ -7980,34 +8005,37 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
   };
 
   window.globalDeleteLogicRuleRow = function (section, key) {
-    if (!confirm("Are you sure you want to delete this entire recommendation rule? This action cannot be undone.")) {
-      return;
-    }
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-    google.script.run
-      .withSuccessHandler(() => {
-        if (spinner) spinner.classList.add('hidden');
-        cachedLogicHtml = null;
-        
-        // Soft update: remove row instantly from DOM
-        const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-        rows.forEach(r => r.remove());
-        
-        if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
-        // Soft refresh parent calculations
-        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-          window.parent.globalProcessMission(activeTab, true);
-        }
-        window.globalUpdateSelectAllState();
-      })
-      .withFailureHandler(err => {
-        if (spinner) spinner.classList.add('hidden');
-        alert("Failed to delete rule: " + err.message);
-      })
-      .deleteLogicRule(section, key);
+    window.globalShowDeleteConfirmModal(
+      "Delete Recommendation Rule",
+      "Are you sure you want to delete this entire recommendation rule? This action cannot be undone.",
+      () => {
+        const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+        const spinner = doc.getElementById('glm-loading-spinner');
+        if (spinner) spinner.classList.remove('hidden');
+        google.script.run
+          .withSuccessHandler(() => {
+            if (spinner) spinner.classList.add('hidden');
+            cachedLogicHtml = null;
+            
+            // Soft update: remove row instantly from DOM
+            const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+            rows.forEach(r => r.remove());
+            
+            if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
+            // Soft refresh parent calculations
+            if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+              const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+              window.parent.globalProcessMission(activeTab, true);
+            }
+            window.globalUpdateSelectAllState();
+          })
+          .withFailureHandler(err => {
+            if (spinner) spinner.classList.add('hidden');
+            alert("Failed to delete rule: " + err.message);
+          })
+          .deleteLogicRule(section, key);
+      }
+    );
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
@@ -8090,8 +8118,8 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     
     // Header validation
     const requiredHeaders = section === 'sleep' 
-      ? ['mode', 'temp', 'pad', 'tent', 'bag', 'base']
-      : ['activity', 'temp', 'loadout', 'active', 'static'];
+      ? ['temp', 'pad', 'tent', 'bag']
+      : ['activity', 'temp'];
       
     const missing = requiredHeaders.filter(req => !headers.some(h => h.includes(req)));
     if (missing.length > 0) {
@@ -8648,7 +8676,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    const panel = doc.getElementById('glm-settings-column');
+    let panel = doc.getElementById('glm-settings-column');
+    if (!panel && window.parent && window.parent.document) {
+      const parentIframe = window.parent.document.querySelector('#modal-body iframe');
+      if (parentIframe && parentIframe.contentDocument) {
+        panel = parentIframe.contentDocument.getElementById('glm-settings-column');
+      }
+    }
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
       localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
@@ -9448,6 +9482,25 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
           
+          // Save overrides to client localStorage
+          if (window.globalPreferenceManager) {
+            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            logicOverrides[key] = updatedGear;
+            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else if (window.parent && window.parent.globalPreferenceManager) {
+            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            logicOverrides[key] = updatedGear;
+            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else {
+            try {
+              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+              current[key] = updatedGear;
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            } catch (e) {
+              console.error("Failed to write to localStorage fallback:", e);
+            }
+          }
+
           google.script.run
             .withSuccessHandler(() => {
               if (spinner) spinner.classList.add('hidden');
@@ -9557,17 +9610,21 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       cb.checked = totalCount > 0 && checkedCount === totalCount;
     });
     
-    // Toggle visibility of bulk action buttons
-    const bulkDelBtn = doc.getElementById('glm-bulk-delete-btn');
-    const bulkResetBtn = doc.getElementById('glm-bulk-reset-btn');
+    // Toggle visibility of bulk action bar
+    const bulkBar = doc.getElementById('glm-bulk-actions-bar');
+    const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
     
-    if (bulkDelBtn) bulkDelBtn.classList.toggle('hidden', !hasSelections);
-    if (bulkResetBtn) bulkResetBtn.classList.toggle('hidden', !hasSelections);
+    if (bulkBar) {
+      bulkBar.classList.toggle('hidden', !hasSelections);
+      if (bulkCountEl) {
+        bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
+      }
+    }
   };
 
   // Bulk delete selected rules
-  window.globalBulkDeleteRules = async function() {
+  window.globalBulkDeleteRules = function() {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -9580,9 +9637,67 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
     
-    if (!confirm(`Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`)) {
-      return;
+    window.globalShowDeleteConfirmModal(
+      "Delete Selected Rules",
+      `Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`,
+      async () => {
+        const spinner = doc.getElementById('glm-loading-spinner');
+        if (spinner) spinner.classList.remove('hidden');
+        
+        let successCount = 0;
+        for (const cb of selectedCbs) {
+          const key = cb.getAttribute('data-key');
+          try {
+            await new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler(() => {
+                  // Soft remove from DOM
+                  const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+                  rows.forEach(r => r.remove());
+                  successCount++;
+                  resolve();
+                })
+                .withFailureHandler(reject)
+                .deleteLogicRule(activeSection, key);
+            });
+          } catch (err) {
+            console.error("Bulk delete failed for rule key " + key + ":", err);
+          }
+        }
+        
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(`Successfully deleted ${successCount} rules.`);
+        } else {
+          alert(`Successfully deleted ${successCount} rules.`);
+        }
+        
+        window.globalUpdateSelectAllState();
+        
+        // Soft refresh parent calculations
+        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+      }
+    );
+  };
+
+  // Bulk duplicate selected rules
+  window.globalBulkDuplicateRules = async function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
     }
+    
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    
+    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
+    if (selectedCbs.length === 0) return;
     
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
@@ -9594,17 +9709,14 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         await new Promise((resolve, reject) => {
           google.script.run
             .withSuccessHandler(() => {
-              // Soft remove from DOM
-              const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-              rows.forEach(r => r.remove());
               successCount++;
               resolve();
             })
             .withFailureHandler(reject)
-            .deleteLogicRule(activeSection, key);
+            .copyLogicRule(activeSection, key);
         });
       } catch (err) {
-        console.error("Bulk delete failed for rule key " + key + ":", err);
+        console.error("Bulk duplicate failed for rule key " + key + ":", err);
       }
     }
     
@@ -9612,80 +9724,68 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     cachedLogicHtml = null;
     
     if (typeof globalShowToast === 'function') {
-      globalShowToast(`Successfully deleted ${successCount} rules.`);
+      globalShowToast(`Successfully duplicated ${successCount} rules.`);
     } else {
-      alert(`Successfully deleted ${successCount} rules.`);
+      alert(`Successfully duplicated ${successCount} rules.`);
     }
     
-    window.globalUpdateSelectAllState();
-    
-    // Soft refresh parent calculations
-    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-      window.parent.globalProcessMission(activeTab, true);
-    }
-  };
-
-  // Bulk reset selected rules
-  window.globalBulkResetRules = async function() {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-    
-    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
-    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-    
-    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
-    if (selectedCbs.length === 0) return;
-    
-    if (!confirm(`Reset the ${selectedCbs.length} selected rules to defaults?`)) {
-      return;
-    }
-    
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-    
-    let successCount = 0;
-    for (const cb of selectedCbs) {
-      const key = cb.getAttribute('data-key');
-      try {
-        await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(() => {
-              successCount++;
-              resolve();
-            })
-            .withFailureHandler(reject)
-            .resetGearOverride(activeSection, key);
-        });
-      } catch (err) {
-        console.error("Bulk reset failed for rule key " + key + ":", err);
-      }
-    }
-    
-    if (spinner) spinner.classList.add('hidden');
-    cachedLogicHtml = null;
-    
-    // Soft reload manager to display default values correctly
     if (typeof loadGearLogicManager === 'function') {
       loadGearLogicManager();
     }
     
-    if (typeof globalShowToast === 'function') {
-      globalShowToast(`Successfully reset ${successCount} rules.`);
-    } else {
-      alert(`Successfully reset ${successCount} rules.`);
-    }
-    
     window.globalUpdateSelectAllState();
-    
-    // Soft refresh parent calculations
-    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-      window.parent.globalProcessMission(activeTab, true);
+  };
+
+  // Clear bulk selection
+  window.globalClearBulkSelection = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
     }
+    const checkboxes = doc.querySelectorAll('input.glm-row-checkbox, input.glm-select-all-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    window.globalUpdateSelectAllState();
+  };
+
+  // Custom delete confirm modal helper
+  window.globalShowDeleteConfirmModal = function(title, message, onConfirm) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    // Check if exists
+    let existing = doc.getElementById('glm-delete-confirm-modal');
+    if (existing) existing.remove();
+    
+    const modal = doc.createElement('div');
+    modal.id = 'glm-delete-confirm-modal';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; z-index:999999; font-family:\'Inter\',sans-serif; animation: fadeIn 0.2s ease-out;';
+    
+    const content = doc.createElement('div');
+    content.style.cssText = 'background:linear-gradient(160deg, #1d2136, #121524); border:1px solid rgba(231,76,60,0.4); border-radius:16px; padding:24px; width:90%; max-width:340px; text-align:center; box-shadow:0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);';
+    
+    content.innerHTML = `
+      <div style="font-size:40px; margin-bottom:16px;">⚠️</div>
+      <h3 style="color:#fff; font-size:16px; margin:0 0 12px 0; font-weight:700;">${title}</h3>
+      <p style="color:rgba(255,255,255,0.7); font-size:12px; margin:0 0 24px 0; line-height:1.5;">${message}</p>
+      <div style="display:flex; gap:10px;">
+        <button id="glm-del-cancel" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s;">Cancel</button>
+        <button id="glm-del-confirm" style="flex:1; padding:10px; border-radius:8px; border:none; background:#e74c3c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; box-shadow:0 4px 15px rgba(231,76,60,0.3);">Delete</button>
+      </div>
+    `;
+    
+    modal.appendChild(content);
+    doc.body.appendChild(modal);
+    
+    const close = () => { modal.remove(); };
+    content.querySelector('#glm-del-cancel').onclick = close;
+    content.querySelector('#glm-del-confirm').onclick = () => {
+      close();
+      if (onConfirm) onConfirm();
+    };
   };
 
   // Apply locks to hidden activities
@@ -16325,20 +16425,20 @@ document.addEventListener('click', (event) => {
     }
   };
 
-  window.globalToggleKeyInput = function(id) {
+  window.globalToggleKeyInput = function (id) {
     const el = document.getElementById(`key-container-${id}`);
     if (el) {
       el.style.display = el.style.display === 'none' ? 'block' : 'none';
     }
   };
 
-  window.globalSaveSingleApiKey = async function(id, keyName) {
+  window.globalSaveSingleApiKey = async function (id, keyName) {
     const input = document.getElementById(`key-input-${id}`);
     if (!input) return;
     const newVal = input.value.trim();
-    
+
     window.currentPluginsApiKeys[keyName] = newVal;
-    
+
     Object.keys(pluginKeysMap).forEach(pid => {
       if (pluginKeysMap[pid].keyName === keyName) {
         const siblingInput = document.getElementById(`key-input-${pid}`);
@@ -16356,7 +16456,7 @@ document.addEventListener('click', (event) => {
       if (data && data.success) {
         globalShowToast("API key saved successfully!");
         const hasKey = newVal.length > 0;
-        
+
         Object.keys(pluginKeysMap).forEach(pid => {
           if (pluginKeysMap[pid].keyName === keyName) {
             const container = document.getElementById(`key-container-${pid}`);
@@ -16415,20 +16515,20 @@ document.addEventListener('click', (event) => {
         renderPluginsModalWithTiers({
           celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
           insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
-          locations: 'pro', packwizard: 'pro', mock: 'pro', history: 'basic',
-          weather: 'basic', geolocation: 'basic', logicManager: 'basic'
+          locations: 'basic', packwizard: 'pro', mock: 'pro', history: 'basic',
+          weather: 'basic', geolocation: 'basic', logicManager: 'pro'
         }, userApiKeys, isDeveloper);
       })
       .getPluginTiers();
   }
   window.globalOpenPluginsModal = globalOpenPluginsModal;
 
-  window.globalSwitchPluginTab = function(tabName) {
+  window.globalSwitchPluginTab = function (tabName) {
     const basicBtn = document.getElementById('plugin-tab-basic-btn');
     const proBtn = document.getElementById('plugin-tab-pro-btn');
     const basicTab = document.getElementById('plugin-tab-basic');
     const proTab = document.getElementById('plugin-tab-pro');
-    
+
     if (tabName === 'basic') {
       if (basicBtn) basicBtn.classList.add('active');
       if (proBtn) proBtn.classList.remove('active');
@@ -16471,7 +16571,7 @@ document.addEventListener('click', (event) => {
       const isPro = tier === 'pro';
       const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
       const badgeText = isPro ? 'PRO' : 'BASIC';
-      
+
       const pObj = pluginList.find(p => p.id === id);
       const isCard = pObj ? pObj.isCard : false;
       const cardTagHtml = isCard ? `<span style="font-size: 8px; font-weight: 900; background: rgba(52, 152, 219, 0.15); color: #3498db; border: 1px solid rgba(52, 152, 219, 0.3); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">CARD</span>` : '';
@@ -16484,7 +16584,7 @@ document.addEventListener('click', (event) => {
       if (keyInfo) {
         const currentKeyVal = window.currentPluginsApiKeys[keyInfo.keyName] || '';
         const hasKey = currentKeyVal.trim().length > 0;
-        
+
         if (isDeveloper) {
           warningHtml = `
             <div class="key-status-label" style="display: flex; align-items: center; margin-top: 6px; font-size: 11px; white-space: nowrap;">
@@ -16496,9 +16596,9 @@ document.addEventListener('click', (event) => {
         } else {
           warningHtml = `
             <div class="key-status-label" style="display: flex; align-items: center; margin-top: 6px; font-size: 11px; white-space: nowrap;">
-              ${hasKey 
-                ? '<span style="color:#2ecc71; font-weight: 600;">🔑 Key configured</span>' 
-                : `<button type="button" onclick="event.stopPropagation(); window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); })" style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; transition: background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">⚠️ API Key required</button>`}
+              ${hasKey
+              ? '<span style="color:#2ecc71; font-weight: 600;">🔑 Key configured</span>'
+              : `<button type="button" onclick="event.stopPropagation(); window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); })" style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; transition: background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">⚠️ API Key required</button>`}
             </div>
           `;
 
@@ -16663,17 +16763,19 @@ document.addEventListener('click', (event) => {
       <div style="padding: 10px 20px; color: #fff;">
         <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
         
+                <!-- Select All Row -->
+        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 12px 15px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+          <input type="checkbox" id="select-all-plugins" onchange="globalToggleSelectAllPlugins(this.checked)" style="width: 22px; height: 22px; cursor: pointer; margin: 0;">
+          <label for="select-all-plugins" style="font-weight: 700; color: #eee; font-size: 13px; cursor: pointer; margin: 0; line-height: 1;">SELECT ALL PLUGINS</label>
+        </div>
+
+        
         <!-- Segmented Control Tabs -->
         <div class="segmented-control" style="margin-bottom: 20px;">
           <button type="button" class="tab-btn active" id="plugin-tab-basic-btn" onclick="globalSwitchPluginTab('basic')">🟢 Basic Plugins</button>
           <button type="button" class="tab-btn" id="plugin-tab-pro-btn" onclick="globalSwitchPluginTab('pro')">🟡 Pro Plugins</button>
         </div>
 
-        <!-- Select All Row -->
-        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 12px 15px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
-          <input type="checkbox" id="select-all-plugins" onchange="globalToggleSelectAllPlugins(this.checked)" style="width: 22px; height: 22px; cursor: pointer; margin: 0;">
-          <label for="select-all-plugins" style="font-weight: 700; color: #eee; font-size: 13px; cursor: pointer; margin: 0; line-height: 1;">SELECT ALL PLUGINS</label>
-        </div>
 
         <!-- Tab contents -->
         <div id="plugin-tab-basic" class="plugin-tab-content">
@@ -16744,7 +16846,7 @@ document.addEventListener('click', (event) => {
     globalCloseWebAppModal();
     globalApplyPlugins();
     globalShowToast("Plugin configurations synchronized!");
-    
+
     if (typeof lastApiResult !== 'undefined' && lastApiResult) {
       const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
       globalDraw(lastApiResult, activeTab);
@@ -16795,7 +16897,7 @@ document.addEventListener('click', (event) => {
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
       if (astroBtn) astroBtn.style.display = celestial ? 'flex' : 'none';
-      
+
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
       if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
 
@@ -16816,7 +16918,7 @@ document.addEventListener('click', (event) => {
       const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
       parentCard.style.display = inspiration ? 'block' : 'none';
     }
-    
+
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
     const walkOpt = actOpts ? actOpts.querySelector('[data-value^="Walk"]') : null;
@@ -16870,7 +16972,7 @@ document.addEventListener('click', (event) => {
 
     const savedLocationsCard = document.getElementById('dashboard-saved-locations-card');
     if (savedLocationsCard) savedLocationsCard.style.display = locations ? 'flex' : 'none';
-    
+
     const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
     if (mgmtGrid) {
       mgmtGrid.style.display = 'grid';

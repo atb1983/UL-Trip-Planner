@@ -158,14 +158,16 @@
     </div>
   `;
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
+    const lastApi = window.lastApiResult || (window.parent && window.parent.lastApiResult);
+    const currentActivity = (lastApi && lastApi.activity) || 'hiking';
+    const dogComing = !!(lastApi && lastApi.dogComing);
     google.script.run
       .withSuccessHandler(html => {
         cachedLogicHtml = html;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
       })
-      .getGearLogicHtml(clientOverrides, currentActivity);
+      .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
 
   window.invalidateLogicCache = function () {
@@ -584,34 +586,37 @@
   };
 
   window.globalDeleteLogicRuleRow = function (section, key) {
-    if (!confirm("Are you sure you want to delete this entire recommendation rule? This action cannot be undone.")) {
-      return;
-    }
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-    google.script.run
-      .withSuccessHandler(() => {
-        if (spinner) spinner.classList.add('hidden');
-        cachedLogicHtml = null;
-        
-        // Soft update: remove row instantly from DOM
-        const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-        rows.forEach(r => r.remove());
-        
-        if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
-        // Soft refresh parent calculations
-        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-          window.parent.globalProcessMission(activeTab, true);
-        }
-        window.globalUpdateSelectAllState();
-      })
-      .withFailureHandler(err => {
-        if (spinner) spinner.classList.add('hidden');
-        alert("Failed to delete rule: " + err.message);
-      })
-      .deleteLogicRule(section, key);
+    window.globalShowDeleteConfirmModal(
+      "Delete Recommendation Rule",
+      "Are you sure you want to delete this entire recommendation rule? This action cannot be undone.",
+      () => {
+        const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+        const spinner = doc.getElementById('glm-loading-spinner');
+        if (spinner) spinner.classList.remove('hidden');
+        google.script.run
+          .withSuccessHandler(() => {
+            if (spinner) spinner.classList.add('hidden');
+            cachedLogicHtml = null;
+            
+            // Soft update: remove row instantly from DOM
+            const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+            rows.forEach(r => r.remove());
+            
+            if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
+            // Soft refresh parent calculations
+            if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+              const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+              window.parent.globalProcessMission(activeTab, true);
+            }
+            window.globalUpdateSelectAllState();
+          })
+          .withFailureHandler(err => {
+            if (spinner) spinner.classList.add('hidden');
+            alert("Failed to delete rule: " + err.message);
+          })
+          .deleteLogicRule(section, key);
+      }
+    );
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
@@ -694,8 +699,8 @@
     
     // Header validation
     const requiredHeaders = section === 'sleep' 
-      ? ['mode', 'temp', 'pad', 'tent', 'bag', 'base']
-      : ['activity', 'temp', 'loadout', 'active', 'static'];
+      ? ['temp', 'pad', 'tent', 'bag']
+      : ['activity', 'temp'];
       
     const missing = requiredHeaders.filter(req => !headers.some(h => h.includes(req)));
     if (missing.length > 0) {
@@ -1252,7 +1257,13 @@
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    const panel = doc.getElementById('glm-settings-column');
+    let panel = doc.getElementById('glm-settings-column');
+    if (!panel && window.parent && window.parent.document) {
+      const parentIframe = window.parent.document.querySelector('#modal-body iframe');
+      if (parentIframe && parentIframe.contentDocument) {
+        panel = parentIframe.contentDocument.getElementById('glm-settings-column');
+      }
+    }
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
       localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
@@ -2052,6 +2063,25 @@
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
           
+          // Save overrides to client localStorage
+          if (window.globalPreferenceManager) {
+            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            logicOverrides[key] = updatedGear;
+            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else if (window.parent && window.parent.globalPreferenceManager) {
+            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            logicOverrides[key] = updatedGear;
+            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else {
+            try {
+              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+              current[key] = updatedGear;
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            } catch (e) {
+              console.error("Failed to write to localStorage fallback:", e);
+            }
+          }
+
           google.script.run
             .withSuccessHandler(() => {
               if (spinner) spinner.classList.add('hidden');
@@ -2161,17 +2191,21 @@
       cb.checked = totalCount > 0 && checkedCount === totalCount;
     });
     
-    // Toggle visibility of bulk action buttons
-    const bulkDelBtn = doc.getElementById('glm-bulk-delete-btn');
-    const bulkResetBtn = doc.getElementById('glm-bulk-reset-btn');
+    // Toggle visibility of bulk action bar
+    const bulkBar = doc.getElementById('glm-bulk-actions-bar');
+    const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
     
-    if (bulkDelBtn) bulkDelBtn.classList.toggle('hidden', !hasSelections);
-    if (bulkResetBtn) bulkResetBtn.classList.toggle('hidden', !hasSelections);
+    if (bulkBar) {
+      bulkBar.classList.toggle('hidden', !hasSelections);
+      if (bulkCountEl) {
+        bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
+      }
+    }
   };
 
   // Bulk delete selected rules
-  window.globalBulkDeleteRules = async function() {
+  window.globalBulkDeleteRules = function() {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -2184,9 +2218,67 @@
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
     
-    if (!confirm(`Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`)) {
-      return;
+    window.globalShowDeleteConfirmModal(
+      "Delete Selected Rules",
+      `Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`,
+      async () => {
+        const spinner = doc.getElementById('glm-loading-spinner');
+        if (spinner) spinner.classList.remove('hidden');
+        
+        let successCount = 0;
+        for (const cb of selectedCbs) {
+          const key = cb.getAttribute('data-key');
+          try {
+            await new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler(() => {
+                  // Soft remove from DOM
+                  const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+                  rows.forEach(r => r.remove());
+                  successCount++;
+                  resolve();
+                })
+                .withFailureHandler(reject)
+                .deleteLogicRule(activeSection, key);
+            });
+          } catch (err) {
+            console.error("Bulk delete failed for rule key " + key + ":", err);
+          }
+        }
+        
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(`Successfully deleted ${successCount} rules.`);
+        } else {
+          alert(`Successfully deleted ${successCount} rules.`);
+        }
+        
+        window.globalUpdateSelectAllState();
+        
+        // Soft refresh parent calculations
+        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+      }
+    );
+  };
+
+  // Bulk duplicate selected rules
+  window.globalBulkDuplicateRules = async function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
     }
+    
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    
+    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
+    if (selectedCbs.length === 0) return;
     
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
@@ -2198,17 +2290,14 @@
         await new Promise((resolve, reject) => {
           google.script.run
             .withSuccessHandler(() => {
-              // Soft remove from DOM
-              const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-              rows.forEach(r => r.remove());
               successCount++;
               resolve();
             })
             .withFailureHandler(reject)
-            .deleteLogicRule(activeSection, key);
+            .copyLogicRule(activeSection, key);
         });
       } catch (err) {
-        console.error("Bulk delete failed for rule key " + key + ":", err);
+        console.error("Bulk duplicate failed for rule key " + key + ":", err);
       }
     }
     
@@ -2216,80 +2305,68 @@
     cachedLogicHtml = null;
     
     if (typeof globalShowToast === 'function') {
-      globalShowToast(`Successfully deleted ${successCount} rules.`);
+      globalShowToast(`Successfully duplicated ${successCount} rules.`);
     } else {
-      alert(`Successfully deleted ${successCount} rules.`);
+      alert(`Successfully duplicated ${successCount} rules.`);
     }
     
-    window.globalUpdateSelectAllState();
-    
-    // Soft refresh parent calculations
-    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-      window.parent.globalProcessMission(activeTab, true);
-    }
-  };
-
-  // Bulk reset selected rules
-  window.globalBulkResetRules = async function() {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-    
-    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
-    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-    
-    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
-    if (selectedCbs.length === 0) return;
-    
-    if (!confirm(`Reset the ${selectedCbs.length} selected rules to defaults?`)) {
-      return;
-    }
-    
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-    
-    let successCount = 0;
-    for (const cb of selectedCbs) {
-      const key = cb.getAttribute('data-key');
-      try {
-        await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(() => {
-              successCount++;
-              resolve();
-            })
-            .withFailureHandler(reject)
-            .resetGearOverride(activeSection, key);
-        });
-      } catch (err) {
-        console.error("Bulk reset failed for rule key " + key + ":", err);
-      }
-    }
-    
-    if (spinner) spinner.classList.add('hidden');
-    cachedLogicHtml = null;
-    
-    // Soft reload manager to display default values correctly
     if (typeof loadGearLogicManager === 'function') {
       loadGearLogicManager();
     }
     
-    if (typeof globalShowToast === 'function') {
-      globalShowToast(`Successfully reset ${successCount} rules.`);
-    } else {
-      alert(`Successfully reset ${successCount} rules.`);
-    }
-    
     window.globalUpdateSelectAllState();
-    
-    // Soft refresh parent calculations
-    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-      window.parent.globalProcessMission(activeTab, true);
+  };
+
+  // Clear bulk selection
+  window.globalClearBulkSelection = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
     }
+    const checkboxes = doc.querySelectorAll('input.glm-row-checkbox, input.glm-select-all-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    window.globalUpdateSelectAllState();
+  };
+
+  // Custom delete confirm modal helper
+  window.globalShowDeleteConfirmModal = function(title, message, onConfirm) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    // Check if exists
+    let existing = doc.getElementById('glm-delete-confirm-modal');
+    if (existing) existing.remove();
+    
+    const modal = doc.createElement('div');
+    modal.id = 'glm-delete-confirm-modal';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; z-index:999999; font-family:\'Inter\',sans-serif; animation: fadeIn 0.2s ease-out;';
+    
+    const content = doc.createElement('div');
+    content.style.cssText = 'background:linear-gradient(160deg, #1d2136, #121524); border:1px solid rgba(231,76,60,0.4); border-radius:16px; padding:24px; width:90%; max-width:340px; text-align:center; box-shadow:0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);';
+    
+    content.innerHTML = `
+      <div style="font-size:40px; margin-bottom:16px;">⚠️</div>
+      <h3 style="color:#fff; font-size:16px; margin:0 0 12px 0; font-weight:700;">${title}</h3>
+      <p style="color:rgba(255,255,255,0.7); font-size:12px; margin:0 0 24px 0; line-height:1.5;">${message}</p>
+      <div style="display:flex; gap:10px;">
+        <button id="glm-del-cancel" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s;">Cancel</button>
+        <button id="glm-del-confirm" style="flex:1; padding:10px; border-radius:8px; border:none; background:#e74c3c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; box-shadow:0 4px 15px rgba(231,76,60,0.3);">Delete</button>
+      </div>
+    `;
+    
+    modal.appendChild(content);
+    doc.body.appendChild(modal);
+    
+    const close = () => { modal.remove(); };
+    content.querySelector('#glm-del-cancel').onclick = close;
+    content.querySelector('#glm-del-confirm').onclick = () => {
+      close();
+      if (onConfirm) onConfirm();
+    };
   };
 
   // Apply locks to hidden activities

@@ -401,57 +401,10 @@
     badges.style.whiteSpace = 'nowrap';
     badges.style.flexShrink = '0';
 
-    if (isEditable) {
-      const actVal = activityText;
-      const tempVal = tempText.toLowerCase();
-      const loadoutVal = loadout.toLowerCase();
-      
-      const actSelectHtml = `
-        <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
-          <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
-          <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
-          <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
-          <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
-        </select>
-      `;
-      
-      const tempSelectHtml = `
-        <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
-          <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18</option>
-          <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
-          <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
-          <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
-          <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
-          <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
-          <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
-          <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0</option>
-        </select>
-      `;
-
-      const loadoutSelectHtml = isSleep ? `
-        <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
-          <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
-          <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
-        </select>
-      ` : '';
-
-      badges.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      
-      // Bind update on select changes
-      const actSelect = badges.querySelector('#glm-preview-edit-act');
-      if (actSelect) {
-        actSelect.onchange = () => {
-          updateSvgAndHotspots();
-        };
-      }
-    } else {
-      badges.innerHTML = `
-        <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-        <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
-      `;
-    }
+    badges.innerHTML = `
+      <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+    `;
     
     titleContainer.appendChild(titleText);
     titleContainer.appendChild(badges);
@@ -492,6 +445,76 @@
       ? '💡 Click any hotspot on the figure to select recommended gear.'
       : '💡 Click any hotspot on the figure to customize its suggested gear.';
     
+    if (isEditable) {
+      const controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:0 0 8px 0;';
+      
+      const actVal = activityText;
+      const tempVal = tempText.toLowerCase();
+      const loadoutVal = loadout.toLowerCase();
+      
+      const actSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
+          <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
+            <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
+            <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
+            <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
+            <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
+          </select>
+        </div>
+      `;
+      
+      const tempSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
+          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
+            <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18 (>18°C)</option>
+            <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
+            <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
+            <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
+            <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
+            <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
+            <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
+            <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0 (<0°C)</option>
+          </select>
+        </div>
+      `;
+
+      const loadoutSelectHtml = isSleep ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
+          <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
+            <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
+          </select>
+        </div>
+      ` : '';
+
+      controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      footer.appendChild(controlsRow);
+      
+      const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
+      if (actSelect) {
+        actSelect.onchange = () => {
+          const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
+          if (actBadge) actBadge.textContent = actSelect.value;
+          updateSvgAndHotspots();
+        };
+      }
+      
+      const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      if (tempSelect) {
+        tempSelect.onchange = () => {
+          const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
+          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          updateSvgAndHotspots();
+        };
+      }
+    }
+
     const buttonRow = targetDoc.createElement('div');
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
 
