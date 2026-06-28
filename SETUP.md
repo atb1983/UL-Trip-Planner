@@ -171,10 +171,6 @@ cd server
 npm install
 ```
 
-### "GearDataImporter is not defined"
-- Already fixed! The app now falls back to CSV loading
-- Run `npm run build` to rebuild HTML
-
 ## Development Workflow
 
 1. **Make changes** to HTML/JS files
@@ -184,32 +180,35 @@ npm install
 
 ## Production Deployment
 
-### Option 1: Railway (Easiest)
-```bash
-# Push to GitHub
-git add .
-git commit -m "Deploy to Railway"
-git push
+### Option 1: Render (Recommended Backend Hosting)
+Render makes it easy to host your Express + Node.js backend:
+1. Push your changes to GitHub.
+2. Sign in to [Render](https://render.com).
+3. Click **New +** and select **Web Service**.
+4. Connect your GitHub repository.
+5. Configure the service:
+   - **Name:** `ul-trip-planner-backend`
+   - **Environment:** `Node`
+   - **Build Command:** `npm install`
+   - **Start Command:** `node server/server.js`
+6. Add your Environment Variables in the **Variables** tab:
+   - `MONGO_URI` (your MongoDB Atlas connection string)
+   - `PORT` (Render handles this automatically, or set to `10000`)
+   - `SESSION_SECRET` (a secure random string)
+   - API keys: `OPENWEATHER_KEY`, `NASA_API_KEY`, `IPGEOLOCATION_KEY`, etc.
+7. Click **Deploy Web Service**.
 
-# Go to railway.app
-# Connect GitHub repo
-# Add environment variables
-# Deploy!
-```
-
-### Option 2: PM2 (VPS)
-```bash
-npm install -g pm2
-pm2 start server/index.js --name "ul-trip-planner"
-pm2 save
-pm2 startup
-```
-
-### Option 3: Docker
-```bash
-docker build -t ul-trip-planner .
-docker run -p 3000:3000 --env-file .env ul-trip-planner
-```
+### Option 2: Cloudflare Pages (Frontend Deployment)
+Deploy the built static frontend directly from your GitHub main branch:
+1. Sign in to the Cloudflare Dashboard and navigate to **Workers & Pages**.
+2. Click **Create Application** -> **Pages** -> **Connect to Git**.
+3. Choose your repository.
+4. Configure Build settings:
+   - **Framework preset:** `None`
+   - **Build command:** `npm run build`
+   - **Build output directory:** `public`
+5. Click **Save and Deploy**.
+6. Set up your routing: the `_redirects` file is copied to `public/_redirects` automatically during build, mapping `/api/*` to your Render backend URL.
 
 ## Environment Variables
 

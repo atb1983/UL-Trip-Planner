@@ -51,8 +51,8 @@ const port = process.env.PORT || 3000;
 
 // Middleware
 app.use(express.json({ limit: '15mb' }));
-app.use('/assets', express.static(path.join(__dirname, 'assets')));
-app.use('/js', express.static(path.join(__dirname, 'public/js')));
+app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
+app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
 
 // Passport (Auth) Middleware
 app.use(passport.initialize());
@@ -90,7 +90,7 @@ const context = vm.createContext({
   PropertiesService: {
     getScriptProperties() {
       return {
-        getProperty(key) { 
+        getProperty(key) {
           // Special handling for MONGODB_API_KEY to directly use the environment variable
           // This should be the actual MongoDB Atlas Data API Key.
           if (key === "MONGODB_API_KEY") {
@@ -118,8 +118,8 @@ const context = vm.createContext({
     getUserProperties() {
       return {
         getProperty(key) { return ""; },
-        setProperty(key, val) {},
-        deleteProperty(key) {}
+        setProperty(key, val) { },
+        deleteProperty(key) { }
       };
     }
   },
@@ -204,7 +204,7 @@ const context = vm.createContext({
   },
   // GAS DriveApp - local filesystem emulation for CSV imports
   DriveApp: (() => {
-    const csvDir = __dirname;
+    const csvDir = path.join(__dirname, '..');
     return {
       getFilesByName(fileName) {
         const filePath = path.join(csvDir, fileName);
@@ -238,10 +238,10 @@ const context = vm.createContext({
           const payload = typeof options.payload === 'string' ? JSON.parse(options.payload) : options.payload;
           const category = payload.filter && payload.filter.category;
           const rows = payload.update && payload.update.$set && payload.update.$set.rows;
-          
+
           const userId = context.currentUser ? context.currentUser.id : "";
           const args = [
-            path.join(__dirname, 'scripts/query-db.js'),
+            path.join(__dirname, '..', 'scripts/query-db.js'),
             action,
             category || "",
             userId
@@ -251,7 +251,7 @@ const context = vm.createContext({
           }
 
           const stdout = execFileSync('node', args, { encoding: 'utf8' });
-          
+
           let jsonLine = "";
           const lines = stdout.trim().split('\n');
           for (let i = lines.length - 1; i >= 0; i--) {
@@ -265,7 +265,7 @@ const context = vm.createContext({
             throw new Error("Could not find valid JSON in child process output. Raw output: " + stdout);
           }
 
-           let resBody = "";
+          let resBody = "";
           if (action === 'findOne') {
             const docObj = jsonLine && jsonLine !== "null" ? JSON.parse(jsonLine) : null;
             resBody = JSON.stringify({ document: docObj ? { category, rows: docObj.rows, updatedAt: docObj.updatedAt } : null });
@@ -290,7 +290,7 @@ const context = vm.createContext({
       const args = ['-s', '-i', '-L', '--max-time', '10'];
       const method = (options.method || 'GET').toUpperCase();
       args.push('-X', method);
-      
+
       if (options.headers) {
         for (const [key, value] of Object.entries(options.headers)) {
           args.push('-H', `${key}: ${value}`);
@@ -303,7 +303,7 @@ const context = vm.createContext({
         args.push('--data-raw', typeof options.payload === 'string' ? options.payload : JSON.stringify(options.payload));
       }
       args.push(url);
-      
+
       try {
         const output = execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
         const parts = output.split('\r\n\r\n');
@@ -311,7 +311,7 @@ const context = vm.createContext({
         const headerLines = parts[parts.length - 2] ? parts[parts.length - 2].split('\r\n') : [];
         const statusLine = headerLines[0] || "";
         const statusCode = parseInt(statusLine.split(' ')[1]) || 200;
-        
+
         return {
           getResponseCode() { return statusCode; },
           getContentText() { return body; }
@@ -377,8 +377,8 @@ const context = vm.createContext({
 
 // Load and evaluate Google Apps Script backend files into VM context
 function loadScripts() {
-  const files = fs.readdirSync(__dirname);
-  
+  const files = fs.readdirSync(path.join(__dirname, '..'));
+
   // Sort files to make sure dependency config/theme files load first
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'DesignTokens.js', 'Typography.js'];
   const sortedFiles = files.filter(f => f.endsWith('.js') && !['server.js', 'LiveEditor.js', 'ApiKeyManager.js', 'PluginsPresenter.js'].includes(f))
@@ -392,7 +392,7 @@ function loadScripts() {
     });
 
   sortedFiles.forEach(file => {
-    const code = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     try {
       vm.runInContext(code, context, { filename: file });
     } catch (err) {
@@ -408,7 +408,7 @@ function loadScripts() {
 // 2. Apps Script HtmlService template renderer helper
 function renderTemplate(filename, templateVars = {}) {
   try {
-    let content = fs.readFileSync(path.join(__dirname, `${filename}.html`), 'utf8');
+    let content = fs.readFileSync(path.join(__dirname, '..', `${filename}.html`), 'utf8');
 
     // Temporarily inject template variables into the VM context
     const prevVars = {};
@@ -542,7 +542,7 @@ function getBaseUrl(req) {
 
 function setupAuthentication() {
   const callbackURL = `http://127.0.0.1:${port}/api/auth/google/callback`;
-  
+
   // Local authentication strategy
   passport.use(new LocalStrategy(
     { usernameField: 'email' },
@@ -552,12 +552,12 @@ function setupAuthentication() {
         if (!user) {
           return done(null, false, { message: 'Invalid email or password' });
         }
-        
+
         if (!user.password) {
           console.error('User found but password is missing:', user._id);
           return done(null, false, { message: 'Invalid email or password' });
         }
-        
+
         const isPasswordValid = await bcrypt.compare(password, user.password);
         if (!isPasswordValid) {
           return done(null, false, { message: 'Invalid email or password' });
@@ -567,7 +567,7 @@ function setupAuthentication() {
         if (!user.isEmailVerified && !user.isDeveloper) {
           return done(null, false, { message: 'Please verify your email to log in.' });
         }
-        
+
         return done(null, user);
       } catch (err) {
         console.error('Login error:', err);
@@ -575,12 +575,12 @@ function setupAuthentication() {
       }
     }
   ));
-  
+
   passport.use(new GoogleStrategy({
-      clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
-      callbackURL: callbackURL
-    },
+    clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
+    callbackURL: callbackURL
+  },
     async (accessToken, refreshToken, profile, done) => {
       try {
         const existingUser = await User.findOne({ googleId: profile.id });
@@ -615,25 +615,25 @@ function setupAuthentication() {
   app.post('/api/auth/register', async (req, res) => {
     try {
       const { username, email, password } = req.body;
-      
+
       if (!username || !email || !password) {
         return res.status(400).json({ error: 'Username, email, and password are required' });
       }
-      
+
       if (password.length < 6) {
         return res.status(400).json({ error: 'Password must be at least 6 characters' });
       }
-      
-      const existingUser = await User.findOne({ 
-        $or: [{ email }, { username }] 
+
+      const existingUser = await User.findOne({
+        $or: [{ email }, { username }]
       });
-      
+
       if (existingUser) {
         return res.status(400).json({ error: 'User with this email or username already exists' });
       }
-      
+
       const hashedPassword = await bcrypt.hash(password, 10);
-      
+
       const newUser = new User({
         username,
         email,
@@ -641,7 +641,7 @@ function setupAuthentication() {
         authType: 'local',
         displayName: username
       });
-      
+
       // Generate and send verification email
       const verifyToken = crypto.randomBytes(32).toString('hex');
       newUser.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
@@ -657,9 +657,9 @@ function setupAuthentication() {
       });
 
       await newUser.save();
-      
+
       // Don't auto-login — user must verify email first
-      return res.status(201).json({ 
+      return res.status(201).json({
         success: true,
         needsVerification: true,
         message: 'Account created! Please check your email to verify your account before logging in.'
@@ -683,15 +683,15 @@ function setupAuthentication() {
         if (err) {
           return res.status(500).json({ error: 'Login failed' });
         }
-        return res.json({ 
-          success: true, 
-          user: { 
-            id: user._id, 
-            username: user.username, 
+        return res.json({
+          success: true,
+          user: {
+            id: user._id,
+            username: user.username,
             email: user.email,
             displayName: user.displayName,
             isEmailVerified: user.isEmailVerified
-          } 
+          }
         });
       });
     })(req, res, next);
@@ -708,18 +708,18 @@ function setupAuthentication() {
 
   app.get('/api/auth/check', (req, res) => {
     if (req.isAuthenticated()) {
-      return res.json({ 
-        authenticated: true, 
-        user: { 
-          id: req.user._id, 
-          username: req.user.username, 
+      return res.json({
+        authenticated: true,
+        user: {
+          id: req.user._id,
+          username: req.user.username,
           email: req.user.email,
           displayName: req.user.displayName,
           photo: req.user.photo,
           authType: req.user.authType,
           isEmailVerified: req.user.isEmailVerified,
           isDeveloper: req.user.isDeveloper
-        } 
+        }
       });
     }
     res.json({ authenticated: false });
@@ -740,11 +740,11 @@ function setupAuthentication() {
       const { preferences } = req.body;
       const user = await User.findById(req.user.id);
       if (!user) return res.status(404).json({ error: 'User not found.' });
-      
+
       user.preferences = { ...(user.preferences || {}), ...preferences };
       user.markModified('preferences');
       await user.save();
-      
+
       res.json({ success: true, preferences: user.preferences });
     } catch (err) {
       console.error('Save preferences error:', err);
@@ -936,10 +936,10 @@ function setupAuthentication() {
           return res.status(400).json({ error: 'Incorrect password.' });
         }
       }
-      
+
       // Delete the user from DB
       await User.findByIdAndDelete(req.user.id);
-      
+
       req.logout((err) => {
         if (err) {
           return res.status(500).json({ error: 'Failed to clear session.' });
@@ -951,7 +951,7 @@ function setupAuthentication() {
       res.status(500).json({ error: 'An internal error occurred.' });
     }
   });
-  
+
   // Resend Verification Email Route (no auth required — unverified users can't log in)
   app.post('/api/auth/resend-verification', async (req, res) => {
     try {
@@ -1022,20 +1022,20 @@ async function startServer() {
     // Wait for Mongoose connection to be fully ready
     console.log('Connecting to MongoDB...');
     await mongoose.connect(uri, { dbName: dbName });
-    
+
     // Wait for connection state to be connected
     let attempts = 0;
     while (mongoose.connection.readyState !== 1 && attempts < 50) {
       await new Promise(resolve => setTimeout(resolve, 100));
       attempts++;
     }
-    
+
     if (mongoose.connection.readyState !== 1) {
       throw new Error('Mongoose connection failed to reach ready state');
     }
-    
+
     console.log('Mongoose connected to MongoDB');
-    
+
     await client.connect();
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
@@ -1044,10 +1044,10 @@ async function startServer() {
     db = client.db(dbName);
 
     context.db = db; // Pass the db object to the VM context
-    
+
     // Setup authentication after DB is connected
     setupAuthentication();
-    
+
     // Load backend codebase
     loadScripts();
 
@@ -1072,71 +1072,6 @@ const ensureAuthenticated = (req, res, next) => {
 app.get('/', ensureAuthenticated, (req, res) => {
   try {
     let html = renderTemplate('Dialog');
-    
-    // Inject google.script.run HTTP proxy script for local emulation
-    const proxyScript = `
-<script>
-if (typeof google === 'undefined') {
-  function createRunner(successHandler, failureHandler, userObject) {
-    return new Proxy({}, {
-      get(target, propKey) {
-        if (propKey === 'withSuccessHandler') {
-          return function(handler) {
-            return createRunner(handler, failureHandler, userObject);
-          };
-        }
-        if (propKey === 'withFailureHandler') {
-          return function(handler) {
-            return createRunner(successHandler, handler, userObject);
-          };
-        }
-        if (propKey === 'withUserObject') {
-          return function(obj) {
-            return createRunner(successHandler, failureHandler, obj);
-          };
-        }
-        if (propKey === 'then') {
-          // Support async/await by returning a thenable
-          return function() {
-            return this;
-          };
-        }
-        return function(...args) {
-          fetch('/api/rpc', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ method: propKey, args })
-          })
-          .then(res => {
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            return res.json();
-          })
-          .then(data => {
-            if (data.error) {
-              if (failureHandler) failureHandler(new Error(data.error));
-              else console.error("RPC Error in " + propKey + ":", data.error);
-            } else {
-              if (successHandler) successHandler(data.result, userObject);
-            }
-          })
-          .catch(err => {
-            if (failureHandler) failureHandler(err);
-            else console.error("Network Error in " + propKey + ":", err);
-          });
-        };
-      }
-    });
-  }
-
-  window.google = {
-    script: {
-      run: createRunner(null, null)
-    }
-  };
-}
-</script>
-`;
-    html = html.replace('<body>', '<body>' + proxyScript);
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render interface: " + err.message);
@@ -1146,7 +1081,7 @@ if (typeof google === 'undefined') {
 // Serve CSV files from root
 app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
   const decodedPath = decodeURIComponent(req.path);
-  const filePath = path.join(__dirname, decodedPath);
+  const filePath = path.join(__dirname, '..', decodedPath);
   console.log(`> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
   if (fs.existsSync(filePath)) {
     res.sendFile(filePath);
@@ -1159,7 +1094,7 @@ app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
 // Serve login page
 app.get('/login.html', (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, 'Login.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render login page: " + err.message);
@@ -1169,7 +1104,7 @@ app.get('/login.html', (req, res) => {
 // Serve forgot-password page
 app.get('/forgot-password.html', (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, 'ForgotPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'ForgotPassword.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render forgot password page: " + err.message);
@@ -1179,7 +1114,7 @@ app.get('/forgot-password.html', (req, res) => {
 // Serve reset-password page
 app.get('/reset-password.html', (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, 'ResetPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'ResetPassword.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render reset password page: " + err.message);
@@ -1189,7 +1124,7 @@ app.get('/reset-password.html', (req, res) => {
 // Serve terms page
 app.get('/terms.html', (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, 'Terms.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Terms.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render terms page: " + err.message);
@@ -1200,7 +1135,7 @@ app.get('/terms.html', (req, res) => {
 // Serve API Keys modal
 app.get('/api-keys-modal.html', ensureAuthenticated, (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, 'ApiKeysModal.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'ApiKeysModal.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render API Keys modal: " + err.message);
@@ -1209,22 +1144,22 @@ app.get('/api-keys-modal.html', ensureAuthenticated, (req, res) => {
 
 // Serve ApiKeyManager client script
 app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
-  res.sendFile(path.join(__dirname, 'ApiKeyManager.js'));
+  res.sendFile(path.join(__dirname, '..', 'ApiKeyManager.js'));
 });
 
 // Serve PluginsPresenter client script
 app.get('/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
-  res.sendFile(path.join(__dirname, 'PluginsPresenter.js'));
+  res.sendFile(path.join(__dirname, '..', 'PluginsPresenter.js'));
 });
 
 // POST endpoint to handle client-side RPC calls
 app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   const { method, args } = req.body;
-  
+
   if (typeof context[method] !== 'function') {
     return res.status(404).json({ error: `RPC Method '${method}' not found` });
   }
-  
+
   // For getGearData, allow access but the presenter will handle UI for unverified users
   if (method === 'getGearData' && !(req.user.isEmailVerified || req.user.isDeveloper)) {
     // The SituationReportPresenter will now correctly show a limited dashboard
@@ -1279,10 +1214,10 @@ app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
 
     // 1. Delete user trips
     await db.collection("trips").deleteMany({ userId: userIdStr });
-    
+
     // 2. Delete user trip logs
     await db.collection("trip_logs").deleteMany({ userId: userIdStr });
-    
+
     // 3. Delete user favorite places
     await db.collection("favorite_places").deleteMany({ userId: userIdStr });
 

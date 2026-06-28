@@ -528,10 +528,18 @@
     cachedLogicHtml = null;
   };
 
+  
   window.globalEditLogicRule = function (key, layerKey, event) {
-    const isSleep = event && event.currentTarget && event.currentTarget.closest('.sleep-tab-content') !== null;
-    editLogicRuleWithLayer(key, layerKey, isSleep);
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const isSleep = activeTabBtn ? (activeTabBtn.getAttribute('data-tab') === 'sleep') : false;
+    window.globalShowRowPreview(key, isSleep, event, true);
   };
+
 
   window.globalResetLogicRule = function (key) {
     resetLogicRule(key);
@@ -586,15 +594,18 @@
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
-        if (typeof loadGearLogicManager === 'function') {
-          loadGearLogicManager();
-        }
+        
+        // Soft update: remove row instantly from DOM
+        const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+        rows.forEach(r => r.remove());
+        
         if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
         // Soft refresh parent calculations
         if (window.parent && typeof window.parent.globalProcessMission === 'function') {
           const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
           window.parent.globalProcessMission(activeTab, true);
         }
+        window.globalUpdateSelectAllState();
       })
       .withFailureHandler(err => {
         if (spinner) spinner.classList.add('hidden');
@@ -672,11 +683,25 @@
     reader.readAsText(file);
   };
 
+
   function parseCSVToRules(text, section) {
     const lines = text.split(/\r?\n/);
-    if (lines.length < 2) return [];
+    if (lines.length < 2) {
+      throw new Error("CSV file must contain at least a header row and one data row.");
+    }
 
     const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+    
+    // Header validation
+    const requiredHeaders = section === 'sleep' 
+      ? ['mode', 'temp', 'pad', 'tent', 'bag', 'base']
+      : ['activity', 'temp', 'loadout', 'active', 'static'];
+      
+    const missing = requiredHeaders.filter(req => !headers.some(h => h.includes(req)));
+    if (missing.length > 0) {
+      throw new Error("Invalid CSV format. Missing required columns: " + missing.join(', '));
+    }
+
     
     const rules = [];
     for (let i = 1; i < lines.length; i++) {
@@ -813,6 +838,8 @@
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
+        
+        // Soft update: reload logic manager to show duplicated row
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
         }
@@ -856,123 +883,58 @@
       .importDefaultRules(section);
   };
 
+
+
   window.globalAddNewLogicRulePrompt = function (section) {
-    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
-    
-    const overlay = targetDoc.createElement('div');
-    overlay.id = 'glm-add-rule-overlay';
-    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); z-index:999999; display:flex; align-items:center; justify-content:center; font-family:"Inter",sans-serif;';
-    
-    const modal = targetDoc.createElement('div');
-    modal.style.cssText = 'background:linear-gradient(160deg, #181c2e, #111420); border:1px solid rgba(255,255,255,0.12); border-radius:20px; width:90%; max-width:400px; padding:20px; box-shadow:0 24px 50px rgba(0,0,0,0.8); display:flex; flex-direction:column; gap:15px; color:#fff;';
-    
-    const title = targetDoc.createElement('h3');
-    title.textContent = "➕ Add New Recommendation Rule";
-    title.style.margin = '0 0 10px 0';
-    title.style.fontSize = '16px';
-    title.style.fontWeight = '800';
-    title.style.color = '#3498db';
-    modal.appendChild(title);
-    
-    const form = targetDoc.createElement('div');
-    form.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
-    
-    const actLabel = targetDoc.createElement('label');
-    actLabel.textContent = "Activity Option";
-    actLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
-    const actInput = targetDoc.createElement('select');
-    actInput.style.cssText = 'background:#181c2e; border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none; cursor:pointer;';
-    actInput.innerHTML = `
-      <option value="All">All</option>
-      <option value="Walk">🚶 Walk</option>
-      <option value="Hike">🏔️ Hike</option>
-      <option value="Cycle">🚴 Cycle</option>
-      <option value="Run">🏃 Run</option>
-    `;
-    form.appendChild(actLabel);
-    form.appendChild(actInput);
-    
-    const tempLabel = targetDoc.createElement('label');
-    tempLabel.textContent = "Temperature Range";
-    tempLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
-    const tempInput = targetDoc.createElement('select');
-    tempInput.style.cssText = 'background:#181c2e; border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none; cursor:pointer;';
-    tempInput.innerHTML = `
-      <option value="Any">Any</option>
-      <option value="lt0">🥶 lt0 (< 0°C)</option>
-      <option value="0_10">🍁 0_10 (0°C to 10°C)</option>
-      <option value="10_18">🍃 10_18 (10°C to 18°C)</option>
-      <option value="gt18">☀️ gt18 (> 18°C)</option>
-    `;
-    form.appendChild(tempLabel);
-    form.appendChild(tempInput);
-    
-    let loadoutInput = null;
-    if (section === 'sleep') {
-      const loadoutLabel = targetDoc.createElement('label');
-      loadoutLabel.textContent = "Loadout Mode (comfort / ultralight)";
-      loadoutLabel.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase;';
-      loadoutInput = targetDoc.createElement('select');
-      loadoutInput.style.cssText = 'background:#181c2e; border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none; cursor:pointer;';
-      loadoutInput.innerHTML = `
-        <option value="comfort">Comfort</option>
-        <option value="ultralight">Ultralight</option>
-      `;
-      form.appendChild(loadoutLabel);
-      form.appendChild(loadoutInput);
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
     }
-    
-    modal.appendChild(form);
-    
-    const actions = targetDoc.createElement('div');
-    actions.style.cssText = 'display:flex; gap:10px; margin-top:10px;';
-    
-    const cancelBtn = targetDoc.createElement('button');
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.style.cssText = 'flex:1; padding:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#aaa; font-weight:bold; cursor:pointer; font-size:13px;';
-    cancelBtn.onclick = () => overlay.remove();
-    
-    const saveBtn = targetDoc.createElement('button');
-    saveBtn.textContent = "Create Rule";
-    saveBtn.style.cssText = 'flex:1; padding:10px; background:#2ecc71; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; font-size:13px;';
-    saveBtn.onclick = () => {
-      const activity = actInput.value.trim() || "All";
-      const temp = tempInput.value.trim() || "Any";
-      const loadout = loadoutInput ? loadoutInput.value : "comfort";
-      
-      overlay.remove();
-      
-      const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-      const spinner = doc.getElementById('glm-loading-spinner');
-      if (spinner) spinner.classList.remove('hidden');
-      
-      google.script.run
-        .withSuccessHandler(() => {
-          if (spinner) spinner.classList.add('hidden');
-          cachedLogicHtml = null;
-          if (typeof loadGearLogicManager === 'function') {
-            loadGearLogicManager();
-          }
-          if (typeof globalShowToast === 'function') globalShowToast("New rule added successfully!");
-          // Soft refresh parent calculations
-          if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-            const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-            window.parent.globalProcessMission(activeTab, true);
-          }
-        })
-        .withFailureHandler(err => {
-          if (spinner) spinner.classList.add('hidden');
-          alert("Failed to add rule: " + err.message);
-        })
-        .addLogicRule(section, { activity, temp, loadout });
-    };
-    
-    actions.appendChild(cancelBtn);
-    actions.appendChild(saveBtn);
-    modal.appendChild(actions);
-    overlay.appendChild(modal);
-    targetDoc.body.appendChild(overlay);
+    const isSleep = section === 'sleep';
+    const initialGear = isSleep 
+      ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+      : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+
+    if (window.globalShowGearPreview) {
+      window.globalShowGearPreview({
+        key: 'new_rule',
+        isSleep: isSleep,
+        activityText: 'All',
+        tempText: 'any',
+        gear: initialGear,
+        isEditable: true,
+        isNew: true,
+        loadout: 'comfort',
+        onSave: (newGear, newAct, newTemp, newLoadout) => {
+          const spinner = doc.getElementById('glm-loading-spinner');
+          if (spinner) spinner.classList.remove('hidden');
+
+          google.script.run
+            .withSuccessHandler(() => {
+              if (spinner) spinner.classList.add('hidden');
+              cachedLogicHtml = null;
+              if (typeof loadGearLogicManager === 'function') {
+                loadGearLogicManager();
+              }
+              if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
+              // Soft refresh parent calculations
+              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+                window.parent.globalProcessMission(activeTab, true);
+              }
+            })
+            .withFailureHandler(err => {
+              if (spinner) spinner.classList.add('hidden');
+              alert("Failed to create rule: " + err.message);
+            })
+            .addLogicRule(section, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+        }
+      });
+    }
   };
+
+
 
   window.globalFilterLogicTable = function (val) {
     let doc = document;
@@ -1269,6 +1231,19 @@
 
     const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
     window.globalSwitchTab(savedTab);
+    window.globalUpdateSelectAllState();
+
+    // Restore View Layout settings
+    const savedLayout = localStorage.getItem('glm-view-layout') || 'table';
+    const layoutSelect = doc.getElementById('glm-view-layout-select');
+    if (layoutSelect) {
+      layoutSelect.value = savedLayout;
+    }
+    window.globalToggleViewLayout(savedLayout);
+    
+    // Apply locks to hidden activities
+    window.globalApplyActivityLocks();
+
   };
 
   window.globalToggleSettingsPanel = function() {
@@ -1994,7 +1969,8 @@
     });
   };
 
-  window.globalShowRowPreview = function (key, isSleep, event) {
+
+  window.globalShowRowPreview = function (key, isSleep, event, isEditable = true) {
     if (event) event.stopPropagation();
     
     let doc = document;
@@ -2007,16 +1983,19 @@
     const row = doc.getElementById(rowId);
     if (!row) return;
     
-    const tempText = row.querySelector(isSleep ? '.col-sleep-temp' : '.col-temp')?.innerText || '';
+    const tempText = row.querySelector(isSleep ? '.col-sleep-temp' : '.col-temp')?.innerText.trim() || 'any';
     const tempStyles = row.querySelector(isSleep ? '.col-sleep-temp span' : '.col-temp span')?.getAttribute('style') || '';
     
     let activityText = '';
     let activityStyles = '';
+    let loadout = 'comfort';
+    
     if (isSleep) {
-      activityText = row.querySelector('.col-sleep-mode')?.innerText || '';
+      activityText = row.querySelector('.col-sleep-mode')?.innerText.trim() || 'comfort';
       activityStyles = row.querySelector('.col-sleep-mode span')?.getAttribute('style') || '';
+      loadout = row.getAttribute('data-loadout') || 'comfort';
     } else {
-      activityText = row.querySelector('.col-activity')?.innerText || '';
+      activityText = row.querySelector('.col-activity')?.innerText.trim() || 'All';
       activityStyles = row.querySelector('.col-activity span')?.getAttribute('style') || '';
     }
     
@@ -2066,10 +2045,286 @@
         tempText: tempText,
         activityStyles: activityStyles,
         tempStyles: tempStyles,
-        gear: gear
+        gear: gear,
+        isEditable: isEditable,
+        loadout: loadout,
+        onSave: (updatedGear, newAct, newTemp, newLoadout) => {
+          const spinner = doc.getElementById('glm-loading-spinner');
+          if (spinner) spinner.classList.remove('hidden');
+          
+          google.script.run
+            .withSuccessHandler(() => {
+              if (spinner) spinner.classList.add('hidden');
+              cachedLogicHtml = null;
+              if (typeof loadGearLogicManager === 'function') {
+                loadGearLogicManager();
+              }
+              if (typeof globalShowToast === 'function') globalShowToast("✅ Recommendation updated successfully!");
+              // Soft refresh parent calculations
+              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+                window.parent.globalProcessMission(activeTab, true);
+              }
+            })
+            .withFailureHandler(err => {
+              if (spinner) spinner.classList.add('hidden');
+              alert("Failed to save changes: " + err.message);
+            })
+            .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, updatedGear);
+        }
       });
     } else {
       console.error("window.globalShowGearPreview is not loaded.");
     }
   };
+
+
+  // View Layout toggle
+  
+  window.globalToggleViewLayout = function(layout) {
+    localStorage.setItem('glm-view-layout', layout);
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const isGrouped = (layout === 'grouped');
+    
+    // Update segmented control buttons active state
+    const tableBtn = doc.getElementById('glm-view-layout-btn-table');
+    const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
+    if (tableBtn && groupedBtn) {
+      tableBtn.classList.toggle('active', !isGrouped);
+      groupedBtn.classList.toggle('active', isGrouped);
+    }
+    
+    // Toggle Clothing views
+    const clothingNormal = doc.getElementById('glm-clothing-normal-view');
+    const clothingGrouped = doc.getElementById('glm-clothing-grouped-view');
+    if (clothingNormal && clothingGrouped) {
+      clothingNormal.classList.toggle('hidden', isGrouped);
+      clothingGrouped.classList.toggle('hidden', !isGrouped);
+    }
+    
+    // Toggle Sleep views
+    const sleepNormal = doc.getElementById('glm-sleep-normal-view');
+    const sleepGrouped = doc.getElementById('glm-sleep-grouped-view');
+    if (sleepNormal && sleepGrouped) {
+      sleepNormal.classList.toggle('hidden', isGrouped);
+      sleepGrouped.classList.toggle('hidden', !isGrouped);
+    }
+  };
+
+
+  // Toggle select all rows in the active section
+  window.globalToggleSelectAllRows = function(section, checked) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    // Find checkboxes in the active tab / section
+    const checkboxes = doc.querySelectorAll(`input.glm-row-checkbox[data-section="${section}"]`);
+    checkboxes.forEach(cb => {
+      // Don't select locked rows
+      const row = cb.closest('tr');
+      if (row && !row.classList.contains('row-locked')) {
+        cb.checked = checked;
+      }
+    });
+    
+    window.globalUpdateSelectAllState();
+  };
+
+  // Update select all checkbox state and toggle bulk actions buttons
+  window.globalUpdateSelectAllState = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    
+    const checkboxes = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]`));
+    const totalCount = checkboxes.filter(cb => {
+      const row = cb.closest('tr');
+      return row && !row.classList.contains('row-locked');
+    }).length;
+    
+    const checkedCount = checkboxes.filter(cb => cb.checked).length;
+    
+    const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox[data-section="${activeSection}"]`);
+    selectAllCbs.forEach(cb => {
+      cb.checked = totalCount > 0 && checkedCount === totalCount;
+    });
+    
+    // Toggle visibility of bulk action buttons
+    const bulkDelBtn = doc.getElementById('glm-bulk-delete-btn');
+    const bulkResetBtn = doc.getElementById('glm-bulk-reset-btn');
+    const hasSelections = checkedCount > 0;
+    
+    if (bulkDelBtn) bulkDelBtn.classList.toggle('hidden', !hasSelections);
+    if (bulkResetBtn) bulkResetBtn.classList.toggle('hidden', !hasSelections);
+  };
+
+  // Bulk delete selected rules
+  window.globalBulkDeleteRules = async function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    
+    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
+    if (selectedCbs.length === 0) return;
+    
+    if (!confirm(`Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`)) {
+      return;
+    }
+    
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+    
+    let successCount = 0;
+    for (const cb of selectedCbs) {
+      const key = cb.getAttribute('data-key');
+      try {
+        await new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(() => {
+              // Soft remove from DOM
+              const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+              rows.forEach(r => r.remove());
+              successCount++;
+              resolve();
+            })
+            .withFailureHandler(reject)
+            .deleteLogicRule(activeSection, key);
+        });
+      } catch (err) {
+        console.error("Bulk delete failed for rule key " + key + ":", err);
+      }
+    }
+    
+    if (spinner) spinner.classList.add('hidden');
+    cachedLogicHtml = null;
+    
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(`Successfully deleted ${successCount} rules.`);
+    } else {
+      alert(`Successfully deleted ${successCount} rules.`);
+    }
+    
+    window.globalUpdateSelectAllState();
+    
+    // Soft refresh parent calculations
+    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+      window.parent.globalProcessMission(activeTab, true);
+    }
+  };
+
+  // Bulk reset selected rules
+  window.globalBulkResetRules = async function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    
+    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
+    if (selectedCbs.length === 0) return;
+    
+    if (!confirm(`Reset the ${selectedCbs.length} selected rules to defaults?`)) {
+      return;
+    }
+    
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+    
+    let successCount = 0;
+    for (const cb of selectedCbs) {
+      const key = cb.getAttribute('data-key');
+      try {
+        await new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(() => {
+              successCount++;
+              resolve();
+            })
+            .withFailureHandler(reject)
+            .resetGearOverride(activeSection, key);
+        });
+      } catch (err) {
+        console.error("Bulk reset failed for rule key " + key + ":", err);
+      }
+    }
+    
+    if (spinner) spinner.classList.add('hidden');
+    cachedLogicHtml = null;
+    
+    // Soft reload manager to display default values correctly
+    if (typeof loadGearLogicManager === 'function') {
+      loadGearLogicManager();
+    }
+    
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(`Successfully reset ${successCount} rules.`);
+    } else {
+      alert(`Successfully reset ${successCount} rules.`);
+    }
+    
+    window.globalUpdateSelectAllState();
+    
+    // Soft refresh parent calculations
+    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+      window.parent.globalProcessMission(activeTab, true);
+    }
+  };
+
+  // Apply locks to hidden activities
+  window.globalApplyActivityLocks = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    
+    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
+    const actHike = localStorage.getItem('activity_Hike') !== 'false';
+    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
+    const actRun = localStorage.getItem('activity_Run') !== 'false';
+    
+    const rows = doc.querySelectorAll('.logic-row');
+    rows.forEach(row => {
+      const activity = row.getAttribute('data-activity') || '';
+      let isHidden = false;
+      
+      if (activity.includes('walk') && !actWalk) isHidden = true;
+      else if (activity.includes('hik') && !actHike) isHidden = true;
+      else if (activity.includes('cycl') && !actCycle) isHidden = true;
+      else if (activity.includes('bike') && !actCycle) isHidden = true;
+      else if (activity.includes('run') && !actRun) isHidden = true;
+      
+      if (isHidden) {
+        row.classList.add('row-locked');
+        // Add styling for row-locked if not present in the style tag
+        row.style.opacity = '0.3';
+        row.style.pointerEvents = 'none';
+        row.style.filter = 'grayscale(1)';
+        row.style.cursor = 'not-allowed';
+      }
+    });
+  };
+
 </script>
