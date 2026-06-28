@@ -8,6 +8,18 @@ const GearLogicManagerComponent = {
    * @returns {string} HTML string for the gear logic manager.
    */
   render(rules, sleepRules = []) {
+
+    const selectHeaderClothing = `
+                <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectAllRows('clothing', this.checked)">
+                </th>
+    `;
+    const selectHeaderSleep = `
+                <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectAllRows('sleep', this.checked)">
+                </th>
+    `;
+
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
     const safetyColor = APP_CONSTANTS.GEAR_CATEGORIES['safety'].color;
@@ -220,71 +232,130 @@ const GearLogicManagerComponent = {
       return tA - tB;
     });
 
-    const rows = sortedRules.map((r, idx) => {
+
+    const renderSingleRow = (r, idx, isSleep, isGroupEnd = false) => {
       const isModified = !!r.override;
-      const isGroupEnd = (idx === sortedRules.length - 1) || (sortedRules[idx + 1].activity !== r.activity);
       const tStyles = getStylesForTemp(r.temp);
-      const actStyles = getActivityStyles(r.activity);
-      const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
-      const cleanActivity = r.activity.replace(emojiRegex, '').trim();
-
+      
       let rowBg = '#0b1021';
-      const a = r.activity.toLowerCase();
-      if (a.includes('walk')) rowBg = '#0c1626';
-      else if (a.includes('hik')) rowBg = '#091c14';
-      else if (a.includes('run')) rowBg = '#220f12';
-      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
-      else if (a.includes('trek')) rowBg = '#140c1d';
-      else if (a.includes('camp')) rowBg = '#1f1309';
-      else if (a.includes('climb')) rowBg = '#15171a';
-      else rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
-
-      if (isModified) {
-        rowBg = '#162238'; // Highlight modified rows a bit more strongly
+      if (isSleep) {
+        rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
+      } else {
+        const a = r.activity.toLowerCase();
+        if (a.includes('walk')) rowBg = '#0c1626';
+        else if (a.includes('hik')) rowBg = '#091c14';
+        else if (a.includes('run')) rowBg = '#220f12';
+        else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+        else if (a.includes('trek')) rowBg = '#140c1d';
+        else if (a.includes('camp')) rowBg = '#1f1309';
+        else if (a.includes('climb')) rowBg = '#15171a';
+        else rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
       }
 
-      return `
-        <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
-            id="logic-row-${r.key}"
-            data-key="${r.key}"
-            data-modified="${isModified}" 
-            data-activity="${r.activity.toLowerCase()}"
-            data-temp="${r.temp.toLowerCase()}"
-            data-loadout="${r.loadout.toLowerCase()}"
-            data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
-            style="background:${rowBg};">
-          <td class="col-activity">
-            <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
-              <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
-              ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
-            </div>
-          </td>
-          <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
-          <td class="col-preview" style="text-align: center; vertical-align: middle;">
-            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
-          </td>
-          <td class="col-active">${renderCell(r, 'active')}</td>
-          <td class="col-static">${renderCell(r, 'static')}</td>
-          <td class="col-shell">${renderCell(r, 'shell')}</td>
-          <td class="col-bottom">${renderCell(r, 'bottom')}</td>
-          <td class="col-socks">${renderCell(r, 'socks')}</td>
-          <td class="col-shoes">${renderCell(r, 'shoes')}</td>
-          <td class="col-gloves">${renderCell(r, 'gloves')}</td>
-          <td class="col-acc">${renderCell(r, 'accessories')}</td>
-          <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
-          <td class="col-actions-hover">
-            <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
-              <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-              ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
-            </div>
-          </td>
-        </tr>`;
+      if (isModified) {
+        rowBg = '#162238';
+      }
+
+      const selectCell = `
+        <td class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+          <input type="checkbox" class="glm-row-checkbox" data-key="${r.key}" data-section="${isSleep ? 'sleep' : 'clothing'}" onclick="event.stopPropagation();" onchange="window.globalUpdateSelectAllState()">
+        </td>
+      `;
+
+      if (isSleep) {
+        const cleanLoadout = r.loadout.toUpperCase();
+        const loadoutStyles = r.loadout === 'ultralight'
+          ? { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⚡' }
+          : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
+
+        return `
+          <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
+              id="sleep-logic-row-${r.key}"
+              data-key="${r.key}"
+              data-modified="${isModified}" 
+              data-temp="${r.temp.toLowerCase()}"
+              data-loadout="${r.loadout.toLowerCase()}"
+              data-search="${(r.loadout + ' ' + r.temp + ' ' + r.pad + ' ' + r.tent + ' ' + r.bag + ' ' + r.base + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
+              style="background:${rowBg};">
+            ${selectCell}
+            <td class="col-sleep-mode">
+              <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                <span class="badge-activity" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
+                ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
+              </div>
+            </td>
+            <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
+            <td class="col-preview" style="text-align: center; vertical-align: middle;">
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+            </td>
+            <td class="col-pad">${renderCell(r, 'pad')}</td>
+            <td class="col-tent">${renderCell(r, 'tent')}</td>
+            <td class="col-bag">${renderCell(r, 'bag')}</td>
+            <td class="col-base">${renderCell(r, 'base')}</td>
+            <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
+            <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
+            <td class="col-actions-hover">
+              <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
+                <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
+                <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
+                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('&apos;${r.key}&apos;')" title="Reset Rule to Default">↩ Reset</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      } else {
+        const actStyles = getActivityStyles(r.activity);
+        const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+        const cleanActivity = r.activity.replace(emojiRegex, '').trim();
+
+        return `
+          <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
+              id="logic-row-${r.key}"
+              data-key="${r.key}"
+              data-modified="${isModified}" 
+              data-activity="${r.activity.toLowerCase()}"
+              data-temp="${r.temp.toLowerCase()}"
+              data-loadout="${r.loadout.toLowerCase()}"
+              data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
+              style="background:${rowBg};">
+            ${selectCell}
+            <td class="col-activity">
+              <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
+                ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
+              </div>
+            </td>
+            <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
+            <td class="col-preview" style="text-align: center; vertical-align: middle;">
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+            </td>
+            <td class="col-active">${renderCell(r, 'active')}</td>
+            <td class="col-static">${renderCell(r, 'static')}</td>
+            <td class="col-shell">${renderCell(r, 'shell')}</td>
+            <td class="col-bottom">${renderCell(r, 'bottom')}</td>
+            <td class="col-socks">${renderCell(r, 'socks')}</td>
+            <td class="col-shoes">${renderCell(r, 'shoes')}</td>
+            <td class="col-gloves">${renderCell(r, 'gloves')}</td>
+            <td class="col-acc">${renderCell(r, 'accessories')}</td>
+            <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
+            <td class="col-actions-hover">
+              <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
+                <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
+                <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
+                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('&apos;	ext{${r.key}}&apos;')" title="Reset Rule to Default">↩ Reset</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      }
+    };
+
+    const rows = sortedRules.map((r, idx) => {
+      const isGroupEnd = (idx === sortedRules.length - 1) || (sortedRules[idx + 1].activity !== r.activity);
+      return renderSingleRow(r, idx, false, isGroupEnd);
     }).join('');
 
     const clothingRowsHtml = sortedRules.length === 0 ? `
       <tr>
-        <td colspan="13" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
+        <td colspan="14" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
           <div style="font-size: 32px; margin-bottom: 12px;">🏃</div>
           <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No recommendation rules defined.</div>
           <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom recommendation rule.</div>
@@ -297,58 +368,13 @@ const GearLogicManagerComponent = {
     ` : rows;
 
     const sleepRows = sleepRules.map((r, idx) => {
-      const isModified = !!r.override;
       const isGroupEnd = (idx === sleepRules.length - 1) || (sleepRules[idx + 1].loadout !== r.loadout);
-      const tStyles = getStylesForTemp(r.temp);
-      const cleanLoadout = r.loadout.toUpperCase();
-
-      const loadoutStyles = r.loadout === 'ultralight'
-        ? { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⚡' }
-        : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
-
-      let rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
-      if (isModified) {
-        rowBg = '#162238';
-      }
-
-      return `
-        <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
-            id="sleep-logic-row-${r.key}"
-            data-key="${r.key}"
-            data-modified="${isModified}" 
-            data-temp="${r.temp.toLowerCase()}"
-            data-loadout="${r.loadout.toLowerCase()}"
-            data-search="${(r.loadout + ' ' + r.temp + ' ' + r.pad + ' ' + r.tent + ' ' + r.bag + ' ' + r.base + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
-            style="background:${rowBg};">
-          <td class="col-sleep-mode">
-            <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
-              <span class="badge-activity" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
-              ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
-            </div>
-          </td>
-          <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
-          <td class="col-preview" style="text-align: center; vertical-align: middle;">
-            <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
-          </td>
-          <td class="col-pad">${renderCell(r, 'pad')}</td>
-          <td class="col-tent">${renderCell(r, 'tent')}</td>
-          <td class="col-bag">${renderCell(r, 'bag')}</td>
-          <td class="col-base">${renderCell(r, 'base')}</td>
-          <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
-          <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
-          <td class="col-actions-hover">
-            <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-              <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
-              <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-              ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
-            </div>
-          </td>
-        </tr>`;
+      return renderSingleRow(r, idx, true, isGroupEnd);
     }).join('');
 
     const sleepRowsHtml = sleepRules.length === 0 ? `
       <tr>
-        <td colspan="10" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
+        <td colspan="11" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
           <div style="font-size: 32px; margin-bottom: 12px;">🛌</div>
           <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No sleep system rules defined.</div>
           <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom sleep system rule.</div>
@@ -359,6 +385,76 @@ const GearLogicManagerComponent = {
         </td>
       </tr>
     ` : sleepRows;
+
+    // Grouped Views Generation
+    const groupedClothingHtml = sortedRules.length === 0 ? clothingRowsHtml : uniqueActivities.map(act => {
+      const actRules = sortedRules.filter(r => r.activity === act);
+      if (actRules.length === 0) return '';
+      const actRows = actRules.map((r, idx) => renderSingleRow(r, idx, false, idx === actRules.length - 1)).join('');
+      const cleanActivityName = act.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+      return `
+        <div class="grouped-activity-section" style="margin-top: 25px; margin-bottom: 20px;">
+          <h3 style="color:#3498db; font-size:14px; font-weight:800; border-bottom:1px solid rgba(52,152,219,0.3); padding-bottom:6px; margin-bottom:12px;">${act}</h3>
+          <div class="logic-manager-container">
+            <table class="logic-table">
+               <thead>
+                <tr>
+                  ${selectHeaderClothing}
+                  <th class="col-activity">🏷️ Activity</th>
+                  <th class="col-temp">🌡️ Temp</th>
+                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
+                  <th class="col-active">🏃 Active</th>
+                  <th class="col-static">⛺ Carry</th>
+                  <th class="col-shell">🛡️ Shell</th>
+                  <th class="col-bottom">👖 Bottoms</th>
+                  <th class="col-socks">🧦 Socks</th>
+                  <th class="col-shoes">👟 Shoes</th>
+                  <th class="col-gloves">🧤 Gloves</th>
+                  <th class="col-acc">🎒 Accessories</th>
+                  <th class="col-dog">🐕 Dog</th>
+                  <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
+                </tr>
+              </thead>
+              <tbody>${actRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const groupedSleepHtml = sleepRules.length === 0 ? sleepRowsHtml : uniqueSleepModes.map(mode => {
+      const modeRules = sleepRules.filter(r => r.loadout === mode);
+      if (modeRules.length === 0) return '';
+      const modeRows = modeRules.map((r, idx) => renderSingleRow(r, idx, true, idx === modeRules.length - 1)).join('');
+      return `
+        <div class="grouped-mode-section" style="margin-top: 25px; margin-bottom: 20px;">
+          <h3 style="color:#9b59b6; font-size:14px; font-weight:800; border-bottom:1px solid rgba(155,89,182,0.3); padding-bottom:6px; margin-bottom:12px;">${mode.toUpperCase()}</h3>
+          <div class="logic-manager-container">
+            <table class="logic-table">
+               <thead>
+                <tr>
+                  ${selectHeaderSleep}
+                  <th class="col-sleep-mode">⚙️ Mode</th>
+                  <th class="col-sleep-temp">🌡️ Temp</th>
+                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
+                  <th class="col-pad">💤 Pad</th>
+                  <th class="col-tent">⛺ Shelter</th>
+                  <th class="col-bag">🛌 Bag</th>
+                  <th class="col-base">👕 Base</th>
+                  <th class="col-sleep-acc">🎒 Accessories</th>
+                  <th class="col-sleep-dog">🐕 Dog</th>
+                  <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
+                </tr>
+              </thead>
+              <tbody>${modeRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+
+
 
     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -371,7 +467,7 @@ const GearLogicManagerComponent = {
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
-          <div style="display:flex; align-items:center; gap:10px; flex:1; max-width:700px;">
+          <div style="display:flex; align-items:center; gap:10px; display:flex; align-items:center; gap:10px; flex:1;">
             <div class="glm-search-wrap" style="margin:0;">
               <span class="glm-search-icon">🔍</span>
               <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
@@ -402,38 +498,20 @@ const GearLogicManagerComponent = {
 
       <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 15px;">
         
-        <!-- Left Side: Settings Panel -->
-        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
-          <div class="settings-group">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display Options</div>
-            <div class="settings-group-content">
-              <!-- Font Size -->
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
-                <div class="glm-font-adjust" style="display: flex; gap: 4px;">
-                  <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A−</button>
-                  <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📥 CSV Operations</div>
-            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
-              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📥 Import CSV</button>
-              <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📤 Export CSV</button>
-            </div>
-          </div>
-        </div>
 
-        <!-- Right Side: Main Table Workspace -->
         <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          
           <div class="glm-tab-content clothing-tab-content">
-        <div class="logic-manager-container">
+            <div id="glm-clothing-normal-view" class="glm-view-container">
+              <div class="logic-manager-container">
+
           <table class="logic-table">
              <thead>
               <tr>
+                
+                <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectAllRows('clothing', this.checked)">
+                </th>
                 <th class="col-activity" onclick="window.globalSortLogicTable('col-activity', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>🏷️ Activity <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -538,16 +616,28 @@ const GearLogicManagerComponent = {
               </tr>
             </thead>
             <tbody>${clothingRowsHtml}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="13" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="14" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
           </table>
         </div>
       </div>
+    </div>
+    <div id="glm-clothing-grouped-view" class="glm-view-container hidden">
+      ${groupedClothingHtml}
+    </div>
+  </div>
 
-      <div class="glm-tab-content sleep-tab-content hidden">
-        <div class="logic-manager-container">
+  
+  <div class="glm-tab-content sleep-tab-content hidden">
+    <div id="glm-sleep-normal-view" class="glm-view-container">
+      <div class="logic-manager-container">
+
           <table class="logic-table">
              <thead>
               <tr>
+                
+                <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectAllRows('sleep', this.checked)">
+                </th>
                 <th class="col-sleep-mode" onclick="window.globalSortLogicTable('col-sleep-mode', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>⚙️ Mode <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -630,6 +720,48 @@ const GearLogicManagerComponent = {
         </div>
       </div>
       </div>
+
+        <!-- Right Side: Settings Panel -->
+        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
+          <div class="settings-group">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display Options</div>
+            <div class="settings-group-content">
+              <!-- Font Size -->
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
+                <div class="glm-font-adjust" style="display: flex; gap: 4px;">
+                  <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A−</button>
+                  <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          
+          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📋 View Layout</div>
+            <div class="settings-group-content">
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa;">Layout</span>
+                <div class="glm-view-layout-toggle" style="display: flex; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px;">
+                  <button id="glm-view-layout-btn-table" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋</button>
+                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📥 CSV Operations</div>
+            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
+              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📥 Import CSV</button>
+              <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📤 Export CSV</button>
+            </div>
+          </div>
+        </div>
+
+
+
       </div>
       <style>
 :root {
@@ -639,6 +771,37 @@ const GearLogicManagerComponent = {
   --color-secondary: ${strategyColor};
   --color-accent: ${logisticsColor};
 }
+        
+        /* Layout buttons */
+        .glm-layout-btn {
+          opacity: 0.6;
+        }
+        .glm-layout-btn:hover {
+          opacity: 1;
+          background: rgba(255,255,255,0.05) !important;
+        }
+        .glm-layout-btn.active {
+          opacity: 1;
+          background: #3498db !important;
+          color: #fff !important;
+        }
+
+        /* Larger checkbox */
+        .glm-row-checkbox, .glm-select-all-checkbox {
+          width: 18px !important;
+          height: 18px !important;
+          cursor: pointer;
+          vertical-align: middle;
+          margin: 0 !important;
+        }
+        
+        .col-select {
+          width: 40px !important;
+          min-width: 40px !important;
+          text-align: center !important;
+          vertical-align: middle !important;
+        }
+
         /* Sort indicators */
         .sort-indicator {
           display: inline-block;
@@ -776,7 +939,7 @@ const GearLogicManagerComponent = {
         .glm-search-wrap {
           position: relative !important;
           flex: 1 !important;
-          max-width: 400px !important;
+          max-width: 100% !important; flex:1 !important;
           height: 36px !important;
           display: flex !important;
           align-items: center !important;

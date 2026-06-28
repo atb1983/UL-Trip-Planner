@@ -7,20 +7,31 @@ bugs: are on teh step_dashboard -> plugins - > if selecting all plugins  - > sav
 
 
 ⚙️  LOGIC engine screen  
-- add new rule button is not vertically aligned 
+- we need a way to seelct all 
+- the settings  button doesnt´show the panel (which should be shown at the right side )
+- ➕ Add New Recommendation Rule add a new tag. that allow us to quickly select closet gear elements for each column (i.e. active, carry etc)
+
+- add new button and setting take too much space leavign the search input box (which is the most importatnt) without space. it should be the other way arround
+- on teh settings we should be able to switch between normal table view, group by activity (it shows different tables per each activity)
+- if on the plugins view some of the activities are hiddens, we need to gray out those rows beloging to those hidden activities and they should be locked 
+
 - panel should be moved to the right, and the settings button should be able to hide or show it
-- copy button needs confirmation . and it should be called duplicate . and any update should be a soft refresh
+- duplicate button, update should be a soft refresh
 - delete need some confirmation
 - import from csv need some validation , we need an export to csv as well. 
-- the import/export, font size,  should be under a setting panel. same thing we did for gear closet view
-- ➕ Add New Recommendation Rule fields should be a dropbox list with the prefill values we have on the configuration related to activities available and tempeature available
+- ➕ Add New Recommendation Rule fields are in a dropbox but the. text is not not vertically aligend and some Temperature Range are missing and the order is not correct
 
-  - we should be able to delete rules (the whole row we need confiramtion)
+  - we should be able to delete should be a soft update. 
   - the positionining of the preview clothing layout is incorrect . it shows offset down instead of vertically centered to the row 
+📐 Display Preferences, View Layout segmented control doesn´t show icons but a text
+
+➕ Add or Edit Recommendation Rule, remove teh dialgo and show the  👕 Clothing Layout dialog instead but it is editable. where the temperature and category are editable, keep the design as it is but if you click on any of those it whould show a dropdownlist with the correct options
+    📋 View Layout segmeented control should have icons only instead of a dropdown list.   the checkbox of the table in order to select a table should be bigger and vertically centered to the row. 
+
 
 
 Gear closet:
-   - undefined items when no items are found
+   - undefined items on the items counter label   , when no items are found- which is incorrect it should say 0 elements.
    - data of the row is not shown correclty when we try to edit it. i.e. brand, 
    - from teh csv what we import to category field, should be added to the tags field instead
    - ✏️ Edit Gear Item. take a look to the dialog, in terms of UI UX, try to reduce empty space and different height so it is more standard , add ? icons so the user can tap and know more about each input. 

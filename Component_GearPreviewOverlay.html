@@ -260,7 +260,7 @@
       onHotspotClick = null
     } = params;
 
-    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
+    const targetDoc = document;
 
     const overlay = targetDoc.createElement('div');
     overlay.id = 'glm-preview-overlay';

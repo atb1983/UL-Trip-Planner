@@ -368,8 +368,8 @@ const Component_AllGearManager = {
               <div class="settings-row">
                 <span class="settings-label">View Layout</span>
                 <div class="agm-unit-toggle" style="margin: 0; display: flex;">
-                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">List</button>
-                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">Grouped</button>
+                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">📋 List</button>
+                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">🗂️ Grouped</button>
                 </div>
               </div>
               <!-- Font Size -->
