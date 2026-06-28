@@ -57,8 +57,8 @@ class MongoGearRepository {
       const data = JSON.parse(response.getContentText());
       return (data.document && data.document.rows) ? data.document.rows : [];
     } catch (e) {
-      console.error(`> [MONGO_REPO] Fetch from Atlas Failed: ${e.message}`);
-      throw new Error(`Failed to query from MongoDB Atlas Data API. Please check your script property MONGODB_API_KEY and API_CONFIG.`);
+      console.error(`> [MONGO_REPO] Fetch from Atlas Failed for category '${categoryName}': ${e.message}`);
+      throw new Error(`Failed to query category '${categoryName}' from MongoDB. Details: ${e.message}`);
     }
   }
 
@@ -86,7 +86,7 @@ class MongoGearRepository {
       const data = JSON.parse(response.getContentText());
       return data.document ? data.document.updatedAt : null;
     } catch (e) {
-      console.warn(`> [MONGO_REPO] Fetch timestamp failed: ${e.message}`);
+      console.warn(`> [MONGO_REPO] Fetch timestamp failed for category '${categoryName}': ${e.message}`);
       return null;
     }
   }
@@ -113,8 +113,8 @@ class MongoGearRepository {
       }
       return true;
     } catch (e) {
-      console.error(`> [MONGO_REPO] Write to Atlas Failed: ${e.message}`);
-      throw new Error(`Failed to write to MongoDB Atlas. Details: ${e.message}`);
+      console.error(`> [MONGO_REPO] Write to Atlas Failed for category '${categoryName}': ${e.message}`);
+      throw new Error(`Failed to write category '${categoryName}' to MongoDB. Details: ${e.message}`);
     }
   }
 }
