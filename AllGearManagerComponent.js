@@ -129,11 +129,11 @@ const Component_AllGearManager = {
       const linkHtml = item.url
         ? `<a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link">🔗</a>`
         : `<span class="gear-url-link disabled" style="opacity: 0.25; cursor: default; filter: grayscale(1); margin-left: 4px;" title="No product link available">🔗</span>`;
-      
+
       const mainImg = item.imgUrl
         ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
-      
+
       const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">
         ${mainImg}
         ${linkHtml}
@@ -368,8 +368,8 @@ const Component_AllGearManager = {
               <div class="settings-row">
                 <span class="settings-label">View Layout</span>
                 <div class="agm-unit-toggle" style="margin: 0; display: flex;">
-                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">📋 List</button>
-                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">🗂️ Grouped</button>
+                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">📋</button>
+                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">🗂️</button>
                 </div>
               </div>
               <!-- Font Size -->
