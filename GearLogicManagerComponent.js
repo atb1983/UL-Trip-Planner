@@ -467,17 +467,15 @@ const GearLogicManagerComponent = {
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
-          <div style="display:flex; align-items:center; gap:10px; display:flex; align-items:center; gap:10px; flex:1;">
-            <div class="glm-search-wrap" style="margin:0;">
-              <span class="glm-search-icon">🔍</span>
-              <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
-                     class="glm-search-input"
-                     onkeyup="window.globalFilterLogicTable(this.value)">
-            </div>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
+          <div class="glm-search-wrap" style="margin:0; flex:1;">
+            <span class="glm-search-icon">🔍</span>
+            <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
+                   class="glm-search-input"
+                   onkeyup="window.globalFilterLogicTable(this.value)">
           </div>
           <div class="glm-stats-wrap">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
+            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add Rule</button>
             <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
