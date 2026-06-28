@@ -1,4 +1,4 @@
-# Pack Dialed: Trip PLanner - Node.js Backend Server
+# Pack Dialed: Trip Planner - Node.js Backend Server
 
 This server replaces Google Apps Script with a standalone Node.js + Express + MongoDB backend.
 

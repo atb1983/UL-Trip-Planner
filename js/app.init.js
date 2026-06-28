@@ -15,7 +15,7 @@
     async init() {
       if (this.initialized) return;
 
-      console.log('🚀 Initializing Pack Dialed: Trip PLanner...');
+      console.log('🚀 Initializing Pack Dialed: Trip Planner...');
 
       try {
         // Check if gear data exists

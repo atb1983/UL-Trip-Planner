@@ -1,7 +1,7 @@
 {
   "name": "ul-trip-planner",
   "version": "1.0.0",
-  "description": "Pack Dialed: Trip PLanner with standalone Node.js backend",
+  "description": "Pack Dialed: Trip Planner with standalone Node.js backend",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
