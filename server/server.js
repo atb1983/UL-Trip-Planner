@@ -360,6 +360,13 @@ const context = vm.createContext({
       });
       return template;
     },
+    createHtmlOutputFromFile(filename) {
+      return {
+        getContent() {
+          return renderTemplate(filename);
+        }
+      };
+    },
     XFrameOptionsMode: {
       ALLOWALL: 'ALLOWALL'
     }
