@@ -381,7 +381,7 @@ function loadScripts() {
 
   // Sort files to make sure dependency config/theme files load first
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'DesignTokens.js', 'Typography.js'];
-  const sortedFiles = files.filter(f => f.endsWith('.js') && !['server.js', 'LiveEditor.js', 'ApiKeyManager.js', 'PluginsPresenter.js'].includes(f))
+  const sortedFiles = files.filter(f => f.endsWith('.js') && !['server.js', 'LiveEditor.js', 'ApiKeyManager.js', 'PluginsPresenter.js', 'UIController.js'].includes(f))
     .sort((a, b) => {
       const idxA = order.indexOf(a);
       const idxB = order.indexOf(b);
@@ -1069,12 +1069,17 @@ const ensureAuthenticated = (req, res, next) => {
 };
 
 // serve local web application
-app.get('/', ensureAuthenticated, (req, res) => {
+app.get('/', (req, res) => {
   try {
-    let html = renderTemplate('Dialog');
-    res.send(html);
+    if (req.isAuthenticated()) {
+      let html = renderTemplate('Dialog');
+      res.send(html);
+    } else {
+      let html = renderTemplate('Landing');
+      res.send(html);
+    }
   } catch (err) {
-    res.status(500).send("Failed to render interface: " + err.message);
+    res.status(500).send("Failed to render page: " + err.message);
   }
 });
 
