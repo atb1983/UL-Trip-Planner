@@ -1,4 +1,52 @@
 <script>
+// Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
+if (typeof google === 'undefined') {
+  function createRunner(successHandler, failureHandler, userObject) {
+    return new Proxy({}, {
+      get(target, propKey) {
+        if (propKey === 'withSuccessHandler') {
+          return function(handler) {
+            return createRunner(handler, failureHandler, userObject);
+          };
+        }
+        if (propKey === 'withFailureHandler') {
+          return function(handler) {
+            return createRunner(successHandler, handler, userObject);
+          };
+        }
+        if (propKey === 'withUserObject') {
+          return function(obj) {
+            return createRunner(successHandler, failureHandler, obj);
+          };
+        }
+        if (propKey === 'then') {
+          return function() {
+            return Promise.resolve();
+          };
+        }
+        return async function(...args) {
+          try {
+            const response = await fetch('/api/rpc', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ method: propKey, args })
+            });
+            const data = await response.json();
+            if (data.error) {
+              if (failureHandler) failureHandler(new Error(data.error), userObject);
+            } else {
+              if (successHandler) successHandler(data.result, userObject);
+            }
+          } catch (err) {
+            if (failureHandler) failureHandler(err, userObject);
+          }
+        };
+      }
+    });
+  }
+  window.google = { script: { run: createRunner() } };
+}
+
 /**
  * Global_Core.html
  * Core global state, constants, and fundamental utilities accessible across all client-side components.

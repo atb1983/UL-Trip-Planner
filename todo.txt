@@ -5,6 +5,9 @@ location list
 bugs: are on teh step_dashboard -> plugins - > if selecting all plugins  - > save configruation. we take the user automatically to teh dashboard   to the tab briefing. this is not correct. 
 
 
+Profile
+add a way to send feedback
+
 
 ⚙️  LOGIC engine screen  
 - we need a way to seelct all 

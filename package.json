@@ -2,10 +2,10 @@
   "name": "ul-trip-planner",
   "version": "1.0.0",
   "description": "UL Trip Planner with standalone Node.js backend",
-  "main": "server.js",
+  "main": "server/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "nodemon server.js",
+    "start": "node server/server.js",
+    "dev": "nodemon server/server.js",
     "build": "node server/build-html.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

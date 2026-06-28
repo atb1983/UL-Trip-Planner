@@ -64,7 +64,7 @@ function build() {
   console.log('🔨 Building HTML files...\n');
   
   const filesToProcess = [
-    { input: 'Trip_MainView.html', output: 'index.html' },
+    { input: 'Dialog.html', output: 'index.html' },
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
     { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
@@ -124,6 +124,13 @@ function build() {
       console.log(`  ✓ Copied: ${file}`);
     }
   });
+  
+  // Copy _redirects file if it exists
+  const redirectsPath = path.join(COMPONENTS_DIR, '_redirects');
+  if (fs.existsSync(redirectsPath)) {
+    fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
+    console.log('  ✓ Copied: _redirects');
+  }
   
   console.log('\n✅ Build complete!');
   console.log(`📁 Output directory: ${PUBLIC_DIR}`);
