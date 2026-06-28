@@ -248,6 +248,7 @@
    * Main Standalone Reusable Gear Preview Dialog function.
    * Renders overlay on screen with parameters.
    */
+
   window.globalShowGearPreview = function(params) {
     const {
       key = "",
@@ -257,7 +258,11 @@
       activityStyles = "background:#34495e; color:#fff;",
       tempStyles = "background:#34495e; color:#fff;",
       gear = {},
-      onHotspotClick = null
+      onHotspotClick = null,
+      isEditable = false,
+      isNew = false,
+      loadout = "comfort",
+      onSave = null
     } = params;
 
     const targetDoc = document;
@@ -290,6 +295,7 @@
     modal.style.flexDirection = 'column';
     modal.style.boxShadow = '0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05)';
     modal.style.overflow = 'hidden';
+    modal.style.position = 'relative';
     modal.style.animation = 'scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
     
     // Inject stylesheet if not exist
@@ -394,10 +400,58 @@
     badges.style.flexWrap = 'nowrap';
     badges.style.whiteSpace = 'nowrap';
     badges.style.flexShrink = '0';
-    badges.innerHTML = `
-      <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-      <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
-    `;
+
+    if (isEditable) {
+      const actVal = activityText;
+      const tempVal = tempText.toLowerCase();
+      const loadoutVal = loadout.toLowerCase();
+      
+      const actSelectHtml = `
+        <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
+          <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
+          <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
+          <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
+          <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
+          <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
+        </select>
+      `;
+      
+      const tempSelectHtml = `
+        <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
+          <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
+          <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18</option>
+          <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
+          <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
+          <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
+          <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
+          <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
+          <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
+          <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0</option>
+        </select>
+      `;
+
+      const loadoutSelectHtml = isSleep ? `
+        <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:none; padding:3px 8px; border-radius:4px; font-weight:800; font-size:11px; cursor:pointer; outline:none; height:24px; vertical-align:middle; display:inline-block; line-height:1.2; max-width:110px;">
+          <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
+          <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
+        </select>
+      ` : '';
+
+      badges.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      
+      // Bind update on select changes
+      const actSelect = badges.querySelector('#glm-preview-edit-act');
+      if (actSelect) {
+        actSelect.onchange = () => {
+          updateSvgAndHotspots();
+        };
+      }
+    } else {
+      badges.innerHTML = `
+        <span style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+        <span style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+      `;
+    }
     
     titleContainer.appendChild(titleText);
     titleContainer.appendChild(badges);
@@ -429,25 +483,44 @@
     footer.style.flexDirection = 'column';
     footer.style.alignItems = 'center';
     footer.style.gap = '10px';
-
+ 
     const tipText = targetDoc.createElement('div');
     tipText.style.color = 'rgba(255,255,255,0.35)';
     tipText.style.fontSize = '10px';
     tipText.style.textAlign = 'center';
-    tipText.textContent = '💡 Click any hotspot on the figure to customize its suggested gear.';
+    tipText.textContent = isEditable 
+      ? '💡 Click any hotspot on the figure to select recommended gear.'
+      : '💡 Click any hotspot on the figure to customize its suggested gear.';
     
+    const buttonRow = targetDoc.createElement('div');
+    buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
+
     const actionCloseBtn = targetDoc.createElement('button');
-    actionCloseBtn.textContent = 'Close Preview';
-    actionCloseBtn.style.width = '100%';
-    actionCloseBtn.style.padding = '8px 16px';
-    actionCloseBtn.style.borderRadius = '8px';
-    actionCloseBtn.style.border = '1px solid rgba(255,255,255,0.1)';
-    actionCloseBtn.style.background = 'rgba(255, 255, 255, 0.06)';
-    actionCloseBtn.style.color = '#eee';
-    actionCloseBtn.style.fontSize = '12px';
-    actionCloseBtn.style.fontWeight = '700';
-    actionCloseBtn.style.cursor = 'pointer';
-    actionCloseBtn.style.transition = 'all 0.15s ease';
+    actionCloseBtn.textContent = 'Cancel';
+    actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
+    
+    buttonRow.appendChild(actionCloseBtn);
+
+    if (isEditable) {
+      const saveBtn = targetDoc.createElement('button');
+      saveBtn.textContent = isNew ? 'Create Rule' : 'Save Changes';
+      saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
+      
+      saveBtn.onclick = () => {
+        const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+        const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
+        const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
+        
+        closePreview();
+        if (onSave) {
+          onSave(gear, actVal, tempVal, loadoutVal);
+        }
+      };
+      buttonRow.appendChild(saveBtn);
+    } else {
+      actionCloseBtn.textContent = 'Close Preview';
+    }
+
     const tooltip = targetDoc.createElement('div');
     tooltip.className = 'preview-tooltip';
     targetDoc.body.appendChild(tooltip);
@@ -465,23 +538,21 @@
     }
     
     window.addEventListener('keydown', handleKeyDown);
-
+ 
     actionCloseBtn.onclick = () => { closePreview(); };
-    actionCloseBtn.onmouseover = () => {
-      actionCloseBtn.style.background = 'rgba(255,255,255,0.1)';
-      actionCloseBtn.style.color = '#fff';
-    };
-    actionCloseBtn.onmouseout = () => {
-      actionCloseBtn.style.background = 'rgba(255,255,255,0.06)';
-      actionCloseBtn.style.color = '#eee';
-    };
     
     footer.appendChild(tipText);
-    footer.appendChild(actionCloseBtn);
+    footer.appendChild(buttonRow);
     
     modal.appendChild(header);
     modal.appendChild(body);
     modal.appendChild(footer);
+
+    // Inline picker overlay inside the modal
+    const pickerOverlay = targetDoc.createElement('div');
+    pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
+    modal.appendChild(pickerOverlay);
+
     overlay.appendChild(modal);
     
     // Backdrop click close behavior
@@ -527,35 +598,120 @@
     function hideTooltip() {
       tooltip.style.display = 'none';
     }
-    
-    const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
-    hotspots.forEach(hs => {
-      const layerKey = hs.getAttribute('data-layer');
-      const info = gearMeta[layerKey];
-      const val = gear[layerKey];
+
+    function showInlinePicker(layerKey) {
+      const cleanLayerName = layerKey === 'dogActive' ? 'dog' : layerKey;
+      const info = gearMeta[cleanLayerName];
       
-      if (val && val !== '-') {
-        hs.classList.add('active-hotspot');
+      pickerOverlay.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:12px; font-weight:800; color:#3498db; text-transform:uppercase; display:flex; align-items:center; gap:6px;">${info.icon} Select ${info.label}</span>
+          <span class="picker-close" style="cursor:pointer; font-size:18px; color:#aaa; font-weight:bold;" onclick="this.parentNode.parentNode.style.display='none'">&times;</span>
+        </div>
+        <input type="text" id="glm-picker-search" placeholder="Search closet..." style="width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:12px; margin-bottom:12px; outline:none; box-sizing:border-box;">
+        <div id="glm-picker-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+      `;
+      pickerOverlay.style.display = 'flex';
+      
+      const searchInput = pickerOverlay.querySelector('#glm-picker-search');
+      const listContainer = pickerOverlay.querySelector('#glm-picker-list');
+      
+      const library = window.cachedMasterGearList || [];
+      
+      function renderList(query = '') {
+        listContainer.innerHTML = '';
+        
+        // Add "None" option
+        const noneRow = targetDoc.createElement('div');
+        noneRow.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; color:#e74c3c; font-weight:700;';
+        noneRow.textContent = '❌ - (None)';
+        noneRow.onclick = () => {
+          gear[cleanLayerName] = '-';
+          updateSvgAndHotspots();
+          pickerOverlay.style.display = 'none';
+        };
+        listContainer.appendChild(noneRow);
+
+        // Filter library
+        const filtered = library.filter(name => {
+          return name.toLowerCase().includes(query.toLowerCase());
+        });
+        
+        filtered.forEach(name => {
+          const row = targetDoc.createElement('div');
+          row.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; transition:background 0.2s;';
+          row.textContent = name;
+          row.onmouseover = () => { row.style.background = 'rgba(52,152,219,0.15)'; };
+          row.onmouseout = () => { row.style.background = 'rgba(255,255,255,0.03)'; };
+          row.onclick = () => {
+            gear[cleanLayerName] = name;
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(row);
+        });
+        
+        if (filtered.length === 0 && query.trim().length > 0) {
+          const addCustomRow = targetDoc.createElement('div');
+          addCustomRow.style.cssText = 'padding:10px; background:rgba(46,204,113,0.1); border:1px dashed rgba(46,204,113,0.3); border-radius:6px; font-size:12px; cursor:pointer; color:#2ecc71; font-weight:700; text-align:center;';
+          addCustomRow.textContent = `➕ Add Custom: "${query.trim()}"`;
+          addCustomRow.onclick = () => {
+            gear[cleanLayerName] = query.trim();
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(addCustomRow);
+        }
       }
       
-      hs.onclick = (e) => {
-        e.stopPropagation();
-        closePreview();
-        const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
-        if (onHotspotClick) {
-          onHotspotClick(apiLayerKey);
-        } else if (window.globalEditLogicRule) {
-          window.globalEditLogicRule(key, apiLayerKey);
+      searchInput.oninput = (e) => {
+        renderList(e.target.value);
+      };
+      
+      renderList();
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function updateSvgAndHotspots() {
+      const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear);
+      
+      const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
+      hotspots.forEach(hs => {
+        const layerKey = hs.getAttribute('data-layer');
+        const info = gearMeta[layerKey];
+        const val = gear[layerKey];
+        
+        if (val && val !== '-') {
+          hs.classList.add('active-hotspot');
         }
-      };
-      
-      hs.onmouseenter = () => {
-        showTooltipForHotspot(hs, info.label, val);
-      };
-      
-      hs.onmouseleave = () => {
-        hideTooltip();
-      };
-    });
+        
+        hs.onclick = (e) => {
+          e.stopPropagation();
+          const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
+          if (isEditable) {
+            showInlinePicker(apiLayerKey);
+          } else {
+            closePreview();
+            if (onHotspotClick) {
+              onHotspotClick(apiLayerKey);
+            } else if (window.globalEditLogicRule) {
+              window.globalEditLogicRule(key, apiLayerKey);
+            }
+          }
+        };
+        
+        hs.onmouseenter = () => {
+          showTooltipForHotspot(hs, info.label, val);
+        };
+        
+        hs.onmouseleave = () => {
+          hideTooltip();
+        };
+      });
+    }
+
+    // Initialize hotspots and binder
+    updateSvgAndHotspots();
   };
 </script>

@@ -528,10 +528,18 @@
     cachedLogicHtml = null;
   };
 
+  
   window.globalEditLogicRule = function (key, layerKey, event) {
-    const isSleep = event && event.currentTarget && event.currentTarget.closest('.sleep-tab-content') !== null;
-    editLogicRuleWithLayer(key, layerKey, isSleep);
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const isSleep = activeTabBtn ? (activeTabBtn.getAttribute('data-tab') === 'sleep') : false;
+    window.globalShowRowPreview(key, isSleep, event, true);
   };
+
 
   window.globalResetLogicRule = function (key) {
     resetLogicRule(key);
@@ -876,340 +884,56 @@
   };
 
 
-  window.globalAddNewLogicRulePrompt = function (section) {
-    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run.withSuccessHandler(library => {
-      if (spinner) spinner.classList.add('hidden');
-      renderAddRuleModal(section, library || []);
-    }).getGearLibraryFull();
+  window.globalAddNewLogicRulePrompt = function (section) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const isSleep = section === 'sleep';
+    const initialGear = isSleep 
+      ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+      : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+
+    if (window.globalShowGearPreview) {
+      window.globalShowGearPreview({
+        key: 'new_rule',
+        isSleep: isSleep,
+        activityText: 'All',
+        tempText: 'any',
+        gear: initialGear,
+        isEditable: true,
+        isNew: true,
+        loadout: 'comfort',
+        onSave: (newGear, newAct, newTemp, newLoadout) => {
+          const spinner = doc.getElementById('glm-loading-spinner');
+          if (spinner) spinner.classList.remove('hidden');
+
+          google.script.run
+            .withSuccessHandler(() => {
+              if (spinner) spinner.classList.add('hidden');
+              cachedLogicHtml = null;
+              if (typeof loadGearLogicManager === 'function') {
+                loadGearLogicManager();
+              }
+              if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
+              // Soft refresh parent calculations
+              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+                window.parent.globalProcessMission(activeTab, true);
+              }
+            })
+            .withFailureHandler(err => {
+              if (spinner) spinner.classList.add('hidden');
+              alert("Failed to create rule: " + err.message);
+            })
+            .addLogicRule(section, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+        }
+      });
+    }
   };
 
-
-  function renderAddRuleModal(section, library) {
-    const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
-
-    const overlay = targetDoc.createElement('div');
-    overlay.id = 'glm-add-rule-overlay';
-    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); z-index:999999; display:flex; align-items:center; justify-content:center; font-family:"Inter",sans-serif; padding:20px; box-sizing:border-box;';
-
-    const modal = targetDoc.createElement('div');
-    modal.style.cssText = 'background:linear-gradient(160deg, #181c2e, #111420); border:1px solid rgba(255,255,255,0.12); border-radius:20px; width:100%; max-width:500px; padding:24px; box-shadow:0 24px 50px rgba(0,0,0,0.8); display:flex; flex-direction:column; gap:16px; color:#fff; max-height:90vh; box-sizing:border-box;';
-
-    const title = targetDoc.createElement('h3');
-    title.textContent = "➕ Add New Recommendation Rule";
-    title.style.margin = '0';
-    title.style.fontSize = '16px';
-    title.style.fontWeight = '800';
-    title.style.color = '#3498db';
-    modal.appendChild(title);
-
-    // Modal Tabs Navigation
-    const tabsContainer = targetDoc.createElement('div');
-    tabsContainer.style.cssText = 'display:flex; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:8px; gap:15px;';
-    
-    const tab1Btn = targetDoc.createElement('button');
-    tab1Btn.textContent = "ℹ️ Basic Info";
-    tab1Btn.style.cssText = 'background:none; border:none; color:#3498db; font-weight:800; cursor:pointer; font-size:13px; padding: 4px 8px; border-bottom:2px solid #3498db; transition:all 0.2s; outline:none;';
-    
-    const tab2Btn = targetDoc.createElement('button');
-    tab2Btn.textContent = section === 'sleep' ? "🛌 Sleep System" : "👕 Clothing Layout";
-    tab2Btn.style.cssText = 'background:none; border:none; color:#888; font-weight:600; cursor:pointer; font-size:13px; padding: 4px 8px; border-bottom:2px solid transparent; transition:all 0.2s; outline:none;';
-    
-    tabsContainer.appendChild(tab1Btn);
-    tabsContainer.appendChild(tab2Btn);
-    modal.appendChild(tabsContainer);
-
-    // Tab Contents Containers
-    const tab1Content = targetDoc.createElement('div');
-    tab1Content.style.cssText = 'display:flex; flex-direction:column; gap:14px; flex:1; overflow-y:auto;';
-    
-    const tab2Content = targetDoc.createElement('div');
-    tab2Content.style.cssText = 'display:none; flex-direction:column; gap:14px; flex:1; overflow-y:auto; align-items:center;';
-    
-    modal.appendChild(tab1Content);
-    modal.appendChild(tab2Content);
-
-    // Tab Switching Logic
-    tab1Btn.onclick = () => {
-      tab1Btn.style.color = '#3498db';
-      tab1Btn.style.borderBottomColor = '#3498db';
-      tab1Btn.style.fontWeight = '800';
-      tab2Btn.style.color = '#888';
-      tab2Btn.style.borderBottomColor = 'transparent';
-      tab2Btn.style.fontWeight = '600';
-      tab1Content.style.display = 'flex';
-      tab2Content.style.display = 'none';
-    };
-    
-    tab2Btn.onclick = () => {
-      tab2Btn.style.color = '#3498db';
-      tab2Btn.style.borderBottomColor = '#3498db';
-      tab2Btn.style.fontWeight = '800';
-      tab1Btn.style.color = '#888';
-      tab1Btn.style.borderBottomColor = 'transparent';
-      tab1Btn.style.fontWeight = '600';
-      tab1Content.style.display = 'none';
-      tab2Content.style.display = 'flex';
-      
-      // Update SVG preview based on current activity selection
-      updateSvgPreview();
-    };
-
-    // Helper to style labels
-    const createFormLabel = (text) => {
-      const label = targetDoc.createElement('label');
-      label.textContent = text;
-      label.style.cssText = 'font-size:11px; font-weight:700; color:#888; text-transform:uppercase; margin-bottom:4px; display:block;';
-      return label;
-    };
-
-    // Helper to style selects
-    const createFormSelect = () => {
-      const select = targetDoc.createElement('select');
-      select.style.cssText = 'background:#181c2e; border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:13px; outline:none; cursor:pointer; width:100%; box-sizing:border-box; height:40px; display:block; line-height:1.2;';
-      return select;
-    };
-
-    // TAB 1: BASIC INFO CONTENT
-    // 1. Activity
-    const actLabel = createFormLabel("Activity Option");
-    const actInput = createFormSelect();
-    actInput.innerHTML = `
-      <option value="All">All</option>
-      <option value="Walk">🚶 Walk</option>
-      <option value="Hike">🏔️ Hike</option>
-      <option value="Cycle">🚴 Cycle</option>
-      <option value="Run">🏃 Run</option>
-    `;
-    tab1Content.appendChild(actLabel);
-    tab1Content.appendChild(actInput);
-
-    // 2. Temp Range
-    const tempLabel = createFormLabel("Temperature Range");
-    const tempInput = createFormSelect();
-    tempInput.innerHTML = `
-      <option value="any">🌡️ ANY TEMP (default)</option>
-      <option value="gt18">🔥 gt18 (>18°C)</option>
-      <option value="range15_18">☀️ range15_18 (15–18°C)</option>
-      <option value="range12_15">🍃 range12_15 (12–15°C)</option>
-      <option value="range8_12">🌤️ range8_12 (8–12°C)</option>
-      <option value="range5_8">🥶 range5_8 (5–8°C)</option>
-      <option value="range2_5">❄️ range2_5 (2–5°C)</option>
-      <option value="range0_2">🧊 range0_2 (0–2°C)</option>
-      <option value="lt0">🏔️ lt0 (<0°C)</option>
-    `;
-    tab1Content.appendChild(tempLabel);
-    tab1Content.appendChild(tempInput);
-
-    // 3. Loadout (only if sleep)
-    let loadoutInput = null;
-    if (section === 'sleep') {
-      const loadoutLabel = createFormLabel("Loadout Mode");
-      loadoutInput = createFormSelect();
-      loadoutInput.innerHTML = `
-        <option value="comfort">🛋️ Comfort</option>
-        <option value="ultralight">⚡ Ultralight</option>
-      `;
-      tab1Content.appendChild(loadoutLabel);
-      tab1Content.appendChild(loadoutInput);
-    }
-
-    // TAB 2: CLOTHING/SLEEP LAYOUT CONTENT
-    // Render the SVG Preview area
-    const svgPreviewArea = targetDoc.createElement('div');
-    svgPreviewArea.style.cssText = 'width: 100%; max-width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.15); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px; position: relative;';
-    tab2Content.appendChild(svgPreviewArea);
-
-    // Render dropdown selectors for each column
-    const gearInputs = {};
-    const columns = section === 'sleep' 
-      ? ['pad', 'tent', 'bag', 'base', 'accessories', 'dog']
-      : ['active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories', 'dog'];
-
-    const getOptionsForCategory = (colKey) => {
-      const matched = library.filter(item => {
-        const cat = (item.category || '').toLowerCase();
-        const tags = (item.tags || []).map(t => t.toLowerCase());
-        
-        if (colKey === 'active') return cat.includes('active') || cat.includes('clothing') || tags.includes('active');
-        if (colKey === 'static') return cat.includes('static') || cat.includes('insul') || tags.includes('static') || tags.includes('insulation') || tags.includes('carry');
-        if (colKey === 'shell') return cat.includes('shell') || cat.includes('outer') || tags.includes('shell');
-        if (colKey === 'bottom') return cat.includes('bottom') || cat.includes('pant') || tags.includes('bottom');
-        if (colKey === 'socks') return cat.includes('sock') || tags.includes('socks');
-        if (colKey === 'shoes') return cat.includes('shoe') || cat.includes('footwear') || tags.includes('shoes');
-        if (colKey === 'gloves') return cat.includes('glove') || tags.includes('gloves');
-        if (colKey === 'accessories') return cat.includes('acc') || tags.includes('accessories') || tags.includes('hat') || tags.includes('cap');
-        if (colKey === 'dog') return cat.includes('dog') || tags.includes('dog') || tags.includes('companion');
-        if (colKey === 'pad') return cat.includes('pad') || tags.includes('pad');
-        if (colKey === 'tent') return cat.includes('tent') || cat.includes('shelter') || tags.includes('shelter');
-        if (colKey === 'bag') return cat.includes('bag') || cat.includes('quilt') || tags.includes('bag');
-        if (colKey === 'base') return cat.includes('base') || tags.includes('base');
-        return false;
-      });
-      
-      const itemNames = matched.map(item => item.item || item.name);
-      const uniqueNames = Array.from(new Set(itemNames)).sort();
-      
-      return `<option value="-">- (None)</option>` + 
-             uniqueNames.map(name => `<option value="${name}">${name}</option>`).join('');
-    };
-
-    // Render all selectors in Tab 2
-    const selectorsContainer = targetDoc.createElement('div');
-    selectorsContainer.style.cssText = 'width: 100%; display: flex; flex-direction: column; gap: 10px;';
-    tab2Content.appendChild(selectorsContainer);
-
-    columns.forEach(col => {
-      const container = targetDoc.createElement('div');
-      container.id = `glm-add-rule-select-container-${col}`;
-      container.style.cssText = 'display: flex; flex-direction: column; width: 100%; transition: all 0.2s;';
-      
-      const labelText = col.charAt(0).toUpperCase() + col.slice(1) + " Layer";
-      const label = createFormLabel(labelText);
-      const select = createFormSelect();
-      select.innerHTML = getOptionsForCategory(col);
-      
-      select.onchange = () => {
-        updateSvgPreview();
-      };
-      
-      container.appendChild(label);
-      container.appendChild(select);
-      selectorsContainer.appendChild(container);
-      gearInputs[col] = select;
-    });
-
-    // Function to render layout SVG inside Tab 2 dynamically
-    function updateSvgPreview() {
-      const activity = actInput.value || 'Hike';
-      const isSleep = section === 'sleep';
-      
-      const gear = {};
-      columns.forEach(col => {
-        gear[col] = gearInputs[col].value || '-';
-      });
-
-      // Simple SVG Generator matching Component_GearPreviewOverlay
-      let svgHtml = '';
-      if (isSleep) {
-        svgHtml = `
-          <svg width="200" height="200" viewBox="0 0 200 200" style="width:100%; height:100%;">
-            <polygon points="20,160 100,50 180,160" fill="none" stroke="${gear.tent !== '-' ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
-            <rect x="50" y="148" width="100" height="8" rx="2" fill="none" stroke="${gear.pad !== '-' ? '#e67e22' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-            <rect x="55" y="132" width="22" height="12" rx="4" fill="none" stroke="${gear.accessories !== '-' ? '#3498db' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-            <path d="M 72 130 L 142 135 C 152 136, 152 148, 142 149 L 72 147 C 62 147, 62 130, 72 130 Z" fill="none" stroke="${gear.bag !== '-' ? '#9b59b6' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
-            <circle cx="70" cy="122" r="7" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5"/>
-          </svg>
-        `;
-      } else {
-        const act = activity.toLowerCase();
-        let headX = 100, headY = 42, torsoX = 100, torsoY = 70, legX = 94, legY = 120, handX = 76, handY = 71;
-        if (act.includes('bike') || act.includes('cycl')) {
-          headX = 106; headY = 52; torsoX = 104; torsoY = 78; handX = 132; handY = 88; legX = 97; legY = 121;
-        } else if (act.includes('run')) {
-          headX = 112; headY = 40; torsoX = 108; torsoY = 70; handX = 122; handY = 76; legX = 115; legY = 107;
-        }
-        svgHtml = `
-          <svg width="200" height="200" viewBox="0 0 200 200" style="width:100%; height:100%;">
-            <line x1="15" y1="158" x2="185" y2="158" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
-            <!-- Head / Accessories -->
-            <circle cx="${headX}" cy="${headY}" r="7" fill="none" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-            <!-- Torso / Active / Static / Shell -->
-            <path d="M ${torsoX-12} ${torsoY} L ${torsoX+12} ${torsoY} L ${torsoX+12} ${torsoY+24} L ${torsoX-12} ${torsoY+24} Z" fill="none" stroke="${(gear.active !== '-' || gear.shell !== '-' || gear.static !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-            <!-- Legs / Bottoms -->
-            <line x1="${torsoX-6}" y1="${torsoY+24}" x2="${legX-6}" y2="${legY}" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
-            <line x1="${torsoX+6}" y1="${torsoY+24}" x2="${legX+6}" y2="${legY}" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
-            <!-- Arms / Gloves -->
-            <line x1="${torsoX-12}" y1="${torsoY+4}" x2="${handX}" y2="${handY}" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-            <line x1="${torsoX+12}" y1="${torsoY+4}" x2="${torsoX+26}" y2="${handY}" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
-          </svg>
-        `;
-      }
-      
-      svgPreviewArea.innerHTML = svgHtml;
-
-      // Add click behavior on SVG regions to highlight and focus matching select
-      const svgEl = svgPreviewArea.querySelector('svg');
-      if (svgEl) {
-        svgEl.style.cursor = 'pointer';
-        svgEl.onclick = () => {
-          // Simply cycle focus through selectors
-        };
-      }
-    }
-
-    // Modal Action Buttons (Cancel / Create)
-    const actions = targetDoc.createElement('div');
-    actions.style.cssText = 'display:flex; gap:10px; margin-top:15px;';
-
-    const cancelBtn = targetDoc.createElement('button');
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.style.cssText = 'flex:1; padding:12px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#aaa; font-weight:bold; cursor:pointer; font-size:13px; height:44px;';
-    cancelBtn.onclick = () => overlay.remove();
-
-    const saveBtn = targetDoc.createElement('button');
-    saveBtn.textContent = "Create Rule";
-    saveBtn.style.cssText = 'flex:1; padding:12px; background:#2ecc71; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; font-size:13px; height:44px;';
-    saveBtn.onclick = () => {
-      const activity = actInput.value.trim() || "All";
-      const temp = tempInput.value.trim() || "any";
-      const loadout = loadoutInput ? loadoutInput.value : "comfort";
-
-      const gearObj = {};
-      columns.forEach(col => {
-        gearObj[col] = gearInputs[col].value;
-      });
-
-      overlay.remove();
-
-      const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-      const spinner = doc.getElementById('glm-loading-spinner');
-      if (spinner) spinner.classList.remove('hidden');
-
-      const newRulePayload = {
-        activity,
-        temp,
-        loadout,
-        ...gearObj
-      };
-
-      google.script.run
-        .withSuccessHandler(() => {
-          if (spinner) spinner.classList.add('hidden');
-          cachedLogicHtml = null;
-          if (typeof loadGearLogicManager === 'function') {
-            loadGearLogicManager();
-          }
-          if (typeof globalShowToast === 'function') globalShowToast("New rule added successfully!");
-          if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-            const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-            window.parent.globalProcessMission(activeTab, true);
-          }
-        })
-        .withFailureHandler(err => {
-          if (spinner) spinner.classList.add('hidden');
-          alert("Failed to create rule: " + err.message);
-        })
-        .addLogicRule(section, newRulePayload);
-    };
-
-    actions.appendChild(cancelBtn);
-    actions.appendChild(saveBtn);
-    modal.appendChild(actions);
-
-    overlay.appendChild(modal);
-    targetDoc.body.appendChild(overlay);
-
-    overlay.onclick = (e) => {
-      if (e.target === overlay) {
-        overlay.remove();
-      }
-    };
-  }
 
 
   window.globalFilterLogicTable = function (val) {
@@ -2245,7 +1969,8 @@
     });
   };
 
-  window.globalShowRowPreview = function (key, isSleep, event) {
+
+  window.globalShowRowPreview = function (key, isSleep, event, isEditable = true) {
     if (event) event.stopPropagation();
     
     let doc = document;
@@ -2258,16 +1983,19 @@
     const row = doc.getElementById(rowId);
     if (!row) return;
     
-    const tempText = row.querySelector(isSleep ? '.col-sleep-temp' : '.col-temp')?.innerText || '';
+    const tempText = row.querySelector(isSleep ? '.col-sleep-temp' : '.col-temp')?.innerText.trim() || 'any';
     const tempStyles = row.querySelector(isSleep ? '.col-sleep-temp span' : '.col-temp span')?.getAttribute('style') || '';
     
     let activityText = '';
     let activityStyles = '';
+    let loadout = 'comfort';
+    
     if (isSleep) {
-      activityText = row.querySelector('.col-sleep-mode')?.innerText || '';
+      activityText = row.querySelector('.col-sleep-mode')?.innerText.trim() || 'comfort';
       activityStyles = row.querySelector('.col-sleep-mode span')?.getAttribute('style') || '';
+      loadout = row.getAttribute('data-loadout') || 'comfort';
     } else {
-      activityText = row.querySelector('.col-activity')?.innerText || '';
+      activityText = row.querySelector('.col-activity')?.innerText.trim() || 'All';
       activityStyles = row.querySelector('.col-activity span')?.getAttribute('style') || '';
     }
     
@@ -2317,12 +2045,39 @@
         tempText: tempText,
         activityStyles: activityStyles,
         tempStyles: tempStyles,
-        gear: gear
+        gear: gear,
+        isEditable: isEditable,
+        loadout: loadout,
+        onSave: (updatedGear, newAct, newTemp, newLoadout) => {
+          const spinner = doc.getElementById('glm-loading-spinner');
+          if (spinner) spinner.classList.remove('hidden');
+          
+          google.script.run
+            .withSuccessHandler(() => {
+              if (spinner) spinner.classList.add('hidden');
+              cachedLogicHtml = null;
+              if (typeof loadGearLogicManager === 'function') {
+                loadGearLogicManager();
+              }
+              if (typeof globalShowToast === 'function') globalShowToast("✅ Recommendation updated successfully!");
+              // Soft refresh parent calculations
+              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+                window.parent.globalProcessMission(activeTab, true);
+              }
+            })
+            .withFailureHandler(err => {
+              if (spinner) spinner.classList.add('hidden');
+              alert("Failed to save changes: " + err.message);
+            })
+            .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, updatedGear);
+        }
       });
     } else {
       console.error("window.globalShowGearPreview is not loaded.");
     }
   };
+
 
   // View Layout toggle
   
