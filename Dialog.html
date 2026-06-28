@@ -82,80 +82,7 @@
   <?!= include('Global_Journal_Utils'); ?>
   <?!= include('Global_Animation_Effects'); ?>
 
-  <div id="global-menu-overlay" class="modal-overlay hidden" onclick="globalToggleGlobalMenu()">
-    <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
-      <div class="modal-header">
-        <h3>🛠️ SYSTEM OPTIONS</h3>
-        <span class="modal-close" onclick="globalToggleGlobalMenu()">&times;</span>
-      </div>
-      <div class="menu-list">
-        <div id="menu-user-info" onclick="globalOpenProfileModal()"
-          style="padding: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; margin-bottom: 12px; display: none; cursor: pointer; transition: all 0.2s;"
-          onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgba(52, 152, 219, 0.4)';"
-          onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.08)';">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <div id="menu-user-avatar"
-              style="width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; color: white;">
-              U</div>
-            <div style="flex: 1; overflow: hidden;">
-              <div id="menu-user-name"
-                style="font-size: 13px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                User</div>
-              <div id="menu-user-email"
-                style="font-size: 10px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                user@example.com</div>
-              <div style="font-size: 9px; color: #3498db; margin-top: 2px; font-weight: 600;">👤 VIEW PROFILE & STATS
-              </div>
-            </div>
-            <div style="color: #666; font-size: 14px; padding-left: 5px;">➔</div>
-          </div>
-        </div>
-
-        <div
-          style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-          📋 PLANNER DATA</div>
-        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
-          Locations</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
-          Recomendation Engine</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
-          Gear Closet</button>
-
-        <div id="menu-environment-section">
-          <div
-            style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-            🔭 ENVIRONMENT</div>
-          <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
-            Celestial Outlook</button>
-          <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
-            Forecast</button>
-        </div>
-
-        <div
-          style="font-size: 9px; font-weight: 800; color: #ffdd00; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-          💖 COMMUNITY</div>
-        <button class="menu-item" onclick="globalHandleMenuAction('bmc')"
-          style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span
-            class="menu-icon">☕</span> Buy Me a Coffee</button>
-
-        <div id="menu-admin-section" style="display: none;">
-          <div
-            style="font-size: 9px; font-weight: 800; color: #e74c3c; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-            🛠️ ADMIN</div>
-          <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
-            Factory Reset</button>
-        </div>
-      </div>
-      <div
-        style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
-        Build:
-        v1.0.0 |
-        Local Dev<br>
-        <span id="excel-status-display"
-          style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
-      </div>
-    </div>
-  </div>
+  <?!= include('Component_SystemOptions'); ?>
 
   <div id="confetti-container"></div>
 
@@ -267,6 +194,7 @@
   <?!= include('Component_GearIndividualElementDialog'); ?>
   <?!= include('Component_CrewQuickEditor'); ?>
   <?!= include('Client_Tooltips'); ?>
+  <?!= include('Component_PluginsManager'); ?>
   <?!= include('Client_Modals'); ?>
   <?!= include('Client_Navigation'); ?>
   <?!= include('Client_Environment_UI'); ?>
