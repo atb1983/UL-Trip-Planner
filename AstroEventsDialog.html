@@ -1,449 +1,616 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <base target="_top">
-    <style>
-      * { box-sizing: border-box; }
-      :root {
-        --bg: #0a0a0a;
-        --card: #141414;
-        --accent: #3498db;
-        --text: #f0f0f0;
-        --border: #2a2a2a;
-        --sun: #f1c40f;
-      }
-      body {
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        background-color: var(--bg);
-        color: var(--text);
-        margin: 20px;
-        line-height: 1.5;
-        overflow-x: hidden;
-      }
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 2px solid var(--accent);
-        padding-bottom: 10px;
-        margin-bottom: 25px;
-      }
-      .controls { margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px; }
-      .search-wrapper { display: flex; gap: 8px; align-items: stretch; }
-      .search-input-container { position: relative; flex: 1; }
-      .search-input-container input {
-        width: 100%;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 10px 40px;
-        color: #fff;
-        outline: none;
-        font-size: 13px;
-      }
-      .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
-      .clear-icon { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.5; font-size: 18px; display: none; }
-      .clear-icon:hover { opacity: 1; color: var(--accent); }
-      
-      .filter-bar { display: flex; gap: 8px; }
-      .filter-btn {
-        flex: 1;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 10px;
-        color: #888;
-        cursor: pointer;
-        font-size: 10px;
-        font-weight: 800;
-        text-transform: uppercase;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        transition: all 0.2s ease;
-      }
-      .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(52, 152, 219, 0.1); }
-      .filter-btn span { font-size: 16px; }
 
-      .event-list { display: flex; flex-direction: column; gap: 12px; }
-      .event-card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-left: 4px solid var(--accent);
-        border-radius: 8px;
-        padding: 15px;
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        transition: transform 0.2s;
+<head>
+  <base target="_top">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0a0a0a;
+      --card: #141414;
+      --accent: #3498db;
+      --text: #f0f0f0;
+      --border: #2a2a2a;
+      --sun: #f1c40f;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 20px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 10px;
+      margin-bottom: 25px;
+    }
+
+    .controls {
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-wrapper {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .search-input-container {
+      position: relative;
+      flex: 1;
+    }
+
+    .search-input-container input {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 40px;
+      color: #fff;
+      outline: none;
+      font-size: 13px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      opacity: 0.5;
+    }
+
+    .clear-icon {
+      position: absolute;
+      right: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      opacity: 0.5;
+      font-size: 18px;
+      display: none;
+    }
+
+    .clear-icon:hover {
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      color: #888;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .filter-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(52, 152, 219, 0.1);
+    }
+
+    .filter-btn span {
+      font-size: 16px;
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .event-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 15px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      transition: transform 0.2s;
+    }
+
+    .event-card:hover {
+      transform: translateX(5px);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .event-date {
+      min-width: 80px;
+      text-align: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+      padding-right: 15px;
+    }
+
+    .event-actions {
+      margin-left: auto;
+    }
+
+    .add-cal-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 6px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 16px;
+    }
+
+    .add-cal-btn:hover {
+      background: rgba(52, 152, 219, 0.1);
+      border-color: var(--accent);
+      transform: scale(1.1);
+    }
+
+    .add-cal-btn:active {
+      transform: scale(0.9);
+    }
+
+    .event-date .day {
+      font-size: 24px;
+      font-weight: 900;
+      display: block;
+      color: #fff;
+    }
+
+    .event-date .month {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 800;
+      opacity: 0.5;
+      color: var(--accent);
+    }
+
+    .event-info {
+      flex: 1;
+    }
+
+    .event-name {
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 4px;
+      display: block;
+      color: #fff;
+    }
+
+    .event-type {
+      font-size: 9px;
+      text-transform: uppercase;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .highlight {
+      background-color: rgba(52, 152, 219, 0.3);
+      /* Accent blue with transparency */
+      color: #fff;
+    }
+
+    .month-header {
+      padding: 20px 5px 10px 5px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .type-meteor {
+      color: var(--sun);
+      background: rgba(241, 196, 15, 0.1);
+      border-left: 2px solid var(--sun);
+    }
+
+    .type-eclipse {
+      color: #ff7675;
+      background: rgba(255, 118, 117, 0.1);
+      border-left: 2px solid #ff7675;
+    }
+
+    #loading {
+      text-align: center;
+      padding: 60px 40px;
+      opacity: 0.8;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .stale-warning {
+      background: rgba(231, 76, 60, 0.1);
+      border: 1px solid rgba(231, 76, 60, 0.3);
+      color: #ff7675;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 10px;
+      text-align: center;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 15px;
+    }
+
+    .spinner-ring {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(52, 152, 219, 0.1);
+      border-top: 3px solid var(--accent);
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      100% {
+        transform: rotate(360deg);
       }
-      .event-card:hover { transform: translateX(5px); background: rgba(255,255,255,0.02); }
-      .event-date {
-        min-width: 80px;
-        text-align: center;
-        border-right: 1px solid rgba(255,255,255,0.05);
-        padding-right: 15px;
-      }
-      .event-actions { margin-left: auto; }
-      .add-cal-btn {
-        background: rgba(255,255,255,0.05);
-        border: 1px solid var(--border);
-        color: var(--accent);
-        border-radius: 6px;
-        width: 34px;
-        height: 34px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.2s;
-        font-size: 16px;
-      }
-      .add-cal-btn:hover { background: rgba(52, 152, 219, 0.1); border-color: var(--accent); transform: scale(1.1); }
-      .add-cal-btn:active { transform: scale(0.9); }
-      .event-date .day { font-size: 24px; font-weight: 900; display: block; color: #fff; }
-      .event-date .month { font-size: 11px; text-transform: uppercase; font-weight: 800; opacity: 0.5; color: var(--accent); }
-      .event-info { flex: 1; }
-      .event-name { font-weight: 700; font-size: 16px; margin-bottom: 4px; display: block; color: #fff; }
-      .event-type {
-        font-size: 9px;
-        text-transform: uppercase;
-        font-weight: 900;
-        padding: 3px 8px;
-        border-radius: 4px;
-        background: rgba(255,255,255,0.05);
-        color: var(--accent);
-        letter-spacing: 0.5px;
-      }
-      .highlight {
-        background-color: rgba(52, 152, 219, 0.3); /* Accent blue with transparency */
-        color: #fff;
-      }
-      .month-header {
-        padding: 20px 5px 10px 5px;
-        font-size: 11px;
-        font-weight: 900;
-        color: #555;
-        text-transform: uppercase;
-        letter-spacing: 2px;
-        border-bottom: 1px solid rgba(255,255,255,0.05);
-      }
-      .type-meteor { color: var(--sun); background: rgba(241, 196, 15, 0.1); border-left: 2px solid var(--sun); }
-      .type-eclipse { color: #ff7675; background: rgba(255, 118, 117, 0.1); border-left: 2px solid #ff7675; }
-      #loading { text-align: center; padding: 60px 40px; opacity: 0.8; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
-      .hidden { display: none !important; }
-      .stale-warning {
-        background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3);
-        color: #ff7675; padding: 10px; border-radius: 8px; font-size: 10px;
-        text-align: center; font-weight: 800; text-transform: uppercase; margin-bottom: 15px;
-      }
-      .spinner-ring {
-        width: 40px; height: 40px;
-        border: 3px solid rgba(52, 152, 219, 0.1); border-top: 3px solid var(--accent);
-        border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;
-      }
-      @keyframes spin { 100% { transform: rotate(360deg); } }
-      .custom-tooltip {
-        visibility: hidden;
-        width: 120px;
-        background-color: #1a1a1a;
-        color: #fff;
-        text-align: center;
-        border-radius: 6px;
-        padding: 8px;
-        position: absolute;
-        z-index: 1000;
-        bottom: 125%;
-        left: 50%;
-        transform: translateX(-50%);
-        opacity: 0;
-        transition: opacity 0.2s, bottom 0.2s;
-        font-size: 10px;
-        font-weight: 800;
-        border: 1px solid rgba(255,255,255,0.15);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-        pointer-events: none;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      .has-tooltip:hover .custom-tooltip { visibility: visible; opacity: 1; bottom: 135%; }
-      .custom-tooltip::after {
-        content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px;
-        border-width: 5px; border-style: solid; border-color: #1a1a1a transparent transparent transparent;
-      }
-      .scroll-to-top-btn {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        background-color: var(--accent);
-        color: #fff;
-        border: none;
-        border-radius: 50%;
-        width: 45px;
-        height: 45px;
-        font-size: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-        opacity: 0;
-        visibility: hidden;
-        transition: opacity 0.3s, visibility 0.3s;
-        z-index: 1001;
-      }
-      .scroll-to-top-btn.visible {
-        opacity: 1;
-        visibility: visible;
-      }
-      .scroll-to-top-btn.hidden {
-        opacity: 0;
-        visibility: hidden;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <div style="display: flex; flex-direction: column; gap: 4px;"> 
-        <div id="location-display" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍 <?= initialLocation ?></div>
-        <div id="sync-display" style="font-size: 9px; color: #666; font-weight: 700;"></div>
+    }
+
+    .custom-tooltip {
+      visibility: hidden;
+      width: 120px;
+      background-color: #1a1a1a;
+      color: #fff;
+      text-align: center;
+      border-radius: 6px;
+      padding: 8px;
+      position: absolute;
+      z-index: 1000;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.2s, bottom 0.2s;
+      font-size: 10px;
+      font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .has-tooltip:hover .custom-tooltip {
+      visibility: visible;
+      opacity: 1;
+      bottom: 135%;
+    }
+
+    .custom-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -5px;
+      border-width: 5px;
+      border-style: solid;
+      border-color: #1a1a1a transparent transparent transparent;
+    }
+
+    .scroll-to-top-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 45px;
+      height: 45px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s, visibility 0.3s;
+      z-index: 1001;
+    }
+
+    .scroll-to-top-btn.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .scroll-to-top-btn.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <div id="location-display"
+        style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; opacity: 0.8;">📍
+        <?= initialLocation ?>
       </div>
-      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
-        <div style="font-size: 10px; opacity: 0.4; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">180-Day Track</div>
-        <button onclick="AstroOutlook.refresh()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888; font-size: 8px; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: 800;">🔄 REFRESH</button>
+      <div id="sync-display" style="font-size: 9px; color: #666; font-weight: 700;"></div>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+      <div style="font-size: 10px; opacity: 0.4; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">
+        180-Day Track</div>
+      <button onclick="AstroOutlook.refresh()"
+        style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #888; font-size: 8px; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-weight: 800;">🔄
+        REFRESH</button>
+    </div>
+  </div>
+
+  <div id="stale-warning-box" class="stale-warning hidden">⚠️ Data is older than 5 months. Recommend refreshing for
+    accuracy.</div>
+
+  <div class="controls">
+    <div class="search-wrapper">
+      <div class="search-input-container">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
+        <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
       </div>
     </div>
-
-    <div id="stale-warning-box" class="stale-warning hidden">⚠️ Data is older than 5 months. Recommend refreshing for accuracy.</div>
-
-    <div class="controls">
-      <div class="search-wrapper">
-        <div class="search-input-container">
-          <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" placeholder="Search event names..." oninput="applyFilters()">
-          <span id="clearSearch" class="clear-icon" onclick="clearSearchInput()">&times;</span>
-        </div>
-      </div>
-      <div class="filter-bar">
-        <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
-        <button class="filter-btn" onclick="updateCategoryFilter('meteor', this)"><span>🌠</span> Meteors</button>
-        <button class="filter-btn" onclick="updateCategoryFilter('eclipse', this)"><span>🌑</span> Eclipses</button>
-        <button class="filter-btn" onclick="updateCategoryFilter('neo', this)"><span>☄️</span> NEOs</button>
-      </div>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="updateCategoryFilter('all', this)"><span>🌌</span> All</button>
+      <button class="filter-btn" onclick="updateCategoryFilter('meteor', this)"><span>🌠</span> Meteors</button>
+      <button class="filter-btn" onclick="updateCategoryFilter('eclipse', this)"><span>🌑</span> Eclipses</button>
+      <button class="filter-btn" onclick="updateCategoryFilter('neo', this)"><span>☄️</span> NEOs</button>
     </div>
+  </div>
 
-    <div id="loading" style="display: block;">
-      <div class="spinner-ring"></div>
-      Scanning the skies for upcoming events...
-    </div>
-    <div id="eventList" class="event-list"></div>
-    <div id="toast" class="toast"></div>
-    <button id="scrollToTopBtn" class="scroll-to-top-btn hidden" onclick="AstroOutlook.scrollToTop()">⬆️</button>
+  <div id="loading" style="display: block;">
+    <div class="spinner-ring"></div>
+    Scanning the skies for upcoming events...
+  </div>
+  <div id="eventList" class="event-list"></div>
+  <div id="toast" class="toast"></div>
+  <button id="scrollToTopBtn" class="scroll-to-top-btn hidden" onclick="AstroOutlook.scrollToTop()">⬆️</button>
 
-    <script>
+  <script>
+    /**
+     * ASTRO OUTLOOK PLUGIN ENGINE
+     * Decoupled controller for astronomical event management.
+     */
+    const AstroOutlook = {
+      config: {
+        initialLoc: `<?!= initialLocation || "" ?>`,
+        weatherMode: `<?!= weatherMode || "live" ?>`,
+        coords: <?!= (typeof initialCoords !== 'undefined' && initialCoords) ? JSON.stringify(initialCoords) : "{}" ?>,
+        initialEvents: <?!= (typeof events !== "undefined" && events) ? (typeof events === 'string' ? events : JSON.stringify(events)) : "[]" ?>
+        },
+      state: {
+        events: [],
+        typeFilter: 'all',
+        searchQuery: ''
+      },
+
       /**
-       * ASTRO OUTLOOK PLUGIN ENGINE
-       * Decoupled controller for astronomical event management.
+       * Bridge resolver for the Google Apps Script API.
+       * Handles cases where the plugin is running inside an isolated iframe.
        */
-      const AstroOutlook = {
-        config: {
-          initialLoc: `<?!= initialLocation || "" ?>`,
-          weatherMode: `<?!= weatherMode || "live" ?>`,
-          coords: <?!= (typeof initialCoords !== 'undefined' && initialCoords) ? JSON.stringify(initialCoords) : "{}" ?>,
-          initialEvents: <?!= (typeof events !== "undefined" && events) ? (typeof events === 'string' ? events : JSON.stringify(events)) : "[]" ?>
-        },
-        state: {
-          events: [],
-          typeFilter: 'all',
-          searchQuery: ''
-        },
+      get server() {
+        if (typeof google !== 'undefined' && google.script) return google.script.run;
+        if (window.parent && window.parent.google && window.parent.google.script) return window.parent.google.script.run;
+        return null;
+      },
 
-        /**
-         * Bridge resolver for the Google Apps Script API.
-         * Handles cases where the plugin is running inside an isolated iframe.
-         */
-        get server() {
-          if (typeof google !== 'undefined' && google.script) return google.script.run;
-          if (window.parent && window.parent.google && window.parent.google.script) return window.parent.google.script.run;
-          return null;
-        },
+      init() {
+        const loading = document.getElementById('loading');
+        if (loading) loading.style.display = 'block';
+        this.log("Initializing Astro Outlook...");
 
-        init() {
-          const loading = document.getElementById('loading');
-          if (loading) loading.style.display = 'block';
-          this.log("Initializing Astro Outlook...");
-          
-          if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
+        if (!this.server) return this.showError("Google Apps Script API (google.script.run) not found in window or parent context.");
 
-          if (Array.isArray(this.config.initialEvents) && this.config.initialEvents.length > 0) {
-            window.addEventListener('scroll', this.handleScroll.bind(this));
-            // Use pre-populated data immediately
-            this.log("Using pre-populated mission data.");
-            this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords || {} });
-          } else {
-            // Fallback to fetching if no initial events are provided (e.g., opened from menu)
-            this.server
-              .withSuccessHandler(data => this.handleSuccess(data))
-              .withFailureHandler(err => this.showError(err))
-              .withUserObject(this) // Pass 'this' context for RPC
-              .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
+        if (Array.isArray(this.config.initialEvents) && this.config.initialEvents.length > 0) {
+          window.addEventListener('scroll', this.handleScroll.bind(this));
+          // Use pre-populated data immediately
+          this.log("Using pre-populated mission data.");
+          this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords || {} });
+        } else {
+          // Fallback to fetching if no initial events are provided (e.g., opened from menu)
+          this.server
+            .withSuccessHandler(data => this.handleSuccess(data))
+            .withFailureHandler(err => this.showError(err))
+            .withUserObject(this) // Pass 'this' context for RPC
+            .getAstroEventsData(this.config.initialLoc, this.config.weatherMode);
+        }
+      },
+
+      log(msg) { console.log(`[ASTRO] ${msg}`); },
+
+      handleSuccess(data) {
+        const loading = document.getElementById('loading');
+        if (loading) loading.style.display = 'none';
+
+        try {
+          if (!data) throw new Error("No response received from the celestial engine.");
+          if (data.error) return this.showError(data.error);
+
+          this.state.events = data.events || [];
+          window.addEventListener('scroll', this.handleScroll.bind(this));
+          if (data.coords) this.config.coords = data.coords;
+
+          // Handle Last Update Logic
+          if (data.lastUpdated) {
+            const lastDate = new Date(data.lastUpdated);
+            document.getElementById('sync-display').innerText = `SYNCED: ${lastDate.toLocaleDateString()} ${lastDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+            // 5 Months Check (Approx 150 days)
+            const fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
+            const isStale = (Date.now() - data.lastUpdated) > fiveMonthsMs;
+            document.getElementById('stale-warning-box').classList.toggle('hidden', !isStale);
           }
-        },
 
-        log(msg) { console.log(`[ASTRO] ${msg}`); },
+          // Refreshing detection icons if available
+          const refInput = document.getElementById('searchInput');
+          if (refInput) refInput.placeholder = `Search upcoming events...`;
 
-        handleSuccess(data) {
-          const loading = document.getElementById('loading');
-          if (loading) loading.style.display = 'none';
-          
-          try {
-            if (!data) throw new Error("No response received from the celestial engine.");
-            if (data.error) return this.showError(data.error);
-            
-            this.state.events = data.events || [];
-            window.addEventListener('scroll', this.handleScroll.bind(this));
-            if (data.coords) this.config.coords = data.coords;
+          const locDisplay = document.getElementById('location-display'); // No change here
+          if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
 
-            // Handle Last Update Logic
-            if (data.lastUpdated) {
-              const lastDate = new Date(data.lastUpdated);
-              document.getElementById('sync-display').innerText = `SYNCED: ${lastDate.toLocaleDateString()} ${lastDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
-              
-              // 5 Months Check (Approx 150 days)
-              const fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
-              const isStale = (Date.now() - data.lastUpdated) > fiveMonthsMs;
-              document.getElementById('stale-warning-box').classList.toggle('hidden', !isStale);
-            }
-            
-            // Refreshing detection icons if available
-            const refInput = document.getElementById('searchInput');
-            if (refInput) refInput.placeholder = `Search upcoming events...`;
-
-            const locDisplay = document.getElementById('location-display'); // No change here
-            if (locDisplay) locDisplay.innerText = '📍 ' + (data.location || "Default");
-            
-            this.log(`Ready: events found for ${data.location}`);
-            this.render();
-          } catch (e) {
-            this.showError(e.message);
-          }
-        },
-
-        refresh() {
-          const loading = document.getElementById('loading');
-          if (loading) loading.style.display = 'block';
-          document.getElementById('eventList').innerHTML = '';
-          this.server.withSuccessHandler(data => this.handleSuccess(data)).getAstroEventsData(this.config.initialLoc, this.config.weatherMode, true);
-        },
-
-        stopHeartbeat(status) {
-          clearInterval(this.state.timerId);
-          const statusRow = document.getElementById('rpc-status-row');
-          const txt = document.getElementById('status-text');
-          if (statusRow) statusRow.classList.remove('is-busy');
-          if (txt) {
-            const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(2);
-            txt.innerHTML = `SERVER STATUS: ${status} (${elapsed}s)`;
-            if (status === 'FAILED') txt.style.color = '#ff7675';
-          }
-        },
-
-        updateFilter(type, btn) {
-          this.state.typeFilter = type;
-          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
+          this.log(`Ready: events found for ${data.location}`);
           this.render();
-        },
+        } catch (e) {
+          this.showError(e.message);
+        }
+      },
 
-        updateSearch(val) {
-          this.state.searchQuery = val.toLowerCase();
-          document.getElementById('clearSearch').style.display = val ? 'block' : 'none';
-          this.render();
-        },
+      refresh() {
+        const loading = document.getElementById('loading');
+        if (loading) loading.style.display = 'block';
+        document.getElementById('eventList').innerHTML = '';
+        this.server.withSuccessHandler(data => this.handleSuccess(data)).getAstroEventsData(this.config.initialLoc, this.config.weatherMode, true);
+      },
 
-        clearSearch() {
-          document.getElementById('searchInput').value = '';
-          this.updateSearch('');
-        },
+      stopHeartbeat(status) {
+        clearInterval(this.state.timerId);
+        const statusRow = document.getElementById('rpc-status-row');
+        const txt = document.getElementById('status-text');
+        if (statusRow) statusRow.classList.remove('is-busy');
+        if (txt) {
+          const elapsed = ((Date.now() - this.state.rpcStartTime) / 1000).toFixed(2);
+          txt.innerHTML = `SERVER STATUS: ${status} (${elapsed}s)`;
+          if (status === 'FAILED') txt.style.color = '#ff7675';
+        }
+      },
 
-        render() {
-          const container = document.getElementById('eventList');
-          container.innerHTML = '';
-          
-          this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
+      updateFilter(type, btn) {
+        this.state.typeFilter = type;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.render();
+      },
 
-          const filtered = this.state.events.filter(ev => {
-            const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
-            const matchSearch = ev.name.toLowerCase().includes(this.state.searchQuery);
-            return matchType && matchSearch;
-          });
+      updateSearch(val) {
+        this.state.searchQuery = val.toLowerCase();
+        document.getElementById('clearSearch').style.display = val ? 'block' : 'none';
+        this.render();
+      },
 
-          if (filtered.length === 0) {
-            container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
-            return;
-          }
+      clearSearch() {
+        document.getElementById('searchInput').value = '';
+        this.updateSearch('');
+      },
 
-          // Group by Month logic
-          let currentMonth = "";
-          filtered.forEach((ev, idx) => {
-            const date = new Date(ev.date);
-            const monthLabel = date.toLocaleString('default', { month: 'long', year: 'numeric' }).toUpperCase();
-            
-            if (monthLabel !== currentMonth) {
-              const header = document.createElement('div');
-              header.className = 'month-header';
-              header.innerText = monthLabel;
-              container.appendChild(header);
-              currentMonth = monthLabel;
-            }
-            
-            const card = this.createCard(ev, idx);
-            container.appendChild(card);
-          });
-        },
+      render() {
+        const container = document.getElementById('eventList');
+        container.innerHTML = '';
 
-        createCard(ev, index = 0) {
-          // Staggered entrance animation delay
-          const delay = Math.min(index * 0.05, 1.5);
-          const animationStyle = `animation: cardEntrance 0.4s ease-out ${delay}s backwards;`;
+        this.log(`FILTER: Applying [${this.state.typeFilter}] with query "${this.state.searchQuery}"`);
 
-          let eventNameHtml = `${ev.name}`;
-          if (this.state.searchQuery) {
-              const regex = new RegExp(`(${this.state.searchQuery})`, 'gi');
-              eventNameHtml = eventNameHtml.replace(regex, '<span class="highlight">$1</span>');
-          }
+        const filtered = this.state.events.filter(ev => {
+          const matchType = this.state.typeFilter === 'all' || ev.type === this.state.typeFilter;
+          const matchSearch = ev.name.toLowerCase().includes(this.state.searchQuery);
+          return matchType && matchSearch;
+        });
 
+        if (filtered.length === 0) {
+          container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
+          return;
+        }
 
+        // Group by Month logic
+        let currentMonth = "";
+        filtered.forEach((ev, idx) => {
           const date = new Date(ev.date);
-          const card = document.createElement('div');
-          card.className = 'event-card';
-          const eventIcon = this.getIcon(ev.type);
-          const typeClass = 'type-' + ev.type;
-          const escapedName = ev.name.replace(/'/g, "\\'");
-          const zhr = ev.zhr || 0;
-          const dist = ev.dist || 0;
-          const link = ev.link || "";
+          const monthLabel = date.toLocaleString('default', { month: 'long', year: 'numeric' }).toUpperCase();
 
-          const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
-          const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
-
-          let skyUrl = `https://theskylive.com/planetarium?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString().slice(0, 10)}&time=${date.toISOString().slice(11, 16)}`;
-          let skyTooltip = "Sky Map View";
-
-          if (ev.type === 'neo') {
-            skyUrl = "https://eyes.nasa.gov/apps/asteroids/";
-            skyTooltip = "NASA Eyes View";
+          if (monthLabel !== currentMonth) {
+            const header = document.createElement('div');
+            header.className = 'month-header';
+            header.innerText = monthLabel;
+            container.appendChild(header);
+            currentMonth = monthLabel;
           }
 
-          const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔭<div class="custom-tooltip">${skyTooltip}</div></a>`;
+          const card = this.createCard(ev, idx);
+          container.appendChild(card);
+        });
+      },
 
-          // Direct NASA JPL Link Button
-          const linkHtml = (link && link !== "undefined" && link !== "") 
-            ? `<a href="${link}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗<div class="custom-tooltip">NASA JPL Data</div></a>` 
-            : "";
+      createCard(ev, index = 0) {
+        // Staggered entrance animation delay
+        const delay = Math.min(index * 0.05, 1.5);
+        const animationStyle = `animation: cardEntrance 0.4s ease-out ${delay}s backwards;`;
 
-          card.innerHTML = `
+        let eventNameHtml = `${ev.name}`;
+        if (this.state.searchQuery) {
+          const regex = new RegExp(`(${this.state.searchQuery})`, 'gi');
+          eventNameHtml = eventNameHtml.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+
+        const date = new Date(ev.date);
+        const card = document.createElement('div');
+        card.className = 'event-card';
+        const eventIcon = this.getIcon(ev.type);
+        const typeClass = 'type-' + ev.type;
+        const escapedName = ev.name.replace(/'/g, "\\'");
+        const zhr = ev.zhr || 0;
+        const dist = ev.dist || 0;
+        const link = ev.link || "";
+
+        const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
+        const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
+
+        let skyUrl = `https://theskylive.com/planetarium?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString().slice(0, 10)}&time=${date.toISOString().slice(11, 16)}`;
+        let skyTooltip = "Sky Map View";
+
+        if (ev.type === 'neo') {
+          skyUrl = "https://eyes.nasa.gov/apps/asteroids/";
+          skyTooltip = "NASA Eyes View";
+        }
+
+        const stellariumBtn = `<a href="${skyUrl}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔭<div class="custom-tooltip">${skyTooltip}</div></a>`;
+
+        // Direct NASA JPL Link Button
+        const linkHtml = (link && link !== "undefined" && link !== "")
+          ? `<a href="${link}" target="_blank" class="add-cal-btn has-tooltip" style="text-decoration:none; margin-right:8px; display:inline-flex;">🔗<div class="custom-tooltip">NASA JPL Data</div></a>`
+          : "";
+
+        card.innerHTML = `
             <style>.event-card { ${animationStyle} }</style>
             <div class="event-date" title="${ev.type.toUpperCase()}">
               <span class="day">${date.getDate()}</span>
@@ -460,101 +627,102 @@
               ${window.parent.globalRenderCalendarIconButton ? window.parent.globalRenderCalendarIconButton(escapedName, ev.date, ev.type, zhr, dist, link) : '📅'}
             </div>
           `;
-          return card;
-        },
+        return card;
+      },
 
-        getIcon(type) {
-          return (window.parent && window.parent.EnvironmentUtils) ? window.parent.EnvironmentUtils.getEventIcon(type) : '✨';
-        },
+      getIcon(type) {
+        return (window.parent && window.parent.EnvironmentUtils) ? window.parent.EnvironmentUtils.getEventIcon(type) : '✨';
+      },
 
-        copyEventToClipboard(e, name, dateStr, type, zhr, dist, link) {
-          const btn = e.currentTarget;
-          const originalHtml = btn.innerHTML;
+      copyEventToClipboard(e, name, dateStr, type, zhr, dist, link) {
+        const btn = e.currentTarget;
+        const originalHtml = btn.innerHTML;
 
-          let details = `🔭 CELESTIAL EVENT: ${name}\n`;
-          details += `📅 DATE: ${new Date(dateStr).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}\n`;
-          details += `📂 TYPE: ${type.toUpperCase()}\n`;
-          
-          if (type === 'neo') {
-            const ld = (dist / 384400).toFixed(1);
-            details += `📏 SIZE: max dia ~${zhr}m\n🛰️ PROXIMITY: ~${Math.round(dist).toLocaleString()} km (${ld} LD)\n`;
-          } else if (type === 'meteor') {
-            details += `🌠 INTENSITY: ~${zhr} meteors/hr\n`;
+        let details = `🔭 CELESTIAL EVENT: ${name}\n`;
+        details += `📅 DATE: ${new Date(dateStr).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })}\n`;
+        details += `📂 TYPE: ${type.toUpperCase()}\n`;
+
+        if (type === 'neo') {
+          const ld = (dist / 384400).toFixed(1);
+          details += `📏 SIZE: max dia ~${zhr}m\n🛰️ PROXIMITY: ~${Math.round(dist).toLocaleString()} km (${ld} LD)\n`;
+        } else if (type === 'meteor') {
+          details += `🌠 INTENSITY: ~${zhr} meteors/hr\n`;
+        }
+
+        if (link && link !== "undefined" && link !== "") {
+          details += `🔗 LINK: ${link}\n`;
+        }
+        details += `\nShared via Pack Dialed: Trip PLanner`;
+
+        const textArea = document.createElement("textarea");
+        textArea.value = details;
+        document.body.appendChild(textArea);
+        textArea.select();
+        const success = document.execCommand('copy');
+        document.body.removeChild(textArea); // No change here
+
+        btn.innerHTML = success ? '✅' : '❌';
+        this.showToast(success ? "Event details copied!" : "Copy failed.");
+        setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
+      },
+
+      showError(err) {
+        this.log(`ERR: ${err}`);
+        const loading = document.getElementById('loading');
+        loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
+          `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
+        loading.style.display = 'block';
+      },
+
+      showToast(message, type = 'info', duration = 3500) {
+        // Re-using the main app's showToast if available, otherwise a local one
+        if (window.parent && typeof window.parent.showToast === 'function') {
+          window.parent.showToast(message, type, duration);
+        } else {
+          let t = document.getElementById('toast'); // Assuming a toast element exists in this dialog
+          if (!t) {
+            const newToast = document.createElement('div');
+            newToast.id = 'toast';
+            newToast.className = 'toast';
+            document.body.appendChild(newToast);
+            t = newToast;
           }
-          
-          if (link && link !== "undefined" && link !== "") {
-            details += `🔗 LINK: ${link}\n`;
-          }
-          details += `\nShared via UL Trip Planner`;
-
-          const textArea = document.createElement("textarea");
-          textArea.value = details;
-          document.body.appendChild(textArea);
-          textArea.select();
-          const success = document.execCommand('copy');
-          document.body.removeChild(textArea); // No change here
-
-          btn.innerHTML = success ? '✅' : '❌';
-          this.showToast(success ? "Event details copied!" : "Copy failed.");
-          setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
-        },
-
-        showError(err) {
-          this.log(`ERR: ${err}`);
-          const loading = document.getElementById('loading');
-          loading.innerHTML = `<span style="color: #ff7675;">⚠️ Technical Error: ${err}</span><br>` +
-                              `<button onclick="location.reload()" style="margin-top:15px; width:auto; background:#333; padding:8px 15px; font-size:10px;">RETRY CALCULATION</button>`;
-          loading.style.display = 'block';
-        },
-
-        showToast(message, type = 'info', duration = 3500) {
-          // Re-using the main app's showToast if available, otherwise a local one
-          if (window.parent && typeof window.parent.showToast === 'function') {
-            window.parent.showToast(message, type, duration);
+          t.innerText = message;
+          t.style.backgroundColor = (type === 'error' ? '#e74c3c' : '#2ecc71');
+          t.style.display = 'block';
+          setTimeout(() => t.style.display = 'none', duration);
+        }
+      }
+      ,
+      handleScroll() {
+        const scrollToTopBtn = document.getElementById('scrollToTopBtn');
+        if (scrollToTopBtn) {
+          if (window.scrollY > 200) { // Show button after scrolling 200px
+            scrollToTopBtn.classList.add('visible');
+            scrollToTopBtn.classList.remove('hidden');
           } else {
-            let t = document.getElementById('toast'); // Assuming a toast element exists in this dialog
-            if (!t) {
-              const newToast = document.createElement('div');
-              newToast.id = 'toast';
-              newToast.className = 'toast';
-              document.body.appendChild(newToast);
-              t = newToast;
-            }
-            t.innerText = message;
-            t.style.backgroundColor = (type === 'error' ? '#e74c3c' : '#2ecc71');
-            t.style.display = 'block';
-            setTimeout(() => t.style.display = 'none', duration);
+            scrollToTopBtn.classList.add('hidden');
+            scrollToTopBtn.classList.remove('visible');
           }
         }
-        ,
-        handleScroll() {
-          const scrollToTopBtn = document.getElementById('scrollToTopBtn');
-          if (scrollToTopBtn) {
-              if (window.scrollY > 200) { // Show button after scrolling 200px
-                  scrollToTopBtn.classList.add('visible');
-                  scrollToTopBtn.classList.remove('hidden');
-              } else {
-                  scrollToTopBtn.classList.add('hidden');
-                  scrollToTopBtn.classList.remove('visible');
-              }
-          }
-        },
+      },
 
-        scrollToTop() {
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
-        }
-      };
+      scrollToTop() {
+        window.scrollTo({
+          top: 0,
+          behavior: 'smooth'
+        });
+      }
+    };
 
-      // Interface Helpers for HTML event handlers
-      function updateCategoryFilter(type, btn) { AstroOutlook.updateFilter(type, btn); }
-      function applyFilters() { AstroOutlook.updateSearch(document.getElementById('searchInput').value); }
-      function clearSearchInput() { AstroOutlook.clearSearch(); }
-      function showError(err) { AstroOutlook.showError(err); }
+    // Interface Helpers for HTML event handlers
+    function updateCategoryFilter(type, btn) { AstroOutlook.updateFilter(type, btn); }
+    function applyFilters() { AstroOutlook.updateSearch(document.getElementById('searchInput').value); }
+    function clearSearchInput() { AstroOutlook.clearSearch(); }
+    function showError(err) { AstroOutlook.showError(err); }
 
-      window.onload = () => AstroOutlook.init();
-    </script>
-  </body>
+    window.onload = () => AstroOutlook.init();
+  </script>
+</body>
+
 </html>

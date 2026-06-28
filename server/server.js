@@ -511,7 +511,7 @@ function createEmailTransporter() {
 
 async function sendEmail({ to, subject, html }) {
   const transporter = createEmailTransporter();
-  const fromAddress = process.env.SMTP_FROM || 'UL Trip Planner <noreply@ultripplanner.com>';
+  const fromAddress = process.env.SMTP_FROM || 'Pack Dialed: Trip PLanner <noreply@ultripplanner.com>';
 
   if (!transporter) {
     // Dev mode: print to console
@@ -652,7 +652,7 @@ function setupAuthentication() {
 
       await sendEmail({
         to: newUser.email,
-        subject: 'UL Trip Planner - Verify Your Email',
+        subject: 'Pack Dialed: Trip PLanner - Verify Your Email',
         html: emailHtml
       });
 
@@ -858,7 +858,7 @@ function setupAuthentication() {
 
         const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
         const emailHtml = `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`;
-        await sendEmail({ to: user.email, subject: 'UL Trip Planner - Password Reset', html: emailHtml });
+        await sendEmail({ to: user.email, subject: 'Pack Dialed: Trip PLanner - Password Reset', html: emailHtml });
       }
 
       res.json({ success: true, message: 'If an account with that email exists, a password reset link has been sent.' });
@@ -980,7 +980,7 @@ function setupAuthentication() {
 
       await sendEmail({
         to: user.email,
-        subject: 'UL Trip Planner - Verify Your Email',
+        subject: 'Pack Dialed: Trip PLanner - Verify Your Email',
         html: emailHtml
       });
 

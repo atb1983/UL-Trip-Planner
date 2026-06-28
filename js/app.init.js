@@ -3,7 +3,7 @@
  * Checks for required data and shows import dialog if needed
  */
 
-(function() {
+(function () {
   'use strict';
 
   const AppInit = {
@@ -14,13 +14,13 @@
      */
     async init() {
       if (this.initialized) return;
-      
-      console.log('🚀 Initializing UL Trip Planner...');
-      
+
+      console.log('🚀 Initializing Pack Dialed: Trip PLanner...');
+
       try {
         // Check if gear data exists
         await this.checkGearData();
-        
+
         this.initialized = true;
         console.log('✅ App initialization complete');
       } catch (error) {
@@ -36,7 +36,7 @@
         // Try to check import status
         if (typeof window.API !== 'undefined' && window.API.ImportAPI) {
           const status = await window.API.ImportAPI.checkStatus();
-          
+
           if (!status.hasData) {
             console.warn('⚠️  Gear data not found, showing import dialog');
             this.showImportDialog();

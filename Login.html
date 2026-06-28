@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,9 +13,12 @@
       --color-text: hsl(0, 0%, 95%);
       --color-text-secondary: hsl(210, 10%, 60%);
       --color-accent: hsl(210, 80%, 55%);
-      --color-accent-secondary: #2ecc71; /* Green for secondary actions */
+      --color-accent-secondary: #2ecc71;
+      /* Green for secondary actions */
     }
-    body, html {
+
+    body,
+    html {
       height: 100%;
       width: 100%;
       margin: 0;
@@ -29,6 +33,7 @@
       position: relative;
       overflow: hidden;
     }
+
     body::after {
       content: '';
       position: absolute;
@@ -36,9 +41,11 @@
       left: 0;
       right: 0;
       height: 40%;
-      background: linear-gradient(to top, rgba(0,0,0,0.3) 0%, transparent 100%);
-      pointer-events: none; /* No change */
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.3) 0%, transparent 100%);
+      pointer-events: none;
+      /* No change */
     }
+
     .mountain-bg {
       position: absolute;
       bottom: 0;
@@ -48,11 +55,21 @@
       opacity: 0.1;
       pointer-events: none;
     }
+
     @keyframes gradientShift {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+      0% {
+        background-position: 0% 50%;
+      }
+
+      50% {
+        background-position: 100% 50%;
+      }
+
+      100% {
+        background-position: 0% 50%;
+      }
     }
+
     body::before {
       content: '';
       position: absolute;
@@ -60,28 +77,38 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background-image: 
+      background-image:
         radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
         radial-gradient(circle at 80% 70%, rgba(255, 255, 255, 0.03) 0%, transparent 50%),
         radial-gradient(circle at 50% 50%, rgba(52, 152, 219, 0.05) 0%, transparent 40%);
       animation: shimmer 8s ease-in-out infinite;
     }
+
     @keyframes shimmer {
-      0%, 100% { opacity: 0.6; }
-      50% { opacity: 1; }
+
+      0%,
+      100% {
+        opacity: 0.6;
+      }
+
+      50% {
+        opacity: 1;
+      }
     }
+
     .container {
       text-align: center;
       background: var(--color-card-bg);
       padding: 50px 60px;
       border-radius: 24px;
       border: 2px solid var(--color-border);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
       max-width: 400px;
       position: relative;
       z-index: 1;
       backdrop-filter: blur(10px);
     }
+
     .login-logo {
       width: 110px;
       height: 110px;
@@ -95,26 +122,31 @@
       transform: rotate(-5deg);
       transition: transform 0.3s ease;
     }
+
     .login-logo:hover {
       transform: rotate(0deg) scale(1.05);
     }
+
     .login-logo img {
       width: 56px;
       height: 56px;
     }
-    .title {      
+
+    .title {
       color: var(--color-text);
       font-weight: 900;
       font-size: 36px;
       margin: 0 0 10px 0;
       letter-spacing: -0.5px;
     }
+
     .subtitle {
       color: var(--color-text-secondary);
       font-size: 15px;
       margin-bottom: 35px;
       font-weight: 400;
     }
+
     .login-adventure-icons {
       display: flex;
       justify-content: center;
@@ -122,46 +154,57 @@
       margin-bottom: 25px;
       opacity: 0.9;
     }
+
     .adventure-icon {
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
       transition: transform 0.3s ease;
     }
+
     .adventure-icon:hover {
       transform: translateY(-3px) scale(1.1);
     }
+
     .auth-tabs {
       display: flex;
       gap: 10px;
       margin-bottom: 20px;
       border-bottom: 2px solid var(--color-border);
     }
+
     .tab-btn {
       flex: 1;
       padding: 10px;
       background: none;
       border: none;
-      color: var(--color-text-secondary); /* No change */
+      color: var(--color-text-secondary);
+      /* No change */
       font-weight: 600;
       cursor: pointer;
       transition: all 0.3s ease;
       border-bottom: 2px solid transparent;
       margin-bottom: -2px;
     }
+
     .tab-btn.active {
-      color: var(--color-text); /* No change */
+      color: var(--color-text);
+      /* No change */
       border-bottom-color: var(--color-accent);
     }
+
     .tab-btn:hover {
       color: var(--color-text);
     }
+
     .auth-form {
       margin-bottom: 20px;
     }
+
     .auth-form form {
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
+
     .auth-form input {
       padding: 12px 16px;
       border: 2px solid var(--color-border);
@@ -171,11 +214,13 @@
       font-size: 14px;
       transition: all 0.3s ease;
     }
+
     .auth-form input:focus {
       outline: none;
       border-color: var(--color-accent);
       box-shadow: 0 0 0 3px hsla(210, 80%, 55%, 0.1);
     }
+
     .auth-btn {
       padding: 14px 24px;
       background: linear-gradient(135deg, var(--color-accent) 0%, #2980b9 100%);
@@ -188,10 +233,12 @@
       transition: all 0.3s ease;
       box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
     }
+
     .auth-btn:hover {
       transform: translateY(-2px);
       box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
     }
+
     .divider {
       display: flex;
       align-items: center;
@@ -199,6 +246,7 @@
       color: var(--color-text-secondary);
       font-size: 13px;
     }
+
     .divider::before,
     .divider::after {
       content: '';
@@ -206,12 +254,15 @@
       height: 1px;
       background: var(--color-border);
     }
+
     .divider span {
       padding: 0 12px;
     }
+
     .hidden {
       display: none;
     }
+
     .error-message {
       margin-top: 15px;
       padding: 10px;
@@ -220,9 +271,11 @@
       border-radius: 8px;
       font-size: 13px;
     }
+
     .error-message.hidden {
       display: none;
     }
+
     .google-signin-btn {
       display: inline-flex;
       align-items: center;
@@ -239,21 +292,26 @@
       border: none;
       cursor: pointer;
     }
+
     .google-signin-btn:hover {
       transform: translateY(-2px);
       box-shadow: 0 6px 24px rgba(66, 133, 244, 0.3);
     }
+
     .google-signin-btn:active {
       transform: translateY(0);
     }
+
     .google-signin-btn.loading {
       cursor: wait;
       pointer-events: none;
     }
+
     .google-signin-btn.loading span,
     .google-signin-btn.loading svg {
       display: none;
     }
+
     .google-signin-btn.loading::after {
       content: '';
       display: block;
@@ -264,45 +322,56 @@
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
+
     @keyframes spin {
-      to { transform: rotate(360deg); }
+      to {
+        transform: rotate(360deg);
+      }
     }
   </style>
 </head>
+
 <body>
   <div class="mountain-bg">
-    <svg width="100%" height="100%" viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <path fill="white" d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,261.3C960,256,1056,224,1152,202.7C1248,181,1344,171,1392,165.3L1440,160L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
+    <svg width="100%" height="100%" viewBox="0 0 1440 320" preserveAspectRatio="none"
+      xmlns="http://www.w3.org/2000/svg">
+      <path fill="white"
+        d="M0,224L48,213.3C96,203,192,181,288,181.3C384,181,480,203,576,224C672,245,768,267,864,261.3C960,256,1056,224,1152,202.7C1248,181,1344,171,1392,165.3L1440,160L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z">
+      </path>
     </svg>
   </div>
   <div class="container">
     <div class="login-logo">
-      <img src="/assets/icon without bg.png" alt="Ultra Light Trip Planner Logo">
+      <img src="/assets/icon without bg.png" alt="Pack Dialed: Trip PLanner Logo">
     </div>
     <div class="login-adventure-icons">
-      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 2L2 22H22L12 2Z" fill="var(--color-text)" opacity="0.9"/>
-        <circle cx="12" cy="16" r="2" fill="var(--color-accent)"/>
+      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none"
+        xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2L2 22H22L12 2Z" fill="var(--color-text)" opacity="0.9" />
+        <circle cx="12" cy="16" r="2" fill="var(--color-accent)" />
       </svg>
-      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="12" cy="12" r="10" stroke="var(--color-text)" stroke-width="2" opacity="0.9"/>
-        <path d="M12 2V12L17 17" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
-        <circle cx="12" cy="12" r="2" fill="var(--color-accent)"/>
+      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none"
+        xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="10" stroke="var(--color-text)" stroke-width="2" opacity="0.9" />
+        <path d="M12 2V12L17 17" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+        <circle cx="12" cy="12" r="2" fill="var(--color-accent)" />
       </svg>
-      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M17 3C17 3 14 8 14 11C14 14 16 16 16 16C16 16 13 17 11 17C9 17 6 16 6 16C6 16 8 14 8 11C8 8 5 3 5 3" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
-        <path d="M12 17V21" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
-        <path d="M9 21H15" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+      <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none"
+        xmlns="http://www.w3.org/2000/svg">
+        <path d="M17 3C17 3 14 8 14 11C14 14 16 16 16 16C16 16 13 17 11 17C9 17 6 16 6 16C6 16 8 14 8 11C8 8 5 3 5 3"
+          stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+        <path d="M12 17V21" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+        <path d="M9 21H15" stroke="var(--color-text)" stroke-width="2" stroke-linecap="round" opacity="0.9" />
       </svg>
     </div>
-    <div class="title">Ultra Light Trip Planner</div>
+    <div class="title">Pack Dialed: Trip PLanner</div>
     <div class="subtitle">Sign in to continue</div>
-    
+
     <div class="auth-tabs">
       <button class="tab-btn active" onclick="switchTab('login')">Login</button>
       <button class="tab-btn" onclick="switchTab('register')">Register</button>
     </div>
-    
+
     <div id="login-form" class="auth-form">
       <form onsubmit="handleLogin(event)">
         <input type="email" id="login-email" placeholder="Email" required>
@@ -310,7 +379,7 @@
         <button type="submit" class="auth-btn">Sign In</button>
       </form>
     </div>
-    
+
     <div id="register-form" class="auth-form hidden">
       <form onsubmit="handleRegister(event)">
         <input type="text" id="register-username" placeholder="Username" required>
@@ -321,39 +390,47 @@
     </div>
 
     <div class="extra-links" style="margin-top: 20px; font-size: 13px; display: flex; justify-content: space-between;">
-      <a href="/forgot-password.html" style="color: var(--color-accent); text-decoration: none; font-weight: 600;">Forgot Password?</a>
-      <a href="/terms.html" target="_blank" style="color: var(--color-text-secondary); text-decoration: none; font-weight: 600;">Terms</a>
+      <a href="/forgot-password.html"
+        style="color: var(--color-accent); text-decoration: none; font-weight: 600;">Forgot Password?</a>
+      <a href="/terms.html" target="_blank"
+        style="color: var(--color-text-secondary); text-decoration: none; font-weight: 600;">Terms</a>
     </div>
 
-    <div id="unverified-message" class="error-message hidden" style="background: rgba(241,196,15,0.1); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); border-radius: 8px; padding: 12px 14px; margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left;">
+    <div id="unverified-message" class="error-message hidden"
+      style="background: rgba(241,196,15,0.1); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); border-radius: 8px; padding: 12px 14px; margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left;">
       <span>✉️</span>
-      <span>Your email is not verified. 
-        <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">
+      <span>Your email is not verified.
+        <button id="resend-btn" onclick="resendVerification(event)"
+          style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">
           Resend verification email
         </button>
       </span>
     </div>
-    
+
     <div class="divider">
       <span>or</span>
     </div>
-    
+
     <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
-      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#fff" d="M16.51 8.25H9v3h4.26c-.44 1.83-2.31 3.25-4.26 3.25-2.53 0-4.59-2.06-4.59-4.59s2.06-4.59 4.59-4.59c1.18 0 2.27.46 3.09 1.28l2.38-2.38C13.97 1.28 11.62 0 9 0 4.03 0 0 4.03 0 9s4.03 9 9 9c5 0 8.5-3.58 8.5-8.75 0-.59-.06-1.15-.19-1.68z"></path></svg>
+      <svg width="18" height="18" viewBox="0 0 18 18">
+        <path fill="#fff"
+          d="M16.51 8.25H9v3h4.26c-.44 1.83-2.31 3.25-4.26 3.25-2.53 0-4.59-2.06-4.59-4.59s2.06-4.59 4.59-4.59c1.18 0 2.27.46 3.09 1.28l2.38-2.38C13.97 1.28 11.62 0 9 0 4.03 0 0 4.03 0 9s4.03 9 9 9c5 0 8.5-3.58 8.5-8.75 0-.59-.06-1.15-.19-1.68z">
+        </path>
+      </svg>
       <span>Continue with Google</span>
     </a>
-    
+
     <div id="error-message" class="error-message hidden"></div>
   </div>
-  
+
   <script>
     function switchTab(tab) {
       const loginForm = document.getElementById('login-form');
       const registerForm = document.getElementById('register-form');
       const tabs = document.querySelectorAll('.tab-btn');
-      
+
       tabs.forEach(t => t.classList.remove('active'));
-      
+
       if (tab === 'login') {
         loginForm.classList.remove('hidden');
         registerForm.classList.add('hidden');
@@ -363,10 +440,10 @@
         registerForm.classList.remove('hidden');
         tabs[1].classList.add('active');
       }
-      
+
       document.getElementById('error-message').classList.add('hidden');
     }
-    
+
     async function performAuthAction(url, body, defaultErrorMsg) {
       const errorDiv = document.getElementById('error-message');
       const unverifiedDiv = document.getElementById('unverified-message');
@@ -425,7 +502,7 @@
       const password = document.getElementById('login-password').value;
       await performAuthAction('/api/auth/login', { email, password }, 'Login failed');
     }
-    
+
     async function handleRegister(e) {
       e.preventDefault();
       const username = document.getElementById('register-username').value;
@@ -476,4 +553,5 @@
 
   </script>
 </body>
+
 </html>
