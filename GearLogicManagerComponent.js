@@ -228,7 +228,7 @@ const GearLogicManagerComponent = {
     const uniqueSleepAccs = getUniqueItemsForSleepCol('accessories');
     const uniqueSleepDogs = getUniqueItemsForSleepCol('dog');
 
-    const renderCell = (r, catKey, overrideKey) => {
+    const renderCell = (r, catKey, overrideKey, isSleep = false) => {
       if (!overrideKey) overrideKey = catKey;
       const defaultVal = (r[catKey] || "-").replace(/<[^>]*>?/gm, '').trim();
       const overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey].replace(/<[^>]*>?/gm, '').trim() : null;
@@ -330,12 +330,12 @@ const GearLogicManagerComponent = {
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
               <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
             </td>
-            <td class="col-pad">${renderCell(r, 'pad')}</td>
-            <td class="col-tent">${renderCell(r, 'tent')}</td>
-            <td class="col-bag">${renderCell(r, 'bag')}</td>
-            <td class="col-base">${renderCell(r, 'base')}</td>
-            <td class="col-sleep-acc">${renderCell(r, 'accessories')}</td>
-            <td class="col-sleep-dog">${renderCell(r, 'dog')}</td>
+            <td class="col-pad">${renderCell(r, 'pad', null, true)}</td>
+            <td class="col-tent">${renderCell(r, 'tent', null, true)}</td>
+            <td class="col-bag">${renderCell(r, 'bag', null, true)}</td>
+            <td class="col-base">${renderCell(r, 'base', null, true)}</td>
+            <td class="col-sleep-acc">${renderCell(r, 'accessories', null, true)}</td>
+            <td class="col-sleep-dog">${renderCell(r, 'dog', null, true)}</td>
             <td class="col-actions-hover">
               <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
                 <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
