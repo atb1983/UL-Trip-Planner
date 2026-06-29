@@ -179,8 +179,9 @@
     currentClothingState = { ...fullClothingObject };
 
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
-    const range = gearRange || lastApiResult?.gearRange || "Unknown Range";
-    document.getElementById('tuner-context-display').textContent = `${lastApiResult?.activity || 'Trip'} · ${range}`;
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const range = gearRange || apiResult?.gearRange || "Unknown Range";
+    document.getElementById('tuner-context-display').textContent = `${apiResult?.activity || 'Trip'} · ${range}`;
 
     const iconFn = window.globalGetGearIcon || (() => '');
     const currentIcon = iconFn(currentItem, logicType);
@@ -285,12 +286,13 @@
       }
     };
 
-    if (lastApiResult && lastApiResult.activity && currentLogicType && currentLogicSection) {
+    const activeActivity = (typeof lastApiResult !== 'undefined' && lastApiResult && lastApiResult.activity) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult && window.parent.lastApiResult.activity) || 'hiking';
+    if (currentLogicType && currentLogicSection) {
       google.script.run
         .withSuccessHandler(alts => {
           render(alts);
         })
-        .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType);
+        .getGearAlternatives(currentLogicSection, activeActivity, currentLogicType);
     }
   }
 

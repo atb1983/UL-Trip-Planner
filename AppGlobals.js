@@ -998,11 +998,7 @@ function copyLogicRule(section, key) {
     }
 
     if (rowToCopy) {
-      if (idxAct !== -1) {
-        rowToCopy[idxAct] = rowToCopy[idxAct] + " (Copy)";
-      } else {
-        rowToCopy[0] = rowToCopy[0] + " (Copy)";
-      }
+      // Keep the exact same activity name without adding '(Copy)' as requested
 
       let newValues;
       if (section === 'sleep') {
@@ -1319,23 +1315,46 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 
     if (!sheetValues || sheetValues.length < 2) return [];
 
-    const header = sheetValues[0];
-    const activityColIdx = header.indexOf("Activity");
-    const tempRangeColIdx = header.indexOf("Temp Range");
-    const targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(gearCategoryKey.toLowerCase())); // More flexible search
+    const header = sheetValues[0].map(h => h ? h.toString().trim() : "");
+    let activityColIdx = -1;
+    let tempRangeColIdx = -1;
+    let targetCategoryColIdx = -1;
 
-    if (activityColIdx === -1 || tempRangeColIdx === -1 || targetCategoryColIdx === -1) {
+    if (section === 'sleep') {
+      tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min temp"));
+      
+      let targetTerm = gearCategoryKey.toLowerCase();
+      if (targetTerm === 'base') targetTerm = 'top';
+      else if (targetTerm === 'accessories') targetTerm = 'acces';
+      else if (targetTerm === 'pad') targetTerm = 'pad';
+      else if (targetTerm === 'bag') targetTerm = 'bag';
+      else if (targetTerm === 'tent') targetTerm = 'tent';
+      else if (targetTerm === 'dog') targetTerm = 'dog';
+
+      targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(targetTerm));
+    } else {
+      activityColIdx = header.findIndex(h => h.toLowerCase().includes("activity"));
+      tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min expected temp"));
+      
+      let targetTerm = gearCategoryKey.toLowerCase();
+      if (targetTerm === 'dogactive' || targetTerm === 'dog') targetTerm = 'dog';
+      else if (targetTerm === 'static') targetTerm = 'carry';
+      else if (targetTerm === 'active') targetTerm = 'active';
+
+      targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(targetTerm));
+    }
+
+    if (tempRangeColIdx === -1 || targetCategoryColIdx === -1 || (section !== 'sleep' && activityColIdx === -1)) {
       console.warn(`Missing expected column in sheet for category keyword: ${gearCategoryKey}`);
       return [];
     }
 
     const alternatives = new Map(); // Use a Map to store unique items by name
-    const targetActivity = activity.split(' ')[0].toLowerCase(); // e.g. "Hiking" from "Hiking 🏔️"
+    const targetActivity = activity ? activity.split(' ')[0].toLowerCase() : 'hiking';
 
     sheetValues.slice(1).forEach(row => {
-      const sheetActivity = (row[activityColIdx] || "").toString().toLowerCase();
-      // More robust matching: Check if sheet activity name is contained within the app activity label
-      if (sheetActivity.includes(targetActivity)) {
+      const sheetActivity = section === 'sleep' ? '' : (row[activityColIdx] || "").toString().toLowerCase();
+      if (section === 'sleep' || sheetActivity.includes(targetActivity)) {
         const tempRange = row[tempRangeColIdx];
         const itemsInCell = row[targetCategoryColIdx];
 
@@ -1725,46 +1744,100 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
 function enrichItemsWithWikipedia(items) {
   if (!items || items.length === 0) return items;
   
-  const titleMap = new Map();
+  const langGroups = {};
   items.forEach(item => {
+    let lang = 'en';
     let title = item.name;
+    
     if (item.wikiTag) {
-      title = item.wikiTag.replace(/^[a-z]+:/i, '').replace(/_/g, ' ');
+      const match = item.wikiTag.match(/^([a-z]+):(.*)/i);
+      if (match) {
+        lang = match[1].toLowerCase();
+        title = match[2].replace(/_/g, ' ');
+      } else {
+        title = item.wikiTag.replace(/_/g, ' ');
+      }
     }
+    
     if (title) {
-      titleMap.set(item, title);
+      if (!langGroups[lang]) {
+        langGroups[lang] = [];
+      }
+      langGroups[lang].push({ item, title });
     }
   });
 
-  const uniqueTitles = Array.from(new Set(titleMap.values())).slice(0, 20);
-  if (uniqueTitles.length === 0) return items;
+  for (const [lang, group] of Object.entries(langGroups)) {
+    const titles = group.map(g => g.title);
+    const uniqueTitles = Array.from(new Set(titles)).slice(0, 20);
+    if (uniqueTitles.length === 0) continue;
 
-  const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(uniqueTitles.join('|'))}&prop=pageimages|extracts&exintro&explaintext&exchars=200&pithumbsize=600&format=json&origin=*`;
-  
-  try {
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (response.getResponseCode() === 200) {
-      const data = JSON.parse(response.getContentText());
-      const pages = data.query?.pages;
-      if (pages) {
-        Object.values(pages).forEach(page => {
-          const pageTitle = page.title.toLowerCase();
-          items.forEach(item => {
-            const mappedTitle = titleMap.get(item);
-            if (mappedTitle && (mappedTitle.toLowerCase() === pageTitle || pageTitle.includes(mappedTitle.toLowerCase()))) {
-              if (page.thumbnail && page.thumbnail.source) {
-                item.img = page.thumbnail.source;
-              }
-              if (page.extract) {
-                item.details = page.extract;
-              }
-            }
-          });
+    const url = `https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(uniqueTitles.join('|'))}&prop=pageimages|extracts&exintro&explaintext&exchars=200&pithumbsize=600&format=json&origin=*&redirects=1`;
+    
+    try {
+      const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        const data = JSON.parse(response.getContentText());
+        const pages = data.query?.pages;
+        
+        // Build a map of normalized redirected titles or from titles
+        const redirectMap = new Map(); // maps page title (lowercase) -> set of original query titles (lowercase)
+        
+        // Populate with self-mapping first
+        group.forEach(g => {
+          const lower = g.title.toLowerCase();
+          if (!redirectMap.has(lower)) redirectMap.set(lower, new Set());
+          redirectMap.get(lower).add(lower);
         });
+
+        // Add redirects maps if any
+        const redirects = data.query?.redirects;
+        if (redirects) {
+          redirects.forEach(r => {
+            const fromLower = r.from.toLowerCase();
+            const toLower = r.to.toLowerCase();
+            if (!redirectMap.has(toLower)) redirectMap.set(toLower, new Set());
+            redirectMap.get(toLower).add(fromLower);
+          });
+        }
+
+        if (pages) {
+          Object.values(pages).forEach(page => {
+            const pageTitleLower = page.title.toLowerCase();
+            
+            // Find which items match this page title (directly or via redirects)
+            const matchedQueryTitles = new Set();
+            if (redirectMap.has(pageTitleLower)) {
+              redirectMap.get(pageTitleLower).forEach(t => matchedQueryTitles.add(t));
+            }
+            // Fallback checking in case redirects list is incomplete
+            group.forEach(g => {
+              const lower = g.title.toLowerCase();
+              if (lower === pageTitleLower || pageTitleLower.includes(lower)) {
+                matchedQueryTitles.add(lower);
+              }
+            });
+
+            group.forEach(g => {
+              if (matchedQueryTitles.has(g.title.toLowerCase())) {
+                if (page.thumbnail && page.thumbnail.source) {
+                  g.item.img = page.thumbnail.source;
+                }
+                if (page.extract) {
+                  g.item.details = page.extract;
+                }
+                // Also update wiki link if redirected or if lang subdomain differs
+                if (page.title) {
+                  g.item.wiki = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`;
+                }
+              }
+            });
+          });
+        }
       }
+    } catch (e) {
+      console.warn(`> [NEARBY-SERVER] Wikipedia batch enrichment failed for lang ${lang}:`, e.message);
     }
-  } catch (e) {
-    console.warn("> [NEARBY-SERVER] Wikipedia batch enrichment failed:", e.message);
   }
   return items;
 }
@@ -2367,5 +2440,23 @@ async function getUserProfileStats() {
   } catch (e) {
     console.error("getUserProfileStats error:", e);
     return { tripsCount: 0, favoritesCount: 0, gearCount: 0 };
+  }
+}
+
+function hasUserGearData() {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    const clothing = repo.getClothingValues() || [];
+    const sleep = repo.getSleepValues() || [];
+    const master = repo.getMasterGearValues() || [];
+    
+    const hasClothing = clothing && clothing.length > 1;
+    const hasSleep = sleep && sleep.length > 1;
+    const hasMaster = master && master.length > 1;
+    
+    return hasClothing || hasSleep || hasMaster;
+  } catch (e) {
+    console.error("Error in hasUserGearData:", e);
+    return false;
   }
 }

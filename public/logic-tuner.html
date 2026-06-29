@@ -901,8 +901,9 @@
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    if (window.globalShowGearPreview) {
-      window.globalShowGearPreview({
+    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    if (previewFn) {
+      previewFn({
         key: 'new_rule',
         isSleep: isSleep,
         activityText: 'All',
@@ -2048,8 +2049,9 @@
       return '-';
     }
     
-    if (window.globalShowGearPreview) {
-      window.globalShowGearPreview({
+    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    if (previewFn) {
+      previewFn({
         key: key,
         isSleep: isSleep,
         activityText: activityText,
@@ -2104,7 +2106,7 @@
         }
       });
     } else {
-      console.error("window.globalShowGearPreview is not loaded.");
+      console.error("globalShowGearPreview is not loaded.");
     }
   };
 
@@ -2226,25 +2228,26 @@
         if (spinner) spinner.classList.remove('hidden');
         
         let successCount = 0;
-        for (const cb of selectedCbs) {
+        const promises = selectedCbs.map(cb => {
           const key = cb.getAttribute('data-key');
-          try {
-            await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler(() => {
-                  // Soft remove from DOM
-                  const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-                  rows.forEach(r => r.remove());
-                  successCount++;
-                  resolve();
-                })
-                .withFailureHandler(reject)
-                .deleteLogicRule(activeSection, key);
-            });
-          } catch (err) {
-            console.error("Bulk delete failed for rule key " + key + ":", err);
-          }
-        }
+          return new Promise(resolve => {
+            google.script.run
+              .withSuccessHandler(() => {
+                // Soft remove from DOM
+                const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+                rows.forEach(r => r.remove());
+                successCount++;
+                resolve();
+              })
+              .withFailureHandler(err => {
+                console.error("Bulk delete failed for key " + key + ":", err);
+                resolve();
+              })
+              .deleteLogicRule(activeSection, key);
+          });
+        });
+
+        await Promise.all(promises);
         
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
@@ -2284,22 +2287,23 @@
     if (spinner) spinner.classList.remove('hidden');
     
     let successCount = 0;
-    for (const cb of selectedCbs) {
+    const promises = selectedCbs.map(cb => {
       const key = cb.getAttribute('data-key');
-      try {
-        await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(() => {
-              successCount++;
-              resolve();
-            })
-            .withFailureHandler(reject)
-            .copyLogicRule(activeSection, key);
-        });
-      } catch (err) {
-        console.error("Bulk duplicate failed for rule key " + key + ":", err);
-      }
-    }
+      return new Promise(resolve => {
+        google.script.run
+          .withSuccessHandler(() => {
+            successCount++;
+            resolve();
+          })
+          .withFailureHandler(err => {
+            console.error("Bulk duplicate failed for key " + key + ":", err);
+            resolve();
+          })
+          .copyLogicRule(activeSection, key);
+      });
+    });
+
+    await Promise.all(promises);
     
     if (spinner) spinner.classList.add('hidden');
     cachedLogicHtml = null;

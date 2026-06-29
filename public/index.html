@@ -8,13 +8,13 @@
   <style>
     * { box-sizing: border-box; }
     :root {
-      --bg: hsl(210, 10%, 8%);
-      --card: hsl(210, 12%, 15%);
-      --accent: hsl(210, 80%, 55%);
-      --text: hsl(0, 0%, 95%);
-      --border: hsl(210, 10%, 25%);
+      --bg: #0a0e17;
+      --card: #101726;
+      --accent: #3b82f6;
+      --text: #f3f4f6;
+      --border: rgba(59, 130, 246, 0.18);
       --sun: hsl(45, 80%, 55%);
-      --sky-extract: hsl(140, 65%, 45%);
+      --sky-extract: hsl(220, 65%, 45%);
     }
     body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; font-size: 20px; }
 
@@ -6675,6 +6675,48 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     </div>
   </div>
 
+  <script>
+  // Shared temperature ranges and styling
+const UNIFIED_TEMP_RANGES = [
+  { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
+  { val: 'gt18', label: '>18º', i: '🔥' },
+  { val: 'range15_18', label: '15–18°C', i: '☀️' },
+  { val: 'range12_15', label: '12–15°C', i: '🍃' },
+  { val: 'range8_12', label: '8–12°C', i: '🌤️' },
+  { val: 'range5_8', label: '5–8°C', i: '🥶' },
+  { val: 'range2_5', label: '2–5°C', i: '❄️' },
+  { val: 'range0_2', label: '0–2°C', i: '🧊' },
+  { val: 'lt0', label: '<0°C', i: '🏔️' }
+];
+
+// Returns style object for a given temperature range value
+function getTempStyles(val) {
+  switch (val) {
+    case 'gt18':
+      return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22' };
+    case 'range15_18':
+      return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f' };
+    case 'range12_15':
+      return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71' };
+    case 'range8_12':
+      return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c' };
+    case 'range5_8':
+      return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2' };
+    case 'range2_5':
+      return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe' };
+    case 'range0_2':
+      return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6' };
+    case 'lt0':
+      return { bg: 'rgba(76, 29, 149, 0.25)', border: 'rgba(124, 58, 237, 0.5)', text: '#c084fc' };
+    default:
+      return { bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.2)', text: '#eee' };
+  }
+}
+
+globalThis.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
+globalThis.getTempStyles = getTempStyles;
+
+  </script>
   
   <script>
   /**
@@ -6689,7 +6731,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     return match ? match[0] : defaultIcon;
   }
 
-  function getPreviewSvg(activityText, isSleep, gear) {
+  function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
     const act = activityText.toLowerCase();
     
     if (isSleep) {
@@ -6711,7 +6753,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
           <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
           
-          ${gear.dog !== '-' ? `
+          ${(hasDog && gear.dog !== '-') ? `
             <!-- Separated Dog Frame -->
             <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
             <!-- Scaled up Dog Shape -->
@@ -6730,14 +6772,14 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           <circle cx="66" cy="132" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
           <circle cx="108" cy="140" r="6" class="preview-hotspot hs-bag" data-layer="bag"/>
           <circle cx="70" cy="122" r="6" class="preview-hotspot hs-base" data-layer="base"/>
-          ${gear.dog !== '-' ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+          ${(hasDog && gear.dog !== '-') ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
 
           <text x="100" y="47" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="tent" style="opacity: ${gear.tent !== '-' ? '1' : '0.22'};">${getGearIcon(gear.tent, '⛺')}</text>
           <text x="110" y="137" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="pad" style="opacity: ${gear.pad !== '-' ? '1' : '0.22'};">${getGearIcon(gear.pad, '💤')}</text>
           <text x="108" y="123" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bag" style="opacity: ${gear.bag !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bag, '🛌')}</text>
           <text x="70" y="105" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="base" style="opacity: ${gear.base !== '-' ? '1' : '0.22'};">${getGearIcon(gear.base, '👕')}</text>
           <text x="48" y="132" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🎒')}</text>
-          ${gear.dog !== '-' ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+          ${(hasDog && gear.dog !== '-') ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
         </svg>
       `;
     }
@@ -6872,7 +6914,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const rightSock = `<line x1="${footRightX - 1}" y1="${footRightY - 3}" x2="${footRightX - 1}" y2="${footRightY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
 
     let dogSvg = '';
-    if (gear.dog && gear.dog !== '-') {
+    if (hasDog && gear.dog && gear.dog !== '-') {
       dogSvg = `
         <!-- Separated Dog Frame -->
         <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
@@ -6907,7 +6949,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <circle cx="${legX}" cy="${legY}" r="6" class="preview-hotspot hs-bottom" data-layer="bottom"/>
         <circle cx="${footLeftX - 1}" cy="${footLeftY - 6}" r="6" class="preview-hotspot hs-socks" data-layer="socks"/>
         <circle cx="${footRightX}" cy="${footRightY}" r="6" class="preview-hotspot hs-shoes" data-layer="shoes"/>
-        ${gear.dog !== '-' ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+        ${(hasDog && gear.dog !== '-') ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
 
         <text x="${headX}" y="${headY - 16}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🧢')}</text>
         <text x="${torsoX + 22}" y="${torsoY - 5}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="active" style="opacity: ${gear.active !== '-' ? '1' : '0.22'};">${getGearIcon(gear.active, '👕')}</text>
@@ -6917,7 +6959,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <text x="${legX + 20}" y="${legY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bottom" style="opacity: ${gear.bottom !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bottom, '👖')}</text>
         <text x="${footLeftX - 19}" y="${footLeftY - 6}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="socks" style="opacity: ${gear.socks !== '-' ? '1' : '0.22'};">${getGearIcon(gear.socks, '🧦')}</text>
         <text x="${footRightX + 18}" y="${footRightY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shoes" style="opacity: ${gear.shoes !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shoes, '👟')}</text>
-        ${gear.dog !== '-' ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+        ${(hasDog && gear.dog !== '-') ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
       </svg>
     `;
   }
@@ -6961,7 +7003,10 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     overlay.style.fontFamily = "'Inter', sans-serif";
     overlay.style.animation = 'fadeIn 0.25s ease-out';
     
-    const figureSvg = getPreviewSvg(activityText, isSleep, gear);
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const hasDog = (params.hasDog !== undefined ? params.hasDog : (params.dogComing !== undefined ? params.dogComing : (apiResult?.dogComing || false)));
+    
+    const figureSvg = getPreviewSvg(activityText, isSleep, gear, hasDog);
     
     const modal = targetDoc.createElement('div');
     modal.style.background = 'linear-gradient(160deg, #181c2e, #111420)';
@@ -7085,7 +7130,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     `;
     
     titleContainer.appendChild(titleText);
-    titleContainer.appendChild(badges);
+  
     header.appendChild(titleContainer);
     
     const body = targetDoc.createElement('div');
@@ -7123,9 +7168,10 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       ? '💡 Click any hotspot on the figure to select recommended gear.'
       : '💡 Click any hotspot on the figure to customize its suggested gear.';
     
+    let controlsRow = null;
     if (isEditable) {
-      const controlsRow = targetDoc.createElement('div');
-      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:0 0 8px 0;';
+      controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
       
       const actVal = activityText;
       const tempVal = tempText.toLowerCase();
@@ -7160,7 +7206,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           </select>
         </div>
       `;
-
+ 
       const loadoutSelectHtml = isSleep ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
@@ -7170,9 +7216,8 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           </select>
         </div>
       ` : '';
-
+ 
       controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      footer.appendChild(controlsRow);
       
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
@@ -7192,16 +7237,16 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         };
       }
     }
-
+ 
     const buttonRow = targetDoc.createElement('div');
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
-
+ 
     const actionCloseBtn = targetDoc.createElement('button');
     actionCloseBtn.textContent = 'Cancel';
     actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
     
     buttonRow.appendChild(actionCloseBtn);
-
+ 
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
       saveBtn.textContent = isNew ? 'Create Rule' : 'Save Changes';
@@ -7221,7 +7266,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     } else {
       actionCloseBtn.textContent = 'Close Preview';
     }
-
+ 
     const tooltip = targetDoc.createElement('div');
     tooltip.className = 'preview-tooltip';
     targetDoc.body.appendChild(tooltip);
@@ -7246,9 +7291,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     footer.appendChild(buttonRow);
     
     modal.appendChild(header);
+    if (isEditable && controlsRow) {
+      modal.appendChild(controlsRow);
+    }
     modal.appendChild(body);
     modal.appendChild(footer);
-
+ 
     // Inline picker overlay inside the modal
     const pickerOverlay = targetDoc.createElement('div');
     pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
@@ -7271,7 +7319,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       bag: { label: 'Sleeping Bag', icon: '🛌' },
       base: { label: 'Base Layer', icon: '👕' },
       accessories: { label: 'Accessories', icon: '🎒' },
-      dog: { label: 'Dog Sleep Gear', icon: '🐕' }
+      ...(hasDog ? { dog: { label: 'Dog Sleep Gear', icon: '🐕' } } : {})
     } : {
       accessories: { label: 'Headwear / Accs', icon: '🧢' },
       active: { label: 'Active Layer', icon: '👕' },
@@ -7281,7 +7329,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       bottom: { label: 'Bottoms', icon: '👖' },
       socks: { label: 'Socks', icon: '🧦' },
       shoes: { label: 'Shoes / Boots', icon: '👟' },
-      dog: { label: 'Dog Gear', icon: '🐕' }
+      ...(hasDog ? { dog: { label: 'Dog Gear', icon: '🐕' } } : {})
     };
 
     function showTooltipForHotspot(hsElement, label, val) {
@@ -7375,7 +7423,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
 
     function updateSvgAndHotspots() {
       const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
-      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear);
+      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear, hasDog);
       
       const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
       hotspots.forEach(hs => {
@@ -7391,7 +7439,15 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           e.stopPropagation();
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
-            showInlinePicker(apiLayerKey);
+            closePreview(); // Close the preview modal
+            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            if (tunerFn) {
+              const currentItem = gear[layerKey] || '-';
+              const logicSection = isSleep ? 'sleep' : 'clothing';
+              tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
+            } else {
+              console.error("openLogicTunerModal function not found.");
+            }
           } else {
             closePreview();
             if (onHotspotClick) {
@@ -8320,8 +8376,9 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    if (window.globalShowGearPreview) {
-      window.globalShowGearPreview({
+    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    if (previewFn) {
+      previewFn({
         key: 'new_rule',
         isSleep: isSleep,
         activityText: 'All',
@@ -9467,8 +9524,9 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       return '-';
     }
     
-    if (window.globalShowGearPreview) {
-      window.globalShowGearPreview({
+    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    if (previewFn) {
+      previewFn({
         key: key,
         isSleep: isSleep,
         activityText: activityText,
@@ -9523,7 +9581,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         }
       });
     } else {
-      console.error("window.globalShowGearPreview is not loaded.");
+      console.error("globalShowGearPreview is not loaded.");
     }
   };
 
@@ -9645,25 +9703,26 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         if (spinner) spinner.classList.remove('hidden');
         
         let successCount = 0;
-        for (const cb of selectedCbs) {
+        const promises = selectedCbs.map(cb => {
           const key = cb.getAttribute('data-key');
-          try {
-            await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler(() => {
-                  // Soft remove from DOM
-                  const rows = doc.querySelectorAll(`[data-key="${key}"]`);
-                  rows.forEach(r => r.remove());
-                  successCount++;
-                  resolve();
-                })
-                .withFailureHandler(reject)
-                .deleteLogicRule(activeSection, key);
-            });
-          } catch (err) {
-            console.error("Bulk delete failed for rule key " + key + ":", err);
-          }
-        }
+          return new Promise(resolve => {
+            google.script.run
+              .withSuccessHandler(() => {
+                // Soft remove from DOM
+                const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+                rows.forEach(r => r.remove());
+                successCount++;
+                resolve();
+              })
+              .withFailureHandler(err => {
+                console.error("Bulk delete failed for key " + key + ":", err);
+                resolve();
+              })
+              .deleteLogicRule(activeSection, key);
+          });
+        });
+
+        await Promise.all(promises);
         
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
@@ -9703,22 +9762,23 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     if (spinner) spinner.classList.remove('hidden');
     
     let successCount = 0;
-    for (const cb of selectedCbs) {
+    const promises = selectedCbs.map(cb => {
       const key = cb.getAttribute('data-key');
-      try {
-        await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(() => {
-              successCount++;
-              resolve();
-            })
-            .withFailureHandler(reject)
-            .copyLogicRule(activeSection, key);
-        });
-      } catch (err) {
-        console.error("Bulk duplicate failed for rule key " + key + ":", err);
-      }
-    }
+      return new Promise(resolve => {
+        google.script.run
+          .withSuccessHandler(() => {
+            successCount++;
+            resolve();
+          })
+          .withFailureHandler(err => {
+            console.error("Bulk duplicate failed for key " + key + ":", err);
+            resolve();
+          })
+          .copyLogicRule(activeSection, key);
+      });
+    });
+
+    await Promise.all(promises);
     
     if (spinner) spinner.classList.add('hidden');
     cachedLogicHtml = null;
@@ -12906,17 +12966,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       categoryHtml = `<option value="${currentCategory.replace(/"/g, '&quot;')}" selected>${currentCategory}</option>` + categoryHtml;
     }
 
-    const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [
-      { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
-      { val: 'gt18', label: '>18º', i: '🔥' },
-      { val: 'range15_18', label: '15–18°C', i: '☀️' },
-      { val: 'range12_15', label: '12–15°C', i: '🍃' },
-      { val: 'range8_12', label: '8–12°C', i: '🌤️' },
-      { val: 'range5_8', label: '5–8°C', i: '🥶' },
-      { val: 'range2_5', label: '2–5°C', i: '❄️' },
-      { val: 'range0_2', label: '0–2°C', i: '🧊' },
-      { val: 'lt0', label: '<0°C', i: '🏔️' }
-    ];
+    const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
 
     const topDoc = window.parent?.document || document;
     let overlay = topDoc.getElementById('gear-edit-modal-overlay');
@@ -13499,8 +13549,9 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     currentClothingState = { ...fullClothingObject };
 
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
-    const range = gearRange || lastApiResult?.gearRange || "Unknown Range";
-    document.getElementById('tuner-context-display').textContent = `${lastApiResult?.activity || 'Trip'} · ${range}`;
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const range = gearRange || apiResult?.gearRange || "Unknown Range";
+    document.getElementById('tuner-context-display').textContent = `${apiResult?.activity || 'Trip'} · ${range}`;
 
     const iconFn = window.globalGetGearIcon || (() => '');
     const currentIcon = iconFn(currentItem, logicType);
@@ -13605,12 +13656,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       }
     };
 
-    if (lastApiResult && lastApiResult.activity && currentLogicType && currentLogicSection) {
+    const activeActivity = (typeof lastApiResult !== 'undefined' && lastApiResult && lastApiResult.activity) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult && window.parent.lastApiResult.activity) || 'hiking';
+    if (currentLogicType && currentLogicSection) {
       google.script.run
         .withSuccessHandler(alts => {
           render(alts);
         })
-        .getGearAlternatives(currentLogicSection, lastApiResult.activity, currentLogicType);
+        .getGearAlternatives(currentLogicSection, activeActivity, currentLogicType);
     }
   }
 
@@ -14187,18 +14239,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     'essentials': { i: '📦', l: 'ESSENTIALS' }
   };
 
-  // Added icons to temperature ranges
-  const UNIFIED_TEMP_RANGES = [
-    { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
-    { val: 'gt18', label: '>18º', i: '🔥' },
-    { val: 'range15_18', label: '15–18°C', i: '☀️' },
-    { val: 'range12_15', label: '12–15°C', i: '🍃' },
-    { val: 'range8_12', label: '8–12°C', i: '🌤️' },
-    { val: 'range5_8', label: '5–8°C', i: '🥶' },
-    { val: 'range2_5', label: '2–5°C', i: '❄️' },
-    { val: 'range0_2', label: '0–2°C', i: '🧊' },
-    { val: 'lt0', label: '<0°C', i: '🏔️' }
-  ];
+  const UNIFIED_TEMP_RANGES = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
 
   const UNIFIED_SUBCATEGORY_MAP = {
     'clothing': [
@@ -15642,8 +15683,8 @@ window._renderCrewModalContent = function() {
       </div>`}
       
       <div class="crew-footer-actions">
-        <button onclick="globalCloseWebAppModal(); const mc = document.querySelector('#webapp-modal-overlay .modal-content'); if(mc) mc.style.maxWidth='';" class="crew-modal-btn secondary">CANCEL</button>
-        <button onclick="globalSaveCrewQuickEditor()" class="crew-modal-btn primary">Update Roster</button>
+        <button onclick="globalCloseWebAppModal(); const mc = document.querySelector('#webapp-modal-overlay .modal-content'); if(mc) mc.style.maxWidth='';" class="crew-modal-btn secondary">❌ CANCEL</button>
+        <button onclick="globalSaveCrewQuickEditor()" class="crew-modal-btn primary">💾 UPDATE ROSTER</button>
       </div>
     </div>
 
@@ -17232,15 +17273,43 @@ document.addEventListener('click', (event) => {
     // Call server logout endpoint
     fetch('/api/auth/logout', { method: 'POST' })
       .then(() => {
-        window.location.href = '/login.html';
+        window.location.href = '/landing.html';
       })
       .catch(err => {
         console.error('Logout error:', err);
         // Still redirect even if server call fails
-        window.location.href = '/login.html';
+        window.location.href = '/landing.html';
       });
   }
   window.globalLogout = globalLogout;
+
+  function globalUpdateUserAvatar() {
+    if (typeof window.globalRosterService === 'undefined') return;
+    const mainMember = window.globalRosterService.getExplorers()[0];
+    if (mainMember) {
+      const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
+      avatarEls.forEach(el => {
+        const explorerImages = window._EXPLORER_IMAGES || [
+          'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop'
+        ];
+        const defaultImg = explorerImages[0];
+        const imgUrl = mainMember.imgUrl || defaultImg;
+        
+        el.style.backgroundImage = `url('${imgUrl}')`;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+        el.style.position = 'relative';
+        
+        if (el.id === 'profile-user-avatar') {
+          el.innerHTML = `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+        } else {
+          el.textContent = '';
+          el.innerHTML = `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+        }
+      });
+    }
+  }
+  window.globalUpdateUserAvatar = globalUpdateUserAvatar;
 
   function globalUpdateUserInfo() {
     // Fetch user info from server
@@ -17250,6 +17319,13 @@ document.addEventListener('click', (event) => {
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          
+          // Initialise crew list with user's name if empty
+          if (!localStorage.getItem('crew_explorers_list')) {
+            const userName = user.displayName || user.username || 'Explorer 1';
+            const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
+            localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
+          }
           
           // Update dashboard user info
           const userInfoDisplay = document.getElementById('user-info-display');
@@ -17291,6 +17367,10 @@ document.addEventListener('click', (event) => {
           if (adminSec) {
             adminSec.style.display = user.isDeveloper ? 'block' : 'none';
           }
+          
+          // Apply avatar settings
+          window.globalUpdateUserAvatar();
+          
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
         }
       })
@@ -17298,118 +17378,183 @@ document.addEventListener('click', (event) => {
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
 
+  window.globalToggleStats = function(e) {
+    if (e) e.stopPropagation();
+    const statsContainer = document.getElementById('stats-container');
+    const toggleBtn = document.getElementById('stats-toggle-btn');
+    if (statsContainer && toggleBtn) {
+      const isHidden = statsContainer.style.display === 'none';
+      statsContainer.style.display = isHidden ? 'grid' : 'none';
+      toggleBtn.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
+      
+      if (isHidden && window._cachedProfileStats) {
+        window._renderProfileStats(window._cachedProfileStats);
+      }
+    }
+  };
+
+  window._renderProfileStats = function(stats) {
+    const statsContainer = document.getElementById('stats-container');
+    if (!statsContainer) return;
+    const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
+    statsContainer.innerHTML = `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
+      </div>
+    `;
+  };
+
   async function globalOpenProfileModal() {
     globalToggleGlobalMenu();
-    globalShowModalLoading("👥 USER PROFILE", "Loading profile stats...");
     
-    google.script.run
-      .withSuccessHandler(async stats => {
-        const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
-        const userName = document.getElementById('menu-user-name')?.textContent || 'User';
-        const userEmail = document.getElementById('menu-user-email')?.textContent || '';
-        const initial = userName.charAt(0).toUpperCase();
+    const userName = document.getElementById('menu-user-name')?.textContent || 'User';
+    const userEmail = document.getElementById('menu-user-email')?.textContent || '';
+    
+    // Fetch verification status from /api/auth/check
+    let isEmailVerified = true;
+    let isGoogleUser = false;
+    try {
+      const checkRes = await fetch('/api/auth/check');
+      const checkData = await checkRes.json();
+      if (checkData.authenticated && checkData.user) {
+        isEmailVerified = checkData.user.isEmailVerified;
+        isGoogleUser = checkData.user.authType === 'google';
+      }
+    } catch(e) {}
 
-        // Fetch verification status from /api/auth/check
-        let isEmailVerified = true;
-        let isGoogleUser = false;
-        try {
-          const checkRes = await fetch('/api/auth/check');
-          const checkData = await checkRes.json();
-          if (checkData.authenticated && checkData.user) {
-            isEmailVerified = checkData.user.isEmailVerified;
-            isGoogleUser = checkData.user.authType === 'google';
-          }
-        } catch(e) {}
+    const verificationBanner = isGoogleUser ? '' : (isEmailVerified
+      ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
+           <span>✅</span><span>Email verified</span>
+         </div>`
+      : '');
 
-        const verificationBanner = isGoogleUser ? '' : (isEmailVerified
-          ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
-               <span>✅</span><span>Email verified</span>
-             </div>`
-          : '');
+    // Get lead explorer avatar and emoji
+    let imgUrl = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
+    let userIcon = '👤';
+    if (typeof window.globalRosterService !== 'undefined') {
+      const mainMember = window.globalRosterService.getExplorers()[0];
+      if (mainMember) {
+        const explorerImages = window._EXPLORER_IMAGES || [imgUrl];
+        imgUrl = mainMember.imgUrl || explorerImages[0];
+        userIcon = mainMember.icon || '👤';
+      }
+    }
 
-        const profileHtml = `
-          <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-            <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
-              <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: white;">
-                ${initial}
-              </div>
-              <div style="flex: 1; overflow: hidden;">
-                <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
-                <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
-              </div>
-            </div>
+    const profileHtml = `
+      <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+        <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
+          <div id="profile-user-avatar" style="width: 60px; height: 60px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative;">
+            <div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${userIcon}</div>
+          </div>
+          <div style="flex: 1; overflow: hidden;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
+            <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+          </div>
+        </div>
 
-            ${verificationBanner}
-            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
-              </div>
-            </div>
+        ${verificationBanner}
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+          <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
+          <button onclick="window.globalToggleStats(event)" id="stats-toggle-btn" style="background: none; border: none; color: #3498db; cursor: pointer; font-size: 12px; font-weight: 700; padding: 0;">Show ➕</button>
+        </div>
+        
+        <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
+          <div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; text-align: center; color: #888; font-size: 13px;">
+             <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+          </div>
+        </div>
 
-            <div style="margin-bottom: 25px;">
-              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
-                👥 ADVENTURE TEAM
+        <div style="margin-bottom: 25px;">
+          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
+            👥 ADVENTURE TEAM
+          </button>
+        </div>
+
+        <!-- Account Section -->
+        <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
+        <div style="display: flex; flex-direction: column; gap: 14px; background: rgba(0,0,0,0.15); padding: 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
+          <!-- Change Password Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;">
+              🔒 CHANGE PASSWORD
+            </button>
+            <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+              <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                Update Password
               </button>
-            </div>
-
-            <!-- Account Section -->
-            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
-            <div style="display: flex; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
-              <!-- Change Password Row -->
-              <div>
-                <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;">
-                  🔒 CHANGE PASSWORD
-                </button>
-                <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
-                  <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
-                    Update Password
-                  </button>
-                  <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-                </div>
-              </div>
-
-              <!-- Delete Account Row -->
-              <div>
-                <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
-                  🗑️ DELETE ACCOUNT
-                </button>
-                <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
-                  <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
-                  <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-                    Permanently Delete My Account
-                  </button>
-                  <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-                </div>
-              </div>
-
-              <!-- Sign Out Row -->
-              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-                🚪 SIGN OUT
-              </button>
+              <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
             </div>
           </div>
-        `;
-        globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+
+          <!-- Feedback Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-feedback-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); color: #3b82f6; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.18)'" onmouseout="this.style.background='rgba(59,130,246,0.1)'">
+              💬 SEND FEEDBACK
+            </button>
+            <div id="profile-feedback-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+              <textarea id="profile-feedback-text" placeholder="Tell us what you think or report a bug..." style="width: 100%; min-height: 80px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; text-align: left; box-sizing: border-box; resize: vertical;" required></textarea>
+              <button id="profile-feedback-btn" onclick="globalHandleSendFeedback()" style="background: #3b82f6; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                Send Feedback
+              </button>
+              <div id="profile-feedback-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+            </div>
+          </div>
+
+          <!-- Delete Account Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
+              🗑️ DELETE ACCOUNT
+            </button>
+            <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
+              <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
+              <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+                Permanently Delete My Account
+              </button>
+              <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+            </div>
+          </div>
+
+          <!-- Sign Out Row -->
+          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+            🚪 SIGN OUT
+          </button>
+        </div>
+      </div>
+    `;
+
+    globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+
+    // Asynchronously fetch stats in the background without blocking the modal
+    google.script.run
+      .withSuccessHandler(stats => {
+        window._cachedProfileStats = stats;
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer && statsContainer.style.display !== 'none') {
+          window._renderProfileStats(stats);
+        }
       })
       .withFailureHandler(err => {
-        globalShowWebAppModal(`<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load profile stats: ${err.message}</div>`, "👥 USER PROFILE", false);
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer) {
+          statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
+        }
       })
       .getUserProfileStats();
   }
@@ -17494,7 +17639,7 @@ document.addEventListener('click', (event) => {
           msgEl.style.color = '#2ecc71';
           msgEl.textContent = 'Account deleted. Redirecting...';
           setTimeout(() => {
-            window.location.href = '/login.html';
+            window.location.href = '/landing.html';
           }, 1500);
         } else {
           msgEl.style.color = '#ff7675';
@@ -17509,6 +17654,52 @@ document.addEventListener('click', (event) => {
       });
   }
   window.globalHandleDeleteAccount = globalHandleDeleteAccount;
+
+  function globalHandleSendFeedback() {
+    const text = document.getElementById('profile-feedback-text').value;
+    const msgEl = document.getElementById('profile-feedback-message');
+    const btn = document.getElementById('profile-feedback-btn');
+
+    if (!text || !text.trim()) {
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'Feedback text cannot be empty.';
+      return;
+    }
+
+    msgEl.style.color = '#888';
+    msgEl.textContent = 'Sending...';
+    btn.disabled = true;
+
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        btn.disabled = false;
+        if (status === 200) {
+          msgEl.style.color = '#2ecc71';
+          msgEl.textContent = 'Thank you for your feedback!';
+          document.getElementById('profile-feedback-text').value = '';
+          setTimeout(() => {
+            const container = document.getElementById('profile-feedback-container');
+            if (container) container.style.display = 'none';
+            msgEl.textContent = '';
+          }, 2000);
+        } else {
+          msgEl.style.color = '#ff7675';
+          msgEl.textContent = data.error || 'Failed to submit feedback.';
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        msgEl.style.color = '#ff7675';
+        msgEl.textContent = 'Network error occurred.';
+        console.error(err);
+      });
+  }
+  window.globalHandleSendFeedback = globalHandleSendFeedback;
 
   async function globalResendVerificationEmail(btn) {
     const original = btn.textContent;
@@ -22673,8 +22864,22 @@ async function handleFirstRun() {
       console.warn("Error checking cached data:", e);
     }
 
+    if (!hasData && typeof google !== 'undefined' && google.script && google.script.run) {
+      try {
+        hasData = await new Promise((resolve) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(() => resolve(false))
+            .hasUserGearData();
+        });
+      } catch (e) {
+        console.warn("Error checking server for gear data:", e);
+      }
+    }
+
     if (hasData) {
-      showWelcomeBackDialog();
+      localStorage.setItem('has_seen_welcome_message', 'true');
+      console.log("> [FIRST_RUN] User has existing gear data, skipping welcome/preset dialogs to preserve preferences.");
     } else {
       console.log("> [FIRST_RUN] Welcome message not seen and no data available, showing import dialog.");
       showImportSampleDataDialog();
@@ -24138,6 +24343,21 @@ window.process = process;
       }
     }
   </script>
+
+  <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
+  <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
+     style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+    <span style="font-size: 14px;">☕</span>
+    <span style="font-size: 10px; color: #fff; font-weight: 500; font-family: 'Inter', sans-serif;">Support Project</span>
+  </a>
+  <style>
+    #floating-bmc-widget:hover {
+      opacity: 0.95 !important;
+      transform: translateY(-2px);
+      border-color: rgba(255, 221, 0, 0.4);
+      background: rgba(17, 25, 40, 0.85);
+    }
+  </style>
 </body>
 
 </html>

@@ -328,6 +328,97 @@
         transform: rotate(360deg);
       }
     }
+
+    .checkbox-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 5px 0;
+      text-align: left;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    .checkbox-container input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+
+    .checkbox-label {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .terms-link {
+      color: var(--color-accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .terms-link:hover {
+      text-decoration: underline;
+    }
+
+    .captcha-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: hsl(210, 10%, 12%);
+      border: 1.5px solid var(--color-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 5px 0 10px 0;
+    }
+
+    .captcha-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .captcha-left input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+
+    .captcha-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .captcha-right {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    #unverified-message {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      background: rgba(241,196,15,0.1);
+      color: #f1c40f;
+      border: 1px solid rgba(241,196,15,0.35);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 15px;
+      font-size: 13px;
+    }
+
+    #unverified-message.hidden {
+      display: none;
+    }
   </style>
 </head>
 
@@ -385,6 +476,27 @@
         <input type="text" id="register-username" placeholder="Username" required>
         <input type="email" id="register-email" placeholder="Email" required>
         <input type="password" id="register-password" placeholder="Password (min 6 characters)" required minlength="6">
+        
+        <!-- Terms checkbox -->
+        <div class="checkbox-container">
+          <input type="checkbox" id="register-terms" required>
+          <label for="register-terms" class="checkbox-label">
+            I agree to the <a href="/terms.html" target="_blank" class="terms-link">Terms & Conditions</a>
+          </label>
+        </div>
+
+        <!-- Captcha / Robot check -->
+        <div class="captcha-box">
+          <div class="captcha-left">
+            <input type="checkbox" id="register-captcha" required>
+            <label for="register-captcha" class="captcha-label">I'm not a robot</label>
+          </div>
+          <div class="captcha-right">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/a/ad/RecaptchaLogo.svg" alt="reCAPTCHA" class="recaptcha-logo" style="width: 24px; height: 24px;">
+            <span style="font-size: 8px; color: var(--color-text-secondary); text-align: center; display: block; line-height: 1;">reCAPTCHA<br>Privacy - Terms</span>
+          </div>
+        </div>
+
         <button type="submit" class="auth-btn">Create Account</button>
       </form>
     </div>
@@ -396,11 +508,8 @@
         style="color: var(--color-text-secondary); text-decoration: none; font-weight: 600;">Terms</a>
     </div>
 
-    <div id="unverified-message" class="error-message hidden"
-      style="background: rgba(241,196,15,0.1); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); border-radius: 8px; padding: 12px 14px; margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left;">
-
+    <div id="unverified-message" class="hidden">
       <span id="unverified-message-text">Your email is not verified.</span>
-
     </div>
 
     <div class="divider">
@@ -485,7 +594,7 @@
             if (unverifiedText && body.email) {
               unverifiedText.innerHTML = `Your email <strong>${body.email}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">Resend verification email</button>`;
             }
-            unverifiedDiv.style.display = 'flex';
+            unverifiedDiv.classList.remove('hidden');
           } else {
             errorDiv.textContent = data.error || defaultErrorMsg;
             errorDiv.classList.remove('hidden');
@@ -509,6 +618,16 @@
       const username = document.getElementById('register-username').value;
       const email = document.getElementById('register-email').value;
       const password = document.getElementById('register-password').value;
+      
+      const termsChecked = document.getElementById('register-terms').checked;
+      const captchaChecked = document.getElementById('register-captcha').checked;
+      if (!termsChecked || !captchaChecked) {
+        const errorDiv = document.getElementById('error-message');
+        errorDiv.textContent = 'Please agree to the Terms & Conditions and check the Captcha.';
+        errorDiv.classList.remove('hidden');
+        return;
+      }
+      
       await performAuthAction('/api/auth/register', { username, email, password }, 'Registration failed');
     }
 

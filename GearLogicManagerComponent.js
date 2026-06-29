@@ -244,6 +244,7 @@ const GearLogicManagerComponent = {
           `${icon} ${name}` +
           `<span class="gear-action-icons">` +
           `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
+          `<span class="gear-swap-btn" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" title="Swap item" style="cursor:pointer; margin-left: 2px;">🔄</span>` +
           (isModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${r.key}', '${overrideKey}', event)" title="Reset layer to default">↩</span>` : '') +
           `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
           `</span>` +
@@ -327,7 +328,7 @@ const GearLogicManagerComponent = {
             </td>
             <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
             </td>
             <td class="col-pad">${renderCell(r, 'pad')}</td>
             <td class="col-tent">${renderCell(r, 'tent')}</td>
@@ -367,7 +368,7 @@ const GearLogicManagerComponent = {
             </td>
             <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: ;">👁️</button>
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
             </td>
             <td class="col-active">${renderCell(r, 'active')}</td>
             <td class="col-static">${renderCell(r, 'static')}</td>
@@ -518,7 +519,7 @@ const GearLogicManagerComponent = {
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
             <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add</button>
-            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0;">⚙️ Settings</button>
+            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
@@ -1442,6 +1443,7 @@ const GearLogicManagerComponent = {
           padding: 6px 12px !important;
           width: 140px !important;
           min-width: 140px !important;
+          vertical-align: middle !important;
         }
         .btn-icon-hover, .btn-reset-hover {
           background: rgba(255, 255, 255, 0.08) !important;
@@ -1714,7 +1716,19 @@ const GearLogicManagerComponent = {
   window.globalToggleSettingsPanel = function() {
     const settingsPanel = document.getElementById('glm-settings-column');
     if (settingsPanel) {
-      settingsPanel.classList.toggle('glm-settings-hidden');
+      const isHidden = settingsPanel.classList.toggle('glm-settings-hidden');
+      localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
+    }
+  };
+
+  window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
+    if (event) event.stopPropagation();
+    const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    if (tunerFn) {
+      const range = fullRuleObject.temp || fullRuleObject.minTemp || "";
+      tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
+    } else {
+      console.error("openLogicTunerModal not found");
     }
   };
 

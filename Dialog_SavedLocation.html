@@ -710,6 +710,7 @@
 
           srv.withSuccessHandler(nearby => {
             console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
+            console.log("OSM scan found " + (nearby?.length || 0) + " landmarks.");
             
             if (nearby && Array.isArray(nearby) && nearby.length > 0) {
               this.state.rawDiscoveryResult = nearby;
@@ -1100,6 +1101,16 @@ const distHtml = (dVal !== null)
 
           if (countEl) countEl.innerText = `${this.state.items.length} SAVED`;
           container.innerHTML = '';
+
+          // Show/hide toolbar (search and sort) depending on if we have any saved items
+          const toolbar = document.querySelector('#view-saved .toolbar');
+          if (this.state.items.length === 0) {
+            if (toolbar) toolbar.style.display = 'none';
+            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING SPOTS FOUND</div>`;
+            return;
+          } else {
+            if (toolbar) toolbar.style.display = '';
+          }
 
           if (filtered.length === 0) {
             container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING SPOTS FOUND</div>`;

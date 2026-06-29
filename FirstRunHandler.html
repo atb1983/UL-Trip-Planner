@@ -23,8 +23,22 @@ async function handleFirstRun() {
       console.warn("Error checking cached data:", e);
     }
 
+    if (!hasData && typeof google !== 'undefined' && google.script && google.script.run) {
+      try {
+        hasData = await new Promise((resolve) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(() => resolve(false))
+            .hasUserGearData();
+        });
+      } catch (e) {
+        console.warn("Error checking server for gear data:", e);
+      }
+    }
+
     if (hasData) {
-      showWelcomeBackDialog();
+      localStorage.setItem('has_seen_welcome_message', 'true');
+      console.log("> [FIRST_RUN] User has existing gear data, skipping welcome/preset dialogs to preserve preferences.");
     } else {
       console.log("> [FIRST_RUN] Welcome message not seen and no data available, showing import dialog.");
       showImportSampleDataDialog();
