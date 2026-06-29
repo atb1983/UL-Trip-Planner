@@ -518,7 +518,7 @@ const GearLogicManagerComponent = {
         Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>
         Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
       </div>
-      <button class="glm-info-close" onclick="window.globalHideInfoBanner(event)" title="Dismiss forever">&times;</button>
+      <button class="glm-info-close" id="glm-dismiss-banner-btn" title="Dismiss forever">&times;</button>
 
     </div>
       <div class="glm-toolbar">
@@ -533,7 +533,7 @@ const GearLogicManagerComponent = {
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
             <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add</button>
-            <button class="glm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
+            <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
@@ -1749,6 +1749,18 @@ const GearLogicManagerComponent = {
   const banner = document.getElementById('glm-info-banner');
   if (banner && localStorage.getItem('hide_glm_info_banner') !== 'true') {
     banner.style.display = 'flex';
+  }
+
+  // Attach event listener to dismiss button to avoid race conditions with inline onclick
+  const dismissBtn = document.getElementById('glm-dismiss-banner-btn');
+  if (dismissBtn && typeof window.globalHideInfoBanner === 'function') {
+    dismissBtn.addEventListener('click', window.globalHideInfoBanner);
+  }
+
+  // Attach event listener for settings panel toggle
+  const toggleSettingsBtn = document.getElementById('glm-toggle-settings-btn');
+  if (toggleSettingsBtn) {
+    toggleSettingsBtn.addEventListener('click', window.globalToggleSettingsPanel);
   }
 </script>
     `;
