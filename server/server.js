@@ -424,7 +424,11 @@ function loadScripts() {
 // 2. Apps Script HtmlService template renderer helper
 function renderTemplate(filename, templateVars = {}) {
   try {
-    let content = fs.readFileSync(path.join(__dirname, '..', `${filename}.html`), 'utf8');
+    // If filename already has an extension (e.g., .js), use it as-is; otherwise append .html
+    const filePath = filename.includes('.') 
+      ? path.join(__dirname, '..', filename)
+      : path.join(__dirname, '..', `${filename}.html`);
+    let content = fs.readFileSync(filePath, 'utf8');
 
     // Temporarily inject template variables into the VM context
     const prevVars = {};
