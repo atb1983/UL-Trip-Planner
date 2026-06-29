@@ -26,9 +26,6 @@ location list
  - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
 
 
-👥 ADVENTURE TEAM
- - if it´s the first time, we should name the first roster member with the name of the user 
- - the cancel or udpate roster should have some icons
 - 
 
 ⚙️ ITEM RECOMMENDATION ENGINE
