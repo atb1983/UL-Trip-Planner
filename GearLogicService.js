@@ -143,22 +143,46 @@ const GearLogicService = {
 
       if (!sheetValues || sheetValues.length < 2) return [];
 
-      const header = sheetValues[0];
-      const activityColIdx = header.indexOf("Activity");
-      const tempRangeColIdx = header.indexOf("Temp Range");
-      const targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(gearCategoryKey.toLowerCase()));
+      const header = sheetValues[0].map(h => h ? h.toString().trim() : "");
+      let activityColIdx = -1;
+      let tempRangeColIdx = -1;
+      let targetCategoryColIdx = -1;
 
-      if (activityColIdx === -1 || tempRangeColIdx === -1 || targetCategoryColIdx === -1) {
+      if (section === 'sleep') {
+        tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min temp"));
+        
+        let targetTerm = gearCategoryKey.toLowerCase();
+        if (targetTerm === 'base') targetTerm = 'top';
+        else if (targetTerm === 'accessories') targetTerm = 'acces';
+        else if (targetTerm === 'pad') targetTerm = 'pad';
+        else if (targetTerm === 'bag') targetTerm = 'bag';
+        else if (targetTerm === 'tent') targetTerm = 'tent';
+        else if (targetTerm === 'dog') targetTerm = 'dog';
+
+        targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(targetTerm));
+      } else {
+        activityColIdx = header.findIndex(h => h.toLowerCase().includes("activity"));
+        tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min expected temp"));
+        
+        let targetTerm = gearCategoryKey.toLowerCase();
+        if (targetTerm === 'dogactive' || targetTerm === 'dog') targetTerm = 'dog';
+        else if (targetTerm === 'static') targetTerm = 'carry';
+        else if (targetTerm === 'active') targetTerm = 'active';
+
+        targetCategoryColIdx = header.findIndex(h => h.toLowerCase().includes(targetTerm));
+      }
+
+      if (tempRangeColIdx === -1 || targetCategoryColIdx === -1 || (section !== 'sleep' && activityColIdx === -1)) {
         console.warn(`Missing expected column in sheet for category keyword: ${gearCategoryKey}`);
         return [];
       }
 
       const alternatives = new Map();
-      const targetActivity = activity.toString().split(' ')[0].toLowerCase();
+      const targetActivity = activity ? activity.toString().split(' ')[0].toLowerCase() : 'hiking';
 
       sheetValues.slice(1).forEach(row => {
-        const sheetActivity = (row[activityColIdx] || "").toString().toLowerCase();
-        if (sheetActivity.includes(targetActivity)) {
+        const sheetActivity = section === 'sleep' ? '' : (row[activityColIdx] || "").toString().toLowerCase();
+        if (section === 'sleep' || sheetActivity.includes(targetActivity)) {
           const tempRange = row[tempRangeColIdx];
           const itemsInCell = row[targetCategoryColIdx];
 

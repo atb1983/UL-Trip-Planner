@@ -289,7 +289,7 @@
         selectionPool.push({
           badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
           img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
-          text: `${imminentAstro.name} Viewing: A <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>!`,
           place: target, weight: astroWeight
         });
       }
@@ -306,7 +306,7 @@
         if (target) selectionPool.push({
           badge: '📸 PHOTO OPPORTUNITY', icon: '🔭', time: '1', activity: actType,
           img: 'https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?w=1200&q=80',
-          text: `A <span class="insp-highlight-val">${randomDist}km</span> <span class="insp-highlight-act">Dark Sky</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          text: `Hey! The sky is perfectly dark. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
           place: target, weight: newMoonWeight
         });
       }
@@ -326,7 +326,7 @@
         if (target) selectionPool.push({
           badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
           img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
-          text: `Mid-week <span class="insp-highlight-val">${randomDist}km</span> trek at <span class="insp-highlight-loc">${target.name.split(',')[0]}</span> (avoid hunting activity).`,
+          text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? Just stay alert for active hunting.`,
           place: target, weight: ruralWeight
         });
       }
@@ -345,7 +345,7 @@
         selectionPool.push({
           badge: '🚀 NEW FRONTIER', icon: '🗺️', time: '1', activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
-          text: `Unexplored territory: A <span class="insp-highlight-val">${randomDist}km</span> scouting mission near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>`,
+          text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
           place: target, weight: frontierWeight
         });
       }
@@ -381,7 +381,7 @@
           badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
           icon: act.icon, time: '2', activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          text: `<span class="insp-highlight-act">${act.label}</span>: A <span class="insp-highlight-val">${randomDist}km</span> session (${globalEstimateTravelTime(randomDist, act.speed)}) near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>`,
+          text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>?`,
           place: randPlace,
           routeDist: randomDist,
           weight: activityWeight

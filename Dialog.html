@@ -185,6 +185,9 @@
     </div>
   </div>
 
+  <script>
+  <?!= include('TemperatureConfig.js'); ?>
+  </script>
   <?!= include('Client_Utils'); ?>
   <?!= include('Component_GearPreviewOverlay'); ?>
   <?!= include('Component_LogicTuner'); ?>
@@ -427,6 +430,21 @@
       }
     }
   </script>
+
+  <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
+  <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
+     style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+    <span style="font-size: 14px;">☕</span>
+    <span style="font-size: 10px; color: #fff; font-weight: 500; font-family: 'Inter', sans-serif;">Support Project</span>
+  </a>
+  <style>
+    #floating-bmc-widget:hover {
+      opacity: 0.95 !important;
+      transform: translateY(-2px);
+      border-color: rgba(255, 221, 0, 0.4);
+      background: rgba(17, 25, 40, 0.85);
+    }
+  </style>
 </body>
 
 </html>

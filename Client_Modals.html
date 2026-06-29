@@ -205,15 +205,43 @@
     // Call server logout endpoint
     fetch('/api/auth/logout', { method: 'POST' })
       .then(() => {
-        window.location.href = '/login.html';
+        window.location.href = '/landing.html';
       })
       .catch(err => {
         console.error('Logout error:', err);
         // Still redirect even if server call fails
-        window.location.href = '/login.html';
+        window.location.href = '/landing.html';
       });
   }
   window.globalLogout = globalLogout;
+
+  function globalUpdateUserAvatar() {
+    if (typeof window.globalRosterService === 'undefined') return;
+    const mainMember = window.globalRosterService.getExplorers()[0];
+    if (mainMember) {
+      const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
+      avatarEls.forEach(el => {
+        const explorerImages = window._EXPLORER_IMAGES || [
+          'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop'
+        ];
+        const defaultImg = explorerImages[0];
+        const imgUrl = mainMember.imgUrl || defaultImg;
+        
+        el.style.backgroundImage = `url('${imgUrl}')`;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+        el.style.position = 'relative';
+        
+        if (el.id === 'profile-user-avatar') {
+          el.innerHTML = `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+        } else {
+          el.textContent = '';
+          el.innerHTML = `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+        }
+      });
+    }
+  }
+  window.globalUpdateUserAvatar = globalUpdateUserAvatar;
 
   function globalUpdateUserInfo() {
     // Fetch user info from server
@@ -223,6 +251,13 @@
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          
+          // Initialise crew list with user's name if empty
+          if (!localStorage.getItem('crew_explorers_list')) {
+            const userName = user.displayName || user.username || 'Explorer 1';
+            const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
+            localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
+          }
           
           // Update dashboard user info
           const userInfoDisplay = document.getElementById('user-info-display');
@@ -264,6 +299,10 @@
           if (adminSec) {
             adminSec.style.display = user.isDeveloper ? 'block' : 'none';
           }
+          
+          // Apply avatar settings
+          window.globalUpdateUserAvatar();
+          
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
         }
       })
@@ -271,118 +310,183 @@
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
 
+  window.globalToggleStats = function(e) {
+    if (e) e.stopPropagation();
+    const statsContainer = document.getElementById('stats-container');
+    const toggleBtn = document.getElementById('stats-toggle-btn');
+    if (statsContainer && toggleBtn) {
+      const isHidden = statsContainer.style.display === 'none';
+      statsContainer.style.display = isHidden ? 'grid' : 'none';
+      toggleBtn.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
+      
+      if (isHidden && window._cachedProfileStats) {
+        window._renderProfileStats(window._cachedProfileStats);
+      }
+    }
+  };
+
+  window._renderProfileStats = function(stats) {
+    const statsContainer = document.getElementById('stats-container');
+    if (!statsContainer) return;
+    const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
+    statsContainer.innerHTML = `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
+      </div>
+    `;
+  };
+
   async function globalOpenProfileModal() {
     globalToggleGlobalMenu();
-    globalShowModalLoading("👥 USER PROFILE", "Loading profile stats...");
     
-    google.script.run
-      .withSuccessHandler(async stats => {
-        const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
-        const userName = document.getElementById('menu-user-name')?.textContent || 'User';
-        const userEmail = document.getElementById('menu-user-email')?.textContent || '';
-        const initial = userName.charAt(0).toUpperCase();
+    const userName = document.getElementById('menu-user-name')?.textContent || 'User';
+    const userEmail = document.getElementById('menu-user-email')?.textContent || '';
+    
+    // Fetch verification status from /api/auth/check
+    let isEmailVerified = true;
+    let isGoogleUser = false;
+    try {
+      const checkRes = await fetch('/api/auth/check');
+      const checkData = await checkRes.json();
+      if (checkData.authenticated && checkData.user) {
+        isEmailVerified = checkData.user.isEmailVerified;
+        isGoogleUser = checkData.user.authType === 'google';
+      }
+    } catch(e) {}
 
-        // Fetch verification status from /api/auth/check
-        let isEmailVerified = true;
-        let isGoogleUser = false;
-        try {
-          const checkRes = await fetch('/api/auth/check');
-          const checkData = await checkRes.json();
-          if (checkData.authenticated && checkData.user) {
-            isEmailVerified = checkData.user.isEmailVerified;
-            isGoogleUser = checkData.user.authType === 'google';
-          }
-        } catch(e) {}
+    const verificationBanner = isGoogleUser ? '' : (isEmailVerified
+      ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
+           <span>✅</span><span>Email verified</span>
+         </div>`
+      : '');
 
-        const verificationBanner = isGoogleUser ? '' : (isEmailVerified
-          ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
-               <span>✅</span><span>Email verified</span>
-             </div>`
-          : '');
+    // Get lead explorer avatar and emoji
+    let imgUrl = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
+    let userIcon = '👤';
+    if (typeof window.globalRosterService !== 'undefined') {
+      const mainMember = window.globalRosterService.getExplorers()[0];
+      if (mainMember) {
+        const explorerImages = window._EXPLORER_IMAGES || [imgUrl];
+        imgUrl = mainMember.imgUrl || explorerImages[0];
+        userIcon = mainMember.icon || '👤';
+      }
+    }
 
-        const profileHtml = `
-          <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-            <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
-              <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: white;">
-                ${initial}
-              </div>
-              <div style="flex: 1; overflow: hidden;">
-                <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
-                <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
-              </div>
-            </div>
+    const profileHtml = `
+      <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
+        <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
+          <div id="profile-user-avatar" style="width: 60px; height: 60px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative;">
+            <div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${userIcon}</div>
+          </div>
+          <div style="flex: 1; overflow: hidden;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
+            <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+          </div>
+        </div>
 
-            ${verificationBanner}
-            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
-              </div>
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-                <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
-              </div>
-            </div>
+        ${verificationBanner}
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+          <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
+          <button onclick="window.globalToggleStats(event)" id="stats-toggle-btn" style="background: none; border: none; color: #3498db; cursor: pointer; font-size: 12px; font-weight: 700; padding: 0;">Show ➕</button>
+        </div>
+        
+        <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
+          <div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; text-align: center; color: #888; font-size: 13px;">
+             <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+          </div>
+        </div>
 
-            <div style="margin-bottom: 25px;">
-              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
-                👥 ADVENTURE TEAM
+        <div style="margin-bottom: 25px;">
+          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
+            👥 ADVENTURE TEAM
+          </button>
+        </div>
+
+        <!-- Account Section -->
+        <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
+        <div style="display: flex; flex-direction: column; gap: 14px; background: rgba(0,0,0,0.15); padding: 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
+          <!-- Change Password Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;">
+              🔒 CHANGE PASSWORD
+            </button>
+            <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+              <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                Update Password
               </button>
-            </div>
-
-            <!-- Account Section -->
-            <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
-            <div style="display: flex; flex-direction: column; gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
-              <!-- Change Password Row -->
-              <div>
-                <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;">
-                  🔒 CHANGE PASSWORD
-                </button>
-                <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
-                  <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
-                    Update Password
-                  </button>
-                  <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-                </div>
-              </div>
-
-              <!-- Delete Account Row -->
-              <div>
-                <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
-                  🗑️ DELETE ACCOUNT
-                </button>
-                <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
-                  <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
-                  <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-                  <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-                    Permanently Delete My Account
-                  </button>
-                  <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-                </div>
-              </div>
-
-              <!-- Sign Out Row -->
-              <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-                🚪 SIGN OUT
-              </button>
+              <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
             </div>
           </div>
-        `;
-        globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+
+          <!-- Feedback Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-feedback-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); color: #3b82f6; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.18)'" onmouseout="this.style.background='rgba(59,130,246,0.1)'">
+              💬 SEND FEEDBACK
+            </button>
+            <div id="profile-feedback-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
+              <textarea id="profile-feedback-text" placeholder="Tell us what you think or report a bug..." style="width: 100%; min-height: 80px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; text-align: left; box-sizing: border-box; resize: vertical;" required></textarea>
+              <button id="profile-feedback-btn" onclick="globalHandleSendFeedback()" style="background: #3b82f6; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
+                Send Feedback
+              </button>
+              <div id="profile-feedback-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+            </div>
+          </div>
+
+          <!-- Delete Account Row -->
+          <div>
+            <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
+              🗑️ DELETE ACCOUNT
+            </button>
+            <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
+              <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
+              <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
+              <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+                Permanently Delete My Account
+              </button>
+              <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
+            </div>
+          </div>
+
+          <!-- Sign Out Row -->
+          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
+            🚪 SIGN OUT
+          </button>
+        </div>
+      </div>
+    `;
+
+    globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+
+    // Asynchronously fetch stats in the background without blocking the modal
+    google.script.run
+      .withSuccessHandler(stats => {
+        window._cachedProfileStats = stats;
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer && statsContainer.style.display !== 'none') {
+          window._renderProfileStats(stats);
+        }
       })
       .withFailureHandler(err => {
-        globalShowWebAppModal(`<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load profile stats: ${err.message}</div>`, "👥 USER PROFILE", false);
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer) {
+          statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
+        }
       })
       .getUserProfileStats();
   }
@@ -467,7 +571,7 @@
           msgEl.style.color = '#2ecc71';
           msgEl.textContent = 'Account deleted. Redirecting...';
           setTimeout(() => {
-            window.location.href = '/login.html';
+            window.location.href = '/landing.html';
           }, 1500);
         } else {
           msgEl.style.color = '#ff7675';
@@ -482,6 +586,52 @@
       });
   }
   window.globalHandleDeleteAccount = globalHandleDeleteAccount;
+
+  function globalHandleSendFeedback() {
+    const text = document.getElementById('profile-feedback-text').value;
+    const msgEl = document.getElementById('profile-feedback-message');
+    const btn = document.getElementById('profile-feedback-btn');
+
+    if (!text || !text.trim()) {
+      msgEl.style.color = '#ff7675';
+      msgEl.textContent = 'Feedback text cannot be empty.';
+      return;
+    }
+
+    msgEl.style.color = '#888';
+    msgEl.textContent = 'Sending...';
+    btn.disabled = true;
+
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        btn.disabled = false;
+        if (status === 200) {
+          msgEl.style.color = '#2ecc71';
+          msgEl.textContent = 'Thank you for your feedback!';
+          document.getElementById('profile-feedback-text').value = '';
+          setTimeout(() => {
+            const container = document.getElementById('profile-feedback-container');
+            if (container) container.style.display = 'none';
+            msgEl.textContent = '';
+          }, 2000);
+        } else {
+          msgEl.style.color = '#ff7675';
+          msgEl.textContent = data.error || 'Failed to submit feedback.';
+        }
+      })
+      .catch(err => {
+        btn.disabled = false;
+        msgEl.style.color = '#ff7675';
+        msgEl.textContent = 'Network error occurred.';
+        console.error(err);
+      });
+  }
+  window.globalHandleSendFeedback = globalHandleSendFeedback;
 
   async function globalResendVerificationEmail(btn) {
     const original = btn.textContent;

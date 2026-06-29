@@ -1816,14 +1816,34 @@ const SituationReportView = {
     let typeHtml = '';
     if (isDiscovery && loc.category) {
       const cat = loc.category.toLowerCase();
+      let badgeBg = 'rgba(255,255,255,0.05)';
+      let badgeBorder = 'rgba(255,255,255,0.1)';
+      let badgeColor = '#888';
       let icon = '📍';
-      let color = '#777';
-      if (cat.includes('nature')) { icon = '🌲'; color = '#2ecc71'; }
-      else if (cat.includes('historic')) { icon = '🏛️'; color = '#e67e22'; }
-      else if (cat.includes('tourist')) { icon = '📸'; color = '#3498db'; }
+      if (cat.includes('nature')) {
+        badgeBg = 'rgba(46,204,113,0.15)';
+        badgeBorder = 'rgba(46,204,113,0.3)';
+        badgeColor = '#2ecc71';
+        icon = '🌲';
+      } else if (cat.includes('historic')) {
+        badgeBg = 'rgba(230,126,34,0.15)';
+        badgeBorder = 'rgba(230,126,34,0.3)';
+        badgeColor = '#e67e22';
+        icon = '🏛️';
+      } else if (cat.includes('tourist')) {
+        badgeBg = 'rgba(52,152,219,0.15)';
+        badgeBorder = 'rgba(52,152,219,0.3)';
+        badgeColor = '#3498db';
+        icon = '📸';
+      } else if (cat.includes('landmark')) {
+        badgeBg = 'rgba(155,89,182,0.15)';
+        badgeBorder = 'rgba(155,89,182,0.3)';
+        badgeColor = '#9b59b6';
+        icon = '📍';
+      }
       
-      typeHtml = `<div class="loc-card-type" style="color: ${color}; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; display: flex; align-items: center; gap: 4px;">
-                    <span style="font-size: 12px;">${icon}</span>
+      typeHtml = `<div class="loc-card-type" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; padding: 2px 8px; border-radius: 20px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; width: fit-content;">
+                    <span style="font-size: 10px;">${icon}</span>
                     <span>${loc.category}</span>
                   </div>`;
     }

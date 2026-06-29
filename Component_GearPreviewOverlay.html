@@ -11,7 +11,7 @@
     return match ? match[0] : defaultIcon;
   }
 
-  function getPreviewSvg(activityText, isSleep, gear) {
+  function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
     const act = activityText.toLowerCase();
     
     if (isSleep) {
@@ -33,7 +33,7 @@
           <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
           <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
           
-          ${gear.dog !== '-' ? `
+          ${(hasDog && gear.dog !== '-') ? `
             <!-- Separated Dog Frame -->
             <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
             <!-- Scaled up Dog Shape -->
@@ -52,14 +52,14 @@
           <circle cx="66" cy="132" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
           <circle cx="108" cy="140" r="6" class="preview-hotspot hs-bag" data-layer="bag"/>
           <circle cx="70" cy="122" r="6" class="preview-hotspot hs-base" data-layer="base"/>
-          ${gear.dog !== '-' ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+          ${(hasDog && gear.dog !== '-') ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
 
           <text x="100" y="47" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="tent" style="opacity: ${gear.tent !== '-' ? '1' : '0.22'};">${getGearIcon(gear.tent, '⛺')}</text>
           <text x="110" y="137" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="pad" style="opacity: ${gear.pad !== '-' ? '1' : '0.22'};">${getGearIcon(gear.pad, '💤')}</text>
           <text x="108" y="123" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bag" style="opacity: ${gear.bag !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bag, '🛌')}</text>
           <text x="70" y="105" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="base" style="opacity: ${gear.base !== '-' ? '1' : '0.22'};">${getGearIcon(gear.base, '👕')}</text>
           <text x="48" y="132" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🎒')}</text>
-          ${gear.dog !== '-' ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+          ${(hasDog && gear.dog !== '-') ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
         </svg>
       `;
     }
@@ -194,7 +194,7 @@
     const rightSock = `<line x1="${footRightX - 1}" y1="${footRightY - 3}" x2="${footRightX - 1}" y2="${footRightY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
 
     let dogSvg = '';
-    if (gear.dog && gear.dog !== '-') {
+    if (hasDog && gear.dog && gear.dog !== '-') {
       dogSvg = `
         <!-- Separated Dog Frame -->
         <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
@@ -229,7 +229,7 @@
         <circle cx="${legX}" cy="${legY}" r="6" class="preview-hotspot hs-bottom" data-layer="bottom"/>
         <circle cx="${footLeftX - 1}" cy="${footLeftY - 6}" r="6" class="preview-hotspot hs-socks" data-layer="socks"/>
         <circle cx="${footRightX}" cy="${footRightY}" r="6" class="preview-hotspot hs-shoes" data-layer="shoes"/>
-        ${gear.dog !== '-' ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+        ${(hasDog && gear.dog !== '-') ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
 
         <text x="${headX}" y="${headY - 16}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🧢')}</text>
         <text x="${torsoX + 22}" y="${torsoY - 5}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="active" style="opacity: ${gear.active !== '-' ? '1' : '0.22'};">${getGearIcon(gear.active, '👕')}</text>
@@ -239,7 +239,7 @@
         <text x="${legX + 20}" y="${legY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bottom" style="opacity: ${gear.bottom !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bottom, '👖')}</text>
         <text x="${footLeftX - 19}" y="${footLeftY - 6}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="socks" style="opacity: ${gear.socks !== '-' ? '1' : '0.22'};">${getGearIcon(gear.socks, '🧦')}</text>
         <text x="${footRightX + 18}" y="${footRightY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shoes" style="opacity: ${gear.shoes !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shoes, '👟')}</text>
-        ${gear.dog !== '-' ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+        ${(hasDog && gear.dog !== '-') ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
       </svg>
     `;
   }
@@ -283,7 +283,10 @@
     overlay.style.fontFamily = "'Inter', sans-serif";
     overlay.style.animation = 'fadeIn 0.25s ease-out';
     
-    const figureSvg = getPreviewSvg(activityText, isSleep, gear);
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const hasDog = (params.hasDog !== undefined ? params.hasDog : (params.dogComing !== undefined ? params.dogComing : (apiResult?.dogComing || false)));
+    
+    const figureSvg = getPreviewSvg(activityText, isSleep, gear, hasDog);
     
     const modal = targetDoc.createElement('div');
     modal.style.background = 'linear-gradient(160deg, #181c2e, #111420)';
@@ -445,9 +448,10 @@
       ? '💡 Click any hotspot on the figure to select recommended gear.'
       : '💡 Click any hotspot on the figure to customize its suggested gear.';
     
+    let controlsRow = null;
     if (isEditable) {
-      const controlsRow = targetDoc.createElement('div');
-      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:0 0 8px 0;';
+      controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
       
       const actVal = activityText;
       const tempVal = tempText.toLowerCase();
@@ -482,7 +486,7 @@
           </select>
         </div>
       `;
-
+ 
       const loadoutSelectHtml = isSleep ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
@@ -492,9 +496,8 @@
           </select>
         </div>
       ` : '';
-
+ 
       controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      footer.appendChild(controlsRow);
       
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
@@ -514,16 +517,16 @@
         };
       }
     }
-
+ 
     const buttonRow = targetDoc.createElement('div');
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
-
+ 
     const actionCloseBtn = targetDoc.createElement('button');
     actionCloseBtn.textContent = 'Cancel';
     actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
     
     buttonRow.appendChild(actionCloseBtn);
-
+ 
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
       saveBtn.textContent = isNew ? 'Create Rule' : 'Save Changes';
@@ -543,7 +546,7 @@
     } else {
       actionCloseBtn.textContent = 'Close Preview';
     }
-
+ 
     const tooltip = targetDoc.createElement('div');
     tooltip.className = 'preview-tooltip';
     targetDoc.body.appendChild(tooltip);
@@ -568,8 +571,16 @@
     footer.appendChild(buttonRow);
     
     modal.appendChild(header);
+    if (isEditable && controlsRow) {
+      modal.appendChild(controlsRow);
+    }
     modal.appendChild(body);
     modal.appendChild(footer);
+ 
+    // Inline picker overlay inside the modal
+    const pickerOverlay = targetDoc.createElement('div');
+    pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
+    modal.appendChild(pickerOverlay);
 
     overlay.appendChild(modal);
     
@@ -588,7 +599,7 @@
       bag: { label: 'Sleeping Bag', icon: '🛌' },
       base: { label: 'Base Layer', icon: '👕' },
       accessories: { label: 'Accessories', icon: '🎒' },
-      dog: { label: 'Dog Sleep Gear', icon: '🐕' }
+      ...(hasDog ? { dog: { label: 'Dog Sleep Gear', icon: '🐕' } } : {})
     } : {
       accessories: { label: 'Headwear / Accs', icon: '🧢' },
       active: { label: 'Active Layer', icon: '👕' },
@@ -598,7 +609,7 @@
       bottom: { label: 'Bottoms', icon: '👖' },
       socks: { label: 'Socks', icon: '🧦' },
       shoes: { label: 'Shoes / Boots', icon: '👟' },
-      dog: { label: 'Dog Gear', icon: '🐕' }
+      ...(hasDog ? { dog: { label: 'Dog Gear', icon: '🐕' } } : {})
     };
 
     function showTooltipForHotspot(hsElement, label, val) {
@@ -692,7 +703,7 @@
 
     function updateSvgAndHotspots() {
       const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
-      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear);
+      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear, hasDog);
       
       const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
       hotspots.forEach(hs => {

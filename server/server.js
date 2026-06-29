@@ -968,6 +968,34 @@ function setupAuthentication() {
     }
   });
 
+  // POST endpoint to receive user feedback
+  app.post('/api/feedback', ensureAuthenticated, async (req, res) => {
+    try {
+      const { text } = req.body;
+      if (!text || !text.trim()) {
+        return res.status(400).json({ error: 'Feedback text is required.' });
+      }
+
+      const db = mongoose.connection.db;
+      if (db) {
+        await db.collection('feedbacks').insertOne({
+          userId: req.user._id,
+          userEmail: req.user.email,
+          userName: req.user.username,
+          text: text,
+          createdAt: new Date()
+        });
+      } else {
+        console.warn('DB connection not fully established, logging feedback:', text);
+      }
+
+      res.json({ message: 'Feedback submitted successfully. Thank you!' });
+    } catch (err) {
+      console.error('Feedback error:', err);
+      res.status(500).json({ error: 'Failed to submit feedback.' });
+    }
+  });
+
   // Resend Verification Email Route (no auth required — unverified users can't log in)
   app.post('/api/auth/resend-verification', async (req, res) => {
     try {
