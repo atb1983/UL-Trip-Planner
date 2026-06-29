@@ -22,22 +22,18 @@ landing page
    - ⚙️ ACCOUNT SETTINGS improve the ui ux and spacing of the buttons a bit
    - if sign out we need to take the user to the landing page not the login page
 
-location list
- - search area is not returning the image of the discovered place, nor teh description (ony says Discovered via OpenStreetMa ) . and teh type (history, tourist etc should have some color grading )
 
-
-- 
 
 ⚙️ ITEM RECOMMENDATION ENGINE
 
-- ⚙️ Settigns shows in 2 rows insteado f 1.
 - when you click on settings the panel is not shown or hidden
 - 👁️ column, the content of this colum is not vertically centered to the row
-- ⚙️ Actions are not vertically centered either
+- ⚙️ Actions options (duplicate and delete) are not vertically centered either
 - if we delete or duplicate multiple rows can we do the operations in bulk? currently because we are doing a soft refresh it takes too long.  we should in this case either show a loading indicator or even refresh teh whole screen if it´s neccesary
 - if duplicate do not add the (copy) label i.e. cycling (copy) . and the duplicate option doesn´t do a soft refresh
 - next to the click on tune layer, add a ´swap´ button that opens the Tune Gear Suggestion dialog
 
+Uncaught TypeError: window.globalHideInfoBanner is not a function
 
 
 👕 Clothing Layout
