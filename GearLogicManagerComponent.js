@@ -499,14 +499,28 @@ const GearLogicManagerComponent = {
 
 
     return `
+      <script>
+        // Define function at the top to prevent race condition on click
+        if (!window.globalHideInfoBanner) {
+          window.globalHideInfoBanner = function(event) {
+            if (event) event.stopPropagation();
+            const b = document.getElementById('glm-info-banner');
+            if (b) b.style.display = 'none';
+            localStorage.setItem('hide_glm_info_banner', 'true');
+          };
+        }
+      </script>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-      <div class="glm-info-banner" id="glm-info-banner">
-        <span>💡</span>
-        <div style="flex: 1;">
-          <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
-        </div>
-        <button class="glm-info-close" onclick="window.globalHideInfoBanner(event)" title="Dismiss forever">&times;</button>
+      <div class="glm-info-banner" id="glm-info-banner" style="display: none;">
+      <span>💡</span>
+      <div class="glm-info-content">
+        <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>
+        Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>
+        Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
       </div>
+      <button class="glm-info-close" onclick="window.globalHideInfoBanner(event)" title="Dismiss forever">&times;</button>
+
+    </div>
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
@@ -1021,20 +1035,28 @@ const GearLogicManagerComponent = {
           background: rgba(52, 152, 219, 0.05) !important;
           border: 1px solid rgba(52, 152, 219, 0.15) !important;
           border-radius: 12px !important;
-          padding: 12px 16px !important;
+          /* Increased left and right padding to 24px */
+          padding: 12px 24px !important; 
           margin-bottom: 16px !important;
           color: #b0c4de !important;
-          font-size: 11.5px !important;
+          font-size: 14.5px !important;
           line-height: 1.5 !important;
           font-family: var(--font-family) !important;
           display: flex !important;
-          align-items: center !important;
-          gap: 10px !important;
+          /* Aligns the icon to the top left instead of centering it */
+          align-items: flex-start !important; 
+          gap: 12px !important;
           box-sizing: border-box !important;
         }
+        
         .glm-info-banner span {
           font-size: 18px !important;
-          line-height: 1 !important;
+          /* Small nudge to perfectly align the emoji vertically with the first line of text */
+          line-height: 1.3 !important; 
+        }
+        
+        .glm-info-content {
+          flex: 1 !important;
         }
         .glm-info-close {
           background: rgba(255,255,255,0.05) !important;
@@ -1700,19 +1722,6 @@ const GearLogicManagerComponent = {
     showToast('Rule duplicated!');
   };
 
-  // Hide info banner if setting is stored
-  const banner = document.getElementById('glm-info-banner');
-  if (banner && localStorage.getItem('hide_glm_info_banner') === 'true') {
-    banner.style.display = 'none';
-  }
-
-  window.globalHideInfoBanner = function(event) {
-    if (event) event.stopPropagation();
-    const b = document.getElementById('glm-info-banner');
-    if (b) b.style.display = 'none';
-    localStorage.setItem('hide_glm_info_banner', 'true');
-  };
-
   window.globalToggleSettingsPanel = function() {
     const settingsPanel = document.getElementById('glm-settings-column');
     if (settingsPanel) {
@@ -1735,6 +1744,12 @@ const GearLogicManagerComponent = {
   // Show loading spinner during initial render (will be hidden later by code)
   const spinner = document.getElementById('glm-loading-spinner');
   if (spinner) { spinner.classList.remove('hidden'); }
+
+  // Hide info banner if setting is stored, otherwise show it
+  const banner = document.getElementById('glm-info-banner');
+  if (banner && localStorage.getItem('hide_glm_info_banner') !== 'true') {
+    banner.style.display = 'flex';
+  }
 </script>
     `;
   }
