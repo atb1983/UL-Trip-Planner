@@ -499,28 +499,16 @@ const GearLogicManagerComponent = {
 
 
     return `
-      <script>
-        // Define function at the top to prevent race condition on click
-        if (!window.globalHideInfoBanner) {
-          window.globalHideInfoBanner = function(event) {
-            if (event) event.stopPropagation();
-            const b = document.getElementById('glm-info-banner');
-            if (b) b.style.display = 'none';
-            localStorage.setItem('hide_glm_info_banner', 'true');
-          };
-        }
-      </script>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
       <div class="glm-info-banner" id="glm-info-banner" style="display: none;">
-      <span>💡</span>
-      <div class="glm-info-content">
-        <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>
-        Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>
-        Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
+        <span>💡</span>
+        <div class="glm-info-content">
+          <b>Item Recommendation Engine Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>
+          Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>
+          Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
+        </div>
+        <button type="button" class="glm-info-close" id="glm-dismiss-banner-btn" onclick="this.style.display='none'; this.parentElement.style.display='none'; localStorage.setItem('hide_glm_info_banner','true');" title="Dismiss forever">&times;</button>
       </div>
-      <button class="glm-info-close" id="glm-dismiss-banner-btn" title="Dismiss forever">&times;</button>
-
-    </div>
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
@@ -1042,7 +1030,7 @@ const GearLogicManagerComponent = {
           font-size: 14.5px !important;
           line-height: 1.5 !important;
           font-family: var(--font-family) !important;
-          display: flex !important;
+          display: flex;
           /* Aligns the icon to the top left instead of centering it */
           align-items: flex-start !important; 
           gap: 12px !important;
@@ -1102,10 +1090,6 @@ const GearLogicManagerComponent = {
           justify-content: space-between !important;
           gap: 16px !important;
           width: 100% !important;
-        }
-        .glm-top-row {
-          border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
-          padding-bottom: 12px !important;
         }
         .glm-bottom-row {
           flex-wrap: wrap !important;
@@ -1696,6 +1680,14 @@ const GearLogicManagerComponent = {
         }
       </style>
       <script>
+  // Define dismiss function for the info banner
+  window.globalHideInfoBanner = function(event) {
+    if (event) event.stopPropagation();
+    const b = document.getElementById('glm-info-banner');
+    if (b) b.style.display = 'none';
+    localStorage.setItem('hide_glm_info_banner', 'true');
+  };
+
   // Toast utility
   function showToast(message, duration = 2000) {
     const toast = document.createElement('div');
@@ -1749,12 +1741,6 @@ const GearLogicManagerComponent = {
   const banner = document.getElementById('glm-info-banner');
   if (banner && localStorage.getItem('hide_glm_info_banner') !== 'true') {
     banner.style.display = 'flex';
-  }
-
-  // Attach event listener to dismiss button to avoid race conditions with inline onclick
-  const dismissBtn = document.getElementById('glm-dismiss-banner-btn');
-  if (dismissBtn && typeof window.globalHideInfoBanner === 'function') {
-    dismissBtn.addEventListener('click', window.globalHideInfoBanner);
   }
 
   // Attach event listener for settings panel toggle
