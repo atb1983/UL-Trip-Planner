@@ -5,27 +5,20 @@ landing page
 
 
 - Login
- - it seems we always show Your email is not verified. that shoudl only show if the user tries to login with an email that is not verified. 
 - don´t we need some I am not a robot chec?
-- temrs should be avaialbe wwhen signing up and the user should check the box before signing up.
 
 
 - dashboard
  - can we improve the color scheme of the dashboard? it should be more bluish as we are doing with teh landing or login screens
-  - Welcome to the Trip Planner! doesn´t detect correctly if gear data is on the mongo db so we always show the improt sample data, this should only happen if the user doesn´t have any data on the gear logic or gear closet
   - 🛠️ Workspace Preset is great but it only should show if teh user has logged in for the first time.  otherwise we are overriting his plugins hide/show preferencies.
   - show the buy me a coffee on to bottom down corner of the screen (it needs to be subtle and almost hidden) I´m not talking about the dashboard dialog, I mean on the bottom right corner of the screen
 
   
-inspiration card.
- - can we make it more ´friednly´ ? something like . Hey! do you wanna try to go for a hike of 12km near the city?  
-
 
 👥 USER PROFILE
-   - the user icon (avatar) is not the same as teh adventure roster main member icon
-   -  it takes some time to load and I think it is due to the stats, perhaps we can show a loading indiciator on the stats section instead of makign the user wait to load the dialog
-   - we need a way to send feedback
-   - 📊 STATS OVERVIEW could be miniised or maximised.  minimised is by detfault
+   
+   - 📊 STATS OVERVIEW lable should be in 1 row if it´s possible ,  minimised is by detfault ,and the show and hide should be moved to the right side of the screen
+
    - ⚙️ ACCOUNT SETTINGS improve the ui ux and spacing of the buttons a bit
    - if sign out we need to take the user to the landing page not the login page
 
