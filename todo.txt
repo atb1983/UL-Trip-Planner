@@ -22,10 +22,18 @@
 
 - group by activity and sort by temperature by default
 - when you click on settings the right setting panel  is not toggled, it is not shown or hidden
-- 👁️ column, the content of this colum is not vertically centered to the row
+
+when we open the clothing layour. we should try to fill in the activity and temperature according to the selected row´s info selected
+
+- component_logictuner the click to tune layer option " const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline;text-decorationtitle="Click to tune layer">` should open the Tune Gear Suggestion dialog
+ 
+UI STUFF
 - ⚙️ Actions options (duplicate and delete) are not vertically centered either
+- 👁️ column, the content of this colum is not vertically centered to the row 
+
 - if we delete or duplicate multiple rows can we do the operations in bulk? currently because we are doing a soft refresh it takes too long.  we should in this case either show a loading indicator or even refresh teh whole screen if it´s neccesary
-- if duplicate do not add the (copy) label i.e. cycling (copy) . and the duplicate option doesn´t do a soft refresh
+- do not show the ´custom´ tags or undo/revert. it is too complicated
+
 - next to the click on tune layer, add a ´swap´ button that opens the Tune Gear Suggestion dialog
 - remove the concept of displaying a custom row and the undo button. so we simplify this. we allow to edit, remove or update a rule but we don´t display how it was before
 
