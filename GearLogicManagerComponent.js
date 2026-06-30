@@ -251,13 +251,8 @@ const GearLogicManagerComponent = {
           `</span>`;
       }).join('<br>');
 
-      return isModified
-        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 13px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-        `<span style="color:${logisticsColor}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.BOLD}; font-size:var(--table-font-size, 13px); line-height:1.3;">${parts}</span>` +
-        `</div>`
-        : `<div class="cell-gear-wrap">` +
-        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);">${parts}</span>` +
+      return `<div class="cell-gear-wrap">` +
+        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
         `</div>`;
     };
 
@@ -323,7 +318,6 @@ const GearLogicManagerComponent = {
             <td class="col-sleep-mode">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
                 <span class="badge-activity" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
-                ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
               </div>
             </td>
             <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
@@ -336,11 +330,10 @@ const GearLogicManagerComponent = {
             <td class="col-base">${renderCell(r, 'base', null, true)}</td>
             <td class="col-sleep-acc">${renderCell(r, 'accessories', null, true)}</td>
             <td class="col-sleep-dog">${renderCell(r, 'dog', null, true)}</td>
-            <td class="col-actions-hover">
+            <td class="col-actions-hover" style="vertical-align:middle;">
               <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
                 <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
                 <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('&apos;${r.key}&apos;')" title="Reset Rule to Default">↩ Reset</button>` : ''}
               </div>
             </td>
           </tr>`;
@@ -363,7 +356,6 @@ const GearLogicManagerComponent = {
             <td class="col-activity">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
                 <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
-                ${isModified ? `<span class="badge-customized">🛠️ Customized</span>` : ''}
               </div>
             </td>
             <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
@@ -379,11 +371,10 @@ const GearLogicManagerComponent = {
             <td class="col-gloves">${renderCell(r, 'gloves')}</td>
             <td class="col-acc">${renderCell(r, 'accessories')}</td>
             <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
-            <td class="col-actions-hover">
+            <td class="col-actions-hover" style="vertical-align:middle;">
               <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
                 <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
                 <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-                ${isModified ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${r.key}')" title="Reset Rule to Default">↩ Reset</button>` : ''}
               </div>
             </td>
           </tr>`;
@@ -1680,48 +1671,175 @@ const GearLogicManagerComponent = {
         }
       </style>
       <script>
-  // Define dismiss function for the info banner
-  window.globalHideInfoBanner = function(event) {
-    if (event) event.stopPropagation();
-    const b = document.getElementById('glm-info-banner');
-    if (b) b.style.display = 'none';
-    localStorage.setItem('hide_glm_info_banner', 'true');
-  };
-
-  // Toast utility
-  function showToast(message, duration = 2000) {
-    const toast = document.createElement('div');
+  // ── Toast utility ──────────────────────────────────────────────────────────
+  function showToast(message, color, duration) {
+    if (!color) color = '#2ecc71';
+    if (!duration) duration = 2200;
+    var toast = document.createElement('div');
     toast.textContent = message;
-    toast.style.position = 'fixed';
-    toast.style.bottom = '20px';
-    toast.style.right = '20px';
-    toast.style.background = 'rgba(0,0,0,0.7)';
-    toast.style.color = '#fff';
-    toast.style.padding = '8px 12px';
-    toast.style.borderRadius = '6px';
-    toast.style.zIndex = 9999;
-    toast.style.fontFamily = 'var(--font-family)';
+    toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:rgba(15,18,30,0.95);color:' + color + ';border:1px solid ' + color + '40;padding:9px 16px;border-radius:8px;z-index:99999;font-family:var(--font-family);font-size:12px;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,0.5);pointer-events:none;';
     document.body.appendChild(toast);
-    setTimeout(() => { toast.remove(); }, duration);
+    setTimeout(function() { toast.remove(); }, duration);
   }
 
-  // Override copy button to show feedback
-  const originalCopy = window.globalCopyLogicRuleRow;
-  window.globalCopyLogicRuleRow = function(section, key) {
-    if (typeof originalCopy === 'function') {
-      originalCopy(section, key);
+  // ── GLM Loading overlay ────────────────────────────────────────────────────
+  function glmShowLoadingOverlay(msg) {
+    if (!msg) msg = 'Processing\u2026';
+    var ov = document.getElementById('glm-op-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'glm-op-overlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:19999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);';
+      ov.innerHTML = '<div style="background:rgba(15,18,30,0.97);border:1px solid rgba(52,152,219,0.3);border-radius:14px;padding:30px 40px;text-align:center;color:#fff;font-family:var(--font-family);"><div class="spinner-ring" style="width:32px;height:32px;border-width:3px;border-top-color:#3498db;margin:0 auto 14px;"></div><div id="glm-op-overlay-msg" style="font-size:13px;font-weight:700;color:#5dade2;">' + msg + '</div></div>';
+      document.body.appendChild(ov);
+    } else {
+      ov.style.display = 'flex';
+      var msgEl = ov.querySelector('#glm-op-overlay-msg');
+      if (msgEl) msgEl.textContent = msg;
     }
-    showToast('Rule duplicated!');
+  }
+  function glmHideLoadingOverlay() {
+    var ov = document.getElementById('glm-op-overlay');
+    if (ov) ov.style.display = 'none';
+  }
+
+  // ── RPC helper ────────────────────────────────────────────────────────────
+  async function glmRpc(method) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var res = await fetch('/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: method, args: args })
+    });
+    var data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data.result;
+  }
+
+  // ── Refresh helper ────────────────────────────────────────────────────────
+  function glmTriggerRefresh() {
+    var reloadFn = window.globalRefreshLogicManager ||
+                   (window.parent && window.parent.globalRefreshLogicManager) ||
+                   (window.top && window.top.globalRefreshLogicManager);
+    if (typeof reloadFn === 'function') {
+      reloadFn();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  // ── Inject bulk selection bar above the table ─────────────────────────────
+  (function injectBulkBar() {
+    var tableCol = document.querySelector('.glm-table-column');
+    if (tableCol && !document.getElementById('glm-bulk-bar')) {
+      var bulkBar = document.createElement('div');
+      bulkBar.id = 'glm-bulk-bar';
+      bulkBar.style.cssText = 'display:none;align-items:center;gap:12px;background:rgba(52,152,219,0.07);border:1px solid rgba(52,152,219,0.2);border-radius:10px;padding:8px 14px;margin-bottom:10px;font-size:12px;color:#fff;flex-wrap:wrap;';
+      bulkBar.innerHTML =
+        '<span id="glm-bulk-count" style="font-weight:700;color:#5dade2;">0 selected</span>' +
+        '<button onclick="window.globalBulkDuplicateRules()" style="background:rgba(52,152,219,0.2);border:1px solid rgba(52,152,219,0.4);color:#5dade2;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;">\uD83D\uDCCB Duplicate All</button>' +
+        '<button onclick="window.globalBulkDeleteRules()" style="background:rgba(231,76,60,0.15);border:1px solid rgba(231,76,60,0.35);color:#ff7675;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;">\uD83D\uDDD1\uFE0F Delete All</button>' +
+        '<button onclick="window.globalClearSelection()" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#aaa;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;">\u2715 Deselect</button>';
+      tableCol.insertBefore(bulkBar, tableCol.firstChild);
+    }
+  })();
+
+  // ── Single rule operations ─────────────────────────────────────────────────
+  window.globalCopyLogicRuleRow = async function(section, key) {
+    var spinner = document.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+    try {
+      await glmRpc('duplicateLogicRule', section, key);
+      showToast('Rule duplicated!', '#2ecc71');
+      glmTriggerRefresh();
+    } catch(e) {
+      var storeKey = 'glm_overrides_' + section;
+      var overrides = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      if (overrides[key]) {
+        var newKey = key + '_' + Date.now();
+        overrides[newKey] = Object.assign({}, overrides[key]);
+        localStorage.setItem(storeKey, JSON.stringify(overrides));
+        showToast('Rule duplicated locally', '#2ecc71');
+        glmTriggerRefresh();
+      } else {
+        showToast('Could not duplicate rule', '#e74c3c');
+      }
+    } finally {
+      if (spinner) spinner.classList.add('hidden');
+    }
   };
 
+  window.globalDeleteLogicRuleRow = async function(section, key) {
+    if (!confirm('Delete this rule permanently?')) return;
+    glmShowLoadingOverlay('Deleting rule\u2026');
+    try {
+      await glmRpc('deleteLogicRule', section, key);
+    } catch(e) {
+      var storeKey = 'glm_overrides_' + section;
+      var overrides = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      delete overrides[key];
+      localStorage.setItem(storeKey, JSON.stringify(overrides));
+    }
+    glmTriggerRefresh();
+  };
+
+  // ── Selection helpers ──────────────────────────────────────────────────────
+  window.globalToggleSelectAllRows = function(section, checked) {
+    var boxes = document.querySelectorAll('.glm-row-checkbox[data-section="' + section + '"]');
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = checked;
+    window.globalUpdateSelectAllState();
+  };
+
+  window.globalUpdateSelectAllState = function() {
+    var all = document.querySelectorAll('.glm-row-checkbox');
+    var checked = [];
+    for (var i = 0; i < all.length; i++) { if (all[i].checked) checked.push(all[i]); }
+    var bulkBar = document.getElementById('glm-bulk-bar');
+    var countEl = document.getElementById('glm-bulk-count');
+    if (bulkBar) bulkBar.style.display = checked.length > 0 ? 'flex' : 'none';
+    if (countEl) countEl.textContent = checked.length + ' selected';
+  };
+
+  window.globalClearSelection = function() {
+    var boxes = document.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
+    window.globalUpdateSelectAllState();
+  };
+
+  // ── Bulk operations ────────────────────────────────────────────────────────
+  window.globalBulkDeleteRules = async function() {
+    var all = document.querySelectorAll('.glm-row-checkbox:checked');
+    var checked = Array.prototype.slice.call(all);
+    if (!checked.length) return;
+    if (!confirm('Delete ' + checked.length + ' selected rule(s)? This cannot be undone.')) return;
+    glmShowLoadingOverlay('Deleting ' + checked.length + ' rule(s)\u2026');
+    for (var i = 0; i < checked.length; i++) {
+      try { await glmRpc('deleteLogicRule', checked[i].dataset.section, checked[i].dataset.key); } catch(e) {}
+    }
+    glmTriggerRefresh();
+  };
+
+  window.globalBulkDuplicateRules = async function() {
+    var all = document.querySelectorAll('.glm-row-checkbox:checked');
+    var checked = Array.prototype.slice.call(all);
+    if (!checked.length) return;
+    glmShowLoadingOverlay('Duplicating ' + checked.length + ' rule(s)\u2026');
+    for (var i = 0; i < checked.length; i++) {
+      try { await glmRpc('duplicateLogicRule', checked[i].dataset.section, checked[i].dataset.key); } catch(e) {}
+    }
+    glmTriggerRefresh();
+  };
+
+  // ── Settings panel toggle ──────────────────────────────────────────────────
   window.globalToggleSettingsPanel = function() {
-    const settingsPanel = document.getElementById('glm-settings-column');
-    if (settingsPanel) {
-      const isHidden = settingsPanel.classList.toggle('glm-settings-hidden');
+    const panel = document.getElementById('glm-settings-column');
+    if (panel) {
+      const isHidden = panel.classList.toggle('glm-settings-hidden');
       localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
     }
   };
 
+  // ── Swap dialog ───────────────────────────────────────────────────────────
   window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
     const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
@@ -1741,12 +1859,6 @@ const GearLogicManagerComponent = {
   const banner = document.getElementById('glm-info-banner');
   if (banner && localStorage.getItem('hide_glm_info_banner') !== 'true') {
     banner.style.display = 'flex';
-  }
-
-  // Attach event listener for settings panel toggle
-  const toggleSettingsBtn = document.getElementById('glm-toggle-settings-btn');
-  if (toggleSettingsBtn) {
-    toggleSettingsBtn.addEventListener('click', window.globalToggleSettingsPanel);
   }
 </script>
     `;

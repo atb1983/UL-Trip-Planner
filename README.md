@@ -1,4 +1,4 @@
-# Pack Dialed: Trip Planner
+# Trip Dialed
 
 A modern, self-hostable trip planner application, migrated from a Google Apps Script-based tool to a full-stack Node.js and MongoDB architecture. This application helps you plan your trips by managing gear, locations, and trip logs.
 

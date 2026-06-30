@@ -1,7 +1,7 @@
 {
   "name": "ul-trip-planner",
   "version": "1.0.0",
-  "description": "Pack Dialed: Trip Planner with standalone Node.js backend",
+  "description": "Trip Dialed with standalone Node.js backend",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
@@ -28,7 +28,8 @@
     "nodemailer": "^9.0.1",
     "passport": "^0.6.0",
     "passport-google-oauth20": "^2.0.0",
-    "passport-local": "^1.0.0"
+    "passport-local": "^1.0.0",
+    "resend": "^6.16.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

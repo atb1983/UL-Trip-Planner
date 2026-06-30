@@ -1,5 +1,5 @@
 // DesignTokens.js
-// Centralized design token definitions for Pack Dialed: Trip Planner
+// Centralized design token definitions for Trip Dialed
 // Provides color palette, spacing, border radius, and shadow tokens.
 // This file is imported by Styles.html via script tag.
 

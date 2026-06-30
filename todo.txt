@@ -1,54 +1,49 @@
 
+- use resend to send confirmation emails or feedback emails,
 
 - dashboard
- - can we improve the color scheme of the dashboard? it should be more bluish as we are doing with teh landing or login screens
-  - 🛠️ Workspace Preset is great but it only should show if teh user has logged in for the first time.  otherwise we are overriting his plugins hide/show preferencies.
+ - can we improve the color scheme of the dashboard? it should be more bluish as we are doing with teh landing or login screens  
   - show the buy me a coffee on to bottom down corner of the screen (it needs to be subtle and almost hidden) I´m not talking about the dashboard dialog, I mean on the bottom right corner of the screen
-
   
 
-👥 USER PROFILE
-   
-   - 📊 STATS OVERVIEW lable should be in 1 row if it´s possible ,  minimised is by detfault ,and the show and hide should be moved to the right side of the screen
-
+👥 USER PROFILE   
+- 
+   - 📊 STATS OVERVIEW lable should be in 1 row if it´s possible , and the show and hide should be moved to the right side of the screen
+   - the user can send a feedback not just send a bug. change the text a bit
    - ⚙️ ACCOUNT SETTINGS improve the ui ux and spacing of the buttons a bit
-   - if sign out we need to take the user to the landing page not the login page
-
+    . and the operations related to change password, send feedback and delete acocunt chould could have there on dialog so it is more ´focus´
+    
 
 
 ⚙️ ITEM RECOMMENDATION ENGINE
 
-- when you click on settings the panel is not shown or hidden
+- group by activity and sort by temperature by default
+- when you click on settings the right setting panel  is not toggled, it is not shown or hidden
 - 👁️ column, the content of this colum is not vertically centered to the row
 - ⚙️ Actions options (duplicate and delete) are not vertically centered either
 - if we delete or duplicate multiple rows can we do the operations in bulk? currently because we are doing a soft refresh it takes too long.  we should in this case either show a loading indicator or even refresh teh whole screen if it´s neccesary
 - if duplicate do not add the (copy) label i.e. cycling (copy) . and the duplicate option doesn´t do a soft refresh
 - next to the click on tune layer, add a ´swap´ button that opens the Tune Gear Suggestion dialog
+- remove the concept of displaying a custom row and the undo button. so we simplify this. we allow to edit, remove or update a rule but we don´t display how it was before
 
-Uncaught TypeError: window.globalHideInfoBanner is not a function
 
 
 👕 Clothing Layout
-- put the activity and temperature controls above the ´body´
+- improve the ´sticky´ figure, can we make it more realistic instead of a line? I would prefer a more real person and companion 
 - component_gearpreviewoverlay doesn´t show the logic-tuner-modal when we try to edit an element of the body
 - if the user doesn´t have a dog companion (adventure team) don´t show the dog svg or clothing options for that dog
 
 
 Tune Gear Suggestion dialog
- - Loading recommendations… is not working
- - 
-
-
-🛠️ SYSTEM OPTIONS
-if space is avaialble (i.e. we are using a laptop) try to show the elmeements in a 2 columns instead of 1 grid
+ - if user doesn´t use teh search input we can show suggestions that are related to the category , and that is working
+ - highlight the ´best´suggestion, usually is the one that it is lighter
+- but if the user starts typing we need to be able to filter out from the whole gear closet 
+- when showing the current, new override and the table with teh suggestions or the gear closet list, we should show the weight , remove the SELECT -> text 
+- and replace teh pencil button doesnt´work (it should allow us to edit an item) 
 
 
 📂 LOCATIONS LIST
    i- f NO MATCHING SPOTS FOUND, dont´show the search or sort by options
-
-   explore near by tab:
-   - the picture or description of the found spots aren´t shown correctly
-   - OSM scan found 57 landmarks. can we console logs this?
 
 
 use the TemperatureConfig.js UNIFIED_TEMP_RANGES and remove the other instances where we have other temperatures. we only should use that constant

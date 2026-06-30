@@ -1,6 +1,6 @@
-# Pack Dialed: Trip Planner: Project Guidelines & Best Practices
+# Trip Dialed: Project Guidelines & Best Practices
 
-This document serves as the standard for development on the Pack Dialed: Trip Planner project. Follow these rules to ensure consistency, stability, and performance within the Google Apps Script environment.
+This document serves as the standard for development on the Trip Dialed project. Follow these rules to ensure consistency, stability, and performance within the Google Apps Script environment.
 
 ## 1. Naming Conventions (Client-Side)
 

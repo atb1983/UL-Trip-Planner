@@ -1,4 +1,11 @@
 <div id="step-0" class="setup-step hidden" style="position: relative;">
+  <!-- Buy Me a Coffee — subtle fixed corner badge -->
+  <a href="https://buymeacoffee.com/atb1983" target="_blank" id="bmc-corner-btn"
+    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; background: rgba(255,213,79,0.08); border: 1px solid rgba(255,213,79,0.18); color: rgba(255,213,79,0.45); border-radius: 20px; padding: 5px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); transition: all 0.3s ease; cursor: pointer; white-space: nowrap; user-select: none;"
+    onmouseover="this.style.opacity='1'; this.style.background='rgba(255,213,79,0.18)'; this.style.color='rgba(255,213,79,0.9)'; this.style.borderColor='rgba(255,213,79,0.4)';"
+    onmouseout="this.style.opacity='1'; this.style.background='rgba(255,213,79,0.08)'; this.style.color='rgba(255,213,79,0.45)'; this.style.borderColor='rgba(255,213,79,0.18)';">
+    ☕ Buy me a coffee
+  </a>
   <!-- System Ops as small icon top right -->
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
     <div id="user-info-display" class="has-tooltip"
@@ -109,12 +116,12 @@
 
     <!-- Lifetime Stats Footer with Tooltip -->
     <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
+      style="margin-top: 20px; padding: 15px; background: rgba(52,152,219,0.05); border: 1px solid rgba(52,152,219,0.15); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
       <div
-        style="font-size: 20px; padding: 8px; background: rgba(52, 152, 219, 0.1); color: #3498db; border-radius: 8px; line-height: 1;">
+        style="font-size: 20px; padding: 8px; background: rgba(52, 152, 219, 0.12); color: #3498db; border-radius: 8px; line-height: 1;">
         📈</div>
       <div>
-        <div style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">
+        <div style="font-size: 9px; color: #5dade2; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">
           Lifetime Metrics</div>
         <div id="mgmt-stats-label" style="font-size: 14px; font-weight: 900; color: #fff; margin-top: 2px;">0km • 0
           trips</div>
