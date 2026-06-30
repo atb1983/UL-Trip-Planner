@@ -1,6 +1,9 @@
 
 - use resend to send confirmation emails or feedback emails,
 
+
+- dashboard loading screen works but I don´t seen any ´progress´it shows and hides , that is
+
 - dashboard
  - can we improve the color scheme of the dashboard? it should be more bluish as we are doing with teh landing or login screens  
   - show the buy me a coffee on to bottom down corner of the screen (it needs to be subtle and almost hidden) I´m not talking about the dashboard dialog, I mean on the bottom right corner of the screen
