@@ -42,9 +42,8 @@ const AstroEventsPresenter = {
         events, 
         location: config.location, 
         coords: config.coords,
-        weatherMode: config.weatherMode, // No change here
-        timestamp: new Date().toISOString(), // This will be overwritten by lastUpdated from serviceResponse
-        lastUpdated: lastUpdated,
+        weatherMode: config.weatherMode,
+        timestamp: lastUpdated ? new Date(lastUpdated).toISOString() : new Date().toISOString(),
         isMock: isMock
       };
     } catch (e) {
