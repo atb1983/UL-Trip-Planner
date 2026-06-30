@@ -21,12 +21,11 @@
 ⚙️ ITEM RECOMMENDATION ENGINE
 
 - group by activity and sort by temperature by default
+- we need a new automatic sawap next to the normal swap button
 - when you click on settings the right setting panel  is not toggled, it is not shown or hidden
+- window.globalShowRowPreview  should try to fill in the activity and temperature according to the selected row´s info selected
 
-when we open the clothing layour. we should try to fill in the activity and temperature according to the selected row´s info selected
 
-- component_logictuner the click to tune layer option " const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline;text-decorationtitle="Click to tune layer">` should open the Tune Gear Suggestion dialog
- 
 UI STUFF
 - ⚙️ Actions options (duplicate and delete) are not vertically centered either
 - 👁️ column, the content of this colum is not vertically centered to the row 
@@ -45,12 +44,16 @@ UI STUFF
 - if the user doesn´t have a dog companion (adventure team) don´t show the dog svg or clothing options for that dog
 
 
+
 Tune Gear Suggestion dialog
  - if user doesn´t use teh search input we can show suggestions that are related to the category , and that is working
  - highlight the ´best´suggestion, usually is the one that it is lighter
 - but if the user starts typing we need to be able to filter out from the whole gear closet 
 - when showing the current, new override and the table with teh suggestions or the gear closet list, we should show the weight , remove the SELECT -> text 
 - and replace teh pencil button doesnt´work (it should allow us to edit an item) 
+- show grams column, temperatures column should be called Best for, and use the color grading we apply on other parts of the app
+- we should be able to select ´NO element´ option
+
 
 
 📂 LOCATIONS LIST

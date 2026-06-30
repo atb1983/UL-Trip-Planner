@@ -18,27 +18,69 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     if (!this.apiKey) throw new Error("OPENWEATHER_KEY is missing from Script Properties.");
   }
 
+  getGeocodingSuggestions(query) {
+    try {
+      // Using Nominatim as a fallback geocoder
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=3`;
+      const options = {
+        muteHttpExceptions: true,
+        headers: {
+          'User-Agent': 'UL-Trip-Planner/1.4 (https://github.com/atb1983/UL-Trip-Planner)' // Good practice to set a user agent
+        }
+      };
+      const response = UrlFetchApp.fetch(url, options);
+      if (response.getResponseCode() === 200) {
+        const suggestions = JSON.parse(response.getContentText());
+        // Filter out results that are too generic or don't have a display name
+        return suggestions.filter(s => s.display_name && s.importance > 0.4).map(s => s.display_name);
+      }
+    } catch (e) {
+      console.warn("Nominatim suggestion fetch failed:", e.message);
+    }
+    return [];
+  }
+
   fetch(locationParams) {
     console.log(`> [WEATHER] Fetching live data for: ${locationParams}`);
 
-    let urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
+    const urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
       ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
       : `q=${encodeURIComponent(locationParams)}`;
 
     try {
       const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
       const current = JSON.parse(currentRes.getContentText());
-      if (currentRes.getResponseCode() !== 200) throw new Error(`OWM Current Error: ${current.message || "Unauthorized"}`);
+      
+      if (currentRes.getResponseCode() !== 200) {
+        const code = currentRes.getResponseCode();
+        const apiMessage = current.message || 'Unknown API error';
+        if (code === 401) {
+          throw new Error("Invalid OpenWeatherMap API Key. Please check your key in the settings or that the key is active.");
+        }
+        if (code === 404) {
+          const suggestions = this.getGeocodingSuggestions(locationParams);
+          let suggestionMessage = "";
+          if (suggestions && suggestions.length > 0) {
+            suggestionMessage = `\n\nDid you mean: ${suggestions.join(' | ')}?`;
+          }
+          throw new Error(`Location not found: '${locationParams}'. Please check the location name and try again.${suggestionMessage}`);
+        }
+        // For other errors, include the original message.
+        throw new Error(`API Error (${code}): ${apiMessage}`);
+      }
 
       const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
       const forecast = JSON.parse(forecastRes.getContentText());
-      if (forecastRes.getResponseCode() !== 200) throw new Error(`OWM Forecast Error: ${forecast.message || "Unauthorized"}`);
+      if (forecastRes.getResponseCode() !== 200) {
+        // This error is less critical to be super-specific as the first call would have caught auth issues.
+        throw new Error(`OWM Forecast Error: ${forecast.message || "Failed to get forecast data"}`);
+      }
       
       return { current, forecast };
     } catch (e) {
       console.error(`> [WEATHER] OpenWeatherMap API call failed: ${e.message}`);
-      // Re-throw a more user-friendly error
-      throw new Error(`Failed to fetch weather data. Please check your internet connection or try again later. (API Error: ${e.message})`);
+      // The new error message is more user-friendly and specific.
+      throw new Error(`Failed to fetch weather data. (Details: ${e.message})`);
     }
   }
 

@@ -106,8 +106,8 @@ const InputValidator = {
 
     const isObject = (typeof cityInput === 'object' && cityInput !== null);
     const locName = isObject ? cityInput.name : cityInput;
-    const effectiveLat = isObject ? (cityInput.lat ?? lat) : lat;
-    const effectiveLon = isObject ? (cityInput.lon ?? lon) : lon;
+    let effectiveLat = isObject ? (cityInput.lat ?? lat) : lat;
+    let effectiveLon = isObject ? (cityInput.lon ?? lon) : lon;
 
     const trimmedLoc = (locName || "").trim();
 
@@ -116,6 +116,25 @@ const InputValidator = {
       const hasCoords = (effectiveLat !== null && effectiveLon !== null);
       if (!trimmedLoc && !hasCoords) throw new Error("Please enter a destination to fetch the forecast.");
       if (trimmedLoc.length < 2 && !hasCoords) throw new Error("Location name is too short. Please enter a valid city or coordinates.");
+
+      // Pre-flight check: If only a name is provided, validate it before proceeding.
+      // This catches invalid location names "earlier" in the process.
+      if (trimmedLoc && !hasCoords) {
+        console.log(`> [VALIDATOR] Pre-flight check for location: "${trimmedLoc}"`);
+        const validationResult = validateLocation(trimmedLoc);
+        if (!validationResult.success) {
+          const suggestions = new OpenWeatherMapProvider().getGeocodingSuggestions(trimmedLoc);
+          let suggestionMessage = "";
+          if (suggestions && suggestions.length > 0) {
+            suggestionMessage = `\n\nDid you mean: ${suggestions.join(' | ')}?`;
+          }
+          throw new Error(`Location not found: '${trimmedLoc}'. Please check the location name and try again.${suggestionMessage}`);
+        }
+        // If validation is successful, use the precise coordinates and name.
+        params.cityInput = validationResult.name;
+        effectiveLat = validationResult.lat;
+        effectiveLon = validationResult.lon;
+      }
     }
 
     // Weight Validation
@@ -141,7 +160,7 @@ const InputValidator = {
     if (!dogComing) parsedPetCount = 0;
     if (parsedPetCount > 5) throw new Error("Nutrition planning is limited to a maximum of 5 pets.");
 
-    return { ...params, cityInput: trimmedLoc, lat: effectiveLat, lon: effectiveLon, userCount: parsedUserCount, petCount: parsedPetCount };
+    return { ...params, cityInput: params.cityInput || trimmedLoc, lat: effectiveLat, lon: effectiveLon, userCount: parsedUserCount, petCount: parsedPetCount };
   }
 };
 
