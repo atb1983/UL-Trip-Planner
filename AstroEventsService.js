@@ -32,8 +32,12 @@ const AstroEventsService = {
     // Return cached data if not forcing refresh
     if (!forceRefresh && cachedEvents) {
       console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
-      const data = JSON.parse(cachedEvents);
-      return { events: data, lastUpdated: Date.now() };
+      const cachedData = JSON.parse(cachedEvents);
+      // Handle legacy cache format (was just an array) and ensure new format is always returned
+      if (Array.isArray(cachedData)) {
+        return { events: cachedData, lastUpdated: Date.now() }; // Not ideal timestamp, but won't break client
+      }
+      return cachedData; // New format is { events: [], lastUpdated: ... }
     }
 
     // Ensure startDate is a valid Date object for both logic and formatting
@@ -136,13 +140,13 @@ const AstroEventsService = {
       .slice(0, 50);
     
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    const nowTs = Date.now();
-    const serialized = JSON.stringify(combined);
+    const dataToCache = { events: combined, lastUpdated: Date.now() };
+    const serialized = JSON.stringify(dataToCache);
     
     // Store in short-term cache (Fast)
     cache.put(specificCacheKey, serialized, APP_CONSTANTS.ASTRO.CACHE_TTL);
 
-    return { events: combined, lastUpdated: nowTs };
+    return dataToCache;
   },
 
   /**

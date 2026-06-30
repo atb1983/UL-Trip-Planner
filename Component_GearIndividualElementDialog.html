@@ -13,8 +13,8 @@
     'essentials': { i: '📦', l: 'ESSENTIALS' }
   };
 
-  const UNIFIED_TEMP_RANGES = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
-
+  // Use the global UNIFIED_TEMP_RANGES set by TemperatureConfig.js (no const redeclaration to avoid conflicts)
+  const _getUnifiedTempRanges = () => window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
   const UNIFIED_SUBCATEGORY_MAP = {
     'clothing': [
       { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
@@ -149,7 +149,7 @@
     let isTempAligned = false;
     const tripTemp = lastApiResult?.tempUsed;
     if (tripTemp !== undefined) {
-      const rangeMatch = UNIFIED_TEMP_RANGES.find(r => {
+      const rangeMatch = window.UNIFIED_TEMP_RANGES.find(r => {
         if (r.val === 'any') return false;
         if (r.val === 'gt18' && tripTemp > 18) return true;
         if (r.val === 'range15_18' && tripTemp >= 15 && tripTemp <= 18) return true;
@@ -170,7 +170,7 @@
     const impactPct = (totalPackW > 0 && d.weight > 0) ? ((d.weight / totalPackW) * 100).toFixed(1) : 0;
     const impactColor = impactPct > 15 ? '#ff7675' : (impactPct > 5 ? '#f1c40f' : '#2ecc71');
 
-    const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
+    const currentTempObj = window.UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || window.UNIFIED_TEMP_RANGES[0];
 
     modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
@@ -230,7 +230,7 @@
                    <span>${currentTempObj.i}</span> ${currentTempObj.label} ▾
                 </div>
                 <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
-                   ${UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
+                   ${window.UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
                 </div>
              </div>
           </div>
