@@ -513,7 +513,7 @@ const User = mongoose.model('User', userSchema);
 // EMAIL — Resend SDK
 // ============================================
 const _resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const FROM_ADDRESS = process.env.EMAIL_FROM || 'Trip Dialed <noreply@packdialed.com>';
+const FROM_ADDRESS = process.env.EMAIL_FROM || 'Trip Dialed <noreply@tripdialed.com>';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'atb1983@gmail.com';
 
 async function sendEmail({ to, subject, html }) {
@@ -1251,7 +1251,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
         { $unset: { [`overrides.${key}`]: '' } }
       );
       return res.json({ result: true });
-    } catch(e) {
+    } catch (e) {
       return res.json({ error: e.message });
     }
   }
@@ -1277,7 +1277,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
         );
       }
       return res.json({ result: true });
-    } catch(e) {
+    } catch (e) {
       return res.json({ error: e.message });
     }
   }
