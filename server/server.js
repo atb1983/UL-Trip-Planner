@@ -12,7 +12,7 @@ const path = require('path');
 const vm = require('vm');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 const app = express();
 
@@ -425,7 +425,7 @@ function loadScripts() {
 function renderTemplate(filename, templateVars = {}) {
   try {
     // If filename already has an extension (e.g., .js), use it as-is; otherwise append .html
-    const filePath = filename.includes('.') 
+    const filePath = filename.includes('.')
       ? path.join(__dirname, '..', filename)
       : path.join(__dirname, '..', `${filename}.html`);
     let content = fs.readFileSync(filePath, 'utf8');
@@ -510,35 +510,18 @@ const userSchema = new mongoose.Schema({
 const User = mongoose.model('User', userSchema);
 
 // ============================================
-// EMAIL TRANSPORTER (Nodemailer)
+// EMAIL — Resend SDK
 // ============================================
-function createEmailTransporter() {
-  // Uses SMTP env vars. For development without real SMTP, falls back to Ethereal (test account).
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    return nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-  }
-  // Fallback: log emails to console in development
-  return null;
-}
+const _resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const FROM_ADDRESS = process.env.EMAIL_FROM || 'Trip Dialed <noreply@packdialed.com>';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'atb1983@gmail.com';
 
 async function sendEmail({ to, subject, html }) {
-  const transporter = createEmailTransporter();
-  const fromAddress = process.env.SMTP_FROM || 'Pack Dialed: Trip Planner <noreply@ultripplanner.com>';
-
-  if (!transporter) {
+  if (!_resend) {
     // Dev mode: print to console
     console.log('\n\n\x1b[33m📧 ========== DEV EMAIL SIMULATION ========== 📧\x1b[0m');
     console.log(`\x1b[36mTo:\x1b[0m      ${to}`);
     console.log(`\x1b[36mSubject:\x1b[0m ${subject}`);
-    // Extract and print any links from the HTML for easy dev testing
     const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
     if (links.length > 0) {
       console.log('\x1b[32mAction Link:\x1b[0m \x1b[4m' + links[0] + '\x1b[0m');
@@ -546,10 +529,13 @@ async function sendEmail({ to, subject, html }) {
     console.log('\x1b[33m==============================================\x1b[0m\n\n');
     return { devMode: true };
   }
-
-  const info = await transporter.sendMail({ from: fromAddress, to, subject, html });
-  console.log(`📧 Email sent to ${to}: ${info.messageId}`);
-  return info;
+  const { data, error } = await _resend.emails.send({ from: FROM_ADDRESS, to, subject, html });
+  if (error) {
+    console.error(`📧 Resend error sending to ${to}:`, error);
+    throw new Error(error.message || 'Email send failed');
+  }
+  console.log(`📧 Email sent to ${to} via Resend: ${data?.id}`);
+  return data;
 }
 
 function getBaseUrl(req) {
@@ -672,7 +658,7 @@ function setupAuthentication() {
 
       await sendEmail({
         to: newUser.email,
-        subject: 'Pack Dialed: Trip Planner - Verify Your Email',
+        subject: 'Trip Dialed - Verify Your Email',
         html: emailHtml
       });
 
@@ -878,7 +864,7 @@ function setupAuthentication() {
 
         const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
         const emailHtml = `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`;
-        await sendEmail({ to: user.email, subject: 'Pack Dialed: Trip Planner - Password Reset', html: emailHtml });
+        await sendEmail({ to: user.email, subject: 'Trip Dialed - Password Reset', html: emailHtml });
       }
 
       res.json({ success: true, message: 'If an account with that email exists, a password reset link has been sent.' });
@@ -975,22 +961,65 @@ function setupAuthentication() {
   // POST endpoint to receive user feedback
   app.post('/api/feedback', ensureAuthenticated, async (req, res) => {
     try {
-      const { text } = req.body;
+      const { text, type = 'feedback' } = req.body;
       if (!text || !text.trim()) {
         return res.status(400).json({ error: 'Feedback text is required.' });
       }
+
+      const userEmail = req.user.email;
+      const userName = req.user.username || req.user.displayName || 'User';
 
       const db = mongoose.connection.db;
       if (db) {
         await db.collection('feedbacks').insertOne({
           userId: req.user._id,
-          userEmail: req.user.email,
-          userName: req.user.username,
-          text: text,
+          userEmail,
+          userName,
+          type,
+          text,
           createdAt: new Date()
         });
       } else {
         console.warn('DB connection not fully established, logging feedback:', text);
+      }
+
+      // Send confirmation email to the user
+      try {
+        await sendEmail({
+          to: userEmail,
+          subject: 'Trip Dialed — Thanks for your feedback! 🙌',
+          html: `
+            <div style="font-family:sans-serif;max-width:540px;margin:0 auto;color:#1a1a2e;">
+              <h2 style="color:#3498db;">Thanks for reaching out, ${userName}!</h2>
+              <p>We've received your message and will review it shortly.</p>
+              <blockquote style="border-left:3px solid #3498db;margin:16px 0;padding:8px 16px;background:#f0f7ff;border-radius:4px;color:#333;">
+                ${text.replace(/\n/g, '<br>')}
+              </blockquote>
+              <p style="color:#666;font-size:13px;">— Trip Dialed Team</p>
+            </div>
+          `
+        });
+      } catch (emailErr) {
+        console.warn('Could not send feedback confirmation email:', emailErr.message);
+      }
+
+      // Notify admin
+      try {
+        await sendEmail({
+          to: ADMIN_EMAIL,
+          subject: `📬 New ${type} from ${userName} <${userEmail}>`,
+          html: `
+            <div style="font-family:sans-serif;max-width:540px;color:#1a1a2e;">
+              <h3>New ${type} received</h3>
+              <p><strong>From:</strong> ${userName} (${userEmail})</p>
+              <blockquote style="border-left:3px solid #e67e22;margin:16px 0;padding:8px 16px;background:#fff8f0;border-radius:4px;">
+                ${text.replace(/\n/g, '<br>')}
+              </blockquote>
+            </div>
+          `
+        });
+      } catch (adminErr) {
+        console.warn('Could not send admin feedback notification:', adminErr.message);
       }
 
       res.json({ message: 'Feedback submitted successfully. Thank you!' });
@@ -1028,7 +1057,7 @@ function setupAuthentication() {
 
       await sendEmail({
         to: user.email,
-        subject: 'Pack Dialed: Trip Planner - Verify Your Email',
+        subject: 'Trip Dialed - Verify Your Email',
         html: emailHtml
       });
 
@@ -1208,6 +1237,51 @@ app.get('/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
 // POST endpoint to handle client-side RPC calls
 app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   const { method, args } = req.body;
+  const userId = req.user._id.toString();
+
+  // ── Logic Rule CRUD (server-side, stored in MongoDB) ─────────────────────
+  if (method === 'deleteLogicRule') {
+    const [section, key] = args;
+    try {
+      const col = db.collection('gear_logic_rules');
+      await col.deleteOne({ userId, section, key });
+      // Also remove from overrides
+      await col.updateOne(
+        { userId, section: `${section}_overrides` },
+        { $unset: { [`overrides.${key}`]: '' } }
+      );
+      return res.json({ result: true });
+    } catch(e) {
+      return res.json({ error: e.message });
+    }
+  }
+
+  if (method === 'duplicateLogicRule') {
+    const [section, key] = args;
+    try {
+      const col = db.collection('gear_logic_rules');
+      const original = await col.findOne({ userId, section, key });
+      if (original) {
+        const newKey = `${key}_${Date.now()}`;
+        const { _id, ...rest } = original;
+        await col.insertOne({ ...rest, key: newKey, createdAt: new Date() });
+      }
+      // Also duplicate the override if one exists
+      const overridesDoc = await col.findOne({ userId, section: `${section}_overrides` });
+      if (overridesDoc && overridesDoc.overrides && overridesDoc.overrides[key]) {
+        const newKey = `${key}_${Date.now()}`;
+        await col.updateOne(
+          { userId, section: `${section}_overrides` },
+          { $set: { [`overrides.${newKey}`]: overridesDoc.overrides[key] } },
+          { upsert: true }
+        );
+      }
+      return res.json({ result: true });
+    } catch(e) {
+      return res.json({ error: e.message });
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────────
 
   if (typeof context[method] !== 'function') {
     return res.status(404).json({ error: `RPC Method '${method}' not found` });
@@ -1221,7 +1295,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
 
   try {
     context.currentUser = {
-      id: req.user._id.toString(),
+      id: userId,
       email: req.user.email,
       isDeveloper: req.user.isDeveloper || false,
       // Pass API keys into the context for PropertiesService to use

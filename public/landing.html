@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pack Dialed - Modern Ultralight Trip Planner</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <title>Trip Dialed - Modern Ultralight Trip Planner</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800;900&display=swap"
+    rel="stylesheet">
   <style>
     :root {
       --bg: #0b0f19;
@@ -73,8 +76,13 @@
     }
 
     @keyframes float-blob {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(60px, 40px) scale(1.1); }
+      0% {
+        transform: translate(0, 0) scale(1);
+      }
+
+      100% {
+        transform: translate(60px, 40px) scale(1.1);
+      }
     }
 
     /* Layout Container */
@@ -399,8 +407,13 @@
       background-color: #ef4444;
     }
 
-    .mockup-dot:nth-child(2) { background-color: #eab308; }
-    .mockup-dot:nth-child(3) { background-color: #22c55e; }
+    .mockup-dot:nth-child(2) {
+      background-color: #eab308;
+    }
+
+    .mockup-dot:nth-child(3) {
+      background-color: #22c55e;
+    }
 
     .mockup-title {
       font-size: 13px;
@@ -537,19 +550,39 @@
     }
 
     @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     @keyframes float {
-      0% { transform: translateY(0px); }
-      50% { transform: translateY(-12px); }
-      100% { transform: translateY(0px); }
+      0% {
+        transform: translateY(0px);
+      }
+
+      50% {
+        transform: translateY(-12px);
+      }
+
+      100% {
+        transform: translateY(0px);
+      }
     }
 
     @keyframes spin-slow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+      from {
+        transform: rotate(0deg);
+      }
+
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     /* Section Header */
@@ -719,7 +752,7 @@
       border: 1px solid var(--border);
       border-radius: 32px;
       padding: 60px 40px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
       position: relative;
       overflow: hidden;
     }
@@ -811,7 +844,8 @@
         justify-content: center;
       }
 
-      .hero-actions, .app-stores {
+      .hero-actions,
+      .app-stores {
         justify-content: center;
       }
 
@@ -853,7 +887,8 @@
       .nav-actions.active {
         display: flex;
         position: absolute;
-        top: 240px; /* offset dynamically */
+        top: 240px;
+        /* offset dynamically */
         left: 0;
         right: 0;
         background-color: #0b0f19;
@@ -959,7 +994,7 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
-    
+
     .store-badge.disabled-badge:hover {
       transform: none;
       border-color: var(--border);
@@ -967,6 +1002,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="blob blob-1"></div>
   <div class="blob blob-2"></div>
@@ -979,9 +1015,9 @@
         <div class="logo-icon">
           <img src="/assets/icon without bg.png" alt="Logo">
         </div>
-        Pack Dialed
+        Trip Dialed
       </a>
-      
+
       <ul class="nav-links" id="navLinks">
         <li><a href="#home">Home</a></li>
         <li><a href="#features">Features</a></li>
@@ -1006,12 +1042,15 @@
     <div class="container hero-grid">
       <div class="hero-content">
         <div class="hero-badge">
-          <svg class="sparkle" viewBox="0 0 24 24"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+          <svg class="sparkle" viewBox="0 0 24 24">
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+          </svg>
           Active Beta &bull; Free Forever &bull; Looking for Sponsors
         </div>
         <h1 class="hero-title">Your Pack, <br><span>Fully Dialed.</span></h1>
-        <p class="hero-subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.</p>
-        
+        <p class="hero-subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize
+          base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.</p>
+
         <div class="hero-actions">
           <a href="/login.html" class="btn btn-primary">Launch Web App</a>
           <a href="#features" class="btn btn-secondary">Learn More</a>
@@ -1020,7 +1059,8 @@
         <div class="app-stores">
           <a href="#" class="store-badge disabled-badge" onclick="alert('iOS App coming soon to the App Store!')">
             <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.57 2.95-1.39z"/>
+              <path
+                d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.57 2.95-1.39z" />
             </svg>
             <div class="store-badge-text">
               <span>Download on the</span>
@@ -1029,7 +1069,8 @@
           </a>
           <a href="#" class="store-badge disabled-badge" onclick="alert('Android App coming soon to Google Play!')">
             <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M3 5.27v13.46c0 .88.75 1.57 1.62 1.39l11.45-6.62c.7-.4 1.11-1.12 1.11-1.9s-.41-1.5-1.11-1.9L4.62 3.88c-.87-.18-1.62.51-1.62 1.39zM19.15 11l-3.32-1.92-3.1 3.1 3.1 3.1L19.15 13c1.13-.65 1.13-2.35 0-3z"/>
+              <path
+                d="M3 5.27v13.46c0 .88.75 1.57 1.62 1.39l11.45-6.62c.7-.4 1.11-1.12 1.11-1.9s-.41-1.5-1.11-1.9L4.62 3.88c-.87-.18-1.62.51-1.62 1.39zM19.15 11l-3.32-1.92-3.1 3.1 3.1 3.1L19.15 13c1.13-.65 1.13-2.35 0-3z" />
             </svg>
             <div class="store-badge-text">
               <span>Get it on</span>
@@ -1093,14 +1134,17 @@
         <div class="support-badge">ACTIVE BETA</div>
         <h2 class="support-title">Free & Free Forever with All Features</h2>
         <p class="support-text">
-          We believe high-quality wilderness tools should be accessible to every explorer. That's why Pack Dialed is <strong>100% free with all features unlocked forever</strong>. 
+          We believe high-quality wilderness tools should be accessible to every explorer. That's why Trip Dialed is
+          <strong>100% free with all features unlocked forever</strong>.
           We are currently looking for sponsors to help support server costs and continued development.
         </p>
         <div class="support-actions">
           <a href="https://www.buymeacoffee.com/atb1983" target="_blank" class="bmc-banner-btn">
-            <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 50px !important;width: 200px !important;" >
+            <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee"
+              style="height: 50px !important;width: 200px !important;">
           </a>
-          <span class="support-sponsor-text">Interested in sponsoring Pack Dialed? <a href="mailto:support@packdialed.com">Get in touch</a></span>
+          <span class="support-sponsor-text">Interested in sponsoring Trip Dialed? <a
+              href="mailto:support@packdialed.com">Get in touch</a></span>
         </div>
       </div>
     </div>
@@ -1111,55 +1155,65 @@
     <div class="container">
       <div class="section-header">
         <h2>Engineered for the Backcountry</h2>
-        <p>A full suite of professional tools built to get your gear list down to the essentials so you can cover more ground.</p>
+        <p>A full suite of professional tools built to get your gear list down to the essentials so you can cover more
+          ground.</p>
       </div>
 
       <div class="feature-grid">
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="10" rx="2" ry="2"/>
-              <path d="M12 2v9"/>
-              <path d="M8 5h8"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
+              <path d="M12 2v9" />
+              <path d="M8 5h8" />
             </svg>
           </div>
           <h3>Packing Analyzer</h3>
-          <p>Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint weight-saving opportunities.</p>
+          <p>Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint
+            weight-saving opportunities.</p>
         </div>
 
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
             </svg>
           </div>
           <h3>Weather Intelligence</h3>
-          <p>Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind speeds, and solar indexes.</p>
+          <p>Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind
+            speeds, and solar indexes.</p>
         </div>
 
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
           </div>
           <h3>Crew Logistics</h3>
-          <p>Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water filters, and safety beacons.</p>
+          <p>Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water
+            filters, and safety beacons.</p>
         </div>
 
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-              <path d="M2 12h20"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              <path d="M2 12h20" />
             </svg>
           </div>
           <h3>Sky Tracker</h3>
-          <p>Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries and capture clear stargazing nights.</p>
+          <p>Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries
+            and capture clear stargazing nights.</p>
         </div>
       </div>
     </div>
@@ -1170,8 +1224,11 @@
     <div class="container about-grid">
       <div class="about-text">
         <h2>Built by Hikers, <br>For Wilderness Explorers</h2>
-        <p>At Pack Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a multi-day trip should be as clean and satisfying as the hike itself.</p>
-        <p>Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight calculations, astronomical schedules, and deep weather tracking, Pack Dialed gets you ready for any environment.</p>
+        <p>At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a
+          multi-day trip should be as clean and satisfying as the hike itself.</p>
+        <p>Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight
+          calculations, astronomical schedules, and deep weather tracking, Trip Dialed gets you ready for any
+          environment.</p>
       </div>
 
       <div class="about-values">
@@ -1204,8 +1261,9 @@
   <section class="cta">
     <div class="container">
       <div class="cta-card">
-        <h2 class="cta-title">Ready to Pack Dialed?</h2>
-        <p class="cta-desc">Start building your optimal gear list today. Access all tools completely free on the web or on your mobile device.</p>
+        <h2 class="cta-title">Ready to Trip Dialed?</h2>
+        <p class="cta-desc">Start building your optimal gear list today. Access all tools completely free on the web or
+          on your mobile device.</p>
         <a href="/login.html?mode=register" class="btn btn-primary">Create Your Free Account</a>
       </div>
     </div>
@@ -1214,13 +1272,13 @@
   <!-- Footer -->
   <footer>
     <div class="container footer-container">
-      <a href="#" class="footer-logo">Pack Dialed</a>
+      <a href="#" class="footer-logo">Trip Dialed</a>
       <ul class="footer-links">
         <li><a href="/terms.html" target="_blank">Terms</a></li>
         <li><a href="mailto:support@packdialed.com">Contact Support</a></li>
       </ul>
       <div class="copy">
-        &copy; 2026 Pack Dialed. All rights reserved.
+        &copy; 2026 Trip Dialed. All rights reserved.
       </div>
     </div>
   </footer>
@@ -1244,7 +1302,7 @@
     menuToggle.addEventListener('click', () => {
       navLinks.classList.toggle('active');
       navActions.classList.toggle('active');
-      
+
       // Burger icon animation
       const spans = menuToggle.querySelectorAll('span');
       spans[0].style.transform = navLinks.classList.contains('active') ? 'rotate(45deg) translate(5px, 6px)' : 'none';
@@ -1253,4 +1311,5 @@
     });
   </script>
 </body>
+
 </html>
