@@ -377,7 +377,7 @@ const SituationReportPresenter = {
           pulseBadges: { alerts: forecastCount, events: eventCount, alertHtml: alertBadgeHtml, eventHtml: eventBadgeHtml, alertTooltipHtml: alertTooltip }
       },
       gearRange: context.gearRange,
-      activity: activity,
+      activity: context.activity,
       isPlanAvailable: true, // Root flag for client-side download guards
       sectionsHtml: sectionsHtml,
       gearLogistics: gearLogistics,

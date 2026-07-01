@@ -427,7 +427,7 @@ const GearLogicManagerComponent = {
           <div class="logic-manager-container">
             <table class="logic-table">
                <thead>
-                <tr>
+                <tr style="background: rgba(52,152,219,0.1) !important;">
                   <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
                     <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
                   </th>
@@ -472,7 +472,7 @@ const GearLogicManagerComponent = {
           <div class="logic-manager-container">
             <table class="logic-table">
                <thead>
-                <tr>
+                <tr style="background: rgba(155,89,182,0.1) !important;">
                   <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
                     <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
                   </th>

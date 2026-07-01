@@ -14,6 +14,8 @@ bug:
 - if no location, the inspiration card should try to show NEAR locations. i.e. dark sky area.
  - store the user´s location as part of the user´s session on the mongodb 
 
+dashboard
+ - show the base location if we have one set
 
 ⚙️ Pack Optimizer dialog
      Settgings pnael
