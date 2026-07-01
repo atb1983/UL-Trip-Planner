@@ -57,7 +57,7 @@
     if (localVersion === serverVersion) {
       const cached = await GearDB.get();
       if (cached) {
-        console.log("> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant)");
+        console.log(`> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant: ${cached.length} items)`);
         window.cachedRichGearLibrary = cached;
         return;
       }
