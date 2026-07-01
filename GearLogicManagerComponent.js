@@ -420,12 +420,17 @@ const GearLogicManagerComponent = {
       const cleanActivityName = act.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
       return `
         <div class="grouped-activity-section" style="margin-top: 25px; margin-bottom: 20px;">
-          <h3 style="color:#3498db; font-size:14px; font-weight:800; border-bottom:1px solid rgba(52,152,219,0.3); padding-bottom:6px; margin-bottom:12px;">${act}</h3>
+          <h3 style="color:#3498db; font-size:14px; font-weight:800; border-bottom:1px solid rgba(52,152,219,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+            ${act}
+            <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${actRules.length} rules</span>
+          </h3>
           <div class="logic-manager-container">
             <table class="logic-table">
                <thead>
                 <tr>
-                  ${selectHeaderClothing}
+                  <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                    <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
+                  </th>
                   <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-activity">🏷️ Activity</th>
                   <th class="col-temp">🌡️ Temp</th>
@@ -460,12 +465,17 @@ const GearLogicManagerComponent = {
       const modeRows = modeRules.map((r, idx) => renderSingleRow(r, idx, true, idx === modeRules.length - 1)).join('');
       return `
         <div class="grouped-mode-section" style="margin-top: 25px; margin-bottom: 20px;">
-          <h3 style="color:#9b59b6; font-size:14px; font-weight:800; border-bottom:1px solid rgba(155,89,182,0.3); padding-bottom:6px; margin-bottom:12px;">${mode.toUpperCase()}</h3>
+          <h3 style="color:#9b59b6; font-size:14px; font-weight:800; border-bottom:1px solid rgba(155,89,182,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+            ${mode.toUpperCase()}
+            <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${modeRules.length} rules</span>
+          </h3>
           <div class="logic-manager-container">
             <table class="logic-table">
                <thead>
                 <tr>
-                  ${selectHeaderSleep}
+                  <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
+                    <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
+                  </th>
                   <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-sleep-mode">⚙️ Mode</th>
                   <th class="col-sleep-temp">🌡️ Temp</th>
@@ -517,10 +527,6 @@ const GearLogicManagerComponent = {
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
             <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
-            <div class="glm-stat-badge total-badge">
-              <span class="badge-dot" style="background:${baseColor};"></span>
-              <span class="badge-label">${rules.length} rules</span>
-            </div>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
           </div>
         </div>
@@ -537,6 +543,10 @@ const GearLogicManagerComponent = {
           
           <div class="glm-tab-content clothing-tab-content">
             <div id="glm-clothing-normal-view" class="glm-view-container">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--accent);">All Clothing Rules</h3>
+                <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${rules.length} rules</span>
+              </div>
               <div class="logic-manager-container">
 
           <table class="logic-table">
@@ -668,6 +678,10 @@ const GearLogicManagerComponent = {
   
   <div class="glm-tab-content sleep-tab-content hidden">
     <div id="glm-sleep-normal-view" class="glm-view-container">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--accent);">All Sleep System Rules</h3>
+        <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${sleepRules.length} rules</span>
+      </div>
       <div class="logic-manager-container">
 
           <table class="logic-table">
@@ -790,8 +804,8 @@ const GearLogicManagerComponent = {
               <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
                 <span class="settings-label" style="font-size: 12px; color: #aaa;">Layout</span>
                 <div class="glm-view-layout-toggle" style="display: flex; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px;">
-                  <button id="glm-view-layout-btn-table" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋</button>
-                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️</button>
+                  <button id="glm-view-layout-btn-table" class="glm-layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋</button>
+                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️</button>
                 </div>
               </div>
             </div>

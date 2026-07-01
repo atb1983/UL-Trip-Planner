@@ -166,6 +166,7 @@
         cachedLogicHtml = html;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
+        window.globalSortLogicTableByDefault();
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
@@ -619,6 +620,68 @@
     );
   };
 
+  window.globalShowCSVProgressModal = function(title, message, confirmBtnText, onConfirm) {
+    const parentDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    const existing = parentDoc.getElementById('glm-csv-progress-overlay');
+    if (existing) existing.remove();
+
+    const overlay = parentDoc.createElement('div');
+    overlay.id = 'glm-csv-progress-overlay';
+    overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; z-index:1000000; font-family:\'Inter\',sans-serif; color:#fff;';
+
+    const card = parentDoc.createElement('div');
+    card.style.cssText = 'background:rgba(20,24,40,0.95); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:24px; width:400px; max-width:90%; box-shadow:0 20px 50px rgba(0,0,0,0.5); text-align:center; display:flex; flex-direction:column; gap:16px; box-sizing:border-box;';
+
+    card.innerHTML = `
+      <div style="font-size:24px; margin-bottom:4px;">📥</div>
+      <h3 id="glm-progress-title" style="margin:0; font-size:16px; font-weight:700; color:#fff;">${title}</h3>
+      <p id="glm-progress-message" style="margin:0; font-size:12px; color:#aaa; line-height:1.5;">${message}</p>
+      <div id="glm-progress-bar-container" style="display:none; background:rgba(255,255,255,0.08); border-radius:8px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.05); margin-top:8px;">
+        <div id="glm-progress-bar-fill" style="width:0%; height:100%; background:linear-gradient(90deg, #3498db, #2ecc71); transition:width 0.3s ease;"></div>
+      </div>
+      <div id="glm-progress-status" style="display:none; font-size:11px; color:#aaa; font-weight:600; text-transform:uppercase; letter-spacing:0.5px;">Initializing...</div>
+      <div id="glm-progress-actions" style="display:flex; justify-content:flex-end; gap:12px; margin-top:8px;">
+        <button id="glm-progress-cancel" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:8px 16px; border-radius:8px; cursor:pointer; font-size:12px; font-weight:500; transition:all 0.2s;">Cancel</button>
+        <button id="glm-progress-confirm" style="background:#3498db; border:none; color:#fff; padding:8px 18px; border-radius:8px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.2s;">${confirmBtnText}</button>
+      </div>
+    `;
+
+    overlay.appendChild(card);
+    parentDoc.body.appendChild(overlay);
+
+    const cancelBtn = card.querySelector('#glm-progress-cancel');
+    const confirmBtn = card.querySelector('#glm-progress-confirm');
+    const progressContainer = card.querySelector('#glm-progress-bar-container');
+    const progressFill = card.querySelector('#glm-progress-bar-fill');
+    const progressStatus = card.querySelector('#glm-progress-status');
+    const actionsDiv = card.querySelector('#glm-progress-actions');
+
+    const close = () => overlay.remove();
+    cancelBtn.onclick = close;
+
+    confirmBtn.onclick = async () => {
+      actionsDiv.style.display = 'none';
+      progressContainer.style.display = 'block';
+      progressStatus.style.display = 'block';
+      
+      const updateProgress = (pct, statusText) => {
+        progressFill.style.width = pct + '%';
+        progressStatus.innerText = statusText;
+      };
+
+      try {
+        await onConfirm(updateProgress);
+        updateProgress(100, 'Done!');
+        setTimeout(close, 600);
+      } catch (err) {
+        updateProgress(0, 'Error: ' + err.message);
+        actionsDiv.style.display = 'flex';
+        confirmBtn.style.display = 'none';
+        cancelBtn.innerText = 'Close';
+      }
+    };
+  };
+
   window.globalTriggerCSVRuleImport = function (section) {
     let fileInput = document.getElementById('glm-csv-rule-file-picker');
     if (!fileInput) {
@@ -640,47 +703,59 @@
     const file = input.files[0];
     const reader = new FileReader();
 
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-
     reader.onload = function (e) {
       try {
         const text = e.target.result;
         const parsedRules = parseCSVToRules(text, section);
         if (parsedRules.length === 0) {
-          if (spinner) spinner.classList.add('hidden');
           alert("Could not parse any rules from the CSV file. Please make sure the format is correct.");
+          input.value = '';
           return;
         }
 
-        google.script.run
-          .withSuccessHandler((addedCount) => {
-            if (spinner) spinner.classList.add('hidden');
+        window.globalShowCSVProgressModal(
+          "📥 Confirm CSV Import",
+          `Found ${parsedRules.length} rules in "${file.name}". Do you want to import them into the ${section} system? This will add them to your workspace.`,
+          "Import Rules",
+          async (updateProgress) => {
+            updateProgress(20, "Uploading rules to server...");
+            
+            let currentWidth = 20;
+            let progressInterval = setInterval(() => {
+              if (currentWidth < 70) {
+                currentWidth += 5;
+                updateProgress(currentWidth, "Processing rules on server...");
+              }
+            }, 150);
+
+            await new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler((addedCount) => {
+                  clearInterval(progressInterval);
+                  updateProgress(85, `Successfully processed ${addedCount} rules!`);
+                  resolve();
+                })
+                .withFailureHandler(err => {
+                  clearInterval(progressInterval);
+                  reject(err);
+                })
+                .importCSVRules(section, parsedRules);
+            });
+
+            updateProgress(90, "Refreshing logic manager...");
             cachedLogicHtml = null;
             if (typeof loadGearLogicManager === 'function') {
               loadGearLogicManager();
             }
-            if (typeof globalShowToast === 'function') {
-              globalShowToast(`Successfully imported ${addedCount} rules!`);
-            } else {
-              alert(`Successfully imported ${addedCount} rules!`);
-            }
-            // Soft refresh parent calculations
+
             if (window.parent && typeof window.parent.globalProcessMission === 'function') {
               const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
               window.parent.globalProcessMission(activeTab, true);
             }
             input.value = '';
-          })
-          .withFailureHandler(err => {
-            if (spinner) spinner.classList.add('hidden');
-            alert("Failed to import CSV rules: " + err.message);
-            input.value = '';
-          })
-          .importCSVRules(section, parsedRules);
+          }
+        );
       } catch (err) {
-        if (spinner) spinner.classList.add('hidden');
         alert("Error reading CSV: " + err.message);
         input.value = '';
       }
@@ -791,18 +866,25 @@
   }
 
   window.globalExportCSV = function (section) {
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
+    window.globalShowCSVProgressModal(
+      "📤 Confirm CSV Export",
+      `Do you want to export your current ${section} logic rules to a CSV file?`,
+      "Export Rules",
+      async (updateProgress) => {
+        updateProgress(20, "Fetching rules from server...");
+        
+        const values = await new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            .exportLogicRules(section);
+        });
 
-    google.script.run
-      .withSuccessHandler((values) => {
-        if (spinner) spinner.classList.add('hidden');
         if (!values || values.length === 0) {
-          alert("No rules found to export.");
-          return;
+          throw new Error("No rules found to export.");
         }
 
+        updateProgress(60, `Generating CSV for ${values.length - 1} rules...`);
         const csvContent = values.map(row =>
           row.map(val => {
             const str = (val === null || val === undefined) ? "" : String(val);
@@ -813,6 +895,7 @@
           }).join(',')
         ).join('\n');
 
+        updateProgress(85, "Downloading file...");
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -823,12 +906,8 @@
         link.click();
         document.body.removeChild(link);
         if (typeof globalShowToast === 'function') globalShowToast("CSV exported successfully!");
-      })
-      .withFailureHandler(err => {
-        if (spinner) spinner.classList.add('hidden');
-        alert("Failed to export rules: " + err.message);
-      })
-      .exportLogicRules(section);
+      }
+    );
   };
 
   window.globalCopyLogicRuleRow = function (section, key) {
@@ -1164,11 +1243,98 @@
     }
     const table = doc.querySelector('.logic-table');
     if (table) {
-      let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '13', 10);
+      let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '15', 10);
       currentSize = Math.max(10, Math.min(20, currentSize + change));
       table.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('glm-table-font-size', currentSize.toString());
     }
+  };
+
+  window.globalSortLogicTableByDefault = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const tables = doc.querySelectorAll('.logic-table');
+    tables.forEach(table => {
+      const th = table.querySelector('.col-temp, .col-sleep-temp');
+      if (th) {
+        const isSleepTable = table.querySelector('.col-sleep-mode') !== null;
+        const colClass = isSleepTable ? 'col-sleep-temp' : 'col-temp';
+        
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('.logic-row'));
+        if (rows.length === 0) return;
+
+        function getTempSortValue(text) {
+          const norm = text.toLowerCase()
+            .replace(/°c|°|º|c/g, '')
+            .replace(/–|-/g, '_')
+            .replace(/\s+/g, '')
+            .trim();
+
+          if (norm.includes('any')) return 999;
+          if (norm.includes('>18') || norm.includes('gt18')) return 18;
+          if (norm.includes('<0') || norm.includes('lt0')) return -1;
+
+          const match = norm.match(/(-?\d+)[_](\d+)/);
+          if (match) {
+            return parseFloat(match[1]);
+          }
+          const matchSingle = norm.match(/(-?\d+)/);
+          if (matchSingle) {
+            return parseFloat(matchSingle[1]);
+          }
+          return 0;
+        }
+
+        function getRowValue(row, cClass) {
+          const cell = row.querySelector('.' + cClass);
+          if (!cell) return '';
+
+          const gearItems = Array.from(cell.querySelectorAll('.tuneable-gear-item'));
+          if (gearItems.length > 0) {
+            return gearItems.map(item => {
+              const clone = item.cloneNode(true);
+              const actionIcons = clone.querySelector('.gear-action-icons');
+              if (actionIcons) actionIcons.remove();
+              return clone.textContent.trim().replace(/^([\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*)/u, '').trim();
+            }).join(' + ');
+          }
+          return cell.textContent.trim();
+        }
+
+        rows.sort((rowA, rowB) => {
+          const valA = getRowValue(rowA, colClass);
+          const valB = getRowValue(rowB, colClass);
+          return getTempSortValue(valA) - getTempSortValue(valB);
+        });
+
+        const groupAttr = isSleepTable ? 'data-loadout' : 'data-activity';
+        rows.forEach((row, index) => {
+          tbody.appendChild(row);
+          const currentGroup = row.getAttribute(groupAttr);
+          const nextRow = rows[index + 1];
+          const nextGroup = nextRow ? nextRow.getAttribute(groupAttr) : null;
+          if (currentGroup !== nextGroup) {
+            row.classList.add('group-end');
+          } else {
+            row.classList.remove('group-end');
+          }
+        });
+        
+        table.setAttribute('data-sort-col', colClass);
+        table.setAttribute('data-sort-dir', 'asc');
+        
+        table.querySelectorAll('thead th').forEach(header => {
+          const ind = header.querySelector('.sort-indicator');
+          if (ind) ind.textContent = '⇅';
+        });
+        const ind = th.querySelector('.sort-indicator');
+        if (ind) ind.textContent = '▲';
+      }
+    });
   };
 
   window.globalRestoreAllFilters = function () {
@@ -1224,7 +1390,7 @@
     // Restore table font size
     const table = doc.querySelector('.logic-table');
     if (table) {
-      const savedSize = localStorage.getItem('glm-table-font-size') || '13';
+      const savedSize = localStorage.getItem('glm-table-font-size') || '15';
       table.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
@@ -1240,7 +1406,7 @@
     window.globalUpdateSelectAllState();
 
     // Restore View Layout settings
-    const savedLayout = localStorage.getItem('glm-view-layout') || 'table';
+    const savedLayout = localStorage.getItem('glm-view-layout') || 'grouped';
     const layoutSelect = doc.getElementById('glm-view-layout-select');
     if (layoutSelect) {
       layoutSelect.value = savedLayout;
@@ -1961,8 +2127,14 @@
       doc = iframe.contentDocument;
     }
 
-    const rowId = isSleep ? `sleep-logic-row-${key}` : `logic-row-${key}`;
-    const row = doc.getElementById(rowId);
+    let row = null;
+    if (event && event.target) {
+      row = event.target.closest('tr');
+    }
+    if (!row) {
+      const rowId = isSleep ? `sleep-logic-row-${key}` : `logic-row-${key}`;
+      row = doc.getElementById(rowId);
+    }
     if (!row) return;
 
     const tempText = row.getAttribute('data-temp') || 'any';
@@ -2445,13 +2617,14 @@
       "Delete Selected Rules",
       `Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`,
       async () => {
-        let loadingOverlay = doc.getElementById('glm-bulk-loading-overlay');
+        const parentDoc = (window.parent && window.parent.document) ? window.parent.document : doc;
+        let loadingOverlay = parentDoc.getElementById('glm-bulk-loading-overlay');
         if (!loadingOverlay) {
-          loadingOverlay = doc.createElement('div');
+          loadingOverlay = parentDoc.createElement('div');
           loadingOverlay.id = 'glm-bulk-loading-overlay';
-          loadingOverlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,15,30,0.85); backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:100000; color:#fff; font-family:\'Inter\',sans-serif; font-size:14px;';
+          loadingOverlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,15,30,0.85); backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:1000000; color:#fff; font-family:\'Inter\',sans-serif; font-size:14px;';
           loadingOverlay.innerHTML = '<div style="border: 4px solid rgba(255,255,255,0.1); border-left-color: #2ecc71; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 20px;"></div><style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style><div>Deleting selected rules...</div>';
-          doc.body.appendChild(loadingOverlay);
+          parentDoc.body.appendChild(loadingOverlay);
         }
         loadingOverlay.style.display = 'flex';
 
@@ -2480,7 +2653,11 @@
         }
 
         // Full screen refresh of the manager
-        location.reload();
+        if (window.parent && window.parent.location) {
+          window.parent.location.reload();
+        } else {
+          location.reload();
+        }
       }
     );
   };
@@ -2499,13 +2676,14 @@
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
 
-    let loadingOverlay = doc.getElementById('glm-bulk-loading-overlay');
+    const parentDoc = (window.parent && window.parent.document) ? window.parent.document : doc;
+    let loadingOverlay = parentDoc.getElementById('glm-bulk-loading-overlay');
     if (!loadingOverlay) {
-      loadingOverlay = doc.createElement('div');
+      loadingOverlay = parentDoc.createElement('div');
       loadingOverlay.id = 'glm-bulk-loading-overlay';
-      loadingOverlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,15,30,0.85); backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:100000; color:#fff; font-family:\'Inter\',sans-serif; font-size:14px;';
+      loadingOverlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,15,30,0.85); backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:1000000; color:#fff; font-family:\'Inter\',sans-serif; font-size:14px;';
       loadingOverlay.innerHTML = '<div style="border: 4px solid rgba(255,255,255,0.1); border-left-color: #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 20px;"></div><style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style><div>Duplicating selected rules...</div>';
-      doc.body.appendChild(loadingOverlay);
+      parentDoc.body.appendChild(loadingOverlay);
     }
     loadingOverlay.style.display = 'flex';
 
@@ -2534,7 +2712,11 @@
     }
 
     // Full screen refresh of the manager
-    location.reload();
+    if (window.parent && window.parent.location) {
+      window.parent.location.reload();
+    } else {
+      location.reload();
+    }
   };
 
   // Clear bulk selection
