@@ -43,7 +43,7 @@
   window.preFetchGearLogicData = async function () {
     console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-  
+
     // Cache the rendered Logic Manager table - now handled client-side
     cachedLogicHtml = null; // This would be handled by your new client-side logic
 
@@ -80,7 +80,7 @@
       console.log("> [SYSTEM] GearDataImporter not loaded, using CSV fallback");
       await loadFromCSV();
     }
-    
+
     async function loadFromCSV() {
       try {
         console.log("> [SYSTEM] Loading gear data from CSV files...");
@@ -103,15 +103,15 @@
     return new Promise((resolve, reject) => {
       // Implement your CSV loading logic here
       // This is a placeholder - you'll need to implement the actual CSV parsing
-    
+
       // Example structure - replace with your actual implementation
       const csvData = [];
-    
+
       // You would typically:
       // 1. Fetch CSV files
       // 2. Parse them
       // 3. Convert to the expected data format
-    
+
       resolve(csvData);
     });
   }
@@ -432,7 +432,7 @@
    * Called by Component_LogicTunerModal after a successful save.
    * Directly updates the table row DOM to show the override without needing a full reload.
    */
-  window.globalUpdateRowFromTuner = function(key, layerKey, newValue, isSleep) {
+  window.globalUpdateRowFromTuner = function (key, layerKey, newValue, isSleep) {
     console.log("> [TUNER] globalUpdateRowFromTuner called. key:", key, "layerKey:", layerKey, "newValue:", newValue, "isSleep:", isSleep);
     const doc = document;
     const rows = Array.from(doc.querySelectorAll(`#logic-row-${key}, #sleep-logic-row-${key}`));
@@ -483,12 +483,12 @@
 
       cell.innerHTML = cellIsModified
         ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-          `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-          `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-          `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
-          `${plusBtn}` +
-          `</div>` +
-          `</div>`
+        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+        `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+        `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
+        `${plusBtn}` +
+        `</div>` +
+        `</div>`
         : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
 
       // Determine if any column is now overridden
@@ -522,7 +522,7 @@
     cachedLogicHtml = null;
   };
 
-  window.addEventListener('message', function(event) {
+  window.addEventListener('message', function (event) {
     console.log("> [TUNER] Iframe received postMessage:", event.data);
     if (event.data && event.data.type === 'UPDATE_ROW') {
       const d = event.data;
@@ -530,7 +530,7 @@
     }
   });
 
-  
+
   window.globalEditLogicRule = function (key, layerKey, event) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -597,11 +597,11 @@
           .withSuccessHandler(() => {
             if (spinner) spinner.classList.add('hidden');
             cachedLogicHtml = null;
-            
+
             // Soft update: remove row instantly from DOM
             const rows = doc.querySelectorAll(`[data-key="${key}"]`);
             rows.forEach(r => r.remove());
-            
+
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
             // Soft refresh parent calculations
             if (window.parent && typeof window.parent.globalProcessMission === 'function') {
@@ -639,7 +639,7 @@
     if (!input.files || input.files.length === 0) return;
     const file = input.files[0];
     const reader = new FileReader();
-    
+
     const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
@@ -696,23 +696,23 @@
     }
 
     const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
-    
+
     // Header validation
-    const requiredHeaders = section === 'sleep' 
+    const requiredHeaders = section === 'sleep'
       ? ['temp', 'pad', 'tent', 'bag']
       : ['activity', 'temp'];
-      
+
     const missing = requiredHeaders.filter(req => !headers.some(h => h.includes(req)));
     if (missing.length > 0) {
       throw new Error("Invalid CSV format. Missing required columns: " + missing.join(', '));
     }
 
-    
+
     const rules = [];
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
-      
+
       const values = [];
       let current = '';
       let inQuotes = false;
@@ -803,7 +803,7 @@
           return;
         }
 
-        const csvContent = values.map(row => 
+        const csvContent = values.map(row =>
           row.map(val => {
             const str = (val === null || val === undefined) ? "" : String(val);
             if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
@@ -843,7 +843,7 @@
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
-        
+
         // Soft update: reload logic manager to show duplicated row
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
@@ -897,7 +897,7 @@
       doc = iframe.contentDocument;
     }
     const isSleep = section === 'sleep';
-    const initialGear = isSleep 
+    const initialGear = isSleep
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
@@ -1246,13 +1246,13 @@
       layoutSelect.value = savedLayout;
     }
     window.globalToggleViewLayout(savedLayout);
-    
+
     // Apply locks to hidden activities
     window.globalApplyActivityLocks();
 
   };
 
-  window.globalToggleLogicTunerSettingsPanel = function() {
+  window.globalToggleLogicTunerSettingsPanel = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -1865,7 +1865,7 @@
       if (norm.includes('any')) return 999;
       if (norm.includes('>18') || norm.includes('gt18')) return 18;
       if (norm.includes('<0') || norm.includes('lt0')) return -1;
-      
+
       const match = norm.match(/(-?\d+)[_](\d+)/);
       if (match) {
         return parseFloat(match[1]);
@@ -1954,24 +1954,24 @@
 
   window.globalShowRowPreview = function (key, isSleep, event, isEditable = true) {
     if (event) event.stopPropagation();
-    
+
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     const rowId = isSleep ? `sleep-logic-row-${key}` : `logic-row-${key}`;
     const row = doc.getElementById(rowId);
     if (!row) return;
-    
+
     const tempText = row.getAttribute('data-temp') || 'any';
     const tempStyles = row.querySelector('.badge-temp')?.getAttribute('style') || '';
-    
+
     let activityText = '';
     let activityStyles = '';
     let loadout = 'comfort';
-    
+
     if (isSleep) {
       loadout = row.getAttribute('data-loadout') || 'comfort';
       activityText = loadout;
@@ -1980,7 +1980,7 @@
       activityText = row.getAttribute('data-activity') || 'All';
       activityStyles = row.querySelector('.badge-activity')?.getAttribute('style') || '';
     }
-    
+
     let gear = {};
     if (isSleep) {
       gear = {
@@ -2004,7 +2004,7 @@
         dog: getCellCleanValue(row.querySelector('.col-dog'))
       };
     }
-    
+
     function getCellCleanValue(cell) {
       if (!cell) return '-';
       const items = Array.from(cell.querySelectorAll('.tuneable-gear-item'));
@@ -2018,7 +2018,7 @@
       }
       return '-';
     }
-    
+
     const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
     if (previewFn) {
       previewFn({
@@ -2034,7 +2034,7 @@
         onSave: (updatedGear, newAct, newTemp, newLoadout) => {
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
-          
+
           // Save overrides to client localStorage
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
@@ -2082,8 +2082,8 @@
 
 
   // View Layout toggle
-  
-  window.globalToggleViewLayout = function(layout) {
+
+  window.globalToggleViewLayout = function (layout) {
     localStorage.setItem('glm-view-layout', layout);
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -2091,7 +2091,7 @@
       doc = iframe.contentDocument;
     }
     const isGrouped = (layout === 'grouped');
-    
+
     // Update segmented control buttons active state
     const tableBtn = doc.getElementById('glm-view-layout-btn-table');
     const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
@@ -2099,7 +2099,7 @@
       tableBtn.classList.toggle('active', !isGrouped);
       groupedBtn.classList.toggle('active', isGrouped);
     }
-    
+
     // Toggle Clothing views
     const clothingNormal = doc.getElementById('glm-clothing-normal-view');
     const clothingGrouped = doc.getElementById('glm-clothing-grouped-view');
@@ -2107,7 +2107,7 @@
       clothingNormal.classList.toggle('hidden', isGrouped);
       clothingGrouped.classList.toggle('hidden', !isGrouped);
     }
-    
+
     // Toggle Sleep views
     const sleepNormal = doc.getElementById('glm-sleep-normal-view');
     const sleepGrouped = doc.getElementById('glm-sleep-grouped-view');
@@ -2119,7 +2119,7 @@
 
 
   // Toggle select group rows in the active group table
-  window.globalToggleSelectGroupRows = function(headerCheckbox, checked) {
+  window.globalToggleSelectGroupRows = function (headerCheckbox, checked) {
     const table = headerCheckbox.closest('table');
     if (!table) return;
     const checkboxes = table.querySelectorAll('input.glm-row-checkbox');
@@ -2133,13 +2133,13 @@
   };
 
   // Toggle select all rows in the active section
-  window.globalToggleSelectAllRows = function(section, checked) {
+  window.globalToggleSelectAllRows = function (section, checked) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     // Find checkboxes in the active tab / section
     const checkboxes = doc.querySelectorAll(`input.glm-row-checkbox[data-section="${section}"]`);
     checkboxes.forEach(cb => {
@@ -2149,29 +2149,29 @@
         cb.checked = checked;
       }
     });
-    
+
     window.globalUpdateSelectAllState();
   };
 
   // Update select all checkbox state and toggle bulk actions buttons
-  window.globalUpdateSelectAllState = function() {
+  window.globalUpdateSelectAllState = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-    
+
     const checkboxes = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]`));
     const totalCount = checkboxes.filter(cb => {
       const row = cb.closest('tr');
       return row && !row.classList.contains('row-locked') && row.style.display !== 'none';
     }).length;
-    
+
     const checkedCount = checkboxes.filter(cb => cb.checked && cb.closest('tr').style.display !== 'none').length;
-    
+
     // Update select-all checkboxes for each group/table
     const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox`);
     selectAllCbs.forEach(headerCb => {
@@ -2186,12 +2186,12 @@
         headerCb.checked = total > 0 && checked === total;
       }
     });
-    
+
     // Toggle visibility of bulk action bar
     const bulkBar = doc.getElementById('glm-bulk-actions-bar');
     const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
-    
+
     if (bulkBar) {
       bulkBar.classList.toggle('hidden', !hasSelections);
       if (bulkCountEl) {
@@ -2201,7 +2201,7 @@
   };
 
   // Bulk preview selected rules
-  window.globalBulkPreviewRules = function() {
+  window.globalBulkPreviewRules = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -2210,10 +2210,10 @@
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
     const isSleep = activeSection === 'sleep';
-    
+
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
-    
+
     // Preview the first selected row
     const firstKey = selectedCbs[0].getAttribute('data-key');
     window.globalShowRowPreview(firstKey, isSleep);
@@ -2290,13 +2290,13 @@
 
     const defaultVal = getCellDefaultValueFromDOM(cell);
     const currentItems = Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).filter(x => x !== '-');
-    
+
     // Add the new item if it doesn't already exist
     if (currentItems.map(x => x.toLowerCase()).includes(itemName.trim().toLowerCase())) {
       alert("Item already exists in this cell.");
       return;
     }
-    
+
     const updatedItems = [...currentItems, itemName.trim()];
     const updatedStr = updatedItems.join(' + ');
     const cellIsModified = (updatedStr !== defaultVal);
@@ -2416,7 +2416,7 @@
   };
 
   // Define globalOpenSwapDialog in client context
-  window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
+  window.globalOpenSwapDialog = function (logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
     const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
     if (tunerFn) {
@@ -2428,19 +2428,19 @@
   };
 
   // Bulk delete selected rules
-  window.globalBulkDeleteRules = function() {
+  window.globalBulkDeleteRules = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-    
+
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
-    
+
     window.globalShowDeleteConfirmModal(
       "Delete Selected Rules",
       `Are you sure you want to delete the ${selectedCbs.length} selected rules? This action cannot be undone.`,
@@ -2454,7 +2454,7 @@
           doc.body.appendChild(loadingOverlay);
         }
         loadingOverlay.style.display = 'flex';
-        
+
         let successCount = 0;
         const promises = selectedCbs.map(cb => {
           const key = cb.getAttribute('data-key');
@@ -2473,12 +2473,12 @@
         });
 
         await Promise.all(promises);
-        
+
         cachedLogicHtml = null;
         if (typeof globalShowToast === 'function') {
           globalShowToast(`Successfully deleted ${successCount} rules.`);
         }
-        
+
         // Full screen refresh of the manager
         location.reload();
       }
@@ -2486,19 +2486,19 @@
   };
 
   // Bulk duplicate selected rules
-  window.globalBulkDuplicateRules = async function() {
+  window.globalBulkDuplicateRules = async function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-    
+
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
-    
+
     let loadingOverlay = doc.getElementById('glm-bulk-loading-overlay');
     if (!loadingOverlay) {
       loadingOverlay = doc.createElement('div');
@@ -2508,7 +2508,7 @@
       doc.body.appendChild(loadingOverlay);
     }
     loadingOverlay.style.display = 'flex';
-    
+
     let successCount = 0;
     const promises = selectedCbs.map(cb => {
       const key = cb.getAttribute('data-key');
@@ -2527,18 +2527,18 @@
     });
 
     await Promise.all(promises);
-    
+
     cachedLogicHtml = null;
     if (typeof globalShowToast === 'function') {
       globalShowToast(`Successfully duplicated ${successCount} rules.`);
     }
-    
+
     // Full screen refresh of the manager
     location.reload();
   };
 
   // Clear bulk selection
-  window.globalClearBulkSelection = function() {
+  window.globalClearBulkSelection = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -2550,24 +2550,24 @@
   };
 
   // Custom delete confirm modal helper
-  window.globalShowDeleteConfirmModal = function(title, message, onConfirm) {
+  window.globalShowDeleteConfirmModal = function (title, message, onConfirm) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     // Check if exists
     let existing = doc.getElementById('glm-delete-confirm-modal');
     if (existing) existing.remove();
-    
+
     const modal = doc.createElement('div');
     modal.id = 'glm-delete-confirm-modal';
     modal.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(5,7,16,0.85); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; z-index:999999; font-family:\'Inter\',sans-serif; animation: fadeIn 0.2s ease-out;';
-    
+
     const content = doc.createElement('div');
     content.style.cssText = 'background:linear-gradient(160deg, #1d2136, #121524); border:1px solid rgba(231,76,60,0.4); border-radius:16px; padding:24px; width:90%; max-width:340px; text-align:center; box-shadow:0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);';
-    
+
     content.innerHTML = `
       <div style="font-size:40px; margin-bottom:16px;">⚠️</div>
       <h3 style="color:#fff; font-size:16px; margin:0 0 12px 0; font-weight:700;">${title}</h3>
@@ -2577,10 +2577,10 @@
         <button id="glm-del-confirm" style="flex:1; padding:10px; border-radius:8px; border:none; background:#e74c3c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; box-shadow:0 4px 15px rgba(231,76,60,0.3);">Delete</button>
       </div>
     `;
-    
+
     modal.appendChild(content);
     doc.body.appendChild(modal);
-    
+
     const close = () => { modal.remove(); };
     content.querySelector('#glm-del-cancel').onclick = close;
     content.querySelector('#glm-del-confirm').onclick = () => {
@@ -2590,29 +2590,29 @@
   };
 
   // Apply locks to hidden activities
-  window.globalApplyActivityLocks = function() {
+  window.globalApplyActivityLocks = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    
+
     const actWalk = localStorage.getItem('activity_Walk') !== 'false';
     const actHike = localStorage.getItem('activity_Hike') !== 'false';
     const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
     const actRun = localStorage.getItem('activity_Run') !== 'false';
-    
+
     const rows = doc.querySelectorAll('.logic-row');
     rows.forEach(row => {
       const activity = row.getAttribute('data-activity') || '';
       let isHidden = false;
-      
+
       if (activity.includes('walk') && !actWalk) isHidden = true;
       else if (activity.includes('hik') && !actHike) isHidden = true;
       else if (activity.includes('cycl') && !actCycle) isHidden = true;
       else if (activity.includes('bike') && !actCycle) isHidden = true;
       else if (activity.includes('run') && !actRun) isHidden = true;
-      
+
       if (isHidden) {
         row.classList.add('row-locked');
         // Add styling for row-locked if not present in the style tag
