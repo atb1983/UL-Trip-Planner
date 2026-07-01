@@ -1,9 +1,9 @@
 /**
- * SavedLocationsPresenter: Manages the UI configuration and data preparation for the Saved Locations Dialog.
+ * SavedLocationsPresenter: Manages the UI configuration and data preparation for the Favourite Locations Dialog.
  */
 const SavedLocationsPresenter = {
   /**
-   * Generates the configuration for the Saved Locations modal.
+   * Generates the configuration for the Favourite Locations modal.
    * Following the established project pattern for dialog presenters.
    * 
    * @param {boolean} isSelectionDisabled - Whether the 'Select' functionality should be suppressed.
@@ -16,7 +16,7 @@ const SavedLocationsPresenter = {
 
       return {
         html: template.evaluate().getContent(),
-        title: isSelectionDisabled ? '📍 MANAGE SAVED LOCATIONS' : '🧭 SELECT DESTINATION'
+        title: isSelectionDisabled ? '📍 MANAGE FAVOURITE LOCATIONS' : '🧭 SELECT DESTINATION'
       };
     } catch (e) {
       return ErrorHandler.format(e);

@@ -580,7 +580,7 @@ class GearRepository {
       const row = rows[i];
       const rowName = (row[idxItem] || "").toString().trim();
       if (rowName.toLowerCase() === newName.toLowerCase()) {
-        throw new Error("An item with this name already exists in your Gear Closet.");
+        throw new Error("An item with this name already exists in your Gear Inventory.");
       }
     }
 

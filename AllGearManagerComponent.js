@@ -324,7 +324,7 @@ const Component_AllGearManager = {
                   <span>📦</span> No matching items found
                  </div>
                  <div id="agm-empty-state-text" style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
-                   Your Gear Closet is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
+                   Your Gear Inventory is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
                  </div>
                  <div id="agm-empty-pw-hint" style="font-size:10px; max-width:480px; margin:-10px auto 15px auto; opacity:0.6; line-height:1.4;">
                    (e.g. exported from PackWizard)
@@ -346,7 +346,7 @@ const Component_AllGearManager = {
       <div class="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Gear Closet:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
+          <b>Gear Inventory:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
         </div>
       </div>
       <div class="agm-main-layout">

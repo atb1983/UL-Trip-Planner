@@ -51,15 +51,15 @@
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
+    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving saved locations...");
     google.script.run.withSuccessHandler(html => {
-      if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST");
+      if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
     }).globalOpenBucketListModal();
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
   function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM RECOMMENDATION ENGINE", false);
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM PACK OPTIMIZER", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -80,7 +80,7 @@
     if (typeof window.invalidateAllGearCache === 'function') {
       window.invalidateAllGearCache();
     }
-    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR CLOSET", false);
+    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR INVENTORY", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
