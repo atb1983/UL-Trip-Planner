@@ -163,7 +163,7 @@
     const d = s.data;
 
     // 0. Library Match Indicator
-    const isKnownMatch = window.cachedRichGearLibrary?.some(i => i.name.toLowerCase() === d.name.toLowerCase());
+    const isKnownMatch = window.cachedRichGearLibrary?.some(i => (i.name || '').toLowerCase() === (d.name || '').toLowerCase());
     const matchIcon = isKnownMatch ? '<span style="color:#2ecc71; margin-left:8px;" title="Matches Library Entry">💎</span>' : '';
 
     // 1. Mission Alignment Logic: Identify if gear matches the CURRENT trip forecast

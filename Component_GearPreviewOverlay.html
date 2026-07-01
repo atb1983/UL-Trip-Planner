@@ -459,7 +459,16 @@
       const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
       const isRun = normActVal.includes('run');
       const isAll = !isWalk && !isHike && !isCycle && !isRun;
-      const tempVal = tempText.toLowerCase();
+      let tempVal = (tempText || '').toLowerCase().replace(/\s+/g, '');
+      if (tempVal.includes('>18') || tempVal.includes('gt18')) tempVal = 'gt18';
+      else if (tempVal.includes('<0') || tempVal.includes('lt0')) tempVal = 'lt0';
+      else if (tempVal.includes('15') && tempVal.includes('18')) tempVal = 'range15_18';
+      else if (tempVal.includes('12') && tempVal.includes('15')) tempVal = 'range12_15';
+      else if (tempVal.includes('8') && tempVal.includes('12')) tempVal = 'range8_12';
+      else if (tempVal.includes('5') && tempVal.includes('8')) tempVal = 'range5_8';
+      else if (tempVal.includes('2') && tempVal.includes('5')) tempVal = 'range2_5';
+      else if (tempVal.includes('0') && tempVal.includes('2')) tempVal = 'range0_2';
+      else tempVal = 'any';
       const loadoutVal = loadout.toLowerCase();
       
       const actSelectHtml = `

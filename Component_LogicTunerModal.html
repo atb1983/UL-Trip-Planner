@@ -127,11 +127,11 @@
     const el = elId ? document.getElementById(elId) : null;
     const rawVal = el ? el.getAttribute('data-raw-val') : null;
     const lookupName = rawVal || name;
-    if (!lookupName || lookupName === '—') return;
+    if (!lookupName || lookupName === '—' || lookupName === '-' || lookupName.trim() === '') return;
     
     // Find rich details
     const richLibrary = getRichLibrary();
-    const item = richLibrary.find(i => i.name.toLowerCase() === lookupName.toLowerCase()) || { name: lookupName };
+    const item = richLibrary.find(i => i && i.name && i.name.toLowerCase() === lookupName.toLowerCase()) || { name: lookupName };
     
     // Create a temporary element with data attributes
     const tempEl = document.createElement('div');
@@ -333,8 +333,8 @@
       let valB = b[field];
       
       if (field === 'name') {
-        valA = a.name.toLowerCase();
-        valB = b.name.toLowerCase();
+        valA = (a.name || '').toLowerCase();
+        valB = (b.name || '').toLowerCase();
       } else if (field === 'category') {
         valA = (a.category || '').toLowerCase();
         valB = (b.category || '').toLowerCase();
