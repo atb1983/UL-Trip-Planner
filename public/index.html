@@ -23841,6 +23841,18 @@ window.globalCompletedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
+  const locInput = document.getElementById('loc-in');
+  const location = locInput ? locInput.value.trim() : '';
+  if (!location) {
+    console.log("> [PROCESS] Aborted: No active destination specified.");
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+    const miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) miniLoader.classList.add('hidden');
+    if (callback) callback();
+    return;
+  }
+
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
   
   let progressInterval;

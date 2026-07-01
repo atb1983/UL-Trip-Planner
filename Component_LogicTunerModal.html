@@ -422,7 +422,11 @@
     const matches = [];
     
     allGearItems.forEach(item => {
-      const itemLower = item.toLowerCase();
+      if (!item) return;
+      const itemName = typeof item === 'string' ? item : (item.name || '');
+      if (!itemName) return;
+      const itemLower = itemName.toLowerCase();
+      const itemIcon = typeof item === 'string' ? '' : (item.icon || '');
       // Don't include the exact current item itself
       if (itemLower === cleanName) return;
       
@@ -436,10 +440,10 @@
       
       if (matchCount > 0) {
         matches.push({
-          name: item,
+          name: itemName,
           category: categoryKey,
           tempRange: '',
-          icon: iconFn(item, categoryKey) || '👕',
+          icon: itemIcon || iconFn(itemName, categoryKey) || '👕',
           score: matchCount
         });
       }
