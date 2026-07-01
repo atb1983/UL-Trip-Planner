@@ -253,10 +253,11 @@ const GearLogicManagerComponent = {
         parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '-', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
       }
 
-      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
+      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
-      return `<div class="cell-gear-wrap">` +
-        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts} ${plusBtn}</span>` +
+      return `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
+        `${plusBtn}` +
         `</div>`;
     };
 
