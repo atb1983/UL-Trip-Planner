@@ -1456,12 +1456,15 @@
     window.globalFilterLogicTable();
   };
 
-  function highlightSearchQuery(doc, query) {
+  function highlightSearchQuery(container, query) {
+    if (!container) return;
+    const ownerDoc = container.ownerDocument || document;
+
     // Clear any existing highlight wraps
-    doc.querySelectorAll('.search-match').forEach(el => {
+    container.querySelectorAll('.search-match').forEach(el => {
       const parent = el.parentNode;
       if (parent) {
-        parent.replaceChild(doc.createTextNode(el.textContent), el);
+        parent.replaceChild(ownerDoc.createTextNode(el.textContent), el);
         parent.normalize();
       }
     });
@@ -1469,10 +1472,10 @@
     if (!query) return;
 
     // Highlight matches in badge activity/temp and gear layer lists
-    const targetElements = doc.querySelectorAll('.badge-activity, .badge-temp, .tuneable-gear span');
+    const targetElements = container.querySelectorAll('.badge-activity, .badge-temp, .tuneable-gear span');
     targetElements.forEach(el => {
       // Traverse leaf text nodes to prevent HTML breakages (e.g. icon emojis or structures)
-      const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+      const walker = ownerDoc.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
       const textNodes = [];
       let node;
       while (node = walker.nextNode()) {
@@ -1486,17 +1489,17 @@
         if (idx !== -1) {
           const parent = node.parentNode;
           if (parent && parent.className !== 'search-match') {
-            const fragment = doc.createDocumentFragment();
+            const fragment = ownerDoc.createDocumentFragment();
             let currentText = textVal;
             while (true) {
               const currentIdx = currentText.toLowerCase().indexOf(query);
               if (currentIdx === -1) break;
 
               if (currentIdx > 0) {
-                fragment.appendChild(doc.createTextNode(currentText.substring(0, currentIdx)));
+                fragment.appendChild(ownerDoc.createTextNode(currentText.substring(0, currentIdx)));
               }
 
-              const span = doc.createElement('span');
+              const span = ownerDoc.createElement('span');
               span.className = 'search-match';
               span.textContent = currentText.substring(currentIdx, currentIdx + query.length);
               fragment.appendChild(span);
@@ -1504,7 +1507,7 @@
               currentText = currentText.substring(currentIdx + query.length);
             }
             if (currentText.length > 0) {
-              fragment.appendChild(doc.createTextNode(currentText));
+              fragment.appendChild(ownerDoc.createTextNode(currentText));
             }
             parent.replaceChild(fragment, node);
           }
@@ -2002,7 +2005,7 @@
       }
     }
 
-    const th = event ? event.currentTarget : null;
+    const th = event ? (event.currentTarget || event.target.closest('th')) : null;
     if (!th) return;
     const table = th.closest('table');
     if (!table) return;
