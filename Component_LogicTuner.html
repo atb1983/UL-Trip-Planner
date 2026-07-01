@@ -433,97 +433,97 @@
    * Directly updates the table row DOM to show the override without needing a full reload.
    */
   window.globalUpdateRowFromTuner = function(key, layerKey, newValue, isSleep) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+    console.log("> [TUNER] globalUpdateRowFromTuner called. key:", key, "layerKey:", layerKey, "newValue:", newValue, "isSleep:", isSleep);
+    const doc = document;
+    const rows = Array.from(doc.querySelectorAll(`#logic-row-${key}, #sleep-logic-row-${key}`));
+    console.log("> [TUNER] Matching rows found:", rows.length);
+    if (rows.length === 0) return;
 
-    let row = doc.getElementById(`logic-row-${key}`);
-    if (!row) {
-      row = doc.getElementById(`sleep-logic-row-${key}`);
-      isSleep = !!row;
-    }
-    if (!row) return;
+    rows.forEach(row => {
+      const rowIsSleep = row.id.startsWith('sleep-logic-row-');
+      const overrideKeyToColClass = rowIsSleep ? {
+        pad: 'pad', tent: 'tent', bag: 'bag', base: 'base',
+        accessories: 'sleep-acc', dog: 'sleep-dog'
+      } : {
+        active: 'active', static: 'static', shell: 'shell', bottom: 'bottom',
+        socks: 'socks', shoes: 'shoes', gloves: 'gloves',
+        accessories: 'acc', dogActive: 'dog'
+      };
 
-    const overrideKeyToColClass = isSleep ? {
-      pad: 'pad', tent: 'tent', bag: 'bag', base: 'base',
-      accessories: 'sleep-acc', dog: 'sleep-dog'
-    } : {
-      active: 'active', static: 'static', shell: 'shell', bottom: 'bottom',
-      socks: 'socks', shoes: 'shoes', gloves: 'gloves',
-      accessories: 'acc', dogActive: 'dog'
-    };
+      const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
+      const colClass = overrideKeyToColClass[layerKey];
+      if (!colClass) return;
+      const cell = row.querySelector(`.col-${colClass}`);
+      if (!cell) return;
 
-    const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
-    const colClass = overrideKeyToColClass[layerKey];
-    const cell = row.querySelector(`.col-${colClass}`);
-    if (!cell) return;
+      // Get the "default" value (struck-through original or current text)
+      const getItemText = (el) => {
+        const clone = el.cloneNode(true);
+        const ai = clone.querySelector('.gear-action-icons');
+        if (ai) ai.remove();
+        return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
+      };
+      const defaultSpan = cell.querySelector('span[style*="line-through"]');
+      const defaultVal = defaultSpan
+        ? defaultSpan.innerText.trim()
+        : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
 
-    // Get the "default" value (struck-through original or current text)
-    const getItemText = (el) => {
-      const clone = el.cloneNode(true);
-      const ai = clone.querySelector('.gear-action-icons');
-      if (ai) ai.remove();
-      return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
-    };
-    const defaultSpan = cell.querySelector('span[style*="line-through"]');
-    const defaultVal = defaultSpan
-      ? defaultSpan.innerText.trim()
-      : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
+      const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
+      const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
+      const icon = window.globalGetGearIcon ? window.globalGetGearIcon(cleanNew, layerKey) : '👕';
 
-    const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
-    const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
-    const icon = window.globalGetGearIcon ? window.globalGetGearIcon(cleanNew, layerKey) : '👕';
+      const cleanItemText = cleanNew.replace(/'/g, "\\'");
+      const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanItemText}', {}, '${rowIsSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
+        `${icon} ${cleanNew}` +
+        `<span class="gear-action-icons">` +
+        `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanItemText}', event)" title="Remove item">&times;</span>` +
+        `</span></span>`;
 
-    const cleanItemText = cleanNew.replace(/'/g, "\\'");
-    const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanItemText}', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
-      `${icon} ${cleanNew}` +
-      `<span class="gear-action-icons">` +
-      `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanItemText}', event)" title="Remove item">&times;</span>` +
-      `</span></span>`;
+      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${rowIsSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
-    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
+      cell.innerHTML = cellIsModified
+        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
+          `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+          `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+          `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
+          `${plusBtn}` +
+          `</div>` +
+          `</div>`
+        : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
 
-    cell.innerHTML = cellIsModified
-      ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-        `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-        `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
-        `${plusBtn}` +
-        `</div>` +
-        `</div>`
-      : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
+      // Determine if any column is now overridden
+      let rowIsModified = false;
+      Object.values(overrideKeyToColClass).forEach(cc => {
+        const cEl = row.querySelector(`.col-${cc}`);
+        if (cEl && cEl.querySelector('span[style*="line-through"]')) rowIsModified = true;
+      });
 
-    // Determine if any column is now overridden
-    let rowIsModified = false;
-    Object.values(overrideKeyToColClass).forEach(cc => {
-      const cEl = row.querySelector(`.col-${cc}`);
-      if (cEl && cEl.querySelector('span[style*="line-through"]')) rowIsModified = true;
+      row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+
+      let rowBg = '#0b1021';
+      const a = (row.getAttribute('data-activity') || '').toLowerCase();
+      if (rowIsSleep) {
+        const tbody = row.parentNode;
+        const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+        rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+      } else {
+        if (a.includes('walk')) rowBg = '#0c1626';
+        else if (a.includes('hik')) rowBg = '#091c14';
+        else if (a.includes('run')) rowBg = '#220f12';
+        else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+        else if (a.includes('trek')) rowBg = '#140c1d';
+        else if (a.includes('camp')) rowBg = '#1f1309';
+        else if (a.includes('climb')) rowBg = '#15171a';
+      }
+      row.style.background = rowBg;
     });
-
-    row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-
-    let rowBg = '#0b1021';
-    const a = (row.getAttribute('data-activity') || '').toLowerCase();
-    if (isSleep) {
-      const tbody = row.parentNode;
-      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
-      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
-    } else {
-      if (a.includes('walk')) rowBg = '#0c1626';
-      else if (a.includes('hik')) rowBg = '#091c14';
-      else if (a.includes('run')) rowBg = '#220f12';
-      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
-      else if (a.includes('trek')) rowBg = '#140c1d';
-      else if (a.includes('camp')) rowBg = '#1f1309';
-      else if (a.includes('climb')) rowBg = '#15171a';
-    }
-    row.style.background = rowBg;
 
     // Invalidate cache so next open of the manager is fresh
     cachedLogicHtml = null;
   };
 
   window.addEventListener('message', function(event) {
+    console.log("> [TUNER] Iframe received postMessage:", event.data);
     if (event.data && event.data.type === 'UPDATE_ROW') {
       const d = event.data;
       window.globalUpdateRowFromTuner(d.key, d.layerKey, d.newValue, d.isSleep);
@@ -1354,48 +1354,28 @@
       return;
     }
 
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-
-    let row = doc.getElementById(`logic-row-${key}`);
-    let isSleep = false;
-    if (!row) {
-      row = doc.getElementById(`sleep-logic-row-${key}`);
-      if (row) isSleep = true;
-    }
-    if (!row) {
+    const doc = document;
+    const rows = Array.from(doc.querySelectorAll(`#logic-row-${key}, #sleep-logic-row-${key}`));
+    if (rows.length === 0) {
       if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
       return;
     }
 
+    const firstRow = rows[0];
+    const isSleep = firstRow.id.startsWith('sleep-logic-row-');
+
     const overrideKeyToColClass = isSleep ? {
-      pad: 'pad',
-      tent: 'tent',
-      bag: 'bag',
-      base: 'base',
-      accessories: 'sleep-acc',
-      dog: 'sleep-dog'
+      pad: 'pad', tent: 'tent', bag: 'bag', base: 'base',
+      accessories: 'sleep-acc', dog: 'sleep-dog'
     } : {
-      active: 'active',
-      static: 'static',
-      shell: 'shell',
-      bottom: 'bottom',
-      socks: 'socks',
-      shoes: 'shoes',
-      gloves: 'gloves',
-      accessories: 'acc',
-      dogActive: 'dog'
+      active: 'active', static: 'static', shell: 'shell', bottom: 'bottom',
+      socks: 'socks', shoes: 'shoes', gloves: 'gloves',
+      accessories: 'acc', dogActive: 'dog'
     };
 
     const colClass = overrideKeyToColClass[layerKey];
-    const cell = row.querySelector(`.col-${colClass}`);
-    if (!cell) {
-      if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
-      return;
-    }
+    const colKeys = Object.keys(overrideKeyToColClass);
+    const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
 
     const getItemText = (el) => {
       const clone = el.cloneNode(true);
@@ -1419,22 +1399,27 @@
       return getCellValueFromDOM(cEl);
     };
 
-    const defaultVal = getCellDefaultValueFromDOM(cell);
-    const currentItems = Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+    // Calculate changes based on the first matched row
+    const firstCell = firstRow.querySelector(`.col-${colClass}`);
+    if (!firstCell) {
+      if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
+      return;
+    }
+
+    const defaultVal = getCellDefaultValueFromDOM(firstCell);
+    const currentItems = Array.from(firstCell.querySelectorAll('.tuneable-gear-item')).map(getItemText);
     const updatedItems = currentItems.filter(item => item.toLowerCase() !== itemName.toLowerCase());
     const updatedStr = updatedItems.length > 0 ? updatedItems.join(' + ') : '-';
     const cellIsModified = (updatedStr !== defaultVal);
 
-    const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
-
     let parts;
-    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
+    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
     if (updatedItems.length === 0) {
       parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '-', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
     } else {
       parts = updatedItems.map(t => {
-        const originalEl = Array.from(cell.querySelectorAll('.tuneable-gear-item')).find(el => getItemText(el).toLowerCase() === t.toLowerCase());
+        const originalEl = Array.from(firstCell.querySelectorAll('.tuneable-gear-item')).find(el => getItemText(el).toLowerCase() === t.toLowerCase());
         let icon = '';
         if (originalEl) {
           const clone = originalEl.cloneNode(true);
@@ -1461,69 +1446,83 @@
     const cellHtml = cellIsModified
       ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
       `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts} ${plusBtn}</span>` +
+      `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+      `${plusBtn}` +
+      `</div>` +
       `</div>`
-      : `<div class="cell-gear-wrap">` +
-      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts} ${plusBtn}</span>` +
+      : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>${plusBtn}` +
       `</div>`;
 
-    cell.innerHTML = cellHtml;
+    // Apply the innerHTML update and modifications to ALL matching rows in the DOM
+    let finalRowIsModified = false;
+    let cleanedClothingState = {};
 
-    let rowIsModified = false;
-    const colKeys = Object.keys(overrideKeyToColClass);
-    colKeys.forEach(k => {
-      const cClass = overrideKeyToColClass[k];
-      const cEl = row.querySelector(`.col-${cClass}`);
-      if (cEl) {
-        const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
-        if (hasLineThrough) {
-          rowIsModified = true;
+    rows.forEach(row => {
+      const cellToUpdate = row.querySelector(`.col-${colClass}`);
+      if (cellToUpdate) {
+        cellToUpdate.innerHTML = cellHtml;
+      }
+
+      let rowIsModified = false;
+      colKeys.forEach(k => {
+        const cClass = overrideKeyToColClass[k];
+        const cEl = row.querySelector(`.col-${cClass}`);
+        if (cEl) {
+          const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
+          if (hasLineThrough) {
+            rowIsModified = true;
+          }
+        }
+      });
+
+      row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+      if (row === firstRow) {
+        finalRowIsModified = rowIsModified;
+      }
+
+      let rowBg = '#0b1021';
+      const a = (row.getAttribute('data-activity') || '').toLowerCase();
+      if (isSleep) {
+        const tbody = row.parentNode;
+        const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+        rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+      } else {
+        if (a.includes('walk')) rowBg = '#0c1626';
+        else if (a.includes('hik')) rowBg = '#091c14';
+        else if (a.includes('run')) rowBg = '#220f12';
+        else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+        else if (a.includes('trek')) rowBg = '#140c1d';
+        else if (a.includes('camp')) rowBg = '#1f1309';
+        else if (a.includes('climb')) rowBg = '#15171a';
+      }
+      row.style.background = rowBg;
+
+      const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
+      if (actionsCell) {
+        if (rowIsModified) {
+          actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
+        } else {
+          actionsCell.innerHTML = '';
         }
       }
+
+      const activityStr = row.getAttribute('data-activity') || '';
+      const tempStr = row.getAttribute('data-temp') || '';
+      const loadoutStr = row.getAttribute('data-loadout') || '';
+      const cellValues = colKeys.map(k => {
+        const cClass = overrideKeyToColClass[k];
+        const cEl = row.querySelector(`.col-${cClass}`);
+        return cEl ? getCellValueFromDOM(cEl) : '';
+      }).join(' ');
+      row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
     });
 
-    row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-
-    let rowBg = '#0b1021';
-    const a = (row.getAttribute('data-activity') || '').toLowerCase();
-    if (isSleep) {
-      const tbody = row.parentNode;
-      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
-      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
-    } else {
-      if (a.includes('walk')) rowBg = '#0c1626';
-      else if (a.includes('hik')) rowBg = '#091c14';
-      else if (a.includes('run')) rowBg = '#220f12';
-      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
-      else if (a.includes('trek')) rowBg = '#140c1d';
-      else if (a.includes('camp')) rowBg = '#1f1309';
-      else if (a.includes('climb')) rowBg = '#15171a';
-    }
-    row.style.background = rowBg;
-
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      if (rowIsModified) {
-        actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
-      } else {
-        actionsCell.innerHTML = '';
-      }
-    }
-
-    const activityStr = row.getAttribute('data-activity') || '';
-    const tempStr = row.getAttribute('data-temp') || '';
-    const loadoutStr = row.getAttribute('data-loadout') || '';
-    const cellValues = colKeys.map(k => {
-      const cClass = overrideKeyToColClass[k];
-      const cEl = row.querySelector(`.col-${cClass}`);
-      return cEl ? getCellValueFromDOM(cEl) : '';
-    }).join(' ');
-    row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
-
-    const cleanedClothingState = {};
+    // Compute final cleaned clothing state for logic override
     colKeys.forEach(k => {
       const cClass = overrideKeyToColClass[k];
-      const cEl = row.querySelector(`.col-${cClass}`);
+      const cEl = firstRow.querySelector(`.col-${cClass}`);
       if (cEl) {
         cleanedClothingState[k] = getCellValueFromDOM(cEl);
       } else {
@@ -1532,7 +1531,7 @@
     });
 
     const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    if (!rowIsModified) {
+    if (!finalRowIsModified) {
       delete logicOverrides[key];
     } else {
       logicOverrides[key] = cleanedClothingState;
@@ -1551,12 +1550,10 @@
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    if (!rowIsModified) {
+    if (!finalRowIsModified) {
       google.script.run
         .withSuccessHandler(() => {
           if (spinner) spinner.classList.add('hidden');
-          const pProcess = (window.parent && typeof window.parent.process === 'function') ? window.parent.process : (typeof window.process === 'function' ? window.process : null);
-          if (pProcess) pProcess(true);
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
         .withFailureHandler(err => {
@@ -1568,8 +1565,6 @@
       google.script.run
         .withSuccessHandler(() => {
           if (spinner) spinner.classList.add('hidden');
-          const pProcess = (window.parent && typeof window.parent.process === 'function') ? window.parent.process : (typeof window.process === 'function' ? window.process : null);
-          if (pProcess) pProcess(true);
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
         .withFailureHandler(err => {

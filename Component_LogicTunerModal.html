@@ -9,7 +9,7 @@
           <div class="ltm-title">Tune Gear Suggestion</div>
           <div class="ltm-subtitle">
             <span class="ltm-layer-pill" id="tuner-logic-type-display">LAYER</span>
-            <span class="ltm-subtitle-text">for <span id="tuner-context-display">—</span></span>
+            <span class="ltm-subtitle-text">ACTIVE for <span id="tuner-context-display">—</span></span>
           </div>
         </div>
       </div>
@@ -31,7 +31,16 @@
         </div>
         <div class="ltm-compare-arrow">→</div>
         <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
-          <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event)" style="position: absolute; top: 6px; right: 8px; font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
+          <div style="position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 10;">
+            <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event)" style="font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
+            <span class="ltm-block-clear" onclick="
+              event.stopPropagation();
+              document.getElementById('tuner-search-input').value = '-';
+              document.getElementById('tuner-new-preview').textContent = '-';
+              document.getElementById('tuner-new-preview-icon').textContent = '❌';
+              updateSaveButtonVisibility();
+            " style="font-size: 11px; opacity: 0.6; cursor: pointer; color: #ff7675; display: inline-block;" title="Clear Selection">❌</span>
+          </div>
           <div class="ltm-compare-icon" id="tuner-new-preview-icon"></div>
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">New Override</div>
@@ -198,7 +207,7 @@
     const tempIcon = getTempIconFromLabel(range);
 
     document.getElementById('tuner-context-display').innerHTML = `
-      <span style="opacity: 0.8; font-weight: 800; text-transform: uppercase;">${activeActivity}</span> · 
+      <span style="opacity: 0.8; font-weight: 800; text-transform: uppercase;">${activeActivity}</span> at 
       <span class="badge-temp" style="background:${tempStyles.bg}; border:1px solid ${tempStyles.border}; color:${tempStyles.text}; padding:2px 8px; border-radius:4px; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px; margin-left: 4px; vertical-align: middle;">
         ${tempIcon} ${range}
       </span>
@@ -462,8 +471,14 @@
       '</div>';
 
     const render = (alts) => {
-      if (window.cachedMasterGearList) {
+      const richLib = getRichLibrary();
+      if (window.cachedMasterGearList && window.cachedMasterGearList.length > 0) {
         allGearItems = window.cachedMasterGearList;
+      } else if (richLib && richLib.length > 0) {
+        allGearItems = richLib.filter(i => i && i.name).map(i => i.name);
+      }
+
+      if (allGearItems && allGearItems.length > 0) {
         displayAlternatives(alts);
       } else {
         google.script.run
