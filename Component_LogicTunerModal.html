@@ -9,7 +9,7 @@
           <div class="ltm-title">Tune Gear Suggestion</div>
           <div class="ltm-subtitle">
             <span class="ltm-layer-pill" id="tuner-logic-type-display">LAYER</span>
-            <span class="ltm-subtitle-text">ACTIVE for <span id="tuner-context-display">—</span></span>
+            <span class="ltm-subtitle-text">for <span id="tuner-context-display">—</span></span>
           </div>
         </div>
       </div>
@@ -32,12 +32,11 @@
         <div class="ltm-compare-arrow">→</div>
         <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
           <div style="position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 10;">
-            <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event)" style="font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
+            <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event, 'tuner-new-preview')" style="font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
             <span class="ltm-block-clear" onclick="
               event.stopPropagation();
               document.getElementById('tuner-search-input').value = '-';
-              document.getElementById('tuner-new-preview').textContent = '-';
-              document.getElementById('tuner-new-preview-icon').textContent = '❌';
+              updateNewPreview('-');
               updateSaveButtonVisibility();
             " style="font-size: 11px; opacity: 0.6; cursor: pointer; color: #ff7675; display: inline-block;" title="Clear Selection">❌</span>
           </div>
@@ -60,16 +59,14 @@
             placeholder="Search entire gear closet..."
             oninput="
               const v = this.value;
-              const icon = v ? (window.globalGetGearIcon ? window.globalGetGearIcon(v, currentLogicType) : '') : '';
-              document.getElementById('tuner-new-preview').textContent = v || '—';
-              document.getElementById('tuner-new-preview-icon').textContent = v ? icon : '';
+              updateNewPreview(v);
               filterGearAlternatives(v);
               document.getElementById('ltm-clear-btn').classList.toggle('hidden', !v);
               updateSaveButtonVisibility();
             "
             autocomplete="off"
           ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
-            onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
+            onclick="document.getElementById('tuner-search-input').value=''; updateNewPreview('—'); filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
         </div>
         <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease;">✨</button>
       </div>
@@ -113,16 +110,28 @@
   function getRichLibrary() {
     const iframe = document.querySelector('#modal-body iframe');
     const iframeWin = iframe ? iframe.contentWindow : null;
-    return window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || (iframeWin ? iframeWin.cachedRichGearLibrary : []) || [];
+    const rawLib = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || (iframeWin ? iframeWin.cachedRichGearLibrary : []) || [];
+    return rawLib.map(i => {
+      if (!i) return i;
+      return {
+        ...i,
+        name: i.name || i.item || '',
+        displayName: i.displayName || i.listSubtitle || '',
+        brand: i.brand || ''
+      };
+    });
   }
 
-  function editGearElement(name, event) {
+  function editGearElement(name, event, elId) {
     if (event) event.stopPropagation();
-    if (!name || name === '—') return;
+    const el = elId ? document.getElementById(elId) : null;
+    const rawVal = el ? el.getAttribute('data-raw-val') : null;
+    const lookupName = rawVal || name;
+    if (!lookupName || lookupName === '—') return;
     
     // Find rich details
     const richLibrary = getRichLibrary();
-    const item = richLibrary.find(i => i.name.toLowerCase() === name.toLowerCase()) || { name: name };
+    const item = richLibrary.find(i => i.name.toLowerCase() === lookupName.toLowerCase()) || { name: lookupName };
     
     // Create a temporary element with data attributes
     const tempEl = document.createElement('div');
@@ -199,7 +208,7 @@
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
-    const activeActivity = apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || 'Trip';
+    const activeActivity = apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
     
     // Color grade temperature & add border
     const tempVal = getTempValueFromLabel(range);
@@ -216,10 +225,15 @@
     const iconFn = window.globalGetGearIcon || (() => '');
     const currentIcon = iconFn(currentItem, logicType);
     document.getElementById('tuner-current-item-icon').textContent = currentIcon;
-    document.getElementById('tuner-current-item').textContent = currentItem || '—';
-    document.getElementById('tuner-new-preview-icon').textContent = '';
-    document.getElementById('tuner-new-preview').textContent = '—';
+
+    const enrichedCurrent = enrichItem(currentItem);
+    const currentBrand = enrichedCurrent.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${enrichedCurrent.brand}</span>` : '';
+    const curEl = document.getElementById('tuner-current-item');
+    curEl.setAttribute('data-raw-val', currentItem || '');
+    curEl.innerHTML = `${currentBrand}${enrichedCurrent.name}`;
+
     document.getElementById('tuner-search-input').value = '';
+    updateNewPreview('—');
     document.getElementById('tuner-search-input').disabled = false;
     document.getElementById('ltm-clear-btn').classList.add('hidden');
 
@@ -272,10 +286,29 @@
   let alternativesSortField = 'weight';
   let alternativesSortAsc = true;
 
+  function updateNewPreview(val) {
+    const el = document.getElementById('tuner-new-preview');
+    el.setAttribute('data-raw-val', val || '');
+    if (!val || val === '—' || val === '-') {
+      el.innerHTML = val || '—';
+      document.getElementById('tuner-new-preview-icon').textContent = '';
+      return;
+    }
+    const enriched = enrichItem(val);
+    const brandSpan = enriched.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${enriched.brand}</span>` : '';
+    el.innerHTML = `${brandSpan}${enriched.name}`;
+    const iconFn = window.globalGetGearIcon || (() => '');
+    document.getElementById('tuner-new-preview-icon').textContent = enriched.icon || iconFn(val, currentLogicType);
+  }
+
   function enrichItem(item) {
     const richLibrary = getRichLibrary();
-    const nameStr = typeof item === 'string' ? item : (item.name || '');
-    const found = richLibrary.find(i => i && ((i.name && i.name.toLowerCase() === nameStr.toLowerCase()) || (i.displayName && i.displayName.toLowerCase() === nameStr.toLowerCase())));
+    const nameStr = typeof item === 'string' ? item : (item.name || item.item || '');
+    const found = richLibrary.find(i => i && (
+      (i.name && i.name.toLowerCase().trim() === nameStr.toLowerCase().trim()) || 
+      (i.displayName && i.displayName.toLowerCase().trim() === nameStr.toLowerCase().trim()) ||
+      (i.brand && i.brand.toLowerCase().trim() === nameStr.toLowerCase().trim())
+    ));
 
     return {
       name: found ? (found.displayName || found.name) : nameStr,
@@ -595,12 +628,9 @@
   }
 
   function selectAlternative(item) {
-    const iconFn = window.globalGetGearIcon || (() => '');
-    const icon = iconFn(item, currentLogicType);
     const input = document.getElementById('tuner-search-input');
-    input.value = item;
-    document.getElementById('tuner-new-preview-icon').textContent = icon;
-    document.getElementById('tuner-new-preview').textContent = item;
+    if (input) input.value = item;
+    updateNewPreview(item);
     document.getElementById('ltm-clear-btn').classList.remove('hidden');
     
     // Highlight selected row in the new table layout
