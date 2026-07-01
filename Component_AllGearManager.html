@@ -412,6 +412,45 @@
   };
 
   /**
+   * Imports the default gear list (atb1983's Pack.csv) into MongoDB and IndexedDB.
+   */
+  window.globalImportDefaultGear = async function() {
+    try {
+      if (typeof globalShowToast === 'function') globalShowToast("Fetching sample gear library...", "info");
+      const res = await fetch("atb1983's Pack.csv");
+      if (!res.ok) throw new Error("Failed to fetch sample gear CSV file.");
+      const masterCsvText = await res.text();
+      
+      const masterData = window.GearDataImporter.parseCSV(masterCsvText);
+      const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+      
+      if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
+      await new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          .seedCategoryServer('Master Gear', master2D);
+      });
+
+      if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
+      await window.GearDataImporter.cacheData('Master Gear', masterData);
+      
+      if (typeof globalShowToast === 'function') globalShowToast("Gear library successfully imported!", "success");
+      
+      if (typeof window.loadAllGearManager === 'function') {
+        window.loadAllGearManager();
+      } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
+        window.parent.loadAllGearManager();
+      } else {
+        location.reload();
+      }
+    } catch (err) {
+      console.error(err);
+      if (typeof globalShowToast === 'function') globalShowToast("Failed to import default gear: " + err.message, "error");
+    }
+  };
+
+  /**
    * Handles selecting a file for PackWizard sync.
    */
   window.globalHandlePackWizardFile = function(input) {
@@ -752,7 +791,10 @@
       const colMap = targetHeaders.map(h => headers.indexOf(h.toLowerCase()));
 
       const mappedRows = rows.map(r => {
-        return colMap.map(idx => {
+        return colMap.map((idx, colIdx) => {
+          if (targetHeaders[colIdx] === 'listSubtitle' || targetHeaders[colIdx] === 'listTitle') {
+            return '';
+          }
           const val = r[idx];
           return val === undefined ? '' : val.trim();
         });

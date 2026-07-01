@@ -107,6 +107,7 @@ const GearDataImporter = {
       const entry = {};
       for (let j = 0; j < headers.length; j++) {
         const headerName = headers[j] || `column_${j}`;
+        if (headerName === 'listSubtitle' || headerName === 'listTitle') continue;
         entry[headerName] = values[j] !== undefined ? values[j].trim() : '';
       }
       result.push(entry);
@@ -200,13 +201,13 @@ const GearDataImporter = {
         return cachedData;
       }
       
-      console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB. Importing from CSV.`);
-      const importedData = await this.importGearDataFromCSV(csvFilePath, dataType);
+      if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
+        console.log(`> [IMPORTER] Welcome dialog not completed yet. Skipping auto-import of CSV for ${dataType}.`);
+        return [];
+      }
       
-      await this.cacheData(dataType, importedData);
-      console.log(`> [IMPORTER] Cached ${dataType} data in IndexedDB.`);
-      
-      return importedData;
+      console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB. Skipping CSV import fallback.`);
+      return [];
     } catch (error) {
       console.error(`> [IMPORTER] Error loading ${dataType} data:`, error);
       throw error;
@@ -229,7 +230,18 @@ const GearDataImporter = {
         const transaction = db.transaction(['gearData'], 'readonly');
         const store = transaction.objectStore('gearData');
         const request = store.get(dataType);
-        request.onsuccess = (event) => resolve(event.target.result || null);
+        request.onsuccess = (event) => {
+          const res = event.target.result || null;
+          if (res && Array.isArray(res)) {
+            res.forEach(item => {
+              if (item) {
+                delete item.listSubtitle;
+                delete item.listTitle;
+              }
+            });
+          }
+          resolve(res);
+        };
         request.onerror = (event) => reject(event.target.error);
       });
     } catch (error) {
