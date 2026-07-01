@@ -1368,8 +1368,10 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
       return [];
     }
 
-    const alternatives = new Map(); // Use a Map to store unique items by name
-    const targetActivity = activity ? activity.split(' ')[0].toLowerCase() : 'hiking';
+    const alternatives = new Map();
+    const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+    const cleanActivity = activity ? activity.replace(emojiRegex, '').trim() : '';
+    const targetActivity = cleanActivity ? cleanActivity.split(' ')[0].toLowerCase() : 'hiking';
 
     sheetValues.slice(1).forEach(row => {
       const sheetActivity = section === 'sleep' ? '' : (row[activityColIdx] || "").toString().toLowerCase();

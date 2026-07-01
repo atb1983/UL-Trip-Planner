@@ -13,19 +13,17 @@ Login,
 ⚙️ Pack Optimizer dialog
    - select all button should only select visible rows for that ´group´ i.e if groupping by cycling and select all  , it should be applicable to only cycling rows
    
-    Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
-    Do not have the concept of custom rows. we update rows directly.
     Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
 👕 Tune Gear Suggestion
-    the dialog can we wider 
-    we ahve une Gear Suggestion ACTIVE for Trip · >18º  can we color grade the temperature and add a border as we do in other parts of the app ?, we should also mention the activity selected,
+    we should also mention the activity selected,
     next to the filter(search) have a ´magic button´ that autocally select the ´best´ cloth usually the lightest 
     Suggested Alternatives  table should include a grams column , and teh temperatures could be color graded as well
     Sort by weight by default, and mark teh first one (lighter with a feather icon)
     Remvoe the ´Select →´ text as it is not needed
     the user can sort by if clicking on any oclumn of that suggested altenratives table
+    delete item refreshes the whole app instead of a soft refresh. and it doesnt´seem to work 
 
     Live Global Filter: Fix search filtering so that when a user begins typing in the Tune Gear dialog, it dynamically filters matching items from the entire gear closet, not just the active category.
     Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
