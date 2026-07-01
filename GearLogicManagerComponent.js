@@ -294,9 +294,7 @@ const GearLogicManagerComponent = {
         else rowBg = idx % 2 === 0 ? '#111526' : '#0b1021';
       }
 
-      if (isModified) {
-        rowBg = '#162238';
-      }
+
 
       const selectCell = `
         <td class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
@@ -311,7 +309,7 @@ const GearLogicManagerComponent = {
           : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
 
         return `
-          <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}" 
               id="sleep-logic-row-${r.key}"
               data-key="${r.key}"
               data-modified="${isModified}" 
@@ -343,7 +341,7 @@ const GearLogicManagerComponent = {
         const cleanActivity = r.activity.replace(emojiRegex, '').trim();
 
         return `
-          <tr class="logic-row ${isModified ? 'row-modified' : ''} ${isGroupEnd ? 'group-end' : ''}" 
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}" 
               id="logic-row-${r.key}"
               data-key="${r.key}"
               data-modified="${isModified}" 
@@ -899,6 +897,9 @@ const GearLogicManagerComponent = {
           font-size: 11px;
           font-weight: 600;
           transition: color 0.2s;
+          display: inline-flex;
+          align-items: center;
+          height: 26px;
         }
         .glm-bulk-cancel-btn:hover {
           color: #fff;
@@ -1423,9 +1424,10 @@ const GearLogicManagerComponent = {
           vertical-align: middle !important;
         }
         .btn-preview-row {
-          display: inline-flex !important;
+          display: flex !important;
           align-items: center !important;
           justify-content: center !important;
+          margin: 0 auto !important;
           vertical-align: middle !important;
           line-height: 1 !important;
           transition: all 0.2s ease !important;

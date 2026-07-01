@@ -41,25 +41,28 @@
       </div>
 
       <!-- Search -->
-      <div class="ltm-search-wrap">
-        <span class="ltm-search-icon">🔍</span>
-        <input
-          type="text"
-          id="tuner-search-input"
-          class="ltm-search-input"
-          placeholder="Search gear library or type a custom item…"
-          oninput="
-            const v = this.value;
-            const icon = v ? (window.globalGetGearIcon ? window.globalGetGearIcon(v, currentLogicType) : '') : '';
-            document.getElementById('tuner-new-preview').textContent = v || '—';
-            document.getElementById('tuner-new-preview-icon').textContent = v ? icon : '';
-            filterGearAlternatives(v);
-            document.getElementById('ltm-clear-btn').classList.toggle('hidden', !v);
-            updateSaveButtonVisibility();
-          "
-          autocomplete="off"
-        ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
-          onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
+      <div style="display:flex; gap:8px; align-items:center; width:100%; flex-shrink:0;">
+        <div class="ltm-search-wrap" style="flex:1;">
+          <span class="ltm-search-icon">🔍</span>
+          <input
+            type="text"
+            id="tuner-search-input"
+            class="ltm-search-input"
+            placeholder="Search entire gear closet..."
+            oninput="
+              const v = this.value;
+              const icon = v ? (window.globalGetGearIcon ? window.globalGetGearIcon(v, currentLogicType) : '') : '';
+              document.getElementById('tuner-new-preview').textContent = v || '—';
+              document.getElementById('tuner-new-preview-icon').textContent = v ? icon : '';
+              filterGearAlternatives(v);
+              document.getElementById('ltm-clear-btn').classList.toggle('hidden', !v);
+              updateSaveButtonVisibility();
+            "
+            autocomplete="off"
+          ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
+            onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
+        </div>
+        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; padding:0 14px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer; height:38px; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-family:inherit; transition: all 0.2s ease;">✨ Auto-select Best</button>
       </div>
 
       <!-- Alternatives list -->
@@ -181,7 +184,19 @@
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
-    document.getElementById('tuner-context-display').textContent = `${apiResult?.activity || 'Trip'} · ${range}`;
+    const activeActivity = apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || 'Trip';
+    
+    // Color grade temperature & add border
+    const tempVal = getTempValueFromLabel(range);
+    const tempStyles = getTempStyles(tempVal);
+    const tempIcon = getTempIconFromLabel(range);
+
+    document.getElementById('tuner-context-display').innerHTML = `
+      <span style="opacity: 0.8; font-weight: 800; text-transform: uppercase;">${activeActivity}</span> · 
+      <span class="badge-temp" style="background:${tempStyles.bg}; border:1px solid ${tempStyles.border}; color:${tempStyles.text}; padding:2px 8px; border-radius:4px; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px; margin-left: 4px; vertical-align: middle;">
+        ${tempIcon} ${range}
+      </span>
+    `;
 
     const iconFn = window.globalGetGearIcon || (() => '');
     const currentIcon = iconFn(currentItem, logicType);
@@ -205,19 +220,182 @@
       '<div class="ltm-list-loading"><div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div><span>Loading gear items…</span></div>';
   };
 
-  function createAlternativeRow(name, category, tempRange, icon) {
-    const row = document.createElement('div');
-    row.className = 'ltm-row';
-    const rangeBadge = tempRange ? `<span style="font-size:10px; opacity:0.5; margin-right:8px; padding:2px 6px; background:rgba(255,255,255,0.06); border-radius:4px;">${tempRange}</span>` : '';
-    const cleanName = name.replace(/'/g, "\\'");
-    row.innerHTML = `<span class="ltm-row-icon">${icon || '👕'}</span>` +
-      `<span class="ltm-row-name">${name}</span>` +
-      `${rangeBadge}` +
-      `<span class="ltm-row-edit" onclick="editGearElement('${cleanName}', event)" style="padding: 2px 6px; margin-right: 8px; opacity: 0.5; cursor: pointer;" title="Edit item details">✏️</span>` +
-      `<span class="ltm-row-pick">Select →</span>`;
-    row.onclick = (e) => { event = e; selectAlternative(name); };
-    return row;
+  // Temperature parsing helpers
+  function normalizeTempLabel(lbl) {
+    if (!lbl) return '';
+    return lbl.toString()
+      .toLowerCase()
+      .replace(/°c|°|º|c/g, '')
+      .replace(/–|-/g, '_')
+      .replace(/\s+/g, '')
+      .trim();
   }
+
+  function getTempValueFromLabel(label) {
+    const normLabel = normalizeTempLabel(label);
+    const match = (window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || []).find(tr => {
+      if (normLabel.includes('any')) return tr.val === 'any';
+      if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+      if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+      return normalizeTempLabel(tr.label) === normLabel;
+    });
+    return match ? match.val : 'any';
+  }
+
+  function getTempIconFromLabel(label) {
+    const normLabel = normalizeTempLabel(label);
+    const match = (window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || []).find(tr => {
+      if (normLabel.includes('any')) return tr.val === 'any';
+      if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+      if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+      return normalizeTempLabel(tr.label) === normLabel;
+    });
+    return match ? match.i : '🌡️';
+  }
+
+  let currentAlternatives = [];
+  let alternativesSortField = 'weight';
+  let alternativesSortAsc = true;
+
+  function enrichItem(item) {
+    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    const nameStr = typeof item === 'string' ? item : (item.name || '');
+    const found = richLibrary.find(i => i.name.toLowerCase() === nameStr.toLowerCase());
+    
+    return {
+      name: nameStr,
+      category: item.category || (found ? found.category : currentLogicType),
+      tempRange: item.tempRange || (found ? found.tempRange || found.temp : ''),
+      icon: item.icon || (found ? found.icon : (window.globalGetGearIcon ? window.globalGetGearIcon(nameStr, currentLogicType) : '👕')),
+      weight: found && found.weight !== undefined && found.weight !== null ? parseFloat(found.weight) : 999999
+    };
+  }
+
+  function sortAlternatives(field) {
+    if (alternativesSortField === field) {
+      alternativesSortAsc = !alternativesSortAsc;
+    } else {
+      alternativesSortField = field;
+      alternativesSortAsc = true;
+    }
+    
+    currentAlternatives.sort((a, b) => {
+      let valA = a[field];
+      let valB = b[field];
+      
+      if (field === 'name') {
+        valA = a.name.toLowerCase();
+        valB = b.name.toLowerCase();
+      } else if (field === 'temp') {
+        valA = getTempValueFromLabel(a.tempRange);
+        valB = getTempValueFromLabel(b.tempRange);
+      }
+      
+      if (valA < valB) return alternativesSortAsc ? -1 : 1;
+      if (valA > valB) return alternativesSortAsc ? 1 : -1;
+      return 0;
+    });
+    
+    renderAlternativesRows();
+  }
+
+  function renderAlternativesRows() {
+    const listContainer = document.getElementById('tuner-alternatives-list');
+    listContainer.innerHTML = '';
+
+    if (currentAlternatives.length === 0) {
+      listContainer.innerHTML = '<div class="ltm-list-empty">No specific matches — search the library above or type a custom name.</div>';
+      return;
+    }
+
+    const tableWrap = document.createElement('div');
+    tableWrap.style.cssText = 'width:100%; overflow-x:auto;';
+    
+    const table = document.createElement('table');
+    table.className = 'ltm-alternatives-table';
+    table.style.cssText = 'width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;';
+    
+    // Sort indicators
+    const getIndicator = (field) => {
+      if (alternativesSortField !== field) return ' ⇅';
+      return alternativesSortAsc ? ' ▴' : ' ▾';
+    };
+
+    table.innerHTML = `
+      <thead>
+        <tr style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); height: 32px;">
+          <th onclick="sortAlternatives('name')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px;">Alternative Item${getIndicator('name')}</th>
+          <th onclick="sortAlternatives('temp')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; text-align: center; width: 110px;">Temp Range${getIndicator('temp')}</th>
+          <th onclick="sortAlternatives('weight')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; text-align: right; width: 90px;">Weight${getIndicator('weight')}</th>
+        </tr>
+      </thead>
+      <tbody id="tuner-alternatives-tbody"></tbody>
+    `;
+
+    const tbody = table.querySelector('#tuner-alternatives-tbody');
+    
+    // Find index of first item with weight < 999999
+    const lightestIdx = currentAlternatives.findIndex(a => a.weight < 999999);
+
+    currentAlternatives.forEach((alt, idx) => {
+      const tr = document.createElement('tr');
+      tr.style.cssText = 'border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer; height: 38px; transition: background 0.15s;';
+      tr.className = 'tuner-alternative-row';
+      tr.onclick = (e) => { selectAlternative(alt.name); };
+      
+      // Hover effects
+      tr.onmouseenter = () => { tr.style.background = 'rgba(255, 255, 255, 0.03)'; };
+      tr.onmouseleave = () => { tr.style.background = ''; };
+
+      // Temp badge
+      let tempBadge = '';
+      if (alt.tempRange && alt.tempRange !== '-') {
+        const val = getTempValueFromLabel(alt.tempRange);
+        const tStyles = getTempStyles(val);
+        const icon = getTempIconFromLabel(alt.tempRange);
+        tempBadge = `<span style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text}; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; display:inline-flex; align-items:center; gap:3px;">${icon} ${alt.tempRange}</span>`;
+      } else {
+        tempBadge = `<span style="opacity: 0.25;">-</span>`;
+      }
+
+      // Weight and feather mark
+      const isLightest = idx === lightestIdx;
+      const weightDisplay = alt.weight < 999999 ? `${alt.weight}g` : '-';
+      const featherMark = isLightest ? `<span title="Lightest Suggested Alternative" style="margin-right: 4px; font-size: 11px;">🪶</span>` : '';
+
+      const cleanItem = alt.name.replace(/'/g, "\\'");
+      
+      tr.innerHTML = `
+        <td style="padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; vertical-align: middle;">
+          <span style="margin-right: 8px; font-size: 14px;">${alt.icon || '👕'}</span>
+          <span style="font-weight: 500; color: #eee;">${alt.name}</span>
+          <span onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+        </td>
+        <td style="padding: 6px 12px; text-align: center; vertical-align: middle;">${tempBadge}</td>
+        <td style="padding: 6px 12px; text-align: right; font-weight: 700; color: ${isLightest ? '#2ecc71' : 'rgba(255,255,255,0.7)'}; vertical-align: middle;">
+          ${featherMark}${weightDisplay}
+        </td>
+      `;
+      
+      tbody.appendChild(tr);
+    });
+
+    tableWrap.appendChild(table);
+    listContainer.appendChild(tableWrap);
+  }
+
+  window.autoSelectBestAlternative = function(event) {
+    if (event) event.stopPropagation();
+    if (currentAlternatives && currentAlternatives.length > 0) {
+      const validAlts = currentAlternatives.filter(a => a.weight < 999999);
+      if (validAlts.length > 0) {
+        const sorted = [...validAlts].sort((a, b) => a.weight - b.weight);
+        selectAlternative(sorted[0].name);
+      } else {
+        selectAlternative(currentAlternatives[0].name);
+      }
+    }
+  };
 
   function getSimilarGearItems(currentItemName, categoryKey) {
     if (!currentItemName || currentItemName === '—') return [];
@@ -297,13 +475,9 @@
   }
 
   function displayAlternatives(alts) {
-    const listContainer = document.getElementById('tuner-alternatives-list');
-    listContainer.innerHTML = '';
-
     const currentItem = document.getElementById('tuner-current-item').textContent.trim();
     const similar = getSimilarGearItems(currentItem, currentLogicType);
 
-    // Combine them, avoiding duplicates by name
     const seen = new Set();
     const combined = [];
 
@@ -313,12 +487,7 @@
         const cleanName = alt.name.trim();
         if (!seen.has(cleanName)) {
           seen.add(cleanName);
-          combined.push({
-            name: alt.name,
-            category: alt.category,
-            tempRange: alt.tempRange,
-            icon: alt.icon
-          });
+          combined.push(enrichItem(alt));
         }
       });
     }
@@ -328,19 +497,14 @@
       const cleanName = sim.name.trim();
       if (!seen.has(cleanName)) {
         seen.add(cleanName);
-        combined.push(sim);
+        combined.push(enrichItem(sim));
       }
     });
 
-    if (combined.length === 0) {
-      listContainer.innerHTML = '<div class="ltm-list-empty">No specific matches — search the library above or type a custom name.</div>';
-      return;
-    }
-
-    combined.forEach(alt => {
-      const row = createAlternativeRow(alt.name, alt.category, alt.tempRange, alt.icon);
-      listContainer.appendChild(row);
-    });
+    currentAlternatives = combined;
+    alternativesSortField = 'weight';
+    alternativesSortAsc = true;
+    sortAlternatives('weight');
   }
 
   function filterGearAlternatives(query) {
@@ -349,28 +513,16 @@
       return;
     }
 
-    const listContainer = document.getElementById('tuner-alternatives-list');
     const lowerQuery = query.toLowerCase();
-    const filtered = allGearItems.filter(item => item.toLowerCase().includes(lowerQuery));
-    const iconFn = window.globalGetGearIcon || (() => '');
-
-    listContainer.innerHTML = '';
-    if (filtered.length === 0) {
-      listContainer.innerHTML = `<div class="ltm-list-empty">No matches — "<b>${query}</b>" will be saved as a custom item.</div>`;
-      return;
-    }
-    filtered.slice(0, 40).forEach(item => {
-      const row = document.createElement('div');
-      row.className = 'ltm-row';
-      const icon = iconFn(item, currentLogicType);
-      const cleanItem = item.replace(/'/g, "\\'");
-      row.innerHTML = `<span class="ltm-row-icon">${icon}</span>` +
-        `<span class="ltm-row-name">${item}</span>` +
-        `<span class="ltm-row-edit" onclick="editGearElement('${cleanItem}', event)" style="padding: 2px 6px; margin-right: 8px; opacity: 0.5; cursor: pointer;" title="Edit item details">✏️</span>` +
-        `<span class="ltm-row-pick">Select →</span>`;
-      row.onclick = (e) => { event = e; selectAlternative(item); };
-      listContainer.appendChild(row);
-    });
+    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    
+    // Filter from the entire gear closet
+    const matches = richLibrary.filter(item => item.name && item.name.toLowerCase().includes(lowerQuery));
+    
+    currentAlternatives = matches.map(item => enrichItem(item));
+    alternativesSortField = 'weight';
+    alternativesSortAsc = true;
+    sortAlternatives('weight');
   }
 
   function selectAlternative(item) {
@@ -381,9 +533,19 @@
     document.getElementById('tuner-new-preview-icon').textContent = icon;
     document.getElementById('tuner-new-preview').textContent = item;
     document.getElementById('ltm-clear-btn').classList.remove('hidden');
-    // Highlight selected row
-    document.querySelectorAll('#tuner-alternatives-list .ltm-row, #tuner-alternatives-list .tuner-alternative-row').forEach(r => r.classList.remove('ltm-row-selected', 'selected'));
-    if (event && event.currentTarget) event.currentTarget.classList.add('ltm-row-selected', 'selected');
+    
+    // Highlight selected row in the new table layout
+    document.querySelectorAll('#tuner-alternatives-list tr.tuner-alternative-row').forEach(tr => {
+      const nameCol = tr.querySelector('td span:nth-child(2)');
+      if (nameCol && nameCol.textContent.trim() === item) {
+        tr.style.background = 'rgba(52, 152, 219, 0.15)';
+        tr.style.borderColor = 'rgba(52, 152, 219, 0.3)';
+      } else {
+        tr.style.background = '';
+        tr.style.borderColor = '';
+      }
+    });
+    
     updateSaveButtonVisibility();
   }
 
@@ -491,7 +653,7 @@
   /* ── Panel ── */
   .ltm-panel {
     width: 100%;
-    max-width: 520px;
+    max-width: 760px;
     height: 600px;
     background: linear-gradient(160deg, #181c2e, #111420);
     border: 1px solid rgba(255, 255, 255, 0.12);
