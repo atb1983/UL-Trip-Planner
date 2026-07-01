@@ -632,15 +632,20 @@
         // Update the Gear Logic Manager table row immediately
         try {
           const iframe = document.querySelector('#modal-body iframe');
-          const tunerWin = (iframe && iframe.contentWindow) ? iframe.contentWindow : window;
-          const updateFn = tunerWin && tunerWin.globalUpdateRowFromTuner;
-          if (updateFn) {
-            updateFn(currentLogicKey, currentLogicType, cleanedClothingState[currentLogicType], currentLogicSection === 'sleep');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({
+              type: 'UPDATE_ROW',
+              key: currentLogicKey,
+              layerKey: currentLogicType,
+              newValue: cleanedClothingState[currentLogicType],
+              isSleep: currentLogicSection === 'sleep'
+            }, '*');
+          } else if (window.globalUpdateRowFromTuner) {
+            window.globalUpdateRowFromTuner(currentLogicKey, currentLogicType, cleanedClothingState[currentLogicType], currentLogicSection === 'sleep');
           }
-        } catch(e) { /* cross-origin or manager not open — safe to ignore */ }
+        } catch(e) { console.error("Update row trigger failed:", e); }
 
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
-        if (typeof window.process === 'function') window.process(true);
         if (typeof globalShowToast === 'function') globalShowToast("✅ Logic updated! Rule saved.");
         restoreBtn();
         globalCloseLogicTunerModal();
