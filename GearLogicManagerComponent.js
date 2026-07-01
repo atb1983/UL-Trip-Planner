@@ -237,21 +237,27 @@ const GearLogicManagerComponent = {
       const displayVal = activeVal || "-";
 
       const tokens = displayVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
-      const parts = tokens.map(t => {
+      let parts = tokens.map(t => {
         const icon = getGearIcon(t, catKey);
         const name = t.trim();
-        return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${r.key}', '${overrideKey}', event)" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
+        if (name === '-') return '';
+        return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
           `${icon} ${name}` +
           `<span class="gear-action-icons">` +
-          `<span class="gear-swap-btn" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" title="Swap item" style="cursor:pointer; margin-left: 2px;">🔄</span>` +
           (isModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${r.key}', '${overrideKey}', event)" title="Reset layer to default">↩</span>` : '') +
           `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
           `</span>` +
           `</span>`;
-      }).join('<br>');
+      }).filter(Boolean).join('<br>');
+
+      if (!parts) {
+        parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '-', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
+      }
+
+      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
 
       return `<div class="cell-gear-wrap">` +
-        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
+        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts} ${plusBtn}</span>` +
         `</div>`;
     };
 
@@ -312,29 +318,24 @@ const GearLogicManagerComponent = {
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
               data-search="${(r.loadout + ' ' + r.temp + ' ' + r.pad + ' ' + r.tent + ' ' + r.bag + ' ' + r.base + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
-              style="background:${rowBg};">
+              style="background:${rowBg};"
+              onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
+            <td class="col-preview" style="text-align: center; vertical-align: middle;">
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
+            </td>
             <td class="col-sleep-mode">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
                 <span class="badge-activity" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
               </div>
             </td>
             <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
-            <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
-            </td>
             <td class="col-pad">${renderCell(r, 'pad', null, true)}</td>
             <td class="col-tent">${renderCell(r, 'tent', null, true)}</td>
             <td class="col-bag">${renderCell(r, 'bag', null, true)}</td>
             <td class="col-base">${renderCell(r, 'base', null, true)}</td>
             <td class="col-sleep-acc">${renderCell(r, 'accessories', null, true)}</td>
             <td class="col-sleep-dog">${renderCell(r, 'dog', null, true)}</td>
-            <td class="col-actions-hover" style="vertical-align:middle;">
-              <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-                <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('sleep', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
-                <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('sleep', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-              </div>
-            </td>
           </tr>`;
       } else {
         const actStyles = getActivityStyles(r.activity);
@@ -350,17 +351,18 @@ const GearLogicManagerComponent = {
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
               data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
-              style="background:${rowBg};">
+              style="background:${rowBg};"
+              onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
+            <td class="col-preview" style="text-align: center; vertical-align: middle;">
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
+            </td>
             <td class="col-activity">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
                 <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
               </div>
             </td>
             <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
-            <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
-            </td>
             <td class="col-active">${renderCell(r, 'active')}</td>
             <td class="col-static">${renderCell(r, 'static')}</td>
             <td class="col-shell">${renderCell(r, 'shell')}</td>
@@ -370,12 +372,6 @@ const GearLogicManagerComponent = {
             <td class="col-gloves">${renderCell(r, 'gloves')}</td>
             <td class="col-acc">${renderCell(r, 'accessories')}</td>
             <td class="col-dog">${renderCell(r, 'dog', 'dogActive')}</td>
-            <td class="col-actions-hover" style="vertical-align:middle;">
-              <div class="row-action-buttons" style="display:flex; gap:6px; align-items:center; justify-content:center;">
-                <button class="btn-copy-hover" onclick="window.globalCopyLogicRuleRow('clothing', '${r.key}')" title="Duplicate Rule" style="background:rgba(52,152,219,0.15); border:1px solid rgba(52,152,219,0.3); color:#3498db; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">📋 Duplicate</button>
-                <button class="btn-delete-hover" onclick="window.globalDeleteLogicRuleRow('clothing', '${r.key}')" title="Delete Rule" style="background:rgba(231,76,60,0.15); border:1px solid rgba(231,76,60,0.3); color:#e74c3c; padding:4px 8px; border-radius:4px; font-size:10px; cursor:pointer;">🗑️ Delete</button>
-              </div>
-            </td>
           </tr>`;
       }
     };
@@ -432,9 +428,9 @@ const GearLogicManagerComponent = {
                <thead>
                 <tr>
                   ${selectHeaderClothing}
+                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-activity">🏷️ Activity</th>
                   <th class="col-temp">🌡️ Temp</th>
-                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-active">🏃 Active</th>
                   <th class="col-static">⛺ Carry</th>
                   <th class="col-shell">🛡️ Shell</th>
@@ -444,10 +440,16 @@ const GearLogicManagerComponent = {
                   <th class="col-gloves">🧤 Gloves</th>
                   <th class="col-acc">🎒 Accessories</th>
                   <th class="col-dog">🐕 Dog</th>
-                  <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
                 </tr>
               </thead>
               <tbody>${actRows}</tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                    <button onclick="window.globalAddNewLogicRulePrompt('clothing', '${act.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${act}</button>
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
@@ -466,19 +468,25 @@ const GearLogicManagerComponent = {
                <thead>
                 <tr>
                   ${selectHeaderSleep}
+                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-sleep-mode">⚙️ Mode</th>
                   <th class="col-sleep-temp">🌡️ Temp</th>
-                  <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                   <th class="col-pad">💤 Pad</th>
                   <th class="col-tent">⛺ Shelter</th>
                   <th class="col-bag">🛌 Bag</th>
                   <th class="col-base">👕 Base</th>
                   <th class="col-sleep-acc">🎒 Accessories</th>
                   <th class="col-sleep-dog">🐕 Dog</th>
-                  <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
                 </tr>
               </thead>
               <tbody>${modeRows}</tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                    <button onclick="window.globalAddNewLogicRulePrompt('sleep', '${mode.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${mode.toUpperCase()}</button>
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
@@ -510,15 +518,10 @@ const GearLogicManagerComponent = {
           </div>
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
-            <button class="glm-add-rule-btn" onclick="window.globalAddNewLogicRulePrompt(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; height: 36px; box-sizing: border-box; margin: 0;">➕ Add</button>
             <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
             <div class="glm-stat-badge total-badge">
               <span class="badge-dot" style="background:${baseColor};"></span>
               <span class="badge-label">${rules.length} rules</span>
-            </div>
-            <div class="glm-stat-badge custom-badge">
-              <span class="badge-dot" style="background:${strategyColor};"></span>
-              <span class="badge-label" style="color:${strategyColor};">${modifiedCount} custom</span>
             </div>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
           </div>
@@ -543,8 +546,9 @@ const GearLogicManagerComponent = {
               <tr>
                 
                 <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectAllRows('clothing', this.checked)">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
                 </th>
+                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-activity" onclick="window.globalSortLogicTable('col-activity', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>🏷️ Activity <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -563,7 +567,6 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-active" onclick="window.globalSortLogicTable('col-active', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>🏃 Active <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -645,11 +648,17 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
               </tr>
             </thead>
             <tbody>${clothingRowsHtml}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="14" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
+            <tfoot>
+              <tr>
+                <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                  <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
+                </td>
+              </tr>
+            </tfoot>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="13" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -668,8 +677,9 @@ const GearLogicManagerComponent = {
               <tr>
                 
                 <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectAllRows('sleep', this.checked)">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
                 </th>
+                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-sleep-mode" onclick="window.globalSortLogicTable('col-sleep-mode', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>⚙️ Mode <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -688,7 +698,6 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
                 <th class="col-pad" onclick="window.globalSortLogicTable('col-pad', event)" style="cursor: pointer;">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
                     <span>💤 Pad <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
@@ -743,11 +752,17 @@ const GearLogicManagerComponent = {
                     </select>
                   </div>
                 </th>
-                <th class="col-actions-header" style="width: 140px; text-align: center; color: #ffdd00;">⚙️ Actions</th>
               </tr>
             </thead>
             <tbody>${sleepRowsHtml}</tbody>
-            <tr class="logic-empty-state" style="display:none;"><td colspan="11" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
+            <tfoot>
+              <tr>
+                <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                  <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
+                </td>
+              </tr>
+            </tfoot>
+            <tr class="logic-empty-state" style="display:none;"><td colspan="10" style="text-align:center; padding:30px; opacity:0.35; font-style:italic; font-size:12px;">No matching sleep rules found.</td></tr>
           </table>
         </div>
       </div>
@@ -796,6 +811,7 @@ const GearLogicManagerComponent = {
       <div id="glm-bulk-actions-bar" class="glm-bulk-actions-bar hidden">
         <span id="glm-bulk-select-count">0 rows selected</span>
         <div class="glm-bulk-divider"></div>
+        <button onclick="window.globalBulkPreviewRules()" class="glm-bulk-btn bulk-preview-btn" style="background:rgba(155, 89, 182, 0.2); border:1px solid rgba(155,89,182,0.4); color:#d284f6;">👁️ Preview</button>
         <button onclick="window.globalBulkDuplicateRules()" class="glm-bulk-btn bulk-dup-btn">📋 Duplicate</button>
         <button onclick="window.globalBulkDeleteRules()" class="glm-bulk-btn bulk-del-btn">🗑️ Delete</button>
         <button onclick="window.globalClearBulkSelection()" class="glm-bulk-cancel-btn">Cancel</button>
@@ -819,6 +835,9 @@ const GearLogicManagerComponent = {
           border-radius: 12px;
           padding: 8px 16px;
           display: flex;
+          flex-direction: row;
+          flex-wrap: nowrap;
+          white-space: nowrap;
           align-items: center;
           gap: 12px;
           z-index: 10000;

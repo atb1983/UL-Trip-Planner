@@ -21,7 +21,6 @@ Login,
    - remove the  Actions column as those actions will be done by the glm-bulk-actions-bar 
    - move the 👁️ column all the way to the left . so it becomes the first column (after the checkbox icon)
    the glm-bulk-actions-bar  should now have that ´preview´ button
-   - group by activity and then sort by temperature by default 
    - if groupping the select all feature should be applicable to that ´group´not jsut the whole table
 
     Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
