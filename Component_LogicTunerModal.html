@@ -275,10 +275,11 @@
   function enrichItem(item) {
     const richLibrary = getRichLibrary();
     const nameStr = typeof item === 'string' ? item : (item.name || '');
-    const found = richLibrary.find(i => i && i.name && i.name.toLowerCase() === nameStr.toLowerCase());
-    
+    const found = richLibrary.find(i => i && ((i.name && i.name.toLowerCase() === nameStr.toLowerCase()) || (i.displayName && i.displayName.toLowerCase() === nameStr.toLowerCase())));
+
     return {
-      name: nameStr,
+      name: found ? (found.displayName || found.name) : nameStr,
+      brand: found ? found.brand : '',
       category: item.category || (found ? found.category : currentLogicType),
       tempRange: item.tempRange || (found ? found.tempRange || found.temp : ''),
       icon: item.icon || (found ? found.icon : (window.globalGetGearIcon ? window.globalGetGearIcon(nameStr, currentLogicType) : '👕')),
@@ -301,6 +302,9 @@
       if (field === 'name') {
         valA = a.name.toLowerCase();
         valB = b.name.toLowerCase();
+      } else if (field === 'category') {
+        valA = (a.category || '').toLowerCase();
+        valB = (b.category || '').toLowerCase();
       } else if (field === 'temp') {
         valA = getTempValueFromLabel(a.tempRange);
         valB = getTempValueFromLabel(b.tempRange);
@@ -340,6 +344,7 @@
       <thead>
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); height: 32px;">
           <th onclick="sortAlternatives('name')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px;">Alternative Item${getIndicator('name')}</th>
+          <th onclick="sortAlternatives('category')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; text-align: left; width: 100px;">Category${getIndicator('category')}</th>
           <th onclick="sortAlternatives('temp')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; text-align: center; width: 110px;">Temp Range${getIndicator('temp')}</th>
           <th onclick="sortAlternatives('weight')" style="padding: 8px 12px; cursor: pointer; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; text-align: right; width: 90px;">Weight${getIndicator('weight')}</th>
         </tr>
@@ -380,11 +385,16 @@
 
       const cleanItem = alt.name.replace(/'/g, "\\'");
       
+      const brandPrefix = alt.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${alt.brand}</span>` : '';
+
       tr.innerHTML = `
         <td style="padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; vertical-align: middle;">
           <span style="margin-right: 8px; font-size: 14px;">${alt.icon || '👕'}</span>
-          <span style="font-weight: 500; color: #eee;">${alt.name}</span>
+          ${brandPrefix}<span style="font-weight: 500; color: #eee;">${alt.name}</span>
           <span onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+        </td>
+        <td style="padding: 6px 12px; vertical-align: middle; color: rgba(255,255,255,0.5); text-transform: capitalize;">
+          ${alt.category || '-'}
         </td>
         <td style="padding: 6px 12px; text-align: center; vertical-align: middle;">${tempBadge}</td>
         <td style="padding: 6px 12px; text-align: right; font-weight: 700; color: ${isLightest ? '#2ecc71' : 'rgba(255,255,255,0.7)'}; vertical-align: middle;">
@@ -563,7 +573,20 @@
     }
     
     const sourceList = Array.from(uniqueNames);
-    const matches = sourceList.filter(item => item && item.toLowerCase().includes(lowerQuery));
+    const matches = sourceList.filter(name => {
+      if (!name) return false;
+      const nameLower = name.toLowerCase();
+      if (nameLower.includes(lowerQuery)) return true;
+
+      // Look up full details in richLibrary
+      const found = richLibrary.find(i => i && i.name && i.name.toLowerCase() === nameLower);
+      if (found) {
+        const brandLower = (found.brand || '').toLowerCase();
+        const categoryLower = (found.category || '').toLowerCase();
+        if (brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery)) return true;
+      }
+      return false;
+    });
     
     currentAlternatives = matches.map(name => enrichItem(name));
     alternativesSortField = 'weight';
