@@ -6531,7 +6531,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Saved
         Locations</button>
       <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
-        Recomendation Engine</button>
+        Pack Optimizer</button>
       <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
         Gear Inventory</button>
       <button class="menu-item" onclick="globalHandleMenuAction('plugins')"><span class="menu-icon">🧩</span>
@@ -16691,7 +16691,7 @@ document.addEventListener('click', (event) => {
       { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isChecked: weather, isCard: true, category: 'Meteorology' },
       { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isChecked: trends, isCard: true, category: 'Meteorology' },
       { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isChecked: geolocation, isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your saved locations database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
+      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locaitons database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
       { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isChecked: logicManager, isCard: false, category: 'Planning Utilities' },
       { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isChecked: inspiration, isCard: true, category: 'Planning Utilities' },
       { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isChecked: packwizard, isCard: false, category: 'Planning Utilities' },
@@ -17119,7 +17119,7 @@ document.addEventListener('click', (event) => {
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving saved locations...");
+    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving Favourite Locaitons...");
     google.script.run.withSuccessHandler(html => {
       if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
     }).globalOpenBucketListModal();
