@@ -12,13 +12,16 @@ Login,
 
 ⚙️ Pack Optimizer dialog
    - select all button should only select visible rows for that ´group´ i.e if groupping by cycling and select all  , it should be applicable to only cycling rows
-   
     Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
 👕 Tune Gear Suggestion
     we should also mention the activity selected,
-    next to the filter(search) have a ´magic button´ that autocally select the ´best´ cloth usually the lightest 
+ 
+    -    when save overrride it seems we are tryggeing the  Trip Planning refresh "erver Logic Error: 
+Object { error: "Please enter a destination to fetch the forecast.", stack: "Error: Please enter a destination to fetch the forecast.\n    at Object.validateMissionParams (AppGlobals.js:117:44)\n    at Object.getGearData "  we should handle this better and only trigger this if here is a trip active
+ 
+
     Suggested Alternatives  table should include a grams column , and teh temperatures could be color graded as well
     Sort by weight by default, and mark teh first one (lighter with a feather icon)
     Remvoe the ´Select →´ text as it is not needed
