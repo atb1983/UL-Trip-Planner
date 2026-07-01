@@ -1,4 +1,6 @@
 
+celestial outlook dialog show Scanning the  skies... but it is stuck there
+
 - use resend to send confirmation emails or feedback emails,
 
 
