@@ -2340,7 +2340,7 @@ async function getSavedLocationsHtml(lat = null, lon = null, isSelectionDisabled
     if (!places.length) return `<div style="text-align:center; padding:40px; opacity:0.5;">🌟 Your bucket list is empty. Add locations to start planning!</div>`;
 
     return places.map(p => SituationReportView.renderLocationCard(p, false, isSelectionDisabled)).join('');
-  } catch (e) { return `<div style="color:#ff7675;">Failed to load saved locations.</div>`; }
+  } catch (e) { return `<div style="color:#ff7675;">Failed to load Favourite Locaitons.</div>`; }
 }
 
 /**

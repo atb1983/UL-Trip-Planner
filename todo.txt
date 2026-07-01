@@ -1,14 +1,18 @@
-Here is the backlog rearranged strictly into two distinct sections: Current Bugs & Fixes to solve immediately, and Future Features & Architecture to plan down the line.
-🐛 Current Bugs & Fixes
 🌌 Core, Loading & API
 
     Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely.
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
 
+Login, 
+ - needs of I am not a robot as well ?
+ - register and login eeds to be slightly wider
+ - if register tap we need to say Sign up to continue
+ 
 ⚙️ Pack List Optimizer
     Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
     Settings Panel Toggle: Fix the bug where clicking "Settings" fails to show/hide the right settings panel.
+    Do not have the concept of custom rows. we update rows directly.
     Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
@@ -22,10 +26,6 @@ Here is the backlog rearranged strictly into two distinct sections: Current Bugs
     Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.
     Edit State Hydration: Fix data binding when editing an item (e.g., brand and other data fields are currently failing to populate in the form).
     CSV Import Mapping: Fix the parser mapping so the incoming CSV category field correctly populates into the item's tags instead.
-
-🔮 Future Features, Architecture & UI Changes
- - Theme
- - Language
 
 🎨 UI/UX Refinement & Layouts
 
@@ -51,6 +51,7 @@ Here is the backlog rearranged strictly into two distinct sections: Current Bugs
 🧩 Plugin Architecture & Companions
 
     Dog Companion Plugin: Turn the dog metrics, places, and gear across the UI into a modular plugin that completely hides if the user has no dog companion active in their "Adventure Team" (don't show dog SVG or dog clothing options).
+    We need some additional type with system plugins (activities, journal, companion,)
     Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
     Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
@@ -100,7 +101,13 @@ Given that your app (currently **PackDialed**) focuses heavily on dial-in perfor
 
 ## 🔮 Next-Level Ideas
 
-### 5. Smart Automation & Community
+
+🔮 Future Features, Architecture & UI Changes
+ - Theme
+ - Language
+
+
+- Browser Notifications when the user mark the trip as ready and complete
 
 * **Crowdsourced Parsing Dictionary:** For the feature that predicts "Optimization & Activity" based on item names, use a local dictionary file that maps keywords (e.g., "NeoAir" $\rightarrow$ Sleeping Pad, "Alpha Direct" $\rightarrow$ Active Insulation). As users correct it, the local dictionary gets smarter.
 * **Offline-First Capabilities (PWA):** Bikepacking and hiking locations usually have terrible cell service. Making the app a Progressive Web App (PWA) with local database storage (like IndexedDB/Mongoose offline sync) ensures users can check their pack lists or tune layers at the trailhead without a cellular connection.

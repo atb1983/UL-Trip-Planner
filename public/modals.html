@@ -51,7 +51,7 @@
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving saved locations...");
+    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving Favourite Locaitons...");
     google.script.run.withSuccessHandler(html => {
       if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
     }).globalOpenBucketListModal();

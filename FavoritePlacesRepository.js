@@ -1,5 +1,5 @@
 /**
- * FavoritePlacesRepository: MongoDB Atlas Data API provider for user saved locations.
+ * FavoritePlacesRepository: MongoDB Atlas Data API provider for user Favourite Locaitons.
  */
 class FavoritePlacesRepository { // Renamed to avoid conflict with the new class
   constructor(dbClient, apiConfig = CONFIG.API_CONFIG) {
