@@ -890,7 +890,7 @@
 
 
 
-  window.globalAddNewLogicRulePrompt = function (section) {
+  window.globalAddNewLogicRulePrompt = function (section, initialActivity = null) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -906,12 +906,12 @@
       previewFn({
         key: 'new_rule',
         isSleep: isSleep,
-        activityText: 'All',
+        activityText: isSleep ? 'All' : (initialActivity || 'All'),
         tempText: 'any',
         gear: initialGear,
         isEditable: true,
         isNew: true,
-        loadout: 'comfort',
+        loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout) => {
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
@@ -2149,6 +2149,21 @@
 
 
   // Toggle select all rows in the active section
+  // Toggle select group rows in the active group table
+  window.globalToggleSelectGroupRows = function(headerCheckbox, checked) {
+    const table = headerCheckbox.closest('table');
+    if (!table) return;
+    const checkboxes = table.querySelectorAll('input.glm-row-checkbox');
+    checkboxes.forEach(cb => {
+      const row = cb.closest('tr');
+      if (row && !row.classList.contains('row-locked')) {
+        cb.checked = checked;
+      }
+    });
+    window.globalUpdateSelectAllState();
+  };
+
+  // Toggle select all rows in the active section
   window.globalToggleSelectAllRows = function(section, checked) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -2188,9 +2203,19 @@
     
     const checkedCount = checkboxes.filter(cb => cb.checked).length;
     
-    const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox[data-section="${activeSection}"]`);
-    selectAllCbs.forEach(cb => {
-      cb.checked = totalCount > 0 && checkedCount === totalCount;
+    // Update select-all checkboxes for each group/table
+    const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox`);
+    selectAllCbs.forEach(headerCb => {
+      const table = headerCb.closest('table');
+      if (table) {
+        const rowCbs = Array.from(table.querySelectorAll('input.glm-row-checkbox'));
+        const total = rowCbs.filter(cb => {
+          const row = cb.closest('tr');
+          return row && !row.classList.contains('row-locked');
+        }).length;
+        const checked = rowCbs.filter(cb => cb.checked).length;
+        headerCb.checked = total > 0 && checked === total;
+      }
     });
     
     // Toggle visibility of bulk action bar
@@ -2203,6 +2228,226 @@
       if (bulkCountEl) {
         bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
       }
+    }
+  };
+
+  // Bulk preview selected rules
+  window.globalBulkPreviewRules = function() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+    const isSleep = activeSection === 'sleep';
+    
+    const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
+    if (selectedCbs.length === 0) return;
+    
+    // Preview the first selected row
+    const firstKey = selectedCbs[0].getAttribute('data-key');
+    window.globalShowRowPreview(firstKey, isSleep);
+  };
+
+  // Add gear item prompt function
+  window.globalAddGearItemToCellPrompt = function (key, layerKey, isSleep, event) {
+    if (event) event.stopPropagation();
+    const itemName = prompt("Enter the name of the gear item to add:");
+    if (!itemName || !itemName.trim()) return;
+
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+
+    let row = doc.getElementById(`logic-row-${key}`);
+    if (!row) {
+      row = doc.getElementById(`sleep-logic-row-${key}`);
+    }
+    if (!row) {
+      if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
+      return;
+    }
+
+    const overrideKeyToColClass = isSleep ? {
+      pad: 'pad',
+      tent: 'tent',
+      bag: 'bag',
+      base: 'base',
+      accessories: 'sleep-acc',
+      dog: 'sleep-dog'
+    } : {
+      active: 'active',
+      static: 'static',
+      shell: 'shell',
+      bottom: 'bottom',
+      socks: 'socks',
+      shoes: 'shoes',
+      gloves: 'gloves',
+      accessories: 'acc',
+      dogActive: 'dog'
+    };
+
+    const colClass = overrideKeyToColClass[layerKey];
+    const cell = row.querySelector(`.col-${colClass}`);
+    if (!cell) {
+      if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
+      return;
+    }
+
+    const getItemText = (el) => {
+      const clone = el.cloneNode(true);
+      const actionIcons = clone.querySelector('.gear-action-icons');
+      if (actionIcons) actionIcons.remove();
+      let text = clone.innerText.trim();
+      text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+      return text;
+    };
+
+    const getCellValueFromDOM = (cEl) => {
+      const items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+      return items.length > 0 ? items.join(' + ') : '-';
+    };
+
+    const getCellDefaultValueFromDOM = (cEl) => {
+      const defaultSpan = cEl.querySelector('span[style*="line-through"]');
+      if (defaultSpan) {
+        return defaultSpan.innerText.trim();
+      }
+      return getCellValueFromDOM(cEl);
+    };
+
+    const defaultVal = getCellDefaultValueFromDOM(cell);
+    const currentItems = Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).filter(x => x !== '-');
+    
+    // Add the new item if it doesn't already exist
+    if (currentItems.map(x => x.toLowerCase()).includes(itemName.trim().toLowerCase())) {
+      alert("Item already exists in this cell.");
+      return;
+    }
+    
+    const updatedItems = [...currentItems, itemName.trim()];
+    const updatedStr = updatedItems.join(' + ');
+    const cellIsModified = (updatedStr !== defaultVal);
+
+    const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
+
+    // Helper to get gear icon based on text
+    const getGearIconText = (val) => {
+      const v = (val || "").toLowerCase();
+      if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
+      if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun shirt")) return "☀️";
+      if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
+      if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
+      if (v.includes("vest") || v.includes("gilet")) return "🦺";
+      if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
+      if (v.includes("short")) return "🩳";
+      if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
+      if (v.includes("socks") || v.includes("sock")) return "🧦";
+      if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners")) return "👟";
+      if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
+      if (v.includes("hat") || v.includes("cap") || v.includes("beanie")) return "🧢";
+      return "👕";
+    };
+
+    const parts = updatedItems.map(t => {
+      const name = t.trim();
+      const icon = getGearIconText(name);
+      return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${name.replace(/'/g, "\\'")}', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
+        `${icon} ${name}` +
+        `<span class="gear-action-icons">` +
+        (cellIsModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${key}', '${layerKey}', event)" title="Reset layer to default">↩</span>` : '') +
+        `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+        `</span>` +
+        `</span>`;
+    }).join('<br>');
+
+    // Add back the plus button
+    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
+
+    const cellHtml = cellIsModified
+      ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
+      `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
+      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts} ${plusBtn}</span>` +
+      `</div>`
+      : `<div class="cell-gear-wrap">` +
+      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts} ${plusBtn}</span>` +
+      `</div>`;
+
+    cell.innerHTML = cellHtml;
+
+    // Persist changes
+    let rowIsModified = false;
+    const colKeys = Object.keys(overrideKeyToColClass);
+    colKeys.forEach(k => {
+      const cClass = overrideKeyToColClass[k];
+      const cEl = row.querySelector(`.col-${cClass}`);
+      if (cEl) {
+        const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
+        if (hasLineThrough) {
+          rowIsModified = true;
+        }
+      }
+    });
+
+    row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+    row.classList.toggle('row-modified', rowIsModified);
+
+    let rowBg = '#0b1021';
+    const a = (row.getAttribute('data-activity') || '').toLowerCase();
+    if (rowIsModified) {
+      rowBg = '#162238';
+    } else {
+      if (isSleep) {
+        const tbody = row.parentNode;
+        const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+        rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+      } else {
+        if (a.includes('walk')) rowBg = '#0c1626';
+        else if (a.includes('hik')) rowBg = '#091c14';
+        else if (a.includes('run')) rowBg = '#220f12';
+        else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+        else if (a.includes('trek')) rowBg = '#140c1d';
+        else if (a.includes('camp')) rowBg = '#1f1309';
+        else if (a.includes('climb')) rowBg = '#15171a';
+      }
+    }
+    row.style.background = rowBg;
+
+    const activityStr = row.getAttribute('data-activity') || '';
+    const tempStr = row.getAttribute('data-temp') || '';
+    const loadoutStr = row.getAttribute('data-loadout') || '';
+    const cellValues = colKeys.map(k => {
+      const cClass = overrideKeyToColClass[k];
+      const cEl = row.querySelector(`.col-${cClass}`);
+      return cEl ? getCellValueFromDOM(cEl) : '';
+    }).join(' ');
+    row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
+
+    const cleanedClothingState = {};
+    colKeys.forEach(k => {
+      const cClass = overrideKeyToColClass[k];
+      const cEl = row.querySelector(`.col-${cClass}`);
+      if (cEl) {
+        cleanedClothingState[k] = getCellValueFromDOM(cEl);
+      } else {
+        cleanedClothingState[k] = '-';
+      }
+    });
+
+    const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+    if (!rowIsModified) {
+      delete logicOverrides[key];
+    } else {
+      logicOverrides[key] = cleanedClothingState;
+    }
+    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+
+    if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+      const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+      window.parent.globalProcessMission(activeTab, true);
     }
   };
 
