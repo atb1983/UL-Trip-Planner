@@ -6540,7 +6540,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       <div id="menu-environment-section">
         <div
           style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-          🔭 ENVIRONMENT</div>
+          🔭 ASTRONOMY</div>
         <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
           Celestial Outlook</button>
         <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
@@ -8727,7 +8727,7 @@ globalThis.getTempStyles = getTempStyles;
 
   };
 
-  window.globalToggleSettingsPanel = function() {
+  window.globalToggleLogicTunerSettingsPanel = function() {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -10210,7 +10210,7 @@ globalThis.getTempStyles = getTempStyles;
     // Restore settings panel open state (defaults to closed/false)
     const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
     const panel = doc.getElementById('agm-settings-column');
-    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
+    const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
       panel.classList.toggle('agm-settings-hidden', !settingsOpen);
     }
@@ -10225,10 +10225,10 @@ globalThis.getTempStyles = getTempStyles;
   /**
    * Toggles the visibility of the settings panel.
    */
-  window.globalToggleSettingsPanel = function() {
+  window.globalToggleAllGearSettingsPanel = function() {
     const doc = window.globalGetActiveDocument();
     const panel = doc.getElementById('agm-settings-column');
-    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
+    const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
       const isHidden = panel.classList.toggle('agm-settings-hidden');
       localStorage.setItem('agm-settings-panel-open', isHidden ? 'false' : 'true');
@@ -14239,8 +14239,8 @@ globalThis.getTempStyles = getTempStyles;
     'essentials': { i: '📦', l: 'ESSENTIALS' }
   };
 
-  const UNIFIED_TEMP_RANGES = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
-
+  // Use the global UNIFIED_TEMP_RANGES set by TemperatureConfig.js (no const redeclaration to avoid conflicts)
+  const _getUnifiedTempRanges = () => window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
   const UNIFIED_SUBCATEGORY_MAP = {
     'clothing': [
       { id: 'active', i: '👕', l: 'ACTIVE' }, { id: 'shell', i: '🌧️', l: 'SHELL' },
@@ -14375,7 +14375,7 @@ globalThis.getTempStyles = getTempStyles;
     let isTempAligned = false;
     const tripTemp = lastApiResult?.tempUsed;
     if (tripTemp !== undefined) {
-      const rangeMatch = UNIFIED_TEMP_RANGES.find(r => {
+      const rangeMatch = window.UNIFIED_TEMP_RANGES.find(r => {
         if (r.val === 'any') return false;
         if (r.val === 'gt18' && tripTemp > 18) return true;
         if (r.val === 'range15_18' && tripTemp >= 15 && tripTemp <= 18) return true;
@@ -14396,7 +14396,7 @@ globalThis.getTempStyles = getTempStyles;
     const impactPct = (totalPackW > 0 && d.weight > 0) ? ((d.weight / totalPackW) * 100).toFixed(1) : 0;
     const impactColor = impactPct > 15 ? '#ff7675' : (impactPct > 5 ? '#f1c40f' : '#2ecc71');
 
-    const currentTempObj = UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || UNIFIED_TEMP_RANGES[0];
+    const currentTempObj = window.UNIFIED_TEMP_RANGES.find(tr => tr.val === d.selectedTempRange) || window.UNIFIED_TEMP_RANGES[0];
 
     modalTitle.innerText = s.mode === 'create' ? "🚀 ADD COMPONENT" : "🛠️ EDIT COMPONENT";
 
@@ -14456,7 +14456,7 @@ globalThis.getTempStyles = getTempStyles;
                    <span>${currentTempObj.i}</span> ${currentTempObj.label} ▾
                 </div>
                 <div id="temp-quick-grid" class="hidden cat-picker-grid" style="width: 170px;">
-                   ${UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
+                   ${window.UNIFIED_TEMP_RANGES.map(tr => `<div onclick="window._handleTempRangeSelection('${tr.val}')"><span>${tr.i}</span> ${tr.label}</div>`).join('')}
                 </div>
              </div>
           </div>
@@ -17127,7 +17127,7 @@ document.addEventListener('click', (event) => {
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
   function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM PACK OPTIMIZER", false);
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ PACK LIST OPTIMIZER", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -17454,90 +17454,106 @@ document.addEventListener('click', (event) => {
     }
 
     const profileHtml = `
-      <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1e1e24 0%, #121214 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);">
-        <div style="display: flex; align-items: center; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
-          <div id="profile-user-avatar" style="width: 60px; height: 60px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative;">
-            <div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${userIcon}</div>
-          </div>
-          <div style="flex: 1; overflow: hidden;">
-            <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userName}</h2>
-            <div style="font-size: 13px; color: #888; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
-          </div>
-        </div>
+  <div style="padding: 24px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
+    
+    <!-- User Identity Header -->
+    <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 20px;">
+      <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
+        <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
+      </div>
+      <div style="flex: 1; overflow: hidden;">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.3px;">${userName}</h2>
+        <div style="font-size: 13px; color: #a0a0ab; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+      </div>
+    </div>
 
-        ${verificationBanner}
-        
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
-          <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📊 STATS OVERVIEW</h4>
-          <button onclick="window.globalToggleStats(event)" id="stats-toggle-btn" style="background: none; border: none; color: #3498db; cursor: pointer; font-size: 12px; font-weight: 700; padding: 0;">Show ➕</button>
-        </div>
-        
-        <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px;">
-          <div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; text-align: center; color: #888; font-size: 13px;">
-             <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
-          </div>
-        </div>
+    ${verificationBanner}
 
-        <div style="margin-bottom: 25px;">
-          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: transform 0.2s; font-size: 13px;">
-            👥 ADVENTURE TEAM
+    <!-- Stats Overview Heading Row (Fixed Single-Row Layout) -->
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 12px; box-sizing: border-box;">
+      <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+        <span style="margin-right: 6px; font-size: 13px; line-height: 1;">📊</span>STATS OVERVIEW
+      </span>
+      <button onclick="window.globalToggleStats(event)" id="stats-toggle-btn" style="display: inline-flex; align-items: center; margin-left: auto; background: none; border: none; color: #64b5f6; cursor: pointer; font-size: 11px; font-weight: 700; padding: 4px 0; white-space: nowrap; letter-spacing: 0.5px;">
+        Show <span style="margin-left: 5px; font-size: 10px; line-height: 1;">➕</span>
+      </button>
+    </div>
+
+    <!-- Stats Container Grid -->
+    <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 24px;">
+      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px; text-align: center; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
+         <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+      </div>
+    </div>
+
+    <!-- Primary Action -->
+    <div style="margin-bottom: 28px;">
+      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
+        👥 ADVENTURE TEAM
+      </button>
+    </div>
+
+    <!-- Account Settings Section -->
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 12px; box-sizing: border-box;">
+      <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+        ⚙️ ACCOUNT SETTINGS
+      </span>
+    </div>
+    
+    <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.02); padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
+      
+      <!-- Action: Change Password -->
+      <div>
+        <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); color: #f1f2f6; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+          🔒 CHANGE PASSWORD
+        </button>
+        <div id="profile-password-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
+          <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
+          <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
+          <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #10b981; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px;">
+            Update Password
           </button>
-        </div>
-
-        <!-- Account Section -->
-        <h4 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
-        <div style="display: flex; flex-direction: column; gap: 14px; background: rgba(0,0,0,0.15); padding: 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04);">
-          <!-- Change Password Row -->
-          <div>
-            <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;">
-              🔒 CHANGE PASSWORD
-            </button>
-            <div id="profile-password-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
-              <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-              <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-              <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #2ecc71; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
-                Update Password
-              </button>
-              <div id="profile-pw-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-            </div>
-          </div>
-
-          <!-- Feedback Row -->
-          <div>
-            <button onclick="const el = document.getElementById('profile-feedback-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.25); color: #3b82f6; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(59,130,246,0.18)'" onmouseout="this.style.background='rgba(59,130,246,0.1)'">
-              💬 SEND FEEDBACK
-            </button>
-            <div id="profile-feedback-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
-              <textarea id="profile-feedback-text" placeholder="Tell us what you think or report a bug..." style="width: 100%; min-height: 80px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; text-align: left; box-sizing: border-box; resize: vertical;" required></textarea>
-              <button id="profile-feedback-btn" onclick="globalHandleSendFeedback()" style="background: #3b82f6; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;">
-                Send Feedback
-              </button>
-              <div id="profile-feedback-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-            </div>
-          </div>
-
-          <!-- Delete Account Row -->
-          <div>
-            <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.2); color: #e74c3c; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='rgba(231,76,60,0.2)'" onmouseout="this.style.background='rgba(231,76,60,0.1)'">
-              🗑️ DELETE ACCOUNT
-            </button>
-            <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(231,76,60,0.05); border-radius: 6px; border: 1px solid rgba(231,76,60,0.15);">
-              <div style="font-size: 11px; color: #ff7675; font-weight: 600; text-align: center; margin-bottom: 5px;">Warning: This action is permanent and cannot be undone.</div>
-              <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; color: #fff; text-align: left; box-sizing: border-box;" />
-              <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #e74c3c; color: #fff; font-weight: 700; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-                Permanently Delete My Account
-              </button>
-              <div id="profile-delete-message" style="font-size: 11px; margin-top: 5px; text-align: center;"></div>
-            </div>
-          </div>
-
-          <!-- Sign Out Row -->
-          <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#c0392b'" onmouseout="this.style.background='#e74c3c'">
-            🚪 SIGN OUT
-          </button>
+          <div id="profile-pw-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
         </div>
       </div>
-    `;
+
+      <!-- Action: Send Feedback -->
+      <div>
+        <button onclick="const el = document.getElementById('profile-feedback-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.15); color: #60a5fa; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(59, 130, 246, 0.12)'" onmouseout="this.style.background='rgba(59, 130, 246, 0.06)'">
+          💬 SEND FEEDBACK
+        </button>
+        <div id="profile-feedback-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
+          <textarea id="profile-feedback-text" placeholder="Tell us what you think or report a bug..." style="width: 100%; min-height: 80px; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box; resize: vertical;" required></textarea>
+          <button id="profile-feedback-btn" onclick="globalHandleSendFeedback()" style="background: #3b82f6; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px;">
+            Send Feedback
+          </button>
+          <div id="profile-feedback-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
+        </div>
+      </div>
+
+      <!-- Action: Delete Account -->
+      <div>
+        <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.15); color: #f87171; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.12)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.06)'">
+          🗑️ DELETE ACCOUNT
+        </button>
+        <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(239, 68, 68, 0.03); border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.12);">
+          <div style="font-size: 11px; color: #f87171; font-weight: 500; text-align: center; margin-bottom: 4px;">Warning: This action is permanent and cannot be undone.</div>
+          <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
+          <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #ef4444; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">
+            Permanently Delete My Account
+          </button>
+          <div id="profile-delete-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
+        </div>
+      </div>
+
+      <!-- Action: Sign Out -->
+      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: #232329; border: 1px solid rgba(255,255,255,0.05); color: #f87171; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.08)', this.style.borderColor='rgba(239, 68, 68, 0.2)'" onmouseout="this.style.background='#232329', this.style.borderColor='rgba(255,255,255,0.05)'">
+        🚪 SIGN OUT
+      </button>
+
+    </div>
+  </div>
+`;
 
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
@@ -24347,8 +24363,6 @@ window.process = process;
   <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
   <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
      style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
-    <span style="font-size: 14px;">☕</span>
-    <span style="font-size: 10px; color: #fff; font-weight: 500; font-family: 'Inter', sans-serif;">Support Project</span>
   </a>
   <style>
     #floating-bmc-widget:hover {
