@@ -136,8 +136,29 @@
   };
 
   window._renderUnifiedDialog = function () {
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
+    let modalTitle, modalBody;
+    if (window._isNestedEditMode) {
+      let nestedModal = document.getElementById('nested-gear-edit-modal');
+      if (!nestedModal) {
+        nestedModal = document.createElement('div');
+        nestedModal.id = 'nested-gear-edit-modal';
+        nestedModal.className = 'modal-overlay';
+        nestedModal.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.85); z-index:100000; display:flex; align-items:center; justify-content:center;';
+        nestedModal.innerHTML = `
+          <div class="modal-content" style="background:#1d2136; border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:20px; width:90%; max-width:550px; max-height:90vh; overflow-y:auto; position:relative; box-shadow:0 24px 50px rgba(0,0,0,0.9); font-family:var(--font-family, sans-serif);">
+            <h3 id="nested-modal-title" style="color:#fff; font-size:16px; margin:0 0 16px 0; font-weight:700;">🛠️ EDIT COMPONENT</h3>
+            <button onclick="document.getElementById('nested-gear-edit-modal').remove(); window._isNestedEditMode=false;" style="position:absolute; top:12px; right:12px; background:transparent; border:none; color:#aaa; cursor:pointer; font-size:24px;">&times;</button>
+            <div id="nested-modal-body"></div>
+          </div>
+        `;
+        document.body.appendChild(nestedModal);
+      }
+      modalTitle = nestedModal.querySelector('#nested-modal-title');
+      modalBody = nestedModal.querySelector('#nested-modal-body');
+    } else {
+      modalTitle = document.getElementById('modal-title');
+      modalBody = document.getElementById('modal-body');
+    }
     const s = window._unifiedState;
     const d = s.data;
 
@@ -352,7 +373,12 @@
   </div>`;
 
     modalBody.innerHTML = html;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    if (!window._isNestedEditMode) {
+      document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    } else {
+      const nested = document.getElementById('nested-gear-edit-modal');
+      if (nested) nested.classList.remove('hidden');
+    }
   }
   window._renderUnifiedDialog = _renderUnifiedDialog;
 
@@ -402,23 +428,56 @@
     localStorage.setItem('custom_gear_items', JSON.stringify(customItems));
     if (d.sync) google.script.run.saveCustomItemToLibrary(newItem);
 
-    if (!keepOpen) closeWebAppModal();
-    window.process(false, true, localStorage.getItem('last_active_tab') || 'gear');
+    function closeUnifiedModal() {
+      if (window._isNestedEditMode) {
+        const nested = document.getElementById('nested-gear-edit-modal');
+        if (nested) nested.remove();
+        window._isNestedEditMode = false;
+        // Soft refresh the logic tuner alternatives list
+        try {
+          const iframe = document.querySelector('#modal-body iframe');
+          const tunerWin = (iframe && iframe.contentWindow) ? iframe.contentWindow : window;
+          if (tunerWin && typeof tunerWin.loadGearAlternatives === 'function') {
+            tunerWin.loadGearAlternatives();
+          } else if (typeof loadGearAlternatives === 'function') {
+            loadGearAlternatives();
+          }
+        } catch(e) {}
+      } else {
+        if (typeof globalCloseWebAppModal === 'function') {
+          globalCloseWebAppModal();
+        } else if (typeof closeWebAppModal === 'function') {
+          closeWebAppModal();
+        } else {
+          const overlay = document.getElementById('webapp-modal-overlay');
+          if (overlay) overlay.classList.add('hidden');
+        }
+      }
+    }
+
+    const isNested = window._isNestedEditMode;
+    if (!keepOpen) closeUnifiedModal();
+    if (!isNested && typeof window.process === 'function') {
+      window.process(false, true, localStorage.getItem('last_active_tab') || 'gear');
+    }
     showToast(d.id ? `Updated ${d.name}` : `Added ${d.name}`);
   }
-  window._submitUnifiedItem = _submitUnifiedItem; // Expose if needed, but typically not with '_' prefix.
+  window._submitUnifiedItem = _submitUnifiedItem;
 
-  function _deleteUnifiedItem(id, name) { // Internal helper
+  function _deleteUnifiedItem(id, name) {
     if (!confirm(`Remove "${name}" from this trip?`)) return;
     let items = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
     items = items.filter(i => i.id !== id);
     localStorage.setItem('custom_gear_items', JSON.stringify(items));
 
-    globalCloseWebAppModal();
-    window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+    const isNested = window._isNestedEditMode;
+    closeUnifiedModal();
+    if (!isNested && typeof window.process === 'function') {
+      window.process(true, true, localStorage.getItem('last_active_tab') || 'gear');
+    }
     globalShowToast(`Removed ${name}`);
   }
-  window._deleteUnifiedItem = _deleteUnifiedItem; // Expose if needed, but typically not with '_' prefix.
+  window._deleteUnifiedItem = _deleteUnifiedItem;
 
   function _handleUnifiedNameInput(val) { // Internal helper
     const dropdown = document.getElementById('unified-autocomplete');
