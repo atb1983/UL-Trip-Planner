@@ -1,5 +1,5 @@
 /**
- * PluginsPresenter: Renders the System Plugins UI and manages API key status.
+ * PluginsPresenter: Renders the Plugins UI and manages API key status.
  */
 const PluginsPresenter = {
   _plugins: [

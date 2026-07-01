@@ -6533,9 +6533,9 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
         Recomendation Engine</button>
       <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
-        Gear Closet</button>
+        Gear Inventory</button>
       <button class="menu-item" onclick="globalHandleMenuAction('plugins')"><span class="menu-icon">🧩</span>
-        System Plugins</button>
+        Plugins</button>
 
       <div id="menu-environment-section">
         <div
@@ -9951,7 +9951,7 @@ globalThis.getTempStyles = getTempStyles;
       <div class="modal-loader-container" style="padding: 100px 0; text-align: center;">
         <div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>
         <p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">
-          📦 Loading Gear Closet...
+          📦 Loading Gear Inventory...
         </p>
       </div>
     `;
@@ -10574,7 +10574,7 @@ globalThis.getTempStyles = getTempStyles;
         <div id="agm-import-success-state" style="display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;">
           <div style="font-size: 40px;">🎉</div>
           <div style="font-size: 14px; font-weight: 600; color: #2ecc71;" id="agm-import-success-message">Successfully imported items!</div>
-          <div style="font-size: 12px; color: #aaa;">Your Gear Closet has been updated.</div>
+          <div style="font-size: 12px; color: #aaa;">Your Gear Inventory has been updated.</div>
           <div style="display: flex; justify-content: center; margin-top: 8px;">
             <button type="button" style="background: #2ecc71; border: none; color: #fff; padding: 8px 24px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; outline: none;" onmouseover="this.style.background='#27ae60'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#2ecc71'; this.style.transform='none';" onclick="window.globalCloseImportDialogAndReload()">Done</button>
           </div>
@@ -12620,7 +12620,7 @@ globalThis.getTempStyles = getTempStyles;
   <script>
   /**
    * Component_GearEditDialog.html
-   * Encapsulates the modal dialog for creating and editing gear closet items.
+   * Encapsulates the modal dialog for creating and editing Gear Inventory items.
    */
 
   window.globalSwitchEditGearTab = function (tabId, btn) {
@@ -16530,7 +16530,7 @@ document.addEventListener('click', (event) => {
   };
 
   async function globalOpenPluginsModal() {
-    globalShowModalLoading("🧩 SYSTEM PLUGINS", "Loading plugin configurations...");
+    globalShowModalLoading("🧩 PLUGINS", "Loading plugin configurations...");
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '850px';
 
@@ -16691,8 +16691,8 @@ document.addEventListener('click', (event) => {
       { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isChecked: weather, isCard: true, category: 'Meteorology' },
       { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isChecked: trends, isCard: true, category: 'Meteorology' },
       { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isChecked: geolocation, isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Saved Locations', icon: '🌟', desc: 'Manage your saved locations database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
-      { id: 'logicManager', label: 'Recommendation Engine', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isChecked: logicManager, isCard: false, category: 'Planning Utilities' },
+      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your saved locations database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
+      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isChecked: logicManager, isCard: false, category: 'Planning Utilities' },
       { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isChecked: inspiration, isCard: true, category: 'Planning Utilities' },
       { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isChecked: packwizard, isCard: false, category: 'Planning Utilities' },
       { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isChecked: mock, isCard: false, category: 'Planning Utilities' },
@@ -16832,7 +16832,7 @@ document.addEventListener('click', (event) => {
         </button>
       </div>
     `;
-    globalShowWebAppModal(htmlContent, "🧩 SYSTEM PLUGINS", false);
+    globalShowWebAppModal(htmlContent, "🧩 PLUGINS", false);
   }
 
   function globalToggleSelectAllPlugins(checked) {
@@ -17119,15 +17119,15 @@ document.addEventListener('click', (event) => {
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    globalShowModalLoading("📂 LOCATIONS LIST", "Retrieving saved locations...");
+    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving saved locations...");
     google.script.run.withSuccessHandler(html => {
-      if (html) globalShowWebAppModal(html, "📂 LOCATIONS LIST");
+      if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
     }).globalOpenBucketListModal();
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
   function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM RECOMMENDATION ENGINE", false);
+    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ ITEM PACK OPTIMIZER", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -17148,7 +17148,7 @@ document.addEventListener('click', (event) => {
     if (typeof window.invalidateAllGearCache === 'function') {
       window.invalidateAllGearCache();
     }
-    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR CLOSET", false);
+    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR INVENTORY", false);
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -23240,7 +23240,7 @@ function showImportSampleDataDialog() {
         Successfully imported:<br>
         • <b>${clothingData.length}</b> Clothing & Activities rules<br>
         • <b>${sleepData.length}</b> Sleep System recommendations<br>
-        • <b>${masterData.length}</b> Gear Closet items
+        • <b>${masterData.length}</b> Gear Inventory items
       `;
 
     } catch (error) {

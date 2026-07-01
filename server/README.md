@@ -4,7 +4,7 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
 
 ## Features
 
-- **Favorite Places Management**: CRUD operations for saved locations
+- **Favorite Places Management**: CRUD operations for FAVOURITE LOCATIONS
 - **Trip Logs**: Complete journal entry persistence
 - **RESTful API**: Clean endpoints for all data operations
 - **MongoDB Integration**: Persistent storage with Mongoose ODM

@@ -1,107 +1,110 @@
+Here is the backlog rearranged strictly into two distinct sections: Current Bugs & Fixes to solve immediately, and Future Features & Architecture to plan down the line.
+🐛 Current Bugs & Fixes
+🌌 Core, Loading & API
 
-celestial outlook dialog show Scanning the  skies... but it is stuck there
+    Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely.
+    Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
+    Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
 
-- use resend to send confirmation emails or feedback emails,
+⚙️ Pack List Optimizer
+    Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
+    Settings Panel Toggle: Fix the bug where clicking "Settings" fails to show/hide the right settings panel.
+    Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
+    Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
+👕 Clothing Layout & Tuning Dialog
+    Overlay Trigger: Fix component_gearpreviewoverlay so it successfully triggers the logic-tuner-modal when editing a body element.
+    Live Global Filter: Fix search filtering so that when a user begins typing in the Tune Gear dialog, it dynamically filters matching items from the entire FAVOURITE LOCATIONS, not just the active category.
+    Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
 
-- dashboard loading screen works but I don´t seen any ´progress´it shows and hides , that is
+🎒 Locations & FAVOURITE LOCATIONS
 
-- dashboard
- - can we improve the color scheme of the dashboard? it should be more bluish as we are doing with teh landing or login screens  
-  - show the buy me a coffee on to bottom down corner of the screen (it needs to be subtle and almost hidden) I´m not talking about the dashboard dialog, I mean on the bottom right corner of the screen
-  
+    Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.
+    Edit State Hydration: Fix data binding when editing an item (e.g., brand and other data fields are currently failing to populate in the form).
+    CSV Import Mapping: Fix the parser mapping so the incoming CSV category field correctly populates into the item's tags instead.
 
-👥 USER PROFILE   
-- 
-   - 📊 STATS OVERVIEW lable should be in 1 row if it´s possible , and the show and hide should be moved to the right side of the screen
-   - the user can send a feedback not just send a bug. change the text a bit
-   - ⚙️ ACCOUNT SETTINGS improve the ui ux and spacing of the buttons a bit
-    . and the operations related to change password, send feedback and delete acocunt chould could have there on dialog so it is more ´focus´
-    
+🔮 Future Features, Architecture & UI Changes
+ - Theme
+ - Language
 
+🎨 UI/UX Refinement & Layouts
 
-⚙️ ITEM RECOMMENDATION ENGINE
+    Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
+    Stats Overview: Force the 📊 STATS OVERVIEW label into a single row, and move the show/hide toggle to the far right of the screen.
+    Focused Profile Actions: Move "Change Password," "Send Feedback," and "Delete Account" into their own distinct, focused dialog windows. Update text to allow general "feedback" rather than just bugs.
+    Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
+    Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
+    Gear Tables View: Implement a view toggle allowing users to switch between the standard flat table and a view grouped into separate tables by category.
 
-- group by activity and sort by temperature by default
-- we need a new automatic sawap next to the normal swap button
-- when you click on settings the right setting panel  is not toggled, it is not shown or hidden
-- window.globalShowRowPreview  should try to fill in the activity and temperature according to the selected row´s info selected
+⚙️ Logic & Simplification
+    Default Sorting: Group items by activity and sort by temperature by default.
+    Rule Engine Simplification: Remove the "custom rows" concept, "custom" tags, and undo/revert buttons. Allow simple editing without rendering historical state comparisons.
+    Quick Swap: Add a "Swap" button next to the "Tune Layer" option to instantly open the Tune Gear Suggestion dialog.
+    Table Columns Renewal: Rename the "Temperatures" column to "Best for" and apply standard color-grading. Add a "Grams" column, keep weights visible across all tables, and remove the redundant SELECT -> text. Add an explicit "No element / Empty slot" selection option.
 
+🤖 Smart Automation Features
 
-UI STUFF
-- ⚙️ Actions options (duplicate and delete) are not vertically centered either
-- 👁️ column, the content of this colum is not vertically centered to the row 
+    Smart Gear Tagging: Automatically predict and pre-fill "Optimization & Activity" tags based on the item name. Only trigger this once per new item (do not overwrite manual edits) and add a manual "Recommend" button.
+    Asset Sourcing Links: Add deep-linked buttons next to Image URL and Product URL fields that launch Google Image/Product searches prepopulated with the item name.
+    Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
-- if we delete or duplicate multiple rows can we do the operations in bulk? currently because we are doing a soft refresh it takes too long.  we should in this case either show a loading indicator or even refresh teh whole screen if it´s neccesary
-- do not show the ´custom´ tags or undo/revert. it is too complicated
+🧩 Plugin Architecture & Companions
 
-- next to the click on tune layer, add a ´swap´ button that opens the Tune Gear Suggestion dialog
-- remove the concept of displaying a custom row and the undo button. so we simplify this. we allow to edit, remove or update a rule but we don´t display how it was before
+    Dog Companion Plugin: Turn the dog metrics, places, and gear across the UI into a modular plugin that completely hides if the user has no dog companion active in their "Adventure Team" (don't show dog SVG or dog clothing options).
+    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
+    Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
+    Journal plugin: convert journal into a modular plugin. that the user and hide / show
+    Export to PDF can be a plugin .
+    Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
 
+📦 Unified Data & Onboarding
+    Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
+    Dog Data Onboarding: Do not import companion data unless a companion is active. If a user adds their first companion, offer a prompt to import sample dog gear data.
 
+🗺️ Advanced Maps & Security
+    Advanced Mapping: Open map with toggleable layers (Directions, Water sources, and Dog-friendly places).
+    Custom Durations: Add support for custom trip duration parameters.
+    Security Audit: Run a comprehensive security and vulnerability audit across the entire frontend app, API endpoints, and database configurations.
 
-👕 Clothing Layout
-- improve the ´sticky´ figure, can we make it more realistic instead of a line? I would prefer a more real person and companion 
-- component_gearpreviewoverlay doesn´t show the logic-tuner-modal when we try to edit an element of the body
-- if the user doesn´t have a dog companion (adventure team) don´t show the dog svg or clothing options for that dog
+📋 Internal (For Me)
+    Data Anonymization: Sanitize sample CSV files to remove personal names and data.
+    Branding: Brainstorm a fresh name and icon concept for the app.
+    Email Provider: Move confirmation and feedback emails uniformly to resend.
 
-
-
-Tune Gear Suggestion dialog
- - if user doesn´t use teh search input we can show suggestions that are related to the category , and that is working
- - highlight the ´best´suggestion, usually is the one that it is lighter
-- but if the user starts typing we need to be able to filter out from the whole gear closet 
-- when showing the current, new override and the table with teh suggestions or the gear closet list, we should show the weight , remove the SELECT -> text 
-- and replace teh pencil button doesnt´work (it should allow us to edit an item) 
-- show grams column, temperatures column should be called Best for, and use the color grading we apply on other parts of the app
-- we should be able to select ´NO element´ option
-
-
-
-📂 LOCATIONS LIST
-   i- f NO MATCHING SPOTS FOUND, dont´show the search or sort by options
-
-
-use the TemperatureConfig.js UNIFIED_TEMP_RANGES and remove the other instances where we have other temperatures. we only should use that constant
-
-
-Gear closet:
-   - undefined items on the items counter label   , when no items are found- which is incorrect it should say 0 elements.
-   - data of the row is not shown correclty when we try to edit it. i.e. brand, 
-   - from teh csv what we import to category field, should be added to the tags field instead
-   - ✏️ Edit Gear Item. take a look to the dialog, in terms of UI UX, try to reduce empty space and different height so it is more standard , add ? icons so the user can tap and know more about each input. 
-   - the optimization & activity could be filled in automatically if we detect the type of item the user has entered, we only need to do this once if the user hasn´t touched the elements of the tab (so we don´t override the user´s data) but we could have some kind of recommendation button that does override or fill in for the user.
-   - 📷 Image URL we could have a button that takes us to google images with info aobut the item so google show the correct image easierly , same as the product url.
-   - the tags could be also suggested the after the user has netered the item name in case we recognise the item.
-
-
-   we need a way to view the table as we do right now but also a grouped view by category where the user can see separated tables each per each category
+    Temperature Unification: Enforce the use of TemperatureConfig.js (UNIFIED_TEMP_RANGES) globally and deprecate other instances.
+    File naming , we need to make it more consistent  and remove non used clases and functions
 
 
-For me:
-- We need a ´clean´version of the csv files so it is not personalized ( remove my name from the csv files) 
-- think of a better name for the app and icon
+Future
+
+Given that your app (currently **PackDialed**) focuses heavily on dial-in performance, gear-weight optimization, and complex conditional rules (like temperature ranges and activity grouping), here are a few tailored suggestions to elevate the UI, UX, and functionality:
+
+---
+
+## 🎨 UI/UX & Layout Enhancements
+
+### 1. The "Sticky Figure" & Visual Loading States
+
+* **Interactive Silhouette:** Since you're replacing the stick figure with a more realistic body/companion silhouette, make it an interactive heatmap or zone selector. Clicking the feet could filter the FAVOURITE LOCATIONS to socks/shoes; clicking the torso targets layers.
+* **Skeleton Loaders for the Dashboard:** Instead of a generic loading spinner or progress text, use modern skeleton states that mimic the dashboard blocks. It reduces perceived waiting time significantly while your backend processes server data.
+
+### 2. Streamlining the FAVOURITE LOCATIONS (Grouped vs. Flat)
+
+* **Accordion-Style Categories:** For the new grouped view by category, use a collapsible accordion interface. This keeps the screen clean and allows users with hundreds of items to quickly jump to "Shelter" or "Sleep System" without endless scrolling.
+* **Inline Editing for Quick Tweaks:** For small fixes like correcting a brand name or adjusting grams, opening a full modal can feel heavy. Consider allowing inline double-click editing directly on the table cells for specific fields.
+
+---
 
 
+---
 
+## 🔮 Next-Level Ideas
 
-Future:
-- nutrition  can be plugin too 
+### 5. Smart Automation & Community
 
+* **Crowdsourced Parsing Dictionary:** For the feature that predicts "Optimization & Activity" based on item names, use a local dictionary file that maps keywords (e.g., "NeoAir" $\rightarrow$ Sleeping Pad, "Alpha Direct" $\rightarrow$ Active Insulation). As users correct it, the local dictionary gets smarter.
+* **Offline-First Capabilities (PWA):** Bikepacking and hiking locations usually have terrible cell service. Making the app a Progressive Web App (PWA) with local database storage (like IndexedDB/Mongoose offline sync) ensures users can check their pack lists or tune layers at the trailhead without a cellular connection.
 
-Having a companion (dog) is also a plugin and we should hide the ´dog/compation´ info and options across the app 
+---
 
-better error handling when trying to access a feature but you didn´t set the api key as a user
-
-
-- Unified CSVs so the user can import export easily instead of having 3 files
-- do not iport dog data unless the user adds a least 1 companion on the adventure team dialog. if it´s the first time the user does it and no dog data is available, we can suggest to import sample dog data.
-- open map with layers
-- custom duration feature
-- standard/ultralight gear toggle is also a plugin and all related to ´ultralight´
-- we need a security audit for the whole app, api and database
-
-   - Directions
-   - Water
-   - Dog places
 
