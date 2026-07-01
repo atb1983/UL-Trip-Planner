@@ -27,7 +27,18 @@
       return new Promise((resolve) => {
         const transaction = db.transaction(GEAR_STORE_NAME, 'readonly');
         const request = transaction.objectStore(GEAR_STORE_NAME).get('full_library');
-        request.onsuccess = () => resolve(request.result);
+        request.onsuccess = () => {
+          const res = request.result;
+          if (res && Array.isArray(res)) {
+            res.forEach(item => {
+              if (item) {
+                delete item.listSubtitle;
+                delete item.listTitle;
+              }
+            });
+          }
+          resolve(res);
+        };
       });
     },
     async save(data) {
@@ -42,6 +53,13 @@
    */
   window.preFetchGearLogicData = async function () {
     console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
+    
+    if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
+      console.log("> [SYSTEM] Welcome dialog not completed yet. Skipping pre-fetch of gear logic and library.");
+      window.cachedRichGearLibrary = [];
+      return;
+    }
+
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
 
     // Cache the rendered Logic Manager table - now handled client-side
@@ -54,44 +72,26 @@
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
     const serverVersion = "<?!= getLastUpdatedTimestamp() ?>"; // Injected from server
 
-    if (localVersion === serverVersion) {
-      const cached = await GearDB.get();
-      if (cached) {
-        console.log(`> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant: ${cached.length} items)`);
-        window.cachedRichGearLibrary = cached;
-        return;
-      }
-    }
-
-    // Use GearDataImporter with fallback to CSV
-    if (typeof GearDataImporter !== 'undefined' && GearDataImporter.loadGearData) {
-      try {
-        // Try to load from GearDataImporter first
-        const items = await GearDataImporter.loadGearData('Master Gear', "atb1983's Pack.csv");
-        window.cachedRichGearLibrary = items;
-        await GearDB.save(items);
-        localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
-      } catch (error) {
-        console.warn("GearDataImporter failed, falling back to CSV:", error.message);
-        await loadFromCSV();
-      }
+    const cached = await GearDB.get();
+    if (cached) {
+      console.log(`> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant: ${cached.length} items)`);
+      window.cachedRichGearLibrary = cached;
     } else {
-      // GearDataImporter not available, use CSV directly
-      console.log("> [SYSTEM] GearDataImporter not loaded, using CSV fallback");
-      await loadFromCSV();
+      window.cachedRichGearLibrary = [];
     }
 
-    async function loadFromCSV() {
-      try {
-        console.log("> [SYSTEM] Loading gear data from CSV files...");
-        const csvItems = await loadGearDataFromCSV();
-        window.cachedRichGearLibrary = csvItems;
-        await GearDB.save(csvItems);
-        localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
-      } catch (csvError) {
-        console.error("Failed to load gear data from CSV:", csvError);
-        // Last resort: use empty array to prevent complete failure
-        window.cachedRichGearLibrary = [];
+    if (localVersion !== serverVersion) {
+      if (typeof GearDataImporter !== 'undefined' && GearDataImporter.loadGearData) {
+        try {
+          const items = await GearDataImporter.loadGearData('Master Gear', "atb1983's Pack.csv");
+          if (items && items.length > 0) {
+            window.cachedRichGearLibrary = items;
+            await GearDB.save(items);
+            localStorage.setItem(GEAR_VERSION_KEY, serverVersion);
+          }
+        } catch (error) {
+          console.warn("GearDataImporter failed to load Master Gear:", error.message);
+        }
       }
     }
   };

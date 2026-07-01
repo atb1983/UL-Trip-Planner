@@ -187,7 +187,6 @@ const Component_AllGearManager = {
             <div class="view-mode">
               <div class="gear-item-name-wrap">
                 <span class="gear-item-name-text">${item.name}</span>
-                ${item.displayName ? `<small class="gear-display-name">${item.displayName}</small>` : ''}
                 ${metaHtml}
               </div>
               <span class="cell-pencil">✏️</span>
@@ -319,23 +318,43 @@ const Component_AllGearManager = {
           <tbody>
             ${allRows}
             <tr class="gear-empty-state" style="display:none;">
-              <td colspan="10" style="text-align:center; padding:35px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
-                <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#ff7675; display:flex; align-items:center; justify-content:center; gap:6px;">
-                  <span>📦</span> No matching items found
-                 </div>
-                 <div id="agm-empty-state-text" style="font-size:11px; max-width:480px; margin:0 auto 15px auto; opacity:0.7; line-height:1.4;">
-                   Your Gear Inventory is currently empty or matches no filters. You can import your gear list directly by uploading a CSV file.
-                 </div>
-                 <div id="agm-empty-pw-hint" style="font-size:10px; max-width:480px; margin:-10px auto 15px auto; opacity:0.6; line-height:1.4;">
-                   (e.g. exported from PackWizard)
-                 </div>
-                 <button type="button" class="settings-import-btn" style="width:auto !important; display:inline-flex !important; align-items:center; gap:6px; padding:6px 16px !important; margin:0 auto !important; font-size:12px !important; font-weight:600; cursor:pointer;" onclick="window.globalClickSelectFile()">
-                   📁 Select CSV / JSON File
-                 </button>
-               </td>
-             </tr>
-           </tbody>
-         </table>
+              <td colspan="10" style="text-align:center; padding:40px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
+                <div style="font-size:16px; font-weight:700; margin-bottom:12px; color:var(--accent, #3498db); display:flex; align-items:center; justify-content:center; gap:8px;">
+                  <span>📦</span> Gear Inventory is Empty
+                </div>
+                <div style="font-size:12px; max-width:520px; margin:0 auto 24px auto; opacity:0.8; line-height:1.5;">
+                  Set up your gear closet to start optimizing your pack weight. Choose one of the options below to get started:
+                </div>
+                <div style="display:flex; justify-content:center; gap:16px; max-width:620px; margin:0 auto; flex-wrap:wrap;">
+                  <!-- Option 1: Default Values -->
+                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
+                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#2ecc71; letter-spacing:0.5px;">Default Data</div>
+                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Load recommended sample gear library to get started instantly.</div>
+                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="if(confirm('Load recommended sample gear? This will overwrite your current inventory.')) { window.globalImportDefaultGear(); }">
+                      ✨ Load Defaults
+                    </button>
+                  </div>
+                  <!-- Option 2: Import CSV -->
+                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
+                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#3498db; letter-spacing:0.5px;">Import CSV</div>
+                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Upload your CSV file exported from PackWizard or another app.</div>
+                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="window.globalClickSelectFile()">
+                      📁 Upload File
+                    </button>
+                  </div>
+                  <!-- Option 3: Create Scratch -->
+                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
+                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#e74c3c; letter-spacing:0.5px;">From Scratch</div>
+                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Start with a clean slate and add items manually as you go.</div>
+                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="window.globalShowAddGearModal()">
+                      ➕ Add Item
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
        `;
     }
 
@@ -346,7 +365,7 @@ const Component_AllGearManager = {
       <div class="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
-          <b>Gear Inventory:</b> This library displays all gear items imported from <b>atb1983's Pack.csv</b>. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
+          <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
         </div>
       </div>
       <div class="agm-main-layout">
