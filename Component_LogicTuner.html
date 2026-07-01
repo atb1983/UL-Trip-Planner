@@ -2148,7 +2148,6 @@
   };
 
 
-  // Toggle select all rows in the active section
   // Toggle select group rows in the active group table
   window.globalToggleSelectGroupRows = function(headerCheckbox, checked) {
     const table = headerCheckbox.closest('table');
@@ -2156,7 +2155,7 @@
     const checkboxes = table.querySelectorAll('input.glm-row-checkbox');
     checkboxes.forEach(cb => {
       const row = cb.closest('tr');
-      if (row && !row.classList.contains('row-locked')) {
+      if (row && !row.classList.contains('row-locked') && row.style.display !== 'none') {
         cb.checked = checked;
       }
     });
@@ -2176,7 +2175,7 @@
     checkboxes.forEach(cb => {
       // Don't select locked rows
       const row = cb.closest('tr');
-      if (row && !row.classList.contains('row-locked')) {
+      if (row && !row.classList.contains('row-locked') && row.style.display !== 'none') {
         cb.checked = checked;
       }
     });
@@ -2198,10 +2197,10 @@
     const checkboxes = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]`));
     const totalCount = checkboxes.filter(cb => {
       const row = cb.closest('tr');
-      return row && !row.classList.contains('row-locked');
+      return row && !row.classList.contains('row-locked') && row.style.display !== 'none';
     }).length;
     
-    const checkedCount = checkboxes.filter(cb => cb.checked).length;
+    const checkedCount = checkboxes.filter(cb => cb.checked && cb.closest('tr').style.display !== 'none').length;
     
     // Update select-all checkboxes for each group/table
     const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox`);
@@ -2211,9 +2210,9 @@
         const rowCbs = Array.from(table.querySelectorAll('input.glm-row-checkbox'));
         const total = rowCbs.filter(cb => {
           const row = cb.closest('tr');
-          return row && !row.classList.contains('row-locked');
+          return row && !row.classList.contains('row-locked') && row.style.display !== 'none';
         }).length;
-        const checked = rowCbs.filter(cb => cb.checked).length;
+        const checked = rowCbs.filter(cb => cb.checked && cb.closest('tr').style.display !== 'none').length;
         headerCb.checked = total > 0 && checked === total;
       }
     });
@@ -2448,6 +2447,18 @@
     if (window.parent && typeof window.parent.globalProcessMission === 'function') {
       const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
       window.parent.globalProcessMission(activeTab, true);
+    }
+  };
+
+  // Define globalOpenSwapDialog in client context
+  window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
+    if (event) event.stopPropagation();
+    const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    if (tunerFn) {
+      const range = (fullRuleObject && (fullRuleObject.temp || fullRuleObject.minTemp || fullRuleObject.tempText)) || "";
+      tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
+    } else {
+      console.error("openLogicTunerModal not found");
     }
   };
 

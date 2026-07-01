@@ -453,7 +453,12 @@
       controlsRow = targetDoc.createElement('div');
       controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
       
-      const actVal = activityText;
+      const normActVal = (activityText || '').toLowerCase();
+      const isWalk = normActVal.includes('walk');
+      const isHike = normActVal.includes('hik');
+      const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
+      const isRun = normActVal.includes('run');
+      const isAll = !isWalk && !isHike && !isCycle && !isRun;
       const tempVal = tempText.toLowerCase();
       const loadoutVal = loadout.toLowerCase();
       
@@ -461,11 +466,11 @@
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            <option value="All" ${actVal === 'All' ? 'selected' : ''}>All</option>
-            <option value="Walk" ${actVal === 'Walk' ? 'selected' : ''}>🚶 Walk</option>
-            <option value="Hike" ${actVal === 'Hike' ? 'selected' : ''}>🏔️ Hike</option>
-            <option value="Cycle" ${actVal === 'Cycle' ? 'selected' : ''}>🚴 Cycle</option>
-            <option value="Run" ${actVal === 'Run' ? 'selected' : ''}>🏃 Run</option>
+            <option value="All" ${isAll ? 'selected' : ''}>All</option>
+            <option value="Walk" ${isWalk ? 'selected' : ''}>🚶 Walk</option>
+            <option value="Hike" ${isHike ? 'selected' : ''}>🏔️ Hike</option>
+            <option value="Cycle" ${isCycle ? 'selected' : ''}>🚴 Cycle</option>
+            <option value="Run" ${isRun ? 'selected' : ''}>🏃 Run</option>
           </select>
         </div>
       `;
