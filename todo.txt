@@ -11,26 +11,23 @@ Login,
  - if register tap we need to say Sign up to continue
 
 ⚙️ Pack Optimizer dialog
-   -   integrate the +ADD button into the TABLE, and if we are groupping, perhaps the +ADD button could automatically be populated with the activity we are grouping by,
-   - remove the custom label from the toolbar 
-   - underline the elements that are ´swappable ´ (every element that has the swappable item  ) those eelements at cliclabke
-   - remove the swappable item icon as we have already that feature when we tap on a swappable element.
-   - add a + button next to the swappable item. that allow us to add new items to that column. 
-   - select all´s glm-bulk-actions-bar  should try to keep it in 1 row 
-   - when selecting a row we should also show the glm-bulk-actions-bar 
-   - remove the  Actions column as those actions will be done by the glm-bulk-actions-bar 
-   - move the 👁️ column all the way to the left . so it becomes the first column (after the checkbox icon)
-   the glm-bulk-actions-bar  should now have that ´preview´ button
-   - if groupping the select all feature should be applicable to that ´group´not jsut the whole table
-
+   - select all button should only select visible rows for that ´group´ i.e if groupping by cycling and select all  , it should be applicable to only cycling rows
+   
     Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
     Do not have the concept of custom rows. we update rows directly.
     Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
-👕 Clothing Layout & Tuning Dialog
-    Overlay Trigger: Fix component_gearpreviewoverlay so it successfully triggers the logic-tuner-modal when editing a body element.
-    Live Global Filter: Fix search filtering so that when a user begins typing in the Tune Gear dialog, it dynamically filters matching items from the entire FAVOURITE LOCATIONS, not just the active category.
+👕 Tune Gear Suggestion
+    the dialog can we wider 
+    we ahve une Gear Suggestion ACTIVE for Trip · >18º  can we color grade the temperature and add a border as we do in other parts of the app ?, we should also mention the activity selected,
+    next to the filter(search) have a ´magic button´ that autocally select the ´best´ cloth usually the lightest 
+    Suggested Alternatives  table should include a grams column , and teh temperatures could be color graded as well
+    Sort by weight by default, and mark teh first one (lighter with a feather icon)
+    Remvoe the ´Select →´ text as it is not needed
+    the user can sort by if clicking on any oclumn of that suggested altenratives table
+
+    Live Global Filter: Fix search filtering so that when a user begins typing in the Tune Gear dialog, it dynamically filters matching items from the entire gear closet, not just the active category.
     Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
 
 🎒 Locations & FAVOURITE LOCATIONS
