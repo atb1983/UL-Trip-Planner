@@ -244,7 +244,6 @@ const GearLogicManagerComponent = {
         return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
           `${icon} ${name}` +
           `<span class="gear-action-icons">` +
-          (isModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${r.key}', '${overrideKey}', event)" title="Reset layer to default">↩</span>` : '') +
           `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
           `</span>` +
           `</span>`;

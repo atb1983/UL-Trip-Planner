@@ -474,19 +474,21 @@
     const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
     const icon = window.globalGetGearIcon ? window.globalGetGearIcon(cleanNew, layerKey) : '👕';
 
-    const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline;text-decoration-color:rgba(255,255,255,0.2);text-decoration-style:dashed;cursor:pointer;display:inline-block;" title="Click to tune layer">` +
+    const cleanItemText = cleanNew.replace(/'/g, "\\'");
+    const itemSpan = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanItemText}', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
       `${icon} ${cleanNew}` +
       `<span class="gear-action-icons">` +
-      `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
-      (cellIsModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${key}', '${layerKey}', event)" title="Reset layer to default">↩</span>` : '') +
+      `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanItemText}', event)" title="Remove item">&times;</span>` +
       `</span></span>`;
+
+    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
 
     cell.innerHTML = cellIsModified
       ? `<div class="cell-gear-wrap" style="display:flex;flex-direction:column;gap:2px;">` +
         `<span style="text-decoration:line-through;opacity:0.35;font-size:calc(var(--table-font-size,11px) - 2px);line-height:1.2;">${defaultVal}</span>` +
-        `<span style="color:${logisticsColor};font-weight:700;font-size:var(--table-font-size,11px);line-height:1.3;">${itemSpan}</span>` +
+        `<span style="color:${logisticsColor};font-weight:700;font-size:var(--table-font-size,11px);line-height:1.3;">${itemSpan} ${plusBtn}</span>` +
         `</div>`
-      : `<div class="cell-gear-wrap"><span style="opacity:0.7;font-weight:500;font-size:var(--table-font-size,11px);">${itemSpan}</span></div>`;
+      : `<div class="cell-gear-wrap"><span style="opacity:0.7;font-weight:500;font-size:var(--table-font-size,11px);">${itemSpan} ${plusBtn}</span></div>`;
 
     // Determine if any column is now overridden
     let rowIsModified = false;
@@ -496,35 +498,23 @@
     });
 
     row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-    row.classList.toggle('row-modified', rowIsModified);
-    row.style.background = rowIsModified ? '#162238' : '';
 
-    // Reset button in actions column
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      actionsCell.innerHTML = rowIsModified
-        ? `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`
-        : '';
+    let rowBg = '#0b1021';
+    const a = (row.getAttribute('data-activity') || '').toLowerCase();
+    if (isSleep) {
+      const tbody = row.parentNode;
+      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
+      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
+    } else {
+      if (a.includes('walk')) rowBg = '#0c1626';
+      else if (a.includes('hik')) rowBg = '#091c14';
+      else if (a.includes('run')) rowBg = '#220f12';
+      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
+      else if (a.includes('trek')) rowBg = '#140c1d';
+      else if (a.includes('camp')) rowBg = '#1f1309';
+      else if (a.includes('climb')) rowBg = '#15171a';
     }
-
-    // Customized badge on activity cell
-    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
-    if (activityCell) {
-      const existing = activityCell.querySelector('.badge-customized');
-      if (rowIsModified && !existing) {
-        const badge = document.createElement('span');
-        badge.className = 'badge-customized';
-        badge.innerHTML = '🛠️ Customized';
-        activityCell.appendChild(badge);
-      } else if (!rowIsModified && existing) {
-        existing.remove();
-      }
-    }
-
-    // Update custom-badge counter
-    const allModified = doc.querySelectorAll('.logic-row[data-modified="true"]');
-    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
-    if (customBadgeLabel) customBadgeLabel.textContent = `${allModified.length} custom`;
+    row.style.background = rowBg;
 
     // Invalidate cache so next open of the manager is fresh
     cachedLogicHtml = null;
@@ -1428,8 +1418,10 @@
     const logisticsColor = (window.APP_CONSTANTS && APP_CONSTANTS.GEAR_CATEGORIES && APP_CONSTANTS.GEAR_CATEGORIES['logistics'] && APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color) || '#ff9f43';
 
     let parts;
+    const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${isSleep}, event)" title="Add item to this cell" style="cursor:pointer; margin-left: 4px; color:#2ecc71; font-weight:bold;">➕</span>`;
+
     if (updatedItems.length === 0) {
-      parts = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>`;
+      parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '-', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
     } else {
       parts = updatedItems.map(t => {
         const originalEl = Array.from(cell.querySelectorAll('.tuneable-gear-item')).find(el => getItemText(el).toLowerCase() === t.toLowerCase());
@@ -1446,12 +1438,11 @@
           icon = '👕';
         }
         const name = t.trim();
-        return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${layerKey}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
+        const cleanNameText = name.replace(/'/g, "\\'");
+        return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${key}', '${layerKey}', '${cleanNameText}', {}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
           `${icon} ${name}` +
           `<span class="gear-action-icons">` +
-          `<span class="gear-edit-indicator" title="Tune layer">⚙️</span>` +
-          (cellIsModified ? `<span class="gear-reset-btn" onclick="window.globalResetCellFromRule('${key}', '${layerKey}', event)" title="Reset layer to default">↩</span>` : '') +
-          `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
+          `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanNameText}', event)" title="Remove item">&times;</span>` +
           `</span>` +
           `</span>`;
       }).join('<br>');
@@ -1460,10 +1451,10 @@
     const cellHtml = cellIsModified
       ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
       `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts} ${plusBtn}</span>` +
       `</div>`
       : `<div class="cell-gear-wrap">` +
-      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>` +
+      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts} ${plusBtn}</span>` +
       `</div>`;
 
     cell.innerHTML = cellHtml;
@@ -1554,7 +1545,8 @@
       google.script.run
         .withSuccessHandler(() => {
           if (spinner) spinner.classList.add('hidden');
-          if (typeof window.process === 'function') window.process(true);
+          const pProcess = (window.parent && typeof window.parent.process === 'function') ? window.parent.process : (typeof window.process === 'function' ? window.process : null);
+          if (pProcess) pProcess(true);
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
         .withFailureHandler(err => {
@@ -1566,7 +1558,8 @@
       google.script.run
         .withSuccessHandler(() => {
           if (spinner) spinner.classList.add('hidden');
-          if (typeof window.process === 'function') window.process(true);
+          const pProcess = (window.parent && typeof window.parent.process === 'function') ? window.parent.process : (typeof window.process === 'function' ? window.process : null);
+          if (pProcess) pProcess(true);
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
         .withFailureHandler(err => {

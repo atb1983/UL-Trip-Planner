@@ -62,7 +62,7 @@
           ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
             onclick="document.getElementById('tuner-search-input').value=''; document.getElementById('tuner-new-preview').textContent='—'; document.getElementById('tuner-new-preview-icon').textContent=''; filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
         </div>
-        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; padding:0 14px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer; height:38px; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-family:inherit; transition: all 0.2s ease;">✨ Auto-select Best</button>
+        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease;">✨</button>
       </div>
 
       <!-- Alternatives list -->
@@ -101,12 +101,18 @@
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
 
+  function getRichLibrary() {
+    const iframe = document.querySelector('#modal-body iframe');
+    const iframeWin = iframe ? iframe.contentWindow : null;
+    return window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || (iframeWin ? iframeWin.cachedRichGearLibrary : []) || [];
+  }
+
   function editGearElement(name, event) {
     if (event) event.stopPropagation();
     if (!name || name === '—') return;
     
     // Find rich details
-    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    const richLibrary = getRichLibrary();
     const item = richLibrary.find(i => i.name.toLowerCase() === name.toLowerCase()) || { name: name };
     
     // Create a temporary element with data attributes
@@ -258,9 +264,9 @@
   let alternativesSortAsc = true;
 
   function enrichItem(item) {
-    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    const richLibrary = getRichLibrary();
     const nameStr = typeof item === 'string' ? item : (item.name || '');
-    const found = richLibrary.find(i => i.name.toLowerCase() === nameStr.toLowerCase());
+    const found = richLibrary.find(i => i && i.name && i.name.toLowerCase() === nameStr.toLowerCase());
     
     return {
       name: nameStr,
@@ -456,11 +462,18 @@
         allGearItems = window.cachedMasterGearList;
         displayAlternatives(alts);
       } else {
-        google.script.run.withSuccessHandler(items => {
-          window.cachedMasterGearList = items;
-          allGearItems = items;
-          displayAlternatives(alts);
-        }).getAllGearItems();
+        google.script.run
+          .withSuccessHandler(items => {
+            window.cachedMasterGearList = items;
+            allGearItems = items;
+            displayAlternatives(alts);
+          })
+          .withFailureHandler(err => {
+            console.error("Failed to load master gear list:", err);
+            allGearItems = [];
+            displayAlternatives(alts);
+          })
+          .getAllGearItems();
       }
     };
 
@@ -469,6 +482,10 @@
       google.script.run
         .withSuccessHandler(alts => {
           render(alts);
+        })
+        .withFailureHandler(err => {
+          console.error("Failed to load alternatives:", err);
+          render([]);
         })
         .getGearAlternatives(currentLogicSection, activeActivity, currentLogicType);
     }
@@ -514,12 +531,16 @@
     }
 
     const lowerQuery = query.toLowerCase();
-    const richLibrary = window.cachedRichGearLibrary || window.parent?.cachedRichGearLibrary || [];
+    const richLibrary = getRichLibrary();
     
-    // Filter from the entire gear closet
-    const matches = richLibrary.filter(item => item.name && item.name.toLowerCase().includes(lowerQuery));
+    let sourceList = allGearItems || [];
+    if (sourceList.length === 0 && richLibrary.length > 0) {
+      sourceList = richLibrary.filter(i => i && i.name).map(i => i.name);
+    }
     
-    currentAlternatives = matches.map(item => enrichItem(item));
+    const matches = sourceList.filter(item => item && item.toLowerCase().includes(lowerQuery));
+    
+    currentAlternatives = matches.map(name => enrichItem(name));
     alternativesSortField = 'weight';
     alternativesSortAsc = true;
     sortAlternatives('weight');
