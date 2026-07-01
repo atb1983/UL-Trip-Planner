@@ -533,11 +533,17 @@
     const lowerQuery = query.toLowerCase();
     const richLibrary = getRichLibrary();
     
-    let sourceList = allGearItems || [];
-    if (sourceList.length === 0 && richLibrary.length > 0) {
-      sourceList = richLibrary.filter(i => i && i.name).map(i => i.name);
+    const uniqueNames = new Set();
+    if (allGearItems && allGearItems.length > 0) {
+      allGearItems.forEach(n => { if (n) uniqueNames.add(n); });
+    }
+    if (richLibrary && richLibrary.length > 0) {
+      richLibrary.forEach(item => {
+        if (item && item.name) uniqueNames.add(item.name);
+      });
     }
     
+    const sourceList = Array.from(uniqueNames);
     const matches = sourceList.filter(item => item && item.toLowerCase().includes(lowerQuery));
     
     currentAlternatives = matches.map(name => enrichItem(name));
