@@ -445,7 +445,7 @@ const Component_AllGearManager = {
                   <span class="badge-label">${items.length} items</span>
                 </div>
                 <button type="button" class="agm-settings-toggle-btn" onclick="window.globalShowAddGearModal()" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); border-color: rgba(46,204,113,0.4);" title="Create New Item">➕ Add Item</button>
-                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleSettingsPanel()" title="Master Settings">⚙️ Settings</button>
+                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleAllGearSettingsPanel()" title="Master Settings">⚙️ Settings</button>
                 <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
               </div>
             </div>

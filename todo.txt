@@ -3,15 +3,28 @@
     Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely.
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
+    Going back on the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
 
 Login, 
  - needs of I am not a robot as well ?
  - register and login eeds to be slightly wider
  - if register tap we need to say Sign up to continue
- 
-⚙️ Pack List Optimizer
+
+⚙️ Pack Optimizer dialog
+   -   integrate the +ADD button into the TABLE, and if we are groupping, perhaps the +ADD button could automatically be populated with the activity we are grouping by,
+   - remove the custom label from the toolbar 
+   - underline the elements that are ´swappable ´ (every element that has the swappable item  ) those eelements at cliclabke
+   - remove the swappable item icon as we have already that feature when we tap on a swappable element.
+   - add a + button next to the swappable item. that allow us to add new items to that column. 
+   - select all´s glm-bulk-actions-bar  should try to keep it in 1 row 
+   - when selecting a row we should also show the glm-bulk-actions-bar 
+   - remove the  Actions column as those actions will be done by the glm-bulk-actions-bar 
+   - move the 👁️ column all the way to the left . so it becomes the first column (after the checkbox icon)
+   the glm-bulk-actions-bar  should now have that ´preview´ button
+   - group by activity and then sort by temperature by default 
+   - if groupping the select all feature should be applicable to that ´group´not jsut the whole table
+
     Vertical Centering: Fix vertical alignment for the ⚙️ Actions options (duplicate/delete) and the elements within the 👁️ column.
-    Settings Panel Toggle: Fix the bug where clicking "Settings" fails to show/hide the right settings panel.
     Do not have the concept of custom rows. we update rows directly.
     Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
@@ -48,10 +61,27 @@ Login,
     Asset Sourcing Links: Add deep-linked buttons next to Image URL and Product URL fields that launch Google Image/Product searches prepopulated with the item name.
     Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
+We need a new settings button that allow us to 
+  - hide and show activities
+  - show the available tempeatures
+       const UNIFIED_TEMP_RANGES = [
+  { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
+  { val: 'gt18', label: '>18º', i: '🔥' },
+  { val: 'range15_18', label: '15–18°C', i: '☀️' },
+  { val: 'range12_15', label: '12–15°C', i: '🍃' },
+  { val: 'range8_12', label: '8–12°C', i: '🌤️' },
+  { val: 'range5_8', label: '5–8°C', i: '🥶' },
+  { val: 'range2_5', label: '2–5°C', i: '❄️' },
+  { val: 'range0_2', label: '0–2°C', i: '🧊' },
+  { val: 'lt0', label: '<0°C', i: '🏔️' }
+];
+
+but the user can add and remove them
+
 🧩 Plugin Architecture & Companions
 
+    Remove the activities plugin as we will move it to the settings
     Dog Companion Plugin: Turn the dog metrics, places, and gear across the UI into a modular plugin that completely hides if the user has no dog companion active in their "Adventure Team" (don't show dog SVG or dog clothing options).
-    We need some additional type with system plugins (activities, journal, companion,)
     Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
     Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
     Journal plugin: convert journal into a modular plugin. that the user and hide / show

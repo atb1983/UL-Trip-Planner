@@ -324,7 +324,7 @@
     // Restore settings panel open state (defaults to closed/false)
     const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
     const panel = doc.getElementById('agm-settings-column');
-    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
+    const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
       panel.classList.toggle('agm-settings-hidden', !settingsOpen);
     }
@@ -339,10 +339,10 @@
   /**
    * Toggles the visibility of the settings panel.
    */
-  window.globalToggleSettingsPanel = function() {
+  window.globalToggleAllGearSettingsPanel = function() {
     const doc = window.globalGetActiveDocument();
     const panel = doc.getElementById('agm-settings-column');
-    const toggleBtn = doc.querySelector('.agm-settings-toggle-btn');
+    const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
       const isHidden = panel.classList.toggle('agm-settings-hidden');
       localStorage.setItem('agm-settings-panel-open', isHidden ? 'false' : 'true');
