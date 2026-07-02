@@ -1,8 +1,3 @@
 {
-    "geminicodeassist.project": "trip-planner-496505",
-    "editor.codeActionsOnSave": {
-        "source.fixAll.eslint": "always",
-        "source.organizeImports": "always"
-    }
-    
+    "geminicodeassist.project": "trip-planner-496505",    
 }
