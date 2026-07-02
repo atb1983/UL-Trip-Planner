@@ -1,6 +1,7 @@
 {
   "name": "ul-trip-planner",
   "version": "1.0.0",
+  "type": "module",
   "description": "Trip Dialed with standalone Node.js backend",
   "main": "server/server.js",
   "scripts": {
@@ -32,6 +33,10 @@
     "resend": "^6.16.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.6.0",
+    "globals": "^17.7.0",
+    "nodemon": "^3.1.14",
+    "typescript-eslint": "^8.62.1"
   }
 }
