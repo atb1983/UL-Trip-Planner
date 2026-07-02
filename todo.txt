@@ -57,12 +57,6 @@ GEAR INVENTORY
     Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
     Gear Tables View: Implement a view toggle allowing users to switch between the standard flat table and a view grouped into separate tables by category.
 
-⚙️ Logic & Simplification
-    Default Sorting: Group items by activity and sort by temperature by default.
-    Rule Engine Simplification: Remove the "custom rows" concept, "custom" tags, and undo/revert buttons. Allow simple editing without rendering historical state comparisons.
-    Quick Swap: Add a "Swap" button next to the "Tune Layer" option to instantly open the Tune Gear Suggestion dialog.
-    Table Columns Renewal: Rename the "Temperatures" column to "Best for" and apply standard color-grading. Add a "Grams" column, keep weights visible across all tables, and remove the redundant SELECT -> text. Add an explicit "No element / Empty slot" selection option.
-
 🤖 Smart Automation Features
 
     Smart Gear Tagging: Automatically predict and pre-fill "Optimization & Activity" tags based on the item name. Only trigger this once per new item (do not overwrite manual edits) and add a manual "Recommend" button.
