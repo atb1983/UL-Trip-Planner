@@ -6,7 +6,6 @@
     Going back on the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
 
 Login, 
- - needs of I am not a robot as well ?
  - register and login eeds to be slightly wider
  - if register tap we need to say Sign up to continue
 
@@ -18,14 +17,11 @@ dashboard
  - show the base location if we have one set
 
 ⚙️ Pack Optimizer dialog
+     - Goruped tables should have some bg
+     
      Settgings pnael
      - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
-     - settigns: default font should be bigger 
-
-    - select all from a ´group´ select all the tables of all groups , which is not ocrrect
-    if add a new rule for an activity, and click on an empty element of the sticky body i.e. head. it tries to show the tune gear dialog but we get "Uncaught TypeError: can't access property "toLowerCase", i.name is undefined
-    isKnownMatch" 
-
+     glm-stat-badge total-badge move it to the right of the table pls
 
      the 👁️ icon shows 👕 Clothing Layout with the corrrect activity but the temperature always say any, even if we are coming from a row that has an activity and an temperature
    - class="glm-stat-badge total-badge" let´s move this to the table, and if we are grouping ,each group table should have that badge

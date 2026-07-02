@@ -261,19 +261,26 @@ const GearLogicManagerComponent = {
         `</div>`;
     };
 
-    // Sort rules by activity group first, then temperature, to align everything beautifully
     const sortedRules = [...rules].sort((a, b) => {
+      // 1. Sort by activity group
       const actA = (a.activity || '').toLowerCase();
       const actB = (b.activity || '').toLowerCase();
       if (actA !== actB) return actA.localeCompare(actB);
-
-      const tempValA = parseFloat(getTempValueFromLabel(a.temp));
-      const tempValB = parseFloat(getTempValueFromLabel(b.temp));
-      const tA = isNaN(tempValA) ? 999 : tempValA;
-      const tB = isNaN(tempValB) ? 999 : tempValB;
-      return tA - tB;
+    
+      // 2. Extract temperature values
+      let tempValA = parseFloat(getTempValueFromLabel(a.temp));
+      let tempValB = parseFloat(getTempValueFromLabel(b.temp));
+      
+      // If the label itself is literally "<0º", you might want to explicitly map it to 0 or -1
+      if (a.temp === '<0º') tempValA = -1;
+      if (b.temp === '<0º') tempValB = -1;
+    
+      // Treat actual missing/corrupt data as the absolute lowest fallback
+      const tA = isNaN(tempValA) ? -999 : tempValA;
+      const tB = isNaN(tempValB) ? -999 : tempValB;
+      
+      return tB - tA; // Descending order (Highest -> Lowest)
     });
-
 
     const renderSingleRow = (r, idx, isSleep, isGroupEnd = false) => {
       const isModified = !!r.override;
