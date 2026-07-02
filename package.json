@@ -1,7 +1,6 @@
 {
   "name": "ul-trip-planner",
   "version": "1.0.0",
-  "type": "module",
   "description": "Trip Dialed with standalone Node.js backend",
   "main": "server/server.js",
   "scripts": {
