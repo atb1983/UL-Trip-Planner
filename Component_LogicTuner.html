@@ -399,7 +399,7 @@
         const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
         // Route through parent window so it opens above the Gear Manager dialog/iframe
         const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
-        tunerFn(rule.key, layerKey, currentValue, currentClothingObject, undefined, isSleep ? 'sleep' : 'clothing');
+        tunerFn(rule.key, layerKey, currentValue, currentClothingObject, rule.temp, isSleep ? 'sleep' : 'clothing', rule.activity);
       } else {
         const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
         if (closeFn) closeFn();

@@ -543,7 +543,7 @@ const GearLogicManagerComponent = {
         <button class="glm-tab-btn" data-tab="sleep" onclick="window.globalSwitchTab('sleep')">🛌 Sleep System</button>
       </div>
 
-      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 15px;">
+      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box;">
         
 
         <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
@@ -994,7 +994,6 @@ const GearLogicManagerComponent = {
           display: flex !important;
           justify-content: center !important;
           gap: 12px !important;
-          margin-bottom: 20px !important;
           border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
           padding-bottom: 10px !important;
         }
@@ -1108,7 +1107,6 @@ const GearLogicManagerComponent = {
           border: 1px solid rgba(255, 255, 255, 0.06) !important;
           border-radius: 14px !important;
           padding: 12px 16px !important;
-          margin-bottom: 20px !important;
           box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
           backdrop-filter: blur(10px) !important;
           display: flex !important;
