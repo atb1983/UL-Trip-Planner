@@ -196,7 +196,7 @@
     document.getElementById('logic-tuner-modal').classList.remove('hidden');
   };
 
-  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing") {
+  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing", ruleActivity = null) {
     currentLogicKey = logicKey;
     currentLogicType = logicType;
     currentLogicSection = logicSection;
@@ -205,7 +205,7 @@
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
-    const activeActivity = apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
+    const activeActivity = ruleActivity || apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
     
     // Color grade temperature & add border
     const tempVal = getTempValueFromLabel(range);
