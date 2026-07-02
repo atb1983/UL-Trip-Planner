@@ -543,7 +543,7 @@ const GearLogicManagerComponent = {
         <button class="glm-tab-btn" data-tab="sleep" onclick="window.globalSwitchTab('sleep')">🛌 Sleep System</button>
       </div>
 
-      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box;">
+      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 5px;">
         
 
         <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
