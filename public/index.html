@@ -7474,6 +7474,14 @@ globalThis.getTempStyles = getTempStyles;
 </script>
 
   <script>
+  function globalToggleTunerFullscreen() {
+    const panel = document.querySelector('#logic-tuner-modal .ltm-panel');
+    if (panel) {
+      panel.classList.toggle('fullscreen');
+    }
+  }
+  window.globalToggleTunerFullscreen = globalToggleTunerFullscreen;
+
   /**
    * Client-side logic for the Gear Logic Tuner.
    */
@@ -13383,7 +13391,10 @@ globalThis.getTempStyles = getTempStyles;
           </div>
         </div>
       </div>
-      <button class="ltm-close-btn" onclick="globalCloseLogicTunerModal()" title="Close">✕</button>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button class="ltm-fullscreen-btn" onclick="globalToggleTunerFullscreen()" title="Toggle Fullscreen">⛶</button>
+        <button class="ltm-close-btn" onclick="globalCloseLogicTunerModal()" title="Close">✕</button>
+      </div>
     </div>
 
     <!-- Body -->
@@ -13956,6 +13967,34 @@ globalThis.getTempStyles = getTempStyles;
     background: rgba(231, 76, 60, 0.2);
     border-color: rgba(231, 76, 60, 0.4);
     color: #ff7675;
+  }
+
+  /* ── Fullscreen button ── */
+  .ltm-fullscreen-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #888;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    margin: 0;
+  }
+
+  .ltm-fullscreen-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+
+  .ltm-panel.fullscreen {
+    width: 95vw;
+    max-width: 95vw;
+    height: 95vh;
   }
 
   /* ── Body ── */

@@ -18,6 +18,7 @@ dashboard
 
 ⚙️ Pack Optimizer dialog
      - Goruped tables should have some bg
+    - sleep  system if grouped view. group by mode and sort by temperature (inverse)
      
      Settgings pnael
      - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
