@@ -605,7 +605,10 @@
 
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
             // Soft refresh parent calculations
-            if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+            const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+            if (softUpdateFn) {
+              softUpdateFn();
+            } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
               const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
               window.parent.globalProcessMission(activeTab, true);
             }
@@ -929,7 +932,10 @@
         }
         if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
         // Soft refresh parent calculations
-        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) {
+          softUpdateFn();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
           const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
           window.parent.globalProcessMission(activeTab, true);
         }

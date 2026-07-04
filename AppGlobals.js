@@ -1408,6 +1408,24 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 /**
  * Combined RPC: Fetches and renders Gear Logic Manager HTML in one trip.
  */
+/**
+ * Centralised function to run soft updates across the app (recalculating/re-rendering mission gear lists without page refreshes).
+ */
+function globalSoftUpdate() {
+  if (typeof window !== 'undefined') {
+    const targetWin = window.parent || window;
+    if (targetWin && typeof targetWin.globalProcessMission === 'function') {
+      const activeTab = targetWin.localStorage.getItem('last_active_tab') || 'gear';
+      targetWin.globalProcessMission(activeTab, true);
+    } else if (typeof window.process === 'function') {
+      window.process(true);
+    }
+  }
+}
+if (typeof window !== 'undefined') {
+  window.globalSoftUpdate = globalSoftUpdate;
+}
+
 function getGearLogicHtml(clientOverrides, currentActivity = 'hiking') {
   try {
     const clothingRules = getClothingLogicData(clientOverrides);
