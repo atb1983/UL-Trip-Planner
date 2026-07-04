@@ -198,13 +198,22 @@ class GearRepository {
       }
     }
 
+    const itemCount = cachedObj && Array.isArray(cachedObj.values) ? cachedObj.values.length : 0;
+
     if (cachedObj && (!dbUpdatedAt || cachedObj.updatedAt === dbUpdatedAt)) {
-      console.log(`> [GEAR_REPO] Cache Hit for ${sheetName}`);
+      console.log(`> [GEAR_REPO] Cache Hit for "${sheetName}" | Date: ${cachedObj.updatedAt} | Stored Items: ${itemCount}`);
       return cachedObj.values;
     }
 
-    console.log(`> [GEAR_REPO] Cache Miss or Stale for ${sheetName}. Fetching from provider (${this.dataSource})...`);
+    if (!cachedObj) {
+      console.log(`> [GEAR_REPO] Cache Miss for "${sheetName}". Fetching from provider (${this.dataSource})...`);
+    } else {
+      console.log(`> [GEAR_REPO] Cache Stale for "${sheetName}" | Cache Date: ${cachedObj.updatedAt} vs DB Date: ${dbUpdatedAt} | Stored Items: ${itemCount}. Fetching from provider (${this.dataSource})...`);
+    }
+
     let values = this.provider.readCategory(sheetName);
+    const fetchedItemCount = Array.isArray(values) ? values.length : 0;
+    console.log(`> [GEAR_REPO] Fetched "${sheetName}" from provider | Items Stored: ${fetchedItemCount}`);
 
     const dataToCache = {
       updatedAt: dbUpdatedAt || new Date().toISOString(),
