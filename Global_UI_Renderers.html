@@ -63,6 +63,98 @@ function globalGetGearIcon(val, catKey) {
 window.globalGetGearIcon = globalGetGearIcon;
 
 /**
+ * Opens the gear item editor modal from a pack list item.
+ * This function constructs the itemData object from the element's data attributes
+ * and then calls the globalShowEditGearModal function.
+ * @param {Event} event - The click event.
+ * @param {HTMLElement} element - The element that was clicked.
+ */
+function globalOpenItemEditorFromPacklist(event, element) {
+  if (event) event.stopPropagation();
+  if (!element) return;
+
+  const itemName = element.getAttribute('data-name');
+  if (!itemName) {
+    console.error("Item name not found on element.");
+    return;
+  }
+
+  // Find the full item details from the cached library
+  const richLibrary = (window.parent && window.parent.cachedRichGearLibrary) || window.cachedRichGearLibrary || [];
+  let itemData = richLibrary.find(i => i && i.name && i.name.toLowerCase() === itemName.toLowerCase());
+
+  if (!itemData) {
+    // If not found in the rich library, build a partial object from data attributes
+    console.warn(`Item "${itemName}" not found in rich library. Using partial data from element.`);
+    const isConsumable = element.getAttribute('data-cons') === 'true';
+    const isWorn = element.getAttribute('data-worn') === 'true';
+    let weightType = 0; // 0: Carry, 1: Worn, 2: Consumable
+    if (isWorn) weightType = 1;
+    else if (isConsumable) weightType = 2;
+
+    itemData = { originalName: itemName, name: itemName, displayName: element.getAttribute('data-display-name') || itemName, category: element.getAttribute('data-category') || '', weight: parseFloat(element.getAttribute('data-weight')) || 0, desc: element.getAttribute('data-desc') || '', imgUrl: element.getAttribute('data-img') || '', bestForTemp: element.getAttribute('data-temp') || 'any', weightType: weightType, price: '', url: '', bestForActivity: 'any', listTitle: '', quantity: 1, unit: 'g', tags: [] };
+  } else {
+    // Ensure originalName is set for editing existing items
+    itemData = {...itemData, originalName: itemData.name };
+  }
+
+  const onSaveCallback = function () {
+    const refreshFn = window.parent.globalProcessMission || window.globalProcessMission;
+    if (typeof refreshFn === 'function') {
+      refreshFn(localStorage.getItem('last_active_tab') || 'gear', true);
+    }
+  };
+
+  const openFn = window.parent.globalShowEditGearModal || window.globalShowEditGearModal;
+  if (openFn) {
+    openFn(itemData, onSaveCallback);
+  } else {
+    console.error("globalShowEditGearModal function not found.");
+  }
+}
+window.globalOpenItemEditorFromPacklist = globalOpenItemEditorFromPacklist;
+
+/**
+ * Opens the gear item editor modal to create a new item.
+ * @param {Event} event - The click event.
+ * @param {string} sectionKey - The section key to pre-fill the category.
+ */
+function globalOpenNewItemEditor(event, sectionKey) {
+    if (event) event.stopPropagation();
+
+    const categoryMap = {
+        'clothing': 'Active Layer (Moving) 🏃',
+        'dog': 'Dog Gear 🐕',
+        'sleep': 'Carry (Stops / Static) ⛺',
+        'nutrition': 'Others',
+        'essentials': 'Others'
+    };
+
+    const newItemData = {
+        brand: '', name: '', displayName: '',
+        category: categoryMap[sectionKey] || '',
+        weight: 0, price: '', desc: '', imgUrl: '', url: '',
+        bestForTemp: 'any', bestForActivity: 'any',
+        weightType: 0, quantity: 1, unit: 'g', tags: []
+    };
+
+    const onSaveCallback = function () {
+        const refreshFn = window.parent.globalProcessMission || window.globalProcessMission;
+        if (typeof refreshFn === 'function') {
+            refreshFn(localStorage.getItem('last_active_tab') || 'gear', true);
+        }
+    };
+
+    const openFn = window.parent.globalShowEditGearModal || window.globalShowEditGearModal;
+    if (openFn) {
+        openFn(newItemData, onSaveCallback);
+    } else {
+        console.error("globalShowEditGearModal function not found.");
+    }
+}
+window.globalOpenNewItemEditor = globalOpenNewItemEditor;
+
+/**
  * Global UI Component: Renders a rating selector.
  */
 function globalRenderRating(id, label, icon, currentVal) { return `
@@ -252,7 +344,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const packIconActionText = isWorn ? 'Wear this item' : (isConsumable ? 'Verify intake' : 'Pack this item');
   const packIconTooltip = `${packIconActionText} (${weight.toFixed(3)}kg)`;
 
-  return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="globalOpenUnifiedGearDialog(event, this, 'edit')" ${contextAttr} style="${itemStyle};" data-container-id="${containerId}">` +
+  return `<span class="gear-item-packable ${packedClass} has-tooltip" onclick="globalOpenItemEditorFromPacklist(event, this)" ${contextAttr} style="${itemStyle};" data-container-id="${containerId}">` +
       `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
         `<span class="edit-cue" style="font-size: 8px; opacity: 0; transition: opacity 0.2s; position: absolute; left: -12px;">⚙️</span>` +
         `<span class="strike-label" style="${recommendedStyle}">${displayIcon}${displayText}</span>${recommendedTag}` +

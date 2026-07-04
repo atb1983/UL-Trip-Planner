@@ -791,8 +791,8 @@ const GearLogicManagerComponent = {
         <!-- Right Side: Settings Panel -->
         <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
           <div class="settings-group">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display Options</div>
-            <div class="settings-group-content">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display & Layout</div>
+            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 12px;">
               <!-- Font Size -->
               <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
                 <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
@@ -801,16 +801,10 @@ const GearLogicManagerComponent = {
                   <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
                 </div>
               </div>
-            </div>
-          </div>
-          
-          
-          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📋 View Layout</div>
-            <div class="settings-group-content">
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
+              <!-- Layout -->
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap;">
                 <span class="settings-label" style="font-size: 12px; color: #aaa;">Layout</span>
-                <div class="glm-view-layout-toggle" style="display: flex; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px;">
+                <div class="glm-view-layout-toggle" style="display: flex; flex-shrink: 0; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px;">
                   <button id="glm-view-layout-btn-table" class="glm-layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋</button>
                   <button id="glm-view-layout-btn-grouped" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️</button>
                 </div>

@@ -25,7 +25,7 @@
       <!-- Current vs New row -->
       <div class="ltm-compare-row">
         <div class="ltm-compare-block ltm-compare-current" style="position: relative;">
-          <span class="ltm-block-edit" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" style="position: absolute; top: 6px; right: 8px; font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit current item">✏️</span>
+          <span class="ltm-block-edit" id="ltm-edit-current-btn" onclick="editGearElement(document.getElementById('tuner-current-item').textContent, event)" style="position: absolute; top: 6px; right: 8px; font-size: 11px; opacity: 0.4; cursor: pointer;" title="Edit current item">✏️</span>
           <div class="ltm-compare-icon" id="tuner-current-item-icon"></div>
           <div class="ltm-compare-text">
             <div class="ltm-compare-label">Current</div>
@@ -35,7 +35,7 @@
         <div class="ltm-compare-arrow">→</div>
         <div class="ltm-compare-block ltm-compare-new" style="position: relative;">
           <div style="position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 10;">
-            <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event, 'tuner-new-preview')" style="font-size: 11px; opacity: 0.4; cursor: pointer; display: none;" title="Edit new override item">✏️</span>
+            <span class="ltm-block-edit" id="ltm-edit-new-btn" onclick="editGearElement(document.getElementById('tuner-new-preview').textContent, event, 'tuner-new-preview')" style="font-size: 11px; opacity: 0.4; cursor: pointer;" title="Edit new override item">✏️</span>
             <span class="ltm-block-clear" onclick="
               event.stopPropagation();
               document.getElementById('tuner-search-input').value = '-';
@@ -129,42 +129,38 @@
       };
     });
   }
-
-  function editGearElement(name, event, elId) {
-    if (event) event.stopPropagation();
-    const el = elId ? document.getElementById(elId) : null;
-    const rawVal = el ? el.getAttribute('data-raw-val') : null;
-    const lookupName = rawVal || name;
-    if (!lookupName || lookupName === '—' || lookupName === '-' || lookupName.trim() === '') return;
-    
-    // Find rich details
-    const richLibrary = getRichLibrary();
-    const item = richLibrary.find(i => i && i.name && i.name.toLowerCase() === lookupName.toLowerCase()) || { name: lookupName };
-    
-    // Create a temporary element with data attributes
-    const tempEl = document.createElement('div');
-    tempEl.setAttribute('data-name', item.name || '');
-    tempEl.setAttribute('data-display-name', item.displayName || item.name || '');
-    tempEl.setAttribute('data-weight', item.weight || 0);
-    tempEl.setAttribute('data-category', item.category || currentLogicType || 'Other');
-    tempEl.setAttribute('data-worn', item.isWorn ? 'true' : 'false');
-    tempEl.setAttribute('data-cons', item.isConsumable ? 'true' : 'false');
-    tempEl.setAttribute('data-img', item.imgUrl || '');
-    tempEl.setAttribute('data-icon', item.icon || '📦');
-    tempEl.setAttribute('data-desc', item.desc || '');
-    tempEl.setAttribute('data-temp', item.tempRange || '');
-    
-    // Determine sectionKey
-    const sectionKey = currentLogicSection || 'clothing';
-    
-    // Call the dialog open function
-    const openFn = window.globalOpenUnifiedGearDialog || window.parent?.globalOpenUnifiedGearDialog;
-    if (openFn) {
-      openFn(event, tempEl, 'edit', sectionKey);
-    } else {
-      console.error("globalOpenUnifiedGearDialog function not found.");
+  
+    function editGearElement(name, event, elId) {
+      if (event) event.stopPropagation();
+      const el = elId ? document.getElementById(elId) : null;
+      const rawVal = el ? el.getAttribute('data-raw-val') : null;
+      const lookupName = rawVal || name;
+      if (!lookupName || lookupName === '—' || lookupName === '-' || lookupName.trim() === '') return;
+  
+      const richLibrary = getRichLibrary();
+      let itemData = richLibrary.find(i => i && i.name && i.name.toLowerCase() === lookupName.toLowerCase());
+  
+      if (!itemData) {
+        itemData = { name: lookupName, originalName: lookupName };
+      } else {
+        itemData = { ...itemData, originalName: itemData.name };
+      }
+  
+      const onSaveCallback = function () {
+        loadGearAlternatives(); // Refresh the list in the tuner
+        const refreshFn = window.parent.globalProcessMission || window.globalProcessMission;
+        if (typeof refreshFn === 'function') {
+          refreshFn(localStorage.getItem('last_active_tab') || 'gear', true);
+        }
+      };
+  
+      const openFn = window.parent.globalShowEditGearModal || window.globalShowEditGearModal;
+      if (openFn) {
+        openFn(itemData, onSaveCallback);
+      } else {
+        console.error("globalShowEditGearModal function not found.");
+      }
     }
-  }
 
   function updateSaveButtonVisibility() {
     const inputVal = document.getElementById('tuner-search-input').value.trim();
