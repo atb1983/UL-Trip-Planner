@@ -84,11 +84,13 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 🎨 UI/UX Refinement & Layouts
 
+
+User profile
     Stats Overview: Force the 📊 STATS OVERVIEW label into a single row, and move the show/hide toggle to the far right of the screen.
     Focused Profile Actions: Move "Change Password," "Send Feedback," and "Delete Account" into their own distinct, focused dialog windows. Update text to allow general "feedback" rather than just bugs.
+
+
     Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
-    Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
-    Gear Tables View: Implement a view toggle allowing users to switch between the standard flat table and a view grouped into separate tables by category.
 
 🤖 Smart Automation Features
 

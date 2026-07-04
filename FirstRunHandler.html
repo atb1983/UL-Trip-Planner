@@ -316,89 +316,18 @@ function showImportSampleDataDialog() {
     const progressBar = document.getElementById('first-run-progress-bar');
     
     try {
-      if (typeof window.GearDataImporter === 'undefined') {
-        throw new Error("GearDataImporter not loaded on client");
-      }
-      
-      // --- 1. CLOTHING & ACTIVITIES ---
-      progressMsg.innerText = "Loading Clothing & Activities system...";
-      progressBar.style.width = "10%";
-      await new Promise(r => setTimeout(r, 400));
-
-      const clothingCsvText = await fetch('UL Hiking System - Clothing & Activities.csv').then(res => {
-        if (!res.ok) throw new Error("Failed to fetch clothing CSV");
-        return res.text();
+      const stats = await window.globalImportSampleData((percent, msg) => {
+        progressBar.style.width = percent + "%";
+        progressMsg.innerText = msg;
       });
-      const clothingData = window.GearDataImporter.parseCSV(clothingCsvText);
-      const clothing2D = window.GearDataImporter.parseCSVTo2DArray(clothingCsvText);
-      
-      progressMsg.innerText = "Caching Clothing systems...";
-      progressBar.style.width = "30%";
-      await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer('Clothing & Activities', clothing2D);
-      });
-      await new Promise(r => setTimeout(r, 400));
-
-      // --- 2. SLEEP SYSTEM ---
-      progressMsg.innerText = "Loading Sleep System...";
-      progressBar.style.width = "45%";
-      await new Promise(r => setTimeout(r, 400));
-
-      const sleepCsvText = await fetch('UL Hiking System - Sleep System.csv').then(res => {
-        if (!res.ok) throw new Error("Failed to fetch sleep CSV");
-        return res.text();
-      });
-      const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
-      const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
-      
-      progressMsg.innerText = "Caching Sleep systems...";
-      progressBar.style.width = "65%";
-      await window.GearDataImporter.cacheData('Sleep System', sleepData);
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer('Sleep System', sleep2D);
-      });
-      await new Promise(r => setTimeout(r, 400));
-
-      // --- 3. MASTER GEAR (ATB1983'S PACK) ---
-      progressMsg.innerText = "Loading atb1983's Master Gear Pack...";
-      progressBar.style.width = "75%";
-      await new Promise(r => setTimeout(r, 400));
-
-      const masterCsvText = await fetch("atb1983's Pack.csv").then(res => {
-        if (!res.ok) throw new Error("Failed to fetch master gear CSV");
-        return res.text();
-      });
-      const masterData = window.GearDataImporter.parseCSV(masterCsvText);
-      const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
-
-      progressMsg.innerText = "Caching Master Gear Pack...";
-      progressBar.style.width = "90%";
-      await window.GearDataImporter.cacheData('Master Gear', masterData);
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer('Master Gear', master2D);
-      });
-      await new Promise(r => setTimeout(r, 400));
-      
-      progressBar.style.width = "100%";
-      localStorage.setItem('sampleDataImported', 'true');
       
       // Transition to final success step
       showStep(3);
       document.getElementById('first-run-success-msg').innerHTML = `
         Successfully imported:<br>
-        • <b>${clothingData.length}</b> Clothing & Activities rules<br>
-        • <b>${sleepData.length}</b> Sleep System recommendations<br>
-        • <b>${masterData.length}</b> Gear Inventory items
+        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
+        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
+        • <b>${stats.masterCount}</b> Gear Inventory items
       `;
 
     } catch (error) {
@@ -426,9 +355,90 @@ function showImportSampleDataDialog() {
 /**
  * Imports sample data from CSV files.
  */
-async function importSampleData() {
-  // Deprecated - inline implementation handles progress status updates
+async function globalImportSampleData(onProgress) {
+  if (typeof window.GearDataImporter === 'undefined') {
+    throw new Error("GearDataImporter not loaded on client");
+  }
+  
+  const reportProgress = (percent, msg) => {
+    if (typeof onProgress === 'function') {
+      onProgress(percent, msg);
+    }
+  };
+
+  // --- 1. CLOTHING & ACTIVITIES ---
+  reportProgress(10, "Loading Clothing & Activities system...");
+  await new Promise(r => setTimeout(r, 400));
+
+  const clothingCsvText = await fetch('UL Hiking System - Clothing & Activities.csv').then(res => {
+    if (!res.ok) throw new Error("Failed to fetch clothing CSV");
+    return res.text();
+  });
+  const clothingData = window.GearDataImporter.parseCSV(clothingCsvText);
+  const clothing2D = window.GearDataImporter.parseCSVTo2DArray(clothingCsvText);
+  
+  reportProgress(30, "Caching Clothing systems...");
+  await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
+  await new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      .seedCategoryServer('Clothing & Activities', clothing2D);
+  });
+  await new Promise(r => setTimeout(r, 400));
+
+  // --- 2. SLEEP SYSTEM ---
+  reportProgress(45, "Loading Sleep System...");
+  await new Promise(r => setTimeout(r, 400));
+
+  const sleepCsvText = await fetch('UL Hiking System - Sleep System.csv').then(res => {
+    if (!res.ok) throw new Error("Failed to fetch sleep CSV");
+    return res.text();
+  });
+  const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
+  const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
+  
+  reportProgress(65, "Caching Sleep systems...");
+  await window.GearDataImporter.cacheData('Sleep System', sleepData);
+  await new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      .seedCategoryServer('Sleep System', sleep2D);
+  });
+  await new Promise(r => setTimeout(r, 400));
+
+  // --- 3. MASTER GEAR (ATB1983'S PACK) ---
+  reportProgress(75, "Loading atb1983's Master Gear Pack...");
+  await new Promise(r => setTimeout(r, 400));
+
+  const masterCsvText = await fetch("atb1983's Pack.csv").then(res => {
+    if (!res.ok) throw new Error("Failed to fetch master gear CSV");
+    return res.text();
+  });
+  const masterData = window.GearDataImporter.parseCSV(masterCsvText);
+  const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+
+  reportProgress(90, "Caching Master Gear Pack...");
+  await window.GearDataImporter.cacheData('Master Gear', masterData);
+  await new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      .seedCategoryServer('Master Gear', master2D);
+  });
+  await new Promise(r => setTimeout(r, 400));
+  
+  reportProgress(100, "Import complete!");
+  localStorage.setItem('sampleDataImported', 'true');
+
+  return {
+    clothingCount: clothingData.length,
+    sleepCount: sleepData.length,
+    masterCount: masterData.length
+  };
 }
+window.globalImportSampleData = globalImportSampleData;
 
 /**
  * Shows a success message.
