@@ -69,8 +69,6 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
  ✏️ Edit Gear Item 
  ⓘ
     globalShowEditGearModal 
-    🏷️ Item Name  is empty we shouldn´t allow to save changes
-    🏷️ Item Name  is empty don´t show the rest of the elements
     🏷️ Tags doesn´t have autocompletion 
      📷 Image URL the preview button width shoudl be smaller and
     
