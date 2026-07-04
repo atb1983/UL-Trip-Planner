@@ -9,7 +9,7 @@
           <div class="ltm-title">Tune Gear Suggestion</div>
           <div class="ltm-subtitle">
             <span class="ltm-layer-pill" id="tuner-logic-type-display">LAYER</span>
-            <span class="ltm-subtitle-text">for <span id="tuner-context-display">—</span></span>
+            <span class="ltm-subtitle-text">ACTIVE for <span id="tuner-context-display">—</span></span>
           </div>
         </div>
       </div>
@@ -52,13 +52,14 @@
       </div>
 
       <!-- Search -->
-      <div style="display:flex; gap:8px; align-items:center; width:100%; flex-shrink:0;">
-        <div class="ltm-search-wrap" style="flex:1;">
+      <div style="display:flex; gap:8px; align-items:stretch; width:100%; flex-shrink:0;">
+        <div class="ltm-search-wrap" style="flex:1; height:38px;">
           <span class="ltm-search-icon">🔍</span>
           <input
             type="text"
             id="tuner-search-input"
             class="ltm-search-input"
+            style="height:100%; box-sizing:border-box;"
             placeholder="Search entire gear closet..."
             oninput="
               const v = this.value;
@@ -71,7 +72,7 @@
           ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
             onclick="document.getElementById('tuner-search-input').value=''; updateNewPreview('—'); filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
         </div>
-        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease;">✨</button>
+        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease; box-sizing:border-box; margin:0;">✨</button>
       </div>
 
       <!-- Alternatives list -->
@@ -426,9 +427,13 @@
 
       tr.innerHTML = `
         <td style="padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; vertical-align: middle;">
-          <span style="margin-right: 8px; font-size: 14px;">${alt.icon || '👕'}</span>
-          ${brandPrefix}<span style="font-weight: 500; color: #eee;">${alt.name}</span>
-          <span onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+          <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+            <div style="display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <span style="margin-right: 8px; font-size: 14px; flex-shrink: 0;">${alt.icon || '👕'}</span>
+              ${brandPrefix}<span style="font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${alt.name}</span>
+            </div>
+            <span class="ltm-pencil-icon" onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s; flex-shrink: 0;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+          </div>
         </td>
         <td style="padding: 6px 12px; vertical-align: middle; color: rgba(255,255,255,0.5); text-transform: capitalize;">
           ${alt.category || '-'}
@@ -642,10 +647,8 @@
       const nameCol = tr.querySelector('td span:nth-child(2)');
       if (nameCol && nameCol.textContent.trim() === item) {
         tr.style.background = 'rgba(52, 152, 219, 0.15)';
-        tr.style.borderColor = 'rgba(52, 152, 219, 0.3)';
       } else {
         tr.style.background = '';
-        tr.style.borderColor = '';
       }
     });
     
@@ -998,6 +1001,8 @@
   .ltm-search-clear {
     position: absolute;
     right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
     background: rgba(255, 255, 255, 0.08);
     border: none;
     color: #888;

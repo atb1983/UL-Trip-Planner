@@ -6,11 +6,6 @@
 
   window.globalSwitchEditGearTab = function (tabId, btn) {
     const topDoc = window.parent?.document || document;
-    const card = topDoc.querySelector('.edit-modal-card');
-    
-    if (card && !card.style.minHeight) {
-      card.style.minHeight = card.offsetHeight + 'px';
-    }
     
     // Hide all tab contents
     const contents = topDoc.querySelectorAll('.edit-tab-content');
@@ -19,7 +14,7 @@
     // Show target content
     const targetContent = topDoc.getElementById(`tab-${tabId}-content`);
     if (targetContent) {
-      targetContent.style.display = 'flex';
+      targetContent.style.display = 'grid';
     }
     
     // Toggle active classes / styles on buttons
