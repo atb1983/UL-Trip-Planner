@@ -7,7 +7,6 @@
 
 Cache
 Can we make sure the cache system works ?
-   -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
    - we need to make sure that the main elements of the app are stored on the db. i.e. journal info etc
    - if there is not local hash we neeed to try to load from mongodb
    - if local cache we need to check with mongodb the updatedat value in order to invalidate or not data
@@ -27,7 +26,9 @@ dashboard
 
 welcome pack - isolate the import feature. we want to reuse it in other parts of the app "  'import-sample-data-btn' 
    - the basic and pro options are not longer only about plugins, we can have a basic user options and pro user options
-       - the basic user shows the basic plugins . the gear inventory plugins is now only for pro user and hide and show the (pack optimizer and gear inventory)
+       - the basic user enabled the basic plugins and imports automatically sample data. 
+       if the user taps on the pro 🛠️ Workspace Preset we show an import gear dialog.
+       
        - the nutrition, adventure team are now pro plugins
      
    - we need to show the basic and pro options as we are doing now. but if basic user we import sample data Automatically
@@ -42,7 +43,7 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
      
      Settgings pnael
      - 📋 View Layout (glm-view-layout-toggle) seems to be shown in 2 rows. it needs to be in one 
-     
+    
          x clear filter button could be shown in a single row if it´s possible
 
     - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
