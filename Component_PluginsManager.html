@@ -412,7 +412,7 @@
   }
   window.globalToggleSelectAllPlugins = globalToggleSelectAllPlugins;
 
-  function globalSavePlugins() {
+  async function globalSavePlugins() {
     const actWalk = document.getElementById('act-Walk').checked;
     const actHike = document.getElementById('act-Hike').checked;
     const actCycle = document.getElementById('act-Cycle').checked;
@@ -444,11 +444,15 @@
     preferences['activity_Run'] = actRun;
 
     // Save to database
-    fetch('/api/auth/preferences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ preferences })
-    }).catch(err => console.error("Failed to persist plugin preferences to database:", err));
+    try {
+      await fetch('/api/auth/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences })
+      });
+    } catch (err) {
+      console.error("Failed to persist plugin preferences to database:", err);
+    }
 
     globalCloseWebAppModal();
     globalApplyPlugins();
