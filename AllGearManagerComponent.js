@@ -318,36 +318,28 @@ const Component_AllGearManager = {
           <tbody>
             ${allRows}
             <tr class="gear-empty-state" style="display:none;">
-              <td colspan="10" style="text-align:center; padding:40px 20px; color:#a0aec0; font-family:'Inter',sans-serif; background:rgba(0,0,0,0.15);">
-                <div style="font-size:16px; font-weight:700; margin-bottom:12px; color:var(--accent, #3498db); display:flex; align-items:center; justify-content:center; gap:8px;">
-                  <span>📦</span> Gear Inventory is Empty
-                </div>
-                <div style="font-size:12px; max-width:520px; margin:0 auto 24px auto; opacity:0.8; line-height:1.5;">
-                  Set up your gear closet to start optimizing your pack weight. Choose one of the options below to get started:
-                </div>
-                <div style="display:flex; justify-content:center; gap:16px; max-width:620px; margin:0 auto; flex-wrap:wrap;">
-                  <!-- Option 1: Default Values -->
-                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
-                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#2ecc71; letter-spacing:0.5px;">Default Data</div>
-                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Load recommended sample gear library to get started instantly.</div>
-                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="if(confirm('Load recommended sample gear? This will overwrite your current inventory.')) { window.globalImportDefaultGear(); }">
-                      ✨ Load Defaults
+              <td colspan="10" style="padding: 20px 0; border: none; background: transparent;">
+                <div class="glm-onboarding-overlay" 
+                  style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; box-sizing: border-box;"
+                  ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';" 
+                  ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';" 
+                  ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'gear'); }">
+                  
+                  <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🎒</div>
+                  <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Gear Closet is Empty</h2>
+                  <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
+                    Drag and drop your CSV pack list or closet inventory here, or choose one of the options below to populate your database.
+                  </p>
+                  
+                  <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
+                    <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                      📥 Load Recommended Gear
                     </button>
-                  </div>
-                  <!-- Option 2: Import CSV -->
-                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
-                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#3498db; letter-spacing:0.5px;">Import CSV</div>
-                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Upload your CSV file exported from PackWizard or another app.</div>
-                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="window.globalClickSelectFile()">
-                      📁 Upload File
+                    <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                      📁 Import from CSV
                     </button>
-                  </div>
-                  <!-- Option 3: Create Scratch -->
-                  <div style="flex:1; min-width:170px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:15px; display:flex; flex-direction:column; justify-content:space-between; align-items:center; gap:12px; box-sizing:border-box;">
-                    <div style="font-weight:700; font-size:11px; text-transform:uppercase; color:#e74c3c; letter-spacing:0.5px;">From Scratch</div>
-                    <div style="font-size:10px; opacity:0.6; line-height:1.3; text-align:center; min-height:36px; display:flex; align-items:center;">Start with a clean slate and add items manually as you go.</div>
-                    <button type="button" class="settings-import-btn" style="width:auto !important; padding:6px 12px !important; font-size:10px !important; margin:0 !important; font-weight:600; cursor:pointer; display:inline-flex !important; align-items:center; gap:4px; height:auto !important;" onclick="window.globalShowAddGearModal()">
-                      ➕ Add Item
+                    <button onclick="window.globalShowAddGearModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                      ➕ Add Item Manually
                     </button>
                   </div>
                 </div>

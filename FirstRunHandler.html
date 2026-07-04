@@ -170,7 +170,7 @@ function showImportSampleDataDialog() {
     <div id="first-run-step-1">
       <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
       <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and import standard libraries.</p>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and initialize your libraries.</p>
       
       <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
       <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
@@ -186,16 +186,7 @@ function showImportSampleDataDialog() {
         </div>
       </div>
 
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 12px;">Would you like to import the recommended sample gear library? This populates your clothing and sleep systems.</p>
-
-      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
-        <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-          ✅ Yes, Import Sample Data (Recommended)
-        </button>
-        <button id="skip-import-btn" style="padding: 12px; background: transparent; color: var(--color-text-secondary, #888); border: none; cursor: pointer; font-size: 12px; font-weight: 600;">
-          No, I'll start from scratch
-        </button>
-      </div>
+      <div id="preset-options-container"></div>
     </div>
     
     <div id="first-run-step-2" class="hidden">
@@ -209,7 +200,7 @@ function showImportSampleDataDialog() {
 
     <div id="first-run-step-3" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
-      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Import Successful!</h2>
+      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Setup Complete!</h2>
       <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
       <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
         OK, Let's Go!
@@ -219,13 +210,87 @@ function showImportSampleDataDialog() {
   
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
-
+ 
   let selectedPreset = 'basic';
+
+  const applySelectedPreset = () => {
+    const isPro = selectedPreset === 'pro';
+    const preferences = {
+      plugin_celestial: isPro ? 'true' : 'false',
+      plugin_lunar: isPro ? 'true' : 'false',
+      plugin_inspiration: isPro ? 'true' : 'false',
+      plugin_trends: 'true',
+      plugin_insights: 'true',
+      plugin_pitch: isPro ? 'true' : 'false',
+      plugin_sky: isPro ? 'true' : 'false',
+      plugin_tips: 'true',
+      plugin_locations: isPro ? 'true' : 'false',
+      plugin_packwizard: isPro ? 'true' : 'false',
+      plugin_mock: isPro ? 'true' : 'false',
+      plugin_history: 'true',
+      plugin_weather: 'true',
+      plugin_geolocation: 'true',
+      activity_Walk: 'true',
+      activity_Hike: 'true',
+      activity_Cycle: 'true',
+      activity_Run: 'true'
+    };
+
+    Object.keys(preferences).forEach(k => {
+      localStorage.setItem(k, preferences[k]);
+    });
+
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to store welcome preferences:", err));
+
+    if (typeof window.globalApplyPlugins === 'function') {
+      window.globalApplyPlugins();
+    }
+  };
+
+  const showStep = (stepNumber) => {
+    document.getElementById('first-run-step-1').classList.add('hidden');
+    document.getElementById('first-run-step-2').classList.add('hidden');
+    document.getElementById('first-run-step-3').classList.add('hidden');
+    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+  };
+
+  const handleStartImport = async () => {
+    console.log(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
+    applySelectedPreset();
+    showStep(2);
+    
+    const progressMsg = document.getElementById('first-run-progress-msg');
+    const progressBar = document.getElementById('first-run-progress-bar');
+    
+    try {
+      const stats = await window.globalImportSampleData((percent, msg) => {
+        progressBar.style.width = percent + "%";
+        progressMsg.innerText = msg;
+      });
+      
+      showStep(3);
+      document.getElementById('first-run-success-msg').innerHTML = `
+        Successfully configured workspace and imported:<br>
+        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
+        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
+        • <b>${stats.masterCount}</b> Gear Inventory items
+      `;
+    } catch (error) {
+      console.error("> [FIRST_RUN] Failed to import sample data:", error);
+      showStep(1);
+      alert('Import failed. Please try again.');
+    }
+  };
 
   window.globalSetPresetMode = function(mode) {
     selectedPreset = mode;
     const basicCard = document.getElementById('preset-basic-card');
     const proCard = document.getElementById('preset-pro-card');
+    const optionsContainer = document.getElementById('preset-options-container');
     
     if (basicCard && proCard) {
       if (mode === 'basic') {
@@ -240,98 +305,51 @@ function showImportSampleDataDialog() {
         basicCard.style.background = 'rgba(255,255,255,0.02)';
       }
     }
+
+    if (optionsContainer) {
+      if (mode === 'basic') {
+        optionsContainer.innerHTML = `
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">The basic workspace will be configured and sample gear library will be automatically imported.</p>
+          <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+            Configure & Import Automatically
+          </button>
+        `;
+        document.getElementById('begin-setup-btn').addEventListener('click', () => {
+          handleStartImport();
+        });
+      } else {
+        optionsContainer.innerHTML = `
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">Choose how you want to initialize your gear repository for the Pro workspace preset:</p>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+              📥 Import Recommended Sample Data
+            </button>
+            <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s;">
+              ✨ Start with a Blank Database
+            </button>
+          </div>
+        `;
+        document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
+          handleStartImport();
+        });
+        document.getElementById('pro-scratch-btn').addEventListener('click', () => {
+          console.log("> [FIRST_RUN] Pro user starting from scratch.");
+          applySelectedPreset();
+          overlay.remove();
+          localStorage.setItem('has_seen_welcome_message', 'true');
+          if (typeof window.globalChangeStep === 'function') {
+            window.globalChangeStep(0);
+          }
+          if (typeof window.globalRefreshMissionData === 'function') {
+            window.globalRefreshMissionData(true);
+          }
+        });
+      }
+    }
   };
 
-  // Initial trigger to style basic card
+  // Initial trigger to style basic card and generate options
   window.globalSetPresetMode('basic');
-
-  const applySelectedPreset = () => {
-    const isPro = selectedPreset === 'pro';
-    const preferences = {
-      plugin_celestial: isPro ? 'true' : 'false',
-      plugin_lunar: isPro ? 'true' : 'false',
-      plugin_inspiration: isPro ? 'true' : 'false',
-      plugin_trends: 'true', // Insights Weather Trends always enabled in both
-      plugin_insights: 'true', // Insights details always enabled in both
-      plugin_pitch: isPro ? 'true' : 'false',
-      plugin_sky: isPro ? 'true' : 'false',
-      plugin_tips: 'true', // Travel tips enabled in both
-      plugin_locations: isPro ? 'true' : 'false',
-      plugin_packwizard: isPro ? 'true' : 'false',
-      plugin_mock: isPro ? 'true' : 'false',
-      plugin_history: 'true', // History enabled in both
-      plugin_weather: 'true',
-      plugin_geolocation: 'true',
-      activity_Walk: 'true',
-      activity_Hike: 'true',
-      activity_Cycle: 'true',
-      activity_Run: 'true'
-    };
-
-    // Save client local storage
-    Object.keys(preferences).forEach(k => {
-      localStorage.setItem(k, preferences[k]);
-    });
-
-    // Save to database
-    fetch('/api/auth/preferences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ preferences })
-    }).catch(err => console.error("Failed to store welcome preferences:", err));
-
-    if (typeof window.globalApplyPlugins === 'function') {
-      window.globalApplyPlugins();
-    }
-  };
-  
-  // Helpers to hide/show steps
-  const showStep = (stepNumber) => {
-    document.getElementById('first-run-step-1').classList.add('hidden');
-    document.getElementById('first-run-step-2').classList.add('hidden');
-    document.getElementById('first-run-step-3').classList.add('hidden');
-    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
-  };
-
-  // Handle button clicks
-  document.getElementById('skip-import-btn').addEventListener('click', () => {
-    console.log("> [FIRST_RUN] User skipped importing sample data.");
-    applySelectedPreset();
-    overlay.remove();
-    localStorage.setItem('has_seen_welcome_message', 'true');
-  });
-  
-  document.getElementById('import-sample-data-btn').addEventListener('click', async () => {
-    console.log("> [FIRST_RUN] User chose to import sample data.");
-    applySelectedPreset();
-    showStep(2);
-    
-    const progressMsg = document.getElementById('first-run-progress-msg');
-    const progressBar = document.getElementById('first-run-progress-bar');
-    
-    try {
-      const stats = await window.globalImportSampleData((percent, msg) => {
-        progressBar.style.width = percent + "%";
-        progressMsg.innerText = msg;
-      });
-      
-      // Transition to final success step
-      showStep(3);
-      document.getElementById('first-run-success-msg').innerHTML = `
-        Successfully imported:<br>
-        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
-        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
-        • <b>${stats.masterCount}</b> Gear Inventory items
-      `;
-
-    } catch (error) {
-      console.error("> [FIRST_RUN] Failed to import sample data:", error);
-      showStep(1);
-      const btn = document.getElementById('import-sample-data-btn');
-      btn.disabled = false;
-      btn.textContent = 'Import Failed. Try Again.';
-    }
-  });
 
   document.getElementById('first-run-ok-btn').addEventListener('click', () => {
     overlay.remove();
