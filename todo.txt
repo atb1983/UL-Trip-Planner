@@ -64,6 +64,7 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 👕 Tune Gear Suggestion 
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
     - update tune gear suggetion doesn´t update the ⚙️ PACK LIST OPTIMIZER correctly. 
+    - it seems we are getting the gear closet data from the CSV . this is not correct. we should do it from mongodb or cache. 
 
  ✏️ Edit Gear Item 
  ⓘ

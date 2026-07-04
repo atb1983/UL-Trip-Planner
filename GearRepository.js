@@ -483,7 +483,12 @@ class GearRepository {
 
   editGearItem(originalItemName, updatedItem) {
     let rows = this.getMasterGearValues();
-    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+    if (!rows || rows.length < 1) {
+      // If Master Gear is empty, we can't edit.
+      // The item must be coming from a fallback. Treat it as an addition.
+      console.log(`> [GEAR_REPO] Master Gear empty. Adding item "${updatedItem.item}" instead of editing.`);
+      return this.addGearItem(updatedItem);
+    }
 
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
     const findIdxOrCreate = (keys, defaultHeaderName) => {
@@ -541,7 +546,11 @@ class GearRepository {
         break;
       }
     }
-    if (!found) throw new Error("Item not found in database.");
+    if (!found) {
+      // If not found, it might be a new item from a fallback source. Add it.
+      console.log(`> [GEAR_REPO] Item "${originalItemName}" not found for editing. Adding as new item.`);
+      return this.addGearItem(updatedItem);
+    }
 
     this.seedCategory("Master Gear", rows);
     return { success: true };
