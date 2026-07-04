@@ -686,19 +686,22 @@
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
-    let fileInput = document.getElementById('glm-csv-rule-file-picker');
-    if (!fileInput) {
-      fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.id = 'glm-csv-rule-file-picker';
-      fileInput.accept = '.csv';
-      fileInput.style.display = 'none';
-      document.body.appendChild(fileInput);
+    const openFn = window.globalOpenOnboardingImportDialog || (window.parent && window.parent.globalOpenOnboardingImportDialog);
+    if (openFn) {
+      openFn({
+        expectedType: section, // 'clothing' or 'sleep'
+        onComplete: () => {
+          if (typeof loadGearLogicManager === 'function') {
+            window.invalidateLogicCache();
+            loadGearLogicManager();
+          } else {
+            location.reload();
+          }
+        }
+      });
+    } else {
+      alert("Import dialog is unavailable. Please try refreshing the app.");
     }
-    fileInput.onchange = function (e) {
-      window.globalHandleCSVRuleFileSelected(e.target, section);
-    };
-    fileInput.click();
   };
 
   window.globalHandleCSVRuleFileSelected = function (input, section) {
