@@ -1,10 +1,7 @@
 🌌 Core, Loading & API
 
-    Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely and lunar forecast 
-    
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
-    Going back on or clickong on the back button the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
 
 
 Cache
@@ -19,13 +16,15 @@ Login,
  - register and login shouwld try to keep the same width and height
 
 bug:
-- if no location, the inspiration card should try to show NEAR locations. i.e. dark sky area is incorrect.
- - store the user´s location as part of the user´s session on the mongodb 
+- store the user´s location as part of the user´s session on the mongodb 
 
 dashboard
  - show the base location if we have one set
  - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
+
+settings inspiration card
+  - don´t show elements if the plugin of that element is hidden
 
 
 welcome pack - isolate the import feature. we want to reuse it in other parts of the app "  'import-sample-data-btn' 
@@ -44,9 +43,8 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
      
      Settgings pnael
-     - 📐 Display Options too much empty space. fix this 
-     - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
-     - 📋 View Layout (glm-view-layout-toggle) seems to be shown in 2 rows. it needs to be in one 
+     - import CSV should show the new import gear dialog
+     - 📋 View Layout 
      glm-stat-badge total-badge move it to the right of the table pls
     - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
     x clear filter button could be shown in a single row if it´s possible
@@ -112,6 +110,7 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
     Export to PDF can be a plugin .
     Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
+    globalSavePlugins() refreshes the whole app !
 
 📦 Unified Data & Onboarding
     Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
@@ -189,5 +188,3 @@ for basic users we can use  very cool, cool, normal, hot, very hot. but they sho
 * **Offline-First Capabilities (PWA):** Bikepacking and hiking locations usually have terrible cell service. Making the app a Progressive Web App (PWA) with local database storage (like IndexedDB/Mongoose offline sync) ensures users can check their pack lists or tune layers at the trailhead without a cellular connection.
 
 ---
-
-

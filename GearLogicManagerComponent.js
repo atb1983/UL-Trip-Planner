@@ -807,13 +807,21 @@ const GearLogicManagerComponent = {
                 </div>
               </div>
               <!-- Layout -->
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: nowrap;">
-                <span class="settings-label" style="font-size: 12px; color: #aaa; white-space: nowrap;">Layout</span>
-                <div class="glm-view-layout-toggle" style="display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px; align-items: center; width: max-content;">
-                  <button id="glm-view-layout-btn-table" class="glm-layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋 Table</button>
-                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️ Grouped</button>
-                </div>
-              </div>
+              
+              <div class="settings-row-container">
+  <span class="settings-label-text">Layout</span>
+  
+  <div class="layout-toggle-pill">
+    <button id="glm-view-layout-btn-table" class="layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View">
+      <span>📋</span>
+    </button>
+    <button id="glm-view-layout-btn-grouped" class="layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View">
+      <span>🗂️</span>
+    </button>
+  </div>
+</div>
+
+
             </div>
           </div>
 
@@ -878,6 +886,64 @@ const GearLogicManagerComponent = {
           width: 1px;
           height: 16px;
           background: rgba(255,255,255,0.12);
+        }
+        /* The outer row - expanded to full width to force left/right separation */
+        .settings-row-container {
+          display: flex;
+          padding-left: 12px;
+          padding-right: 12px;
+          justify-content: space-between; /* Pushes child 1 to left, child 2 to right */
+          align-items: center;
+          gap: 12px;
+          width: 100%;             /* CRITICAL: Takes up all available width */
+          box-sizing: border-box;
+        }
+        
+        /* The label on the left */
+        .settings-label-text {
+          font-size: 12px;
+          color: #aaa;
+          white-space: nowrap;
+          flex-shrink: 0;
+          text-align: left;        /* Ensures text aligns left */
+        }
+        
+        /* The pill container holding both buttons on the right */
+        .layout-toggle-pill {
+          display: inline-flex; 
+          background: rgba(0, 0, 0, 0.25);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 6px;
+          padding: 2px;
+          box-sizing: border-box;
+          flex-shrink: 0;          /* Prevents the pill container from squeezing */
+        }
+        
+        /* Base styling for both buttons inside the pill */
+        .layout-btn {
+          background: none;
+          border: none;
+          color: #fff;
+          padding: 6px 12px;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 12px;
+          transition: background-color 0.2s ease, color 0.2s ease;
+          
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          white-space: nowrap;
+          
+          position: static !important;
+          float: none !important;
+          margin: 0 !important;
+        }
+        
+        /* The active button override (Blue state) */
+        .layout-btn.active {
+          background-color: #3b82f6 !important; 
+          color: #ffffff !important;
         }
         .glm-bulk-btn {
           border: none;
