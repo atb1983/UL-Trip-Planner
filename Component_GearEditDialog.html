@@ -4,6 +4,19 @@
    * Encapsulates the modal dialog for creating and editing Gear Inventory items.
    */
 
+  const GEAR_EDIT_CATEGORIES = [
+    "Active Layer (Moving) 🏃",
+    "Carry (Stops / Static) ⛺",
+    "Shell 🛡️",
+    "Bottoms 👖",
+    "Socks 🧦",
+    "Shoes 👟",
+    "Gloves 🧤",
+    "Accessories",
+    "Dog Gear 🐕",
+    "Others"
+  ];
+
   window.globalSwitchEditGearTab = function (tabId, btn) {
     const topDoc = window.parent?.document || document;
     
@@ -129,6 +142,19 @@
     let bestForTemp = "any";
     let bestForActivity = "any";
     let tags = [];
+
+    const C = {
+      ACTIVE: GEAR_EDIT_CATEGORIES[0],
+      CARRY: GEAR_EDIT_CATEGORIES[1],
+      SHELL: GEAR_EDIT_CATEGORIES[2],
+      BOTTOMS: GEAR_EDIT_CATEGORIES[3],
+      SOCKS: GEAR_EDIT_CATEGORIES[4],
+      SHOES: GEAR_EDIT_CATEGORIES[5],
+      GLOVES: GEAR_EDIT_CATEGORIES[6],
+      ACCESSORIES: GEAR_EDIT_CATEGORIES[7],
+      DOG: GEAR_EDIT_CATEGORIES[8],
+      OTHERS: GEAR_EDIT_CATEGORIES[9]
+    };
 
     if (/tent|tarp|bivy|shelter/i.test(n)) {
       category = "Carry (Stops / Static) ⛺";
@@ -320,20 +346,8 @@
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
     const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => `<option value="${c.replace(/"/g, '&quot;')}">`).join('');
 
-    const predefinedCategories = [
-      "Active Layer (Moving) 🏃",
-      "Carry (Stops / Static) ⛺",
-      "Shell 🛡️",
-      "Bottoms 👖",
-      "Socks 🧦",
-      "Shoes 👟",
-      "Gloves 🧤",
-      "Accessories",
-      "Dog Gear 🐕",
-      "Others"
-    ];
-    let categoryFound = false;
-    let categoryHtml = `<option value="" ${!currentCategory ? 'selected' : ''}>-- Select Category --</option>` + predefinedCategories.map(cat => {
+    let categoryFound = false; // Using GEAR_EDIT_CATEGORIES now
+    let categoryHtml = `<option value="" ${!currentCategory ? 'selected' : ''}>-- Select Category --</option>` + GEAR_EDIT_CATEGORIES.map(cat => {
       const isSel = (cat.toLowerCase().trim() === currentCategory.toLowerCase().trim());
       if (isSel) categoryFound = true;
       return `<option value="${cat.replace(/"/g, '&quot;')}" ${isSel ? 'selected' : ''}>${cat}</option>`;
@@ -394,11 +408,12 @@
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; width: 100%;">
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
+          <div id="edit-gear-tabs-container" style="position: relative;">
+            <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
+              <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏷️ Item Name *
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 200px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The unique name/model of this gear item.</span>
                 </span>
@@ -408,22 +423,21 @@
                 <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
               </div>
             </div>
-          <div id="edit-gear-form-body" style="grid-column: span 2; display: contents;">
 
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏭 Brand
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The manufacturer/brand name.</span>
                 </span>
               </label>
               <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📂 Category
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The category this item belongs to.</span>
                 </span>
@@ -433,10 +447,10 @@
               </select>
             </div>
 
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ⚖️ Weight (${currentWeightUnit})
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
                 </span>
@@ -448,7 +462,7 @@
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🌐 Product URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
                 </span>
@@ -463,7 +477,7 @@
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📷 Image URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
                 </span>
@@ -481,7 +495,7 @@
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📝 Description
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Material details, technical specs, etc.</span>
                 </span>
@@ -532,7 +546,7 @@
               </style>
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏷️ Tags
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
                 </span>
@@ -544,10 +558,10 @@
           </div>
 
           <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ✨ Display Name / Nickname
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Custom display title (e.g. My Favorite Tent).</span>
                 </span>
@@ -555,10 +569,10 @@
               <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ⚙️ Optimization Logic
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Worn weight is excluded from pack weight. Consumables reduce weight over time.</span>
                 </span>
@@ -577,11 +591,11 @@
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+            <div style="grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
               <div style="display: flex; flex-direction: column; gap: 3px;">
                 <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                   🌡️ Best for Temp
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                    ⓘ
                     <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The temperature range this item is meant for.</span>
                   </span>
@@ -593,7 +607,7 @@
               <div style="display: flex; flex-direction: column; gap: 3px;">
                 <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                   🏃 Best for Activity
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                    ⓘ
                     <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Suitability for hiking, running, or cycling.</span>
                   </span>
@@ -610,19 +624,32 @@
               </div>
             </div>
           </div>
-
-          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
-            <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
-            <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
-              ${itemData.name ? 'Save Changes' : 'Create Item'}
-            </button>
-          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
+          <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
+          <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
+            ${itemData.name ? 'Save Changes' : 'Create Item'}
+          </button>
           </div>
         </form>
       </div>
     `;
     
     topDoc.body.appendChild(overlay);
+
+    // After appending, calculate and set height to prevent resizing on tab switch
+    const tabsContainer = topDoc.getElementById('edit-gear-tabs-container');
+    const generalContent = topDoc.getElementById('tab-general-content');
+    const optContent = topDoc.getElementById('tab-optimization-content');
+
+    if (tabsContainer && generalContent && optContent) {
+      // To get accurate scrollHeight, element must be in the DOM and not display:none
+      optContent.style.display = 'grid'; 
+      const generalHeight = generalContent.scrollHeight;
+      const optHeight = optContent.scrollHeight;
+      optContent.style.display = 'none'; // Set it back
+      tabsContainer.style.minHeight = Math.max(generalHeight, optHeight) + 'px';
+    }
 
     // Render tags
     window.globalRenderEditGearTags();
@@ -670,19 +697,16 @@
    * Toggles the visibility of the edit gear form body based on whether the item name is empty.
    */
   window.globalToggleEditGearFormVisibility = function () {
+    // This function is no longer needed as the main form body is always visible.
+    // The save button state is handled separately.
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
-    const formBody = topDoc.getElementById('edit-gear-form-body');
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
-    if (!nameInput || !formBody || !saveBtn) return;
-    
-    const nameVal = nameInput.value.trim();
-    const isEmpty = !nameVal;
-    
-    formBody.style.display = isEmpty ? 'none' : '';
-    saveBtn.disabled = isEmpty;
-    saveBtn.style.opacity = isEmpty ? '0.5' : '1';
-    saveBtn.style.cursor = isEmpty ? 'not-allowed' : 'pointer';
+    if (!nameInput || !saveBtn) return;
+    const isDisabled = !nameInput.value.trim();
+    saveBtn.disabled = isDisabled;
+    saveBtn.style.opacity = isDisabled ? '0.5' : '1';
+    saveBtn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
   };
 
   /**
