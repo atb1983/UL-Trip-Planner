@@ -404,10 +404,11 @@
                 </span>
               </label>
               <div style="display: flex; gap: 6px; align-items: center; width: 100%;">
-                <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1; height: 42px; box-sizing: border-box;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()">
+                <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1; height: 42px; box-sizing: border-box;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()" oninput="window.globalToggleEditGearFormVisibility()">
                 <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
               </div>
             </div>
+          <div id="edit-gear-form-body" style="grid-column: span 2; display: contents;">
 
             <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
@@ -616,6 +617,7 @@
               ${itemData.name ? 'Save Changes' : 'Create Item'}
             </button>
           </div>
+          </div>
         </form>
       </div>
     `;
@@ -659,6 +661,28 @@
       const card = overlay.querySelector('.edit-modal-card');
       if (card) card.style.transform = 'scale(1)';
     }, 20);
+
+    // Initialize form visibility based on name field
+    window.globalToggleEditGearFormVisibility();
+  };
+
+  /**
+   * Toggles the visibility of the edit gear form body based on whether the item name is empty.
+   */
+  window.globalToggleEditGearFormVisibility = function () {
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('edit-gear-name');
+    const formBody = topDoc.getElementById('edit-gear-form-body');
+    const saveBtn = topDoc.getElementById('edit-gear-save-btn');
+    if (!nameInput || !formBody || !saveBtn) return;
+    
+    const nameVal = nameInput.value.trim();
+    const isEmpty = !nameVal;
+    
+    formBody.style.display = isEmpty ? 'none' : '';
+    saveBtn.disabled = isEmpty;
+    saveBtn.style.opacity = isEmpty ? '0.5' : '1';
+    saveBtn.style.cursor = isEmpty ? 'not-allowed' : 'pointer';
   };
 
   /**
