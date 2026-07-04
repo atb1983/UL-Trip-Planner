@@ -78,6 +78,10 @@
         container.innerHTML = html;
         window.globalSyncIframeContext(container);
         window.globalRestoreGearFilters();
+        if (localStorage.getItem('hide_agm_info_banner') === 'true') {
+          const banner = container.querySelector('#agm-info-banner');
+          if (banner) banner.style.display = 'none';
+        }
       })
       .withFailureHandler(err => {
         container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
@@ -1707,6 +1711,7 @@
   }
 
   .agm-info-banner {
+    position: relative !important;
     background: rgba(52, 152, 219, 0.08) !important;
     border: 1px solid rgba(52, 152, 219, 0.2) !important;
     border-radius: 12px !important;
@@ -1725,6 +1730,24 @@
   .agm-info-banner span {
     font-size: 16px !important;
     line-height: 1.2 !important;
+  }
+
+  .agm-info-close {
+    background: none !important;
+    border: none !important;
+    color: #b0c4de !important;
+    font-size: 20px !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    padding: 0 !important;
+    margin-left: auto !important;
+    opacity: 0.7 !important;
+    transition: opacity 0.2s !important;
+  }
+
+  .agm-info-close:hover {
+    opacity: 1 !important;
+    color: #fff !important;
   }
 
   .agm-toolbar {
