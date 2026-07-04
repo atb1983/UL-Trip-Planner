@@ -262,12 +262,7 @@ const GearLogicManagerComponent = {
     };
 
     const sortedRules = [...rules].sort((a, b) => {
-      // 1. Sort by activity group
-      const actA = (a.activity || '').toLowerCase();
-      const actB = (b.activity || '').toLowerCase();
-      if (actA !== actB) return actA.localeCompare(actB);
-    
-      // 2. Extract temperature values
+      // 1. Extract temperature values
       let tempValA = parseFloat(getTempValueFromLabel(a.temp));
       let tempValB = parseFloat(getTempValueFromLabel(b.temp));
       
@@ -279,7 +274,14 @@ const GearLogicManagerComponent = {
       const tA = isNaN(tempValA) ? -999 : tempValA;
       const tB = isNaN(tempValB) ? -999 : tempValB;
       
-      return tB - tA; // Descending order (Highest -> Lowest)
+      if (tA !== tB) {
+        return tB - tA; // Descending order (Highest -> Lowest)
+      }
+
+      // 2. Sort by activity group as secondary
+      const actA = (a.activity || '').toLowerCase();
+      const actB = (b.activity || '').toLowerCase();
+      return actA.localeCompare(actB);
     });
 
     const renderSingleRow = (r, idx, isSleep, isGroupEnd = false) => {
@@ -427,8 +429,8 @@ const GearLogicManagerComponent = {
       const cleanActivityName = act.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
       return `
         <div class="grouped-activity-section" style="margin-top: 25px; margin-bottom: 20px;">
-          <h3 style="color:#3498db; font-size:14px; font-weight:800; border-bottom:1px solid rgba(52,152,219,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-            ${act}
+          <h3 style="color:#3498db; font-size:14px; font-weight:800; border-bottom:1px solid rgba(52,152,219,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;">
+            <span>${act}</span>
             <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${actRules.length} rules</span>
           </h3>
           <div class="logic-manager-container">
@@ -472,8 +474,8 @@ const GearLogicManagerComponent = {
       const modeRows = modeRules.map((r, idx) => renderSingleRow(r, idx, true, idx === modeRules.length - 1)).join('');
       return `
         <div class="grouped-mode-section" style="margin-top: 25px; margin-bottom: 20px;">
-          <h3 style="color:#9b59b6; font-size:14px; font-weight:800; border-bottom:1px solid rgba(155,89,182,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-            ${mode.toUpperCase()}
+          <h3 style="color:#9b59b6; font-size:14px; font-weight:800; border-bottom:1px solid rgba(155,89,182,0.3); padding-bottom:6px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;">
+            <span>${mode.toUpperCase()}</span>
             <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${modeRules.length} rules</span>
           </h3>
           <div class="logic-manager-container">
@@ -785,38 +787,41 @@ const GearLogicManagerComponent = {
           </table>
         </div>
       </div>
+      <div id="glm-sleep-grouped-view" class="glm-view-container hidden">
+        ${groupedSleepHtml}
+      </div>
       </div>
       </div>
 
         <!-- Right Side: Settings Panel -->
-        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box;">
-          <div class="settings-group">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📐 Display & Layout</div>
-            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 12px;">
+        <div id="glm-settings-column" class="glm-settings-column glm-settings-hidden" style="width: 250px; flex-shrink: 0; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+          <div class="settings-group" style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">📐 Display & Layout</div>
+            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
               <!-- Font Size -->
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
-                <span class="settings-label" style="font-size: 12px; color: #aaa;">Font Size</span>
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa; white-space: nowrap;">Font Size</span>
                 <div class="glm-font-adjust" style="display: flex; gap: 4px;">
                   <button class="glm-font-btn font-dec" onclick="window.globalAdjustTableFont(-1)" title="Decrease font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A−</button>
                   <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
                 </div>
               </div>
               <!-- Layout -->
-              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: nowrap;">
-                <span class="settings-label" style="font-size: 12px; color: #aaa;">Layout</span>
-                <div class="glm-view-layout-toggle" style="display: flex; flex-shrink: 0; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px;">
-                  <button id="glm-view-layout-btn-table" class="glm-layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋</button>
-                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️</button>
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: nowrap;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa; white-space: nowrap;">Layout</span>
+                <div class="glm-view-layout-toggle" style="display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 2px; align-items: center; width: max-content;">
+                  <button id="glm-view-layout-btn-table" class="glm-layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View" style="background: none; border: none; color: #fff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">📋 Table</button>
+                  <button id="glm-view-layout-btn-grouped" class="glm-layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View" style="background: none; border: none; color: #fff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; line-height: 1;">🗂️ Grouped</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 15px;">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">📥 CSV Operations</div>
-            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 8px;">
-              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📥 Import CSV</button>
-              <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 34px;">📤 Export CSV</button>
+          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">📥 CSV Operations</div>
+            <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 6px;">
+              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 30px;">📥 Import CSV</button>
+              <button onclick="window.exportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 30px;">📤 Export CSV</button>
             </div>
           </div>
         </div>
@@ -1448,6 +1453,20 @@ const GearLogicManagerComponent = {
         .btn-preview-row:hover {
           transform: scale(1.15) !important;
           filter: brightness(1.2) !important;
+        }
+
+        /* Column Specific Tint Colors */
+        td.col-activity, td.col-temp {
+          background-color: rgba(255, 255, 255, 0.015) !important;
+        }
+        td.col-active, td.col-static, td.col-shell {
+          background-color: rgba(52, 152, 219, 0.035) !important;
+        }
+        td.col-bottom, td.col-socks, td.col-shoes {
+          background-color: rgba(155, 89, 182, 0.035) !important;
+        }
+        td.col-gloves, td.col-acc, td.col-dog {
+          background-color: rgba(46, 204, 113, 0.035) !important;
         }
 
         /* Column widths */
