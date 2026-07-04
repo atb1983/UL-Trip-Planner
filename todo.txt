@@ -23,9 +23,13 @@ dashboard
  - show the base location if we have one set
  - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
+ 
 
 inspiration card
+- generate ideas in a more random fashion. currently we seem to always display celestial ideas to the same place
+-  we don´t seem to generate ideas ofr moon phases
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
+ - 🏃 Activity Ideas should only generate ideas on activities but only the visible activities (on the plugins settings we have a way to hide and show different activities)
  
 settings inspiration card
   - don´t show elements if the plugin of that element is hidden
