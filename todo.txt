@@ -3,10 +3,19 @@
     Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely.
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
-    Going back on the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
+    Going back on or clickong on the back button the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
+
+
+Cache
+Can we make sure the cache system works ?
+   -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
+   - we need to make sure that the main elements of the app are stored on the db. i.e. journal info etc
+   - if there is not local hash we neeed to try to load from mongodb
+   - if local cache we need to check with mongodb the updatedat value in order to invalidate or not data
+   - for the gear closet, gear optimiser engine. if no data is found we neeed to show the import data dialog (welcome feature already have it)
 
 Login, 
- - register and login eeds to be slightly wider
+ - register and login needs to be slightly wider. not just the container. 
  - if register tap we need to say Sign up to continue
 
 bug:
@@ -15,33 +24,63 @@ bug:
 
 dashboard
  - show the base location if we have one set
+ - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
+     Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
+
+
+welcome pack - isolate the import feature. we want to reuse it in other parts of the app "  'import-sample-data-btn' 
+   - the basic and pro options are not longer only about plugins, we can have a basic user options and pro user options
+       - the basic user shows the basic plugins . the gear inventory plugins is now only for pro user and hide and show the (pack optimizer and gear inventory)
+       - the nutrition, adventure team are now pro plugins
+     
+   - we need to show the basic and pro options as we are doing now. but if basic user we import sample data Automatically
+    if pro user we show the import options 
 
 ⚙️ Pack Optimizer dialog
-     - Goruped tables should have some bg
-    - sleep  system if grouped view. group by mode and sort by temperature (inverse)
+     - Goruped tables´s headers should have some bg and move the glm-stat-badge total-badge to the right of the header 
+    - sleep  system tab if grouped view. group by mode and sort by temperature (inverse) by  
+    - show the sort and filter by options if group view
+    the setting´s view layout option only works with the activities and clothing tab, not with the sleep system
+    - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
      
      Settgings pnael
+     - 📐 Display Options too much empty space. fix this 
      - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
+     - 📋 View Layout (glm-view-layout-toggle) seems to be shown in 2 rows. it needs to be in one 
      glm-stat-badge total-badge move it to the right of the table pls
+    - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
+    x clear filter button could be shown in a single row if it´s possible
 
-     the 👁️ icon shows 👕 Clothing Layout with the corrrect activity but the temperature always say any, even if we are coming from a row that has an activity and an temperature
-   - class="glm-stat-badge total-badge" let´s move this to the table, and if we are grouping ,each group table should have that badge
-   - select all button should only select visible rows for that ´group´ i.e if groupping by cycling and select all  , it should be applicable to only cycling rows
-    Row Preview Data: Fix data fetching so window.globalShowRowPreview successfully populates activity and temperature based on the selected row's metadata.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
-    - import csv or export csv should have some nice progress bar dialog that tell us how many items we will export or import and a confirmation
+
+    📐 Display & Layout
+       add each column and an option to hide and show each one of them
+       if we switch bettern layouts. the glm-bulk-actions-bar should be hidden
+       if more than 1 row is selected the glm-bulk-actions-bar should not show the preview button
+       
+
 
 👕 Tune Gear Suggestion 
-    Tune Gear Suggestion option to make the dialog full screen
-
     on the dialog we show "une Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
     Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
 
-    tm-magic-btn should be vertically aligend with the ltm-search-wrap same height and same y position
+    tm-magic-btn should be vertically aligned with the ltm-search-wrap same height and same y position
+    the ltm-search-clear is not vertically aligned 
     the pencil icon should be shown at the end/right) of the column 
+    Tune Gear Suggestion when selected an item the selected row gets a weird effect. the separation border of each row becomes white  we don´t wanna do that
+    when editing an item, we should show the gear-edit-modal-overlay instead of the unified-editor-containe
 
-GEAR INVENTORY
+📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
+   - agm-info-banner add a button that allow us to dismiss this banner ´forever´for that user
+   - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
+   
+   - ✏️ Edit Gear Item 
+       - we need a way to mark the item as ultralight
+       - the dialog needs improvement
+       -  🏷️ Tags  Suggestions only show 1 line of suggestios not all of them 
+       -  🏷️ Tags needs autocompletion
+
 
 🎒 Locations & FAVOURITE LOCATIONS
 
@@ -51,7 +90,6 @@ GEAR INVENTORY
 
 🎨 UI/UX Refinement & Layouts
 
-    Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
     Stats Overview: Force the 📊 STATS OVERVIEW label into a single row, and move the show/hide toggle to the far right of the screen.
     Focused Profile Actions: Move "Change Password," "Send Feedback," and "Delete Account" into their own distinct, focused dialog windows. Update text to allow general "feedback" rather than just bugs.
     Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
@@ -63,6 +101,27 @@ GEAR INVENTORY
     Smart Gear Tagging: Automatically predict and pre-fill "Optimization & Activity" tags based on the item name. Only trigger this once per new item (do not overwrite manual edits) and add a manual "Recommend" button.
     Asset Sourcing Links: Add deep-linked buttons next to Image URL and Product URL fields that launch Google Image/Product searches prepopulated with the item name.
     Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
+
+
+🧩 Plugin Architecture & Companions
+  instead of the select all option perhaps we can show a segmented control with the options of Basic user and Pro users
+
+    Remove the activities plugin as we will move it to the settings
+    Adventure team 
+    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
+    Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
+    Journal plugin: convert journal into a modular plugin. that the user and hide / show
+    Export to PDF can be a plugin .
+    Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
+
+📦 Unified Data & Onboarding
+    Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
+    Dog Data Onboarding: Do not import companion data unless a companion is active. If a user adds their first companion, offer a prompt to import sample dog gear data.
+
+Future
+------------
+Step 3
+  Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
 We need a new settings button that allow us to 
   - hide and show activities
@@ -80,20 +139,9 @@ We need a new settings button that allow us to
 ];
 
 but the user can add and remove them
+for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
 
-🧩 Plugin Architecture & Companions
 
-    Remove the activities plugin as we will move it to the settings
-    Dog Companion Plugin: Turn the dog metrics, places, and gear across the UI into a modular plugin that completely hides if the user has no dog companion active in their "Adventure Team" (don't show dog SVG or dog clothing options).
-    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
-    Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
-    Journal plugin: convert journal into a modular plugin. that the user and hide / show
-    Export to PDF can be a plugin .
-    Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
-
-📦 Unified Data & Onboarding
-    Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
-    Dog Data Onboarding: Do not import companion data unless a companion is active. If a user adds their first companion, offer a prompt to import sample dog gear data.
 
 🗺️ Advanced Maps & Security
     Advanced Mapping: Open map with toggleable layers (Directions, Water sources, and Dog-friendly places).
@@ -102,16 +150,12 @@ but the user can add and remove them
 
 📋 Internal (For Me)
     Data Anonymization: Sanitize sample CSV files to remove personal names and data.
-    Branding: Brainstorm a fresh name and icon concept for the app.
+    Branding: Brainstorm icon concept for the app.
     Email Provider: Move confirmation and feedback emails uniformly to resend.
 
     Temperature Unification: Enforce the use of TemperatureConfig.js (UNIFIED_TEMP_RANGES) globally and deprecate other instances.
     File naming , we need to make it more consistent  and remove non used clases and functions
 
-
-Future
-
-Given that your app (currently **PackDialed**) focuses heavily on dial-in performance, gear-weight optimization, and complex conditional rules (like temperature ranges and activity grouping), here are a few tailored suggestions to elevate the UI, UX, and functionality:
 
 ---
 
