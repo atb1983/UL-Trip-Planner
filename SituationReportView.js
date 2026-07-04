@@ -23,49 +23,6 @@ const SituationReportView = {
   },
 
   /**
-   * Renders a Striking Featured Inspiration Card.
-   */
-  renderInspirationCard(choice) {
-    if (!choice) return "";
-    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
-    const escapedName = choice.place.name.replace(/'/g, "\\'");
-    const escapedAct = choice.activity.replace(/'/g, "\\'");
-    const travelHtml = choice.travelLabel || "";
-    
-    // If location coords are missing, pass null so the click handler triggers geocoding
-    const lat = choice.place.lat || 'null';
-    const lon = choice.place.lon || 'null';
-
-    const sourceIndicator = choice.isCached 
-      ? `<div class="has-tooltip" style="position: absolute; bottom: 15px; right: 85px; z-index: 10; font-size: 10px; opacity: 0.4; cursor: help;">🕒<div class="custom-tooltip">Loaded from local cache</div></div>`
-      : `<div class="has-tooltip" style="position: absolute; bottom: 15px; right: 85px; z-index: 10; font-size: 10px; color: #2ecc71; cursor: help; filter: drop-shadow(0 0 5px #2ecc71);">●<div class="custom-tooltip">Live Intelligence Sync</div></div>`;
-
-    return `
-      <div class="featured-inspiration-card" 
-           style="background-image: url('${choice.img}');" 
-           onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')">
-        <div class="insp-badge">${choice.badge}</div>
-        <div class="insp-text-container">
-          <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-            <div style="font-size: 8px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
-              ${choice.fromTo || 'ADVENTURE OPPORTUNITY'}
-            </div>
-            <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2;">
-              ${choice.icon} ${choice.text}
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center; margin-top: 2px;">
-              ${travelHtml}
-            </div>
-          </div>
-          <div class="insp-cta-btn">PLAN ⮕</div>
-        </div>
-        <div onclick="window.globalOpenInspirationSettings(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Settings">⚙️</div>
-        <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Refresh">🔄</div>
-      </div>
-    `;
-  },
-
-  /**
    * Renders a single advice entry as a light row.
    */
   renderAdviceRow(text, type, title, explicitColor = null, severity = 0) {

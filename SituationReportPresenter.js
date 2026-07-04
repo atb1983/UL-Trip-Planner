@@ -21,7 +21,7 @@ const SituationReportPresenter = {
     const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
 
     // 3. Advice and Section Logic
-    const adviceList = getTripAdvice({
+    const adviceList = getTripAdvice({ // No change here
       check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours, 
       isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp, 
       hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
@@ -83,7 +83,7 @@ const SituationReportPresenter = {
     const nextChangeText = this._getPulseNextChangeText(weatherObj, nightContext.isCurrentlyNight, startIdx, weather.isHighIntensity, weather.filteredSlots, score.generalAdvice, context.missionWindow);
 
     // 5.5 Inspiration selection: Suggest trips based on favorites or discovery history
-    const inspirationLoc = await this._selectInspirationLocation(context);
+    const inspirationLoc = await InspirationComponent.selectLocation(context);
 
     // 6. Report Assembly
     const report = this._assembleReport({
@@ -534,18 +534,18 @@ const SituationReportPresenter = {
 
   _prepareInteractiveGrid(order) {
     const config = {
-      'weather': { id: 'weather-card-placeholder', icon: '🌤️' },
-      'insights': { id: 'insight-card-placeholder', icon: '🛡️' },
-      'trends': { id: 'environmental-trends-card-placeholder', icon: '📈' },
-      'pitch-assistant': { id: 'pitch-assistant-card-placeholder', icon: '🏕️' },
-      'sky': { id: 'sky-timeline-card-placeholder', icon: '🌌' },
-      'tips': { id: 'advice-tips-card-placeholder', icon: '💡' },
-      'inspiration': { id: 'inspiration-card-placeholder', icon: '🚀' }
+      'weather': { id: 'weather-card-placeholder', icon: '🌤️', text: 'Loading Weather...' },
+      'insights': { id: 'insight-card-placeholder', icon: '🛡️', text: 'Analyzing Safety...' },
+      'trends': { id: 'environmental-trends-card-placeholder', icon: '📈', text: 'Plotting Trends...' },
+      'pitch-assistant': { id: 'pitch-assistant-card-placeholder', icon: '🏕️', text: 'Scouting Site...' },
+      'sky': { id: 'sky-timeline-card-placeholder', icon: '🌌', text: 'Checking Skies...' },
+      'tips': { id: 'advice-tips-card-placeholder', icon: '💡', text: 'Finding Tips...' },
+      'inspiration': { id: 'inspiration-card-placeholder', icon: '🚀', text: 'Seeking Inspiration...' }
     };
     const sections = [], gridIcons = [];
     order.forEach(key => {
       if (!config[key]) return;
-      sections.push(SituationReportView.renderBriefingSkeleton(config[key].id));
+      sections.push(SituationReportView.renderBriefingSkeleton(config[key].id, config[key].text));
       gridIcons.push(config[key].icon);
     });
     return { sections, gridIcons };
@@ -990,37 +990,4 @@ const SituationReportPresenter = {
     return notes.join('\n');
   },
 
-  /**
-   * Logic to select a suggested location for the inspiration feature.
-   */
-  async _selectInspirationLocation(context = {}) {
-    const { cityInput, weatherObj } = context || {};
-    try {
-      const favorites = await getFavoritePlaces();
-      const currentLocName = (cityInput || weatherObj?.location || "").toLowerCase();
-      const candidates = (favorites || []).filter(f => (f.name || "").toLowerCase() !== currentLocName);
-      
-      if (candidates.length > 0) {
-        return candidates[Math.floor(Math.random() * candidates.length)];
-      }
-
-      const recents = SessionService.getRecentLocations();
-      const recentCandidates = (recents || []).filter(r => (r.name || "").toLowerCase() !== currentLocName);
-      if (recentCandidates.length > 0) {
-        const pick = recentCandidates[Math.floor(Math.random() * recentCandidates.length)];
-        return { ...pick, ...globalEnrichLocationMetadata(pick.name) };
-      }
-
-      // Fallback: Iconic hand-picked destinations for new users
-      const fallbacks = [
-        { name: "Chamonix, FR", details: "The heart of the French Alps. Iconic trails and high-alpine views.", img: "https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600", lat: 45.9237, lon: 6.8694 },
-        { name: "Yosemite, US", details: "Vast wilderness and granite monoliths. A must-do for any hiker.", img: "https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600", lat: 37.8651, lon: -119.5383 },
-        { name: "Dolomites, IT", details: "Sharp limestone peaks and perfect alpine meadows.", img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600", lat: 46.41, lon: 11.84 }
-      ];
-      return fallbacks[Math.floor(Math.random() * fallbacks.length)];
-    } catch (e) {
-      console.warn("> [PRESENTER] Inspiration selection failed:", e.message);
-    }
-    return null;
-  },
 };

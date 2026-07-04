@@ -576,24 +576,7 @@ async function getLastMissionState() {
   let inspirationHtml = "";
   // Only show inspiration if there's a previous location to provide context
   if (lastParams && lastParams.cityInput) {
-    try {
-      const loc = await SituationReportPresenter._selectInspirationLocation({ cityInput: lastParams.cityInput });
-      if (loc) {
-        const choice = {
-          badge: '🌲 ADVENTURE IDEA',
-          icon: '🥾',
-          text: `Exploration near <span class="insp-highlight-loc">${loc.name.split(',')[0]}</span>`,
-          img: loc.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600',
-          place: loc,
-          activity: 'Hiking 🏔️',
-          time: '2',
-          fromTo: 'ADVENTURE OPPORTUNITY'
-        };
-        inspirationHtml = SituationReportView.renderInspirationCard(choice);
-      }
-    } catch (e) {
-      console.warn("> [SYSTEM] Initial inspiration prep failed:", e.message);
-    }
+    inspirationHtml = await InspirationComponent.prepareCard({ cityInput: lastParams.cityInput });
   }
 
   return {
@@ -612,7 +595,7 @@ async function getLastMissionState() {
  * RPC Bridge: Renders a trip inspiration card for the client.
  */
 function globalRenderInspirationCard(choice) {
-  return SituationReportView.renderInspirationCard(choice);
+  return InspirationComponent.render(choice);
 }
 
 /**
