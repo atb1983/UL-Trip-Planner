@@ -8,41 +8,35 @@
  * Checks if the welcome message has been seen and shows the import dialog if not.
  */
 async function handleFirstRun() {
-  const hasSeenWelcome = localStorage.getItem('has_seen_welcome_message');
-  if (!hasSeenWelcome) {
-    let hasData = false;
+  let hasServerData = false;
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    try {
+      hasServerData = await new Promise((resolve) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(() => resolve(false))
+          .hasUserGearData();
+      });
+    } catch (e) {
+      console.warn("Error checking server for gear data:", e);
+    }
+  }
+
+  if (!hasServerData) {
+    console.log("> [FIRST_RUN] MongoDB has no gear data. Clearing local cache and showing welcome dialog.");
+    localStorage.removeItem('has_seen_welcome_message');
+    localStorage.removeItem('sampleDataImported');
     try {
       if (typeof window.GearDataImporter !== 'undefined') {
-        const clothing = await window.GearDataImporter.getCachedData('Clothing & Activities');
-        const sleep = await window.GearDataImporter.getCachedData('Sleep System');
-        if ((clothing && clothing.length > 0) && (sleep && sleep.length > 0)) {
-          hasData = true;
-        }
+        await window.GearDataImporter.clearCache();
       }
     } catch (e) {
-      console.warn("Error checking cached data:", e);
+      console.warn("Error clearing cached data:", e);
     }
-
-    if (!hasData && typeof google !== 'undefined' && google.script && google.script.run) {
-      try {
-        hasData = await new Promise((resolve) => {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(() => resolve(false))
-            .hasUserGearData();
-        });
-      } catch (e) {
-        console.warn("Error checking server for gear data:", e);
-      }
-    }
-
-    if (hasData) {
-      localStorage.setItem('has_seen_welcome_message', 'true');
-      console.log("> [FIRST_RUN] User has existing gear data, skipping welcome/preset dialogs to preserve preferences.");
-    } else {
-      console.log("> [FIRST_RUN] Welcome message not seen and no data available, showing import dialog.");
-      showImportSampleDataDialog();
-    }
+    showImportSampleDataDialog();
+  } else {
+    localStorage.setItem('has_seen_welcome_message', 'true');
+    console.log("> [FIRST_RUN] User has existing gear data on MongoDB, preserving preferences.");
   }
   localStorage.removeItem('show_dashboard_on_load');
 }

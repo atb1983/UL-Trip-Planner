@@ -214,10 +214,7 @@
       // This logic runs after all includes are loaded.
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-        // Check if we should show the dashboard on load (set after login)
-        if (localStorage.getItem('show_dashboard_on_load') === 'true') {
-          if (typeof handleFirstRun === 'function') handleFirstRun();
-        }
+        if (typeof handleFirstRun === 'function') handleFirstRun();
       });
   </script>
 

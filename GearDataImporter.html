@@ -299,6 +299,24 @@ const GearDataImporter = {
         reject(event.target.error);
       };
     });
+  },
+
+  /**
+   * Clears the IndexedDB cache.
+   */
+  async clearCache() {
+    try {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.deleteDatabase('GearDataDB');
+        req.onsuccess = () => {
+          console.log("> [IMPORTER] IndexedDB GearDataDB cleared.");
+          resolve();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    } catch (e) {
+      console.error("> [IMPORTER] Failed to clear IndexedDB:", e);
+    }
   }
 };
 
