@@ -402,7 +402,7 @@ const Component_AllGearManager = {
       <button 
         type="button" 
         class="agm-info-close" 
-        onclick="this.parentElement.style.display='none'; localStorage.setItem('hide_agm_info_banner','true');" 
+        onclick="window.globalDismissAgmInfoBanner(this)" 
         title="Dismiss forever"
         style="
           flex: 0 0 24px !important; 

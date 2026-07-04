@@ -71,6 +71,7 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
     globalShowEditGearModal 
     🏷️ Tags doesn´t have autocompletion 
      📷 Image URL the preview button width shoudl be smaller and
+     - we need a way to mark the item as ultralight
     
     dialog´s height shouldnt´change if we move from general info tab to the other tab
     remove teh unnecesary gaps between input controsl
@@ -81,16 +82,16 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
  
 
-
 📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
    - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
-   
-   - ✏️ Edit Gear Item 
-       - we need a way to mark the item as ultralight
-       - the dialog needs improvement
-       -  🏷️ Tags  Suggestions only show 1 line of suggestios not all of them 
-       -  🏷️ Tags needs autocompletion
+   - if an item is been used on the gear optimization engine, the item should have some kind of icon with a tooltip with that info of that rule and when deleting the element we should point that out
+   agm-stat-badge total-badge add it table header and the position should be at the end (rught)
+  - View Layout option should mark or highlight the current view. and if we change it refreshes the whole dialog , we need a soft refresh
+  - 🔄 PackWizard Sync should only show if we have the plugin enabled
+
+          
+ 
 
 
 🎒 Locations & FAVOURITE LOCATIONS
@@ -101,11 +102,9 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 🎨 UI/UX Refinement & Layouts
 
-    Stats Overview: Force the 📊 STATS OVERVIEW label into a single row, and move the show/hide toggle to the far right of the screen.
-    Focused Profile Actions: Move "Change Password," "Send Feedback," and "Delete Account" into their own distinct, focused dialog windows. Update text to allow general "feedback" rather than just bugs.
     Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
     Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
-    Gear Tables View: Implement a view toggle allowing users to switch between the standard flat table and a view grouped into separate tables by category.
+
 
 🤖 Smart Automation Features
 

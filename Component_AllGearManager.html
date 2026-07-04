@@ -29,6 +29,17 @@
   };
 
   /**
+   * Dismisses the info banner in the gear manager and saves the preference.
+   */
+  window.globalDismissAgmInfoBanner = function (btn) {
+    const banner = btn.closest('.agm-info-banner');
+    if (banner) {
+      banner.style.display = 'none';
+    }
+    localStorage.setItem('hide_agm_info_banner', 'true');
+  };
+
+  /**
    * Syncs parent global functions to the iframe context if running inside a sandbox iframe.
    */
   window.globalSyncIframeContext = function (container) {
@@ -2807,4 +2818,3 @@
     color: #fff !important;
   }
 </style>
-
