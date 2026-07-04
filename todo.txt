@@ -44,8 +44,6 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
      
      Settgings pnael
      - import CSV should show the new import gear dialog
-     - 📋 View Layout 
-     glm-stat-badge total-badge move it to the right of the table pls
     - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
     x clear filter button could be shown in a single row if it´s possible
 
@@ -56,7 +54,8 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
        if we switch bettern layouts. the glm-bulk-actions-bar should be hidden
        if more than 1 row is selected the glm-bulk-actions-bar should not show the preview button
        
-
+👕 Clothing Layout
+  show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth
 
 👕 Tune Gear Suggestion 
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
