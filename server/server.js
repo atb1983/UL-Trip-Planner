@@ -1176,7 +1176,7 @@ app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
 // Serve login page
 app.get('/login.html', (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
     res.send(html);
   } catch (err) {
     res.status(500).send("Failed to render login page: " + err.message);
