@@ -79,28 +79,11 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
             at GearRepository.editGearItem (GearRepository.js:486:41)
             at Object.editGearItemServer (AppGlobals.js:2430:48)
 
-
-
-        const predefinedCategories = [
-      "Active Layer (Moving) 🏃",
-      "Carry (Stops / Static) ⛺",
-      "Shell 🛡️",
-      "Bottoms 👖",
-      "Socks 🧦",
-      "Shoes 👟",
-      "Gloves 🧤",
-      "Accessories",
-      "Dog Gear 🐕",
-      "Others"
-    ];
-
-    we should have a centralised place for this. as we show it on different parts of teh app
-     
+ 
 
 
 📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
-   - agm-info-banner add a button that allow us to dismiss this banner ´forever´for that user
    - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
    
    - ✏️ Edit Gear Item 

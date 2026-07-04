@@ -393,14 +393,38 @@ const Component_AllGearManager = {
     return `
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
       <datalist id="agm-category-suggestions">${categoryOptions}</datalist>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-      <div class="agm-info-banner" id="agm-info-banner">
-        <span>💡</span>
-        <div style="flex: 1;">
-          <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
-        </div>
-        <button type="button" class="agm-info-close" onclick="this.parentElement.style.display='none'; localStorage.setItem('hide_agm_info_banner','true');" title="Dismiss forever">&times;</button>
+
+      <div class="agm-info-banner" id="agm-info-banner" style="display: flex !important; align-items: center; gap: 10px;">
+      <span>💡</span>
+      <div style="flex: 1;">
+        <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
       </div>
+      <button 
+        type="button" 
+        class="agm-info-close" 
+        onclick="this.parentElement.style.display='none'; localStorage.setItem('hide_agm_info_banner','true');" 
+        title="Dismiss forever"
+        style="
+          flex: 0 0 24px !important; 
+          width: 24px !important; 
+          height: 24px !important; 
+          max-width: 24px !important;
+          padding: 0; 
+          display: inline-flex; 
+          align-items: center; 
+          justify-content: center; 
+          background: none; 
+          border: none; 
+          font-size: 24px; 
+          line-height: 1; 
+          cursor: pointer;
+        "
+      >
+        &times;
+      </button>
+    </div>
+
+
       <div class="agm-main-layout">
         <!-- Left Side: Settings Panel (1 single column, always visible) -->
         <div id="agm-settings-column" class="agm-settings-column">
