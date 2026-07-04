@@ -403,11 +403,9 @@
                   <span class="custom-tooltip" style="width: 200px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The unique name/model of this gear item.</span>
                 </span>
               </label>
-              <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+              <div style="display: flex; gap: 6px; align-items: center; width: 100%;">
                 <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()">
-                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; height: 42px; box-sizing: border-box; font-family: 'Inter', sans-serif;" title="🪄 Auto-detect category & tags from name">
-                  🪄 Auto-Fill
-                </button>
+                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
               </div>
             </div>
 
@@ -442,7 +440,7 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
                 </span>
               </label>
-              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle}" ${inputFocusEvents}>
+              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
             </div>
             <div style="grid-column: span 1;"></div>
 
@@ -454,10 +452,10 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
+              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Search Google">🔍 Search Google</button>
-                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box;" title="Go to URL">🔗 Open Link</a>
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Search Google">🔍</button>
+                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box; flex-shrink: 0;" title="Open Link">🔗</a>
               </div>
             </div>
 
@@ -469,12 +467,12 @@
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
+              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Find on Google Images">🖼️ Find Image</button>
-                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'};" title="Click to view full screen">
-                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 24px; max-width: 24px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
-                  <span>👁️ Preview</span>
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Find on Google Images">🖼️</button>
+                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 12px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Click to view full screen">
+                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
+                  <span>Preview</span>
                 </button>
               </div>
             </div>
