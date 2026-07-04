@@ -362,11 +362,12 @@ const Component_AllGearManager = {
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
       <datalist id="agm-category-suggestions">${categoryOptions}</datalist>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-      <div class="agm-info-banner">
+      <div class="agm-info-banner" id="agm-info-banner">
         <span>💡</span>
         <div style="flex: 1;">
           <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
         </div>
+        <button type="button" class="agm-info-close" onclick="this.parentElement.style.display='none'; localStorage.setItem('hide_agm_info_banner','true');" title="Dismiss forever">&times;</button>
       </div>
       <div class="agm-main-layout">
         <!-- Left Side: Settings Panel (1 single column, always visible) -->
