@@ -1175,6 +1175,9 @@ app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
 
 // Serve login page
 app.get('/login.html', (req, res) => {
+  if (req.isAuthenticated()) {
+    return res.redirect('/');
+  }
   try {
     const html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
     res.send(html);
@@ -1185,6 +1188,9 @@ app.get('/login.html', (req, res) => {
 
 // Serve forgot-password page
 app.get('/forgot-password.html', (req, res) => {
+  if (req.isAuthenticated()) {
+    return res.redirect('/');
+  }
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'ForgotPassword.html'), 'utf8');
     res.send(html);
@@ -1195,6 +1201,9 @@ app.get('/forgot-password.html', (req, res) => {
 
 // Serve reset-password page
 app.get('/reset-password.html', (req, res) => {
+  if (req.isAuthenticated()) {
+    return res.redirect('/');
+  }
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'ResetPassword.html'), 'utf8');
     res.send(html);
