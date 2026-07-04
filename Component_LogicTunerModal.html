@@ -722,6 +722,11 @@
 
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
         if (typeof globalShowToast === 'function') globalShowToast("✅ Logic updated! Rule saved.");
+        
+        // Trigger soft update of the app
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) softUpdateFn();
+
         restoreBtn();
         globalCloseLogicTunerModal();
       })
