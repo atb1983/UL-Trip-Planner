@@ -13927,7 +13927,7 @@ globalThis.getTempStyles = getTempStyles;
           <div class="ltm-title">Tune Gear Suggestion</div>
           <div class="ltm-subtitle">
             <span class="ltm-layer-pill" id="tuner-logic-type-display">LAYER</span>
-            <span class="ltm-subtitle-text">for <span id="tuner-context-display">—</span></span>
+            <span class="ltm-subtitle-text">ACTIVE for <span id="tuner-context-display">—</span></span>
           </div>
         </div>
       </div>
@@ -13970,13 +13970,14 @@ globalThis.getTempStyles = getTempStyles;
       </div>
 
       <!-- Search -->
-      <div style="display:flex; gap:8px; align-items:center; width:100%; flex-shrink:0;">
-        <div class="ltm-search-wrap" style="flex:1;">
+      <div style="display:flex; gap:8px; align-items:stretch; width:100%; flex-shrink:0;">
+        <div class="ltm-search-wrap" style="flex:1; height:38px;">
           <span class="ltm-search-icon">🔍</span>
           <input
             type="text"
             id="tuner-search-input"
             class="ltm-search-input"
+            style="height:100%; box-sizing:border-box;"
             placeholder="Search entire gear closet..."
             oninput="
               const v = this.value;
@@ -13989,7 +13990,7 @@ globalThis.getTempStyles = getTempStyles;
           ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
             onclick="document.getElementById('tuner-search-input').value=''; updateNewPreview('—'); filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
         </div>
-        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease;">✨</button>
+        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease; box-sizing:border-box; margin:0;">✨</button>
       </div>
 
       <!-- Alternatives list -->

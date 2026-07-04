@@ -60,13 +60,11 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 👕 Tune Gear Suggestion 
     on the dialog we show "une Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
-    Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
 
     tm-magic-btn should be vertically aligned with the ltm-search-wrap same height and same y position
-    the ltm-search-clear is not vertically aligned 
-    the pencil icon should be shown at the end/right) of the column 
-    Tune Gear Suggestion when selected an item the selected row gets a weird effect. the separation border of each row becomes white  we don´t wanna do that
-    when editing an item, we should show the gear-edit-modal-overlay instead of the unified-editor-containe
+    the ltm-search-clear is not vertically aligned     
+    
+
 
 📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
