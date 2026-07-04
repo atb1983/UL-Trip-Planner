@@ -1,5 +1,7 @@
 🌌 Core, Loading & API
 
+    Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely and lunar forecast 
+    
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     Going back on or clickong on the back button the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in
@@ -7,26 +9,28 @@
 
 Cache
 Can we make sure the cache system works ?
+   -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
    - we need to make sure that the main elements of the app are stored on the db. i.e. journal info etc
    - if there is not local hash we neeed to try to load from mongodb
    - if local cache we need to check with mongodb the updatedat value in order to invalidate or not data
    - for the gear closet, gear optimiser engine. if no data is found we neeed to show the import data dialog (welcome feature already have it)
 
 Login, 
- - register and login needs to be slightly wider. not just the container. 
- - if register tap we need to say Sign up to continue
+ - register and login shouwld try to keep the same width and height
 
 bug:
-- if no location, the inspiration card should try to show NEAR locations. i.e. dark sky area.
+- if no location, the inspiration card should try to show NEAR locations. i.e. dark sky area is incorrect.
  - store the user´s location as part of the user´s session on the mongodb 
 
 dashboard
+ - show the base location if we have one set
+ - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
 
 
 welcome pack - isolate the import feature. we want to reuse it in other parts of the app "  'import-sample-data-btn' 
-   glm-onboarding-overlay is very good can we have it as an isoldated dialog? I want to reuse it for when the gear inventory is empty as well as when we click on import from CSV. also we need a way to drag and drop the CSV file to that dialog
-       
+   - the basic and pro options are not longer only about plugins, we can have a basic user options and pro user options
+       - the basic user shows the basic plugins . the gear inventory plugins is now only for pro user and hide and show the (pack optimizer and gear inventory)
        - the nutrition, adventure team are now pro plugins
      
    - we need to show the basic and pro options as we are doing now. but if basic user we import sample data Automatically
@@ -40,12 +44,12 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
      
      Settgings pnael
+     - 📐 Display Options too much empty space. fix this 
+     - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
      - 📋 View Layout (glm-view-layout-toggle) seems to be shown in 2 rows. it needs to be in one 
-    
-         x clear filter button could be shown in a single row if it´s possible
-
+     glm-stat-badge total-badge move it to the right of the table pls
     - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
-
+    x clear filter button could be shown in a single row if it´s possible
 
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
@@ -57,15 +61,17 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 
 👕 Tune Gear Suggestion 
-    on the dialog we show "une Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
+    on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
+    Item Editing: Fix the broken pencil button in the Tune Gear dialog so it correctly opens the item editing state.
 
     tm-magic-btn should be vertically aligned with the ltm-search-wrap same height and same y position
-    the ltm-search-clear is not vertically aligned     
-    
-
+    the ltm-search-clear is not vertically aligned 
+    the pencil icon should be shown at the end/right) of the column 
+    Tune Gear Suggestion when selected an item the selected row gets a weird effect. the separation border of each row becomes white  we don´t wanna do that
 
 📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
+   - agm-info-banner add a button that allow us to dismiss this banner ´forever´for that user
    - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
    
    - ✏️ Edit Gear Item 
@@ -83,13 +89,11 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 🎨 UI/UX Refinement & Layouts
 
-
-User profile
     Stats Overview: Force the 📊 STATS OVERVIEW label into a single row, and move the show/hide toggle to the far right of the screen.
     Focused Profile Actions: Move "Change Password," "Send Feedback," and "Delete Account" into their own distinct, focused dialog windows. Update text to allow general "feedback" rather than just bugs.
-
-
     Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
+    Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
+    Gear Tables View: Implement a view toggle allowing users to switch between the standard flat table and a view grouped into separate tables by category.
 
 🤖 Smart Automation Features
 
