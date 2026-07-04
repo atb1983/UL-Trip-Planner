@@ -23,7 +23,6 @@ bug:
  - store the user´s location as part of the user´s session on the mongodb 
 
 dashboard
- - show the base location if we have one set
  - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
 

@@ -194,7 +194,6 @@
   <?!= include('Component_AllGearManager'); ?>
   <?!= include('Component_GearEditDialog'); ?>
   <?!= include('Component_LogicTunerModal'); ?>
-  <?!= include('Component_GearIndividualElementDialog'); ?>
   <?!= include('Component_CrewQuickEditor'); ?>
   <?!= include('Client_Tooltips'); ?>
   <?!= include('Component_PluginsManager'); ?>
@@ -212,14 +211,14 @@
   <?!= include('Client_MissionSetup'); ?>
 
   <script>
-    // This logic runs after all includes are loaded.
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-      // Check if we should show the dashboard on load (set after login)
-      if (localStorage.getItem('show_dashboard_on_load') === 'true') {
-        if (typeof handleFirstRun === 'function') handleFirstRun();
-      }
-    });
+      // This logic runs after all includes are loaded.
+      document.addEventListener('DOMContentLoaded', () => {
+        if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
+        // Check if we should show the dashboard on load (set after login)
+        if (localStorage.getItem('show_dashboard_on_load') === 'true') {
+          if (typeof handleFirstRun === 'function') handleFirstRun();
+        }
+      });
   </script>
 
   <script>
@@ -433,7 +432,7 @@
 
   <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
   <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
-     style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+    style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
   </a>
   <style>
     #floating-bmc-widget:hover {
