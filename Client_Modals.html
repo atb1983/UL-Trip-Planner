@@ -410,10 +410,10 @@
     }
 
     const profileHtml = `
-  <div style="padding: 24px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
+  <div style="padding: 20px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
     
     <!-- User Identity Header -->
-    <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 20px;">
+    <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
         <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
       </div>
@@ -426,89 +426,73 @@
     ${verificationBanner}
 
     <!-- Stats Overview Heading Row (Fixed Single-Row Layout) -->
-    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 12px; box-sizing: border-box;">
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
       <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
-        <span style="margin-right: 6px; font-size: 13px; line-height: 1;">📊</span>STATS OVERVIEW
+        📊 STATS OVERVIEW
       </span>
-      <button onclick="window.globalToggleStats(event)" id="stats-toggle-btn" style="display: inline-flex; align-items: center; margin-left: auto; background: none; border: none; color: #64b5f6; cursor: pointer; font-size: 11px; font-weight: 700; padding: 4px 0; white-space: nowrap; letter-spacing: 0.5px;">
-        Show <span style="margin-left: 5px; font-size: 10px; line-height: 1;">➕</span>
-      </button>
     </div>
 
     <!-- Stats Container Grid -->
-    <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 24px;">
+    <div id="stats-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
       <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px; text-align: center; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
          <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
       </div>
     </div>
 
     <!-- Primary Action -->
-    <div style="margin-bottom: 28px;">
+    <div style="margin-bottom: 16px;">
       <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
 
     <!-- Account Settings Section -->
-    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 12px; box-sizing: border-box;">
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
       <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
         ⚙️ ACCOUNT SETTINGS
       </span>
     </div>
     
-    <div style="display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,0.02); padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
+    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
       
-      <!-- Action: Change Password -->
-      <div>
-        <button onclick="const el = document.getElementById('profile-password-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); color: #f1f2f6; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
-          🔒 CHANGE PASSWORD
-        </button>
-        <div id="profile-password-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
-          <input type="password" id="profile-old-password" placeholder="Current Password" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
-          <input type="password" id="profile-new-password" placeholder="New Password (min 6 chars)" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
-          <button id="profile-save-pw-btn" onclick="globalHandleProfileChangePassword()" style="background: #10b981; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px;">
-            Update Password
-          </button>
-          <div id="profile-pw-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
-        </div>
-      </div>
-
-      <!-- Action: Send Feedback -->
-      <div>
-        <button onclick="const el = document.getElementById('profile-feedback-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.15); color: #60a5fa; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(59, 130, 246, 0.12)'" onmouseout="this.style.background='rgba(59, 130, 246, 0.06)'">
-          💬 SEND FEEDBACK
-        </button>
-        <div id="profile-feedback-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
-          <textarea id="profile-feedback-text" placeholder="Tell us what you think or report a bug..." style="width: 100%; min-height: 80px; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box; resize: vertical;" required></textarea>
-          <button id="profile-feedback-btn" onclick="globalHandleSendFeedback()" style="background: #3b82f6; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px;">
-            Send Feedback
-          </button>
-          <div id="profile-feedback-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
-        </div>
-      </div>
-
-      <!-- Action: Delete Account -->
-      <div>
-        <button onclick="const el = document.getElementById('profile-delete-container'); el.style.display = el.style.display === 'none' ? 'flex' : 'none';" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(239, 68, 68, 0.15); color: #f87171; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.12)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.06)'">
-          🗑️ DELETE ACCOUNT
-        </button>
-        <div id="profile-delete-container" style="display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; background: rgba(239, 68, 68, 0.03); border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.12);">
-          <div style="font-size: 11px; color: #f87171; font-weight: 500; text-align: center; margin-bottom: 4px;">Warning: This action is permanent and cannot be undone.</div>
-          <input type="password" id="profile-delete-password" placeholder="Enter Password to Confirm" style="width: 100%; background: #121214; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; color: #fff; font-size: 13px; box-sizing: border-box;" />
-          <button id="profile-delete-btn" onclick="globalHandleDeleteAccount()" style="background: #ef4444; color: #fff; font-weight: 600; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 12px; transition: background 0.2s;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">
-            Permanently Delete My Account
-          </button>
-          <div id="profile-delete-message" style="font-size: 11px; text-align: center; color: #a0a0ab;"></div>
-        </div>
-      </div>
-
-      <!-- Action: Sign Out -->
-      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: #232329; border: 1px solid rgba(255,255,255,0.05); color: #f87171; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 11px; letter-spacing: 0.5px; transition: background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.08)', this.style.borderColor='rgba(239, 68, 68, 0.2)'" onmouseout="this.style.background='#232329', this.style.borderColor='rgba(255,255,255,0.05)'">
-        🚪 SIGN OUT
+      <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+        <span style="font-size: 15px; flex-shrink:0;">🔒</span>
+        <span style="flex:1;">Change Password</span>
+        <span style="opacity:0.35; font-size:13px;">›</span>
       </button>
 
+      <button onclick="window.globalOpenAccountDialog('feedback')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
+        <span style="font-size: 15px; flex-shrink:0;">💬</span>
+        <span style="flex:1;">Send Feedback</span>
+        <span style="opacity:0.35; font-size:13px;">›</span>
+      </button>
+
+      <button onclick="window.globalOpenAccountDialog('delete')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
+        <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
+        <span style="flex:1;">Delete Account</span>
+        <span style="opacity:0.35; font-size:13px;">›</span>
+      </button>
+
+      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+        <span style="font-size: 15px; flex-shrink:0;">🚪</span>
+        <span>Sign Out</span>
+      </button>
     </div>
   </div>
+
+  <!-- Focused Account Action Overlay -->
+  <div id="profile-action-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:20000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div id="profile-action-panel" style="background:linear-gradient(135deg,#1a1f35,#0f1225); border:1px solid rgba(52,152,219,0.25); border-radius:16px; padding:24px; max-width:370px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.7); animation: slideUpFade 0.25s ease;">
+      <button onclick="window.globalCloseAccountDialog()" style="position:absolute;top:12px;right:14px;background:none;border:none;color:#667;font-size:20px;cursor:pointer;line-height:1;transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
+      <div id="profile-action-content"></div>
+    </div>
+  </div>
+  <style>
+    @keyframes slideUpFade {
+      from { opacity:0; transform:translateY(12px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+  </style>
 `;
 
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
@@ -518,7 +502,7 @@
       .withSuccessHandler(stats => {
         window._cachedProfileStats = stats;
         const statsContainer = document.getElementById('stats-container');
-        if (statsContainer && statsContainer.style.display !== 'none') {
+        if (statsContainer) {
           window._renderProfileStats(stats);
         }
       })
@@ -532,26 +516,99 @@
   }
   window.globalOpenProfileModal = globalOpenProfileModal;
 
+  window.globalOpenAccountDialog = function(type) {
+    const overlay = document.getElementById('profile-action-overlay');
+    const content = document.getElementById('profile-action-content');
+    if (!overlay || !content) return;
+
+    if (type === 'password') {
+      content.innerHTML = `
+        <h3 style="margin:0 0 18px 0;font-size:16px;font-weight:800;color:#fff;">🔒 Change Password</h3>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <input type="password" id="dialog-old-password" placeholder="Current Password"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+          <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+          <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()"
+            style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;"
+            onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
+            Update Password
+          </button>
+          <div id="dialog-pw-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      `;
+    } else if (type === 'feedback') {
+      content.innerHTML = `
+        <h3 style="margin:0 0 8px 0;font-size:16px;font-weight:800;color:#fff;">💬 Feedback</h3>
+        <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;gap:8px;">
+            <select id="dialog-feedback-type" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:8px 12px;border-radius:8px;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;cursor:pointer;outline:none;">
+              <option value="feedback">💬 Feedback</option>
+              <option value="bug">🐛 Bug Report</option>
+              <option value="feature">✨ Feature Request</option>
+            </select>
+          </div>
+          <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required
+            style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
+          <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()"
+            style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
+            onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
+            Send Message
+          </button>
+          <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      `;
+    } else if (type === 'delete') {
+      content.innerHTML = `
+        <h3 style="margin:0 0 8px 0;font-size:16px;font-weight:800;color:#ff7675;">🗑️ Delete Account</h3>
+        <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;">
+          ⚠️ This action is <strong>permanent</strong> and cannot be undone. All your data, trips, gear and settings will be deleted immediately.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;"
+            onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
+          <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()"
+            style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
+            onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+            Permanently Delete My Account
+          </button>
+          <div id="dialog-delete-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      `;
+    }
+
+    overlay.style.display = 'flex';
+  };
+  window.globalOpenAccountDialog = window.globalOpenAccountDialog;
+
+  window.globalCloseAccountDialog = function() {
+    const overlay = document.getElementById('profile-action-overlay');
+    if (overlay) overlay.style.display = 'none';
+  };
+  window.globalCloseAccountDialog = window.globalCloseAccountDialog;
+
   function globalHandleProfileChangePassword() {
-    const oldPassword = document.getElementById('profile-old-password').value;
-    const newPassword = document.getElementById('profile-new-password').value;
-    const msgEl = document.getElementById('profile-pw-message');
-    const btn = document.getElementById('profile-save-pw-btn');
+    const oldPassword = (document.getElementById('dialog-old-password') || document.getElementById('profile-old-password'))?.value || '';
+    const newPassword = (document.getElementById('dialog-new-password') || document.getElementById('profile-new-password'))?.value || '';
+    const msgEl = document.getElementById('dialog-pw-message') || document.getElementById('profile-pw-message');
+    const btn = document.getElementById('dialog-save-pw-btn') || document.getElementById('profile-save-pw-btn');
 
     if (!oldPassword || !newPassword) {
-      msgEl.style.color = '#ff7675';
-      msgEl.textContent = 'Please fill out both fields.';
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please fill out both fields.'; }
       return;
     }
     if (newPassword.length < 6) {
-      msgEl.style.color = '#ff7675';
-      msgEl.textContent = 'New password must be at least 6 characters.';
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'New password must be at least 6 characters.'; }
       return;
     }
 
-    msgEl.style.color = '#888';
-    msgEl.textContent = 'Updating...';
-    btn.disabled = true;
+    if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Updating…'; }
+    if (btn) btn.disabled = true;
 
     fetch('/api/auth/change-password', {
       method: 'POST',
@@ -560,34 +617,33 @@
     })
       .then(res => res.json().then(data => ({ status: res.status, data })))
       .then(({ status, data }) => {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
         if (status === 200) {
-          msgEl.style.color = '#2ecc71';
-          msgEl.textContent = 'Password updated successfully!';
-          document.getElementById('profile-old-password').value = '';
-          document.getElementById('profile-new-password').value = '';
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Password updated successfully! ✓'; }
+          const oldEl = document.getElementById('dialog-old-password') || document.getElementById('profile-old-password');
+          const newEl = document.getElementById('dialog-new-password') || document.getElementById('profile-new-password');
+          if (oldEl) oldEl.value = '';
+          if (newEl) newEl.value = '';
+          setTimeout(() => window.globalCloseAccountDialog(), 1800);
         } else {
-          msgEl.style.color = '#ff7675';
-          msgEl.textContent = data.error || 'Failed to update password.';
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to update password.'; }
         }
       })
       .catch(err => {
-        btn.disabled = false;
-        msgEl.style.color = '#ff7675';
-        msgEl.textContent = 'Network error occurred.';
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
         console.error(err);
       });
   }
   window.globalHandleProfileChangePassword = globalHandleProfileChangePassword;
 
   function globalHandleDeleteAccount() {
-    const password = document.getElementById('profile-delete-password').value;
-    const msgEl = document.getElementById('profile-delete-message');
-    const btn = document.getElementById('profile-delete-btn');
+    const password = (document.getElementById('dialog-delete-password') || document.getElementById('profile-delete-password'))?.value || '';
+    const msgEl = document.getElementById('dialog-delete-message') || document.getElementById('profile-delete-message');
+    const btn = document.getElementById('dialog-delete-btn') || document.getElementById('profile-delete-btn');
 
     if (!password) {
-      msgEl.style.color = '#ff7675';
-      msgEl.textContent = 'Please enter your password to confirm deletion.';
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please enter your password to confirm deletion.'; }
       return;
     }
 
@@ -595,9 +651,8 @@
       return;
     }
 
-    msgEl.style.color = '#888';
-    msgEl.textContent = 'Deleting account...';
-    btn.disabled = true;
+    if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Deleting account…'; }
+    if (btn) btn.disabled = true;
 
     fetch('/api/auth/delete-account', {
       method: 'POST',
@@ -606,68 +661,56 @@
     })
       .then(res => res.json().then(data => ({ status: res.status, data })))
       .then(({ status, data }) => {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
         if (status === 200) {
-          msgEl.style.color = '#2ecc71';
-          msgEl.textContent = 'Account deleted. Redirecting...';
-          setTimeout(() => {
-            window.location.href = '/landing.html';
-          }, 1500);
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
+          setTimeout(() => { window.location.href = '/landing.html'; }, 1500);
         } else {
-          msgEl.style.color = '#ff7675';
-          msgEl.textContent = data.error || 'Failed to delete account.';
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
         }
       })
       .catch(err => {
-        btn.disabled = false;
-        msgEl.style.color = '#ff7675';
-        msgEl.textContent = 'Network error occurred.';
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
         console.error(err);
       });
   }
   window.globalHandleDeleteAccount = globalHandleDeleteAccount;
 
   function globalHandleSendFeedback() {
-    const text = document.getElementById('profile-feedback-text').value;
-    const msgEl = document.getElementById('profile-feedback-message');
-    const btn = document.getElementById('profile-feedback-btn');
+    const text = (document.getElementById('dialog-feedback-text') || document.getElementById('profile-feedback-text'))?.value || '';
+    const type = document.getElementById('dialog-feedback-type')?.value || 'feedback';
+    const msgEl = document.getElementById('dialog-feedback-message') || document.getElementById('profile-feedback-message');
+    const btn = document.getElementById('dialog-feedback-btn') || document.getElementById('profile-feedback-btn');
 
     if (!text || !text.trim()) {
-      msgEl.style.color = '#ff7675';
-      msgEl.textContent = 'Feedback text cannot be empty.';
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please write your message before sending.'; }
       return;
     }
 
-    msgEl.style.color = '#888';
-    msgEl.textContent = 'Sending...';
-    btn.disabled = true;
+    if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Sending…'; }
+    if (btn) btn.disabled = true;
 
     fetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, type })
     })
       .then(res => res.json().then(data => ({ status: res.status, data })))
       .then(({ status, data }) => {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
         if (status === 200) {
-          msgEl.style.color = '#2ecc71';
-          msgEl.textContent = 'Thank you for your feedback!';
-          document.getElementById('profile-feedback-text').value = '';
-          setTimeout(() => {
-            const container = document.getElementById('profile-feedback-container');
-            if (container) container.style.display = 'none';
-            msgEl.textContent = '';
-          }, 2000);
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Message sent! Thank you 🙌'; }
+          const textEl = document.getElementById('dialog-feedback-text') || document.getElementById('profile-feedback-text');
+          if (textEl) textEl.value = '';
+          setTimeout(() => window.globalCloseAccountDialog(), 2200);
         } else {
-          msgEl.style.color = '#ff7675';
-          msgEl.textContent = data.error || 'Failed to submit feedback.';
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to send message.'; }
         }
       })
       .catch(err => {
-        btn.disabled = false;
-        msgEl.style.color = '#ff7675';
-        msgEl.textContent = 'Network error occurred.';
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
         console.error(err);
       });
   }
