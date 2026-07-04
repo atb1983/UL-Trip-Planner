@@ -1308,7 +1308,7 @@
         rows.sort((rowA, rowB) => {
           const valA = getRowValue(rowA, colClass);
           const valB = getRowValue(rowB, colClass);
-          return getTempSortValue(valA) - getTempSortValue(valB);
+          return getTempSortValue(valB) - getTempSortValue(valA);
         });
 
         const groupAttr = isSleepTable ? 'data-loadout' : 'data-activity';
@@ -1325,7 +1325,7 @@
         });
         
         table.setAttribute('data-sort-col', colClass);
-        table.setAttribute('data-sort-dir', 'asc');
+        table.setAttribute('data-sort-dir', 'desc');
         
         table.querySelectorAll('thead th').forEach(header => {
           const ind = header.querySelector('.sort-indicator');

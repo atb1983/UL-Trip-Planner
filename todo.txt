@@ -23,7 +23,6 @@ bug:
  - store the user´s location as part of the user´s session on the mongodb 
 
 dashboard
- - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
 
 
@@ -43,12 +42,12 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
      
      Settgings pnael
-     - 📐 Display Options too much empty space. fix this 
-     - 📋 View Layout. grouped view hould be the default value, and sort by temperature by default
      - 📋 View Layout (glm-view-layout-toggle) seems to be shown in 2 rows. it needs to be in one 
-     glm-stat-badge total-badge move it to the right of the table pls
+     
+         x clear filter button could be shown in a single row if it´s possible
+
     - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
-    x clear filter button could be shown in a single row if it´s possible
+
 
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
@@ -71,7 +70,6 @@ welcome pack - isolate the import feature. we want to reuse it in other parts of
 
 📦 GEAR INVENTORY
    - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
-   - agm-info-banner add a button that allow us to dismiss this banner ´forever´for that user
    - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
    
    - ✏️ Edit Gear Item 
