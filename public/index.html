@@ -8185,7 +8185,10 @@ globalThis.getTempStyles = getTempStyles;
 
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
             // Soft refresh parent calculations
-            if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+            const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+            if (softUpdateFn) {
+              softUpdateFn();
+            } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
               const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
               window.parent.globalProcessMission(activeTab, true);
             }
@@ -8509,7 +8512,10 @@ globalThis.getTempStyles = getTempStyles;
         }
         if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
         // Soft refresh parent calculations
-        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) {
+          softUpdateFn();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
           const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
           window.parent.globalProcessMission(activeTab, true);
         }
@@ -10470,6 +10476,10 @@ globalThis.getTempStyles = getTempStyles;
         container.innerHTML = html;
         window.globalSyncIframeContext(container);
         window.globalRestoreGearFilters();
+        if (localStorage.getItem('hide_agm_info_banner') === 'true') {
+          const banner = container.querySelector('#agm-info-banner');
+          if (banner) banner.style.display = 'none';
+        }
       })
       .withFailureHandler(err => {
         container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
@@ -12099,6 +12109,7 @@ globalThis.getTempStyles = getTempStyles;
   }
 
   .agm-info-banner {
+    position: relative !important;
     background: rgba(52, 152, 219, 0.08) !important;
     border: 1px solid rgba(52, 152, 219, 0.2) !important;
     border-radius: 12px !important;
@@ -12117,6 +12128,24 @@ globalThis.getTempStyles = getTempStyles;
   .agm-info-banner span {
     font-size: 16px !important;
     line-height: 1.2 !important;
+  }
+
+  .agm-info-close {
+    background: none !important;
+    border: none !important;
+    color: #b0c4de !important;
+    font-size: 20px !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    padding: 0 !important;
+    margin-left: auto !important;
+    opacity: 0.7 !important;
+    transition: opacity 0.2s !important;
+  }
+
+  .agm-info-close:hover {
+    opacity: 1 !important;
+    color: #fff !important;
   }
 
   .agm-toolbar {
@@ -13173,11 +13202,6 @@ globalThis.getTempStyles = getTempStyles;
 
   window.globalSwitchEditGearTab = function (tabId, btn) {
     const topDoc = window.parent?.document || document;
-    const card = topDoc.querySelector('.edit-modal-card');
-    
-    if (card && !card.style.minHeight) {
-      card.style.minHeight = card.offsetHeight + 'px';
-    }
     
     // Hide all tab contents
     const contents = topDoc.querySelectorAll('.edit-tab-content');
@@ -13186,7 +13210,7 @@ globalThis.getTempStyles = getTempStyles;
     // Show target content
     const targetContent = topDoc.getElementById(`tab-${tabId}-content`);
     if (targetContent) {
-      targetContent.style.display = 'flex';
+      targetContent.style.display = 'grid';
     }
     
     // Toggle active classes / styles on buttons
@@ -13575,11 +13599,9 @@ globalThis.getTempStyles = getTempStyles;
                   <span class="custom-tooltip" style="width: 200px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The unique name/model of this gear item.</span>
                 </span>
               </label>
-              <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+              <div style="display: flex; gap: 6px; align-items: center; width: 100%;">
                 <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()">
-                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; height: 42px; box-sizing: border-box; font-family: 'Inter', sans-serif;" title="🪄 Auto-detect category & tags from name">
-                  🪄 Auto-Fill
-                </button>
+                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
               </div>
             </div>
 
@@ -13614,7 +13636,7 @@ globalThis.getTempStyles = getTempStyles;
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
                 </span>
               </label>
-              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle}" ${inputFocusEvents}>
+              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
             </div>
             <div style="grid-column: span 1;"></div>
 
@@ -13626,10 +13648,10 @@ globalThis.getTempStyles = getTempStyles;
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
+              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Search Google">🔍 Search Google</button>
-                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box;" title="Go to URL">🔗 Open Link</a>
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Search Google">🔍</button>
+                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box; flex-shrink: 0;" title="Open Link">🔗</a>
               </div>
             </div>
 
@@ -13641,12 +13663,12 @@ globalThis.getTempStyles = getTempStyles;
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
                 </span>
               </label>
-              <div style="display: flex; align-items: center; gap: 8px; height: 42px; width: 100%;">
+              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box;" title="Find on Google Images">🖼️ Find Image</button>
-                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 16px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'};" title="Click to view full screen">
-                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 24px; max-width: 24px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
-                  <span>👁️ Preview</span>
+                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Find on Google Images">🖼️</button>
+                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 12px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Click to view full screen">
+                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
+                  <span>Preview</span>
                 </button>
               </div>
             </div>
@@ -14345,9 +14367,13 @@ globalThis.getTempStyles = getTempStyles;
 
       tr.innerHTML = `
         <td style="padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; vertical-align: middle;">
-          <span style="margin-right: 8px; font-size: 14px;">${alt.icon || '👕'}</span>
-          ${brandPrefix}<span style="font-weight: 500; color: #eee;">${alt.name}</span>
-          <span onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+          <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+            <div style="display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <span style="margin-right: 8px; font-size: 14px; flex-shrink: 0;">${alt.icon || '👕'}</span>
+              ${brandPrefix}<span style="font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${alt.name}</span>
+            </div>
+            <span class="ltm-pencil-icon" onclick="event.stopPropagation(); editGearElement('${cleanItem}', event);" style="padding: 2px 6px; margin-left: 8px; opacity: 0.4; cursor: pointer; transition: opacity 0.2s; flex-shrink: 0;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4" title="Edit item details">✏️</span>
+          </div>
         </td>
         <td style="padding: 6px 12px; vertical-align: middle; color: rgba(255,255,255,0.5); text-transform: capitalize;">
           ${alt.category || '-'}
@@ -14561,10 +14587,8 @@ globalThis.getTempStyles = getTempStyles;
       const nameCol = tr.querySelector('td span:nth-child(2)');
       if (nameCol && nameCol.textContent.trim() === item) {
         tr.style.background = 'rgba(52, 152, 219, 0.15)';
-        tr.style.borderColor = 'rgba(52, 152, 219, 0.3)';
       } else {
         tr.style.background = '';
-        tr.style.borderColor = '';
       }
     });
     
@@ -14638,6 +14662,11 @@ globalThis.getTempStyles = getTempStyles;
 
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
         if (typeof globalShowToast === 'function') globalShowToast("✅ Logic updated! Rule saved.");
+        
+        // Trigger soft update of the app
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) softUpdateFn();
+
         restoreBtn();
         globalCloseLogicTunerModal();
       })
@@ -14917,6 +14946,8 @@ globalThis.getTempStyles = getTempStyles;
   .ltm-search-clear {
     position: absolute;
     right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
     background: rgba(255, 255, 255, 0.08);
     border: none;
     color: #888;
@@ -15071,7 +15102,6 @@ globalThis.getTempStyles = getTempStyles;
     transform: none !important;
   }
 </style>
-  <!-- Include not found: Component_GearIndividualElementDialog -->
   <script>
 /**
  * Component_CrewQuickEditor.html
@@ -16738,11 +16768,35 @@ document.addEventListener('click', (event) => {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
         globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
+        google.script.run
+          .withSuccessHandler(html => {
+            if (html) {
+              globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK");
+            } else {
+              globalCloseWebAppModal();
+            }
+          })
+          .withFailureHandler(err => {
+            console.error("Failed to show astro events:", err);
+            globalCloseWebAppModal();
+          })
+          .showAstroEventsDialog();
         break;
       case 'lunar':
         globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
+        google.script.run
+          .withSuccessHandler(html => {
+            if (html) {
+              globalShowWebAppModal(html, "🌙 LUNAR FORECAST");
+            } else {
+              globalCloseWebAppModal();
+            }
+          })
+          .withFailureHandler(err => {
+            console.error("Failed to show lunar forecast:", err);
+            globalCloseWebAppModal();
+          })
+          .showLunarPhaseDialog();
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
@@ -17890,9 +17944,19 @@ window.globalJumpToForecastTime = globalJumpToForecastTable;
 function globalOpenLunarForecast(event, el, location) {
   if (event) event.stopPropagation();
   globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-  google.script.run.withSuccessHandler(html => {
-    if (html) globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
-  }).showLunarPhaseDialog(location);
+  google.script.run
+    .withSuccessHandler(html => {
+      if (html) {
+        globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
+      } else {
+        globalCloseWebAppModal();
+      }
+    })
+    .withFailureHandler(err => {
+      console.error("Failed to load lunar forecast:", err);
+      globalCloseWebAppModal();
+    })
+    .showLunarPhaseDialog(location);
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
@@ -23794,14 +23858,14 @@ window.process = process;
 </script>
 
   <script>
-    // This logic runs after all includes are loaded.
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-      // Check if we should show the dashboard on load (set after login)
-      if (localStorage.getItem('show_dashboard_on_load') === 'true') {
-        if (typeof handleFirstRun === 'function') handleFirstRun();
-      }
-    });
+      // This logic runs after all includes are loaded.
+      document.addEventListener('DOMContentLoaded', () => {
+        if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
+        // Check if we should show the dashboard on load (set after login)
+        if (localStorage.getItem('show_dashboard_on_load') === 'true') {
+          if (typeof handleFirstRun === 'function') handleFirstRun();
+        }
+      });
   </script>
 
   <script>
@@ -24015,7 +24079,7 @@ window.process = process;
 
   <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
   <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
-     style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+    style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
   </a>
   <style>
     #floating-bmc-widget:hover {

@@ -1,6 +1,5 @@
 🌌 Core, Loading & API
 
-    Celestial Outlook Dialog: Fix the "Scanning the skies..." modal getting stuck indefinitely.
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     Going back on or clickong on the back button the browser takes me out, it takes me to the login screen. this is incorrect if we are already logged in

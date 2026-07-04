@@ -28,11 +28,35 @@
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
         globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK"); }).showAstroEventsDialog();
+        google.script.run
+          .withSuccessHandler(html => {
+            if (html) {
+              globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK");
+            } else {
+              globalCloseWebAppModal();
+            }
+          })
+          .withFailureHandler(err => {
+            console.error("Failed to show astro events:", err);
+            globalCloseWebAppModal();
+          })
+          .showAstroEventsDialog();
         break;
       case 'lunar':
         globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-        google.script.run.withSuccessHandler(html => { if (html) globalShowWebAppModal(html, "🌙 LUNAR FORECAST"); }).showLunarPhaseDialog();
+        google.script.run
+          .withSuccessHandler(html => {
+            if (html) {
+              globalShowWebAppModal(html, "🌙 LUNAR FORECAST");
+            } else {
+              globalCloseWebAppModal();
+            }
+          })
+          .withFailureHandler(err => {
+            console.error("Failed to show lunar forecast:", err);
+            globalCloseWebAppModal();
+          })
+          .showLunarPhaseDialog();
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;

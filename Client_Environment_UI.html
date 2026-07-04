@@ -24,9 +24,19 @@ window.globalJumpToForecastTime = globalJumpToForecastTable;
 function globalOpenLunarForecast(event, el, location) {
   if (event) event.stopPropagation();
   globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-  google.script.run.withSuccessHandler(html => {
-    if (html) globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
-  }).showLunarPhaseDialog(location);
+  google.script.run
+    .withSuccessHandler(html => {
+      if (html) {
+        globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
+      } else {
+        globalCloseWebAppModal();
+      }
+    })
+    .withFailureHandler(err => {
+      console.error("Failed to load lunar forecast:", err);
+      globalCloseWebAppModal();
+    })
+    .showLunarPhaseDialog(location);
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 

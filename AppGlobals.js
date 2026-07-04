@@ -2499,3 +2499,38 @@ function hasUserGearData() {
     return false;
   }
 }
+
+/**
+ * Serves the Astro Events dialog HTML.
+ */
+function showAstroEventsDialog(location = null, mode = null) {
+  try {
+    const config = AstroEventsPresenter.getDialogConfig(location, mode);
+    const forecast = AstroEventsPresenter.getForecast(location, mode);
+    const template = HtmlService.createTemplateFromFile('AstroEventsDialog');
+    template.initialLocation = config.location;
+    template.initialCoords = config.coords;
+    template.weatherMode = config.weatherMode;
+    template.events = forecast.events || [];
+    return template.evaluate().getContent();
+  } catch (e) {
+    console.error("showAstroEventsDialog error:", e);
+    return `<div style="padding:20px; color:#ff7675;">Failed to load Celestial Outlook: ${e.message}</div>`;
+  }
+}
+
+/**
+ * Serves the Lunar Phase Forecast dialog HTML.
+ */
+function showLunarPhaseDialog(location = null, mode = null) {
+  try {
+    const config = LunarPhasePresenter.getDialogConfig(location, mode);
+    const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
+    template.initialLocation = config.location;
+    template.weatherMode = config.weatherMode;
+    return template.evaluate().getContent();
+  } catch (e) {
+    console.error("showLunarPhaseDialog error:", e);
+    return `<div style="padding:20px; color:#ff7675;">Failed to load Lunar Forecast: ${e.message}</div>`;
+  }
+}
