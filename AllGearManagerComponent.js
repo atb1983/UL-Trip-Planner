@@ -11,6 +11,46 @@ const Component_AllGearManager = {
     const hasItems = items && items.length > 0;
     const itemsList = hasItems ? items : [];
 
+    if (itemsList.length === 0) {
+      return `
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <div class="glm-onboarding-overlay" 
+          style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 450px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; margin: 20px; box-sizing: border-box;"
+          ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';" 
+          ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';" 
+          ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'gear'); }">
+          
+          <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🎒</div>
+          <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Gear Closet is Empty</h2>
+          <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
+            Drag and drop your CSV pack list or closet inventory here, or choose one of the options below to populate your database.
+          </p>
+          
+          <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
+            <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+              📥 Load Recommended Gear
+            </button>
+            <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+              📁 Import from CSV
+            </button>
+            <button onclick="window.globalShowAddGearModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+              ➕ Add Item Manually
+            </button>
+          </div>
+          <style>
+            @keyframes float {
+              0% { transform: translateY(0px); }
+              50% { transform: translateY(-10px); }
+              100% { transform: translateY(0px); }
+            }
+            .glm-onboarding-overlay button:hover {
+              filter: brightness(1.1);
+            }
+          </style>
+        </div>
+      `;
+    }
+
     const getCategoryBadge = (category) => {
       const cat = (category || 'Other').toLowerCase();
       let bg = 'rgba(255, 255, 255, 0.05)';
