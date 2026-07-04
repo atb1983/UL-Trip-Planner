@@ -10804,12 +10804,25 @@ globalThis.getTempStyles = getTempStyles;
    * Triggers the file selection dialog.
    */
   window.globalClickSelectFile = function() {
-    const doc = window.globalGetActiveDocument();
-    const fileInput = doc.getElementById('settings-pw-file');
-    if (fileInput) {
-      fileInput.click();
+    if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+      window.globalOpenOnboardingImportDialog({
+        expectedType: 'gear',
+        onComplete: () => {
+          if (typeof window.loadAllGearManager === 'function') {
+            window.loadAllGearManager();
+          } else {
+            location.reload();
+          }
+        }
+      });
     } else {
-      console.error("> [AGM] File input element not found");
+      const doc = window.globalGetActiveDocument();
+      const fileInput = doc.getElementById('settings-pw-file');
+      if (fileInput) {
+        fileInput.click();
+      } else {
+        console.error("> [AGM] File input element not found");
+      }
     }
   };
 
@@ -22806,7 +22819,7 @@ function showImportSampleDataDialog() {
     <div id="first-run-step-1">
       <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
       <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and import standard libraries.</p>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and initialize your libraries.</p>
       
       <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
       <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
@@ -22822,16 +22835,7 @@ function showImportSampleDataDialog() {
         </div>
       </div>
 
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 12px;">Would you like to import the recommended sample gear library? This populates your clothing and sleep systems.</p>
-
-      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
-        <button id="import-sample-data-btn" style="padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-          ✅ Yes, Import Sample Data (Recommended)
-        </button>
-        <button id="skip-import-btn" style="padding: 12px; background: transparent; color: var(--color-text-secondary, #888); border: none; cursor: pointer; font-size: 12px; font-weight: 600;">
-          No, I'll start from scratch
-        </button>
-      </div>
+      <div id="preset-options-container"></div>
     </div>
     
     <div id="first-run-step-2" class="hidden">
@@ -22845,7 +22849,7 @@ function showImportSampleDataDialog() {
 
     <div id="first-run-step-3" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
-      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Import Successful!</h2>
+      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Setup Complete!</h2>
       <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
       <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
         OK, Let's Go!
@@ -22855,13 +22859,87 @@ function showImportSampleDataDialog() {
   
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
-
+ 
   let selectedPreset = 'basic';
+
+  const applySelectedPreset = () => {
+    const isPro = selectedPreset === 'pro';
+    const preferences = {
+      plugin_celestial: isPro ? 'true' : 'false',
+      plugin_lunar: isPro ? 'true' : 'false',
+      plugin_inspiration: isPro ? 'true' : 'false',
+      plugin_trends: 'true',
+      plugin_insights: 'true',
+      plugin_pitch: isPro ? 'true' : 'false',
+      plugin_sky: isPro ? 'true' : 'false',
+      plugin_tips: 'true',
+      plugin_locations: isPro ? 'true' : 'false',
+      plugin_packwizard: isPro ? 'true' : 'false',
+      plugin_mock: isPro ? 'true' : 'false',
+      plugin_history: 'true',
+      plugin_weather: 'true',
+      plugin_geolocation: 'true',
+      activity_Walk: 'true',
+      activity_Hike: 'true',
+      activity_Cycle: 'true',
+      activity_Run: 'true'
+    };
+
+    Object.keys(preferences).forEach(k => {
+      localStorage.setItem(k, preferences[k]);
+    });
+
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to store welcome preferences:", err));
+
+    if (typeof window.globalApplyPlugins === 'function') {
+      window.globalApplyPlugins();
+    }
+  };
+
+  const showStep = (stepNumber) => {
+    document.getElementById('first-run-step-1').classList.add('hidden');
+    document.getElementById('first-run-step-2').classList.add('hidden');
+    document.getElementById('first-run-step-3').classList.add('hidden');
+    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+  };
+
+  const handleStartImport = async () => {
+    console.log(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
+    applySelectedPreset();
+    showStep(2);
+    
+    const progressMsg = document.getElementById('first-run-progress-msg');
+    const progressBar = document.getElementById('first-run-progress-bar');
+    
+    try {
+      const stats = await window.globalImportSampleData((percent, msg) => {
+        progressBar.style.width = percent + "%";
+        progressMsg.innerText = msg;
+      });
+      
+      showStep(3);
+      document.getElementById('first-run-success-msg').innerHTML = `
+        Successfully configured workspace and imported:<br>
+        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
+        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
+        • <b>${stats.masterCount}</b> Gear Inventory items
+      `;
+    } catch (error) {
+      console.error("> [FIRST_RUN] Failed to import sample data:", error);
+      showStep(1);
+      alert('Import failed. Please try again.');
+    }
+  };
 
   window.globalSetPresetMode = function(mode) {
     selectedPreset = mode;
     const basicCard = document.getElementById('preset-basic-card');
     const proCard = document.getElementById('preset-pro-card');
+    const optionsContainer = document.getElementById('preset-options-container');
     
     if (basicCard && proCard) {
       if (mode === 'basic') {
@@ -22876,98 +22954,51 @@ function showImportSampleDataDialog() {
         basicCard.style.background = 'rgba(255,255,255,0.02)';
       }
     }
+
+    if (optionsContainer) {
+      if (mode === 'basic') {
+        optionsContainer.innerHTML = `
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">The basic workspace will be configured and sample gear library will be automatically imported.</p>
+          <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+            Configure & Import Automatically
+          </button>
+        `;
+        document.getElementById('begin-setup-btn').addEventListener('click', () => {
+          handleStartImport();
+        });
+      } else {
+        optionsContainer.innerHTML = `
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">Choose how you want to initialize your gear repository for the Pro workspace preset:</p>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
+              📥 Import Recommended Sample Data
+            </button>
+            <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s;">
+              ✨ Start with a Blank Database
+            </button>
+          </div>
+        `;
+        document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
+          handleStartImport();
+        });
+        document.getElementById('pro-scratch-btn').addEventListener('click', () => {
+          console.log("> [FIRST_RUN] Pro user starting from scratch.");
+          applySelectedPreset();
+          overlay.remove();
+          localStorage.setItem('has_seen_welcome_message', 'true');
+          if (typeof window.globalChangeStep === 'function') {
+            window.globalChangeStep(0);
+          }
+          if (typeof window.globalRefreshMissionData === 'function') {
+            window.globalRefreshMissionData(true);
+          }
+        });
+      }
+    }
   };
 
-  // Initial trigger to style basic card
+  // Initial trigger to style basic card and generate options
   window.globalSetPresetMode('basic');
-
-  const applySelectedPreset = () => {
-    const isPro = selectedPreset === 'pro';
-    const preferences = {
-      plugin_celestial: isPro ? 'true' : 'false',
-      plugin_lunar: isPro ? 'true' : 'false',
-      plugin_inspiration: isPro ? 'true' : 'false',
-      plugin_trends: 'true', // Insights Weather Trends always enabled in both
-      plugin_insights: 'true', // Insights details always enabled in both
-      plugin_pitch: isPro ? 'true' : 'false',
-      plugin_sky: isPro ? 'true' : 'false',
-      plugin_tips: 'true', // Travel tips enabled in both
-      plugin_locations: isPro ? 'true' : 'false',
-      plugin_packwizard: isPro ? 'true' : 'false',
-      plugin_mock: isPro ? 'true' : 'false',
-      plugin_history: 'true', // History enabled in both
-      plugin_weather: 'true',
-      plugin_geolocation: 'true',
-      activity_Walk: 'true',
-      activity_Hike: 'true',
-      activity_Cycle: 'true',
-      activity_Run: 'true'
-    };
-
-    // Save client local storage
-    Object.keys(preferences).forEach(k => {
-      localStorage.setItem(k, preferences[k]);
-    });
-
-    // Save to database
-    fetch('/api/auth/preferences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ preferences })
-    }).catch(err => console.error("Failed to store welcome preferences:", err));
-
-    if (typeof window.globalApplyPlugins === 'function') {
-      window.globalApplyPlugins();
-    }
-  };
-  
-  // Helpers to hide/show steps
-  const showStep = (stepNumber) => {
-    document.getElementById('first-run-step-1').classList.add('hidden');
-    document.getElementById('first-run-step-2').classList.add('hidden');
-    document.getElementById('first-run-step-3').classList.add('hidden');
-    document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
-  };
-
-  // Handle button clicks
-  document.getElementById('skip-import-btn').addEventListener('click', () => {
-    console.log("> [FIRST_RUN] User skipped importing sample data.");
-    applySelectedPreset();
-    overlay.remove();
-    localStorage.setItem('has_seen_welcome_message', 'true');
-  });
-  
-  document.getElementById('import-sample-data-btn').addEventListener('click', async () => {
-    console.log("> [FIRST_RUN] User chose to import sample data.");
-    applySelectedPreset();
-    showStep(2);
-    
-    const progressMsg = document.getElementById('first-run-progress-msg');
-    const progressBar = document.getElementById('first-run-progress-bar');
-    
-    try {
-      const stats = await window.globalImportSampleData((percent, msg) => {
-        progressBar.style.width = percent + "%";
-        progressMsg.innerText = msg;
-      });
-      
-      // Transition to final success step
-      showStep(3);
-      document.getElementById('first-run-success-msg').innerHTML = `
-        Successfully imported:<br>
-        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
-        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
-        • <b>${stats.masterCount}</b> Gear Inventory items
-      `;
-
-    } catch (error) {
-      console.error("> [FIRST_RUN] Failed to import sample data:", error);
-      showStep(1);
-      const btn = document.getElementById('import-sample-data-btn');
-      btn.disabled = false;
-      btn.textContent = 'Import Failed. Try Again.';
-    }
-  });
 
   document.getElementById('first-run-ok-btn').addEventListener('click', () => {
     overlay.remove();
@@ -23920,6 +23951,302 @@ window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 
 // Explicitly expose to global window object
 window.process = process;
+</script>
+  <script>
+/**
+ * Component_ImportDialog.html
+ * Premium, reusable Onboarding & Import dialog with File Drag & Drop support.
+ */
+
+(function() {
+  let activeOptions = {};
+
+  window.globalOpenOnboardingImportDialog = function(options = {}) {
+    activeOptions = options;
+    const expectedType = options.expectedType || 'any'; // 'clothing', 'sleep', 'gear', or 'any'
+    
+    let title = "📦 Import Data Library";
+    let desc = "Drag and drop your CSV file here to import it into your workspace.";
+    
+    if (expectedType === 'clothing') {
+      title = "👕 Import Clothing & Activities Rules";
+      desc = "Upload your custom Clothing & Activities CSV file to configure the recommendation engine.";
+    } else if (expectedType === 'sleep') {
+      title = "🛌 Import Sleep System Rules";
+      desc = "Upload your custom Sleep System CSV file to configure the sleeping gear recommendations.";
+    } else if (expectedType === 'gear') {
+      title = "🎒 Import Gear Closet Closet";
+      desc = "Upload your CSV file exported from PackWizard or your spreadsheet to populate your closet.";
+    }
+
+    const overlayHTML = `
+      <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
+        <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:440px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+          
+          <button onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:16px; right:16px; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
+          
+          <div style="text-align:center; margin-bottom:20px;">
+            <div style="font-size:44px; margin-bottom:12px; filter:drop-shadow(0 0 8px rgba(52,152,219,0.4));">📥</div>
+            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; letter-spacing:0.3px;">${title}</h3>
+            <p style="margin:0; font-size:12px; color:#7fb3d3; line-height:1.5;">${desc}</p>
+          </div>
+
+          <!-- Drag and Drop Zone -->
+          <div id="onboarding-drag-zone" 
+            style="border: 2px dashed rgba(52, 152, 219, 0.4); border-radius: 12px; padding: 36px 20px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; text-align: center;"
+            onclick="document.getElementById('onboarding-file-input').click()">
+            <span id="onboarding-zone-icon" style="font-size: 32px; transition: transform 0.2s;">📄</span>
+            <span id="onboarding-zone-text" style="font-weight: 700; font-size: 13px; color: #fff;">Drag & drop your CSV file here</span>
+            <span style="font-size: 11px; color: rgba(255,255,255,0.4);">or click to browse files</span>
+          </div>
+
+          <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
+
+          <!-- Progress Block (Hidden initially) -->
+          <div id="onboarding-progress-container" style="display:none; margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span id="onboarding-progress-status" style="font-size:11px; font-weight:600; color:#3498db;">Parsing file...</span>
+              <span id="onboarding-progress-percent" style="font-size:11px; font-weight:700; color:#2ecc71;">0%</span>
+            </div>
+            <div style="background:rgba(255,255,255,0.06); border-radius:6px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
+              <div id="onboarding-progress-bar" style="width:0%; height:100%; background:linear-gradient(90deg, #3498db, #2ecc71); transition:width 0.2s ease;"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Actions / Fallbacks -->
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ddd; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+              💡 Load Default recommended Data
+            </button>
+            <button onclick="window.globalCloseOnboardingImportDialog()" style="width:100%; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#667; padding:8px; cursor:pointer; font-size:11px; font-weight:600; transition:color 0.2s;" onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#667'">
+              Cancel and Close
+            </button>
+          </div>
+
+        </div>
+      </div>
+      
+      <style>
+        @keyframes onboardingSlideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      </style>
+    `;
+
+    // Remove existing if any
+    window.globalCloseOnboardingImportDialog();
+
+    document.body.insertAdjacentHTML('beforeend', overlayHTML);
+    setupDragAndDropHandlers();
+  };
+
+  window.globalCloseOnboardingImportDialog = function() {
+    const existing = document.getElementById('onboarding-import-overlay');
+    if (existing) existing.remove();
+  };
+
+  function setupDragAndDropHandlers() {
+    const zone = document.getElementById('onboarding-drag-zone');
+    const fileInput = document.getElementById('onboarding-file-input');
+    if (!zone || !fileInput) return;
+
+    // Hover styling
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      zone.style.borderColor = '#2ecc71';
+      zone.style.background = 'rgba(46,204,113,0.06)';
+      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1.1)';
+    });
+
+    zone.addEventListener('dragleave', () => {
+      zone.style.borderColor = 'rgba(52, 152, 219, 0.4)';
+      zone.style.background = 'rgba(52, 152, 219, 0.02)';
+      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1)';
+    });
+
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.style.borderColor = 'rgba(52, 152, 219, 0.4)';
+      zone.style.background = 'rgba(52, 152, 219, 0.02)';
+      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1)';
+      
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileImport(file);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) handleFileImport(file);
+    });
+  }
+
+  async function handleFileImport(file) {
+    if (!file.name.endsWith('.csv')) {
+      alert("Error: Only CSV files are supported.");
+      return;
+    }
+
+    const progressContainer = document.getElementById('onboarding-progress-container');
+    const progressStatus = document.getElementById('onboarding-progress-status');
+    const progressPercent = document.getElementById('onboarding-progress-percent');
+    const progressBar = document.getElementById('onboarding-progress-bar');
+    
+    if (progressContainer) progressContainer.style.display = 'block';
+
+    const updateProgress = (percent, status) => {
+      if (progressBar) progressBar.style.width = percent + "%";
+      if (progressPercent) progressPercent.innerText = percent + "%";
+      if (progressStatus) progressStatus.innerText = status;
+    };
+
+    updateProgress(15, "Reading file...");
+
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      try {
+        const text = e.target.result;
+        if (!text || !text.trim()) throw new Error("CSV file is empty.");
+        
+        // Parse CSV
+        updateProgress(35, "Parsing CSV lines...");
+        const parsed2D = window.globalParseCSV ? window.globalParseCSV(text) : parseSimpleCSV(text);
+        if (parsed2D.length === 0 || parsed2D[0].length === 0) {
+          throw new Error("Could not parse columns from CSV.");
+        }
+
+        // Determine category based on headers and filename
+        const headers = parsed2D[0].map(h => h.trim().toLowerCase());
+        let category = '';
+        
+        if (headers.includes('item') && (headers.includes('weight') || headers.includes('brand'))) {
+          category = 'Master Gear';
+        } else if (headers.includes('activity') || headers.includes('active layer (moving) 🏃')) {
+          category = 'Clothing & Activities';
+        } else if (headers.includes('sleeping pad') || headers.includes('tent') || headers.includes('bag')) {
+          category = 'Sleep System';
+        } else {
+          // Fallback to filename detection
+          const lowerName = file.name.toLowerCase();
+          if (lowerName.includes('clothing') || lowerName.includes('activities')) {
+            category = 'Clothing & Activities';
+          } else if (lowerName.includes('sleep')) {
+            category = 'Sleep System';
+          } else {
+            category = 'Master Gear'; // Default fallback
+          }
+        }
+
+        updateProgress(60, `Uploading to server (${category})...`);
+
+        // Send to Apps Script simulation
+        await new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            .seedCategoryServer(category, parsed2D);
+        });
+
+        // If Master Gear, cache on client IndexedDB too
+        if (category === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
+          updateProgress(85, "Caching Closet items locally...");
+          const parsedData = window.GearDataImporter.parseCSV(text);
+          await window.GearDataImporter.cacheData('Master Gear', parsedData);
+        }
+
+        updateProgress(100, "Import successful!");
+        localStorage.setItem('has_seen_welcome_message', 'true');
+        
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(`Successfully imported ${file.name} to ${category}!`, "success");
+        }
+
+        setTimeout(() => {
+          window.globalCloseOnboardingImportDialog();
+          if (typeof activeOptions.onComplete === 'function') {
+            activeOptions.onComplete({ category, count: parsed2D.length - 1 });
+          } else {
+            location.reload();
+          }
+        }, 1200);
+
+      } catch (err) {
+        console.error(err);
+        updateProgress(0, "Import failed!");
+        alert("Failed to import file: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // Simple CSV parser fallback
+  function parseSimpleCSV(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    return lines.map(line => {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    });
+  }
+
+  window.globalHandleOnboardingDefault = async function() {
+    const expectedType = activeOptions.expectedType || 'any';
+    if (typeof globalShowToast === 'function') globalShowToast("Loading default data preset...", "info");
+    
+    try {
+      if (expectedType === 'gear') {
+        if (typeof window.globalImportDefaultGear === 'function') {
+          await window.globalImportDefaultGear();
+          window.globalCloseOnboardingImportDialog();
+        } else {
+          // Fallback fetch
+          const res = await fetch("atb1983's Pack.csv");
+          const text = await res.text();
+          const parsed2D = parseSimpleCSV(text);
+          await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).seedCategoryServer('Master Gear', parsed2D);
+          });
+          if (typeof window.GearDataImporter !== 'undefined') {
+            const parsedData = window.GearDataImporter.parseCSV(text);
+            await window.GearDataImporter.cacheData('Master Gear', parsedData);
+          }
+          window.globalCloseOnboardingImportDialog();
+          location.reload();
+        }
+      } else {
+        // Import all defaults via globalImportSampleData
+        if (typeof window.globalImportSampleData === 'function') {
+          await window.globalImportSampleData();
+          window.globalCloseOnboardingImportDialog();
+          location.reload();
+        } else {
+          alert("Import feature not loaded yet. Try uploading a CSV file.");
+        }
+      }
+    } catch (e) {
+      alert("Failed to load default data: " + e.message);
+    }
+  };
+
+  window.globalProcessOnboardingFile = async function(file, expectedType = 'any') {
+    window.globalOpenOnboardingImportDialog({ expectedType });
+    await handleFileImport(file);
+  };
+
+})();
 </script>
 
   <script>

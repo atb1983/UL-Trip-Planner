@@ -25,9 +25,7 @@ dashboard
 
 
 welcome pack - isolate the import feature. we want to reuse it in other parts of the app "  'import-sample-data-btn' 
-   - the basic and pro options are not longer only about plugins, we can have a basic user options and pro user options
-       - the basic user enabled the basic plugins and imports automatically sample data. 
-       if the user taps on the pro 🛠️ Workspace Preset we show an import gear dialog.
+   glm-onboarding-overlay is very good can we have it as an isoldated dialog? I want to reuse it for when the gear inventory is empty as well as when we click on import from CSV. also we need a way to drag and drop the CSV file to that dialog
        
        - the nutrition, adventure team are now pro plugins
      

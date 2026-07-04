@@ -406,12 +406,25 @@
    * Triggers the file selection dialog.
    */
   window.globalClickSelectFile = function() {
-    const doc = window.globalGetActiveDocument();
-    const fileInput = doc.getElementById('settings-pw-file');
-    if (fileInput) {
-      fileInput.click();
+    if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+      window.globalOpenOnboardingImportDialog({
+        expectedType: 'gear',
+        onComplete: () => {
+          if (typeof window.loadAllGearManager === 'function') {
+            window.loadAllGearManager();
+          } else {
+            location.reload();
+          }
+        }
+      });
     } else {
-      console.error("> [AGM] File input element not found");
+      const doc = window.globalGetActiveDocument();
+      const fileInput = doc.getElementById('settings-pw-file');
+      if (fileInput) {
+        fileInput.click();
+      } else {
+        console.error("> [AGM] File input element not found");
+      }
     }
   };
 
