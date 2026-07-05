@@ -34,6 +34,11 @@ inspiration card
  - 🚀 INSPIRATION SETTINGS should also include the mission tip options in order to hide it or show it 
  - theinsipration settings need at least one option enabled in order to save the preferences
 
+user profile  📊 STATS OVERVIEW 
+   show the pack optimizer engine rules instead of Discovery Items
+
+
+
  🛠️ SYSTEM OPTIONS
   🔭 ASTRONOMY the celestial outlook and lunar forecast buttond don´t have a small gap between them
 
@@ -41,37 +46,19 @@ inspiration card
 ⚙️ Pack Optimizer dialog - gear logic manager component
      - Goruped tables´s headers should have some bg and move the glm-stat-badge total-badge to the right of the header 
     - sleep  system tab if grouped view. group by mode and sort by temperature (inverse) by  
-    - show the sort and filter by options if group view
+    - show the sort and filter by options if group view (filters should applied be also on that grouped table)
     the setting´s view layout option only works with the activities and clothing tab, not with the sleep system
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
     globalAddGearItemToCellPrompt should show the globalShowEditGearModal
-
-
-user profile  📊 STATS OVERVIEW 
-   show the pack optimizer engine rules instead of Discovery Items
-
    
-⚙️ PACK LIST OPTIMIZER´s onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)", should show the * Component_ImportDialog.html
-    - don´t mark a swapped item with an orange color. we don´t want the concept of  old item vs new item,
+⚙️ PACK LIST OPTIMIZER´s 
     - if an element of the table is linked to a gear closet element we should show the ´link´ icon and if the user click on that icon we should the edit  ✏️ Edit Gear Item dialog
     - if an element of the table is a recommended item (because it is not linked to an element of your gear closet we should show a recommended icon)
 
      Settgings pnael
-     - import CSV should show the new import gear dialog
-    - the import csv should use our unified import dialog. we could display the type of CSV we need. that it can be from packwizard (if the pluggin is enabled) and the user can select file or grab and drop, also the user can use default settings (this overrides the users current data so confirmation is needed). reuse the welcome dialog import as the options 
-    x clear filter button could be shown in a single row if it´s possible
-    
 
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
-    Uncaught TypeError: window.exportCSV is not a function
-    onclick http://127.0.0.1:3000/:1
-
-
-    📐 Display & Layout
-       add each column and an option to hide and show each one of them
-       if we switch bettern layouts. the glm-bulk-actions-bar should be hidden
-       if more than 1 row is selected the glm-bulk-actions-bar should not show the preview button
        
 👕 Clothing Layout
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth
