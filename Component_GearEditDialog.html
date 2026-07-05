@@ -412,7 +412,7 @@
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
     overlay.innerHTML = `
-      <div class="edit-modal-card" style="background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); width: 560px; max-width: 95%; border-radius: 16px; padding: 15px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 95vh; overflow-y: auto;">
+      <div class="edit-modal-card" style="background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); width: 720px; max-width: 95%; height: 800px; max-height: 90%; border-radius: 16px; padding: 15px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 95vh; overflow-y: auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <h3 style="margin: 0; font-size: 15px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">
             ${itemData.name ? '✏️ Edit Gear Item' : '➕ Create New Gear Item'}
@@ -435,7 +435,7 @@
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="edit-gear-tabs-container" style="position: relative; height: 350px; overflow-y: auto; overflow-x: hidden;">
+          <div id="edit-gear-tabs-container" style="position: relative; height: 450px; overflow-y: auto; overflow-x: hidden;">
             <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
               <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
