@@ -1035,6 +1035,8 @@
                 const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
                 window.parent.globalProcessMission(activeTab, true);
               }
+              const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+              if (softUpdateFn) softUpdateFn();
             })
             .withFailureHandler(err => {
               if (spinner) spinner.classList.add('hidden');
