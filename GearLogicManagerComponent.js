@@ -1816,10 +1816,8 @@ const GearLogicManagerComponent = {
       if (msgEl) msgEl.textContent = msg;
     }
   }
-  function glmHideLoadingOverlay() {
-    var ov = document.getElementById('glm-op-overlay');
-    if (ov) ov.style.display = 'none';
-  }
+  window.glmShowLoadingOverlay = glmShowLoadingOverlay;
+  window.glmHideLoadingOverlay = glmHideLoadingOverlay;
 
   // ── RPC helper ────────────────────────────────────────────────────────────
   async function glmRpc(method) {

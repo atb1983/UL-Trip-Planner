@@ -1248,22 +1248,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   const { method, args } = req.body;
   const userId = req.user._id.toString();
 
-  // ── Logic Rule CRUD (server-side, stored in MongoDB) ─────────────────────
-  if (method === 'deleteLogicRule') {
-    const [section, key] = args;
-    try {
-      const col = db.collection('gear_logic_rules');
-      await col.deleteOne({ userId, section, key });
-      // Also remove from overrides
-      await col.updateOne(
-        { userId, section: `${section}_overrides` },
-        { $unset: { [`overrides.${key}`]: '' } }
-      );
-      return res.json({ result: true });
-    } catch (e) {
-      return res.json({ error: e.message });
-    }
-  }
+
 
   if (method === 'duplicateLogicRule') {
     const [section, key] = args;
