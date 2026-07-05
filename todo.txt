@@ -77,10 +77,7 @@ user profile  📊 STATS OVERVIEW
 👕 Clothing Layout
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth
 
-👕 Tune Gear Suggestion 
-   - by default order the gear closet elemnet based on the current selected element  and the params sent when we opened the tuen gear suggestion dialog (ie. if it´s a cycling activity, 18º, active category, and name, let´s try to find something similar on the gear closet, and show the lightest element at the top of that table)
-
-   
+👕 Tune Gear Suggestion    
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
     - update tune gear suggetion doesn´t update the ⚙️ PACK LIST OPTIMIZER´s old item correctly. the data is saved for sure because when I refresh teh whole dialog manuaally I do see the correct new item 
     - it seems we are getting the gear closet data from the CSV . this is not correct. we should do it from mongodb or cache. 
