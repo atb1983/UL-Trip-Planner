@@ -27,8 +27,6 @@ dashboard
 
 inspiration card
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
- - 🏃 Activity Ideas should only generate ideas on activities but only the visible activities (on the plugins settings we have a way to hide and show different activities)
- - theinsipration settings need at least one option enabled in order to save the preferences
 
 user profile  📊 STATS OVERVIEW 
    show the pack optimizer engine rules instead of Discovery Items
