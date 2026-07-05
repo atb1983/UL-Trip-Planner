@@ -245,20 +245,20 @@ function globalRenderActivityOptions() {
   const input = document.getElementById('act-in');
   if (!container || !input) return;
 
-  const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-  const actHike = localStorage.getItem('activity_Hike') !== 'false';
-  const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-  const actRun = localStorage.getItem('activity_Run') !== 'false';
+  const activities = (window.UNIFIED_ACTIVITIES || []).filter(act => {
+    const key = `activity_${act.label}`;
+    return localStorage.getItem(key) !== 'false';
+  });
 
   // Preserve existing selection or default to first enabled activity
   let currentValue = input.value || 'Walk 🚶';
   
-  const options = [
-    { value: 'Walk 🚶', icon: '🚶', label: 'Walk', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.', enabled: actWalk },
-    { value: 'Hiking 🏔️', icon: '🏔️', label: 'Hike', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.', enabled: actHike },
-    { value: 'Running 🏃', icon: '🏃', label: 'Run', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.', enabled: actRun },
-    { value: 'Cycling 🚴', icon: '🚴', label: 'Cycle', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.', enabled: actCycle }
-  ].filter(opt => opt.enabled);
+  const options = activities.map(act => ({
+    value: act.planningLabel,
+    icon: act.icon,
+    label: act.label,
+    tooltip: act.tooltip
+  }));
 
   if (options.length > 0 && !options.some(opt => opt.value === currentValue)) {
     currentValue = options[0].value;

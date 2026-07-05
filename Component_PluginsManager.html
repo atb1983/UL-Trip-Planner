@@ -152,26 +152,7 @@
   function renderPluginsModalWithTiers(tiers, userApiKeys, isDeveloper) {
     window.currentPluginsApiKeys = { ...userApiKeys };
 
-    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
-    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
-    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
-    const trends = localStorage.getItem('plugin_trends') !== 'false';
-    const insights = localStorage.getItem('plugin_insights') !== 'false';
-    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
-    const sky = localStorage.getItem('plugin_sky') !== 'false';
-    const tips = localStorage.getItem('plugin_tips') !== 'false';
-    const locations = localStorage.getItem('plugin_locations') !== 'false';
-    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
-    const mock = localStorage.getItem('plugin_mock') !== 'false';
-    const history = localStorage.getItem('plugin_history') !== 'false';
-    const weather = localStorage.getItem('plugin_weather') !== 'false';
-    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
-    const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
-
-    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-    const actHike = localStorage.getItem('activity_Hike') !== 'false';
-    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-    const actRun = localStorage.getItem('activity_Run') !== 'false';
+    const getPluginState = (id) => localStorage.getItem(`plugin_${id}`) !== 'false';
 
     const renderPluginCard = (id, label, icon, desc, isChecked) => {
       const tier = tiers[id] || 'basic';
@@ -251,21 +232,21 @@
     };
 
     const pluginList = [
-      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isChecked: celestial, isCard: false, category: 'Astronomy' },
-      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isChecked: lunar, isCard: false, category: 'Astronomy' },
-      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isChecked: sky, isCard: true, category: 'Astronomy' },
-      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isChecked: weather, isCard: true, category: 'Meteorology' },
-      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isChecked: trends, isCard: true, category: 'Meteorology' },
-      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isChecked: geolocation, isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locaitons database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
-      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isChecked: logicManager, isCard: false, category: 'Planning Utilities' },
-      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isChecked: inspiration, isCard: true, category: 'Planning Utilities' },
-      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isChecked: packwizard, isCard: false, category: 'Planning Utilities' },
-      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isChecked: mock, isCard: false, category: 'Planning Utilities' },
-      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isChecked: history, isCard: false, category: 'Planning Utilities' },
-      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isChecked: insights, isCard: true, category: 'Planning Utilities' },
-      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isChecked: pitch, isCard: true, category: 'Planning Utilities' },
-      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isChecked: tips, isCard: true, category: 'Planning Utilities' }
+      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, category: 'Astronomy' },
+      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, category: 'Astronomy' },
+      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, category: 'Astronomy' },
+      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, category: 'Meteorology' },
+      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, category: 'Meteorology' },
+      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, category: 'Location Services' },
+      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locaitons database and explore nearby coordinates.', isCard: true, category: 'Location Services' },
+      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, category: 'Planning Utilities' },
+      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, category: 'Planning Utilities' },
+      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, category: 'Planning Utilities' },
+      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, category: 'Planning Utilities' },
+      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isCard: false, category: 'Planning Utilities' },
+      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, category: 'Planning Utilities' },
+      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
+      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -287,6 +268,8 @@
       'Planning Utilities': { icon: '🛠️', color: '#f1c40f' }
     };
 
+    const activities = window.UNIFIED_ACTIVITIES || [];
+
     const activitiesCardHtml = `
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
@@ -299,18 +282,11 @@
             </div>
             
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Walk" ${actWalk ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚶 Walk
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Hike" ${actHike ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏔️ Hike
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Cycle" ${actCycle ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚴 Cycle
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Run" ${actRun ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏃 Run
-              </label>
+              ${activities.map(act => `
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                  <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> ${act.icon} ${act.label}
+                </label>
+              `).join('')}
             </div>
           </div>
     `;
@@ -413,12 +389,10 @@
   window.globalToggleSelectAllPlugins = globalToggleSelectAllPlugins;
 
   async function globalSavePlugins() {
-    const actWalk = document.getElementById('act-Walk').checked;
-    const actHike = document.getElementById('act-Hike').checked;
-    const actCycle = document.getElementById('act-Cycle').checked;
-    const actRun = document.getElementById('act-Run').checked;
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    const activityStates = activities.map(act => document.getElementById(`act-${act.label}`).checked);
 
-    if (!actWalk && !actHike && !actCycle && !actRun) {
+    if (activityStates.every(s => s === false)) {
       alert("⚠️ You must enable at least one activity option!");
       return;
     }
@@ -433,15 +407,11 @@
       }
     });
 
-    localStorage.setItem('activity_Walk', actWalk);
-    localStorage.setItem('activity_Hike', actHike);
-    localStorage.setItem('activity_Cycle', actCycle);
-    localStorage.setItem('activity_Run', actRun);
-
-    preferences['activity_Walk'] = actWalk;
-    preferences['activity_Hike'] = actHike;
-    preferences['activity_Cycle'] = actCycle;
-    preferences['activity_Run'] = actRun;
+    activities.forEach((act, i) => {
+      const key = `activity_${act.label}`;
+      localStorage.setItem(key, activityStates[i]);
+      preferences[key] = activityStates[i];
+    });
 
     // Save to database
     try {
@@ -499,11 +469,6 @@
     const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
 
-    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-    const actHike = localStorage.getItem('activity_Hike') !== 'false';
-    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-    const actRun = localStorage.getItem('activity_Run') !== 'false';
-
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
@@ -532,24 +497,18 @@
 
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
-    const walkOpt = actOpts ? actOpts.querySelector('[data-value^="Walk"]') : null;
-    const hikeOpt = actOpts ? actOpts.querySelector('[data-value^="Hiking"]') : null;
-    const cycleOpt = actOpts ? actOpts.querySelector('[data-value^="Cycling"]') : null;
-    const runOpt = actOpts ? actOpts.querySelector('[data-value^="Running"]') : null;
-
-    if (walkOpt) walkOpt.style.display = actWalk ? 'flex' : 'none';
-    if (hikeOpt) hikeOpt.style.display = actHike ? 'flex' : 'none';
-    if (cycleOpt) cycleOpt.style.display = actCycle ? 'flex' : 'none';
-    if (runOpt) runOpt.style.display = actRun ? 'flex' : 'none';
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    let showActivitiesSection = false;
 
     const actSelect = document.getElementById('act-in');
     if (actSelect) {
-      Array.from(actSelect.options).forEach(opt => {
-        if (opt.value.startsWith('Walk')) opt.disabled = !actWalk;
-        if (opt.value.startsWith('Hiking')) opt.disabled = !actHike;
-        if (opt.value.startsWith('Cycling')) opt.disabled = !actCycle;
-        if (opt.value.startsWith('Running')) opt.disabled = !actRun;
+      activities.forEach(act => {
+        const isEnabled = localStorage.getItem(`activity_${act.label}`) !== 'false';
+        if (isEnabled) showActivitiesSection = true;
+        const opt = Array.from(actSelect.options).find(o => o.value === act.planningLabel);
+        if (opt) opt.disabled = !isEnabled;
       });
+
       if (actSelect.selectedOptions[0]?.disabled) {
         const firstEnabled = Array.from(actSelect.options).find(o => !o.disabled);
         if (firstEnabled) {
@@ -559,7 +518,6 @@
       }
     }
 
-    const showActivitiesSection = (actWalk || actHike || actCycle || actRun);
     if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
     if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
 

@@ -481,24 +481,18 @@
       }
       const loadoutVal = loadout.toLowerCase();
       
-      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || [
-        { value: 'All', label: 'All' },
-        { value: 'Walk 🚶', label: '🚶 Walk' },
-        { value: 'Hiking 🏔️', label: '🏔️ Hike' },
-        { value: 'Cycling 🚴', label: '🚴 Cycle' },
-        { value: 'Running 🏃', label: '🏃 Run' }
-      ];
+      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
 
       const actSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${unifiedActivities.map(a => {
-              const isSelected = (a.value === 'All' && isAll) || 
-                                 (a.value === 'Walk 🚶' && isWalk) ||
-                                 (a.value === 'Hiking 🏔️' && isHike) ||
-                                 (a.value === 'Cycling 🚴' && isCycle) ||
-                                 (a.value === 'Running 🏃' && isRun) ? 'selected' : '';
+              const isSelected = (a.value === 'all' && isAll) || 
+                                 (a.value === 'walk' && isWalk) ||
+                                 (a.value === 'hike' && isHike) ||
+                                 (a.value === 'cycle' && isCycle) ||
+                                 (a.value === 'run' && isRun) ? 'selected' : '';
               return `<option value="${a.value}" ${isSelected}>${a.label}</option>`;
             }).join('')}
           </select>
