@@ -7747,12 +7747,29 @@ globalThis.getTempStyles = getTempStyles;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
+        const hideFn = window.glmHideLoadingOverlay || 
+                       (window.parent && window.parent.glmHideLoadingOverlay) || 
+                       (window.top && window.top.glmHideLoadingOverlay);
+        if (typeof hideFn === 'function') hideFn();
+
+        if (window.globalUpdateVisibleColumnsChecklist) {
+          window.globalUpdateVisibleColumnsChecklist();
+        }
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
 
   window.invalidateLogicCache = function () {
     cachedLogicHtml = null;
+  };
+
+  window.globalRefreshLogicManager = function () {
+    cachedLogicHtml = null;
+    loadGearLogicManager();
+    const hideFn = window.glmHideLoadingOverlay || 
+                   (window.parent && window.parent.glmHideLoadingOverlay) || 
+                   (window.top && window.top.glmHideLoadingOverlay);
+    if (typeof hideFn === 'function') hideFn();
   };
 
   function resetLogicRule(key) {
@@ -8038,16 +8055,8 @@ globalThis.getTempStyles = getTempStyles;
       if (!cell) return;
 
       // Get the "default" value (struck-through original or current text)
-      const getItemText = (el) => {
-        const clone = el.cloneNode(true);
-        const ai = clone.querySelector('.gear-action-icons');
-        if (ai) ai.remove();
-        return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
-      };
-      const defaultSpan = cell.querySelector('span[style*="line-through"]');
-      const defaultVal = defaultSpan
-        ? defaultSpan.innerText.trim()
-        : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
+      const wrap = cell.querySelector('.cell-gear-wrap');
+      const defaultVal = wrap ? (wrap.getAttribute('data-default-val') || '-') : '-';
 
       const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
       const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
@@ -8062,21 +8071,19 @@ globalThis.getTempStyles = getTempStyles;
 
       const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${rowIsSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
-      cell.innerHTML = cellIsModified
-        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-        `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-        `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
+      cell.innerHTML = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+        `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${itemSpan}</span>` +
         `${plusBtn}` +
-        `</div>` +
-        `</div>`
-        : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
+        `</div>`;
 
       // Determine if any column is now overridden
       let rowIsModified = false;
       Object.values(overrideKeyToColClass).forEach(cc => {
         const cEl = row.querySelector(`.col-${cc}`);
-        if (cEl && cEl.querySelector('span[style*="line-through"]')) rowIsModified = true;
+        if (cEl) {
+          const textEl = cEl.querySelector('span[style*="color"]');
+          if (textEl) rowIsModified = true;
+        }
       });
 
       row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
@@ -8266,19 +8273,22 @@ globalThis.getTempStyles = getTempStyles;
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
-    let fileInput = document.getElementById('glm-csv-rule-file-picker');
-    if (!fileInput) {
-      fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.id = 'glm-csv-rule-file-picker';
-      fileInput.accept = '.csv';
-      fileInput.style.display = 'none';
-      document.body.appendChild(fileInput);
+    const openFn = window.globalOpenOnboardingImportDialog || (window.parent && window.parent.globalOpenOnboardingImportDialog);
+    if (openFn) {
+      openFn({
+        expectedType: section, // 'clothing' or 'sleep'
+        onComplete: () => {
+          if (typeof loadGearLogicManager === 'function') {
+            window.invalidateLogicCache();
+            loadGearLogicManager();
+          } else {
+            location.reload();
+          }
+        }
+      });
+    } else {
+      alert("Import dialog is unavailable. Please try refreshing the app.");
     }
-    fileInput.onchange = function (e) {
-      window.globalHandleCSVRuleFileSelected(e.target, section);
-    };
-    fileInput.click();
   };
 
   window.globalHandleCSVRuleFileSelected = function (input, section) {
@@ -8627,9 +8637,10 @@ globalThis.getTempStyles = getTempStyles;
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (id, value) => {
-      const el = doc.getElementById(id);
-      if (el) el.classList.toggle('active-filter', !!value);
+    const syncClass = (clsId, value) => {
+      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+      const els = doc.querySelectorAll('.' + className);
+      els.forEach(el => el.classList.toggle('active-filter', !!value));
     };
 
     let hasActiveFilter = !!query || !!modifiedOnly;
@@ -8637,18 +8648,18 @@ globalThis.getTempStyles = getTempStyles;
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
     if (activeTab === 'clothing') {
-      const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
+      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
+      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
+      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
       syncClass('filter-activity', actFilter);
       syncClass('filter-temp', tempFilter);
@@ -8719,14 +8730,14 @@ globalThis.getTempStyles = getTempStyles;
         });
       }
     } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.getElementById('filter-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.getElementById('filter-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.getElementById('filter-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.getElementById('filter-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.getElementById('filter-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.getElementById('filter-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.getElementById('filter-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.getElementById('filter-sleep-dog')?.value || '').toLowerCase();
+      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
+      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
 
       syncClass('filter-sleep-mode', sleepModeFilter);
       syncClass('filter-sleep-temp', sleepTempFilter);
@@ -8818,6 +8829,20 @@ globalThis.getTempStyles = getTempStyles;
       const btn = doc.getElementById('modified-toggle-btn');
       if (btn) btn.classList.remove('active');
     }
+    window.globalFilterLogicTable();
+  };
+
+  window.globalOnFilterChange = function (filterKey, value) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+    selects.forEach(sel => {
+      sel.value = value;
+      sel.classList.toggle('active-filter', value !== '');
+    });
     window.globalFilterLogicTable();
   };
 
@@ -8932,13 +8957,19 @@ globalThis.getTempStyles = getTempStyles;
 
     const setVal = (id, key) => {
       const el = doc.getElementById(id);
-      if (el) {
-        const val = localStorage.getItem(key);
-        if (val !== null) {
-          el.value = val;
-          el.classList.toggle('active-filter', !!val);
-        }
+      const val = localStorage.getItem(key);
+      if (el && val !== null) {
+        el.value = val;
+        el.classList.toggle('active-filter', !!val);
       }
+      const className = 'filter-select-' + id.replace('filter-', '').replace('sleep-', '');
+      const clsEls = doc.querySelectorAll('.' + className);
+      clsEls.forEach(clsEl => {
+        if (val !== null) {
+          clsEl.value = val;
+          clsEl.classList.toggle('active-filter', !!val);
+        }
+      });
     };
 
     setVal('logic-search', 'glm-filter-search');
@@ -9040,6 +9071,10 @@ globalThis.getTempStyles = getTempStyles;
 
     localStorage.setItem('glm-active-tab', tabName);
     window.globalFilterLogicTable();
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
   };
 
   function highlightSearchQuery(container, query) {
@@ -9105,7 +9140,7 @@ globalThis.getTempStyles = getTempStyles;
   window.globalDeleteGearItemFromRule = function (key, layerKey, itemName, event) {
     if (event) event.stopPropagation();
 
-    if (!confirm(`Are you sure you want to remove "${itemName}" from this rule's ${layerKey} layer?`)) {
+    if (!confirm(`🗑️ Delete "${itemName}" from this rule?`)) {
       return;
     }
 
@@ -9147,6 +9182,10 @@ globalThis.getTempStyles = getTempStyles;
     };
 
     const getCellDefaultValueFromDOM = (cEl) => {
+      const wrap = cEl.querySelector('.cell-gear-wrap');
+      if (wrap && wrap.getAttribute('data-default-val')) {
+        return wrap.getAttribute('data-default-val');
+      }
       const defaultSpan = cEl.querySelector('span[style*="line-through"]');
       if (defaultSpan) {
         return defaultSpan.innerText.trim();
@@ -9198,16 +9237,9 @@ globalThis.getTempStyles = getTempStyles;
       }).join('<br>');
     }
 
-    const cellHtml = cellIsModified
-      ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-      `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-      `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+    const cellHtml = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+      `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
       `${plusBtn}` +
-      `</div>` +
-      `</div>`
-      : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>${plusBtn}` +
       `</div>`;
 
     // Apply the innerHTML update and modifications to ALL matching rows in the DOM
@@ -9225,8 +9257,8 @@ globalThis.getTempStyles = getTempStyles;
         const cClass = overrideKeyToColClass[k];
         const cEl = row.querySelector(`.col-${cClass}`);
         if (cEl) {
-          const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
-          if (hasLineThrough) {
+          const textEl = cEl.querySelector('span[style*="color"]');
+          if (textEl) {
             rowIsModified = true;
           }
         }
@@ -9853,6 +9885,13 @@ globalThis.getTempStyles = getTempStyles;
     }
     const isGrouped = (layout === 'grouped');
 
+    // Clear selection and hide bulk actions bar
+    const checkboxes = doc.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    if (window.globalUpdateSelectAllState) {
+      window.globalUpdateSelectAllState();
+    }
+
     // Update segmented control buttons active state
     const tableBtn = doc.getElementById('glm-view-layout-btn-table');
     const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
@@ -9876,6 +9915,64 @@ globalThis.getTempStyles = getTempStyles;
       sleepNormal.classList.toggle('hidden', isGrouped);
       sleepGrouped.classList.toggle('hidden', !isGrouped);
     }
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
+  };
+
+  window.globalUpdateVisibleColumnsChecklist = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const container = doc.getElementById('glm-visible-columns-checklist');
+    if (!container) return;
+
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+
+    // Get table headers from the active section's first visible table
+    const table = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content:not(.hidden) table`);
+    if (!table) return;
+
+    const headers = Array.from(table.querySelectorAll('thead th'));
+
+    const listHtml = headers.map(th => {
+      const className = Array.from(th.classList).find(c => c.startsWith('col-'));
+      if (!className || className === 'col-select' || className === 'col-preview') return '';
+
+      const label = th.innerText.trim() || className.replace('col-', '');
+      const storageKey = `glm-hide-col-${className}`;
+      const isHidden = localStorage.getItem(storageKey) === 'true';
+
+      // Apply initial style
+      doc.querySelectorAll(`.${className}`).forEach(cell => {
+        cell.style.display = isHidden ? 'none' : '';
+      });
+
+      return `
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none; text-align: left; justify-content: flex-start; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0; flex-shrink: 0;">
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${label}">${label}</span>
+        </label>
+      `;
+    }).filter(Boolean).join('');
+
+    container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
+
+    // Attach event listeners to checkboxes
+    container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
+      cb.addEventListener('change', function () {
+        const colClass = this.getAttribute('data-col');
+        const show = this.checked;
+        localStorage.setItem(`glm-hide-col-${colClass}`, show ? 'false' : 'true');
+        doc.querySelectorAll(`.${colClass}`).forEach(cell => {
+          cell.style.display = show ? '' : 'none';
+        });
+      });
+    });
   };
 
 
@@ -9953,10 +10050,14 @@ globalThis.getTempStyles = getTempStyles;
     const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
 
-    if (bulkBar) {
+     if (bulkBar) {
       bulkBar.classList.toggle('hidden', !hasSelections);
       if (bulkCountEl) {
         bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
+      }
+      const previewBtn = bulkBar.querySelector('.bulk-preview-btn');
+      if (previewBtn) {
+        previewBtn.style.display = checkedCount > 1 ? 'none' : 'inline-block';
       }
     }
   };
@@ -10241,9 +10342,31 @@ globalThis.getTempStyles = getTempStyles;
           globalShowToast(`Successfully deleted ${successCount} rules.`);
         }
 
-        // Full screen refresh of the manager
-        if (window.parent && window.parent.location) {
-          window.parent.location.reload();
+        // Soft update: remove rows instantly from DOM
+        selectedCbs.forEach(cb => {
+          const key = cb.getAttribute('data-key');
+          const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+          rows.forEach(r => r.remove());
+        });
+
+        // Soft refresh parent calculations
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) {
+          softUpdateFn();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+        window.globalUpdateSelectAllState();
+
+        if (loadingOverlay) {
+          loadingOverlay.remove();
+        }
+
+        // Soft refresh the logic manager view
+        const refreshFn = window.globalRefreshLogicManager || (window.parent && window.parent.globalRefreshLogicManager);
+        if (refreshFn) {
+          refreshFn();
         } else {
           location.reload();
         }
@@ -10424,6 +10547,17 @@ globalThis.getTempStyles = getTempStyles;
    */
   window.invalidateAllGearCache = function () {
     cachedAllGearHtml = null;
+  };
+
+  /**
+   * Dismisses the info banner in the gear manager and saves the preference.
+   */
+  window.globalDismissAgmInfoBanner = function (btn) {
+    const banner = btn.closest('.agm-info-banner');
+    if (banner) {
+      banner.style.display = 'none';
+    }
+    localStorage.setItem('hide_agm_info_banner', 'true');
   };
 
   /**
@@ -13206,12 +13340,24 @@ globalThis.getTempStyles = getTempStyles;
   }
 </style>
 
-
   <script>
   /**
    * Component_GearEditDialog.html
    * Encapsulates the modal dialog for creating and editing Gear Inventory items.
    */
+
+  const GEAR_EDIT_CATEGORIES = [
+    "Active Layer (Moving) 🏃",
+    "Carry (Stops / Static) ⛺",
+    "Shell 🛡️",
+    "Bottoms 👖",
+    "Socks 🧦",
+    "Shoes 👟",
+    "Gloves 🧤",
+    "Accessories",
+    "Dog Gear 🐕",
+    "Others"
+  ];
 
   window.globalSwitchEditGearTab = function (tabId, btn) {
     const topDoc = window.parent?.document || document;
@@ -13338,6 +13484,19 @@ globalThis.getTempStyles = getTempStyles;
     let bestForTemp = "any";
     let bestForActivity = "any";
     let tags = [];
+
+    const C = {
+      ACTIVE: GEAR_EDIT_CATEGORIES[0],
+      CARRY: GEAR_EDIT_CATEGORIES[1],
+      SHELL: GEAR_EDIT_CATEGORIES[2],
+      BOTTOMS: GEAR_EDIT_CATEGORIES[3],
+      SOCKS: GEAR_EDIT_CATEGORIES[4],
+      SHOES: GEAR_EDIT_CATEGORIES[5],
+      GLOVES: GEAR_EDIT_CATEGORIES[6],
+      ACCESSORIES: GEAR_EDIT_CATEGORIES[7],
+      DOG: GEAR_EDIT_CATEGORIES[8],
+      OTHERS: GEAR_EDIT_CATEGORIES[9]
+    };
 
     if (/tent|tarp|bivy|shelter/i.test(n)) {
       category = "Carry (Stops / Static) ⛺";
@@ -13529,20 +13688,8 @@ globalThis.getTempStyles = getTempStyles;
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
     const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => `<option value="${c.replace(/"/g, '&quot;')}">`).join('');
 
-    const predefinedCategories = [
-      "Active Layer (Moving) 🏃",
-      "Carry (Stops / Static) ⛺",
-      "Shell 🛡️",
-      "Bottoms 👖",
-      "Socks 🧦",
-      "Shoes 👟",
-      "Gloves 🧤",
-      "Accessories",
-      "Dog Gear 🐕",
-      "Others"
-    ];
-    let categoryFound = false;
-    let categoryHtml = `<option value="" ${!currentCategory ? 'selected' : ''}>-- Select Category --</option>` + predefinedCategories.map(cat => {
+    let categoryFound = false; // Using GEAR_EDIT_CATEGORIES now
+    let categoryHtml = `<option value="" ${!currentCategory ? 'selected' : ''}>-- Select Category --</option>` + GEAR_EDIT_CATEGORIES.map(cat => {
       const isSel = (cat.toLowerCase().trim() === currentCategory.toLowerCase().trim());
       if (isSel) categoryFound = true;
       return `<option value="${cat.replace(/"/g, '&quot;')}" ${isSel ? 'selected' : ''}>${cat}</option>`;
@@ -13603,35 +13750,36 @@ globalThis.getTempStyles = getTempStyles;
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
+          <div id="edit-gear-tabs-container" style="position: relative;">
+            <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
+              <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏷️ Item Name *
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 200px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The unique name/model of this gear item.</span>
                 </span>
               </label>
               <div style="display: flex; gap: 6px; align-items: center; width: 100%;">
-                <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()">
+                <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1; height: 42px; box-sizing: border-box;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()" oninput="window.globalToggleEditGearFormVisibility()">
                 <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
               </div>
             </div>
 
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏭 Brand
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The manufacturer/brand name.</span>
                 </span>
               </label>
               <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📂 Category
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The category this item belongs to.</span>
                 </span>
@@ -13641,10 +13789,10 @@ globalThis.getTempStyles = getTempStyles;
               </select>
             </div>
 
-            <div style="grid-column: span 1; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ⚖️ Weight (${currentWeightUnit})
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
                 </span>
@@ -13656,7 +13804,7 @@ globalThis.getTempStyles = getTempStyles;
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🌐 Product URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
                 </span>
@@ -13671,7 +13819,7 @@ globalThis.getTempStyles = getTempStyles;
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📷 Image URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
                 </span>
@@ -13689,7 +13837,7 @@ globalThis.getTempStyles = getTempStyles;
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 📝 Description
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Material details, technical specs, etc.</span>
                 </span>
@@ -13740,7 +13888,7 @@ globalThis.getTempStyles = getTempStyles;
               </style>
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 🏷️ Tags
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
                 </span>
@@ -13752,10 +13900,10 @@ globalThis.getTempStyles = getTempStyles;
           </div>
 
           <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ✨ Display Name / Nickname
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Custom display title (e.g. My Favorite Tent).</span>
                 </span>
@@ -13763,10 +13911,10 @@ globalThis.getTempStyles = getTempStyles;
               <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
             </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
+            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ⚙️ Optimization Logic
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                  ⓘ
                   <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Worn weight is excluded from pack weight. Consumables reduce weight over time.</span>
                 </span>
@@ -13785,11 +13933,11 @@ globalThis.getTempStyles = getTempStyles;
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+            <div style="grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
               <div style="display: flex; flex-direction: column; gap: 3px;">
                 <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                   🌡️ Best for Temp
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                    ⓘ
                     <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The temperature range this item is meant for.</span>
                   </span>
@@ -13801,7 +13949,7 @@ globalThis.getTempStyles = getTempStyles;
               <div style="display: flex; flex-direction: column; gap: 3px;">
                 <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                   🏃 Best for Activity
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center;">
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
                    ⓘ
                     <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Suitability for hiking, running, or cycling.</span>
                   </span>
@@ -13818,18 +13966,32 @@ globalThis.getTempStyles = getTempStyles;
               </div>
             </div>
           </div>
-
-          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
-            <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
-            <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
-              ${itemData.name ? 'Save Changes' : 'Create Item'}
-            </button>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
+          <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
+          <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
+            ${itemData.name ? 'Save Changes' : 'Create Item'}
+          </button>
           </div>
         </form>
       </div>
     `;
     
     topDoc.body.appendChild(overlay);
+
+    // After appending, calculate and set height to prevent resizing on tab switch
+    const tabsContainer = topDoc.getElementById('edit-gear-tabs-container');
+    const generalContent = topDoc.getElementById('tab-general-content');
+    const optContent = topDoc.getElementById('tab-optimization-content');
+
+    if (tabsContainer && generalContent && optContent) {
+      // To get accurate scrollHeight, element must be in the DOM and not display:none
+      optContent.style.display = 'grid'; 
+      const generalHeight = generalContent.scrollHeight;
+      const optHeight = optContent.scrollHeight;
+      optContent.style.display = 'none'; // Set it back
+      tabsContainer.style.minHeight = Math.max(generalHeight, optHeight) + 'px';
+    }
 
     // Render tags
     window.globalRenderEditGearTags();
@@ -13868,6 +14030,25 @@ globalThis.getTempStyles = getTempStyles;
       const card = overlay.querySelector('.edit-modal-card');
       if (card) card.style.transform = 'scale(1)';
     }, 20);
+
+    // Initialize form visibility based on name field
+    window.globalToggleEditGearFormVisibility();
+  };
+
+  /**
+   * Toggles the visibility of the edit gear form body based on whether the item name is empty.
+   */
+  window.globalToggleEditGearFormVisibility = function () {
+    // This function is no longer needed as the main form body is always visible.
+    // The save button state is handled separately.
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('edit-gear-name');
+    const saveBtn = topDoc.getElementById('edit-gear-save-btn');
+    if (!nameInput || !saveBtn) return;
+    const isDisabled = !nameInput.value.trim();
+    saveBtn.disabled = isDisabled;
+    saveBtn.style.opacity = isDisabled ? '0.5' : '1';
+    saveBtn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
   };
 
   /**
@@ -14005,14 +14186,17 @@ globalThis.getTempStyles = getTempStyles;
       </div>
 
       <!-- Search -->
-      <div style="display:flex; gap:8px; align-items:stretch; width:100%; flex-shrink:0;">
-        <div class="ltm-search-wrap" style="flex:1; height:38px;">
-          <span class="ltm-search-icon">🔍</span>
+      <!-- Search Container -->
+      <div style="display: flex; gap: 8px; align-items: center; width: 100%; flex-shrink: 0; box-sizing: border-box;">
+        
+        <!-- Search Input Wrapper -->
+        <div class="ltm-search-wrap" style="flex: 1; height: 38px; display: flex; align-items: center; position: relative; box-sizing: border-box;">
+          <span class="ltm-search-icon" style="position: absolute; left: 10px; pointer-events: none;">🔍</span>
           <input
             type="text"
             id="tuner-search-input"
             class="ltm-search-input"
-            style="height:100%; box-sizing:border-box;"
+            style="width: 100%; height: 100%; box-sizing: border-box; padding-left: 32px; padding-right: 32px; margin: 0; vertical-align: middle;"
             placeholder="Search entire gear closet..."
             oninput="
               const v = this.value;
@@ -14022,10 +14206,29 @@ globalThis.getTempStyles = getTempStyles;
               updateSaveButtonVisibility();
             "
             autocomplete="off"
-          ><button class="ltm-search-clear hidden" id="ltm-clear-btn"
-            onclick="document.getElementById('tuner-search-input').value=''; updateNewPreview('—'); filterGearAlternatives(''); document.getElementById('ltm-clear-btn').classList.add('hidden'); updateSaveButtonVisibility();">✕</button>
+          >
+          <button 
+            class="ltm-search-clear hidden" 
+            id="ltm-clear-btn"
+            style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; padding: 0; margin: 0; vertical-align: middle;"
+            onclick="
+              document.getElementById('tuner-search-input').value=''; 
+              updateNewPreview('—'); 
+              filterGearAlternatives(''); 
+              document.getElementById('ltm-clear-btn').classList.add('hidden'); 
+              updateSaveButtonVisibility();
+            "
+          >✕</button>
         </div>
-        <button class="ltm-magic-btn" onclick="autoSelectBestAlternative(event)" title="Auto-select lightest item (Best)" style="background:linear-gradient(135deg, #f1c40f, #f39c12); color:#111; border:none; border-radius:10px; cursor:pointer; height:38px; width:38px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 15px rgba(241,196,15,0.2); font-size:16px; transition: all 0.2s ease; box-sizing:border-box; margin:0;">✨</button>
+      
+        <!-- Magic Button -->
+        <button 
+          class="ltm-magic-btn" 
+          onclick="autoSelectBestAlternative(event)" 
+          title="Auto-select lightest item (Best)" 
+          style="background: linear-gradient(135deg, #f1c40f, #f39c12); color: #111; border: none; border-radius: 10px; cursor: pointer; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 15px rgba(241,196,15,0.2); font-size: 16px; transition: all 0.2s ease; box-sizing: border-box; margin: 0; padding: 0; vertical-align: middle;"
+        >✨</button>
+      
       </div>
 
       <!-- Alternatives list -->
@@ -14068,6 +14271,8 @@ globalThis.getTempStyles = getTempStyles;
   let currentLogicType = '';
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
+  let currentActiveActivity = '';
+  let currentTempRange = '';
 
   function getRichLibrary() {
     const iframe = document.querySelector('#modal-body iframe');
@@ -14168,6 +14373,9 @@ globalThis.getTempStyles = getTempStyles;
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
     const activeActivity = ruleActivity || apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
     
+    currentActiveActivity = activeActivity;
+    currentTempRange = range;
+
     // Color grade temperature & add border
     const tempVal = getTempValueFromLabel(range);
     const tempStyles = getTempStyles(tempVal);
@@ -14259,6 +14467,100 @@ globalThis.getTempStyles = getTempStyles;
     document.getElementById('tuner-new-preview-icon').textContent = enriched.icon || iconFn(val, currentLogicType);
   }
 
+  function calculateRelevanceScore(item) {
+    if (!item) return 0;
+    let score = 0;
+    
+    const itemName = (item.name || item.item || '').toLowerCase();
+    const itemBrand = (item.brand || '').toLowerCase();
+    const itemCategory = (item.category || '').toLowerCase();
+    const itemBestActivity = (item.bestForActivity || '').toLowerCase();
+    const itemBestTemp = (item.bestForTemp || '').toLowerCase();
+    const itemDesc = (item.description || item.desc || '').toLowerCase();
+    
+    // Logic type category synonyms mapping
+    const synonyms = {
+      'bottom': ['pants', 'shorts', 'trousers', 'leggings', 'bottom', 'underpants'],
+      'shoes': ['shoes', 'boots', 'footwear', 'trail runner', 'runner'],
+      'socks': ['socks'],
+      'gloves': ['gloves', 'mitts', 'mittens'],
+      'accessories': ['hat', 'bandana', 'beanie', 'cap', 'sunglasses', 'buff', 'gloves', 'goggles', 'watch'],
+      'shell': ['jacket', 'shell', 'rainwear', '3-layer', 'windbreaker', 'anorak', 'coat'],
+      'active': ['shirt', 'tee', 'hoodie', 'fleece', 'base layer', 'active', 'jersey', 'polo'],
+      'static': ['down', 'insulated', 'fleece', 'parka', 'pullover', 'jacket', 'vest'],
+      'dogactive': ['dog', 'pet', 'canine'],
+      'dog': ['dog', 'pet', 'canine'],
+      'pad': ['pad', 'mat', 'sleeping pad', 'mattress'],
+      'bag': ['bag', 'quilt', 'sleeping bag', 'liner'],
+      'tent': ['tent', 'tarp', 'shelter', 'bivy', 'footprint']
+    };
+
+    // 1. Logic Type & Section matching
+    const typeLower = (currentLogicType || '').toLowerCase();
+    const sectionLower = (currentLogicSection || '').toLowerCase();
+    if (typeLower) {
+      if (itemCategory.includes(typeLower) || typeLower.includes(itemCategory)) {
+        score += 40;
+      } else {
+        const synList = synonyms[typeLower] || [];
+        if (synList.some(syn => itemCategory.includes(syn) || syn.includes(itemCategory))) {
+          score += 30;
+        }
+      }
+    }
+    if (sectionLower) {
+      if (itemCategory.includes(sectionLower) || sectionLower.includes(itemCategory)) {
+        score += 15;
+      }
+    }
+
+    // 2. Activity matching
+    const actLower = (currentActiveActivity || '').toLowerCase().replace(/[\u2700-\u27BF|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+    if (actLower) {
+      if (itemBestActivity.includes(actLower) || actLower.includes(itemBestActivity)) {
+        score += 25;
+      }
+      if (itemName.includes(actLower) || itemDesc.includes(actLower)) {
+        score += 10;
+      }
+    }
+
+    // 3. Temp matching
+    const tempLower = (currentTempRange || '').toLowerCase().replace(/°c|°|º|c/g, '').trim();
+    if (tempLower) {
+      if (itemBestTemp.includes(tempLower) || tempLower.includes(itemBestTemp)) {
+        score += 25;
+      }
+      if (itemName.includes(tempLower) || itemDesc.includes(tempLower)) {
+        score += 10;
+      }
+    }
+
+    // 4. Name similarity / currentItem matching
+    const currentItemEl = document.getElementById('tuner-current-item');
+    const currentItemName = currentItemEl ? (currentItemEl.getAttribute('data-raw-val') || currentItemEl.textContent.trim()) : '';
+    if (currentItemName && currentItemName !== '—') {
+      const cleanCurrent = currentItemName.replace(/[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?/g, '').toLowerCase().trim();
+      if (cleanCurrent) {
+        const stopWords = ['and', 'with', 'the', 'for', 'in', 'on', 'at', 'by', 'an', 'a', 'of', 'or', 'to', 'is', 'it'];
+        const words = cleanCurrent.split(/[\s,()/\-]+/)
+          .map(w => w.trim())
+          .filter(w => w.length > 2 && !stopWords.includes(w));
+          
+        words.forEach(word => {
+          if (itemName.includes(word)) {
+            score += 20;
+          }
+          if (itemBrand.includes(word)) {
+            score += 10;
+          }
+        });
+      }
+    }
+
+    return score;
+  }
+
   function enrichItem(item) {
     const richLibrary = getRichLibrary();
     const nameStr = typeof item === 'string' ? item : (item.name || item.item || '');
@@ -14268,7 +14570,7 @@ globalThis.getTempStyles = getTempStyles;
       (i.brand && i.brand.toLowerCase().trim() === nameStr.toLowerCase().trim())
     ));
 
-    return {
+    const enriched = {
       name: found ? (found.displayName || found.name) : nameStr,
       brand: found ? found.brand : '',
       category: item.category || (found ? found.category : currentLogicType),
@@ -14276,6 +14578,9 @@ globalThis.getTempStyles = getTempStyles;
       icon: item.icon || (found ? found.icon : (window.globalGetGearIcon ? window.globalGetGearIcon(nameStr, currentLogicType) : '👕')),
       weight: found && found.weight !== undefined && found.weight !== null ? parseFloat(found.weight) : 999999
     };
+    
+    enriched.relevanceScore = calculateRelevanceScore(found || enriched);
+    return enriched;
   }
 
   function sortAlternatives(field) {
@@ -14287,6 +14592,20 @@ globalThis.getTempStyles = getTempStyles;
     }
     
     currentAlternatives.sort((a, b) => {
+      if (field === 'weight') {
+        const scoreA = a.relevanceScore || 0;
+        const scoreB = b.relevanceScore || 0;
+        if (scoreA !== scoreB) {
+          return alternativesSortAsc ? (scoreB - scoreA) : (scoreA - scoreB);
+        }
+        
+        let valA = a.weight;
+        let valB = b.weight;
+        if (valA < valB) return alternativesSortAsc ? -1 : 1;
+        if (valA > valB) return alternativesSortAsc ? 1 : -1;
+        return 0;
+      }
+      
       let valA = a[field];
       let valB = b[field];
       
@@ -14472,121 +14791,61 @@ globalThis.getTempStyles = getTempStyles;
     listContainer.innerHTML =
       '<div class="ltm-list-loading">' +
       '<div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>' +
-      '<span>Loading recommendations…</span>' +
+      '<span>Loading closet items…</span>' +
       '</div>';
 
-    const render = (alts) => {
-      const richLib = getRichLibrary();
-      if (window.cachedMasterGearList && window.cachedMasterGearList.length > 0) {
-        allGearItems = window.cachedMasterGearList;
-      } else if (richLib && richLib.length > 0) {
-        allGearItems = richLib.filter(i => i && i.name).map(i => i.name);
-      }
-
-      if (allGearItems && allGearItems.length > 0) {
-        displayAlternatives(alts);
-      } else {
-        google.script.run
-          .withSuccessHandler(items => {
-            window.cachedMasterGearList = items;
-            allGearItems = items;
-            displayAlternatives(alts);
-          })
-          .withFailureHandler(err => {
-            console.error("Failed to load master gear list:", err);
-            allGearItems = [];
-            displayAlternatives(alts);
-          })
-          .getAllGearItems();
-      }
-    };
-
-    const activeActivity = (typeof lastApiResult !== 'undefined' && lastApiResult && lastApiResult.activity) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult && window.parent.lastApiResult.activity) || 'hiking';
-    if (currentLogicType && currentLogicSection) {
+    const richLib = getRichLibrary();
+    if (richLib && richLib.length > 0) {
+      allGearItems = richLib;
+      filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
+    } else {
       google.script.run
-        .withSuccessHandler(alts => {
-          render(alts);
+        .withSuccessHandler(items => {
+          const mapped = (items || []).map(i => {
+            if (!i) return i;
+            return {
+              ...i,
+              name: i.name || i.item || '',
+              displayName: i.displayName || i.listSubtitle || '',
+              brand: i.brand || ''
+            };
+          });
+          window.cachedRichGearLibrary = mapped;
+          allGearItems = mapped;
+          filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
         .withFailureHandler(err => {
-          console.error("Failed to load alternatives:", err);
-          render([]);
+          console.error("Failed to load rich gear library:", err);
+          allGearItems = [];
+          filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .getGearAlternatives(currentLogicSection, activeActivity, currentLogicType);
+        .getGearLibraryFull();
     }
   }
 
   function displayAlternatives(alts) {
-    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
-    const similar = getSimilarGearItems(currentItem, currentLogicType);
-
-    const seen = new Set();
-    const combined = [];
-
-    // 1. Add specific logic suggestions first (highest priority)
-    if (alts && alts.length > 0) {
-      alts.forEach(alt => {
-        const cleanName = alt.name.trim();
-        if (!seen.has(cleanName)) {
-          seen.add(cleanName);
-          combined.push(enrichItem(alt));
-        }
-      });
-    }
-
-    // 2. Add similar library items
-    similar.forEach(sim => {
-      const cleanName = sim.name.trim();
-      if (!seen.has(cleanName)) {
-        seen.add(cleanName);
-        combined.push(enrichItem(sim));
-      }
-    });
-
-    currentAlternatives = combined;
-    alternativesSortField = 'weight';
-    alternativesSortAsc = true;
+    currentAlternatives = (alts || []).map(item => enrichItem(item));
+    alternativesSortField = '';
     sortAlternatives('weight');
   }
 
   function filterGearAlternatives(query) {
-    if (!query) {
-      loadGearAlternatives();
-      return;
-    }
-
-    const lowerQuery = query.toLowerCase();
-    const richLibrary = getRichLibrary();
+    const lowerQuery = query.toLowerCase().trim();
     
-    const uniqueNames = new Set();
-    if (allGearItems && allGearItems.length > 0) {
-      allGearItems.forEach(n => { if (n) uniqueNames.add(n); });
-    }
-    if (richLibrary && richLibrary.length > 0) {
-      richLibrary.forEach(item => {
-        if (item && item.name) uniqueNames.add(item.name);
+    let matches = [];
+    if (!lowerQuery) {
+      matches = allGearItems;
+    } else {
+      matches = allGearItems.filter(item => {
+        if (!item || !item.name) return false;
+        const nameLower = item.name.toLowerCase();
+        const brandLower = (item.brand || '').toLowerCase();
+        const categoryLower = (item.category || '').toLowerCase();
+        return nameLower.includes(lowerQuery) || brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery);
       });
     }
     
-    const sourceList = Array.from(uniqueNames);
-    const matches = sourceList.filter(name => {
-      if (!name) return false;
-      const nameLower = name.toLowerCase();
-      if (nameLower.includes(lowerQuery)) return true;
-
-      // Look up full details in richLibrary
-      const found = richLibrary.find(i => i && i.name && i.name.toLowerCase() === nameLower);
-      if (found) {
-        const brandLower = (found.brand || '').toLowerCase();
-        const categoryLower = (found.category || '').toLowerCase();
-        if (brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery)) return true;
-      }
-      return false;
-    });
-    
-    currentAlternatives = matches.map(name => enrichItem(name));
-    alternativesSortField = 'weight';
-    alternativesSortAsc = true;
-    sortAlternatives('weight');
+    displayAlternatives(matches);
   }
 
   function selectAlternative(item) {
