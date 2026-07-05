@@ -47,8 +47,10 @@ user profile  📊 STATS OVERVIEW
 
        
 👕 Clothing Layout
+- if creting a new rule don´t show the sticky figure, only the activity and tempeature range
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
   if adding a new rule we need a soft update
+
 
 👕 Tune Gear Suggestion    
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
@@ -91,7 +93,6 @@ Component_ImportDialog.html
 
 USER PROFILE
 -  Loading stats... the loding indicator is not vertically aligned
--  ⚙️ ACCOUNT SETTINGS  the change password and send feedback button got too much gap in between
 
 🎒 Locations & FAVOURITE LOCATIONS
 
