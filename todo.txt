@@ -52,7 +52,6 @@ user profile  📊 STATS OVERVIEW
 
    
 ⚙️ PACK LIST OPTIMIZER´s onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)", should show the * Component_ImportDialog.html
-
     - don´t mark a swapped item with an orange color. we don´t want the concept of  old item vs new item,
     - if an element of the table is linked to a gear closet element we should show the ´link´ icon and if the user click on that icon we should the edit  ✏️ Edit Gear Item dialog
     - if an element of the table is a recommended item (because it is not linked to an element of your gear closet we should show a recommended icon)
