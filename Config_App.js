@@ -1,4 +1,21 @@
-// Shared temperature ranges and styling
+/**
+ * Config_App.js
+ * Centralized client-side configuration for shared constants like activities and temperature ranges.
+ */
+
+const UNIFIED_ACTIVITIES = [
+  // 'all' is a special case for rules, not a user-selectable activity for planning.
+  { value: 'walk', icon: '🚶', label: 'Walk', planningLabel: 'Walk 🚶', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.' },
+  { value: 'hike', icon: '🏔️', label: 'Hike', planningLabel: 'Hiking 🏔️', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.' },
+  { value: 'run', icon: '🏃', label: 'Run', planningLabel: 'Running 🏃', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' },
+  { value: 'cycle', icon: '🚴', label: 'Cycle', planningLabel: 'Cycling 🚴', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' }
+];
+
+const UNIFIED_ACTIVITIES_WITH_ALL = [
+    { value: 'all', label: 'All Activities', icon: '🌐' },
+    ...UNIFIED_ACTIVITIES.map(a => ({ value: a.value, label: `${a.icon} ${a.label}`, icon: a.icon }))
+];
+
 const UNIFIED_TEMP_RANGES = [
   { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
   { val: 'gt18', label: '>18º', i: '🔥' },
@@ -35,5 +52,10 @@ function getTempStyles(val) {
   }
 }
 
-globalThis.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
-globalThis.getTempStyles = getTempStyles;
+// Expose to global scope for access in other components and iframes
+if (typeof window !== 'undefined') {
+  window.UNIFIED_ACTIVITIES = UNIFIED_ACTIVITIES;
+  window.UNIFIED_ACTIVITIES_WITH_ALL = UNIFIED_ACTIVITIES_WITH_ALL;
+  window.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
+  window.getTempStyles = getTempStyles;
+}
