@@ -14,7 +14,7 @@ const InspirationComponent = {
     try {
       const favorites = await getFavoritePlaces();
       const currentLocName = (cityInput || weatherObj?.location || "").toLowerCase();
-      const candidates = (favorites || []).filter(f => (f.name || "").toLowerCase() !== currentLocName);
+      const candidates = (favorites || []).filter(f => (f.name || "").toLowerCase() !== currentLocName && f.lat && f.lon);
 
       if (candidates.length > 0) {
         const place = candidates[Math.floor(Math.random() * candidates.length)];
