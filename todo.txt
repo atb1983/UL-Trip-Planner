@@ -74,10 +74,10 @@ user profile  📊 STATS OVERVIEW
  
 
 📦 GEAR INVENTORY
+
+ - when selecting a row. we should show the floating action controls in the same way we did it on the ⚙️ PACK LIST OPTIMIZER glm-bulk-actions-bar. can we isolate this last component so both dialogs can reuse it ?
 - if we are grouping by category , the filter should be only applied to that group not the whole dialog
-   - the default vlaues, import from csv or create from scratch screen style should match the ⚙️ PACK LIST OPTIMIZER
    - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
-   - if an item is been used on the gear optimization engine, the item should have some kind of icon with a tooltip with that info of that rule and when deleting the element we should point that out
    agm-stat-badge total-badge add it table header and the position should be at the end (rught)
   - View Layout option should mark or highlight the current view. and if we change it refreshes the whole dialog , we need a soft refresh
   - 🔄 PackWizard Sync should only show if we have the plugin enabled
@@ -87,7 +87,8 @@ user profile  📊 STATS OVERVIEW
 
           
 Component_ImportDialog.html
- - it does work but before we start improting we need to verify and check the rows that we will import. the user can click on next and afterwards we can say if everything went correctly. how many where ignored because of duplicates how many sucessful etc.
+ - add some icons
+ - the X button should be place at the right top corner
 
 
 
