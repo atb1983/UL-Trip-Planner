@@ -44,7 +44,6 @@ user profile  📊 STATS OVERVIEW
 
 
 ⚙️ Pack Optimizer dialog - gear logic manager component
-     - Goruped tables´s headers should have some bg and move the glm-stat-badge total-badge to the right of the header 
     - sleep  system tab if grouped view. group by mode and sort by temperature (inverse) by  
     - show the sort and filter by options if group view (filters should applied be also on that grouped table)
     the setting´s view layout option only works with the activities and clothing tab, not with the sleep system

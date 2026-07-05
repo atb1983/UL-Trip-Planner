@@ -1057,9 +1057,10 @@
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (id, value) => {
-      const el = doc.getElementById(id);
-      if (el) el.classList.toggle('active-filter', !!value);
+    const syncClass = (clsId, value) => {
+      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+      const els = doc.querySelectorAll('.' + className);
+      els.forEach(el => el.classList.toggle('active-filter', !!value));
     };
 
     let hasActiveFilter = !!query || !!modifiedOnly;
@@ -1067,18 +1068,18 @@
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
     if (activeTab === 'clothing') {
-      const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
+      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
+      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
+      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
       syncClass('filter-activity', actFilter);
       syncClass('filter-temp', tempFilter);
@@ -1149,14 +1150,14 @@
         });
       }
     } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.getElementById('filter-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.getElementById('filter-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.getElementById('filter-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.getElementById('filter-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.getElementById('filter-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.getElementById('filter-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.getElementById('filter-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.getElementById('filter-sleep-dog')?.value || '').toLowerCase();
+      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
+      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
 
       syncClass('filter-sleep-mode', sleepModeFilter);
       syncClass('filter-sleep-temp', sleepTempFilter);
@@ -1248,6 +1249,20 @@
       const btn = doc.getElementById('modified-toggle-btn');
       if (btn) btn.classList.remove('active');
     }
+    window.globalFilterLogicTable();
+  };
+
+  window.globalOnFilterChange = function (filterKey, value) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+    selects.forEach(sel => {
+      sel.value = value;
+      sel.classList.toggle('active-filter', value !== '');
+    });
     window.globalFilterLogicTable();
   };
 
@@ -1362,13 +1377,19 @@
 
     const setVal = (id, key) => {
       const el = doc.getElementById(id);
-      if (el) {
-        const val = localStorage.getItem(key);
-        if (val !== null) {
-          el.value = val;
-          el.classList.toggle('active-filter', !!val);
-        }
+      const val = localStorage.getItem(key);
+      if (el && val !== null) {
+        el.value = val;
+        el.classList.toggle('active-filter', !!val);
       }
+      const className = 'filter-select-' + id.replace('filter-', '').replace('sleep-', '');
+      const clsEls = doc.querySelectorAll('.' + className);
+      clsEls.forEach(clsEl => {
+        if (val !== null) {
+          clsEl.value = val;
+          clsEl.classList.toggle('active-filter', !!val);
+        }
+      });
     };
 
     setVal('logic-search', 'glm-filter-search');

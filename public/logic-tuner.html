@@ -167,12 +167,29 @@
         container.innerHTML = html;
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
+        const hideFn = window.glmHideLoadingOverlay || 
+                       (window.parent && window.parent.glmHideLoadingOverlay) || 
+                       (window.top && window.top.glmHideLoadingOverlay);
+        if (typeof hideFn === 'function') hideFn();
+
+        if (window.globalUpdateVisibleColumnsChecklist) {
+          window.globalUpdateVisibleColumnsChecklist();
+        }
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
 
   window.invalidateLogicCache = function () {
     cachedLogicHtml = null;
+  };
+
+  window.globalRefreshLogicManager = function () {
+    cachedLogicHtml = null;
+    loadGearLogicManager();
+    const hideFn = window.glmHideLoadingOverlay || 
+                   (window.parent && window.parent.glmHideLoadingOverlay) || 
+                   (window.top && window.top.glmHideLoadingOverlay);
+    if (typeof hideFn === 'function') hideFn();
   };
 
   function resetLogicRule(key) {
@@ -458,16 +475,8 @@
       if (!cell) return;
 
       // Get the "default" value (struck-through original or current text)
-      const getItemText = (el) => {
-        const clone = el.cloneNode(true);
-        const ai = clone.querySelector('.gear-action-icons');
-        if (ai) ai.remove();
-        return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
-      };
-      const defaultSpan = cell.querySelector('span[style*="line-through"]');
-      const defaultVal = defaultSpan
-        ? defaultSpan.innerText.trim()
-        : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
+      const wrap = cell.querySelector('.cell-gear-wrap');
+      const defaultVal = wrap ? (wrap.getAttribute('data-default-val') || '-') : '-';
 
       const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
       const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
@@ -482,21 +491,19 @@
 
       const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${rowIsSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
-      cell.innerHTML = cellIsModified
-        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-        `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-        `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-        `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
+      cell.innerHTML = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+        `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${itemSpan}</span>` +
         `${plusBtn}` +
-        `</div>` +
-        `</div>`
-        : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
+        `</div>`;
 
       // Determine if any column is now overridden
       let rowIsModified = false;
       Object.values(overrideKeyToColClass).forEach(cc => {
         const cEl = row.querySelector(`.col-${cc}`);
-        if (cEl && cEl.querySelector('span[style*="line-through"]')) rowIsModified = true;
+        if (cEl) {
+          const textEl = cEl.querySelector('span[style*="color"]');
+          if (textEl) rowIsModified = true;
+        }
       });
 
       row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
@@ -686,19 +693,22 @@
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
-    let fileInput = document.getElementById('glm-csv-rule-file-picker');
-    if (!fileInput) {
-      fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.id = 'glm-csv-rule-file-picker';
-      fileInput.accept = '.csv';
-      fileInput.style.display = 'none';
-      document.body.appendChild(fileInput);
+    const openFn = window.globalOpenOnboardingImportDialog || (window.parent && window.parent.globalOpenOnboardingImportDialog);
+    if (openFn) {
+      openFn({
+        expectedType: section, // 'clothing' or 'sleep'
+        onComplete: () => {
+          if (typeof loadGearLogicManager === 'function') {
+            window.invalidateLogicCache();
+            loadGearLogicManager();
+          } else {
+            location.reload();
+          }
+        }
+      });
+    } else {
+      alert("Import dialog is unavailable. Please try refreshing the app.");
     }
-    fileInput.onchange = function (e) {
-      window.globalHandleCSVRuleFileSelected(e.target, section);
-    };
-    fileInput.click();
   };
 
   window.globalHandleCSVRuleFileSelected = function (input, section) {
@@ -1047,9 +1057,10 @@
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (id, value) => {
-      const el = doc.getElementById(id);
-      if (el) el.classList.toggle('active-filter', !!value);
+    const syncClass = (clsId, value) => {
+      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+      const els = doc.querySelectorAll('.' + className);
+      els.forEach(el => el.classList.toggle('active-filter', !!value));
     };
 
     let hasActiveFilter = !!query || !!modifiedOnly;
@@ -1057,18 +1068,18 @@
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
     if (activeTab === 'clothing') {
-      const actFilter = (doc.getElementById('filter-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.getElementById('filter-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.getElementById('filter-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.getElementById('filter-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.getElementById('filter-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.getElementById('filter-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.getElementById('filter-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.getElementById('filter-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.getElementById('filter-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.getElementById('filter-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.getElementById('filter-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.getElementById('filter-dog')?.value || '').toLowerCase();
+      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
+      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
+      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
       syncClass('filter-activity', actFilter);
       syncClass('filter-temp', tempFilter);
@@ -1139,14 +1150,14 @@
         });
       }
     } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.getElementById('filter-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.getElementById('filter-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.getElementById('filter-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.getElementById('filter-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.getElementById('filter-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.getElementById('filter-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.getElementById('filter-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.getElementById('filter-sleep-dog')?.value || '').toLowerCase();
+      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
+      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
 
       syncClass('filter-sleep-mode', sleepModeFilter);
       syncClass('filter-sleep-temp', sleepTempFilter);
@@ -1238,6 +1249,20 @@
       const btn = doc.getElementById('modified-toggle-btn');
       if (btn) btn.classList.remove('active');
     }
+    window.globalFilterLogicTable();
+  };
+
+  window.globalOnFilterChange = function (filterKey, value) {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+    selects.forEach(sel => {
+      sel.value = value;
+      sel.classList.toggle('active-filter', value !== '');
+    });
     window.globalFilterLogicTable();
   };
 
@@ -1352,13 +1377,19 @@
 
     const setVal = (id, key) => {
       const el = doc.getElementById(id);
-      if (el) {
-        const val = localStorage.getItem(key);
-        if (val !== null) {
-          el.value = val;
-          el.classList.toggle('active-filter', !!val);
-        }
+      const val = localStorage.getItem(key);
+      if (el && val !== null) {
+        el.value = val;
+        el.classList.toggle('active-filter', !!val);
       }
+      const className = 'filter-select-' + id.replace('filter-', '').replace('sleep-', '');
+      const clsEls = doc.querySelectorAll('.' + className);
+      clsEls.forEach(clsEl => {
+        if (val !== null) {
+          clsEl.value = val;
+          clsEl.classList.toggle('active-filter', !!val);
+        }
+      });
     };
 
     setVal('logic-search', 'glm-filter-search');
@@ -1460,6 +1491,10 @@
 
     localStorage.setItem('glm-active-tab', tabName);
     window.globalFilterLogicTable();
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
   };
 
   function highlightSearchQuery(container, query) {
@@ -1525,7 +1560,7 @@
   window.globalDeleteGearItemFromRule = function (key, layerKey, itemName, event) {
     if (event) event.stopPropagation();
 
-    if (!confirm(`Are you sure you want to remove "${itemName}" from this rule's ${layerKey} layer?`)) {
+    if (!confirm(`🗑️ Delete "${itemName}" from this rule?`)) {
       return;
     }
 
@@ -1567,6 +1602,10 @@
     };
 
     const getCellDefaultValueFromDOM = (cEl) => {
+      const wrap = cEl.querySelector('.cell-gear-wrap');
+      if (wrap && wrap.getAttribute('data-default-val')) {
+        return wrap.getAttribute('data-default-val');
+      }
       const defaultSpan = cEl.querySelector('span[style*="line-through"]');
       if (defaultSpan) {
         return defaultSpan.innerText.trim();
@@ -1618,16 +1657,9 @@
       }).join('<br>');
     }
 
-    const cellHtml = cellIsModified
-      ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
-      `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
-      `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-      `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${parts}</span>` +
+    const cellHtml = `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
+      `<span style="opacity:${cellIsModified ? '1' : '0.7'}; font-weight:500; font-size:var(--table-font-size, 11px);${cellIsModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
       `${plusBtn}` +
-      `</div>` +
-      `</div>`
-      : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-      `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>${plusBtn}` +
       `</div>`;
 
     // Apply the innerHTML update and modifications to ALL matching rows in the DOM
@@ -1645,8 +1677,8 @@
         const cClass = overrideKeyToColClass[k];
         const cEl = row.querySelector(`.col-${cClass}`);
         if (cEl) {
-          const hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
-          if (hasLineThrough) {
+          const textEl = cEl.querySelector('span[style*="color"]');
+          if (textEl) {
             rowIsModified = true;
           }
         }
@@ -2273,6 +2305,13 @@
     }
     const isGrouped = (layout === 'grouped');
 
+    // Clear selection and hide bulk actions bar
+    const checkboxes = doc.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    if (window.globalUpdateSelectAllState) {
+      window.globalUpdateSelectAllState();
+    }
+
     // Update segmented control buttons active state
     const tableBtn = doc.getElementById('glm-view-layout-btn-table');
     const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
@@ -2296,6 +2335,64 @@
       sleepNormal.classList.toggle('hidden', isGrouped);
       sleepGrouped.classList.toggle('hidden', !isGrouped);
     }
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
+  };
+
+  window.globalUpdateVisibleColumnsChecklist = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const container = doc.getElementById('glm-visible-columns-checklist');
+    if (!container) return;
+
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+
+    // Get table headers from the active section's first visible table
+    const table = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content:not(.hidden) table`);
+    if (!table) return;
+
+    const headers = Array.from(table.querySelectorAll('thead th'));
+
+    const listHtml = headers.map(th => {
+      const className = Array.from(th.classList).find(c => c.startsWith('col-'));
+      if (!className || className === 'col-select' || className === 'col-preview') return '';
+
+      const label = th.innerText.trim() || className.replace('col-', '');
+      const storageKey = `glm-hide-col-${className}`;
+      const isHidden = localStorage.getItem(storageKey) === 'true';
+
+      // Apply initial style
+      doc.querySelectorAll(`.${className}`).forEach(cell => {
+        cell.style.display = isHidden ? 'none' : '';
+      });
+
+      return `
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none; text-align: left; justify-content: flex-start; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0; flex-shrink: 0;">
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${label}">${label}</span>
+        </label>
+      `;
+    }).filter(Boolean).join('');
+
+    container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
+
+    // Attach event listeners to checkboxes
+    container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
+      cb.addEventListener('change', function () {
+        const colClass = this.getAttribute('data-col');
+        const show = this.checked;
+        localStorage.setItem(`glm-hide-col-${colClass}`, show ? 'false' : 'true');
+        doc.querySelectorAll(`.${colClass}`).forEach(cell => {
+          cell.style.display = show ? '' : 'none';
+        });
+      });
+    });
   };
 
 
@@ -2373,10 +2470,14 @@
     const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
 
-    if (bulkBar) {
+     if (bulkBar) {
       bulkBar.classList.toggle('hidden', !hasSelections);
       if (bulkCountEl) {
         bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
+      }
+      const previewBtn = bulkBar.querySelector('.bulk-preview-btn');
+      if (previewBtn) {
+        previewBtn.style.display = checkedCount > 1 ? 'none' : 'inline-block';
       }
     }
   };
@@ -2661,9 +2762,31 @@
           globalShowToast(`Successfully deleted ${successCount} rules.`);
         }
 
-        // Full screen refresh of the manager
-        if (window.parent && window.parent.location) {
-          window.parent.location.reload();
+        // Soft update: remove rows instantly from DOM
+        selectedCbs.forEach(cb => {
+          const key = cb.getAttribute('data-key');
+          const rows = doc.querySelectorAll(`[data-key="${key}"]`);
+          rows.forEach(r => r.remove());
+        });
+
+        // Soft refresh parent calculations
+        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) {
+          softUpdateFn();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+        window.globalUpdateSelectAllState();
+
+        if (loadingOverlay) {
+          loadingOverlay.remove();
+        }
+
+        // Soft refresh the logic manager view
+        const refreshFn = window.globalRefreshLogicManager || (window.parent && window.parent.globalRefreshLogicManager);
+        if (refreshFn) {
+          refreshFn();
         } else {
           location.reload();
         }
