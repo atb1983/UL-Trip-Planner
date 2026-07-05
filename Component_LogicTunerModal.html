@@ -541,121 +541,62 @@
     listContainer.innerHTML =
       '<div class="ltm-list-loading">' +
       '<div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>' +
-      '<span>Loading recommendations…</span>' +
+      '<span>Loading closet items…</span>' +
       '</div>';
 
-    const render = (alts) => {
-      const richLib = getRichLibrary();
-      if (window.cachedMasterGearList && window.cachedMasterGearList.length > 0) {
-        allGearItems = window.cachedMasterGearList;
-      } else if (richLib && richLib.length > 0) {
-        allGearItems = richLib.filter(i => i && i.name).map(i => i.name);
-      }
-
-      if (allGearItems && allGearItems.length > 0) {
-        displayAlternatives(alts);
-      } else {
-        google.script.run
-          .withSuccessHandler(items => {
-            window.cachedMasterGearList = items;
-            allGearItems = items;
-            displayAlternatives(alts);
-          })
-          .withFailureHandler(err => {
-            console.error("Failed to load master gear list:", err);
-            allGearItems = [];
-            displayAlternatives(alts);
-          })
-          .getAllGearItems();
-      }
-    };
-
-    const activeActivity = (typeof lastApiResult !== 'undefined' && lastApiResult && lastApiResult.activity) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult && window.parent.lastApiResult.activity) || 'hiking';
-    if (currentLogicType && currentLogicSection) {
+    const richLib = getRichLibrary();
+    if (richLib && richLib.length > 0) {
+      allGearItems = richLib;
+      filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
+    } else {
       google.script.run
-        .withSuccessHandler(alts => {
-          render(alts);
+        .withSuccessHandler(items => {
+          const mapped = (items || []).map(i => {
+            if (!i) return i;
+            return {
+              ...i,
+              name: i.name || i.item || '',
+              displayName: i.displayName || i.listSubtitle || '',
+              brand: i.brand || ''
+            };
+          });
+          window.cachedRichGearLibrary = mapped;
+          allGearItems = mapped;
+          filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
         .withFailureHandler(err => {
-          console.error("Failed to load alternatives:", err);
-          render([]);
+          console.error("Failed to load rich gear library:", err);
+          allGearItems = [];
+          filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .getGearAlternatives(currentLogicSection, activeActivity, currentLogicType);
+        .getGearLibraryFull();
     }
   }
 
   function displayAlternatives(alts) {
-    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
-    const similar = getSimilarGearItems(currentItem, currentLogicType);
-
-    const seen = new Set();
-    const combined = [];
-
-    // 1. Add specific logic suggestions first (highest priority)
-    if (alts && alts.length > 0) {
-      alts.forEach(alt => {
-        const cleanName = alt.name.trim();
-        if (!seen.has(cleanName)) {
-          seen.add(cleanName);
-          combined.push(enrichItem(alt));
-        }
-      });
-    }
-
-    // 2. Add similar library items
-    similar.forEach(sim => {
-      const cleanName = sim.name.trim();
-      if (!seen.has(cleanName)) {
-        seen.add(cleanName);
-        combined.push(enrichItem(sim));
-      }
-    });
-
-    currentAlternatives = combined;
+    currentAlternatives = (alts || []).map(item => enrichItem(item));
     alternativesSortField = 'weight';
     alternativesSortAsc = true;
     sortAlternatives('weight');
   }
 
   function filterGearAlternatives(query) {
-    if (!query) {
-      loadGearAlternatives();
-      return;
-    }
-
-    const lowerQuery = query.toLowerCase();
-    const richLibrary = getRichLibrary();
+    const lowerQuery = query.toLowerCase().trim();
     
-    const uniqueNames = new Set();
-    if (allGearItems && allGearItems.length > 0) {
-      allGearItems.forEach(n => { if (n) uniqueNames.add(n); });
-    }
-    if (richLibrary && richLibrary.length > 0) {
-      richLibrary.forEach(item => {
-        if (item && item.name) uniqueNames.add(item.name);
+    let matches = [];
+    if (!lowerQuery) {
+      matches = allGearItems;
+    } else {
+      matches = allGearItems.filter(item => {
+        if (!item || !item.name) return false;
+        const nameLower = item.name.toLowerCase();
+        const brandLower = (item.brand || '').toLowerCase();
+        const categoryLower = (item.category || '').toLowerCase();
+        return nameLower.includes(lowerQuery) || brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery);
       });
     }
     
-    const sourceList = Array.from(uniqueNames);
-    const matches = sourceList.filter(name => {
-      if (!name) return false;
-      const nameLower = name.toLowerCase();
-      if (nameLower.includes(lowerQuery)) return true;
-
-      // Look up full details in richLibrary
-      const found = richLibrary.find(i => i && i.name && i.name.toLowerCase() === nameLower);
-      if (found) {
-        const brandLower = (found.brand || '').toLowerCase();
-        const categoryLower = (found.category || '').toLowerCase();
-        if (brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery)) return true;
-      }
-      return false;
-    });
-    
-    currentAlternatives = matches.map(name => enrichItem(name));
-    alternativesSortField = 'weight';
-    alternativesSortAsc = true;
-    sortAlternatives('weight');
+    displayAlternatives(matches);
   }
 
   function selectAlternative(item) {
