@@ -3669,20 +3669,16 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     text-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
     transition: color 0.2s ease, text-shadow 0.2s ease;
   }
-  .edit-pencil {
-    font-size: 14px;
-    opacity: 0;
-    margin-left: 8px;
-    transition: opacity 0.2s ease;
-    vertical-align: middle;
-  }
-  #active-mission-title:hover .edit-pencil, 
-  #journal-header-title:hover .edit-pencil,
-  .mission-card-stat-item:hover .edit-pencil,
-  .mission-card-spec-item:hover .edit-pencil,
-  .mission-card-location:hover .edit-pencil,
-  .mission-card-details:hover .edit-pencil {
-    opacity: 0.6;
+  /* Pencil affordance is always visible inside the mission card so touch
+     users can discover tap-to-edit. Defaults are browser-default opacity 1;
+     hover on desktop nudges it slightly brighter (0.95 is decorative). */
+  .active-mission-bg #active-mission-title:hover .edit-pencil,
+  .active-mission-bg #journal-header-title:hover .edit-pencil,
+  .active-mission-bg .mission-card-stat-item:hover .edit-pencil,
+  .active-mission-bg .mission-card-spec-item:hover .edit-pencil,
+  .active-mission-bg .mission-card-location:hover .edit-pencil,
+  .active-mission-bg .mission-card-details:hover .edit-pencil {
+    opacity: 0.95;
   }
   .shuffle-btn-card:hover {
     transform: rotate(180deg) scale(1.2);
@@ -24248,11 +24244,13 @@ function globalRefreshDashboardExtras() {
     savedBadge.style.display = count > 0 ? 'block' : 'none';
   }
 
-  // Show management grid only when idle.
+  // Always render the management grid so Plugins + Favourite Locations remain
+  // reachable while the user is mid-draft or mid-edit. Predictability of global
+  // navigation outweighs the visual quietness of hiding on active trip.
   const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
   const isLocked = window.isMissionLocked && !window.isMissionCompleted;
 
-  mgmtGrid.style.display = isLocked ? 'none' : 'grid';
+  mgmtGrid.style.display = 'grid';
 
   // 1. Lifetime Metrics
   const logs = journalRepo.getAll();

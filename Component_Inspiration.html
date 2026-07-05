@@ -152,6 +152,62 @@
     text-transform: none;
     cursor: pointer;
   }
+
+  /* Empty-state CTA card shown when no basecamp is cached AND there are no favourites/discovery places. */
+  .insp-cta-card {
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 180px;
+    padding: 24px 22px;
+    border-radius: 12px;
+    border: 1px solid rgba(52, 152, 219, 0.25);
+    background: linear-gradient(150deg, rgba(52, 152, 219, 0.18), rgba(46, 204, 113, 0.06));
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .insp-cta-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4));
+  }
+  .insp-cta-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .insp-cta-text {
+    font-size: 12px;
+    color: #c8d3e1;
+    line-height: 1.5;
+    max-width: 360px;
+    margin: 0 auto 16px auto;
+  }
+  .insp-cta-button {
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .insp-cta-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(52, 152, 219, 0.35);
+  }
 </style>
 
 <script>
@@ -286,10 +342,28 @@
       const astroEvents = astroData.events || [];
       const moonPhase = astroData.moonPhase !== undefined ? astroData.moonPhase : 0.5;
 
+      // --- Empty-state CTA: prompt the user to set a real basecamp ---
+      // Show the "Set your basecamp" card when no location is cached AND there
+      // are no favourites/discovery places/imminent celestial events. Tools that
+      // don't need a basecamp (moon/activities) still flow through to the
+      // standard paths below when the user actually has one.
+      const userLocNameRaw = localStorage.getItem('user_location_name');
+      const hasRealBasecamp = !!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base';
+
       // Don't early-return if moon phase or activities are enabled — they can work with just the user's base location
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
       if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities) {
-        if (!hasLastAdventure) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
+        if (!hasLastAdventure && !hasRealBasecamp) {
+          inspSlot.innerHTML = `
+            <div class="insp-cta-card" onclick="window.globalSendToBasecampSetup && window.globalSendToBasecampSetup()">
+              <div class="insp-cta-icon">🗺️</div>
+              <div class="insp-cta-title">Set your basecamp</div>
+              <div class="insp-cta-text">Pick the spot you head out from so we can suggest regional hikes, dark-sky walks, and moonlit adventures near you.</div>
+              <button class="insp-cta-button" type="button">📍 SET BASECAMP</button>
+            </div>`;
+        } else if (!hasLastAdventure) {
+          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
+        }
         return;
       }
 
@@ -559,6 +633,27 @@
   window.globalRefreshInspiration = function(event) {
     if (event) event.stopPropagation();
     window.globalGenerateInspiration(!!window.lastApiResult, true);
+  };
+
+  /**
+   * Sends the user to the trip-setup wizard step 1 and focuses the location input.
+   * Used by the inspiration empty-state CTA when no basecamp is cached.
+   */
+  window.globalSendToBasecampSetup = function() {
+    if (typeof window.globalChangeStep === 'function') window.globalChangeStep(1);
+    setTimeout(() => {
+      const locIn = document.getElementById('loc-in');
+      if (locIn) {
+        if (typeof locIn.focus === 'function') locIn.focus();
+        if (typeof locIn.scrollIntoView === 'function') {
+          locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      }
+    }, 220);
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Pick your basecamp to unlock regional ideas', 'info');
+    }
   };
 
   function globalEstimateTravelTime(dist, speedKmH = 75) {
