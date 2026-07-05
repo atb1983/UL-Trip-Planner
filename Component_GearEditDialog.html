@@ -43,7 +43,23 @@
     if (activeIndicator) activeIndicator.style.backgroundColor = '#3498db';
   };
 
-  window.globalRenderEditGearTags = function () {
+  window.globalFilterEditGearTags = function() {
+    const topDoc = window.parent?.document || document;
+    const input = topDoc.getElementById('edit-gear-tags-input');
+    if (!input) return;
+    const filterText = input.value.trim().toLowerCase().replace(/^#/, '');
+    window.globalRenderEditGearTags(filterText);
+  };
+
+  window.globalToggleUltralightTag = function(checkbox) {
+    if (checkbox.checked) {
+      window.globalAddEditGearTag('#ultralight');
+    } else {
+      window.globalRemoveEditGearTag('#ultralight');
+    }
+  };
+
+  window.globalRenderEditGearTags = function (filterText = '') {
     const topDoc = window.parent?.document || document;
     const tagsDisplay = topDoc.getElementById('edit-gear-tags-display');
     if (!tagsDisplay) return;
@@ -54,11 +70,22 @@
       </span>
     `).join('');
 
+    // Update ultralight checkbox
+    const ulCheckbox = topDoc.getElementById('edit-gear-ultralight-cb');
+    if (ulCheckbox) {
+      ulCheckbox.checked = tags.includes('#ultralight');
+    }
+
     // Render suggestions
     const suggestionsDisplay = topDoc.getElementById('edit-gear-tag-suggestions');
     if (suggestionsDisplay && window._allAvailableGearTags) {
       const currentTags = new Set(tags);
-      const filteredSuggestions = Array.from(window._allAvailableGearTags).filter(t => !currentTags.has(t));
+      let filteredSuggestions = Array.from(window._allAvailableGearTags).filter(t => !currentTags.has(t));
+      
+      if (filterText) {
+        filteredSuggestions = filteredSuggestions.filter(t => t.toLowerCase().includes(filterText));
+      }
+
       if (filteredSuggestions.length > 0) {
         suggestionsDisplay.style.display = 'flex';
         suggestionsDisplay.innerHTML = '<span style="font-size: 10px; color: #64748b; align-self: center; margin-right: 4px;">Suggestions:</span>' + filteredSuggestions.map(tag => `
@@ -404,11 +431,11 @@
           </button>
         </div>
         
-        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 8px;">
+        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 6px;">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="edit-gear-tabs-container" style="position: relative;">
+          <div id="edit-gear-tabs-container" style="position: relative; height: 350px; overflow-y: auto; overflow-x: hidden;">
             <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
               <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
@@ -485,9 +512,8 @@
               <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
                 <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Find on Google Images">🖼️</button>
-                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 12px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Click to view full screen">
-                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
-                  <span>Preview</span>
+                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Preview Image">
+                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="👁️">
                 </button>
               </div>
             </div>
@@ -544,20 +570,27 @@
                   color: #a29bfe !important;
                 }
               </style>
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                🏷️ Tags
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
-                </span>
-              </label>
-              <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle}" ${inputFocusEvents} onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
+                  🏷️ Tags
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
+                   ⓘ
+                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
+                  </span>
+                </label>
+                <label style="font-size: 11px; font-weight: 500; color: #ccc; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                  <input type="checkbox" id="edit-gear-ultralight-cb" onchange="window.globalToggleUltralightTag(this); window._gearFieldsTouched = true;" style="accent-color: #3498db; cursor: pointer; transform: scale(0.9);">
+                  Ultralight
+                </label>
+              </div>
+              <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle}" ${inputFocusEvents} oninput="window.globalFilterEditGearTags();" onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
               <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 24px; align-items: center;"></div>
               <div id="edit-gear-tag-suggestions" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08); align-items: center;"></div>
             </div>
           </div>
 
-          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
+
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ✨ Display Name / Nickname
@@ -637,22 +670,9 @@
     
     topDoc.body.appendChild(overlay);
 
-    // After appending, calculate and set height to prevent resizing on tab switch
-    const tabsContainer = topDoc.getElementById('edit-gear-tabs-container');
-    const generalContent = topDoc.getElementById('tab-general-content');
-    const optContent = topDoc.getElementById('tab-optimization-content');
-
-    if (tabsContainer && generalContent && optContent) {
-      // To get accurate scrollHeight, element must be in the DOM and not display:none
-      optContent.style.display = 'grid'; 
-      const generalHeight = generalContent.scrollHeight;
-      const optHeight = optContent.scrollHeight;
-      optContent.style.display = 'none'; // Set it back
-      tabsContainer.style.minHeight = Math.max(generalHeight, optHeight) + 'px';
-    }
-
     // Render tags
     window.globalRenderEditGearTags();
+
 
     // Dismiss overlay on backdrop click
     overlay.onclick = function(e) {

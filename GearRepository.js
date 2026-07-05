@@ -451,7 +451,7 @@ class GearRepository {
 
   modifyGearItem(itemName, action) {
     let rows = this.getMasterGearValues();
-    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+    if (!rows || rows.length < 1) return { success: false, error: "Master Gear not found." };
 
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
     let idxWeightType = headers.indexOf("markedasweighttype");
@@ -634,7 +634,7 @@ class GearRepository {
 
   bulkModifyGear(itemNames, action) {
     let rows = this.getMasterGearValues();
-    if (!rows || rows.length < 1) throw new Error("Master Gear not found.");
+    if (!rows || rows.length < 1) return { success: false, error: "Master Gear not found." };
 
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
     let idxWeightType = headers.indexOf("markedasweighttype");
