@@ -59,12 +59,20 @@ const InspirationComponent = {
     if (!choice) return "";
     const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
     const isTip = choice.type === 'TIP';
-    const escapedName = isTip ? '' : choice.place.name.replace(/'/g, "\\'");
-    const escapedAct = isTip ? '' : choice.activity.replace(/'/g, "\\'");
+    const placeName = isTip ? '' : choice.place.name;
+    // Normalize activity name: remove emojis and trim, as the activity selector likely uses clean values.
+    const activityName = isTip ? '' : (choice.activity || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '').trim();
+
+    const escapedName = placeName.replace(/'/g, "\\'");
+    const escapedAct = activityName.replace(/'/g, "\\'");
     const travelHtml = choice.travelLabel || "";
     
     const lat = isTip ? 'null' : (choice.place.lat || 'null');
     const lon = isTip ? 'null' : (choice.place.lon || 'null');
+
+    // Create a detailed tooltip for verification, escaping quotes for the HTML attribute.
+    const tooltipText = isTip ? 'This is an insight card with no specific location.' : `📍 Location: ${placeName}\n🗺️ Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}`;
+    const tooltipAttr = isTip ? '' : `title="${tooltipText.replace(/"/g, '&quot;')}"`;
 
     // Disable click-to-select for tips since there's no actionable location
     const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')"`;
@@ -72,7 +80,7 @@ const InspirationComponent = {
     return `
       <div class="featured-inspiration-card" 
            style="background-image: url('${choice.img}');" 
-           ${clickAttr}>
+           ${clickAttr} ${tooltipAttr}>
         <div class="insp-badge">${choice.badge}</div>
         <div class="insp-text-container">
           <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">

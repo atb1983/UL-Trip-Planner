@@ -356,15 +356,47 @@
     function globalSelectLocation(name, lat, lon, activity = null, time = null) {
       console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
-      // Update the location input
-      const cityInput = document.getElementById('city-input');
-      if (cityInput) {
-        cityInput.value = name;
-      }
-
       // Store coordinates if provided
       if (lat && lon) {
         localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+      }
+      if (name) {
+        localStorage.setItem('user_location_name', name);
+      }
+
+      // Update the modern location component input (loc-in) in step 1
+      const locIn = document.getElementById('loc-in');
+      if (locIn && name) {
+        locIn.value = name;
+        locIn.dataset.validated = 'true';
+        locIn.dataset.resolvedName = name;
+        if (lat && lon) {
+          locIn.dataset.lat = lat;
+          locIn.dataset.lon = lon;
+        }
+        if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      }
+
+      // Also update the legacy city-input if present
+      const cityInput = document.getElementById('city-input');
+      if (cityInput && name) {
+        cityInput.value = name;
+      }
+
+      // Automatically set the activity on step 2 if provided
+      if (activity && typeof window.globalSetActivity === 'function') {
+        // Reconstruct full activity name with emoji, since globalSetActivity expects e.g. "Hiking 🏔️"
+        const activityMap = {
+          'Walk': 'Walk 🚶',
+          'Hike': 'Hiking 🏔️',
+          'Hiking': 'Hiking 🏔️',
+          'Cycle': 'Cycling 🚴',
+          'Cycling': 'Cycling 🚴',
+          'Run': 'Running 🏃',
+          'Running': 'Running 🏃'
+        };
+        const fullActivity = activityMap[activity] || activity;
+        window.globalSetActivity(fullActivity);
       }
 
       // Prefill mission parameters with the selected location
