@@ -776,11 +776,13 @@ function globalRefreshDashboardExtras() {
     savedBadge.style.display = count > 0 ? 'block' : 'none';
   }
 
-  // Show management grid only when idle.
+  // Always render the management grid so Plugins + Favourite Locations remain
+  // reachable while the user is mid-draft or mid-edit. Predictability of global
+  // navigation outweighs the visual quietness of hiding on active trip.
   const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
   const isLocked = window.isMissionLocked && !window.isMissionCompleted;
 
-  mgmtGrid.style.display = isLocked ? 'none' : 'grid';
+  mgmtGrid.style.display = 'grid';
 
   // 1. Lifetime Metrics
   const logs = journalRepo.getAll();

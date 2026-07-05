@@ -26,71 +26,58 @@
   <div style="text-align: center;">
     <div class="dashboard-hero">
       <div id="dashboard-welcome-icon"
-        style="font-size: 44px; margin-bottom: 12px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.3)); transition: transform 0.3s ease;">
+        style="font-size: 32px; margin-bottom: 8px; filter: drop-shadow(0 0 8px rgba(52, 152, 219, 0.3)); transition: transform 0.3s ease;">
         🏔️</div>
       <h2 id="dashboard-welcome-text"
-        style="margin: 0; color: #fff; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; opacity: 0.4; margin-bottom: 5px;">
+        style="margin: 0; color: #fff; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; opacity: 0.4; margin-bottom: 4px;">
         Trip Dialed</h2>
       <div id="base-weather-widget" class="hidden"
-        style="display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 15px;">
-        <span id="base-weather-icon" style="font-size: 18px;">☀️</span>
-        <span id="base-weather-temp" style="font-size: 13px; font-weight: 800; font-family: monospace;">22°C</span>
+        style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.03); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 10px;">
+        <span id="base-weather-icon" style="font-size: 16px;">☀️</span>
+        <span id="base-weather-temp" style="font-size: 12px; font-weight: 800; font-family: monospace;">22°C</span>
         <span id="base-weather-loc"
           style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase;">HOME</span>
       </div>
       <h2 id="dashboard-title"
-        style="margin: 0; color: var(--accent); font-size: 24px; text-transform: uppercase; letter-spacing: 1px;">Pack
+        style="margin: 0; color: var(--accent); font-size: 19px; text-transform: uppercase; letter-spacing: 1px;">Pack
         Dialed: Trip Planner</h2>
-      <p id="dashboard-subtext" style="color: #888; font-size: 14px; margin-top: 8px;">You can create a new trip or
-        revisit old ones.</p>
+      <p id="dashboard-subtext" style="color: #888; font-size: 12px; margin-top: 6px;">You can create a new trip or revisit old ones.</p>
     </div>
 
-    <!-- Trip Inspiration Section (First Step) -->
-    <div id="dashboard-inspiration-container" style="margin-bottom: 25px; text-align: left;">
-      <?!= include('Component_Inspiration'); ?>
-      <div id="inspiration-slot"></div>
-    </div>
-
-    <!-- Stale Data Refresh Notice for Dashboard (Step 0) -->
-    <div id="db-stale-data-notice" class="card hidden"
-      style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out; backdrop-filter: blur(8px); border-radius: 8px;">
-      <div style="font-size: 20px;">⏳</div>
-      <div style="flex: 1;">
-        <div
-          style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">
-          Forecast Data is Stale</div>
-        <div id="db-stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
-      </div>
-      <button onclick="window.process(true)"
-        style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄
-        REFRESH</button>
-    </div>
-
-    <!-- Unified Mission Summary Card (Shared with Journal) -->
+    <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
     <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
-      style="position: relative; margin-bottom: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
+      style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
-    <div class="primary-action-container">
-      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-primary has-tooltip"
-        style="background: linear-gradient(180deg, rgba(52, 152, 219, 0.2), rgba(52, 152, 219, 0.1)) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #3498db !important; position: relative; opacity: 1 !important; cursor: pointer !important;">
-        <span>📜</span> <b>HISTORY</b> <span id="history-count-badge"
-          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
-        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.
-        </div>
-      </button>
+    <!-- Primary Actions — above the fold so users can start/triage trips immediately -->
+    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: 480px; margin: 18px auto 0 auto; display: flex; flex-direction: column; gap: 10px;">
       <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
-        style="background: linear-gradient(180deg, rgba(46, 204, 113, 0.15), rgba(46, 204, 113, 0.05)) !important; border: 1px solid rgba(46, 204, 113, 0.3) !important; color: #2ecc71 !important; position: relative;">
-        <span>🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
+        style="background: linear-gradient(135deg, rgba(46, 204, 113, 0.28), rgba(46, 204, 113, 0.08)) !important; border: 1px solid rgba(46, 204, 113, 0.5) !important; color: #2ecc71 !important; position: relative; height: 56px; font-size: 13px; letter-spacing: 1.2px;">
+        <span style="font-size: 16px; margin-right: 6px;">🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #1e1e1e; font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
       </button>
+      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-primary has-tooltip"
+        style="background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.1) !important; color: #c8d3e1 !important; position: relative; opacity: 1 !important; cursor: pointer !important; height: 36px; font-size: 11px;">
+        <span style="margin-right: 6px;">📜</span> <b>HISTORY</b> <span id="history-count-badge"
+          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
+        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
+      </button>
     </div>
 
-    <!-- Management Grid: Active only when idle -->
+    <!-- Stale Data Notice — demoted to a single muted inline hint, no pulse/orange treatment -->
+    <div id="db-stale-data-notice" class="card hidden"
+      style="background: transparent; border: none; padding: 6px 0; margin: 14px auto 0 auto; max-width: 480px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #888; font-size: 11px;">
+      <span style="font-size: 13px;">📡</span>
+      <span id="db-stale-data-info" style="opacity: 0.7;">Last sync: --</span>
+      <button onclick="window.process(true)"
+        style="background: none; border: none; color: var(--accent); font-size: 11px; font-weight: 700; padding: 0; margin: 0; cursor: pointer; text-decoration: underline;">Refresh</button>
+    </div>
+
+    <!-- Management Grid: always visible so Plugins + Favourites remain reachable mid-draft -->
     <div id="dashboard-mgmt-grid" class="management-grid"
-      style="grid-template-columns: 1fr 1fr; max-width: 480px; margin: 0 auto 25px auto; gap: 15px;">
+      style="grid-template-columns: 1fr 1fr; max-width: 480px; margin: 22px auto 20px auto; gap: 15px;">
       <div id="dashboard-saved-locations-card" class="mgmt-card has-tooltip"
         onclick="window.globalOpenBucketListModal(this)"
         style="background: linear-gradient(180deg, rgba(241, 196, 15, 0.15), rgba(241, 196, 15, 0.05)) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important; padding: 18px 10px !important;">
@@ -108,13 +95,19 @@
       </div>
     </div>
 
+    <!-- Trip Inspiration Section — moved below the management grid so it acts as secondary discovery -->
+    <div id="dashboard-inspiration-container" style="margin: 0 auto 22px auto; max-width: 520px; text-align: left;">
+      <?!= include('Component_Inspiration'); ?>
+      <div id="inspiration-slot"></div>
+    </div>
+
     <!-- Featured Card (Last Adventure Archive) -->
     <div id="dashboard-featured-card" class="hidden"
-      style="width: 100%; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
+      style="width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
 
     <!-- Lifetime Stats Footer with Tooltip -->
     <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="margin-top: 20px; padding: 15px; background: rgba(52,152,219,0.05); border: 1px solid rgba(52,152,219,0.15); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
+      style="margin: 20px auto 0 auto; padding: 15px; background: rgba(52,152,219,0.05); border: 1px solid rgba(52,152,219,0.15); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
       <div
         style="font-size: 20px; padding: 8px; background: rgba(52, 152, 219, 0.12); color: #3498db; border-radius: 8px; line-height: 1;">
         📈</div>

@@ -1,6 +1,5 @@
 🌌 Core, Loading & API
-
-    Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
+    
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
@@ -26,7 +25,6 @@ bug:
 
 dashboard
  - show the base location if we have one set
- - if I update the plugins settings the app refreshes and it shows the old plugging settings previously 
      Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
  
 
