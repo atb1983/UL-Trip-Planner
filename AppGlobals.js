@@ -2444,6 +2444,22 @@ function seedCategoryServer(categoryName, rows) {
   }
 }
 
+function getCategoryValuesServer(categoryName) {
+  try {
+    const repo = ServiceRegistry.getGearRepository();
+    if (categoryName === 'Clothing & Activities') {
+      return repo.getClothingValues();
+    } else if (categoryName === 'Sleep System') {
+      return repo.getSleepValues();
+    } else {
+      return repo.getMasterGearValues();
+    }
+  } catch (e) {
+    console.error("getCategoryValuesServer error:", e.message);
+    return [];
+  }
+}
+
 async function getUserProfileStats() {
   try {
     const favoritePlaces = await getFavoritePlaces(null, null) || [];

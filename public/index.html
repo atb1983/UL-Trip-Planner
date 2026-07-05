@@ -13314,7 +13314,23 @@ globalThis.getTempStyles = getTempStyles;
     if (activeIndicator) activeIndicator.style.backgroundColor = '#3498db';
   };
 
-  window.globalRenderEditGearTags = function () {
+  window.globalFilterEditGearTags = function() {
+    const topDoc = window.parent?.document || document;
+    const input = topDoc.getElementById('edit-gear-tags-input');
+    if (!input) return;
+    const filterText = input.value.trim().toLowerCase().replace(/^#/, '');
+    window.globalRenderEditGearTags(filterText);
+  };
+
+  window.globalToggleUltralightTag = function(checkbox) {
+    if (checkbox.checked) {
+      window.globalAddEditGearTag('#ultralight');
+    } else {
+      window.globalRemoveEditGearTag('#ultralight');
+    }
+  };
+
+  window.globalRenderEditGearTags = function (filterText = '') {
     const topDoc = window.parent?.document || document;
     const tagsDisplay = topDoc.getElementById('edit-gear-tags-display');
     if (!tagsDisplay) return;
@@ -13325,11 +13341,22 @@ globalThis.getTempStyles = getTempStyles;
       </span>
     `).join('');
 
+    // Update ultralight checkbox
+    const ulCheckbox = topDoc.getElementById('edit-gear-ultralight-cb');
+    if (ulCheckbox) {
+      ulCheckbox.checked = tags.includes('#ultralight');
+    }
+
     // Render suggestions
     const suggestionsDisplay = topDoc.getElementById('edit-gear-tag-suggestions');
     if (suggestionsDisplay && window._allAvailableGearTags) {
       const currentTags = new Set(tags);
-      const filteredSuggestions = Array.from(window._allAvailableGearTags).filter(t => !currentTags.has(t));
+      let filteredSuggestions = Array.from(window._allAvailableGearTags).filter(t => !currentTags.has(t));
+      
+      if (filterText) {
+        filteredSuggestions = filteredSuggestions.filter(t => t.toLowerCase().includes(filterText));
+      }
+
       if (filteredSuggestions.length > 0) {
         suggestionsDisplay.style.display = 'flex';
         suggestionsDisplay.innerHTML = '<span style="font-size: 10px; color: #64748b; align-self: center; margin-right: 4px;">Suggestions:</span>' + filteredSuggestions.map(tag => `
@@ -13675,11 +13702,11 @@ globalThis.getTempStyles = getTempStyles;
           </button>
         </div>
         
-        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 8px;">
+        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 6px;">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="edit-gear-tabs-container" style="position: relative;">
+          <div id="edit-gear-tabs-container" style="position: relative; height: 350px; overflow-y: auto; overflow-x: hidden;">
             <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
               <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
@@ -13756,9 +13783,8 @@ globalThis.getTempStyles = getTempStyles;
               <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
                 <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
                 <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Find on Google Images">🖼️</button>
-                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; padding: 0 12px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Click to view full screen">
-                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
-                  <span>Preview</span>
+                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Preview Image">
+                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="👁️">
                 </button>
               </div>
             </div>
@@ -13815,20 +13841,27 @@ globalThis.getTempStyles = getTempStyles;
                   color: #a29bfe !important;
                 }
               </style>
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                🏷️ Tags
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
-                </span>
-              </label>
-              <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle}" ${inputFocusEvents} onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
+                  🏷️ Tags
+                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
+                   ⓘ
+                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
+                  </span>
+                </label>
+                <label style="font-size: 11px; font-weight: 500; color: #ccc; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                  <input type="checkbox" id="edit-gear-ultralight-cb" onchange="window.globalToggleUltralightTag(this); window._gearFieldsTouched = true;" style="accent-color: #3498db; cursor: pointer; transform: scale(0.9);">
+                  Ultralight
+                </label>
+              </div>
+              <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle}" ${inputFocusEvents} oninput="window.globalFilterEditGearTags();" onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
               <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 24px; align-items: center;"></div>
               <div id="edit-gear-tag-suggestions" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08); align-items: center;"></div>
             </div>
           </div>
 
-          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%;">
+          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
+
             <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
                 ✨ Display Name / Nickname
@@ -13908,22 +13941,9 @@ globalThis.getTempStyles = getTempStyles;
     
     topDoc.body.appendChild(overlay);
 
-    // After appending, calculate and set height to prevent resizing on tab switch
-    const tabsContainer = topDoc.getElementById('edit-gear-tabs-container');
-    const generalContent = topDoc.getElementById('tab-general-content');
-    const optContent = topDoc.getElementById('tab-optimization-content');
-
-    if (tabsContainer && generalContent && optContent) {
-      // To get accurate scrollHeight, element must be in the DOM and not display:none
-      optContent.style.display = 'grid'; 
-      const generalHeight = generalContent.scrollHeight;
-      const optHeight = optContent.scrollHeight;
-      optContent.style.display = 'none'; // Set it back
-      tabsContainer.style.minHeight = Math.max(generalHeight, optHeight) + 'px';
-    }
-
     // Render tags
     window.globalRenderEditGearTags();
+
 
     // Dismiss overlay on backdrop click
     overlay.onclick = function(e) {
@@ -24173,6 +24193,9 @@ window.process = process;
 
 (function() {
   let activeOptions = {};
+  let currentParsed2D = null;
+  let currentCategory = '';
+  let currentFile = null;
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
@@ -24194,29 +24217,61 @@ window.process = process;
 
     const overlayHTML = `
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
-        <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:440px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+        <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:480px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
           
           <button onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:16px; right:16px; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
           
-          <div style="text-align:center; margin-bottom:20px;">
-            <div style="font-size:44px; margin-bottom:12px; filter:drop-shadow(0 0 8px rgba(52,152,219,0.4));">📥</div>
-            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; letter-spacing:0.3px;">${title}</h3>
-            <p style="margin:0; font-size:12px; color:#7fb3d3; line-height:1.5;">${desc}</p>
+          <div id="onboarding-import-initial-view">
+            <div style="text-align:center; margin-bottom:20px;">
+              <div style="font-size:44px; margin-bottom:12px; filter:drop-shadow(0 0 8px rgba(52,152,219,0.4));">📥</div>
+              <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; letter-spacing:0.3px;">${title}</h3>
+              <p style="margin:0; font-size:12px; color:#7fb3d3; line-height:1.5;">${desc}</p>
+            </div>
+
+            <!-- Drag and Drop Zone -->
+            <div id="onboarding-drag-zone" 
+              style="border: 2px dashed rgba(52, 152, 219, 0.4); border-radius: 12px; padding: 36px 20px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; text-align: center;"
+              onclick="document.getElementById('onboarding-file-input').click()">
+              <span id="onboarding-zone-icon" style="font-size: 32px; transition: transform 0.2s;">📄</span>
+              <span id="onboarding-zone-text" style="font-weight: 700; font-size: 13px; color: #fff;">Drag & drop your CSV file here</span>
+              <span style="font-size: 11px; color: rgba(255,255,255,0.4);">or click to browse files</span>
+            </div>
+
+            <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
+
+            <!-- Bottom Actions / Fallbacks -->
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ddd; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+                💡 Load Default recommended Data
+              </button>
+              <button onclick="window.globalCloseOnboardingImportDialog()" style="width:100%; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#667; padding:8px; cursor:pointer; font-size:11px; font-weight:600; transition:color 0.2s;" onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#667'">
+                Cancel and Close
+              </button>
+            </div>
           </div>
 
-          <!-- Drag and Drop Zone -->
-          <div id="onboarding-drag-zone" 
-            style="border: 2px dashed rgba(52, 152, 219, 0.4); border-radius: 12px; padding: 36px 20px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; text-align: center;"
-            onclick="document.getElementById('onboarding-file-input').click()">
-            <span id="onboarding-zone-icon" style="font-size: 32px; transition: transform 0.2s;">📄</span>
-            <span id="onboarding-zone-text" style="font-weight: 700; font-size: 13px; color: #fff;">Drag & drop your CSV file here</span>
-            <span style="font-size: 11px; color: rgba(255,255,255,0.4);">or click to browse files</span>
-          </div>
+          <!-- Preview & Verification View (Hidden initially) -->
+          <div id="onboarding-import-preview-view" style="display:none;">
+            <h3 style="margin:0 0 6px 0; font-size:16px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
+            <p style="margin:0 0 16px 0; font-size:11px; color:#7fb3d3; text-align:center;" id="onboarding-preview-desc"></p>
+            
+            <div id="onboarding-preview-summary" style="margin-bottom:16px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; display:flex; flex-direction:column; gap:6px;">
+              <!-- Summary rows filled dynamically -->
+            </div>
 
-          <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
+            <!-- List Preview -->
+            <div id="onboarding-preview-list" style="max-height:180px; overflow-y:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:20px; background:rgba(0,0,0,0.2);">
+              <!-- Items loaded dynamically -->
+            </div>
+
+            <div style="display:flex; gap:12px;">
+              <button onclick="window.globalBackToUpload()" style="flex:1; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">Back</button>
+              <button onclick="window.globalStartProcessImport()" style="flex:1; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">Import Now</button>
+            </div>
+          </div>
 
           <!-- Progress Block (Hidden initially) -->
-          <div id="onboarding-progress-container" style="display:none; margin-bottom:20px;">
+          <div id="onboarding-progress-container" style="display:none; margin-top:20px; margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span id="onboarding-progress-status" style="font-size:11px; font-weight:600; color:#3498db;">Parsing file...</span>
               <span id="onboarding-progress-percent" style="font-size:11px; font-weight:700; color:#2ecc71;">0%</span>
@@ -24226,14 +24281,12 @@ window.process = process;
             </div>
           </div>
 
-          <!-- Bottom Actions / Fallbacks -->
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ddd; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
-              💡 Load Default recommended Data
-            </button>
-            <button onclick="window.globalCloseOnboardingImportDialog()" style="width:100%; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#667; padding:8px; cursor:pointer; font-size:11px; font-weight:600; transition:color 0.2s;" onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#667'">
-              Cancel and Close
-            </button>
+          <!-- Results View (Hidden initially) -->
+          <div id="onboarding-import-results-view" style="display:none; text-align:center; padding:10px 0;">
+            <div style="font-size:48px; margin-bottom:12px;">✅</div>
+            <h3 style="margin:0 0 8px 0; font-size:18px; font-weight:800; color:#fff;">Import Completed</h3>
+            <p id="onboarding-results-text" style="margin:0 0 20px 0; font-size:12px; color:#7fb3d3; line-height:1.6;"></p>
+            <button onclick="window.globalFinishImportFlow()" style="width:100%; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">Done</button>
           </div>
 
         </div>
@@ -24259,12 +24312,16 @@ window.process = process;
     if (existing) existing.remove();
   };
 
+  window.globalBackToUpload = function() {
+    document.getElementById('onboarding-import-initial-view').style.display = 'block';
+    document.getElementById('onboarding-import-preview-view').style.display = 'none';
+  };
+
   function setupDragAndDropHandlers() {
     const zone = document.getElementById('onboarding-drag-zone');
     const fileInput = document.getElementById('onboarding-file-input');
     if (!zone || !fileInput) return;
 
-    // Hover styling
     zone.addEventListener('dragover', (e) => {
       e.preventDefault();
       zone.style.borderColor = '#2ecc71';
@@ -24299,12 +24356,213 @@ window.process = process;
       alert("Error: Only CSV files are supported.");
       return;
     }
+    currentFile = file;
 
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+      try {
+        const text = e.target.result;
+        if (!text || !text.trim()) throw new Error("CSV file is empty.");
+        
+        const parsed2D = window.globalParseCSV ? window.globalParseCSV(text) : parseSimpleCSV(text);
+        if (parsed2D.length === 0 || parsed2D[0].length === 0) {
+          throw new Error("Could not parse columns from CSV.");
+        }
+
+        currentParsed2D = parsed2D;
+
+        // Determine category
+        const headers = parsed2D[0].map(h => h.trim().toLowerCase());
+        let category = '';
+        if (headers.includes('item') && (headers.includes('weight') || headers.includes('brand'))) {
+          category = 'Master Gear';
+        } else if (headers.includes('activity') || headers.includes('active layer (moving) 🏃')) {
+          category = 'Clothing & Activities';
+        } else if (headers.includes('sleeping pad') || headers.includes('tent') || headers.includes('bag')) {
+          category = 'Sleep System';
+        } else {
+          const lowerName = file.name.toLowerCase();
+          if (lowerName.includes('clothing') || lowerName.includes('activities')) {
+            category = 'Clothing & Activities';
+          } else if (lowerName.includes('sleep')) {
+            category = 'Sleep System';
+          } else {
+            category = 'Master Gear';
+          }
+        }
+        currentCategory = category;
+
+        // Show preview view
+        document.getElementById('onboarding-import-initial-view').style.display = 'none';
+        document.getElementById('onboarding-import-preview-view').style.display = 'block';
+        document.getElementById('onboarding-preview-desc').innerText = `Verifying ${file.name} for category "${category}"`;
+
+        // Fetch existing DB entries to verify duplicates
+        document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
+        document.getElementById('onboarding-preview-list').innerHTML = '';
+
+        google.script.run
+          .withSuccessHandler((dbRows) => {
+            verifyAndRenderPreview(dbRows || []);
+          })
+          .withFailureHandler((err) => {
+            console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
+            verifyAndRenderPreview([]);
+          })
+          .getCategoryValuesServer(category);
+
+      } catch (err) {
+        alert("Failed to read file: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function verifyAndRenderPreview(dbRows) {
+    const rawRows = currentParsed2D.slice(1);
+    const headers = currentParsed2D[0].map(h => h.trim().toLowerCase());
+    
+    // Find index of unique identifier
+    let nameIdx = 0;
+    if (currentCategory === 'Clothing & Activities') {
+      const idxAct = headers.findIndex(h => h.includes('activity'));
+      const idxTemp = headers.findIndex(h => h.includes('temp') || h.includes('min expected'));
+      const idxLoadout = headers.findIndex(h => h.includes('loadout') || h.includes('mode') || h.includes('system'));
+      nameIdx = { idxAct, idxTemp, idxLoadout };
+    } else if (currentCategory === 'Sleep System') {
+      nameIdx = headers.findIndex(h => h.includes('temp') || h.includes('min expected'));
+      if (nameIdx === -1) nameIdx = 0;
+    } else {
+      nameIdx = headers.indexOf('item');
+      if (nameIdx === -1) nameIdx = headers.indexOf('name');
+      if (nameIdx === -1) nameIdx = 0;
+    }
+
+    // Build Set of existing DB identifiers
+    const existingKeys = new Set();
+    if (dbRows && dbRows.length > 0) {
+      const dbHeaders = dbRows[0].map(h => h.toString().toLowerCase().trim());
+      if (currentCategory === 'Clothing & Activities') {
+        const dIdxAct = dbHeaders.findIndex(h => h.includes('activity'));
+        const dIdxTemp = dbHeaders.findIndex(h => h.includes('temp') || h.includes('min expected'));
+        const dIdxLoadout = dbHeaders.findIndex(h => h.includes('loadout') || h.includes('mode') || h.includes('system'));
+        dbRows.slice(1).forEach(row => {
+          const act = dIdxAct !== -1 ? (row[dIdxAct] || '') : (row[0] || '');
+          const temp = dIdxTemp !== -1 ? (row[dIdxTemp] || '') : (row[1] || '');
+          const loadout = dIdxLoadout !== -1 ? (row[dIdxLoadout] || 'comfort') : (row[2] || 'comfort');
+          const key = `${act}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+          existingKeys.add(key);
+        });
+      } else if (currentCategory === 'Sleep System') {
+        const dIdxTemp = dbHeaders.findIndex(h => h.includes('temp') || h.includes('min expected'));
+        const targetIdx = dIdxTemp !== -1 ? dIdxTemp : 0;
+        dbRows.slice(1).forEach(row => {
+          const temp = (row[targetIdx] || '').toString().toLowerCase().replace(/\s+/g, '');
+          existingKeys.add(temp);
+        });
+      } else {
+        const dIdxItem = dbHeaders.indexOf('item') !== -1 ? dbHeaders.indexOf('item') : (dbHeaders.indexOf('name') !== -1 ? dbHeaders.indexOf('name') : 0);
+        dbRows.slice(1).forEach(row => {
+          if (row[dIdxItem]) existingKeys.add(row[dIdxItem].toString().toLowerCase().trim());
+        });
+      }
+    }
+
+    const uniqueRows = [];
+    let dbDupCount = 0;
+    let fileDupCount = 0;
+    const seenInFile = new Set();
+    const listItemsHTML = [];
+
+    rawRows.forEach((row, index) => {
+      let uniqueKey = '';
+      let displayName = '';
+
+      if (currentCategory === 'Clothing & Activities') {
+        const act = nameIdx.idxAct !== -1 ? (row[nameIdx.idxAct] || '') : (row[0] || '');
+        const temp = nameIdx.idxTemp !== -1 ? (row[nameIdx.idxTemp] || '') : (row[1] || '');
+        const loadout = nameIdx.idxLoadout !== -1 ? (row[nameIdx.idxLoadout] || 'comfort') : (row[2] || 'comfort');
+        uniqueKey = `${act}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
+        displayName = `👕 ${act} (${temp}°C - ${loadout})`;
+      } else if (currentCategory === 'Sleep System') {
+        const temp = (row[nameIdx] || '').toString();
+        uniqueKey = temp.toLowerCase().replace(/\s+/g, '');
+        displayName = `🛌 Sleep Rule: ${temp}°C`;
+      } else {
+        const item = (row[nameIdx] || '').toString();
+        uniqueKey = item.toLowerCase().trim();
+        displayName = `🎒 ${item || 'Unnamed Item'}`;
+      }
+
+      if (!uniqueKey || uniqueKey === 'undefined') return;
+
+      let statusLabel = '';
+      let statusColor = '';
+
+      if (existingKeys.has(uniqueKey)) {
+        dbDupCount++;
+        statusLabel = 'Duplicate (Skip)';
+        statusColor = '#e74c3c';
+      } else if (seenInFile.has(uniqueKey)) {
+        fileDupCount++;
+        statusLabel = 'File Duplicate (Skip)';
+        statusColor = '#ff9f43';
+      } else {
+        seenInFile.add(uniqueKey);
+        uniqueRows.push(row);
+        statusLabel = 'Ready to Import';
+        statusColor = '#2ecc71';
+      }
+
+      listItemsHTML.push(`
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-bottom:1px solid rgba(255,255,255,0.04); font-size:11px; color:#eee;">
+          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:65%; font-weight:500;">${displayName}</span>
+          <span style="color:${statusColor}; font-weight:600; font-size:10px;">${statusLabel}</span>
+        </div>
+      `);
+    });
+
+    // Save for actual import step
+    window._uniqueRowsToImport = uniqueRows;
+    window._dbDupCount = dbDupCount;
+    window._fileDupCount = fileDupCount;
+    window._successCount = uniqueRows.length;
+
+    // Render summary
+    document.getElementById('onboarding-preview-summary').innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:#eee;">
+        <span>Total rows in file:</span>
+        <span style="font-weight:700;">${rawRows.length}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:#2ecc71;">
+        <span>New rows to import:</span>
+        <span style="font-weight:700;">${uniqueRows.length}</span>
+      </div>
+      ${(dbDupCount > 0) ? `
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:#e74c3c;">
+          <span>Duplicates skipped (in DB):</span>
+          <span style="font-weight:700;">${dbDupCount}</span>
+        </div>
+      ` : ''}
+      ${(fileDupCount > 0) ? `
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:#ff9f43;">
+          <span>Duplicates skipped (in file):</span>
+          <span style="font-weight:700;">${fileDupCount}</span>
+        </div>
+      ` : ''}
+    `;
+
+    document.getElementById('onboarding-preview-list').innerHTML = listItemsHTML.join('');
+  }
+
+  window.globalStartProcessImport = async function() {
     const progressContainer = document.getElementById('onboarding-progress-container');
     const progressStatus = document.getElementById('onboarding-progress-status');
     const progressPercent = document.getElementById('onboarding-progress-percent');
     const progressBar = document.getElementById('onboarding-progress-bar');
     
+    // Hide preview view controls
+    document.getElementById('onboarding-import-preview-view').style.display = 'none';
     if (progressContainer) progressContainer.style.display = 'block';
 
     const updateProgress = (percent, status) => {
@@ -24313,84 +24571,65 @@ window.process = process;
       if (progressStatus) progressStatus.innerText = status;
     };
 
-    updateProgress(15, "Reading file...");
+    updateProgress(30, "Preparing import batch...");
 
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-      try {
-        const text = e.target.result;
-        if (!text || !text.trim()) throw new Error("CSV file is empty.");
+    try {
+      // Re-add headers
+      const finalImportRows = [currentParsed2D[0], ...window._uniqueRowsToImport];
+
+      updateProgress(60, `Uploading ${window._successCount} rows to server...`);
+
+      // Send to server
+      await new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          .seedCategoryServer(currentCategory, finalImportRows);
+      });
+
+      // Local storage cache updates
+      if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
+        updateProgress(85, "Updating local Closet cache...");
+        const parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = (e) => resolve(e.target.result);
+          r.readAsText(currentFile);
+        }) : '');
         
-        // Parse CSV
-        updateProgress(35, "Parsing CSV lines...");
-        const parsed2D = window.globalParseCSV ? window.globalParseCSV(text) : parseSimpleCSV(text);
-        if (parsed2D.length === 0 || parsed2D[0].length === 0) {
-          throw new Error("Could not parse columns from CSV.");
-        }
-
-        // Determine category based on headers and filename
-        const headers = parsed2D[0].map(h => h.trim().toLowerCase());
-        let category = '';
-        
-        if (headers.includes('item') && (headers.includes('weight') || headers.includes('brand'))) {
-          category = 'Master Gear';
-        } else if (headers.includes('activity') || headers.includes('active layer (moving) 🏃')) {
-          category = 'Clothing & Activities';
-        } else if (headers.includes('sleeping pad') || headers.includes('tent') || headers.includes('bag')) {
-          category = 'Sleep System';
-        } else {
-          // Fallback to filename detection
-          const lowerName = file.name.toLowerCase();
-          if (lowerName.includes('clothing') || lowerName.includes('activities')) {
-            category = 'Clothing & Activities';
-          } else if (lowerName.includes('sleep')) {
-            category = 'Sleep System';
-          } else {
-            category = 'Master Gear'; // Default fallback
-          }
-        }
-
-        updateProgress(60, `Uploading to server (${category})...`);
-
-        // Send to Apps Script simulation
-        await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(reject)
-            .seedCategoryServer(category, parsed2D);
-        });
-
-        // If Master Gear, cache on client IndexedDB too
-        if (category === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
-          updateProgress(85, "Caching Closet items locally...");
-          const parsedData = window.GearDataImporter.parseCSV(text);
-          await window.GearDataImporter.cacheData('Master Gear', parsedData);
-        }
-
-        updateProgress(100, "Import successful!");
-        localStorage.setItem('has_seen_welcome_message', 'true');
-        
-        if (typeof globalShowToast === 'function') {
-          globalShowToast(`Successfully imported ${file.name} to ${category}!`, "success");
-        }
-
-        setTimeout(() => {
-          window.globalCloseOnboardingImportDialog();
-          if (typeof activeOptions.onComplete === 'function') {
-            activeOptions.onComplete({ category, count: parsed2D.length - 1 });
-          } else {
-            location.reload();
-          }
-        }, 1200);
-
-      } catch (err) {
-        console.error(err);
-        updateProgress(0, "Import failed!");
-        alert("Failed to import file: " + err.message);
+        // Filter parsedData duplicates if possible, or just overwrite with the full data
+        await window.GearDataImporter.cacheData('Master Gear', parsedData);
       }
-    };
-    reader.readAsText(file);
-  }
+
+      updateProgress(100, "Import completed!");
+      localStorage.setItem('has_seen_welcome_message', 'true');
+      
+      setTimeout(() => {
+        if (progressContainer) progressContainer.style.display = 'none';
+        document.getElementById('onboarding-import-results-view').style.display = 'block';
+        document.getElementById('onboarding-results-text').innerHTML = `
+          Successfully processed <b>${window._successCount}</b> new entries.<br>
+          Skipped <b>${window._dbDupCount}</b> existing database duplicates and <b>${window._fileDupCount}</b> inside-file duplicates.
+        `;
+      }, 800);
+
+    } catch (err) {
+      console.error(err);
+      updateProgress(0, "Import failed!");
+      alert("Failed to import file: " + err.message);
+      // Fallback show upload screen again
+      document.getElementById('onboarding-import-initial-view').style.display = 'block';
+      if (progressContainer) progressContainer.style.display = 'none';
+    }
+  };
+
+  window.globalFinishImportFlow = function() {
+    window.globalCloseOnboardingImportDialog();
+    if (typeof activeOptions.onComplete === 'function') {
+      activeOptions.onComplete({ category: currentCategory, count: window._successCount });
+    } else {
+      location.reload();
+    }
+  };
 
   // Simple CSV parser fallback
   function parseSimpleCSV(text) {
