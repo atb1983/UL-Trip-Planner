@@ -273,15 +273,16 @@
       });
 
       // --- Strategy A: Celestial/Astrophotography ---
-      let astroWeight = 10; // Base weight for celestial
-      if (currentMood === '📸') astroWeight *= 2; // Boost if photography mood
+      let astroWeight = 4 + Math.random() * 4; // Random base 4-8 for celestial
+      if (currentMood === '📸') astroWeight *= 1.5; // Boost if photography mood
 
       const imminentAstro = inspSettings.celestial ? astroEvents.find(ev => { // Prioritize meteor showers or eclipses
         const et = new Date(ev.date).getTime();
         return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse' || ev.type === 'planet');
       }) : null;
       if (imminentAstro) {
-        const target = places.find(p => p.distAway < 150) || places[0] || { name: 'Dark Sky Area' };
+        // Randomly pick from all places, not just nearby ones, for more variety
+        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: 'Dark Sky Area' };
         const actType = 'Hiking 🏔️'; // Default activity for astro
         const act = ACTIVITY_PROPS[actType];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
@@ -294,11 +295,12 @@
         });
       }
 
-      let newMoonWeight = 8; // Base weight for new moon
-      if (currentMood === '📸') newMoonWeight *= 2; // Boost if photography mood
+      let newMoonWeight = 3 + Math.random() * 4; // Random base 3-7 for new moon
+      if (currentMood === '📸') newMoonWeight *= 1.5; // Boost if photography mood
 
       if (inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92)) {
-        const target = places.find(p => p.distAway < 200) || places[0];
+        // Randomly pick from all places for more variety
+        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : null;
         const actType = 'Walk 🚶'; // Default activity for dark sky
         const act = ACTIVITY_PROPS[actType];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
@@ -312,7 +314,7 @@
       }
 
       // --- Strategy B: Spanish Seasonal Awareness ---
-      let ruralWeight = 5; // Base weight for rural advice
+      let ruralWeight = 4 + Math.random() * 4; // Random base 4-8 for rural advice
       if (currentMood === '⛺') ruralWeight *= 1.5; // Boost if overnight mood
 
       const month = new Date().getMonth();
@@ -332,8 +334,8 @@
       }
 
       // --- Strategy C: Unexplored Frontier (Unique to Discovery Caches) ---
-      let frontierWeight = 12; // Base weight for new frontier
-      if (currentMood === '🔭') frontierWeight *= 2; // Boost if discovery mood
+      let frontierWeight = 6 + Math.random() * 6; // Random base 6-12 for new frontier
+      if (currentMood === '🔭') frontierWeight *= 1.5; // Boost if discovery mood
 
       const unexplored = places.filter(p => p.isDiscovery);
       if (unexplored.length > 0) {
@@ -351,8 +353,8 @@
       }
 
       // --- Strategy D: Elevation & Activity Awareness ---
-      let activityWeight = 7; // Base weight for activity
-      if (currentMood === '🏃') activityWeight *= 2; // Boost if fitness mood
+      let activityWeight = 5 + Math.random() * 5; // Random base 5-10 for activity
+      if (currentMood === '🏃') activityWeight *= 1.5; // Boost if fitness mood
       if (currentMood === '⛺') activityWeight *= 1.5; // Boost if overnight mood
 
       if (inspSettings.activities && places.length > 0) {
@@ -390,17 +392,29 @@
 
       // --- Strategy E: Fallback Wisdom (Ensures pool is never empty) ---
       // This is a low-weight fallback, but ensures something is always shown.
+      const tipTexts = [
+        'Smartwater bottles are the gold standard for ultralight hydration.',
+        'A frameless pack works best when your base weight is under 10 lbs.',
+        'Alpha Direct fleece is the best warmth-to-weight ratio for active layers.',
+        'DCF (Dyneema) is waterproof but degrades in UV — use a pack liner instead.',
+        'A 1/8" thinlight pad under your main pad adds warmth and doubles as a sit pad.',
+        'Trekking poles save your knees and double as tent poles for trekking pole tents.',
+        'Esbit tabs are lighter than canisters for short trips in warm weather.',
+        'A bidet is lighter and more sustainable than packing out toilet paper.',
+        'Ditch the stuff sacks — use your pack itself as your compression system.',
+        'A wind shirt is one of the most versatile pieces for active insulation.'
+      ];
       selectionPool.push({
         type: 'TIP',
         badge: '💡 ULTRALIGHT WISDOM',
         icon: '🚀',
         title: 'Technical Insight',
-        text: `<span class="insp-highlight-act">Mission Tip:</span> Smartwater bottles are the gold standard for ultralight hydration.`,
+        text: `<span class="insp-highlight-act">Mission Tip:</span> ${tipTexts[Math.floor(Math.random() * tipTexts.length)]}`,
         img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
         place: { name: userLocName, distAway: 0 },
         activity: 'Planning 📋',
         time: '0',
-        weight: 1 // Low weight
+        weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
       });
 
       // --- Weighted Random Selection ---

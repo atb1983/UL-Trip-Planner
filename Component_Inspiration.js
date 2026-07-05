@@ -58,22 +58,26 @@ const InspirationComponent = {
   render(choice) {
     if (!choice) return "";
     const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
-    const escapedName = choice.place.name.replace(/'/g, "\\'");
-    const escapedAct = choice.activity.replace(/'/g, "\\'");
+    const isTip = choice.type === 'TIP';
+    const escapedName = isTip ? '' : choice.place.name.replace(/'/g, "\\'");
+    const escapedAct = isTip ? '' : choice.activity.replace(/'/g, "\\'");
     const travelHtml = choice.travelLabel || "";
     
-    const lat = choice.place.lat || 'null';
-    const lon = choice.place.lon || 'null';
+    const lat = isTip ? 'null' : (choice.place.lat || 'null');
+    const lon = isTip ? 'null' : (choice.place.lon || 'null');
+
+    // Disable click-to-select for tips since there's no actionable location
+    const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')"`;
 
     return `
       <div class="featured-inspiration-card" 
            style="background-image: url('${choice.img}');" 
-           onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')">
+           ${clickAttr}>
         <div class="insp-badge">${choice.badge}</div>
         <div class="insp-text-container">
           <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
             <div style="font-size: 8px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
-              ${choice.fromTo || 'ADVENTURE OPPORTUNITY'}
+              ${choice.fromTo || (isTip ? 'ULTRALIGHT INSIGHT' : 'ADVENTURE OPPORTUNITY')}
             </div>
             <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2;">
               ${choice.icon} ${choice.text}
@@ -82,7 +86,7 @@ const InspirationComponent = {
               ${travelHtml}
             </div>
           </div>
-          <div class="insp-cta-btn">PLAN ⮕</div>
+          ${isTip ? '' : '<div class="insp-cta-btn">PLAN ⮕</div>'}
         </div>
         <div onclick="window.globalOpenInspirationSettings(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Settings">⚙️</div>
         <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Refresh">🔄</div>
