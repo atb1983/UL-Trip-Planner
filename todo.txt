@@ -26,12 +26,8 @@ dashboard
  
 
 inspiration card
-- generate ideas in a more random fashion. currently we seem to always display celestial ideas to the same place
-- if mission tip is displayed the plan option is not shown 
--  we don´t seem to generate ideas ofr moon phases
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
  - 🏃 Activity Ideas should only generate ideas on activities but only the visible activities (on the plugins settings we have a way to hide and show different activities)
- - 🚀 INSPIRATION SETTINGS should also include the mission tip options in order to hide it or show it 
  - theinsipration settings need at least one option enabled in order to save the preferences
 
 user profile  📊 STATS OVERVIEW 

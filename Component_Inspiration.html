@@ -182,7 +182,8 @@
       moon: localStorage.getItem('insp_moon') !== 'false',
       activities: localStorage.getItem('insp_activities') !== 'false',
       favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false'
+      discovery: localStorage.getItem('insp_discovery') !== 'false',
+      tips: localStorage.getItem('insp_tips') !== 'false'
     };
 
     const renderRow = (id, label) => `
@@ -206,6 +207,7 @@
           ${renderRow('activities', '🏃 Activity Ideas')}
           ${renderRow('favorites', '⭐ Saved Favorites')}
           ${renderRow('discovery', '🛰️ Discovered Landmarks')}
+          ${renderRow('tips', '💡 Mission Tips')}
         </div>
         <button onclick="window.globalSaveInspirationSettings()" style="margin-top: 25px; background: var(--accent); color: #fff; font-weight: 800; height: 50px; border-radius: 12px;">SAVE PREFERENCES</button>
       </div>
@@ -214,7 +216,17 @@
   };
 
   window.globalSaveInspirationSettings = function() {
-    const keys = ['celestial', 'moon', 'activities', 'favorites', 'discovery'];
+    const keys = ['celestial', 'moon', 'activities', 'favorites', 'discovery', 'tips'];
+    const anyChecked = keys.some(key => {
+      const el = document.getElementById(`insp-set-${key}`);
+      return el && el.checked;
+    });
+
+    if (!anyChecked) {
+      window.globalShowToast("⚠️ At least one inspiration source must be enabled.");
+      return;
+    }
+
     keys.forEach(key => {
       const el = document.getElementById(`insp-set-${key}`);
       if (el) localStorage.setItem(`insp_celestial`.replace('celestial', key), el.checked);
@@ -239,7 +251,8 @@
       moon: localStorage.getItem('insp_moon') !== 'false',
       activities: localStorage.getItem('insp_activities') !== 'false',
       favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false'
+      discovery: localStorage.getItem('insp_discovery') !== 'false',
+      tips: localStorage.getItem('insp_tips') !== 'false'
     };
     
     const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
@@ -257,7 +270,9 @@
       const astroEvents = astroData.events || [];
       const moonPhase = astroData.moonPhase !== undefined ? astroData.moonPhase : 0.5;
 
-      if (places.length === 0 && astroEvents.length === 0) {
+      // Don't early-return if moon phase is enabled — moon ideas can work with just the user's base location
+      const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
+      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate) {
         if (!hasLastAdventure) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
         return;
       }
@@ -295,22 +310,64 @@
         });
       }
 
-      let newMoonWeight = 3 + Math.random() * 4; // Random base 3-7 for new moon
-      if (currentMood === '📸') newMoonWeight *= 1.5; // Boost if photography mood
+      // --- Moon Phase Inspiration (all notable phases) ---
+      let moonWeight = 3 + Math.random() * 4; // Random base 3-7 for moon ideas
+      if (currentMood === '📸') moonWeight *= 1.5; // Boost if photography mood
+      if (currentMood === '⛺') moonWeight *= 1.5; // Boost if overnight mood
 
-      if (inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92)) {
-        // Randomly pick from all places for more variety
-        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : null;
-        const actType = 'Walk 🚶'; // Default activity for dark sky
-        const act = ACTIVITY_PROPS[actType];
-        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+      if (inspSettings.moon) {
+        // Use a place if available, otherwise fall back to user's base location
+        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
+        const isNewMoon = moonPhase <= 0.08 || moonPhase >= 0.92;
+        const isFullMoon = moonPhase >= 0.45 && moonPhase <= 0.55;
+        const isQuarterMoon = (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78);
 
-        if (target) selectionPool.push({
-          badge: '📸 PHOTO OPPORTUNITY', icon: '🔭', time: '1', activity: actType,
-          img: 'https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?w=1200&q=80',
-          text: `Hey! The sky is perfectly dark. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
-          place: target, weight: newMoonWeight
-        });
+        if (isNewMoon) {
+          const actType = 'Walk 🚶';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const newMoonImgs = [
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
+            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
+            img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
+            text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
+            place: target, weight: moonWeight
+          });
+        } else if (isFullMoon) {
+          const actType = 'Hiking 🏔️';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const fullMoonImgs = [
+            'https://images.unsplash.com/photo-1532767153582-b1a0e6145009?w=1200&q=80',
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
+            img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
+            text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>! No headlamp needed.`,
+            place: target, weight: moonWeight
+          });
+        } else if (isQuarterMoon) {
+          const actType = 'Cycling 🚴';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const quarterMoonImgs = [
+            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
+            img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
+            text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>.`,
+            place: target, weight: moonWeight
+          });
+        }
       }
 
       // --- Strategy B: Spanish Seasonal Awareness ---
@@ -391,31 +448,33 @@
       }
 
       // --- Strategy E: Fallback Wisdom (Ensures pool is never empty) ---
-      // This is a low-weight fallback, but ensures something is always shown.
-      const tipTexts = [
-        'Smartwater bottles are the gold standard for ultralight hydration.',
-        'A frameless pack works best when your base weight is under 10 lbs.',
-        'Alpha Direct fleece is the best warmth-to-weight ratio for active layers.',
-        'DCF (Dyneema) is waterproof but degrades in UV — use a pack liner instead.',
-        'A 1/8" thinlight pad under your main pad adds warmth and doubles as a sit pad.',
-        'Trekking poles save your knees and double as tent poles for trekking pole tents.',
-        'Esbit tabs are lighter than canisters for short trips in warm weather.',
-        'A bidet is lighter and more sustainable than packing out toilet paper.',
-        'Ditch the stuff sacks — use your pack itself as your compression system.',
-        'A wind shirt is one of the most versatile pieces for active insulation.'
-      ];
-      selectionPool.push({
-        type: 'TIP',
-        badge: '💡 ULTRALIGHT WISDOM',
-        icon: '🚀',
-        title: 'Technical Insight',
-        text: `<span class="insp-highlight-act">Mission Tip:</span> ${tipTexts[Math.floor(Math.random() * tipTexts.length)]}`,
-        img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-        place: { name: userLocName, distAway: 0 },
-        activity: 'Planning 📋',
-        time: '0',
-        weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
-      });
+      // Only add tips if the setting is enabled
+      if (inspSettings.tips) {
+        const tipTexts = [
+          'Smartwater bottles are the gold standard for ultralight hydration.',
+          'A frameless pack works best when your base weight is under 10 lbs.',
+          'Alpha Direct fleece is the best warmth-to-weight ratio for active layers.',
+          'DCF (Dyneema) is waterproof but degrades in UV — use a pack liner instead.',
+          'A 1/8" thinlight pad under your main pad adds warmth and doubles as a sit pad.',
+          'Trekking poles save your knees and double as tent poles for trekking pole tents.',
+          'Esbit tabs are lighter than canisters for short trips in warm weather.',
+          'A bidet is lighter and more sustainable than packing out toilet paper.',
+          'Ditch the stuff sacks — use your pack itself as your compression system.',
+          'A wind shirt is one of the most versatile pieces for active insulation.'
+        ];
+        selectionPool.push({
+          type: 'TIP',
+          badge: '💡 ULTRALIGHT WISDOM',
+          icon: '🚀',
+          title: 'Technical Insight',
+          text: `<span class="insp-highlight-act">Mission Tip:</span> ${tipTexts[Math.floor(Math.random() * tipTexts.length)]}`,
+          img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+          place: { name: userLocName, distAway: 0 },
+          activity: 'Planning 📋',
+          time: '0',
+          weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
+        });
+      }
 
       // --- Weighted Random Selection ---
       const totalWeight = selectionPool.reduce((sum, item) => sum + (item.weight || 1), 0);
