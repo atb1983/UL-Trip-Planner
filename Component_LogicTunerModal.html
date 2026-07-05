@@ -137,6 +137,8 @@
   let currentLogicType = '';
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
+  let currentActiveActivity = '';
+  let currentTempRange = '';
 
   function getRichLibrary() {
     const iframe = document.querySelector('#modal-body iframe');
@@ -237,6 +239,9 @@
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
     const activeActivity = ruleActivity || apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
     
+    currentActiveActivity = activeActivity;
+    currentTempRange = range;
+
     // Color grade temperature & add border
     const tempVal = getTempValueFromLabel(range);
     const tempStyles = getTempStyles(tempVal);
@@ -328,6 +333,100 @@
     document.getElementById('tuner-new-preview-icon').textContent = enriched.icon || iconFn(val, currentLogicType);
   }
 
+  function calculateRelevanceScore(item) {
+    if (!item) return 0;
+    let score = 0;
+    
+    const itemName = (item.name || item.item || '').toLowerCase();
+    const itemBrand = (item.brand || '').toLowerCase();
+    const itemCategory = (item.category || '').toLowerCase();
+    const itemBestActivity = (item.bestForActivity || '').toLowerCase();
+    const itemBestTemp = (item.bestForTemp || '').toLowerCase();
+    const itemDesc = (item.description || item.desc || '').toLowerCase();
+    
+    // Logic type category synonyms mapping
+    const synonyms = {
+      'bottom': ['pants', 'shorts', 'trousers', 'leggings', 'bottom', 'underpants'],
+      'shoes': ['shoes', 'boots', 'footwear', 'trail runner', 'runner'],
+      'socks': ['socks'],
+      'gloves': ['gloves', 'mitts', 'mittens'],
+      'accessories': ['hat', 'bandana', 'beanie', 'cap', 'sunglasses', 'buff', 'gloves', 'goggles', 'watch'],
+      'shell': ['jacket', 'shell', 'rainwear', '3-layer', 'windbreaker', 'anorak', 'coat'],
+      'active': ['shirt', 'tee', 'hoodie', 'fleece', 'base layer', 'active', 'jersey', 'polo'],
+      'static': ['down', 'insulated', 'fleece', 'parka', 'pullover', 'jacket', 'vest'],
+      'dogactive': ['dog', 'pet', 'canine'],
+      'dog': ['dog', 'pet', 'canine'],
+      'pad': ['pad', 'mat', 'sleeping pad', 'mattress'],
+      'bag': ['bag', 'quilt', 'sleeping bag', 'liner'],
+      'tent': ['tent', 'tarp', 'shelter', 'bivy', 'footprint']
+    };
+
+    // 1. Logic Type & Section matching
+    const typeLower = (currentLogicType || '').toLowerCase();
+    const sectionLower = (currentLogicSection || '').toLowerCase();
+    if (typeLower) {
+      if (itemCategory.includes(typeLower) || typeLower.includes(itemCategory)) {
+        score += 40;
+      } else {
+        const synList = synonyms[typeLower] || [];
+        if (synList.some(syn => itemCategory.includes(syn) || syn.includes(itemCategory))) {
+          score += 30;
+        }
+      }
+    }
+    if (sectionLower) {
+      if (itemCategory.includes(sectionLower) || sectionLower.includes(itemCategory)) {
+        score += 15;
+      }
+    }
+
+    // 2. Activity matching
+    const actLower = (currentActiveActivity || '').toLowerCase().replace(/[\u2700-\u27BF|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+    if (actLower) {
+      if (itemBestActivity.includes(actLower) || actLower.includes(itemBestActivity)) {
+        score += 25;
+      }
+      if (itemName.includes(actLower) || itemDesc.includes(actLower)) {
+        score += 10;
+      }
+    }
+
+    // 3. Temp matching
+    const tempLower = (currentTempRange || '').toLowerCase().replace(/°c|°|º|c/g, '').trim();
+    if (tempLower) {
+      if (itemBestTemp.includes(tempLower) || tempLower.includes(itemBestTemp)) {
+        score += 25;
+      }
+      if (itemName.includes(tempLower) || itemDesc.includes(tempLower)) {
+        score += 10;
+      }
+    }
+
+    // 4. Name similarity / currentItem matching
+    const currentItemEl = document.getElementById('tuner-current-item');
+    const currentItemName = currentItemEl ? (currentItemEl.getAttribute('data-raw-val') || currentItemEl.textContent.trim()) : '';
+    if (currentItemName && currentItemName !== '—') {
+      const cleanCurrent = currentItemName.replace(/[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?/g, '').toLowerCase().trim();
+      if (cleanCurrent) {
+        const stopWords = ['and', 'with', 'the', 'for', 'in', 'on', 'at', 'by', 'an', 'a', 'of', 'or', 'to', 'is', 'it'];
+        const words = cleanCurrent.split(/[\s,()/\-]+/)
+          .map(w => w.trim())
+          .filter(w => w.length > 2 && !stopWords.includes(w));
+          
+        words.forEach(word => {
+          if (itemName.includes(word)) {
+            score += 20;
+          }
+          if (itemBrand.includes(word)) {
+            score += 10;
+          }
+        });
+      }
+    }
+
+    return score;
+  }
+
   function enrichItem(item) {
     const richLibrary = getRichLibrary();
     const nameStr = typeof item === 'string' ? item : (item.name || item.item || '');
@@ -337,7 +436,7 @@
       (i.brand && i.brand.toLowerCase().trim() === nameStr.toLowerCase().trim())
     ));
 
-    return {
+    const enriched = {
       name: found ? (found.displayName || found.name) : nameStr,
       brand: found ? found.brand : '',
       category: item.category || (found ? found.category : currentLogicType),
@@ -345,6 +444,9 @@
       icon: item.icon || (found ? found.icon : (window.globalGetGearIcon ? window.globalGetGearIcon(nameStr, currentLogicType) : '👕')),
       weight: found && found.weight !== undefined && found.weight !== null ? parseFloat(found.weight) : 999999
     };
+    
+    enriched.relevanceScore = calculateRelevanceScore(found || enriched);
+    return enriched;
   }
 
   function sortAlternatives(field) {
@@ -356,6 +458,20 @@
     }
     
     currentAlternatives.sort((a, b) => {
+      if (field === 'weight') {
+        const scoreA = a.relevanceScore || 0;
+        const scoreB = b.relevanceScore || 0;
+        if (scoreA !== scoreB) {
+          return alternativesSortAsc ? (scoreB - scoreA) : (scoreA - scoreB);
+        }
+        
+        let valA = a.weight;
+        let valB = b.weight;
+        if (valA < valB) return alternativesSortAsc ? -1 : 1;
+        if (valA > valB) return alternativesSortAsc ? 1 : -1;
+        return 0;
+      }
+      
       let valA = a[field];
       let valB = b[field];
       
@@ -575,8 +691,7 @@
 
   function displayAlternatives(alts) {
     currentAlternatives = (alts || []).map(item => enrichItem(item));
-    alternativesSortField = 'weight';
-    alternativesSortAsc = true;
+    alternativesSortField = '';
     sortAlternatives('weight');
   }
 
