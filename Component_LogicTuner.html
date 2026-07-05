@@ -2342,9 +2342,7 @@
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      const rawText = th.innerText.trim() || className.replace('col-', '');
-      const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
-      const label = rawText.replace(emojiRegex, '').trim();
+      const label = th.innerText.trim() || className.replace('col-', '');
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
@@ -2354,9 +2352,9 @@
       });
 
       return `
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none;">
-          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0;">
-          <span>${label}</span>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none; text-align: left; justify-content: flex-start; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0; flex-shrink: 0;">
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${label}">${label}</span>
         </label>
       `;
     }).filter(Boolean).join('');
