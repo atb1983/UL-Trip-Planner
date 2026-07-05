@@ -30,7 +30,11 @@ const CONFIG = {
       DATABASE_NAME: "trip-planner"
     };
   },
-
+  EMAIL: {
+    DEV_onboarding: "onboarding@resend.dev",
+    DEV_to_email: "atb1983@gmail.com",
+    PRODUCTION_onboarding: "onboarding@tripdialed.com"
+  },
   // Google Sheet Names (only used if DATA_SOURCE is 'SHEETS')
   SHEETS: {
     CLOTHING: "Clothing & Activities",
