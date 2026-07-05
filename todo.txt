@@ -87,7 +87,7 @@ user profile  📊 STATS OVERVIEW
 
           
 Component_ImportDialog.html
- - add some icons
+ - when importing it seems we delete the old data, we shouldn´t do that
  - the X button should be place at the right top corner
 
 

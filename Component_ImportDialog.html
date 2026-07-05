@@ -9,6 +9,7 @@
   let currentParsed2D = null;
   let currentCategory = '';
   let currentFile = null;
+  let currentDbRows = [];
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
@@ -31,10 +32,10 @@
     const overlayHTML = `
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
         <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:480px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
-          
-          <button onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:0; right:0; background:none; border:none; color:#667; cursor:pointer; padding:12px; transition:color 0.2s; display:flex; align-items:center; justify-content:center;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'" aria-label="Close">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
+
+          <button id="onboarding-import-close-btn" onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:0; right:0; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; padding:16px; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">
+            ✕
+          </button>          
           
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:20px;">
@@ -58,13 +59,8 @@
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
-              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ddd; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f1c40f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
-                Load Default recommended Data
-              </button>
-              <button onclick="window.globalCloseOnboardingImportDialog()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; background:none; border:none; color:#667; padding:8px; cursor:pointer; font-size:11px; font-weight:600; transition:color 0.2s;" onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#667'">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                Cancel and Close
+              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(52, 152, 219, 0.2); border:1px solid rgba(52, 152, 219, 0.4); color:#fff; padding:12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(52, 152, 219, 0.3)'" onmouseout="this.style.background='rgba(52, 152, 219, 0.2)'">
+                💡 Load Default recommended Data
               </button>
             </div>
           </div>
@@ -84,13 +80,11 @@
             </div>
 
             <div style="display:flex; gap:12px;">
-              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-                Back
+              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                &larr; Back
               </button>
-              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Import Now
+              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">
+                📥 Import Now
               </button>
             </div>
           </div>
@@ -111,9 +105,8 @@
             <div style="font-size:48px; margin-bottom:12px;">✅</div>
             <h3 style="margin:0 0 8px 0; font-size:18px; font-weight:800; color:#fff;">Import Completed</h3>
             <p id="onboarding-results-text" style="margin:0 0 20px 0; font-size:12px; color:#7fb3d3; line-height:1.6;"></p>
-            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:6px; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              Done
+            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">
+              🎉 Done
             </button>
           </div>
 
@@ -231,7 +224,8 @@
 
         google.script.run
           .withSuccessHandler((dbRows) => {
-            verifyAndRenderPreview(dbRows || []);
+            currentDbRows = dbRows || [];
+            verifyAndRenderPreview(currentDbRows);
           })
           .withFailureHandler((err) => {
             console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
@@ -402,8 +396,33 @@
     updateProgress(30, "Preparing import batch...");
 
     try {
-      // Re-add headers
-      const finalImportRows = [currentParsed2D[0], ...window._uniqueRowsToImport];
+      // Combine existing data with new unique rows to prevent overwriting server data.
+      const csvHeaders = currentParsed2D[0];
+      const uniqueNewRows = window._uniqueRowsToImport;
+      let finalImportRows;
+
+      // If there is existing data in the database, merge it with the new unique rows.
+      if (currentDbRows && currentDbRows.length > 1) {
+        const dbHeaders = currentDbRows[0];
+        const existingRows = currentDbRows.slice(1);
+        
+        // Re-map new rows to match the database's column order to ensure data integrity.
+        const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
+        const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
+        
+        const reorderedNewRows = uniqueNewRows.map(row => {
+          const newRow = new Array(lowerDbHeaders.length).fill('');
+          lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
+            const dbIndex = lowerDbHeaders.indexOf(csvHeader);
+            if (dbIndex !== -1) newRow[dbIndex] = row[csvIndex];
+          });
+          return newRow;
+        });
+        finalImportRows = [dbHeaders, ...existingRows, ...reorderedNewRows];
+      } else {
+        // No existing data, so just import the unique rows from the uploaded file.
+        finalImportRows = [csvHeaders, ...uniqueNewRows];
+      }
 
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
@@ -412,7 +431,7 @@
         google.script.run
           .withSuccessHandler(resolve)
           .withFailureHandler(reject)
-          .seedCategoryServer(currentCategory, finalImportRows);
+          .seedCategoryServer(currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
       });
 
       // Local storage cache updates
