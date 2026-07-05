@@ -225,6 +225,13 @@ class GearRepository {
 
   seedCategory(categoryName, rows) {
     const success = this.provider.writeCategory(categoryName, rows);
+    try {
+      const cache = CacheService.getScriptCache();
+      const cacheKey = `${this.dataSource}_GEAR_DATA_${categoryName.replace(/\s+/g, '_')}`;
+      cache.remove(cacheKey);
+    } catch (e) {
+      console.warn("Failed to clear ScriptCache in seedCategory: " + e.message);
+    }
     this._invalidateCache();
     return success;
   }
