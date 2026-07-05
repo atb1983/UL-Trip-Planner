@@ -17,6 +17,7 @@ Login,
  - if we just register an user, we can try to log the user in
  - verify domain (resend)
  - do not allow to sign in without a verified account
+ - do not use the DEV_DEV_to_email
 
 bug:
 - store the user´s location as part of the user´s session on the mongodb 
@@ -28,6 +29,7 @@ dashboard
  
 
 inspiration card
+- if we don´t have a location we can´t generate inspiration cards except mission tips.
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
 
 user profile  📊 STATS OVERVIEW 
@@ -87,6 +89,9 @@ Component_ImportDialog.html
  - the X button should be place at the right top corner
 
 
+USER PROFILE
+-  Loading stats... the loding indicator is not vertically aligned
+-  ⚙️ ACCOUNT SETTINGS  the change password and send feedback button got too much gap in between
 
 🎒 Locations & FAVOURITE LOCATIONS
 

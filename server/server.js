@@ -578,10 +578,9 @@ function setupAuthentication() {
         }
 
         // Allow developers to sign in without a confirmed email
-        if (!user.isEmailVerified && !user.isDeveloper) {
+        /* if (!user.isEmailVerified && !user.isDeveloper) {
           return done(null, false, { message: 'Please verify your email to log in.' });
-        }
-
+        } */
         return done(null, user);
       } catch (err) {
         console.error('Login error:', err);
@@ -672,11 +671,25 @@ function setupAuthentication() {
 
       await newUser.save();
 
-      // Don't auto-login — user must verify email first
-      return res.status(201).json({
-        success: true,
-        needsVerification: true,
-        message: 'Account created! Please check your email to verify your account before logging in.'
+      // Auto-login the user after registration
+      req.logIn(newUser, (err) => {
+        if (err) {
+          console.error('Auto-login after registration failed:', err);
+          return res.status(201).json({
+            success: true,
+            message: 'Account created! You can now log in.'
+          });
+        }
+        return res.status(201).json({
+          success: true,
+          user: {
+            id: newUser._id,
+            username: newUser.username,
+            email: newUser.email,
+            displayName: newUser.displayName,
+            isEmailVerified: newUser.isEmailVerified
+          }
+        });
       });
     } catch (err) {
       console.error('Registration error:', err);
