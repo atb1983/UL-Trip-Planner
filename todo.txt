@@ -44,9 +44,6 @@ user profile  📊 STATS OVERVIEW
 
 
 ⚙️ Pack Optimizer dialog - gear logic manager component
-    - sleep  system tab if grouped view. group by mode and sort by temperature (inverse) by  
-    - show the sort and filter by options if group view (filters should applied be also on that grouped table)
-    the setting´s view layout option only works with the activities and clothing tab, not with the sleep system
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
     globalAddGearItemToCellPrompt should show the globalShowEditGearModal
    

@@ -134,6 +134,7 @@
 
   let allGearItems = [];
   let currentLogicKey = '';
+  window.currentLogicIsAddMode = false;
   let currentLogicType = '';
   let currentLogicSection = ''; // To store the section (clothing, sleep, dog)
   let currentClothingState = {}; // To hold the full clothing object for the rule
@@ -189,9 +190,10 @@
 
   function updateSaveButtonVisibility() {
     const inputVal = document.getElementById('tuner-search-input').value.trim();
-    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
+    const curEl = document.getElementById('tuner-current-item');
+    const currentItem = curEl ? curEl.getAttribute('data-raw-val') || '' : '';
     const footer = document.querySelector('.ltm-footer');
-    const hasChange = inputVal && inputVal !== currentItem;
+    const hasChange = !!inputVal && (window.currentLogicIsAddMode || inputVal !== currentItem);
     if (footer) {
       footer.style.display = hasChange ? 'flex' : 'none';
     }
@@ -199,7 +201,7 @@
     // Toggle edit buttons visibility
     const editCurrentBtn = document.getElementById('ltm-edit-current-btn');
     if (editCurrentBtn) {
-      editCurrentBtn.style.display = (currentItem && currentItem !== '—') ? 'inline-block' : 'none';
+      editCurrentBtn.style.display = (!window.currentLogicIsAddMode && currentItem && currentItem !== '—') ? 'inline-block' : 'none';
     }
     const editNewBtn = document.getElementById('ltm-edit-new-btn');
     if (editNewBtn) {
@@ -228,11 +230,12 @@
     document.getElementById('logic-tuner-modal').classList.remove('hidden');
   };
 
-  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing", ruleActivity = null) {
+  window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing", ruleActivity = null, isAddMode = false) {
     currentLogicKey = logicKey;
     currentLogicType = logicType;
     currentLogicSection = logicSection;
     currentClothingState = { ...fullClothingObject };
+    window.currentLogicIsAddMode = !!isAddMode;
 
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
@@ -254,15 +257,21 @@
       </span>
     `;
 
-    const iconFn = window.globalGetGearIcon || (() => '');
-    const currentIcon = iconFn(currentItem, logicType);
-    document.getElementById('tuner-current-item-icon').textContent = currentIcon;
-
-    const enrichedCurrent = enrichItem(currentItem);
-    const currentBrand = enrichedCurrent.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${enrichedCurrent.brand}</span>` : '';
     const curEl = document.getElementById('tuner-current-item');
-    curEl.setAttribute('data-raw-val', currentItem || '');
-    curEl.innerHTML = `${currentBrand}${enrichedCurrent.name}`;
+    if (window.currentLogicIsAddMode) {
+      document.getElementById('tuner-current-item-icon').textContent = "";
+      curEl.setAttribute('data-raw-val', '');
+      curEl.innerHTML = '<i>(Adding new item)</i>';
+    } else {
+      const iconFn = window.globalGetGearIcon || (() => '');
+      const currentIcon = iconFn(currentItem, logicType);
+      document.getElementById('tuner-current-item-icon').textContent = currentIcon;
+
+      const enrichedCurrent = enrichItem(currentItem);
+      const currentBrand = enrichedCurrent.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${enrichedCurrent.brand}</span>` : '';
+      curEl.setAttribute('data-raw-val', currentItem || '');
+      curEl.innerHTML = `${currentBrand}${enrichedCurrent.name}`;
+    }
 
     document.getElementById('tuner-search-input').value = '';
     updateNewPreview('—');
@@ -735,19 +744,35 @@
 
   function saveLogicTunerChanges() {
     const selectedItem = document.getElementById('tuner-search-input').value.trim();
-    const currentItem = document.getElementById('tuner-current-item').textContent.trim();
+    const curEl = document.getElementById('tuner-current-item');
+    const currentItem = curEl ? curEl.getAttribute('data-raw-val') || '' : '';
 
     if (!selectedItem) {
       globalShowToast("Please select or type a gear item.");
       return;
     }
-    if (selectedItem === currentItem) {
+    if (!window.currentLogicIsAddMode && selectedItem === currentItem) {
       globalShowToast("No change detected.");
       globalCloseLogicTunerModal();
       return;
     }
 
-    currentClothingState[currentLogicType] = selectedItem;
+    if (window.currentLogicIsAddMode) {
+      const currentVal = currentClothingState[currentLogicType] || '-';
+      const tokens = currentVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).map(t => t.trim()).filter(Boolean);
+      if (tokens.map(t => t.toLowerCase()).includes(selectedItem.toLowerCase())) {
+        globalShowToast("Item already exists in this rule.");
+        return;
+      }
+      if (tokens.length === 1 && tokens[0] === '-') {
+        currentClothingState[currentLogicType] = selectedItem;
+      } else {
+        tokens.push(selectedItem);
+        currentClothingState[currentLogicType] = tokens.join(', ');
+      }
+    } else {
+      currentClothingState[currentLogicType] = selectedItem;
+    }
 
     const cleanedClothingState = {};
     for (let key in currentClothingState) {
