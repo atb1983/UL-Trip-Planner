@@ -447,38 +447,37 @@
     </div>
 
     <!-- Account Settings Section -->
-    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
-      <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
-        ⚙️ ACCOUNT SETTINGS
-      </span>
-    </div>
-    
-    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
-      
-      <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
-        <span style="font-size: 15px; flex-shrink:0;">🔒</span>
-        <span style="flex:1;">Change Password</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">
+  <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+    ⚙️ ACCOUNT SETTINGS
+  </span>
+</div>
 
-      <button onclick="window.globalOpenAccountDialog('feedback')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
-        <span style="font-size: 15px; flex-shrink:0;">💬</span>
-        <span style="flex:1;">Send Feedback</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+<div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); margin-top: 0px;">
+  
+  <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+    <span style="font-size: 15px; flex-shrink:0;">🔒</span>
+    <span style="flex:1;">Change Password</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
 
-      <button onclick="window.globalOpenAccountDialog('delete')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
-        <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
-        <span style="flex:1;">Delete Account</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+  <button onclick="window.globalOpenAccountDialog('feedback')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
+    <span style="font-size: 15px; flex-shrink:0;">💬</span>
+    <span style="flex:1;">Send Feedback</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
 
-      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
-        <span style="font-size: 15px; flex-shrink:0;">🚪</span>
-        <span>Sign Out</span>
-      </button>
-    </div>
-  </div>
+  <button onclick="window.globalOpenAccountDialog('delete')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 10;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
+    <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
+    <span style="flex:1;">Delete Account</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
+
+  <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+    <span style="font-size: 15px; flex-shrink:0;">🚪</span>
+    <span>Sign Out</span>
+  </button>
+</div>
 
   <!-- Focused Account Action Overlay -->
   <div id="profile-action-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:20000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">

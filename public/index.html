@@ -4623,12 +4623,25 @@ function globalShowErrorOverlay(r) {
   document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
   document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
   document.getElementById('error-overlay').classList.remove('hidden');
-  document.getElementById('loader').classList.add('hidden');
+  // Use the granular hide path with a short fade so the error overlay appears
+  // without leaving the loader stuck mid-animation on screen.
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
 }
 function globalHandleGlobalError(err) {
   isProcessing = false;
-  const loader = document.getElementById('loader');
-  if (loader) loader.classList.add('hidden');
+  // Granular fast-hide on failure so the user sees the error overlay
+  // immediately rather than after a 450ms safety delay.
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
 
   // Re-enable Start Planning button if error occurred during initiation
   const planBtn = document.querySelector('#step-3 .nav-buttons button:last-child');
@@ -4658,6 +4671,96 @@ function globalShowToast(message, type = 'info', duration = 3500) {
   setTimeout(() => toast.classList.remove('show'), duration);
 }
 window.globalShowToast = globalShowToast;
+
+/**
+ * Granular loader-progress API for the dashboard overlay.
+ * Updates text, sub-text, and progress bar of `#loader` and optionally shows it.
+ * Safe to call before the loader DOM is mounted — early calls are queued and
+ * flushed on DOMContentLoaded so first-run scripts can stage progress immediately.
+ *
+ * `globalHideLoader` enforces a minimum display time so fast cache hits don't
+ * cause the overlay to flicker on and off; it pairs the existing fade-out
+ * transition with a stable visual baseline.
+ */
+window._globalLoaderState = {
+  displayedAt: 0,
+  minDurationMs: 450,
+  queue: []
+};
+
+function globalUpdateLoader(percent, message, subMessage, showLoader) {
+  const loaderEl = document.getElementById('loader');
+
+  // Queue calls arriving before the loader DOM is mounted so the first stage
+  // ("Booting Trip Planner…") still appears during the very early boot window.
+  if (!loaderEl) {
+    window._globalLoaderState.queue.push({ percent, message, subMessage, showLoader });
+    return;
+  }
+
+  if (typeof message === 'string') {
+    const el = document.getElementById('loader-message');
+    if (el) el.innerText = message;
+  }
+  if (typeof subMessage === 'string') {
+    const el = document.getElementById('loader-sub-message');
+    if (el) el.innerText = subMessage;
+  }
+  if (typeof percent === 'number' && !isNaN(percent)) {
+    const el = document.getElementById('main-loader-progress');
+    if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
+  }
+
+  if (showLoader && loaderEl.classList.contains('hidden')) {
+    loaderEl.classList.remove('hidden');
+    loaderEl.classList.remove('loader-fade-out');
+    if (!window._globalLoaderState.displayedAt) {
+      window._globalLoaderState.displayedAt = Date.now();
+    }
+  }
+}
+window.globalUpdateLoader = globalUpdateLoader;
+
+function globalHideLoader(opts) {
+  const loaderEl = document.getElementById('loader');
+  if (!loaderEl) return;
+
+  const options = opts || {};
+  // `skipMinDelay` is reserved for fast paths (errors, top-level navigation).
+  // We hide immediately without any fade so RPC failures aren't perceived as
+  // laggy — the error overlay draws on top within the same frame.
+  if (options.skipMinDelay) {
+    loaderEl.classList.add('hidden');
+    window._globalLoaderState.displayedAt = 0;
+    return;
+  }
+
+  // Anti-flash: enforce the minimum display window so a cache hit doesn't
+  // flicker the overlay on/off faster than the user can perceive it.
+  // `displayedAt` is only stamped on the first `showLoader: true` call per
+  // session; subsequent text updates deliberately don't reset it so the
+  // anti-flash window elapses from the original show moment.
+  const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
+  const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+
+  setTimeout(() => {
+    loaderEl.classList.add('loader-fade-out');
+    setTimeout(() => {
+      loaderEl.classList.add('hidden');
+      window._globalLoaderState.displayedAt = 0;
+    }, 400); // matches the existing loader-fade-out transition duration
+  }, waitMs);
+}
+window.globalHideLoader = globalHideLoader;
+
+// Drain queued progress updates once the loader DOM is in place.
+document.addEventListener('DOMContentLoaded', () => {
+  const queue = window._globalLoaderState.queue;
+  while (queue.length > 0) {
+    const q = queue.shift();
+    globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
+  }
+});
 
 /**
  * Updates the storage quota indicator in the global menu.
@@ -6767,7 +6870,24 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
   </div>
 
   <script>
-  // Shared temperature ranges and styling
+  /**
+ * Config_App.js
+ * Centralized client-side configuration for shared constants like activities and temperature ranges.
+ */
+
+const UNIFIED_ACTIVITIES = [
+  // 'all' is a special case for rules, not a user-selectable activity for planning.
+  { value: 'walk', icon: '🚶', label: 'Walk', planningLabel: 'Walk 🚶', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.' },
+  { value: 'hike', icon: '🏔️', label: 'Hike', planningLabel: 'Hiking 🏔️', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.' },
+  { value: 'run', icon: '🏃', label: 'Run', planningLabel: 'Running 🏃', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.' },
+  { value: 'cycle', icon: '🚴', label: 'Cycle', planningLabel: 'Cycling 🚴', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.' }
+];
+
+const UNIFIED_ACTIVITIES_WITH_ALL = [
+    { value: 'all', label: 'All Activities', icon: '🌐' },
+    ...UNIFIED_ACTIVITIES.map(a => ({ value: a.value, label: `${a.icon} ${a.label}`, icon: a.icon }))
+];
+
 const UNIFIED_TEMP_RANGES = [
   { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
   { val: 'gt18', label: '>18º', i: '🔥' },
@@ -6804,9 +6924,13 @@ function getTempStyles(val) {
   }
 }
 
-globalThis.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
-globalThis.getTempStyles = getTempStyles;
-
+// Expose to global scope for access in other components and iframes
+if (typeof window !== 'undefined') {
+  window.UNIFIED_ACTIVITIES = UNIFIED_ACTIVITIES;
+  window.UNIFIED_ACTIVITIES_WITH_ALL = UNIFIED_ACTIVITIES_WITH_ALL;
+  window.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
+  window.getTempStyles = getTempStyles;
+}
   </script>
   
   <script>
@@ -7255,9 +7379,11 @@ globalThis.getTempStyles = getTempStyles;
     tipText.style.color = 'rgba(255,255,255,0.35)';
     tipText.style.fontSize = '10px';
     tipText.style.textAlign = 'center';
-    tipText.textContent = isEditable 
-      ? '💡 Click any hotspot on the figure to select recommended gear.'
-      : '💡 Click any hotspot on the figure to customize its suggested gear.';
+    tipText.textContent = isNew
+      ? 'Configure the activity and temperature range for your new rule.'
+      : (isEditable 
+        ? '💡 Click any hotspot on the figure to select recommended gear.'
+        : '💡 Click any hotspot on the figure to customize its suggested gear.');
     
     let controlsRow = null;
     if (isEditable) {
@@ -7270,6 +7396,7 @@ globalThis.getTempStyles = getTempStyles;
       const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
       const isRun = normActVal.includes('run');
       const isAll = !isWalk && !isHike && !isCycle && !isRun;
+
 
       const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
       const cleanTempText = (tempText || '').toLowerCase().replace(/\s+/g, '');
@@ -7289,24 +7416,18 @@ globalThis.getTempStyles = getTempStyles;
       }
       const loadoutVal = loadout.toLowerCase();
       
-      const unifiedActivities = [
-        { value: 'All', label: 'All' },
-        { value: 'Walk 🚶', label: '🚶 Walk' },
-        { value: 'Hiking 🏔️', label: '🏔️ Hike' },
-        { value: 'Cycling 🚴', label: '🚴 Cycle' },
-        { value: 'Running 🏃', label: '🏃 Run' }
-      ];
+      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
 
       const actSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${unifiedActivities.map(a => {
-              const isSelected = (a.value === 'All' && isAll) || 
-                                 (a.value === 'Walk 🚶' && isWalk) ||
-                                 (a.value === 'Hiking 🏔️' && isHike) ||
-                                 (a.value === 'Cycling 🚴' && isCycle) ||
-                                 (a.value === 'Running 🏃' && isRun) ? 'selected' : '';
+              const isSelected = (a.value === 'all' && isAll) || 
+                                 (a.value === 'walk' && isWalk) ||
+                                 (a.value === 'hike' && isHike) ||
+                                 (a.value === 'cycle' && isCycle) ||
+                                 (a.value === 'run' && isRun) ? 'selected' : '';
               return `<option value="${a.value}" ${isSelected}>${a.label}</option>`;
             }).join('')}
           </select>
@@ -7360,15 +7481,15 @@ globalThis.getTempStyles = getTempStyles;
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
  
     const actionCloseBtn = targetDoc.createElement('button');
-    actionCloseBtn.textContent = 'Cancel';
-    actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
+    actionCloseBtn.innerHTML = '❌ Cancel';
+    actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
     
     buttonRow.appendChild(actionCloseBtn);
  
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
-      saveBtn.textContent = isNew ? 'Create Rule' : 'Save Changes';
-      saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease;';
+      saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
+      saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
       
       saveBtn.onclick = () => {
         const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
@@ -7382,7 +7503,7 @@ globalThis.getTempStyles = getTempStyles;
       };
       buttonRow.appendChild(saveBtn);
     } else {
-      actionCloseBtn.textContent = 'Close Preview';
+      actionCloseBtn.innerHTML = '❌ Close Preview';
     }
  
     const tooltip = targetDoc.createElement('div');
@@ -7412,7 +7533,9 @@ globalThis.getTempStyles = getTempStyles;
     if (isEditable && controlsRow) {
       modal.appendChild(controlsRow);
     }
-    modal.appendChild(body);
+    if (!isNew) {
+      modal.appendChild(body);
+    }
     modal.appendChild(footer);
  
     // Inline picker overlay inside the modal
@@ -13683,7 +13806,7 @@ globalThis.getTempStyles = getTempStyles;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
     overlay.innerHTML = `
-      <div class="edit-modal-card" style="background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); width: 560px; max-width: 95%; border-radius: 16px; padding: 15px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 95vh; overflow-y: auto;">
+      <div class="edit-modal-card" style="background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); width: 720px; max-width: 95%; height: 800px; max-height: 90%; border-radius: 16px; padding: 15px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 95vh; overflow-y: auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <h3 style="margin: 0; font-size: 15px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">
             ${itemData.name ? '✏️ Edit Gear Item' : '➕ Create New Gear Item'}
@@ -13706,7 +13829,7 @@ globalThis.getTempStyles = getTempStyles;
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="edit-gear-tabs-container" style="position: relative; height: 350px; overflow-y: auto; overflow-x: hidden;">
+          <div id="edit-gear-tabs-container" style="position: relative; height: 450px; overflow-y: auto; overflow-x: hidden;">
             <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
               <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
               <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
@@ -16500,26 +16623,7 @@ document.addEventListener('click', (event) => {
   function renderPluginsModalWithTiers(tiers, userApiKeys, isDeveloper) {
     window.currentPluginsApiKeys = { ...userApiKeys };
 
-    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
-    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
-    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
-    const trends = localStorage.getItem('plugin_trends') !== 'false';
-    const insights = localStorage.getItem('plugin_insights') !== 'false';
-    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
-    const sky = localStorage.getItem('plugin_sky') !== 'false';
-    const tips = localStorage.getItem('plugin_tips') !== 'false';
-    const locations = localStorage.getItem('plugin_locations') !== 'false';
-    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
-    const mock = localStorage.getItem('plugin_mock') !== 'false';
-    const history = localStorage.getItem('plugin_history') !== 'false';
-    const weather = localStorage.getItem('plugin_weather') !== 'false';
-    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
-    const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
-
-    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-    const actHike = localStorage.getItem('activity_Hike') !== 'false';
-    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-    const actRun = localStorage.getItem('activity_Run') !== 'false';
+    const getPluginState = (id) => localStorage.getItem(`plugin_${id}`) !== 'false';
 
     const renderPluginCard = (id, label, icon, desc, isChecked) => {
       const tier = tiers[id] || 'basic';
@@ -16599,21 +16703,21 @@ document.addEventListener('click', (event) => {
     };
 
     const pluginList = [
-      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isChecked: celestial, isCard: false, category: 'Astronomy' },
-      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isChecked: lunar, isCard: false, category: 'Astronomy' },
-      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isChecked: sky, isCard: true, category: 'Astronomy' },
-      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isChecked: weather, isCard: true, category: 'Meteorology' },
-      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isChecked: trends, isCard: true, category: 'Meteorology' },
-      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isChecked: geolocation, isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isChecked: locations, isCard: true, category: 'Location Services' },
-      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isChecked: logicManager, isCard: false, category: 'Planning Utilities' },
-      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isChecked: inspiration, isCard: true, category: 'Planning Utilities' },
-      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isChecked: packwizard, isCard: false, category: 'Planning Utilities' },
-      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isChecked: mock, isCard: false, category: 'Planning Utilities' },
-      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isChecked: history, isCard: false, category: 'Planning Utilities' },
-      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isChecked: insights, isCard: true, category: 'Planning Utilities' },
-      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isChecked: pitch, isCard: true, category: 'Planning Utilities' },
-      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isChecked: tips, isCard: true, category: 'Planning Utilities' }
+      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, category: 'Astronomy' },
+      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, category: 'Astronomy' },
+      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, category: 'Astronomy' },
+      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, category: 'Meteorology' },
+      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, category: 'Meteorology' },
+      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, category: 'Location Services' },
+      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, category: 'Location Services' },
+      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, category: 'Planning Utilities' },
+      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, category: 'Planning Utilities' },
+      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, category: 'Planning Utilities' },
+      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, category: 'Planning Utilities' },
+      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isCard: false, category: 'Planning Utilities' },
+      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, category: 'Planning Utilities' },
+      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
+      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -16635,6 +16739,8 @@ document.addEventListener('click', (event) => {
       'Planning Utilities': { icon: '🛠️', color: '#f1c40f' }
     };
 
+    const activities = window.UNIFIED_ACTIVITIES || [];
+
     const activitiesCardHtml = `
           <!-- The 4 Activities Sub-control -->
           <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
@@ -16647,18 +16753,11 @@ document.addEventListener('click', (event) => {
             </div>
             
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Walk" ${actWalk ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚶 Walk
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Hike" ${actHike ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏔️ Hike
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Cycle" ${actCycle ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🚴 Cycle
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <input type="checkbox" id="act-Run" ${actRun ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> 🏃 Run
-              </label>
+              ${activities.map(act => `
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                  <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> ${act.icon} ${act.label}
+                </label>
+              `).join('')}
             </div>
           </div>
     `;
@@ -16761,12 +16860,10 @@ document.addEventListener('click', (event) => {
   window.globalToggleSelectAllPlugins = globalToggleSelectAllPlugins;
 
   async function globalSavePlugins() {
-    const actWalk = document.getElementById('act-Walk').checked;
-    const actHike = document.getElementById('act-Hike').checked;
-    const actCycle = document.getElementById('act-Cycle').checked;
-    const actRun = document.getElementById('act-Run').checked;
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    const activityStates = activities.map(act => document.getElementById(`act-${act.label}`).checked);
 
-    if (!actWalk && !actHike && !actCycle && !actRun) {
+    if (activityStates.every(s => s === false)) {
       alert("⚠️ You must enable at least one activity option!");
       return;
     }
@@ -16781,15 +16878,11 @@ document.addEventListener('click', (event) => {
       }
     });
 
-    localStorage.setItem('activity_Walk', actWalk);
-    localStorage.setItem('activity_Hike', actHike);
-    localStorage.setItem('activity_Cycle', actCycle);
-    localStorage.setItem('activity_Run', actRun);
-
-    preferences['activity_Walk'] = actWalk;
-    preferences['activity_Hike'] = actHike;
-    preferences['activity_Cycle'] = actCycle;
-    preferences['activity_Run'] = actRun;
+    activities.forEach((act, i) => {
+      const key = `activity_${act.label}`;
+      localStorage.setItem(key, activityStates[i]);
+      preferences[key] = activityStates[i];
+    });
 
     // Save to database
     try {
@@ -16847,11 +16940,6 @@ document.addEventListener('click', (event) => {
     const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
 
-    const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-    const actHike = localStorage.getItem('activity_Hike') !== 'false';
-    const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-    const actRun = localStorage.getItem('activity_Run') !== 'false';
-
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
@@ -16880,24 +16968,18 @@ document.addEventListener('click', (event) => {
 
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
-    const walkOpt = actOpts ? actOpts.querySelector('[data-value^="Walk"]') : null;
-    const hikeOpt = actOpts ? actOpts.querySelector('[data-value^="Hiking"]') : null;
-    const cycleOpt = actOpts ? actOpts.querySelector('[data-value^="Cycling"]') : null;
-    const runOpt = actOpts ? actOpts.querySelector('[data-value^="Running"]') : null;
-
-    if (walkOpt) walkOpt.style.display = actWalk ? 'flex' : 'none';
-    if (hikeOpt) hikeOpt.style.display = actHike ? 'flex' : 'none';
-    if (cycleOpt) cycleOpt.style.display = actCycle ? 'flex' : 'none';
-    if (runOpt) runOpt.style.display = actRun ? 'flex' : 'none';
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    let showActivitiesSection = false;
 
     const actSelect = document.getElementById('act-in');
     if (actSelect) {
-      Array.from(actSelect.options).forEach(opt => {
-        if (opt.value.startsWith('Walk')) opt.disabled = !actWalk;
-        if (opt.value.startsWith('Hiking')) opt.disabled = !actHike;
-        if (opt.value.startsWith('Cycling')) opt.disabled = !actCycle;
-        if (opt.value.startsWith('Running')) opt.disabled = !actRun;
+      activities.forEach(act => {
+        const isEnabled = localStorage.getItem(`activity_${act.label}`) !== 'false';
+        if (isEnabled) showActivitiesSection = true;
+        const opt = Array.from(actSelect.options).find(o => o.value === act.planningLabel);
+        if (opt) opt.disabled = !isEnabled;
       });
+
       if (actSelect.selectedOptions[0]?.disabled) {
         const firstEnabled = Array.from(actSelect.options).find(o => !o.disabled);
         if (firstEnabled) {
@@ -16907,7 +16989,6 @@ document.addEventListener('click', (event) => {
       }
     }
 
-    const showActivitiesSection = (actWalk || actHike || actCycle || actRun);
     if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
     if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
 
@@ -17433,38 +17514,37 @@ document.addEventListener('click', (event) => {
     </div>
 
     <!-- Account Settings Section -->
-    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
-      <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
-        ⚙️ ACCOUNT SETTINGS
-      </span>
-    </div>
-    
-    <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
-      
-      <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
-        <span style="font-size: 15px; flex-shrink:0;">🔒</span>
-        <span style="flex:1;">Change Password</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">
+  <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+    ⚙️ ACCOUNT SETTINGS
+  </span>
+</div>
 
-      <button onclick="window.globalOpenAccountDialog('feedback')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
-        <span style="font-size: 15px; flex-shrink:0;">💬</span>
-        <span style="flex:1;">Send Feedback</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+<div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); margin-top: 0px;">
+  
+  <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+    <span style="font-size: 15px; flex-shrink:0;">🔒</span>
+    <span style="flex:1;">Change Password</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
 
-      <button onclick="window.globalOpenAccountDialog('delete')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
-        <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
-        <span style="flex:1;">Delete Account</span>
-        <span style="opacity:0.35; font-size:13px;">›</span>
-      </button>
+  <button onclick="window.globalOpenAccountDialog('feedback')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
+    <span style="font-size: 15px; flex-shrink:0;">💬</span>
+    <span style="flex:1;">Send Feedback</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
 
-      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
-        <span style="font-size: 15px; flex-shrink:0;">🚪</span>
-        <span>Sign Out</span>
-      </button>
-    </div>
-  </div>
+  <button onclick="window.globalOpenAccountDialog('delete')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 10;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
+    <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
+    <span style="flex:1;">Delete Account</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
+
+  <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+    <span style="font-size: 15px; flex-shrink:0;">🚪</span>
+    <span>Sign Out</span>
+  </button>
+</div>
 
   <!-- Focused Account Action Overlay -->
   <div id="profile-action-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:20000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
@@ -17975,20 +18055,20 @@ function globalRenderActivityOptions() {
   const input = document.getElementById('act-in');
   if (!container || !input) return;
 
-  const actWalk = localStorage.getItem('activity_Walk') !== 'false';
-  const actHike = localStorage.getItem('activity_Hike') !== 'false';
-  const actCycle = localStorage.getItem('activity_Cycle') !== 'false';
-  const actRun = localStorage.getItem('activity_Run') !== 'false';
+  const activities = (window.UNIFIED_ACTIVITIES || []).filter(act => {
+    const key = `activity_${act.label}`;
+    return localStorage.getItem(key) !== 'false';
+  });
 
   // Preserve existing selection or default to first enabled activity
   let currentValue = input.value || 'Walk 🚶';
   
-  const options = [
-    { value: 'Walk 🚶', icon: '🚶', label: 'Walk', tooltip: '<b>LOW INTENSITY</b><br>Baseline metabolism. Calculations use standard 1x hydration and energy multipliers.', enabled: actWalk },
-    { value: 'Hiking 🏔️', icon: '🏔️', label: 'Hike', tooltip: '<b>MEDIUM INTENSITY</b><br>Calculations include a 20% boost to energy and hydration needs based on trail dynamics.', enabled: actHike },
-    { value: 'Running 🏃', icon: '🏃', label: 'Run', tooltip: '<b>HIGH INTENSITY</b><br>Accelerated depletion (+50% hydration). Triggers chafe alerts and stricter pet safety thresholds.', enabled: actRun },
-    { value: 'Cycling 🚴', icon: '🚴', label: 'Cycle', tooltip: '<b>HIGH INTENSITY</b><br>Peak hydration needs. Triggers wind stability alerts and increased convective cooling.', enabled: actCycle }
-  ].filter(opt => opt.enabled);
+  const options = activities.map(act => ({
+    value: act.planningLabel,
+    icon: act.icon,
+    label: act.label,
+    tooltip: act.tooltip
+  }));
 
   if (options.length > 0 && !options.some(opt => opt.value === currentValue)) {
     currentValue = options[0].value;
@@ -18557,8 +18637,14 @@ window.globalClearCache = globalClearCache;
 
 function globalHandleGlobalError(err) {
   isProcessing = false;
-  const loader = document.getElementById('loader');
-  if (loader) loader.classList.add('hidden');
+  // Use the granular fast-hide path on RPC failures so the message surfaces
+  // immediately, not after the loader's anti-flash minimum delay.
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
   globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
 }
 window.globalHandleGlobalError = globalHandleGlobalError;
@@ -18569,7 +18655,11 @@ function globalShowErrorOverlay(r) {
   document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
   document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
   document.getElementById('error-overlay').classList.remove('hidden');
-  document.getElementById('loader').classList.add('hidden');
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    document.getElementById('loader').classList.add('hidden');
+  }
 }
 window.globalShowErrorOverlay = globalShowErrorOverlay;
 
@@ -21615,10 +21705,18 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
     lastApiResult = r;
     localStorage.setItem('lastApiResult', JSON.stringify(r)); // Store the full result client-side
-    
+
     // Initialize journal draft with dynamic title and tags for new trips
     if (r.isNewTrip && window.globalInitializeJournalDraft) {
       window.globalInitializeJournalDraft(r);
+    }
+
+    // Reach the final draw stage so the granular loader message reflects the
+    // transition between data processing and UI hydration. The actual overlay
+    // hide is handled by the existing fade-out block below to avoid double
+    // animations.
+    if (typeof globalUpdateLoader === 'function') {
+      globalUpdateLoader(100, 'Drawing dashboard', 'Hydrating component cards…');
     }
 
     const loader = document.getElementById('loader');
@@ -22890,6 +22988,11 @@ window.GearDataImporter = GearDataImporter;
  * Checks if the welcome message has been seen and shows the import dialog if not.
  */
 async function handleFirstRun() {
+  // The first-run check stalls on a server RPC — surface what the loader is
+  // doing so the user isn't staring at a spinner with no context.
+  if (typeof globalUpdateLoader === 'function') {
+    globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…');
+  }
   let hasServerData = false;
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     try {
@@ -23255,6 +23358,12 @@ async function globalImportSampleData(onProgress) {
   }
   
   const reportProgress = (percent, msg) => {
+    // Mirror step progress into the global dashboard loader so the longer
+    // import sequence stays legible even when the welcome dialog is dismissed.
+    if (typeof globalUpdateLoader === 'function') {
+      const outerPercent = Math.round(45 + percent * 0.4); // 10–100 maps to 49–85
+      globalUpdateLoader(outerPercent, 'Importing default systems', msg);
+    }
     if (typeof onProgress === 'function') {
       onProgress(percent, msg);
     }
@@ -23466,8 +23575,15 @@ window.addEventListener('load', function() {
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
   document.getElementById('setup-view').classList.add('hidden');
-  document.getElementById('loader').classList.remove('hidden');
-  
+  // Granular boot stage: surface the telemetry read so the loader has live text
+  // while waiting for `getLastMissionState` to resolve. Falls back to the
+  // historic CSS toggle if the helper hasn't loaded yet for any reason.
+  if (typeof globalUpdateLoader === 'function') {
+    globalUpdateLoader(50, 'Fetching telemetry', 'Reading last trip configuration…', true);
+  } else {
+    document.getElementById('loader').classList.remove('hidden');
+  }
+
   // Start cyclical tip updates during loading
   updateLoaderTip();
   const tipCycle = setInterval(updateLoaderTip, 4000);
@@ -23918,20 +24034,34 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     // Loader becomes a non-intrusive progress overlay
     loader.classList.remove('loader-fade-out');
     loader.classList.remove('hidden');
-    
-    updateLoaderTip();
-    const loaderMessage = document.getElementById('loader-message');
-    if (loaderMessage) loaderMessage.innerText = "Beaming Telemetry...";
 
-      const progressBar = document.getElementById('main-loader-progress');
-      if (progressBar) {
-        progressBar.style.width = '0%';
-        let p = 0;
-        progressInterval = setInterval(() => {
-          p += (100 - p) * 0.12; // Smooth asymptotic progress
-          progressBar.style.width = p + '%';
-        }, 200);
+    updateLoaderTip();
+
+    // Granular stage during `process()`: keep the loader message in sync with
+    // the asymptotic progress bar. We start at 60% and round up to 95% so the
+    // success handler can take ownership of the 100% mark on draw.
+    const planProgressBase = 60;
+    const progressBar = document.getElementById('main-loader-progress');
+    if (typeof globalUpdateLoader === 'function') {
+      globalUpdateLoader(planProgressBase, 'Computing mission plan', 'Calibrating forecast parameters…');
+    } else {
+      const loaderMessage = document.getElementById('loader-message');
+      if (loaderMessage) loaderMessage.innerText = "Computing mission plan…";
+      if (progressBar) progressBar.style.width = '0%';
+    }
+
+    let p = 0;
+    progressInterval = setInterval(() => {
+      p += (100 - p) * 0.12; // Smooth asymptotic progress
+      if (typeof globalUpdateLoader === 'function') {
+        // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
+        // visually tracks the calculation but never claims completion.
+        const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
+        globalUpdateLoader(mapped, null, null);
+      } else if (progressBar) {
+        progressBar.style.width = Math.min(95, p) + '%';
       }
+    }, 200);
 
       // New calculations clear any existing deployment locks
       window.isMissionLocked = false;
@@ -23987,10 +24117,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       .withSuccessHandler(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
-        const progressBar = document.getElementById('main-loader-progress');
-        if (progressBar) progressBar.style.width = '100%';
+        // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
+        // and the actual overlay hide. Keeping a single source of truth for the
+        // draw transition avoids redundant progress churn.
 
-        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); 
+        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
         globalDraw(r, targetTab); // No change here
         if (callback) callback(); })
       .withFailureHandler(err => {
@@ -24196,6 +24327,7 @@ window.process = process;
   let currentParsed2D = null;
   let currentCategory = '';
   let currentFile = null;
+  let currentDbRows = [];
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
@@ -24218,8 +24350,10 @@ window.process = process;
     const overlayHTML = `
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
         <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:480px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
-          
-          <button onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:16px; right:16px; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
+
+          <button id="onboarding-import-close-btn" onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:0; right:0; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; padding:16px; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">
+            ✕
+          </button>          
           
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:20px;">
@@ -24232,7 +24366,9 @@ window.process = process;
             <div id="onboarding-drag-zone" 
               style="border: 2px dashed rgba(52, 152, 219, 0.4); border-radius: 12px; padding: 36px 20px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; text-align: center;"
               onclick="document.getElementById('onboarding-file-input').click()">
-              <span id="onboarding-zone-icon" style="font-size: 32px; transition: transform 0.2s;">📄</span>
+              <span id="onboarding-zone-icon" style="transition: transform 0.2s; display:flex; align-items:center; justify-content:center;">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(52,152,219,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </span>
               <span id="onboarding-zone-text" style="font-weight: 700; font-size: 13px; color: #fff;">Drag & drop your CSV file here</span>
               <span style="font-size: 11px; color: rgba(255,255,255,0.4);">or click to browse files</span>
             </div>
@@ -24241,11 +24377,8 @@ window.process = process;
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
-              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ddd; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(52, 152, 219, 0.2); border:1px solid rgba(52, 152, 219, 0.4); color:#fff; padding:12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(52, 152, 219, 0.3)'" onmouseout="this.style.background='rgba(52, 152, 219, 0.2)'">
                 💡 Load Default recommended Data
-              </button>
-              <button onclick="window.globalCloseOnboardingImportDialog()" style="width:100%; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#667; padding:8px; cursor:pointer; font-size:11px; font-weight:600; transition:color 0.2s;" onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#667'">
-                Cancel and Close
               </button>
             </div>
           </div>
@@ -24265,8 +24398,12 @@ window.process = process;
             </div>
 
             <div style="display:flex; gap:12px;">
-              <button onclick="window.globalBackToUpload()" style="flex:1; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">Back</button>
-              <button onclick="window.globalStartProcessImport()" style="flex:1; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">Import Now</button>
+              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                &larr; Back
+              </button>
+              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">
+                📥 Import Now
+              </button>
             </div>
           </div>
 
@@ -24286,7 +24423,9 @@ window.process = process;
             <div style="font-size:48px; margin-bottom:12px;">✅</div>
             <h3 style="margin:0 0 8px 0; font-size:18px; font-weight:800; color:#fff;">Import Completed</h3>
             <p id="onboarding-results-text" style="margin:0 0 20px 0; font-size:12px; color:#7fb3d3; line-height:1.6;"></p>
-            <button onclick="window.globalFinishImportFlow()" style="width:100%; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">Done</button>
+            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">
+              🎉 Done
+            </button>
           </div>
 
         </div>
@@ -24403,7 +24542,8 @@ window.process = process;
 
         google.script.run
           .withSuccessHandler((dbRows) => {
-            verifyAndRenderPreview(dbRows || []);
+            currentDbRows = dbRows || [];
+            verifyAndRenderPreview(currentDbRows);
           })
           .withFailureHandler((err) => {
             console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
@@ -24574,8 +24714,33 @@ window.process = process;
     updateProgress(30, "Preparing import batch...");
 
     try {
-      // Re-add headers
-      const finalImportRows = [currentParsed2D[0], ...window._uniqueRowsToImport];
+      // Combine existing data with new unique rows to prevent overwriting server data.
+      const csvHeaders = currentParsed2D[0];
+      const uniqueNewRows = window._uniqueRowsToImport;
+      let finalImportRows;
+
+      // If there is existing data in the database, merge it with the new unique rows.
+      if (currentDbRows && currentDbRows.length > 1) {
+        const dbHeaders = currentDbRows[0];
+        const existingRows = currentDbRows.slice(1);
+        
+        // Re-map new rows to match the database's column order to ensure data integrity.
+        const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
+        const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
+        
+        const reorderedNewRows = uniqueNewRows.map(row => {
+          const newRow = new Array(lowerDbHeaders.length).fill('');
+          lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
+            const dbIndex = lowerDbHeaders.indexOf(csvHeader);
+            if (dbIndex !== -1) newRow[dbIndex] = row[csvIndex];
+          });
+          return newRow;
+        });
+        finalImportRows = [dbHeaders, ...existingRows, ...reorderedNewRows];
+      } else {
+        // No existing data, so just import the unique rows from the uploaded file.
+        finalImportRows = [csvHeaders, ...uniqueNewRows];
+      }
 
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
@@ -24584,7 +24749,7 @@ window.process = process;
         google.script.run
           .withSuccessHandler(resolve)
           .withFailureHandler(reject)
-          .seedCategoryServer(currentCategory, finalImportRows);
+          .seedCategoryServer(currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
       });
 
       // Local storage cache updates
@@ -24703,9 +24868,25 @@ window.process = process;
 
   <script>
       // This logic runs after all includes are loaded.
+      // Emit granular progress so the dashboard loader has live context text
+      // during the very first paint — globalUpdateLoader is queue-safe and
+      // drains any pre-DOM updates once #loader is mounted.
+      // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
+      // Stage 30 ("Checking identity") is set by FirstRunHandler just before
+      // its server RPC, so we don't double-update here.
       document.addEventListener('DOMContentLoaded', () => {
-        if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-        if (typeof handleFirstRun === 'function') handleFirstRun();
+        if (typeof globalUpdateLoader === 'function') {
+          globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
+        }
+        if (typeof globalApplyPlugins === 'function') {
+          if (typeof globalUpdateLoader === 'function') {
+            globalUpdateLoader(20, 'Loading workspace', 'Applying preset…');
+          }
+          globalApplyPlugins();
+        }
+        if (typeof handleFirstRun === 'function') {
+          handleFirstRun();
+        }
       });
   </script>
 
@@ -24738,7 +24919,9 @@ window.process = process;
         customDurationHours: p.customDurationHours || null
       };
 
-      if (typeof window.showLoader === 'function') window.showLoader();
+      if (typeof window.globalUpdateLoader === 'function') {
+        window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
+      }
 
       google.script.run
         .withSuccessHandler(res => {
@@ -24846,15 +25029,47 @@ window.process = process;
     function globalSelectLocation(name, lat, lon, activity = null, time = null) {
       console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
-      // Update the location input
-      const cityInput = document.getElementById('city-input');
-      if (cityInput) {
-        cityInput.value = name;
-      }
-
       // Store coordinates if provided
       if (lat && lon) {
         localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+      }
+      if (name) {
+        localStorage.setItem('user_location_name', name);
+      }
+
+      // Update the modern location component input (loc-in) in step 1
+      const locIn = document.getElementById('loc-in');
+      if (locIn && name) {
+        locIn.value = name;
+        locIn.dataset.validated = 'true';
+        locIn.dataset.resolvedName = name;
+        if (lat && lon) {
+          locIn.dataset.lat = lat;
+          locIn.dataset.lon = lon;
+        }
+        if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      }
+
+      // Also update the legacy city-input if present
+      const cityInput = document.getElementById('city-input');
+      if (cityInput && name) {
+        cityInput.value = name;
+      }
+
+      // Automatically set the activity on step 2 if provided
+      if (activity && typeof window.globalSetActivity === 'function') {
+        // Reconstruct full activity name with emoji, since globalSetActivity expects e.g. "Hiking 🏔️"
+        const activityMap = {
+          'Walk': 'Walk 🚶',
+          'Hike': 'Hiking 🏔️',
+          'Hiking': 'Hiking 🏔️',
+          'Cycle': 'Cycling 🚴',
+          'Cycling': 'Cycling 🚴',
+          'Run': 'Running 🏃',
+          'Running': 'Running 🏃'
+        };
+        const fullActivity = activityMap[activity] || activity;
+        window.globalSetActivity(fullActivity);
       }
 
       // Prefill mission parameters with the selected location

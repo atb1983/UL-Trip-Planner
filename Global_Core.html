@@ -549,12 +549,25 @@ function globalShowErrorOverlay(r) {
   document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
   document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
   document.getElementById('error-overlay').classList.remove('hidden');
-  document.getElementById('loader').classList.add('hidden');
+  // Use the granular hide path with a short fade so the error overlay appears
+  // without leaving the loader stuck mid-animation on screen.
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
 }
 function globalHandleGlobalError(err) {
   isProcessing = false;
-  const loader = document.getElementById('loader');
-  if (loader) loader.classList.add('hidden');
+  // Granular fast-hide on failure so the user sees the error overlay
+  // immediately rather than after a 450ms safety delay.
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
 
   // Re-enable Start Planning button if error occurred during initiation
   const planBtn = document.querySelector('#step-3 .nav-buttons button:last-child');
@@ -584,6 +597,96 @@ function globalShowToast(message, type = 'info', duration = 3500) {
   setTimeout(() => toast.classList.remove('show'), duration);
 }
 window.globalShowToast = globalShowToast;
+
+/**
+ * Granular loader-progress API for the dashboard overlay.
+ * Updates text, sub-text, and progress bar of `#loader` and optionally shows it.
+ * Safe to call before the loader DOM is mounted — early calls are queued and
+ * flushed on DOMContentLoaded so first-run scripts can stage progress immediately.
+ *
+ * `globalHideLoader` enforces a minimum display time so fast cache hits don't
+ * cause the overlay to flicker on and off; it pairs the existing fade-out
+ * transition with a stable visual baseline.
+ */
+window._globalLoaderState = {
+  displayedAt: 0,
+  minDurationMs: 450,
+  queue: []
+};
+
+function globalUpdateLoader(percent, message, subMessage, showLoader) {
+  const loaderEl = document.getElementById('loader');
+
+  // Queue calls arriving before the loader DOM is mounted so the first stage
+  // ("Booting Trip Planner…") still appears during the very early boot window.
+  if (!loaderEl) {
+    window._globalLoaderState.queue.push({ percent, message, subMessage, showLoader });
+    return;
+  }
+
+  if (typeof message === 'string') {
+    const el = document.getElementById('loader-message');
+    if (el) el.innerText = message;
+  }
+  if (typeof subMessage === 'string') {
+    const el = document.getElementById('loader-sub-message');
+    if (el) el.innerText = subMessage;
+  }
+  if (typeof percent === 'number' && !isNaN(percent)) {
+    const el = document.getElementById('main-loader-progress');
+    if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
+  }
+
+  if (showLoader && loaderEl.classList.contains('hidden')) {
+    loaderEl.classList.remove('hidden');
+    loaderEl.classList.remove('loader-fade-out');
+    if (!window._globalLoaderState.displayedAt) {
+      window._globalLoaderState.displayedAt = Date.now();
+    }
+  }
+}
+window.globalUpdateLoader = globalUpdateLoader;
+
+function globalHideLoader(opts) {
+  const loaderEl = document.getElementById('loader');
+  if (!loaderEl) return;
+
+  const options = opts || {};
+  // `skipMinDelay` is reserved for fast paths (errors, top-level navigation).
+  // We hide immediately without any fade so RPC failures aren't perceived as
+  // laggy — the error overlay draws on top within the same frame.
+  if (options.skipMinDelay) {
+    loaderEl.classList.add('hidden');
+    window._globalLoaderState.displayedAt = 0;
+    return;
+  }
+
+  // Anti-flash: enforce the minimum display window so a cache hit doesn't
+  // flicker the overlay on/off faster than the user can perceive it.
+  // `displayedAt` is only stamped on the first `showLoader: true` call per
+  // session; subsequent text updates deliberately don't reset it so the
+  // anti-flash window elapses from the original show moment.
+  const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
+  const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+
+  setTimeout(() => {
+    loaderEl.classList.add('loader-fade-out');
+    setTimeout(() => {
+      loaderEl.classList.add('hidden');
+      window._globalLoaderState.displayedAt = 0;
+    }, 400); // matches the existing loader-fade-out transition duration
+  }, waitMs);
+}
+window.globalHideLoader = globalHideLoader;
+
+// Drain queued progress updates once the loader DOM is in place.
+document.addEventListener('DOMContentLoaded', () => {
+  const queue = window._globalLoaderState.queue;
+  while (queue.length > 0) {
+    const q = queue.shift();
+    globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
+  }
+});
 
 /**
  * Updates the storage quota indicator in the global menu.

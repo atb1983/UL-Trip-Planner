@@ -8,6 +8,11 @@
  * Checks if the welcome message has been seen and shows the import dialog if not.
  */
 async function handleFirstRun() {
+  // The first-run check stalls on a server RPC — surface what the loader is
+  // doing so the user isn't staring at a spinner with no context.
+  if (typeof globalUpdateLoader === 'function') {
+    globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…');
+  }
   let hasServerData = false;
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     try {
@@ -373,6 +378,12 @@ async function globalImportSampleData(onProgress) {
   }
   
   const reportProgress = (percent, msg) => {
+    // Mirror step progress into the global dashboard loader so the longer
+    // import sequence stays legible even when the welcome dialog is dismissed.
+    if (typeof globalUpdateLoader === 'function') {
+      const outerPercent = Math.round(45 + percent * 0.4); // 10–100 maps to 49–85
+      globalUpdateLoader(outerPercent, 'Importing default systems', msg);
+    }
     if (typeof onProgress === 'function') {
       onProgress(percent, msg);
     }
