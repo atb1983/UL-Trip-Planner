@@ -444,9 +444,11 @@
     tipText.style.color = 'rgba(255,255,255,0.35)';
     tipText.style.fontSize = '10px';
     tipText.style.textAlign = 'center';
-    tipText.textContent = isEditable 
-      ? '💡 Click any hotspot on the figure to select recommended gear.'
-      : '💡 Click any hotspot on the figure to customize its suggested gear.';
+    tipText.textContent = isNew
+      ? 'Configure the activity and temperature range for your new rule.'
+      : (isEditable 
+        ? '💡 Click any hotspot on the figure to select recommended gear.'
+        : '💡 Click any hotspot on the figure to customize its suggested gear.');
     
     let controlsRow = null;
     if (isEditable) {
@@ -459,6 +461,7 @@
       const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
       const isRun = normActVal.includes('run');
       const isAll = !isWalk && !isHike && !isCycle && !isRun;
+
 
       const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
       const cleanTempText = (tempText || '').toLowerCase().replace(/\s+/g, '');
@@ -478,7 +481,7 @@
       }
       const loadoutVal = loadout.toLowerCase();
       
-      const unifiedActivities = [
+      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || [
         { value: 'All', label: 'All' },
         { value: 'Walk 🚶', label: '🚶 Walk' },
         { value: 'Hiking 🏔️', label: '🏔️ Hike' },
@@ -601,7 +604,9 @@
     if (isEditable && controlsRow) {
       modal.appendChild(controlsRow);
     }
-    modal.appendChild(body);
+    if (!isNew) {
+      modal.appendChild(body);
+    }
     modal.appendChild(footer);
  
     // Inline picker overlay inside the modal
