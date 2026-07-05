@@ -2,8 +2,10 @@
 
     Granular Progress: Update the dashboard loading indicator to display dynamic progress context (e.g., "Fetching server data...") instead of abruptly flashing on and off.
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
+    - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
-i
+
+
 Cache
 Can we make sure the cache system works ?
    -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
@@ -86,7 +88,6 @@ user profile  📊 STATS OVERVIEW
 
           
 Component_ImportDialog.html
- - when importing it seems we delete the old data, we shouldn´t do that
  - the X button should be place at the right top corner
 
 
