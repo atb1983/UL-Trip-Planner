@@ -103,8 +103,15 @@ window.addEventListener('load', function() {
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
   document.getElementById('setup-view').classList.add('hidden');
-  document.getElementById('loader').classList.remove('hidden');
-  
+  // Granular boot stage: surface the telemetry read so the loader has live text
+  // while waiting for `getLastMissionState` to resolve. Falls back to the
+  // historic CSS toggle if the helper hasn't loaded yet for any reason.
+  if (typeof globalUpdateLoader === 'function') {
+    globalUpdateLoader(50, 'Fetching telemetry', 'Reading last trip configuration…', true);
+  } else {
+    document.getElementById('loader').classList.remove('hidden');
+  }
+
   // Start cyclical tip updates during loading
   updateLoaderTip();
   const tipCycle = setInterval(updateLoaderTip, 4000);
@@ -555,20 +562,34 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     // Loader becomes a non-intrusive progress overlay
     loader.classList.remove('loader-fade-out');
     loader.classList.remove('hidden');
-    
-    updateLoaderTip();
-    const loaderMessage = document.getElementById('loader-message');
-    if (loaderMessage) loaderMessage.innerText = "Beaming Telemetry...";
 
-      const progressBar = document.getElementById('main-loader-progress');
-      if (progressBar) {
-        progressBar.style.width = '0%';
-        let p = 0;
-        progressInterval = setInterval(() => {
-          p += (100 - p) * 0.12; // Smooth asymptotic progress
-          progressBar.style.width = p + '%';
-        }, 200);
+    updateLoaderTip();
+
+    // Granular stage during `process()`: keep the loader message in sync with
+    // the asymptotic progress bar. We start at 60% and round up to 95% so the
+    // success handler can take ownership of the 100% mark on draw.
+    const planProgressBase = 60;
+    const progressBar = document.getElementById('main-loader-progress');
+    if (typeof globalUpdateLoader === 'function') {
+      globalUpdateLoader(planProgressBase, 'Computing mission plan', 'Calibrating forecast parameters…');
+    } else {
+      const loaderMessage = document.getElementById('loader-message');
+      if (loaderMessage) loaderMessage.innerText = "Computing mission plan…";
+      if (progressBar) progressBar.style.width = '0%';
+    }
+
+    let p = 0;
+    progressInterval = setInterval(() => {
+      p += (100 - p) * 0.12; // Smooth asymptotic progress
+      if (typeof globalUpdateLoader === 'function') {
+        // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
+        // visually tracks the calculation but never claims completion.
+        const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
+        globalUpdateLoader(mapped, null, null);
+      } else if (progressBar) {
+        progressBar.style.width = Math.min(95, p) + '%';
       }
+    }, 200);
 
       // New calculations clear any existing deployment locks
       window.isMissionLocked = false;
@@ -624,10 +645,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       .withSuccessHandler(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
-        const progressBar = document.getElementById('main-loader-progress');
-        if (progressBar) progressBar.style.width = '100%';
+        // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
+        // and the actual overlay hide. Keeping a single source of truth for the
+        // draw transition avoids redundant progress churn.
 
-        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`); 
+        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
         globalDraw(r, targetTab); // No change here
         if (callback) callback(); })
       .withFailureHandler(err => {

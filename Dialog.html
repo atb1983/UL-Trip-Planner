@@ -213,9 +213,25 @@
 
   <script>
       // This logic runs after all includes are loaded.
+      // Emit granular progress so the dashboard loader has live context text
+      // during the very first paint — globalUpdateLoader is queue-safe and
+      // drains any pre-DOM updates once #loader is mounted.
+      // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
+      // Stage 30 ("Checking identity") is set by FirstRunHandler just before
+      // its server RPC, so we don't double-update here.
       document.addEventListener('DOMContentLoaded', () => {
-        if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
-        if (typeof handleFirstRun === 'function') handleFirstRun();
+        if (typeof globalUpdateLoader === 'function') {
+          globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
+        }
+        if (typeof globalApplyPlugins === 'function') {
+          if (typeof globalUpdateLoader === 'function') {
+            globalUpdateLoader(20, 'Loading workspace', 'Applying preset…');
+          }
+          globalApplyPlugins();
+        }
+        if (typeof handleFirstRun === 'function') {
+          handleFirstRun();
+        }
       });
   </script>
 
@@ -248,7 +264,9 @@
         customDurationHours: p.customDurationHours || null
       };
 
-      if (typeof window.showLoader === 'function') window.showLoader();
+      if (typeof window.globalUpdateLoader === 'function') {
+        window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
+      }
 
       google.script.run
         .withSuccessHandler(res => {
