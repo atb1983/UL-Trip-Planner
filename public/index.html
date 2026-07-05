@@ -7674,6 +7674,10 @@ globalThis.getTempStyles = getTempStyles;
         }
       }
     }
+
+    if (window.globalUpdateGearClosetLinks) {
+      window.globalUpdateGearClosetLinks();
+    }
   };
 
   /**
@@ -7754,6 +7758,9 @@ globalThis.getTempStyles = getTempStyles;
 
         if (window.globalUpdateVisibleColumnsChecklist) {
           window.globalUpdateVisibleColumnsChecklist();
+        }
+        if (window.globalUpdateGearClosetLinks) {
+          window.globalUpdateGearClosetLinks();
         }
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
@@ -8105,6 +8112,10 @@ globalThis.getTempStyles = getTempStyles;
       }
       row.style.background = rowBg;
     });
+
+    if (window.globalUpdateGearClosetLinks) {
+      window.globalUpdateGearClosetLinks();
+    }
 
     // Invalidate cache so next open of the manager is fresh
     cachedLogicHtml = null;
@@ -8846,6 +8857,67 @@ globalThis.getTempStyles = getTempStyles;
     window.globalFilterLogicTable();
   };
 
+  window.globalUpdateGearClosetLinks = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const lib = window.cachedRichGearLibrary || (window.parent && window.parent.cachedRichGearLibrary) || [];
+    if (!lib || lib.length === 0) return;
+
+    const items = doc.querySelectorAll('.tuneable-gear-item');
+    items.forEach(itemEl => {
+      itemEl.querySelectorAll('.gear-link-icon, .gear-rec-icon').forEach(el => el.remove());
+      let text = itemEl.textContent.trim();
+      const delBtn = itemEl.querySelector('.gear-delete-btn');
+      if (delBtn) {
+        text = text.replace(delBtn.textContent, '');
+      }
+      text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+      if (!text || text === '-' || text === '—') return;
+
+      const matched = lib.find(i => {
+        const name = (i.name || i.item || '').trim().toLowerCase();
+        return name === text.toLowerCase();
+      });
+
+      const actionIcons = itemEl.querySelector('.gear-action-icons');
+      if (matched) {
+        const linkEl = doc.createElement('span');
+        linkEl.className = 'gear-link-icon';
+        linkEl.innerHTML = '🔗';
+        linkEl.title = 'Edit Gear Item in Closet';
+        linkEl.style.cssText = 'cursor:pointer; margin-left:6px; font-size:11px; vertical-align:middle;';
+        linkEl.onclick = function (e) {
+          e.stopPropagation();
+          const openFn = window.parent.globalShowEditGearModal || window.globalShowEditGearModal;
+          if (typeof openFn === 'function') {
+            openFn(matched, () => {
+              window.globalRefreshLogicManager();
+            });
+          }
+        };
+        if (actionIcons) {
+          actionIcons.parentNode.insertBefore(linkEl, actionIcons);
+        } else {
+          itemEl.appendChild(linkEl);
+        }
+      } else {
+        const recEl = doc.createElement('span');
+        recEl.className = 'gear-rec-icon';
+        recEl.innerHTML = '✨';
+        recEl.title = 'Recommended Item (not in gear closet)';
+        recEl.style.cssText = 'margin-left:6px; font-size:11px; vertical-align:middle; opacity:0.85;';
+        if (actionIcons) {
+          actionIcons.parentNode.insertBefore(recEl, actionIcons);
+        } else {
+          itemEl.appendChild(recEl);
+        }
+      }
+    });
+  };
+
   window.globalAdjustTableFont = function (change) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -9033,6 +9105,9 @@ globalThis.getTempStyles = getTempStyles;
     // Apply locks to hidden activities
     window.globalApplyActivityLocks();
 
+    if (window.globalUpdateGearClosetLinks) {
+      window.globalUpdateGearClosetLinks();
+    }
   };
 
   window.globalToggleLogicTunerSettingsPanel = function () {

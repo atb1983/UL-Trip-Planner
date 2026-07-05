@@ -42,22 +42,15 @@ user profile  📊 STATS OVERVIEW
  🛠️ SYSTEM OPTIONS
   🔭 ASTRONOMY the celestial outlook and lunar forecast buttond don´t have a small gap between them
 
-
-⚙️ Pack Optimizer dialog - gear logic manager component
+    
+⚙️ PACK LIST OPTIMIZER´s     
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
-    globalAddGearItemToCellPrompt should show the globalShowEditGearModal
-   
-⚙️ PACK LIST OPTIMIZER´s 
-    - if an element of the table is linked to a gear closet element we should show the ´link´ icon and if the user click on that icon we should the edit  ✏️ Edit Gear Item dialog
-    - if an element of the table is a recommended item (because it is not linked to an element of your gear closet we should show a recommended icon)
-
-     Settgings pnael
-
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
 
        
 👕 Clothing Layout
-  show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth
+  show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
+  if adding a new rule we need a soft update
 
 👕 Tune Gear Suggestion    
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
