@@ -171,6 +171,10 @@
                        (window.parent && window.parent.glmHideLoadingOverlay) || 
                        (window.top && window.top.glmHideLoadingOverlay);
         if (typeof hideFn === 'function') hideFn();
+
+        if (window.globalUpdateVisibleColumnsChecklist) {
+          window.globalUpdateVisibleColumnsChecklist();
+        }
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
@@ -1466,6 +1470,10 @@
 
     localStorage.setItem('glm-active-tab', tabName);
     window.globalFilterLogicTable();
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
   };
 
   function highlightSearchQuery(container, query) {
@@ -2276,6 +2284,13 @@
     }
     const isGrouped = (layout === 'grouped');
 
+    // Clear selection and hide bulk actions bar
+    const checkboxes = doc.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
+    checkboxes.forEach(cb => cb.checked = false);
+    if (window.globalUpdateSelectAllState) {
+      window.globalUpdateSelectAllState();
+    }
+
     // Update segmented control buttons active state
     const tableBtn = doc.getElementById('glm-view-layout-btn-table');
     const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
@@ -2299,6 +2314,64 @@
       sleepNormal.classList.toggle('hidden', isGrouped);
       sleepGrouped.classList.toggle('hidden', !isGrouped);
     }
+
+    if (window.globalUpdateVisibleColumnsChecklist) {
+      window.globalUpdateVisibleColumnsChecklist();
+    }
+  };
+
+  window.globalUpdateVisibleColumnsChecklist = function () {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const container = doc.getElementById('glm-visible-columns-checklist');
+    if (!container) return;
+
+    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
+
+    // Get table headers from the active section's first visible table
+    const table = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content:not(.hidden) table`);
+    if (!table) return;
+
+    const headers = Array.from(table.querySelectorAll('thead th'));
+
+    const listHtml = headers.map(th => {
+      const className = Array.from(th.classList).find(c => c.startsWith('col-'));
+      if (!className || className === 'col-select' || className === 'col-preview') return '';
+
+      const label = th.innerText.trim() || className.replace('col-', '');
+      const storageKey = `glm-hide-col-${className}`;
+      const isHidden = localStorage.getItem(storageKey) === 'true';
+
+      // Apply initial style
+      doc.querySelectorAll(`.${className}`).forEach(cell => {
+        cell.style.display = isHidden ? 'none' : '';
+      });
+
+      return `
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none;">
+          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0;">
+          <span>${label}</span>
+        </label>
+      `;
+    }).filter(Boolean).join('');
+
+    container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
+
+    // Attach event listeners to checkboxes
+    container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
+      cb.addEventListener('change', function () {
+        const colClass = this.getAttribute('data-col');
+        const show = this.checked;
+        localStorage.setItem(`glm-hide-col-${colClass}`, show ? 'false' : 'true');
+        doc.querySelectorAll(`.${colClass}`).forEach(cell => {
+          cell.style.display = show ? '' : 'none';
+        });
+      });
+    });
   };
 
 
@@ -2376,10 +2449,14 @@
     const bulkCountEl = doc.getElementById('glm-bulk-select-count');
     const hasSelections = checkedCount > 0;
 
-    if (bulkBar) {
+     if (bulkBar) {
       bulkBar.classList.toggle('hidden', !hasSelections);
       if (bulkCountEl) {
         bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
+      }
+      const previewBtn = bulkBar.querySelector('.bulk-preview-btn');
+      if (previewBtn) {
+        previewBtn.style.display = checkedCount > 1 ? 'none' : 'inline-block';
       }
     }
   };
