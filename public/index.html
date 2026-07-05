@@ -7270,27 +7270,45 @@ globalThis.getTempStyles = getTempStyles;
       const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
       const isRun = normActVal.includes('run');
       const isAll = !isWalk && !isHike && !isCycle && !isRun;
-      let tempVal = (tempText || '').toLowerCase().replace(/\s+/g, '');
-      if (tempVal.includes('>18') || tempVal.includes('gt18')) tempVal = 'gt18';
-      else if (tempVal.includes('<0') || tempVal.includes('lt0')) tempVal = 'lt0';
-      else if (tempVal.includes('15') && tempVal.includes('18')) tempVal = 'range15_18';
-      else if (tempVal.includes('12') && tempVal.includes('15')) tempVal = 'range12_15';
-      else if (tempVal.includes('8') && tempVal.includes('12')) tempVal = 'range8_12';
-      else if (tempVal.includes('5') && tempVal.includes('8')) tempVal = 'range5_8';
-      else if (tempVal.includes('2') && tempVal.includes('5')) tempVal = 'range2_5';
-      else if (tempVal.includes('0') && tempVal.includes('2')) tempVal = 'range0_2';
-      else tempVal = 'any';
+
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const cleanTempText = (tempText || '').toLowerCase().replace(/\s+/g, '');
+      let tempVal = 'any';
+      if (cleanTempText) {
+        const matchedTemp = libraryTemps.find(t => {
+          if (t.val === 'any') return false;
+          if (t.val === 'gt18' && (cleanTempText.includes('>18') || cleanTempText.includes('gt18'))) return true;
+          if (t.val === 'lt0' && (cleanTempText.includes('<0') || cleanTempText.includes('lt0'))) return true;
+          const parts = t.val.replace('range', '').split('_');
+          if (parts.length === 2 && cleanTempText.includes(parts[0]) && cleanTempText.includes(parts[1])) return true;
+          return false;
+        });
+        if (matchedTemp) {
+          tempVal = matchedTemp.val;
+        }
+      }
       const loadoutVal = loadout.toLowerCase();
       
+      const unifiedActivities = [
+        { value: 'All', label: 'All' },
+        { value: 'Walk 🚶', label: '🚶 Walk' },
+        { value: 'Hiking 🏔️', label: '🏔️ Hike' },
+        { value: 'Cycling 🚴', label: '🚴 Cycle' },
+        { value: 'Running 🏃', label: '🏃 Run' }
+      ];
+
       const actSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            <option value="All" ${isAll ? 'selected' : ''}>All</option>
-            <option value="Walking 🚶" ${isWalk ? 'selected' : ''}>🚶 Walk</option>
-            <option value="Hiking 🏔️" ${isHike ? 'selected' : ''}>🏔️ Hike</option>
-            <option value="Cycling 🚴" ${isCycle ? 'selected' : ''}>🚴 Cycle</option>
-            <option value="Running 🏃" ${isRun ? 'selected' : ''}>🏃 Run</option>
+            ${unifiedActivities.map(a => {
+              const isSelected = (a.value === 'All' && isAll) || 
+                                 (a.value === 'Walk 🚶' && isWalk) ||
+                                 (a.value === 'Hiking 🏔️' && isHike) ||
+                                 (a.value === 'Cycling 🚴' && isCycle) ||
+                                 (a.value === 'Running 🏃' && isRun) ? 'selected' : '';
+              return `<option value="${a.value}" ${isSelected}>${a.label}</option>`;
+            }).join('')}
           </select>
         </div>
       `;
@@ -7299,15 +7317,10 @@ globalThis.getTempStyles = getTempStyles;
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
           <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            <option value="any" ${tempVal === 'any' ? 'selected' : ''}>🌡️ ANY TEMP</option>
-            <option value="gt18" ${tempVal === 'gt18' ? 'selected' : ''}>🔥 gt18 (>18°C)</option>
-            <option value="range15_18" ${tempVal === 'range15_18' ? 'selected' : ''}>☀️ 15-18°C</option>
-            <option value="range12_15" ${tempVal === 'range12_15' ? 'selected' : ''}>🍃 12-15°C</option>
-            <option value="range8_12" ${tempVal === 'range8_12' ? 'selected' : ''}>🌤️ 8-12°C</option>
-            <option value="range5_8" ${tempVal === 'range5_8' ? 'selected' : ''}>🥶 5-8°C</option>
-            <option value="range2_5" ${tempVal === 'range2_5' ? 'selected' : ''}>❄️ 2-5°C</option>
-            <option value="range0_2" ${tempVal === 'range0_2' ? 'selected' : ''}>🧊 0-2°C</option>
-            <option value="lt0" ${tempVal === 'lt0' ? 'selected' : ''}>🏔️ lt0 (<0°C)</option>
+            ${libraryTemps.map(t => {
+              const isSelected = (tempVal === t.val) ? 'selected' : '';
+              return `<option value="${t.val}" ${isSelected}>${t.i} ${t.label}</option>`;
+            }).join('')}
           </select>
         </div>
       `;
