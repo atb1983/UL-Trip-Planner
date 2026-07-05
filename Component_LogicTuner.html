@@ -458,16 +458,8 @@
       if (!cell) return;
 
       // Get the "default" value (struck-through original or current text)
-      const getItemText = (el) => {
-        const clone = el.cloneNode(true);
-        const ai = clone.querySelector('.gear-action-icons');
-        if (ai) ai.remove();
-        return clone.innerText.trim().replace(/^[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?\s*/u, '').trim();
-      };
-      const defaultSpan = cell.querySelector('span[style*="line-through"]');
-      const defaultVal = defaultSpan
-        ? defaultSpan.innerText.trim()
-        : Array.from(cell.querySelectorAll('.tuneable-gear-item')).map(getItemText).join(' + ') || '-';
+      const wrap = cell.querySelector('.cell-gear-wrap');
+      const defaultVal = wrap ? (wrap.getAttribute('data-default-val') || '-') : '-';
 
       const cleanNew = (newValue || '').replace(/<[^>]*>?/gm, '').replace(/🎒/g, '').trim();
       const cellIsModified = cleanNew && cleanNew !== '-' && cleanNew !== defaultVal;
@@ -483,14 +475,14 @@
       const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${key}', '${layerKey}', ${rowIsSleep}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
       cell.innerHTML = cellIsModified
-        ? `<div class="cell-gear-wrap" style="display:flex; flex-direction:column; gap:2px;">` +
+        ? `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; flex-direction:column; gap:2px;">` +
         `<span style="text-decoration:line-through; opacity:0.35; font-size:calc(var(--table-font-size, 11px) - 2px); line-height:1.2;">${defaultVal}</span>` +
         `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
         `<span style="color:${logisticsColor}; font-weight:700; font-size:var(--table-font-size, 11px); line-height:1.3;">${itemSpan}</span>` +
         `${plusBtn}` +
         `</div>` +
         `</div>`
-        : `<div class="cell-gear-wrap" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
+        : `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;"><span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${itemSpan}</span>${plusBtn}</div>`;
 
       // Determine if any column is now overridden
       let rowIsModified = false;
