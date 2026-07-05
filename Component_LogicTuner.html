@@ -2342,7 +2342,9 @@
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      const label = th.innerText.trim() || className.replace('col-', '');
+      const rawText = th.innerText.trim() || className.replace('col-', '');
+      const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
+      const label = rawText.replace(emojiRegex, '').trim();
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
