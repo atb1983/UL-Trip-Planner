@@ -513,14 +513,21 @@ const User = mongoose.model('User', userSchema);
 // EMAIL — Resend SDK
 // ============================================
 const _resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const FROM_ADDRESS = process.env.EMAIL_FROM || 'Trip Dialed <noreply@tripdialed.com>';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'atb1983@gmail.com';
 
 async function sendEmail({ to, subject, html }) {
+  // Determine FROM address dynamically to use loaded config, falling back to the Resend dev address.
+  const fromEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_onboarding :   'onboarding@resend.dev';
+  const toEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_to_email : 'onboarding@resend.dev';
+  
+  const FROM_ADDRESS = `Trip Dialed <${fromEmail}>`;
+  const TO_ADDRESS = `Trip Dialed <${toEmail}>`; // TODO Remove this once we have the domain verirfied !
+
   if (!_resend) {
     // Dev mode: print to console
     console.log('\n\n\x1b[33m📧 ========== DEV EMAIL SIMULATION ========== 📧\x1b[0m');
-    console.log(`\x1b[36mTo:\x1b[0m      ${to}`);
+    console.log(`\x1b[36mTo:\x1b[0m      ${TO_ADDRESS}`);
+    console.log(`\x1b[36mFrom:\x1b[0m    ${FROM_ADDRESS}`);
     console.log(`\x1b[36mSubject:\x1b[0m ${subject}`);
     const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
     if (links.length > 0) {
@@ -529,9 +536,10 @@ async function sendEmail({ to, subject, html }) {
     console.log('\x1b[33m==============================================\x1b[0m\n\n');
     return { devMode: true };
   }
-  const { data, error } = await _resend.emails.send({ from: FROM_ADDRESS, to, subject, html });
+  const { data, error } = await _resend.emails.send({
+    from: FROM_ADDRESS, to: TO_ADDRESS, subject, html });
   if (error) {
-    console.error(`📧 Resend error sending to ${to}:`, error);
+    console.error(`📧 Resend error sending to ${TO_ADDRESS}:`, error);
     throw new Error(error.message || 'Email send failed');
   }
   console.log(`📧 Email sent to ${to} via Resend: ${data?.id}`);
@@ -1005,8 +1013,11 @@ function setupAuthentication() {
 
       // Notify admin
       try {
+        const adminRecipient = !_resend && context.CONFIG?.EMAIL?.DEV_to_email
+          ? context.CONFIG.EMAIL.DEV_to_email
+          : ADMIN_EMAIL;
         await sendEmail({
-          to: ADMIN_EMAIL,
+          to: adminRecipient,
           subject: `📬 New ${type} from ${userName} <${userEmail}>`,
           html: `
             <div style="font-family:sans-serif;max-width:540px;color:#1a1a2e;">

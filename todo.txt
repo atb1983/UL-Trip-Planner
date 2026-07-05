@@ -4,7 +4,6 @@
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
 
 i
-
 Cache
 Can we make sure the cache system works ?
    -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
@@ -15,6 +14,9 @@ Can we make sure the cache system works ?
 
 Login, 
  - register and login shouwld try to keep the same width and height
+ - if we just register an user, we can try to log the user in
+ - verify domain (resend)
+ - do not allow to sign in without a verified account
 
 bug:
 - store the user´s location as part of the user´s session on the mongodb 
@@ -29,7 +31,7 @@ inspiration card
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
 
 user profile  📊 STATS OVERVIEW 
-   show the pack optimizer engine rules instead of Discovery Items
+   show the pack optimizer engine rulescounter  instead of Discovery Items
 
 
 
