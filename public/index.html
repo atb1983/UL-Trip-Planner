@@ -17805,6 +17805,33 @@ document.addEventListener('click', (event) => {
   }
 
   // ── Plugin rendering ─────────────────────────────────────────────────────
+  // Shared tile renderer — same visual for plugin / notification / inspiration / preference
+  // switches. Caller passes the fully-formed switch markup in `control` (so any per-tile data-*
+  // attributes + disabled / aria-checked stay where the wirePreferenceHandlers click handler
+  // expects them), and optionally a `footer` (pro-locked callout) + `extra` (keyBadgeHtml).
+  // `wrapAttrs` is a free-form string of extra attributes (data-*, style) merged onto the
+  // outer tile so the plugin keyConfigure handler can still find its cards via
+  // [data-plugin-card="..."] and the pro-locked visual lock can be expressed as a style.
+  function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
+    return `
+      <div class="pref-tile" ${wrapAttrs || ''}>
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">${icon}</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name">${title}</span>
+              ${badgeHtml || ''}
+            </div>
+            <div class="pref-tile-desc">${desc}</div>
+            ${extra || ''}
+          </div>
+          ${control || ''}
+        </div>
+        ${footer || ''}
+      </div>
+    `;
+  }
+
   function renderPluginCard(p, tier, userApiKeys) {
     const userPro = isUserPro();
     const stored = localStorage.getItem(`plugin_${p.id}`);
@@ -17846,23 +17873,19 @@ document.addEventListener('click', (event) => {
 
     const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
     const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
-    return `
-      <div data-plugin-card="${p.id}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; ${isProLocked ? 'opacity: 0.55;' : ''}">
-        <div style="display: flex; align-items: start; gap: 10px;">
-          <div style="font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${p.icon}</div>
-          <div style="flex: 1; min-width: 0;">
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <span style="font-size: 12px; font-weight: 800; color: #fff;">${p.label}</span>
-              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">${badgeText}</span>
-            </div>
-            <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${p.desc}</div>
-            ${keyBadgeHtml}
-          </div>
-          <button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch" ${isProLocked ? 'disabled' : ''} style="margin: 0;"></button>
-        </div>
-        ${isProLocked ? '<div style="font-size: 9px; color: #f1c40f; font-weight: 700; text-align: right;">Upgrade to Pro to enable</div>' : ''}
-      </div>
-    `;
+    const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
+    const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${isProLocked ? 'disabled' : ''}></button>`;
+    const footerHtml = isProLocked ? `<div class="pref-tile-footer">Upgrade to Pro to enable</div>` : '';
+    return renderPrefTile({
+      icon: p.icon,
+      title: p.label,
+      badgeHtml: badgeHtml,
+      desc: p.desc,
+      control: controlHtml,
+      footer: footerHtml,
+      extra: keyBadgeHtml,
+      wrapAttrs: `data-plugin-card="${p.id}"${isProLocked ? ' style="opacity: 0.55;"' : ''}`
+    });
   }
 
   function renderPluginsPanel(tiers, userApiKeys) {
@@ -18038,25 +18061,21 @@ document.addEventListener('click', (event) => {
             </div>
           </div>
         </div>
-        <div class="pref-card">
-          <div class="pref-card-icon">🪶</div>
-          <div class="pref-card-body">
-            <div class="pref-card-title">Ultralight Loadout Toggle</div>
-            <div class="pref-card-desc">Show the Comfort / Ultralight switcher on the Gear tab. ${ultralightDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
-            <div class="pref-row">
-              <button type="button" role="switch" id="pref-ultralight" data-pref-key="plugin__ultralight" aria-checked="${ulEnabled ? 'true' : 'false'}" class="pref-switch" ${ultralightDisabledForBasic ? 'disabled' : ''}></button>
-            </div>
-          </div>
-        </div>
-        <div class="pref-card">
-          <div class="pref-card-icon">📜</div>
-          <div class="pref-card-body">
-            <div class="pref-card-title">Trip & Search History</div>
-            <div class="pref-card-desc">Track recent coordinates search history and archived trip logs. ${historyDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
-            <div class="pref-row">
-              <button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>
-            </div>
-          </div>
+        <div class="pref-card-grid">
+          ${renderPrefTile({
+            icon: '🪶',
+            title: 'Ultralight Loadout',
+            desc: 'Show the Comfort / Ultralight switcher on the Gear tab.',
+            footer: ultralightDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
+            control: `<button type="button" role="switch" id="pref-ultralight" data-pref-key="plugin__ultralight" aria-checked="${ulEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${ultralightDisabledForBasic ? 'disabled' : ''}></button>`
+          })}
+          ${renderPrefTile({
+            icon: '📜',
+            title: 'Trip & Search History',
+            desc: 'Track recent coordinates search history and archived trip logs.',
+            footer: historyDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
+            control: `<button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>`
+          })}
         </div>
       </div>
     `;
@@ -18083,20 +18102,12 @@ document.addEventListener('click', (event) => {
               { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
               { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
               { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
-            ].map(meta => `
-              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px;">
-                <div style="display: flex; align-items: start; gap: 10px;">
-                  <div style="font-size: 18px; padding: 5px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${meta.icon}</div>
-                  <div style="flex: 1; min-width: 0;">
-                    <div style="font-size: 12px; font-weight: 800; color: #fff;">${meta.title}</div>
-                    <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${meta.desc}</div>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px;">
-                      <button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] ? 'true' : 'false'}"></button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            `).join('')}
+            ].map(meta => renderPrefTile({
+              icon: meta.icon,
+              title: meta.title,
+              desc: meta.desc,
+              control: `<button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch pref-tile-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] ? 'true' : 'false'}"></button>`
+            })).join('')}
           </div>
         `}
       </div>
@@ -18104,10 +18115,10 @@ document.addEventListener('click', (event) => {
   }
 
   // ── Inspiration settings (formerly a standalone dialog) ──────────────────
-  // Card-per-toggle layout matches the rest of the Preferences window so the
-  // settings blend into the existing weight-units / ultralight / history
-  // cards. Each checkbox writes to localStorage.insp_<key>, the same key the
-  // dashboard's picker / generate functions already read.
+  // Same 2-col card grid + unified .pref-tile visual as the plugin / notification
+  // sections, so a plugin tile and an inspiration tile are visually consistent.
+  // Each switch writes to localStorage.insp_<key>, the same key the dashboard's
+  // picker / generate functions already read.
   function renderInspirationPanel() {
     const items = [
       { key: 'celestial',  title: 'Celestial Windows',     icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.' },
@@ -18123,18 +18134,14 @@ document.addEventListener('click', (event) => {
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Personalize your adventure discovery engine. At least one source must remain enabled. Changes apply on the next refresh of the inspiration card.</div>
-        ${items.map(item => `
-          <div class="pref-card">
-            <div class="pref-card-icon">${item.icon}</div>
-            <div class="pref-card-body">
-              <div class="pref-card-title">${item.title}</div>
-              <div class="pref-card-desc">${item.desc}</div>
-              <div class="pref-row">
-                <button type="button" role="switch" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle pref-switch" aria-checked="${localStorage.getItem('insp_' + item.key) !== 'false' ? 'true' : 'false'}"></button>
-              </div>
-            </div>
-          </div>
-        `).join('')}
+        <div class="pref-card-grid">
+          ${items.map(item => renderPrefTile({
+            icon: item.icon,
+            title: item.title,
+            desc: item.desc,
+            control: `<button type="button" role="switch" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle pref-switch pref-tile-switch" aria-checked="${localStorage.getItem('insp_' + item.key) !== 'false' ? 'true' : 'false'}"></button>`
+          })).join('')}
+        </div>
       </div>
     `;
   }
@@ -18269,8 +18276,8 @@ document.addEventListener('click', (event) => {
         <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
           ${identityHtml}
           <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
             ${tierSegHtml}
+            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
           </div>
         </header>
         <div class="pref-shell">
@@ -18296,7 +18303,7 @@ document.addEventListener('click', (event) => {
            .pref-shell is a grid whose row stretches its items by default. */
         /* In fullscreen the modal-body has a determinate height
            (set via inline style by applyPrefsFullscreenStyles). pref-root
-           needs `height: 100%` so the flex column chain reaches .pref-main
+           needs height: 100% so the flex column chain reaches .pref-main
            — without it pref-root would stay content-driven (~600px) and
            leave a chunk of vertical space empty. */
         .pref-root--fullscreen { min-height: 0; height: 100%; }
@@ -18333,11 +18340,24 @@ document.addEventListener('click', (event) => {
         .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
         .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
         .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
+        /* Unified tile — same visual for plugin / notification / inspiration / preference switches.
+           Outer is a flex column, top row holds icon + body + control side-by-side, footer sits below
+           for pro-locked / key-required callouts. Switches align to the right edge of the body. */
+        .pref-tile { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
+        .pref-tile:hover { background: rgba(255,255,255,0.05); }
+        .pref-tile-top { display: flex; align-items: start; gap: 10px; }
+        .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
+        .pref-tile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
+        .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
+        .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
+        .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
+        .pref-tile-switch { align-self: flex-end; }
         .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
         .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
         .pref-seg-btn.active { background: #3498db; color: #fff; }
-        .pref-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
         /* 2-state pill switch — grey-out LOCKED state, normal-with-border ON state.
            Markup contract: <button type="button" role="switch" aria-checked="true|false" class="pref-switch">.
            Native <input type="checkbox"> is dropped entirely; state lives entirely on aria-checked
