@@ -661,6 +661,8 @@ class GearRepository {
         } else if (action === 'consumable') {
           const val = parseInt(row[idxWeightType], 10) || 0;
           row[idxWeightType] = val === 2 ? 0 : 2;
+        } else if (action === 'carry') {
+          row[idxWeightType] = 0;
         } else if (action.indexOf('setWeightType:') === 0) {
           row[idxWeightType] = parseInt(action.substring(14), 10) || 0;
         }

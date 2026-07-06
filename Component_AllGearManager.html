@@ -196,19 +196,28 @@
   /**
    * Filters the gear library table.
    */
-  window.globalFilterGearTable = function (val) {
+  window.globalFilterGearTable = function (val, triggerEl) {
     const doc = window.globalGetActiveDocument();
+    const groupWrapper = triggerEl ? triggerEl.closest('.agm-category-group-wrapper') : null;
+    const context = groupWrapper || doc;
 
     const searchInput = doc.getElementById('agm-gear-search');
-    const filterBrand = doc.getElementById('header-filter-brand');
-    const filterName = doc.getElementById('header-filter-name');
-    const filterCategory = doc.getElementById('header-filter-category');
-    const filterWeightMin = doc.getElementById('header-filter-weight-min');
-    const filterWeightMax = doc.getElementById('header-filter-weight-max');
-    const filterDesc = doc.getElementById('header-filter-desc');
-    const filterPriceMin = doc.getElementById('header-filter-price-min');
-    const filterPriceMax = doc.getElementById('header-filter-price-max');
-    const filterWtype = doc.getElementById('header-filter-wtype');
+    const getFilterInput = (id) => {
+      if (groupWrapper) {
+        return groupWrapper.querySelector('#' + id);
+      }
+      return doc.getElementById(id);
+    };
+
+    const filterBrand = getFilterInput('header-filter-brand');
+    const filterName = getFilterInput('header-filter-name');
+    const filterCategory = getFilterInput('header-filter-category');
+    const filterWeightMin = getFilterInput('header-filter-weight-min');
+    const filterWeightMax = getFilterInput('header-filter-weight-max');
+    const filterDesc = getFilterInput('header-filter-desc');
+    const filterPriceMin = getFilterInput('header-filter-price-min');
+    const filterPriceMax = getFilterInput('header-filter-price-max');
+    const filterWtype = getFilterInput('header-filter-wtype');
 
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
     const brandVal = (filterBrand?.value || '').toLowerCase();
@@ -221,21 +230,23 @@
     const priceMaxVal = parseFloat(filterPriceMax?.value) || null;
     const wtypeVal = filterWtype?.value || '';
 
-    // Persist filters in localStorage
-    localStorage.setItem('agm-filter-search', query);
-    localStorage.setItem('agm-filter-brand', brandVal);
-    localStorage.setItem('agm-filter-name', nameVal);
-    localStorage.setItem('agm-filter-category', categoryVal);
-    localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
-    localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
-    localStorage.setItem('agm-filter-desc', descVal);
-    localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
-    localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
-    localStorage.setItem('agm-filter-wtype', wtypeVal);
+    // Persist filters in localStorage (only if global/non-grouped or we want global persistence)
+    if (!groupWrapper) {
+      localStorage.setItem('agm-filter-search', query);
+      localStorage.setItem('agm-filter-brand', brandVal);
+      localStorage.setItem('agm-filter-name', nameVal);
+      localStorage.setItem('agm-filter-category', categoryVal);
+      localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
+      localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
+      localStorage.setItem('agm-filter-desc', descVal);
+      localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
+      localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
+      localStorage.setItem('agm-filter-wtype', wtypeVal);
+    }
 
-    // Toggle active state classes on the trigger buttons
+    // Toggle active state classes on the trigger buttons within context
     const updateTriggerClass = (id, hasValue) => {
-      const trigger = doc.getElementById(id);
+      const trigger = context.querySelector ? context.querySelector('#' + id) : doc.getElementById(id);
       if (trigger) trigger.classList.toggle('active-filter', hasValue);
     };
     updateTriggerClass('trigger-filter-brand', !!brandVal);
@@ -246,7 +257,7 @@
     updateTriggerClass('trigger-filter-price', priceMinVal !== null || priceMaxVal !== null);
     updateTriggerClass('trigger-filter-wtype', !!wtypeVal);
 
-    const rows = doc.querySelectorAll('.agm-gear-row');
+    const rows = context.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
 
     rows.forEach(row => {
@@ -1266,9 +1277,78 @@
   /**
    * Toggle select all gear items.
    */
+  /**
+   * Exports the full master gear library to a downloadable CSV file.
+   */
+  window.globalExportGearLibraryToCsv = function () {
+    const doc = window.globalGetActiveDocument();
+    const spinner = doc.getElementById('agm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(function (items) {
+        if (spinner) spinner.classList.add('hidden');
+        if (!items || items.length === 0) {
+          alert('No gear items found to export.');
+          return;
+        }
+
+        const headers = ['Item', 'Brand', 'Category', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags'];
+        const csvRows = [headers.join(',')];
+
+        items.forEach(item => {
+          const tagsStr = Array.isArray(item.tags) ? item.tags.join(';') : '';
+          const values = [
+            item.name || '',
+            item.brand || '',
+            item.category || '',
+            item.weight !== undefined ? item.weight : '',
+            item.price !== undefined ? item.price : '',
+            item.desc || '',
+            item.imgUrl || '',
+            item.url || '',
+            item.bestForTemp || '',
+            item.bestForActivity || '',
+            item.markedAsWeightType !== undefined ? item.markedAsWeightType : '',
+            tagsStr
+          ];
+
+          const escapedValues = values.map(val => {
+            let str = val.toString();
+            if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+              str = '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+          });
+
+          csvRows.push(escapedValues.join(','));
+        });
+
+        const csvContent = csvRows.join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', 'master_gear_library.csv');
+        link.style.visibility = 'hidden';
+        doc.body.appendChild(link);
+        link.click();
+        doc.body.removeChild(link);
+      })
+      .withFailureHandler(function (err) {
+        if (spinner) spinner.classList.add('hidden');
+        alert('Failed to retrieve gear library: ' + err.message);
+      })
+      .getGearLibraryFull();
+  };
+
+  /**
+   * Toggle select all gear items.
+   */
   window.globalToggleSelectAllGear = function (headerCheckbox) {
     const doc = window.globalGetActiveDocument();
-    const checkboxes = doc.querySelectorAll('.agm-row-select');
+    const groupWrapper = headerCheckbox.closest('.agm-category-group-wrapper') || headerCheckbox.closest('.gear-table');
+    const checkboxes = groupWrapper ? groupWrapper.querySelectorAll('.agm-row-select') : doc.querySelectorAll('.agm-row-select');
     checkboxes.forEach(cb => {
       const row = cb.closest('.agm-gear-row');
       if (row && row.style.display !== 'none') {
@@ -1293,8 +1373,8 @@
     const doc = window.globalGetActiveDocument();
     const checkboxes = doc.querySelectorAll('.agm-row-select');
     checkboxes.forEach(cb => { cb.checked = false; });
-    const selectAll = doc.getElementById('agm-select-all');
-    if (selectAll) selectAll.checked = false;
+    const selectAlls = doc.querySelectorAll('#agm-select-all');
+    selectAlls.forEach(selectAll => { selectAll.checked = false; });
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       FloatingBulkActionsBar.hide();
     }
@@ -1306,23 +1386,39 @@
   window.globalUpdateBulkBarState = function () {
     const doc = window.globalGetActiveDocument();
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
-    const selectAll = doc.getElementById('agm-select-all');
 
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       if (checkboxes.length > 0) {
         FloatingBulkActionsBar.show(checkboxes.length);
+        const topDoc = window.parent?.document || document;
+        const bulkBar = topDoc.getElementById('agm-bulk-actions-bar');
+        if (bulkBar) {
+          const editBtn = bulkBar.querySelector('.bulk-edit');
+          if (editBtn) {
+            const isSingle = checkboxes.length === 1;
+            editBtn.style.display = isSingle ? 'inline-flex' : 'none';
+            const prev = editBtn.previousElementSibling;
+            if (prev && prev.classList.contains('bulk-divider')) {
+              prev.style.display = isSingle ? 'inline-block' : 'none';
+            }
+          }
+        }
       } else {
         FloatingBulkActionsBar.hide();
       }
     }
 
-    if (selectAll) {
-      const visibleCheckboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => {
-        const row = cb.closest('.agm-gear-row');
-        return row && row.style.display !== 'none';
-      });
-      selectAll.checked = visibleCheckboxes.length > 0 && visibleCheckboxes.every(cb => cb.checked);
-    }
+    const selectAlls = doc.querySelectorAll('#agm-select-all');
+    selectAlls.forEach(selectAll => {
+      const groupWrapper = selectAll.closest('.agm-category-group-wrapper') || selectAll.closest('.gear-table');
+      if (groupWrapper) {
+        const visibleCheckboxes = Array.from(groupWrapper.querySelectorAll('.agm-row-select')).filter(cb => {
+          const row = cb.closest('.agm-gear-row');
+          return row && row.style.display !== 'none';
+        });
+        selectAll.checked = visibleCheckboxes.length > 0 && visibleCheckboxes.every(cb => cb.checked);
+      }
+    });
   };
 
   /**
@@ -1332,6 +1428,15 @@
     const doc = window.globalGetActiveDocument();
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
     if (checkboxes.length === 0) return;
+
+    if (action === 'edit') {
+      const row = checkboxes[0].closest('.agm-gear-row');
+      if (row) {
+        const name = row.getAttribute('data-name');
+        window.globalShowEditGearModalFromRow(name);
+      }
+      return;
+    }
 
     const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
     if (action === 'delete') {
@@ -1513,8 +1618,10 @@
       id: 'agm-bulk-actions-bar',
       doc: topDoc,
       actions: [
+        { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(&quot;carry&quot;)' },
         { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(&quot;worn&quot;)' },
         { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(&quot;consumable&quot;)' },
+        { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(&quot;edit&quot;)' },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(&quot;delete&quot;)' }
       ],
       cancelLabel: 'Cancel',
@@ -1777,11 +1884,14 @@
     display: none !important;
   }
   .agm-editable-cell.agm-editing-cell .edit-mode {
-    display: block !important;
+    display: flex !important;
+    align-items: center !important;
+    height: 100% !important;
   }
   .agm-editable-cell.agm-editing-cell {
     background: rgba(52, 152, 219, 0.08) !important;
     cursor: default !important;
+    vertical-align: middle !important;
   }
   .agm-editable-cell .view-mode {
     display: flex !important;
@@ -2253,6 +2363,13 @@
 
   .col-gear-weight {
     width: 8.5em !important;
+    text-align: right !important;
+  }
+  .col-gear-weight .view-mode {
+    justify-content: flex-end !important;
+  }
+  .col-gear-weight .agm-inline-input {
+    text-align: right !important;
   }
 
   .col-gear-price {

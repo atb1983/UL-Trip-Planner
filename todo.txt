@@ -1,5 +1,7 @@
 🌌 Core, Loading & API
    - lazy loading on the dashboard page so we can speed up the loading
+   - add some color to the loading spinner
+   - we have some progressbar when loading the dashboard, but can we add some more steps to that progress bar so it looks like it is advancing 
     
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
@@ -53,21 +55,10 @@ Login,
 
 📦 GEAR INVENTORY
 - review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
-- remove the actions columns
-- the floating bulk. we need an edit button (if only one row is selected), and we have the worm, consumed options but the carry is missing
+
 - this is also a plugin, a pro plugin and we can hide it or show it 
 
-- if we are grouping by category , the filter should be only applied to that group not the whole dialog
-   - weight cotnent of that column, justified to the right
-   agm-stat-badge total-badge add it table header and the position should be at the end (rught)
-  - View Layout option should mark or highlight the current view. and if we change it refreshes the whole dialog , we need a soft refresh
   - 🔄 PackWizard Sync should only show if we have the plugin enabled
-
-  - banner - x button is not verticaly centered
-  - banner - X button Uncaught TypeError: window.globalDismissAgmInfoBanner is not a function
-    onclick http://
-    - we should have an option to export CSV on the setting´s panel 📥 CSV Operations section
-
 
 Hidratatuion/nutrition
  - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
