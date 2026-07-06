@@ -873,6 +873,7 @@ const GearLogicManagerComponent = {
     });
   })();
   </script>
+      <style>
         ${!dogComing ? `
         .col-dog, .col-sleep-dog, th.col-dog, th.col-sleep-dog, td.col-dog, td.col-sleep-dog {
           display: none !important;
