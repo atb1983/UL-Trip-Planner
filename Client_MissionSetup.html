@@ -688,6 +688,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
   localStorage.setItem('last_mission_params', JSON.stringify(params));
 
+  // ── API Key Check: prevent using fallback key for non-developer users ──
+  const doRpcCall = () => {
   try {
     google.script.run // No change here
       .withSuccessHandler(r => {
@@ -709,7 +711,34 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
     globalHandleGlobalError(e);
   }
-};
+  }; // end doRpcCall
+
+  // Check if weather API key is missing for non-developer users
+  if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
+    fetch('/api/auth/api-keys')
+      .then(r => r.json())
+      .then(data => {
+        if (!data.isDeveloper && !data.apiKeys?.openweather) {
+          // Show API key modal instead of using fallback key
+          window.ApiKeyManager.showModal().then(saved => {
+            if (saved) {
+              // Reset processing flag so retry isn't blocked
+              isProcessing = false;
+              // Keys saved — retry the mission plan with fresh weather data
+              process(forceRefresh || true, isSilent, targetTab, callback);
+            }
+          });
+          return;
+        }
+        doRpcCall();
+      })
+      .catch(err => {
+        console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
+        doRpcCall();
+      });
+  } else {
+    doRpcCall();
+  }
 
 /**
  * Populates the active mission summary card on step 0.
