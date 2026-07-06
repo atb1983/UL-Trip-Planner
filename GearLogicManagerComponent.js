@@ -604,13 +604,16 @@ const GearLogicManagerComponent = {
 
     const clothingRowsHtml = sortedRules.length === 0 ? `
       <tr>
-        <td colspan="14" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
-          <div style="font-size: 32px; margin-bottom: 12px;">🏃</div>
-          <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No recommendation rules defined.</div>
-          <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom recommendation rule.</div>
-          <div style="display: inline-flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
-            <button onclick="window.globalImportDefaultRules('clothing')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
-            <button onclick="window.globalTriggerCSVRuleImport('clothing')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📁 Import from CSV</button>
+        <td colspan="13" style="padding: 0;">
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; padding: 60px 20px; text-align: center; background: radial-gradient(ellipse at center, rgba(52,152,219,0.06) 0%, rgba(15,18,30,0.3) 100%); border-radius: 16px; border: 1px dashed rgba(52,152,219,0.2); margin: 20px 0;">
+            <div style="font-size: 56px; margin-bottom: 20px; filter: drop-shadow(0 0 12px rgba(52,152,219,0.3));">🏃</div>
+            <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin: 0 0 8px 0; letter-spacing: 0.3px;">No Clothing Rules</h3>
+            <p style="font-size: 13px; color: rgba(255,255,255,0.5); max-width: 380px; line-height: 1.6; margin: 0 0 28px 0;">Define activity-based clothing layer recommendations for shells, active layers, bottoms, and accessories.</p>
+            <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+              <button onclick="window.globalImportDefaultRules('clothing')" style="background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(46,204,113,0.4)'" onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(46,204,113,0.3)'">📥 Import Default Rules</button>
+              <button onclick="window.globalTriggerCSVRuleImport('clothing')" style="background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.35); color: #5dade2; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.background='rgba(52,152,219,0.25)'" onmouseout="this.style.transform='none'; this.style.background='rgba(52,152,219,0.15)'">📁 Import from CSV</button>
+              <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.transform='none'; this.style.background='rgba(255,255,255,0.05)'">➕ Create Custom Rule</button>
+            </div>
           </div>
         </td>
       </tr>
@@ -623,13 +626,16 @@ const GearLogicManagerComponent = {
 
     const sleepRowsHtml = sortedSleepRules.length === 0 ? `
       <tr>
-        <td colspan="11" style="text-align: center; padding: 40px 20px; background: rgba(255,255,255,0.02);">
-          <div style="font-size: 32px; margin-bottom: 12px;">🛌</div>
-          <div style="font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px;">No sleep system rules defined.</div>
-          <div style="font-size: 12px; color: #aaa; margin-bottom: 20px;">Get started by importing default rules or creating a custom sleep system rule.</div>
-          <div style="display: inline-flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
-            <button onclick="window.globalImportDefaultRules('sleep')" style="background: #2ecc71; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📥 Import Default Rules</button>
-            <button onclick="window.globalTriggerCSVRuleImport('sleep')" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">📁 Import from CSV</button>
+        <td colspan="10" style="padding: 0;">
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; padding: 60px 20px; text-align: center; background: radial-gradient(ellipse at center, rgba(155,89,182,0.06) 0%, rgba(15,18,30,0.3) 100%); border-radius: 16px; border: 1px dashed rgba(155,89,182,0.2); margin: 20px 0;">
+            <div style="font-size: 56px; margin-bottom: 20px; filter: drop-shadow(0 0 12px rgba(155,89,182,0.3));">🛌</div>
+            <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin: 0 0 8px 0; letter-spacing: 0.3px;">No Sleep System Rules</h3>
+            <p style="font-size: 13px; color: rgba(255,255,255,0.5); max-width: 380px; line-height: 1.6; margin: 0 0 28px 0;">Define temperature-based sleep system recommendations for pads, tents, bags, and base layers.</p>
+            <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+              <button onclick="window.globalImportDefaultRules('sleep')" style="background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(46,204,113,0.4)'" onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(46,204,113,0.3)'">📥 Import Default Rules</button>
+              <button onclick="window.globalTriggerCSVRuleImport('sleep')" style="background: rgba(155,89,182,0.15); border: 1px solid rgba(155,89,182,0.35); color: #d284f6; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.background='rgba(155,89,182,0.25)'" onmouseout="this.style.transform='none'; this.style.background='rgba(155,89,182,0.15)'">📁 Import from CSV</button>
+              <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.transform='none'; this.style.background='rgba(255,255,255,0.05)'">➕ Create Custom Rule</button>
+            </div>
           </div>
         </td>
       </tr>
