@@ -9,11 +9,7 @@ Login,
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
- 
- 
-dashboard,
- -  we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
- 
+  
  
 - preferences dialog
     - the full screen icon , move it to the top right corner, just before to the X button is placed
