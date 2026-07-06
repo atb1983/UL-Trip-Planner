@@ -223,10 +223,12 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
+      ${localStorage.getItem('plugin_adventureTeam') !== 'false' ? `
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
+      ` : ''}
     </div>`;
 }
 
