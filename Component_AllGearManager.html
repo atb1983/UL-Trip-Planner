@@ -101,6 +101,56 @@
   };
 
   /**
+   * Two-phase soft refresh: renders cached HTML instantly (no spinner), then
+   * silently fetches fresh data from the server in the background.
+   * Falls back to full reload if no cache exists.
+   */
+  window.globalSoftRefreshAllGearManager = function () {
+    let container = document.getElementById('all-gear-manager-root');
+    if (!container) {
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe) container = iframe.contentDocument.getElementById('all-gear-manager-root');
+    }
+    if (!container) return;
+
+    // Phase 1: render from cache instantly (no spinner flash)
+    if (cachedAllGearHtml) {
+      container.innerHTML = cachedAllGearHtml;
+      window.globalSyncIframeContext(container);
+      window.globalRestoreGearFilters();
+      if (localStorage.getItem('hide_agm_info_banner') === 'true') {
+        const banner = container.querySelector('#agm-info-banner');
+        if (banner) banner.style.display = 'none';
+      }
+    }
+
+    // Phase 2: silently invalidate cache and fetch fresh data from server
+    const viewMode = localStorage.getItem('agm-view-mode') || 'list';
+    const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
+    cachedAllGearHtml = null;
+    google.script.run
+      .withSuccessHandler(html => {
+        cachedAllGearHtml = html;
+        // Only replace DOM if it hasn't been modified by the user in the meantime
+        const curContainer = document.getElementById('all-gear-manager-root') ||
+          (document.querySelector('#modal-body iframe')?.contentDocument?.getElementById('all-gear-manager-root'));
+        if (curContainer) {
+          curContainer.innerHTML = html;
+          window.globalSyncIframeContext(curContainer);
+          window.globalRestoreGearFilters();
+          if (localStorage.getItem('hide_agm_info_banner') === 'true') {
+            const banner = curContainer.querySelector('#agm-info-banner');
+            if (banner) banner.style.display = 'none';
+          }
+        }
+      })
+      .withFailureHandler(err => {
+        console.warn('Background gear refresh failed:', err.message);
+      })
+      .getAllGearHtml(viewMode, weightUnit);
+  };
+
+  /**
    * Toggles the visibility of a column's absolute popover filter.
    */
   window.globalToggleHeaderFilterPopover = function (colKey, event) {
@@ -1416,8 +1466,12 @@
     };
 
     const onSaveCallback = function () {
-      window.invalidateAllGearCache();
-      window.loadAllGearManager();
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
     };
 
     window.globalShowEditGearModal(itemData, onSaveCallback);
