@@ -509,7 +509,7 @@ async function getLastMissionState() {
   let notification = null;
 
   try {
-    lastParams = JournalService.getLogs(true); // Get the most recent mission
+    lastParams = await JournalService.getLogs(true); // Get the most recent mission
   } catch(e) {
     console.warn("> [HISTORY] Failed to retrieve last mission state from DB:", e.message);
   }
@@ -1563,16 +1563,16 @@ function exportJournalOnlyPdf(missionResult) {
 /**
  * Retrieves all stored trip logs.
  */
-function getTripLogs() {
-  return JournalService.getLogs();
+async function getTripLogs() {
+  return await JournalService.getLogs();
 }
 
 /**
  * Deletes a specific trip log entry by index.
  * @param {number} index - The index of the log to delete.
  */
-function deleteTripLog(index) {
-  return JournalService.deleteLog(index);
+async function deleteTripLog(index) {
+  return await JournalService.deleteLog(index);
 }
 /**
  * RPC to fetch all data required for the inspiration card in a single call.
