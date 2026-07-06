@@ -31,23 +31,25 @@
         style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
         📋 PLANNER DATA</div>
       <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
+
+      <div
+        style="font-size: 9px; font-weight: 800; color: #f39c12; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+        📦 INVENTORY</div>
       <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
         Pack Optimizer</button>
       <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
         Gear Inventory</button>
-      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"><span class="menu-icon">🧩</span>
-        Plugins</button>
-      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal()"><span class="menu-icon">⚙️</span>
-        Preferences</button>
 
       <div id="menu-environment-section">
         <div
           style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           🔭 ASTRONOMY</div>
-        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
-          Celestial Outlook</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
-          Forecast</button>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
+            Celestial Outlook</button>
+          <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
+            Forecast</button>
+        </div>
       </div>
 
       <div
@@ -56,6 +58,13 @@
       <button class="menu-item" onclick="globalHandleMenuAction('bmc')"
         style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span
           class="menu-icon">☕</span> Buy Me a Coffee</button>
+
+      <div
+        style="font-size: 9px; font-weight: 800; color: #3498db; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.4;">
+        ⚙️ PERSONAL</div>
+      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal()"
+        style="border-top: 1px solid rgba(255,255,255,0.06);"><span class="menu-icon">⚙️</span>
+        Preferences</button>
 
       <div id="menu-admin-section" style="display: none;">
         <div

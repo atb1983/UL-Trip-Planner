@@ -158,10 +158,10 @@
       // partial include). Render an explicit empty state so the user
       // understands why nothing appears here.
       return `
-        <div class="pref-section" id="sec-plugins" data-section="plugins">
+        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
           <header>
-            <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🧩 PLUGINS</h3>
-            <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
           </header>
           <div style="padding: 18px; color: #888; font-size: 12px;">Plugin catalog not available. The Plugins module failed to load.</div>
         </div>
@@ -192,10 +192,9 @@
     };
 
     return `
-      <div class="pref-section" id="sec-plugins" data-section="plugins">
+      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🧩 PLUGINS</h3>
-          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
         </header>
         ${!userPro ? `
           <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
@@ -221,10 +220,9 @@
   function renderApiKeysPanel(userApiKeys) {
     const keys = userApiKeys || {};
     return `
-      <div class="pref-section" id="sec-apikeys" data-section="apikeys">
+      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f39c12; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🔑 API KEYS</h3>
-          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent plugin. Each key only needs to be entered once.</div>
         ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
@@ -299,10 +297,9 @@
     const historyDisabledForBasic = !isUserPro();
 
     return `
-      <div class="pref-section" id="sec-preferences" data-section="preferences">
+      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🎨 PREFERENCES</h3>
-          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
         </header>
         <div class="pref-card">
           <div class="pref-card-icon">🏃</div>
@@ -317,7 +314,7 @@
           <div class="pref-card-body">
             <div class="pref-card-title">Weight Units</div>
             <div class="pref-card-desc">Choose the default measurement unit across gear weight displays.</div>
-            <div class="pref-segmented" style="margin-top: 8px;">
+            <div class="pref-segmented" style="margin-top: 4px;">
               <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
               <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
             </div>
@@ -353,10 +350,9 @@
     const notifPrefs = window.globalGetNotificationPrefs();
     const proLocked = !isUserPro();
     return `
-      <div class="pref-section" id="sec-notifications" data-section="notifications">
+      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
-          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
         </header>
         ${proLocked ? `
           <div class="pref-pro-locked-card">
@@ -366,38 +362,26 @@
             <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
           </div>
         ` : `
-          <div class="pref-card">
-            <div class="pref-card-icon">🔭</div>
-            <div class="pref-card-body">
-              <div class="pref-card-title">Celestial events near saved locations</div>
-              <div class="pref-card-desc">Get a one-time highlight when a notable celestial event (meteor shower, eclipse) lines up with a Favourite Location within ±7 days.</div>
-              <div class="pref-row">
-                <input type="checkbox" id="pref-celestial" class="pref-notif-toggle" data-notif-key="celestialNearby" ${notifPrefs.celestialNearby ? 'checked' : ''}>
-                <label for="pref-celestial" class="pref-row-label">${notifPrefs.celestialNearby ? 'Enabled' : 'Disabled'}</label>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+            ${[
+              { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
+              { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
+              { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
+            ].map(meta => `
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px;">
+                <div style="display: flex; align-items: start; gap: 10px;">
+                  <div style="font-size: 18px; padding: 5px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${meta.icon}</div>
+                  <div style="flex: 1; min-width: 0;">
+                    <div style="font-size: 12px; font-weight: 800; color: #fff;">${meta.title}</div>
+                    <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${meta.desc}</div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                      <input type="checkbox" id="pref-notif-${meta.key}" class="pref-notif-toggle" data-notif-key="${meta.key}" ${notifPrefs[meta.key] ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #3498db; cursor: pointer;">
+                      <label for="pref-notif-${meta.key}" style="font-size: 11px; font-weight: 700; color: #ccc;">${notifPrefs[meta.key] ? 'On' : 'Off'}</label>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-          <div class="pref-card">
-            <div class="pref-card-icon">⛈️</div>
-            <div class="pref-card-body">
-              <div class="pref-card-title">Weather advisories</div>
-              <div class="pref-card-desc">Surface critical advisories (high winds / floods / heat) for the locations you're actively planning trips to.</div>
-              <div class="pref-row">
-                <input type="checkbox" id="pref-weather" class="pref-notif-toggle" data-notif-key="weatherAdvisory" ${notifPrefs.weatherAdvisory ? 'checked' : ''}>
-                <label for="pref-weather" class="pref-row-label">${notifPrefs.weatherAdvisory ? 'Enabled' : 'Disabled'}</label>
-              </div>
-            </div>
-          </div>
-          <div class="pref-card">
-            <div class="pref-card-icon">📅</div>
-            <div class="pref-card-body">
-              <div class="pref-card-title">Saved trip-day windows</div>
-              <div class="pref-card-desc">Send a reminder 24h before any archived trip date so you can re-review conditions.</div>
-              <div class="pref-row">
-                <input type="checkbox" id="pref-tripday" class="pref-notif-toggle" data-notif-key="savedDayWindow" ${notifPrefs.savedDayWindow ? 'checked' : ''}>
-                <label for="pref-tripday" class="pref-row-label">${notifPrefs.savedDayWindow ? 'Enabled' : 'Disabled'}</label>
-              </div>
-            </div>
+            `).join('')}
           </div>
         `}
       </div>
@@ -405,8 +389,11 @@
   }
 
   function renderSectionPanels(tiers, userApiKeys) {
-    return renderPluginsPanel(tiers || {}, userApiKeys || {})
-      + renderPreferencesPanel()
+    // Match the order declared in PREFERENCES_NAV so the scroll view reads
+    // in the same sequence the side-nav promises. Otherwise users land on
+    // a section that isn't the first in the nav — disorienting.
+    return renderPreferencesPanel()
+      + renderPluginsPanel(tiers || {}, userApiKeys || {})
       + renderApiKeysPanel(userApiKeys || {})
       + renderNotificationsPanel();
   }
@@ -440,22 +427,93 @@
   // hamburger-menu Plugins button so a click there opens Preferences at
   // the Plugin section instead of at the default first entry.
   function globalOpenPreferencesModal(initialSection) {
-    const tier = isUserPro() ? 'PRO' : 'BASIC';
-    const tierColor = isUserPro() ? '#f1c40f' : '#2ecc71';
-    const tierPill = `<span style="background: ${tierColor}; color: #000; padding: 2px 8px; font-size: 10px; font-weight: 900; border-radius: 4px; letter-spacing: 0.5px;">${tier}</span>`;
+    const userPro = isUserPro();
+    // Left: User Identity Header sourced from window.__userIdentity
+    // (populated by Client_Modals.html's globalUpdateUserInfo on
+    // /api/auth/check success). Click closes the prefs modal and opens
+    // globalOpenProfileModal so the user lands in their profile.
+    // Pull avatar URL fresh from the roster at prefs-open time because
+    // window.__userIdentity may not be populated yet on first open (the
+    // /api/auth/check cache can race the roster). The cache is still the
+    // preferred source — it's kept in sync by Client_Modals.html's
+    // globalUpdateUserInfo. If both miss we fall through to a gradient
+    // + initial placeholder.
+    function __resolveAvatarUrl() {
+      try {
+        if (window.__userIdentity && window.__userIdentity.avatarUrl) {
+          return window.__userIdentity.avatarUrl;
+        }
+        const svc = window.globalRosterService;
+        if (svc && typeof svc.getExplorers === 'function') {
+          const exp = svc.getExplorers()[0];
+          if (exp && exp.imgUrl) return exp.imgUrl;
+        }
+      } catch (e) { /* fall through */ }
+      return '';
+    }
+    const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
+    __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
+    const __hasAvatar = !!__identity.avatarUrl;
+    // Defensively escape the URL before interpolating into an HTML attribute —
+    // a roster URL that contains `"` or `&` would otherwise corrupt the
+    // markup. Roster values come from controlled origins today so this is
+    // belt-and-braces rather than a known exploit vector.
+    const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+    const identityHtml = `
+      <div data-pref-identity-header
+        onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+        style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; min-width: 0;"
+        onmouseover="this.style.background='rgba(255,255,255,0.05)'"
+        onmouseout="this.style.background='transparent'"
+        title="Open user profile">
+        <div style="position: relative; flex-shrink: 0;">
+          <div data-pref-identity-avatar
+            style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
+            ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" data-pref-identity-img style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:50%; display:block;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';" />` : ''}
+            <span data-pref-identity-initial style="${__hasAvatar ? 'display:none;' : 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;'}">
+              ${__identity.initial || 'U'}
+            </span>
+          </div>
+          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
+        </div>
+        <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
+          <div style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.displayName || 'User'}</div>
+          <div style="font-size: 10px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.email || ''}</div>
+        </div>
+      </div>
+    `;
+    // Right: BASIC | PRO segmented tier switcher (replaces the old static
+    // tier pill). Click persists the tier via globalSetUserTierPersist and
+    // re-opens the modal so all derived state (side-nav proOnly entries,
+    // plugin tier badges, Pro notifications gate) reflects the new tier.
+    // Hover styling is wired in JS below instead of inline handlers so the
+    // markup stays declarative and the template-literal substitutions stay
+    // unnested (avoids an unescaped-quote parse trap inside `${}`).
+    const tierSegHtml = `
+      <div data-tier-segmented
+        style="display: flex; align-self: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px;">
+        <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
+          style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+          👤 Basic
+        </button>
+        <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
+          style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+          ⭐ Pro
+        </button>
+      </div>
+    `;
 
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
     // even while tiers + API keys are still in flight.
     const html = `
       <div class="pref-root" data-pref-root>
-        <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06);">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 18px;">⚙️</span>
-            <span style="font-weight: 900; font-size: 14px; color: #fff; letter-spacing: 1px; text-transform: uppercase;">Preferences</span>
-            ${tierPill}
+        <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
+          ${identityHtml}
+          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+            ${tierSegHtml}
           </div>
-          <button onclick="window.globalCloseWebAppModal()" style="background: none; border: none; color: #888; cursor: pointer; font-size: 22px; line-height: 1; padding: 0;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#888'">×</button>
         </header>
         <div class="pref-shell">
           ${renderSideNav()}
@@ -488,7 +546,7 @@
         .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
         .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
         .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
-        .pref-segmented { display: inline-flex; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
+        .pref-segmented { display: inline-flex; vertical-align: top; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
         .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
         .pref-seg-btn.active { background: #3498db; color: #fff; }
@@ -507,6 +565,43 @@
     // minus the 200px side-nav leaves only 400px for content).
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '850px';
+
+    // Tier switcher lives in the header (outside [data-pref-main]), so it
+    // is wired separately from wirePreferenceHandlers (which only sees the
+    // section panels). We attach BOTH click and hover listeners; the hover
+    // ones use data-tier-active so the inactive arm of the segmented gets
+    // a light shimmer while the active arm keeps its bold color.
+    const prefRootModal = document.querySelector('[data-pref-root]');
+    if (prefRootModal) {
+      prefRootModal.querySelectorAll('button[data-set-tier]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'rgba(255,255,255,0.06)';
+          btn.style.color = '#ccc';
+        });
+        btn.addEventListener('mouseleave', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'transparent';
+          btn.style.color = '#888';
+        });
+        btn.addEventListener('click', () => {
+          const newTier = btn.getAttribute('data-set-tier');
+          if (typeof window.globalSetUserTierPersist === 'function') {
+            window.globalSetUserTierPersist(newTier);
+          }
+          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+            window.globalApplyProBadgeToAvatars();
+          }
+          if (typeof window.globalApplyPlugins === 'function') {
+            window.globalApplyPlugins();
+          }
+          globalCloseWebAppModal();
+          setTimeout(() => {
+            if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal(initialSection);
+          }, 60);
+        });
+      });
+    }
 
     // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
     // Both fetches are failure-tolerant — empty fallbacks keep the modal
@@ -618,6 +713,12 @@
           localStorage.setItem('plugin_' + id, cb.checked ? 'true' : 'false');
         }
         if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        // Ultralight / History toggle plugin_<id> on / off; the dashboard
+        // banner should re-evaluate so the row disappears immediately when
+        // the user has satisfied all the dependent keys.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
         flashSaved(root);
         window.globalApplyPlugins && window.globalApplyPlugins();
       });
@@ -635,6 +736,11 @@
         if (!isUserPro() && tier === 'pro') {
           cb.checked = false;
           localStorage.setItem('plugin_' + id, 'false');
+          // Pro-locked clears also update localStorage.plugin_<id>; the banner
+          // wants the new state, not the stale one from before the click.
+          if (typeof window.globalCheckMissingApiKeys === 'function') {
+            try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+          }
           flashSaved(root);
           return;
         }
@@ -649,6 +755,13 @@
         } catch (e) {}
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
+        }
+        // Re-check the dashboard missing-key banner after any plugin toggle —
+        // the disabled-then-reenabled path doesn't write localStorage when
+        // cb.checked stays the same, but pro-locked clears above do, and we
+        // want the banner to disappear the moment there are zero mismatches.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
         }
         flashSaved(root);
       });
@@ -728,15 +841,19 @@
   }
 
   function flashSaved(root) {
-    const chips = (root || document).querySelectorAll('[data-autosave-status]');
-    chips.forEach(chip => {
-      chip.textContent = 'Saved ✓';
-      chip.style.background = 'rgba(46,204,113,0.25)';
-      setTimeout(() => {
-        chip.textContent = 'Auto-saved';
-        chip.style.background = 'rgba(46,204,113,0.15)';
-      }, 1300);
-    });
+    // The single Auto-saved chip lives in the modal header (no longer
+    // duplicated per section). Walk up from `root` (the section main) to
+    // the modal-level `[data-pref-root]` container so the chip flashes
+    // regardless of which section triggered the save.
+    const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
+    const chips = scope.querySelectorAll('[data-autosave-status]');      chips.forEach(chip => {
+        chip.textContent = '💾 Saved ✓';
+        chip.style.background = 'rgba(46,204,113,0.25)';
+        setTimeout(() => {
+          chip.textContent = '💾 Auto-saved';
+          chip.style.background = 'rgba(46,204,113,0.15)';
+        }, 1300);
+      });
   }
 
   // Persist a single API key (alongside the staged values from the other
@@ -816,6 +933,12 @@
         if (info && typeof globalShowToast === 'function') {
           globalShowToast(info.displayName + ' API key saved.', 'success');
         }
+        // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
+        // has been updated — if this save was triggered from a banner click, the banner
+        // should disappear; if it was a manual edit, the banner should reflect the new state.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
       })
       .catch(() => {
         // Network failure (offline, CSP, etc.) — show a toast so the user
@@ -827,4 +950,33 @@
   }
 
   window.globalOpenPreferencesModal = globalOpenPreferencesModal;
+
+  /**
+   * globalHighlightApiKeyCard(keyName)
+   * Called by the dashboard banner after globalOpenPreferencesModal('apikeys')
+   * has mounted the API keys section. Scrolls the matching card into view
+   * and pulses a 2.5s amber-aura highlight so the user lands directly on
+   * the key they came to enter. Idempotent — calling twice is harmless.
+   */
+  window.globalHighlightApiKeyCard = function (keyName) {
+    if (!keyName) return;
+    const card = document.querySelector('[data-api-key-card="' + keyName + '"]');
+    if (!card) return;
+    // Mark first so any parallel mark-then-scroll is idempotent.
+    card.setAttribute('data-highlight-pulse', '1');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.style.transition = 'box-shadow 0.6s ease, border-color 0.6s ease, transform 0.6s ease';
+    card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.85), 0 0 22px rgba(241,196,15,0.45)';
+    card.style.borderColor = '#f1c40f';
+    card.style.transform = 'translateZ(0) scale(1.015)';
+    setTimeout(() => {
+      card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.4), 0 0 26px rgba(241,196,15,0.6)';
+    }, 350);
+    setTimeout(() => {
+      card.style.boxShadow = '';
+      card.style.borderColor = '';
+      card.style.transform = '';
+      card.removeAttribute('data-highlight-pulse');
+    }, 2500);
+  };
 </script>
