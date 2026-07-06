@@ -12,6 +12,9 @@ Login,
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
  
+ dashboard
+ - take a look to the tooltips sometimes they are behind some other elements of the ui
+ 
  
 
  🛠️ SYSTEM OPTIONS
@@ -49,6 +52,9 @@ Login,
  
 
 📦 GEAR INVENTORY
+- review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
+- remove the actions columns
+- the floating bulk. we need an edit button (if only one row is selected), and we have the worm, consumed options but the carry is missing
 - this is also a plugin, a pro plugin and we can hide it or show it 
 
 - if we are grouping by category , the filter should be only applied to that group not the whole dialog
@@ -63,6 +69,8 @@ Login,
     - we should have an option to export CSV on the setting´s panel 📥 CSV Operations section
 
 
+Hidratatuion/nutrition
+ - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
 
 🎒 Locations & FAVOURITE LOCATIONS
 

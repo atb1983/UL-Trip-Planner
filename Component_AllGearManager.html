@@ -1685,16 +1685,22 @@
 
     const inputs = cell.querySelectorAll('input, textarea, button');
     inputs.forEach(i => i.disabled = true);
-    cell.style.opacity = '0.7';
 
-    // Show inline save spinner next to action buttons
+    // Show inline save spinner and hide action buttons, exit edit mode
     const cellActions = cell.querySelector('.cell-actions');
+    const actionBtns = cellActions ? cellActions.querySelectorAll('.cell-action-btn') : [];
     let saveSpinner = null;
     if (cellActions) {
+      // Hide all action buttons
+      actionBtns.forEach(btn => { btn.style.display = 'none'; });
+      // Append spinner
       saveSpinner = document.createElement('span');
       saveSpinner.className = 'agm-save-spinner';
       cellActions.appendChild(saveSpinner);
     }
+    // Exit edit mode immediately — revert to view-mode text while saving
+    cell.classList.remove('agm-editing-cell');
+    cell.style.opacity = '0.7';
 
     const markedAsWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
 
@@ -1723,9 +1729,12 @@
       })
       .withFailureHandler(err => {
         if (saveSpinner) saveSpinner.remove();
-        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
+        // Re-show action buttons and re-enter edit mode on failure
+        actionBtns.forEach(btn => { btn.style.display = ''; });
+        cell.classList.add('agm-editing-cell');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
+        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
       })
       .editGearItemServer(originalName, updatedItem);
   };
