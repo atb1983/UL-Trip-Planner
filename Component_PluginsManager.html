@@ -75,8 +75,10 @@
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
 
     // Settings-only entries — these always render under the Preferences
-    // section's Ultralight / History cards, not under the plugin subsections.
-    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' },
+    // section's History card, not under the plugin subsections.
+    // Ultralight was promoted to a Pro plugin (location: 'plugin') so it
+    // renders in the Pro Plugins subsection and is hidden for Basic users.
+    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
     { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
   ];
 
