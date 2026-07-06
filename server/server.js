@@ -395,9 +395,36 @@ const context = vm.createContext({
 function loadScripts() {
   const files = fs.readdirSync(path.join(__dirname, '..'));
 
-  // Sort files to make sure dependency config/theme files load first
+  // Sort files to make sure dependency config/theme files load first.
+  //
+  // The exclusion list holds files that must NOT be evaluated in the GAS
+  // VM context. Two categories:
+  //   1. Server-only files (server.js itself, anything in server/).
+  //   2. Browser-only files that reference window/document/fetch — they
+  //      would throw ReferenceError if loaded server-side.
+  //      (login.js / forgot.js / reset.js are leftover client-side
+  //      scripts that predate the inline JS in the corresponding
+  //      *Password.html / Login.html pages; the HTML files no longer
+  //      reference them, but we keep them on disk and just skip them
+  //      here so a future refactor doesn't accidentally re-introduce
+  //      the ReferenceError.)
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'DesignTokens.js', 'Typography.js'];
-  const sortedFiles = files.filter(f => f.endsWith('.js') && !['server.js', 'LiveEditor.js', 'ApiKeyManager.js', 'PluginsPresenter.js', 'UIController.js'].includes(f))
+  const excluded = new Set([
+    'server.js',
+    'LiveEditor.js',
+    'ApiKeyManager.js',
+    'PluginsPresenter.js',
+    'UIController.js',
+    // Browser-only auth page scripts — reference `window`/`document`/
+    // `fetch` directly and would crash the VM context. The Login/
+    // ForgotPassword/ResetPassword .html files now carry the same
+    // logic inline, so these files are effectively dead but we keep
+    // them on disk in case anyone wires them back up.
+    'login.js',
+    'forgot.js',
+    'reset.js'
+  ]);
+  const sortedFiles = files.filter(f => f.endsWith('.js') && !excluded.has(f))
     .sort((a, b) => {
       const idxA = order.indexOf(a);
       const idxB = order.indexOf(b);
@@ -551,6 +578,60 @@ function getBaseUrl(req) {
 }
 
 // ============================================
+// CLOUDFLARE TURNSTILE (real captcha verification)
+// ============================================
+// When TURNSTILE_SECRET_KEY is set in env, every /api/auth/login and
+// /api/auth/register call must come with a `captchaToken` that we verify
+// against Cloudflare's siteverify endpoint. If the env var is not set the
+// check is skipped so local dev still works — set it in production.
+async function verifyTurnstileToken(req) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  // If no secret is configured we silently skip verification outside of
+  // production so local dev and existing tests still work. In production a
+  // missing env var would silently disable captcha — log loudly instead.
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[Turnstile] TURNSTILE_SECRET_KEY is not set in production — captcha is DISABLED. Refusing to authenticate.');
+      return { ok: false, error: 'Captcha is not configured on the server. Please contact the site administrator.' };
+    }
+    console.warn('[Turnstile] TURNSTILE_SECRET_KEY not set — captcha verification skipped (dev only).');
+    return { ok: true, skipped: true };
+  }
+
+  const token = req.body && req.body.captchaToken;
+  if (!token) {
+    return { ok: false, error: 'Captcha token is required. Please complete the human verification check.' };
+  }
+
+  try {
+    const remoteIp =
+      (req.headers['cf-connecting-ip'] || req.ip || req.connection?.remoteAddress || '').toString();
+    const formBody = new URLSearchParams();
+    formBody.append('secret', secret);
+    formBody.append('response', token);
+    if (remoteIp) formBody.append('remoteip', remoteIp);
+
+    const verifyRes = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formBody.toString()
+      }
+    );
+    const verifyData = await verifyRes.json();
+    if (!verifyData.success) {
+      console.warn('[Turnstile] Verification failed:', verifyData['error-codes'] || verifyData);
+      return { ok: false, error: 'Captcha verification failed. Please try again.' };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error('[Turnstile] siteverify request failed:', err.message);
+    return { ok: false, error: 'Captcha verification could not be completed. Please try again.' };
+  }
+}
+
+// ============================================
 // AUTHENTICATION (PASSPORT) - Will be initialized after DB connection
 // ============================================
 
@@ -629,6 +710,11 @@ function setupAuthentication() {
     try {
       const { username, email, password } = req.body;
 
+      const captchaCheck = await verifyTurnstileToken(req);
+      if (!captchaCheck.ok) {
+        return res.status(400).json({ error: captchaCheck.error });
+      }
+
       if (!username || !email || !password) {
         return res.status(400).json({ error: 'Username, email, and password are required' });
       }
@@ -697,7 +783,14 @@ function setupAuthentication() {
     }
   });
 
-  app.post('/api/auth/login', (req, res, next) => {
+  app.post('/api/auth/login', async (req, res, next) => {
+    // Run the captcha check before delegating to Passport so a missing or
+    // invalid token short-circuits the auth flow with a clear 400 error
+    // rather than a generic 401 from the LocalStrategy.
+    const captchaCheck = await verifyTurnstileToken(req);
+    if (!captchaCheck.ok) {
+      return res.status(400).json({ error: captchaCheck.error });
+    }
     passport.authenticate('local', (err, user, info) => {
       if (err) {
         return res.status(500).json({ error: err.message });
