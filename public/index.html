@@ -17527,7 +17527,7 @@ document.addEventListener('click', (event) => {
       if (basicBtn) basicBtn.classList.add('active');
       if (proBtn) proBtn.classList.remove('active');
       
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
       list.forEach(id => {
         const el = document.getElementById(`plugin-${id}`);
         if (el && !el.disabled) {
@@ -17539,7 +17539,7 @@ document.addEventListener('click', (event) => {
       if (basicBtn) basicBtn.classList.remove('active');
       if (proBtn) proBtn.classList.add('active');
       
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
       list.forEach(id => {
         const el = document.getElementById(`plugin-${id}`);
         if (el && !el.disabled) {
@@ -17662,7 +17662,9 @@ document.addEventListener('click', (event) => {
       { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' },
       { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, category: 'Planning Utilities' },
       { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
-      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' }
+      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' },
+      { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, category: 'Planning Utilities' },
+      { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: true, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -17803,7 +17805,7 @@ document.addEventListener('click', (event) => {
   }
 
   function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
+    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
     list.forEach(id => {
       const el = document.getElementById(`plugin-${id}`);
       if (el && !el.disabled) {
@@ -17822,7 +17824,7 @@ document.addEventListener('click', (event) => {
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -17890,6 +17892,8 @@ document.addEventListener('click', (event) => {
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
+    const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
+    const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
 
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
@@ -18043,6 +18047,27 @@ document.addEventListener('click', (event) => {
         document.querySelectorAll('#loadout-system-opts .option-opt').forEach(opt => {
           opt.classList.toggle('active', opt.getAttribute('data-value') === 'comfort');
         });
+      }
+    }
+
+    // Lifetime Metrics Plugin
+    const statsCard = document.getElementById('mgmt-stats-card');
+    if (statsCard) {
+      statsCard.style.display = lifetime ? 'inline-flex' : 'none';
+    }
+
+    // Last Adventure Plugin
+    const featuredCard = document.getElementById('dashboard-featured-card');
+    if (featuredCard) {
+      if (!lastAdventure) {
+        featuredCard.style.display = 'none';
+        featuredCard.classList.add('hidden');
+        featuredCard.innerHTML = '';
+      } else {
+        featuredCard.classList.remove('hidden');
+        if (typeof window.globalRefreshDashboardExtras === 'function') {
+          window.globalRefreshDashboardExtras();
+        }
       }
     }
   }
