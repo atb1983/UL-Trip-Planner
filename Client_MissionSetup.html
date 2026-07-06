@@ -888,8 +888,9 @@ function globalRefreshDashboardExtras() {
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
-  // 2. Featured Content Logic (Show Last Adventure only when idle)
-  if (hasActiveTrip || logs.length === 0) {
+  // 2. Featured Content Logic (Show Last Adventure only when idle AND plugin is enabled)
+  const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
+  if (hasActiveTrip || logs.length === 0 || !isLastAdventureEnabled) {
     featuredContainer.style.display = 'none';
     featuredContainer.classList.add('hidden');
     return;
