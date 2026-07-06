@@ -302,7 +302,8 @@ const PLUGIN_TIERS = {
   geolocation: 'basic',
   gearInventory: 'pro',
   logicManager: 'pro',
-  adventureTeam: 'pro'
+  adventureTeam: 'pro',
+  nutrition: 'basic'
 };
 
 function getPluginTiers() {

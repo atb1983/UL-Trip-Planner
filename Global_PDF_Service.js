@@ -184,10 +184,12 @@ const Global_PDF_Service = {
               ${s.html}
             </div>`).join('')}
 
+          ${localStorage.getItem('plugin_nutrition') !== 'false' ? `
           <div class="section">
             <div class="section-title">Trip Details</div>
             ${this._dress(missionData.nutritionSummaryHtml)}
           </div>
+          ` : ''}
 
           <div class="section about-report" id="section-about">
             <div class="section-title">About This Report</div>
@@ -284,11 +286,12 @@ const Global_PDF_Service = {
       grouped[cat].push(item);
     });
 
+    const showNutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const categoryConfigs = [
       { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
       { id: 'dog', label: '🐶 Pet Gear', color: '#9b59b6' },
       { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-      { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
+      ...(showNutrition ? [{ id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' }] : []),
       { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
       { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
       { id: 'other', label: '📦 Other', color: '#95a5a6' }

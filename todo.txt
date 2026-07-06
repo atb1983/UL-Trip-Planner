@@ -48,9 +48,6 @@ Login,
 
 Hidratatuion/nutrition
  - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
-
-🎒 Locations & FAVOURITE LOCATIONS
-    Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.
     
 
 🎨 UI/UX Refinement & Layouts
@@ -66,7 +63,6 @@ Hidratatuion/nutrition
 
 
 🧩 Plugin dialog Architecture & Companions    
-    Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
     Export to PDF can be a plugin .
     Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)

@@ -489,7 +489,10 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
     content += `<div style="max-height: 450px; overflow-y: auto; padding-right: 5px; margin-top: 10px;">`;
     
     // Extract and sort unique categories found in the target items
-    const categories = Object.keys(displayItemsGrouped).sort();
+    const showNutrition = localStorage.getItem('plugin_nutrition') !== 'false';
+    const categories = Object.keys(displayItemsGrouped)
+      .filter(cat => showNutrition || (cat.toLowerCase() !== 'nutrition'))
+      .sort();
     
     categories.forEach(cat => {
       const items = displayItemsGrouped[cat];
