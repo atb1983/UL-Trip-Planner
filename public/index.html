@@ -25031,7 +25031,7 @@ window.process = process;
      * This function is intended to be run in the browser context.
      * It updates the main destination input and navigates to the trip profile wizard.
      */
-    function globalSelectLocation(name, lat, lon, activity = null, time = null) {
+    function globalSelectLocation(name, lat, lon, activity = null, time = null, skipAutoPlan = false) {
       console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
       // Store coordinates if provided
@@ -25042,9 +25042,26 @@ window.process = process;
         localStorage.setItem('user_location_name', name);
       }
 
-      // Update the modern location component input (loc-in) in step 1
-      const locIn = document.getElementById('loc-in');
-      if (locIn && name) {
+      // Update the modern location component input (loc-in) in step 1.
+      // Apply three times to cover the realistic DOM timing windows after
+      // clicking "PLAN" on an inspiration card from the dashboard:
+      //   1. synchronously for an already-mounted input,
+      //   2. on the next animation frame in case globalChangeStep re-mounts
+      //      the input as part of switching to step 1,
+      //   3. ~250ms later in case the post-RPC success handler
+      //      (globalHandleMissionResult) re-renders the input area.
+      // The apply is idempotent: it returns early when the input already
+      // matches the suggested location, so the repeats are essentially free.
+      const applyLocationToLocIn = () => {
+        const locIn = document.getElementById('loc-in');
+        if (!locIn || !name) return;
+        // Round to 4 decimals to avoid floating-point brittleness when the
+        // suggested lat/lon drift by sub-meter amounts across server calls.
+        const round4 = n => Math.round(n * 10000) / 10000;
+        const alreadyCorrect = locIn.value === name
+          && locIn.dataset.resolvedName === name
+          && (!lat || round4(parseFloat(locIn.dataset.lat)) === round4(lat));
+        if (alreadyCorrect) return;
         locIn.value = name;
         locIn.dataset.validated = 'true';
         locIn.dataset.resolvedName = name;
@@ -25053,7 +25070,10 @@ window.process = process;
           locIn.dataset.lon = lon;
         }
         if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
-      }
+      };
+      applyLocationToLocIn();
+      requestAnimationFrame(applyLocationToLocIn);
+      setTimeout(applyLocationToLocIn, 250);
 
       // Also update the legacy city-input if present
       const cityInput = document.getElementById('city-input');
@@ -25098,10 +25118,31 @@ window.process = process;
         }
         window.globalChangeStep(1);
         window.globalDisplayMissionCompletedStatus(); // Clear any completion status
+
+        // Focus the location input and scroll it into view so the user lands
+        // right on the field they just set. Mirrors the empty-state basecamp
+        // CTA pattern in Component_Inspiration.html.
+        if (skipAutoPlan) {
+          setTimeout(() => {
+            const locIn = document.getElementById('loc-in');
+            if (locIn) {
+              if (typeof locIn.focus === 'function') locIn.focus();
+              if (typeof locIn.scrollIntoView === 'function') {
+                locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+            }
+          }, 220);
+        }
       }
 
-      // Trigger mission data refresh with new location
-      if (typeof window.globalRefreshMissionData === 'function') {
+      // Trigger mission data refresh with new location. Skipped when the
+      // caller wants to land the user on step 1 of the wizard (e.g. the
+      // inspiration card "PLAN" CTA), because the auto-refresh would
+      // transition to the result view via globalHandleMissionResult and
+      // yank the user away from the wizard before they can confirm the
+      // location.
+      if (!skipAutoPlan && typeof window.globalRefreshMissionData === 'function') {
         window.globalRefreshMissionData(true);
       }
     }
