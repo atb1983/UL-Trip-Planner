@@ -51,13 +51,14 @@ Login,
 📦 GEAR INVENTORY
 - this is also a plugin, a pro plugin and we can hide it or show it 
 
- - when selecting a row. we should show the floating action controls in the same way we did it on the ⚙️ PACK LIST OPTIMIZER glm-bulk-actions-bar. can we isolate this last component so both dialogs can reuse it ?
 - if we are grouping by category , the filter should be only applied to that group not the whole dialog
-   - weight cotnent of that column, don´t show it with a green border , just normal text and justified to the right
+   - weight cotnent of that column, justified to the right
    agm-stat-badge total-badge add it table header and the position should be at the end (rught)
   - View Layout option should mark or highlight the current view. and if we change it refreshes the whole dialog , we need a soft refresh
   - 🔄 PackWizard Sync should only show if we have the plugin enabled
-  - X button Uncaught TypeError: window.globalDismissAgmInfoBanner is not a function
+
+  - banner - x button is not verticaly centered
+  - banner - X button Uncaught TypeError: window.globalDismissAgmInfoBanner is not a function
     onclick http://
     - we should have an option to export CSV on the setting´s panel 📥 CSV Operations section
 
@@ -66,8 +67,7 @@ Login,
 🎒 Locations & FAVOURITE LOCATIONS
 
     Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.
-    Edit State Hydration: Fix data binding when editing an item (e.g., brand and other data fields are currently failing to populate in the form).
-    CSV Import Mapping: Fix the parser mapping so the incoming CSV category field correctly populates into the item's tags instead.
+    Edit State Hydration:
 
 🎨 UI/UX Refinement & Layouts
 
