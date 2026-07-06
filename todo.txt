@@ -20,13 +20,11 @@ dashboard,
  
 - preferences dialog
 - the full screen icon , move it to the top right corner, just before to the X button is placed
-
 -  inspiration card´setting button it should open the preferences dialog and go directly to the insipration section
-
-- 🚀 INSPIRATION elemets and 🎨 PREFERENCES, can we use 2 columns as we did with the plugins ? and try to make the elements similar across the group of elements (i.e a plugin element should be similar to a notificatin element for instance)
-- 💾 Auto-saved , placed it after teh basic/pro segmented controls and only show it after saving data
-
- - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
+- switching between basic and pro should have some soft refresh instead of closing and opening the dialog
+ - Ultralight Loadout show be part of the pro plugin section now
+- on basic user. don´t show the plugins section, inspiration or notifications sections or Ultralight Loadout option
+, - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
  - and fix the avatar image . it is not showing
  
  
