@@ -1551,13 +1551,17 @@ function deleteTripLog(index) {
 /**
  * RPC to fetch all data required for the inspiration card in a single call.
  */
-async function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh) {
+async function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh, fetchAstro = true, fetchNearby = true) {
   const favoritePlaces = await getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
-  const astroEventsData = getAstroEventsData({ name: userLocName, lat: userLat, lon: userLon }, weatherMode, forceRefresh);
+  
+  let astroEventsData = null;
+  if (fetchAstro) {
+    astroEventsData = getAstroEventsData({ name: userLocName, lat: userLat, lon: userLon }, weatherMode, forceRefresh);
+  }
 
-  let discoveryPlaces = [];
-  if (userLat && userLon) {
-    discoveryPlaces = fetchNearbyLocations(userLat, userLon, false, 10000, 'all');
+  let discoveryPlaces = null;
+  if (fetchNearby && userLat && userLon) {
+    discoveryPlaces = fetchNearbyLocations(userLat, userLon, false, 10000, 'all', forceRefresh);
   }
 
   return { favoritePlaces, astroEventsData, discoveryPlaces };
@@ -1653,7 +1657,7 @@ async function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
 /**
  * RPC to fetch nearby interesting locations for the inspiration engine.
  */
-function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, category = 'all') {
+function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, category = 'all', forceRefresh = false) {
   const timestamp = new Date().toLocaleTimeString();
   console.log(`> [NEARBY-SERVER] Discovery Scan Initiated @ ${timestamp}`);
   console.log(`> [NEARBY-SERVER] Params -> Lat: ${lat}, Lon: ${lon}, Radius: ${radius}m, Category: ${category}`);
@@ -1663,15 +1667,32 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, categ
       return getMockNearbySpots(lat, lon);
     }
 
+    const cache = CacheService.getScriptCache();
+    const cacheKey = `NEARBY_${Math.round(lat * 1000)}_${Math.round(lon * 1000)}_${radius}_${category}`;
+    
+    if (!forceRefresh) {
+      const cached = cache.get(cacheKey);
+      if (cached) {
+        console.log(`> [NEARBY-SERVER] Cache Hit for key: ${cacheKey}`);
+        return JSON.parse(cached);
+      }
+    }
+
     // Primary Fallback: OpenStreetMap (Overpass API)
     // No radius limit, free, and excellent for outdoor features.
     console.log(`> [NEARBY-SERVER] BREADCRUMB: Scanning OpenStreetMap (Overpass)...`);
-    const osmResults = fetchOSMNearby(lat, lon, radius, category);
-    if (osmResults && osmResults.length > 0) return osmResults;
+    let results = fetchOSMNearby(lat, lon, radius, category);
+    if (!results || results.length === 0) {
+      // Final Fallback: Wikipedia (Hard 10km limit)
+      console.log(`> [NEARBY-SERVER] BREADCRUMB: Final fallback to Wikipedia...`);
+      results = fetchWikipediaNearby(lat, lon, radius);
+    }
 
-    // Final Fallback: Wikipedia (Hard 10km limit)
-    console.log(`> [NEARBY-SERVER] BREADCRUMB: Final fallback to Wikipedia...`);
-    return fetchWikipediaNearby(lat, lon, radius);
+    if (results && results.length > 0) {
+      cache.put(cacheKey, JSON.stringify(results), 21600);
+    }
+
+    return results;
 
   } catch (e) {
     console.error(`> [NEARBY-SERVER] Discovery Failed: ${e.message}`);
