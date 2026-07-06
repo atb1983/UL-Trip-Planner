@@ -2553,6 +2553,138 @@ body {
     position: relative;
     z-index: 2;
   }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in Component_TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    max-width: 360px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in Component_TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    max-width: 360px;
+    margin-left: auto;
+    margin-right: auto;
+  }
 </style>
 
 <style>

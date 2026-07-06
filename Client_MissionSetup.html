@@ -873,8 +873,9 @@ function updateActiveMissionSummaryCard(r) {
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
   
-  container.innerHTML = window.globalGenerateMissionCardHtml(r, { 
+  container.innerHTML = window.globalGenerateMissionCardHtml(r, {
     isDashboard: true,
+    isCompact: true, // Dashboard: narrower, information-dense card
     title: draft.title,
     tags: draft.tags
   });
