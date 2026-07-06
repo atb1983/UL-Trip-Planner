@@ -1723,7 +1723,7 @@
       })
       .withFailureHandler(err => {
         if (saveSpinner) saveSpinner.remove();
-        alert(`Failed to save changes: ${err.message}`);
+        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
       })
