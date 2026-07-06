@@ -220,6 +220,16 @@ function globalChangeStep(stepNumber) {
   const setupHeader = document.getElementById('setup-header');
   if (setupHeader) setupHeader.classList.toggle('hidden', stepNumber === 0);
 
+  // Refresh the missing-API-key warning banner whenever the dashboard
+  // (#step-0) becomes the active step. This catches nav-back-to-dashboard
+  // moments where the user just toggled a plugin or saved a key on another
+  // step and re-entered the dashboard. If the helper isn't loaded yet
+  // (Stack ordering race on cold boot), skip — the dashboard init script
+  // already runs the check on its own mount.
+  if (stepNumber === 0 && typeof window.globalCheckMissingApiKeys === 'function') {
+    try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+  }
+
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 }

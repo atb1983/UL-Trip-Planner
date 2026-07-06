@@ -247,6 +247,14 @@
   function globalUpdateUserAvatar() {
     if (typeof window.globalRosterService === 'undefined') return;
     const mainMember = window.globalRosterService.getExplorers()[0];
+    // Read tier once per pass so every avatar keeps its badge in sync.
+    // 'pro' => prepend the amber PRO pill anchored top-right (negative
+    // offsets so it overlaps the avatar edge and stays visible on any
+    // background); 'basic' / unknown leaves avatars bare.
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const proPillHtml = userPro
+      ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
+      : '';
     if (mainMember) {
       const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
       avatarEls.forEach(el => {
@@ -262,15 +270,35 @@
         el.style.position = 'relative';
         
         if (el.id === 'profile-user-avatar') {
-          el.innerHTML = `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+          el.innerHTML = proPillHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
         } else {
           el.textContent = '';
-          el.innerHTML = `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+          el.innerHTML = proPillHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
         }
       });
     }
   }
   window.globalUpdateUserAvatar = globalUpdateUserAvatar;
+
+  /**
+   * Toggle the PRO badge on every visible avatar in place — for use when
+   * the user flips BASIC <-> PRO in the Preferences tier switcher so the
+   * badge reflects the new state without rebuilding the whole avatar (the
+   * background image and explorer emoji stay intact).
+   */
+  function globalApplyProBadgeToAvatars() {
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const pillHtml = `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-pro-pill');
+      if (userPro && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userPro && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
   function globalUpdateUserInfo() {
     // Fetch user info from server
@@ -280,6 +308,19 @@
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          // Cache identity for components that need to render a user chip
+          // (e.g. Component_Preferences.html's User Identity Header) without
+          // round-tripping /api/auth/check. Sync displays only, no auth here.
+          window.__userIdentity = {
+            displayName: user.displayName || user.username || 'User',
+            email: user.email || '',
+            initial: initial,
+            avatarUrl: (typeof window.globalRosterService !== 'undefined')
+              ? ((window.globalRosterService.getExplorers()[0] && window.globalRosterService.getExplorers()[0].imgUrl) || '')
+              : '',
+            tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
+            isDeveloper: !!user.isDeveloper
+          };
           
           // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {

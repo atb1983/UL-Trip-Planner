@@ -1,4 +1,4 @@
-<div id="step-0" class="setup-step hidden" style="position: relative;">
+<div id="step-0" class="setup-step" style="position: relative;">
   <!-- Buy Me a Coffee — subtle fixed corner badge -->
   <a href="https://buymeacoffee.com/atb1983" target="_blank" id="bmc-corner-btn"
     style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; background: rgba(255,213,79,0.08); border: 1px solid rgba(255,213,79); color: rgba(255,213,79); border-radius: 20px; padding: 5px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); transition: all 0.3s ease; cursor: pointer; white-space: nowrap; user-select: none;"
@@ -43,6 +43,9 @@
         Dialed: Trip Planner</h2>
       <p id="dashboard-subtext" style="color: #888; font-size: 12px; margin-top: 6px;">You can create a new trip or revisit old ones.</p>
     </div>
+
+    <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
+    <div id="dashboard-api-warnings" style="margin: 18px auto 0 auto; max-width: 480px; display: none; flex-direction: column; gap: 10px;"></div>
 
     <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
     <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
@@ -125,3 +128,112 @@
     </div>
   </div>
 </div>
+
+<script>
+  /**
+   * globalCheckMissingApiKeys()
+   * Walks the enabled plugin set, throws out those whose keyInfo is undefined
+   * or whose key is already configured, dedupes by keyName (one OpenWeather
+   * key satisfies every plugin that uses OpenWeather), and renders the banner.
+   * Idempotent — safe to call on every dashboard paint.
+   */
+  window.globalCheckMissingApiKeys = function () {
+    const container = document.getElementById('dashboard-api-warnings');
+    if (!container) return;
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    const keysMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const apiKeys = window.currentPluginsApiKeys || {};
+    if (!catalog.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    // Enabled = localStorage === 'true'. We only warn for plugins whose key
+    // is missing AFTER the user explicitly enabled the plugin — the key isn't
+    // required for a disabled plugin. The PREFERENCES_NAV proOnly gate lives
+    // elsewhere; we don't re-gate here because the user may intend to upgrade.
+    const missingByKey = new Map();
+    catalog.forEach((p) => {
+      if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+      const keyInfo = keysMap[p.id];
+      if (!keyInfo) return;
+      const haveKey = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      if (haveKey) return;
+      if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
+      if (!missingByKey.has(keyInfo.keyName)) {
+        missingByKey.set(keyInfo.keyName, { pluginId: p.id, pluginLabel: p.label, pluginIcon: p.icon, keyInfo: keyInfo });
+      }
+    });
+    if (missingByKey.size === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    container.style.display = 'flex';
+    container.innerHTML = Array.from(missingByKey.values()).map((row) => {
+      // Defensive escape: today's API_KEY_INFO values are 'openweather' / 'nasa'
+      // / 'ipgeolocation' (no apostrophes), but the onclick handler embeds the
+      // keyName inside a single-quoted JS string inside a double-quoted HTML
+      // attribute. If a future vendor name contained `'` the attribute would
+      // close early. \x27 survives the HTML round-trip intact and JS treats
+      // it as `'`.
+      const safeKey = String(row.keyInfo.keyName || '').replace(/'/g, '\\x27');
+      return `
+      <div style="background: rgba(243, 156, 18, 0.1); border: 1px solid rgba(243, 156, 18, 0.3); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 10px;">
+        <span style="font-size: 22px; flex-shrink: 0; line-height: 1;">${row.pluginIcon || '⚠️'}</span>
+        <div style="flex: 1; text-align: left; min-width: 0;">
+          <div style="color: #f39c12; font-size: 12px; font-weight: 800; letter-spacing: 0.3px;">Missing ${row.keyInfo.displayName} API key</div>
+          <div style="color: #aaa; font-size: 10px; margin-top: 2px; line-height: 1.4;">Required to enable the <b style="color:#ddd;">${row.pluginLabel}</b> plugin.</div>
+        </div>
+        <button type="button" onclick="window.globalFixMissingApiKey('${safeKey}')"
+          style="background: #f39c12; color: #000; border: none; padding: 7px 12px; border-radius: 6px; font-size: 10px; font-weight: 800; cursor: pointer; flex-shrink: 0; letter-spacing: 0.5px; transition: all 0.15s;"
+          onmouseover="this.style.background='#e67e22'"
+          onmouseout="this.style.background='#f39c12'">
+          ADD KEY
+        </button>
+        <button type="button" onclick="window.globalDismissMissingApiKey('${safeKey}')"
+          style="background: transparent; color: #888; border: 1px solid rgba(255,255,255,0.15); padding: 7px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: all 0.15s;"
+          onmouseover="this.style.color='#fff'; this.style.borderColor='rgba(255,255,255,0.4)'"
+          onmouseout="this.style.color='#888'; this.style.borderColor='rgba(255,255,255,0.15)'"
+          title="Dismiss for this session">
+          ✕
+        </button>
+      </div>
+    `;
+    }).join('');
+  };
+
+  // Click-through from the banner to Preferences/API Keys, then highlight
+  // the specific card whose keyName matches so the user lands on it.
+  window.globalFixMissingApiKey = function (keyName) {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+      // 250ms gives the modal shell + async /api/auth/api-keys fetch time
+      // to mount the key cards before we scroll/highlight.
+      setTimeout(() => {
+        if (typeof window.globalHighlightApiKeyCard === 'function') {
+          window.globalHighlightApiKeyCard(keyName);
+        }
+      }, 250);
+    }
+  };
+
+  // Per-session dismissal. We deliberately use localStorage so the warning
+  // sticks across reloads until the user actually adds the key — they keep
+  // re-seeing it on every dashboard entry until the underlying state is fixed.
+  window.globalDismissMissingApiKey = function (keyName) {
+    try { localStorage.setItem('dismissed_api_warning_' + keyName, 'true'); } catch (e) {}
+    window.globalCheckMissingApiKeys();
+  };
+
+  // Initial paint + re-paint on storage changes (a sibling tab may have
+  // toggled a plugin or saved a key while this tab is open).
+  if (typeof window.globalCheckMissingApiKeys === 'function') {
+    window.globalCheckMissingApiKeys();
+    window.addEventListener('storage', (ev) => {
+      if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
+        window.globalCheckMissingApiKeys();
+      }
+    });
+  }
+</script>

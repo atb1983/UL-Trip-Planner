@@ -3,6 +3,7 @@
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
 
+
 Login, 
  - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
  - if we just register an user, we can try to log the user in
@@ -10,13 +11,20 @@ Login,
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
  
- dashboard
- - take a look to the tooltips sometimes they are behind some other elements of the ui
  
 
- 🛠️ SYSTEM OPTIONS
-  🔭 ASTRONOMY the celestial outlook and lunar forecast buttond don´t have a small gap between them
+ 
+- preferences
+ - cthose segemented controls got some extra top padding somehow. 
+ - and fix the avatar image . it is not showing
 
+ 
+
+-inspiration card
+ - add new ideas regarding seasons related, sunset, sunrise, magic hour etc. for photopraphy . this is part of the discovery plugin, and we could say something like, what about hiking 10km and take pictures of X during sunset? i
+ - add soem icons to the save preferenes
+
+ 
     
 ⚙️ PACK LIST OPTIMIZER´s     
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
@@ -50,12 +58,6 @@ Hidratatuion/nutrition
 
     Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
     Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
-
-
-🤖 Smart Automation Features
-
-    Smart Gear Tagging: Automatically predict and pre-fill "Optimization & Activity" tags based on the item name. Only trigger this once per new item (do not overwrite manual edits) and add a manual "Recommend" button.
-    Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
 
 📦 Unified Data & Onboarding
@@ -113,6 +115,18 @@ Step 3
 
 
 - Browser Notifications when the user mark the trip as ready and complete
+
+🔔 NOTIFICATIONS PRO
+🔭
+Celestial events
+Highlight when a notable event lines up with a Favourite Location within ±7 days.
+On
+⛈️
+Weather advisories
+Critical advisories for the locations you're actively planning to.
+ On
+
+
 
 * **Crowdsourced Parsing Dictionary:** For the feature that predicts "Optimization & Activity" based on item names, use a local dictionary file that maps keywords (e.g., "NeoAir" $\rightarrow$ Sleeping Pad, "Alpha Direct" $\rightarrow$ Active Insulation). As users correct it, the local dictionary gets smarter.
 * **Offline-First Capabilities (PWA):** Bikepacking and hiking locations usually have terrible cell service. Making the app a Progressive Web App (PWA) with local database storage (like IndexedDB/Mongoose offline sync) ensures users can check their pack lists or tune layers at the trailhead without a cellular connection.

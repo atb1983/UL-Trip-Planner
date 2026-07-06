@@ -40,11 +40,20 @@ async function globalOpenProfileModal() {
     }
   }
 
+  // Tier-aware PRO pill on the profile avatar — mirrors the badge the
+  // global avatar renderer adds across the rest of the app so the visual
+  // status is consistent no matter how the user reaches their profile.
+  const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+  const profileProPillHtml = profileUserIsPro
+    ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #0f1225; line-height: 1; z-index: 3;">PRO</span>`
+    : '';
+
   const profileHtml = `
     <div style="padding: 20px; color: #fff; background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%); border-radius: 12px; border: 1px solid rgba(52,152,219,0.15);">
       <!-- Header -->
       <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid rgba(52,152,219,0.1); margin-bottom: 16px;">
         <div id="profile-user-avatar" style="width: 58px; height: 58px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; flex-shrink: 0; position: relative; box-shadow: 0 0 0 2px rgba(52,152,219,0.4), 0 4px 12px rgba(0,0,0,0.4);">
+          ${profileProPillHtml}
           <div style="position: absolute; bottom: 0; right: 0; width: 22px; height: 22px; border-radius: 50%; background: #0f1225; border: 1.5px solid #3498db; display: flex; align-items: center; justify-content: center; font-size: 12px;">${userIcon}</div>
         </div>
         <div style="flex: 1; min-width: 0;">

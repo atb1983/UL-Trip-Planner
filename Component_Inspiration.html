@@ -274,10 +274,14 @@
     const modalBody = document.getElementById('modal-body');
     if (!modalTitle || !modalBody) return;
 
+    // Per-source icons for the settings dialog rows. Kept co-located with
+    // renderRow so the toggle list scans iconographically (the renderGroup
+    // headings already carry their own header emoji above each group).
+    const SETTINGS_ROW_ICONS = { celestial: '\u{1F30C}', moon: '\u{1F319}', favorites: '\u{2B50}', discovery: '\u{1F6F0}\u{FE0F}', activities: '\u{1F7BE}', tips: '\u{1F4A1}' };
     const renderRow = (id, label, desc) => `
       <div class="insp-settings-row" style="align-items: flex-start;">
         <div style="flex: 1; padding-right: 12px;">
-          <label for="insp-set-${id}" style="display:block; margin-bottom: 2px;">${label}</label>
+          <label for="insp-set-${id}" style="display:block; margin-bottom: 2px;">${SETTINGS_ROW_ICONS[id] ? SETTINGS_ROW_ICONS[id] + ' ' + label : label}</label>
           <div style="font-size: 11px; color: #888; font-weight: 500; line-height: 1.4;">${desc}</div>
         </div>
         <input type="checkbox" id="insp-set-${id}" style="width:22px; height:22px; margin:0; flex-shrink:0;" ${settings[id] ? 'checked' : ''}>
@@ -315,7 +319,7 @@
         ].join(''))}
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 22px;">
           <button onclick="window.globalResetInspirationSettings()" type="button" style="background: transparent; border: none; color: var(--accent); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;">Restore defaults</button>
-          <button onclick="window.globalSaveInspirationSettings()" type="button" style="background: var(--accent); color: #fff; font-weight: 800; height: 44px; padding: 0 22px; border-radius: 10px; border: none; cursor: pointer;">SAVE PREFERENCES</button>
+          <button onclick="window.globalSaveInspirationSettings()" type="button" style="background: var(--accent); color: #fff; font-weight: 800; height: 44px; padding: 0 22px; border-radius: 10px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true">💾</span> SAVE PREFERENCES</button>
         </div>
       </div>
     `;
@@ -626,11 +630,95 @@
           place: { name: userLocName, distAway: 0 },
           activity: 'Planning 📋',
           time: '0',
-          weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
+        weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
+      });
+    }
+
+    // --- Strategy F: Photography — Sunrise / Sunset / Golden Hour / Blue Hour / Season ---
+    // Pure client-side approximation: solar declination + hour-angle formula
+    // flags whether the user is *currently* inside the blue-hour / golden-hour
+    // windows of today. Good enough to surface a "snap X during sunset"-style
+    // idea without an internet round-trip. Northern-hemisphere season words
+    // for the season palette hints — the imagery rotates around the year
+    // regardless of hemisphere so the prompt stays readable for everyone.
+    function approxSunTimes(lat, date) {
+      const safeLat = (typeof lat === 'number' && !isNaN(lat)) ? lat : 0;
+      const start = Date.UTC(date.getFullYear(), 0, 0);
+      const diff = date.getTime() - start;
+      const d = Math.floor(diff / 86400000);
+      const deltaDeg = 23.45 * Math.sin((2 * Math.PI / 365) * (284 + d));
+      const phi = safeLat * Math.PI / 180;
+      const delta = deltaDeg * Math.PI / 180;
+      const cosH = -Math.tan(phi) * Math.tan(delta);
+      if (cosH > 1)  return { sunriseMinutes: 12 * 60,  sunsetMinutes: 12 * 60 + 1 }; // polar night
+      if (cosH < -1) return { sunriseMinutes: 0,        sunsetMinutes: 24 * 60 - 1 }; // polar day
+      const H = (Math.acos(cosH) * 180 / Math.PI) / 15; // hour-angle in hours
+      const noonMinutes = 12 * 60;
+      return {
+        sunriseMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes - H * 60))),
+        sunsetMinutes:  Math.max(0, Math.min(24 * 60, Math.round(noonMinutes + H * 60)))
+      };
+    }
+    let photoWeight = 5 + Math.random() * 5; // Random base 5-10 for photography
+    if (currentMood === '\u{1F4F8}') photoWeight *= 2; // Strong boost in photography mood
+    // Photography depends on a target location but doesn't gate on the strict
+    // discovery/favorites settings — any saved place or the user's basecamp
+    // works as a destination for a golden-hour walk.
+    if ((inspSettings.discovery || inspSettings.favorites) || places.length > 0) {
+      const sun = approxSunTimes(userLat, new Date());
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const m = now.getMonth();
+      const seasonWord = (m <= 1 || m === 11) ? 'winter' : (m >= 2 && m <= 4) ? 'spring' : (m >= 5 && m <= 7) ? 'summer' : 'autumn';
+      const seasonCap = seasonWord.charAt(0).toUpperCase() + seasonWord.slice(1);
+      const inGoldenAM = Math.abs(nowMinutes - sun.sunriseMinutes) <= 60;          // ~1h after sunrise
+      const inGoldenPM = Math.abs(nowMinutes - sun.sunsetMinutes)  <= 60;          // ~1h before sunset
+      const inBluePre  = (sun.sunriseMinutes - nowMinutes >= 0) && (sun.sunriseMinutes - nowMinutes <= 30);
+      const inBluePost = (nowMinutes - sun.sunsetMinutes  >= 0) && (nowMinutes - sun.sunsetMinutes  <= 30);
+      let motif = null;
+      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: '\u{1F305} GOLDEN HOUR — SUNRISE', desc: 'soft warm light, mist over ridges' };
+      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: '\u{1F307} GOLDEN HOUR — SUNSET',  desc: 'long shadows, golden east-facing ridges' };
+      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: '\u{1F535} BLUE HOUR — DAWN',      desc: 'still-blue sky against sleepy city lights' };
+      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: '\u{1F535} BLUE HOUR — DUSK',      desc: 'deep saturated sky — perfect for silhouettes' };
+      const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName };
+      if (motif && (inGoldenAM || inGoldenPM || inBluePre || inBluePost)) {
+        // Right-now card: the user is literally inside a magic window today.
+        const act = ACTIVITY_PROPS['Walk \u{1F6B6}'];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        const magicImg = 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1200&q=80';
+        selectionPool.push({
+          badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
+          img: magicImg,
+          text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? ${seasonCap} light is magic right now.`,
+          place: target, weight: photoWeight
+        });
+      } else if (places.length > 0) {
+        // Season-themed fallback: still a photography idea, but timed for the
+        // coming week's palette rather than the current minute.
+        const seasonImgs = {
+          spring: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1200&q=80',
+          summer: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80',
+          autumn: 'https://images.unsplash.com/photo-1507371341162-763b5e819408?w=1200&q=80',
+          winter: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1200&q=80'
+        };
+        const seasonMeta = {
+          spring: { badge: '\u{1F338} SPRING BLOOMS',    icon: '\u{1F337}', verb: 'capture fresh blooms' },
+          summer: { badge: '\u{2600}\u{FE0F} SUMMER LIGHT', icon: '\u{1F31E}', verb: 'catch the long-day palette' },
+          autumn: { badge: '\u{1F342} AUTUMN COLOURS',  icon: '\u{1F341}', verb: 'frame the foliage' },
+          winter: { badge: '\u{2744}\u{FE0F} WINTER CONTRAST', icon: '\u{2744}\u{FE0F}', verb: 'lean into stark monochrome light' }
+        }[seasonWord];
+        const act = ACTIVITY_PROPS['Hiking \u{1F3D4}\u{FE0F}'];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        selectionPool.push({
+          badge: seasonMeta.badge, icon: seasonMeta.icon, time: '2', activity: 'Hiking \u{1F3D4}\u{FE0F}',
+          img: seasonImgs[seasonWord],
+          text: `Hey! ${seasonCap} is in full swing — how about a <span class="insp-highlight-val">${randomDist}km</span> hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span> to ${seasonMeta.verb}?`,
+          place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
         });
       }
+    }
 
-      // --- Weighted Random Selection ---
+    // --- Weighted Random Selection ---
       const totalWeight = selectionPool.reduce((sum, item) => sum + (item.weight || 1), 0);
       let randomWeight = Math.random() * totalWeight;
       let choice = null;
