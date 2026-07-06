@@ -61,7 +61,7 @@
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
       case 'allGearManager': globalOpenAllGearManagerDirect(); break;
-      case 'plugins': globalOpenPluginsModal(); break;
+      case 'plugins': window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'); break;
       case 'bmc': window.open('https://www.buymeacoffee.com/atb1983', '_blank'); break;
       case 'map': window.globalOpenMap(); break;
       case 'importCsv': window.globalStartImportFlow(); break;
