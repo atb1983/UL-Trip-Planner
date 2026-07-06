@@ -505,6 +505,7 @@
 
         _saveToStorage(items) {
           localStorage.setItem('saved_favorite_places', JSON.stringify(items));
+          localStorage.removeItem('insp_cache_favorites_timestamp');
         },
 
         globalSwitchTab(tabId) {
