@@ -704,7 +704,7 @@
     overlay.style.pointerEvents = 'none';
 
     const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit;`;
-    const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 42px; line-height: 40px; font-family: 'Inter', sans-serif; cursor: pointer; box-sizing: border-box;`;
+    const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 42px; font-family: inherit; cursor: pointer; box-sizing: border-box;`;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
     overlay.innerHTML = `
@@ -768,7 +768,7 @@
             <div id="emc-wizard-hint" style="grid-column: span 2; margin-top: 8px; padding: 12px 14px; background: rgba(162,155,254,0.05); border: 1px solid rgba(162,155,254,0.12); border-radius: 10px; display: flex; align-items: flex-start; gap: 10px;">
               <span style="font-size: 18px; flex-shrink: 0; line-height: 1.3;">💡</span>
               <span style="font-size: 11px; color: #94a3b8; line-height: 1.5; flex: 1;">Fill in the basics above, then click the <strong style="color: #a29bfe;">🪄</strong> wand to auto-fill category, weight type, temperature range, and tags from the item name.</span>
-              <button type="button" onclick="document.getElementById('emc-wizard-hint').style.display='none'; try{localStorage.setItem('emc-hint-dismissed','1');}catch(e){}" title="Dismiss" aria-label="Dismiss hint" style="background: none; border: none; color: #64748b; cursor: pointer; font-size: 14px; padding: 0; line-height: 1; flex-shrink: 0; transition: color 0.2s;" onmouseover="this.style.color='#ff7675'" onmouseout="this.style.color='#64748b'">✕</button>
+              <button type="button" onclick="document.getElementById('emc-wizard-hint').style.display='none'; try{localStorage.setItem('emc-hint-dismissed','1');}catch(e){}" title="Dismiss" aria-label="Dismiss hint" style="background: none; border: none; color: rgba(255,255,255,0.25); cursor: pointer; font-size: 10px; padding: 0; width: 16px; height: 16px; line-height: 16px; flex-shrink: 0; transition: color 0.2s; border-radius: 50%; text-align: center;" onmouseover="this.style.color='#ff7675'; this.style.background='rgba(255,118,117,0.1)'" onmouseout="this.style.color='rgba(255,255,255,0.25)'; this.style.background='none'">✕</button>
             </div>
           </div>
 
@@ -862,7 +862,6 @@
         </form>
 
         <div class="emc-footer">
-          <button type="button" class="emc-wizard-nav-btn cancel" onclick="window.globalCloseEditGearModal()">Cancel</button>
           <div style="flex: 1;"></div>
           <button type="button" class="emc-wizard-nav-btn prev" disabled onclick="window.globalGoToGearWizardStep(window._currentGearWizardStep - 1)">← Previous</button>
           <button type="button" class="emc-wizard-nav-btn primary next" onclick="window.globalGoToGearWizardStep(window._currentGearWizardStep + 1)">Next →</button>
