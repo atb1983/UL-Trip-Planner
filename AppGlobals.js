@@ -1042,7 +1042,7 @@ function addLogicRule(section, newRule) {
     if (!values || values.length === 0) {
       console.log("[LOGIC RULES] addLogicRule: sheet is empty, creating header row for section=" + section);
       if (section === 'sleep') {
-        values = [["Min Temp", "Loadout", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
+        values = [["Min Temp", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
       } else {
         values = [["Activity", "Min Expected Temp", "Loadout", "Active", "Static", "Shell", "Bottom", "Socks", "Shoes", "Gloves", "Accessories", "Dog"]];
       }
@@ -1151,7 +1151,7 @@ function importCSVRules(section, csvRules) {
     if (!values || values.length === 0) {
       console.log("[LOGIC RULES] importCSVRules: sheet is empty, creating header row for section=" + section);
       if (section === 'sleep') {
-        values = [["Min Temp", "Loadout", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
+        values = [["Min Temp", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
       } else {
         values = [["Activity", "Min Expected Temp", "Loadout", "Active", "Static", "Shell", "Bottom", "Socks", "Shoes", "Gloves", "Accessories", "Dog"]];
       }
