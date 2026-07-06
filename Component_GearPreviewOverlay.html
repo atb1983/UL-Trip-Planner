@@ -521,7 +521,36 @@
         </div>
       ` : '';
  
-      controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      const categorySelectHtml = isNew ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
+          <select id="glm-preview-edit-category" style="background:#e67e22; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="clothing" ${!isSleep ? 'selected' : ''}>👕 Clothing</option>
+            <option value="sleep" ${isSleep ? 'selected' : ''}>🛌 Sleep System</option>
+          </select>
+        </div>
+      ` : '';
+ 
+      controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      
+      const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
+      if (categorySelect) {
+        categorySelect.onchange = () => {
+          const newIsSleep = categorySelect.value === 'sleep';
+          closePreview();
+          
+          const newGear = newIsSleep
+            ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+            : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+          
+          window.globalShowGearPreview({
+            ...params,
+            isSleep: newIsSleep,
+            gear: newGear,
+            loadout: newIsSleep ? 'comfort' : 'comfort'
+          });
+        };
+      }
       
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
@@ -546,24 +575,31 @@
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
  
     const actionCloseBtn = targetDoc.createElement('button');
+    actionCloseBtn.type = 'button';
     actionCloseBtn.innerHTML = '❌ Cancel';
     actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+    actionCloseBtn.onclick = (e) => {
+      if (e) e.preventDefault();
+      closePreview();
+    };
     
     buttonRow.appendChild(actionCloseBtn);
  
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
+      saveBtn.type = 'button';
       saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
       saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
       
-      saveBtn.onclick = () => {
+      saveBtn.onclick = (e) => {
+        if (e) e.preventDefault();
         const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
         const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
         const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
         
         closePreview();
         if (onSave) {
-          onSave(gear, actVal, tempVal, loadoutVal);
+          onSave(gear, actVal, tempVal, loadoutVal, isSleep);
         }
       };
       buttonRow.appendChild(saveBtn);

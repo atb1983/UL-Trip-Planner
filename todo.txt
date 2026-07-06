@@ -56,8 +56,6 @@ Login,
 📦 GEAR INVENTORY
 - review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
 
-- this is also a plugin, a pro plugin and we can hide it or show it 
-
   - 🔄 PackWizard Sync should only show if we have the plugin enabled
 
 Hidratatuion/nutrition

@@ -1018,31 +1018,60 @@
         isEditable: true,
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
-        onSave: (newGear, newAct, newTemp, newLoadout) => {
+        onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
+          console.log("[LOGIC TUNER] onSave called. Gear:", newGear, "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
+          const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
+          console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
 
           google.script.run
             .withSuccessHandler(() => {
+              console.log("[LOGIC TUNER] addLogicRule RPC success handler started");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
               if (typeof loadGearLogicManager === 'function') {
+                console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
                 loadGearLogicManager();
+              } else {
+                console.warn("[LOGIC TUNER] loadGearLogicManager function not found!");
               }
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
+              
               // Soft refresh parent calculations
-              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-                window.parent.globalProcessMission(activeTab, true);
+              try {
+                if (window.parent && window.parent !== window && typeof window.parent.globalProcessMission === 'function') {
+                  console.log("[LOGIC TUNER] Calling window.parent.globalProcessMission()");
+                  const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+                  window.parent.globalProcessMission(activeTab, true);
+                } else {
+                  console.log("[LOGIC TUNER] window.parent.globalProcessMission is not available or same window");
+                }
+              } catch (e) {
+                console.warn("[LOGIC TUNER] Parent is cross-origin, skipping parent processMission:", e);
               }
-              const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
-              if (softUpdateFn) softUpdateFn();
+              try {
+                const softUpdateFn = (window.parent && window.parent !== window && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+                if (softUpdateFn) {
+                  console.log("[LOGIC TUNER] Calling softUpdateFn()");
+                  softUpdateFn();
+                } else {
+                  console.log("[LOGIC TUNER] softUpdateFn not found");
+                }
+              } catch (e) {
+                console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
+                if (typeof window.globalSoftUpdate === 'function') {
+                  console.log("[LOGIC TUNER] Falling back to local window.globalSoftUpdate()");
+                  window.globalSoftUpdate();
+                }
+              }
             })
             .withFailureHandler(err => {
+              console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               alert("Failed to create rule: " + err.message);
             })
-            .addLogicRule(section, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+            .addLogicRule(ruleSection, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
         }
       });
     }

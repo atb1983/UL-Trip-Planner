@@ -299,7 +299,8 @@ const PLUGIN_TIERS = {
   mock: 'pro',
   history: 'basic',
   weather: 'basic',
-  geolocation: 'basic'
+  geolocation: 'basic',
+  gearInventory: 'pro'
 };
 
 function getPluginTiers() {
