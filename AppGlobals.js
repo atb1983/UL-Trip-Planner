@@ -574,10 +574,6 @@ async function getLastMissionState() {
 
   // Prepare trip inspiration for the initial dashboard screen
   let inspirationHtml = "";
-  // Only show inspiration if there's a previous location to provide context
-  if (lastParams && lastParams.cityInput) {
-    inspirationHtml = await InspirationComponent.prepareCard({ cityInput: lastParams.cityInput });
-  }
 
   return {
     params: lastParams || defaults,
@@ -1396,12 +1392,21 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
  */
 function globalSoftUpdate() {
   if (typeof window !== 'undefined') {
-    const targetWin = window.parent || window;
-    if (targetWin && typeof targetWin.globalProcessMission === 'function') {
-      const activeTab = targetWin.localStorage.getItem('last_active_tab') || 'gear';
-      targetWin.globalProcessMission(activeTab, true);
-    } else if (typeof window.process === 'function') {
-      window.process(true);
+    try {
+      const targetWin = window.parent || window;
+      let hasParentFunc = false;
+      try {
+        hasParentFunc = targetWin && typeof targetWin.globalProcessMission === 'function';
+      } catch (err) {}
+
+      if (hasParentFunc) {
+        const activeTab = targetWin.localStorage.getItem('last_active_tab') || 'gear';
+        targetWin.globalProcessMission(activeTab, true);
+      } else if (typeof window.process === 'function') {
+        window.process(true);
+      }
+    } catch (e) {
+      console.warn("globalSoftUpdate failed:", e);
     }
   }
 }
