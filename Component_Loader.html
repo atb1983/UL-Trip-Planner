@@ -14,6 +14,32 @@
     display: flex !important;
     pointer-events: none;
   }
+
+  /* View-reveal: pairs with globalRevealAfterLoader to give the freshly
+     revealed destination a polished "settle" effect as the loader fades.
+     A subtle opacity + blur unblur sells the cross-fade between the two
+     layers — without it the dashboard snaps in fully formed and the
+     transition reads as a hard cut despite the loader's opacity ramp.
+     The class is opt-in (added by the helper, not the destination) and
+     auto-stripped after the animation, so future step navigations (which
+     use .setup-step's tabFadeIn) are unaffected. The !important on
+     opacity keeps the reveal in control even if the destination has a
+     more specific opacity rule. */
+  .view-reveal-anim {
+    animation: view-reveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes view-reveal {
+    0% {
+      opacity: 0.4 !important;
+      filter: blur(8px);
+      transform: scale(0.992);
+    }
+    100% {
+      opacity: 1 !important;
+      filter: blur(0);
+      transform: scale(1);
+    }
+  }
 </style>
 <div id="loader" class="loader-overlay hidden">
   <div class="loader-content">

@@ -129,22 +129,39 @@
     if (isProLocked && stored === 'true') {
       try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) {}
     }
-    const isChecked = isProLocked ? false : (stored !== 'false');
 
     const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
       ? (window.globalGetPluginKeysMap()[p.id] || null)
       : null;
+    const hasKey = keyInfo ? ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0 : true;
+    // Three lock states, in priority order:
+    //   1. Pro-locked:  tier is pro and user is basic → grayed, "Upgrade to Pro" footer
+    //   2. Key-locked:  plugin needs a key and the user hasn't set it → yellow
+    //                   tint, "Add API key to enable" footer, switch forced off
+    //                   + disabled
+    //   3. Default:     user can toggle freely
+    // For key-locked we deliberately DO NOT write 'false' back to localStorage
+    // — the user's stored preference is preserved so adding the key later
+    // immediately re-enables the plugin (the switch flips on without a
+    // second click). This is the inverse of the pro-locked path, which DOES
+    // force-write 'false' because a pro plugin should never be ON for a
+    // basic user.
+    const isKeyLocked = !isProLocked && keyInfo && !hasKey;
+    const isChecked = (isProLocked || isKeyLocked) ? false : (stored !== 'false');
+
     let keyBadgeHtml = '';
     // Key CTAs only matter for pro users who *can* enable the plugin.
     // Suppress for basic users (their pro plugin is locked anyway) and for
-    // plugins that don't require a key.
+    // plugins that don't require a key. The data-plugin-key-status wrapper
+    // is what globalUpdatePluginTileAfterKeySave swaps on a successful key
+    // save — keep the selector stable across the badge and the button so
+    // the targeted update can find either shape.
     if (keyInfo && userPro) {
-      const hasKey = ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0;
       if (hasKey) {
-        keyBadgeHtml = `<div style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
       } else {
         keyBadgeHtml = `
-          <div style="margin-top: 6px;">
+          <div data-plugin-key-status="${p.id}" style="margin-top: 6px;">
             <button type="button" data-configure-key="${p.id}"
               style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
               onmouseover="this.style.background='rgba(241,196,15,0.25)'"
@@ -159,8 +176,19 @@
     const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
     const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
     const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
-    const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${isProLocked ? 'disabled' : ''}></button>`;
-    const footerHtml = isProLocked ? `<div class="pref-tile-footer">Upgrade to Pro to enable</div>` : '';
+    const switchLocked = isProLocked || isKeyLocked;
+    const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
+    let footerHtml = '';
+    if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
+    else if (isKeyLocked) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Add API key to enable</div>`;
+    // Two visual lock states:
+    //   - Pro-locked:  opacity 0.55 (cold gray) — basic user, no escape.
+    //   - Key-locked:  yellow tint + dashed border — pro user, just needs
+    //                  a key; the warmer colour signals "fixable" rather
+    //                  than "blocked".
+    let wrapStyle = '';
+    if (isProLocked) wrapStyle = 'opacity: 0.55;';
+    else if (isKeyLocked) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
     return renderPrefTile({
       icon: p.icon,
       title: p.label,
@@ -169,7 +197,7 @@
       control: controlHtml,
       footer: footerHtml,
       extra: keyBadgeHtml,
-      wrapAttrs: `data-plugin-card="${p.id}"${isProLocked ? ' style="opacity: 0.55;"' : ''}`
+      wrapAttrs: `data-plugin-card="${p.id}"${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
     });
   }
 
@@ -1301,6 +1329,17 @@
         if (typeof window.globalCheckMissingApiKeys === 'function') {
           try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
         }
+        // Targeted plugin-tile refresh: if the user is currently inside the
+        // prefs modal looking at the plugins section, the matching tile is
+        // in its key-locked state and needs the yellow tint stripped +
+        // "Configure key" button swapped for the verified badge. Doing a
+        // full modal soft-refresh here would re-fetch tiers + keys and
+        // scroll the user back to the top, so we walk the minimal DOM
+        // mutations instead. No-op when the tile isn't in the DOM (the
+        // helper bails on a null querySelector result).
+        if (trimmed.length > 0 && typeof window.globalUpdatePluginTileAfterKeySave === 'function') {
+          try { window.globalUpdatePluginTileAfterKeySave(keyName); } catch (e) { /* best-effort */ }
+        }
       })
       .catch(() => {
         // Network failure (offline, CSP, etc.) — show a toast so the user
@@ -1340,5 +1379,60 @@
       card.style.transform = '';
       card.removeAttribute('data-highlight-pulse');
     }, 2500);
+  };
+
+  /**
+   * globalUpdatePluginTileAfterKeySave(keyName)
+   *
+   * Targeted DOM update for the matching plugin tile after a successful
+   * API-key save. Avoids a full prefs modal soft refresh (which would
+   * re-fetch plugin tiers + api keys and disrupt scroll position) by
+   * walking the minimal set of mutations needed to reflect the new
+   * "verified" state:
+   *   1. Remove the yellow tint + dashed border from the tile.
+   *   2. Swap the "⚠️ Configure key" button for the "🔑 API Key verified" badge.
+   *   3. Remove the "Add API key to enable" footer (no longer accurate).
+   *   4. Enable the switch (remove the `disabled` attribute) so the user
+   *      can toggle the plugin. aria-checked is left as-is because it
+   *      already reflects the stored preference set by renderPluginCard
+   *      on the initial mount — adding the key just unblocks toggling.
+   *
+   * Idempotent: calling on a tile that isn't in the key-locked state is
+   * a no-op (each find() returns null and we bail). The keyMap lookup
+   * uses the same Component_PluginsManager.html pluginKeysMap exposed
+   * via window.globalGetPluginKeysMap, so a vendor rename only needs to
+   * land in one place.
+   */
+  window.globalUpdatePluginTileAfterKeySave = function (keyName) {
+    if (!keyName) return;
+    const keyMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const pluginId = Object.keys(keyMap).find(id => keyMap[id].keyName === keyName);
+    if (!pluginId) return;
+    const tile = document.querySelector('[data-plugin-card="' + pluginId + '"]');
+    if (!tile) return;
+    // Strip the yellow tint. We set style.background and style.border to
+    // '' so the .pref-tile CSS rules (solid background, solid border) take
+    // over — the inline style was set by renderPluginCard only for the
+    // key-locked visual lock, and we want the un-locked visual back.
+    tile.style.background = '';
+    tile.style.border = '';
+    // Swap the "Configure key" button for the "verified" badge. outerHTML
+    // is the cleanest path because the wrapper <div data-plugin-key-status>
+    // is a single element with a known replacement shape. We only swap
+    // when the current contents are the button — if the tile was already
+    // in the verified state (e.g. user pasted the same key twice), this
+    // is a no-op.
+    const statusEl = tile.querySelector('[data-plugin-key-status="' + pluginId + '"]');
+    if (statusEl && statusEl.querySelector('[data-configure-key]')) {
+      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>';
+    }
+    // Drop the "Add API key to enable" footer — the switch is now
+    // available, so the warning is no longer accurate.
+    const footer = tile.querySelector('[data-plugin-key-footer="' + pluginId + '"]');
+    if (footer) footer.remove();
+    // Re-enable the switch. If the switch was already enabled (e.g. the
+    // plugin doesn't require a key), removeAttribute is a no-op.
+    const sw = tile.querySelector('button[data-plugin-id="' + pluginId + '"]');
+    if (sw && sw.hasAttribute('disabled')) sw.removeAttribute('disabled');
   };
 </script>

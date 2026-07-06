@@ -2,9 +2,6 @@
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
 
-dashboard
- - better transition between the loading page and teh dashboard. perhaps we can fade out the loading page and the dashboard is already there?
-
 Login, 
  - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
  - if we just register an user, we can try to log the user in as we should also remember teh credentials
@@ -19,16 +16,16 @@ dashboard,
  
  
 - preferences dialog
-- the full screen icon , move it to the top right corner, just before to the X button is placed
--  inspiration card´setting button it should open the preferences dialog and go directly to the insipration section
-- switching between basic and pro should have some soft refresh instead of closing and opening the dialog
- - Ultralight Loadout show be part of the pro plugin section now
-- on basic user. don´t show the plugins section, inspiration or notifications sections or Ultralight Loadout option
-, - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
- - and fix the avatar image . it is not showing
+    - the full screen icon , move it to the top right corner, just before to the X button is placed
+    -  inspiration card´setting button it should open the preferences dialog and go directly to the insipration section
+    . 🎨 PREFERENCES section, show it  in 2 columns if text is too cramped 
+    , - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
+    - and fix the avatar image . it is not showing
+
  
+Trip briefing
+ - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
  
-    
 ⚙️ PACK LIST OPTIMIZER´s     
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
