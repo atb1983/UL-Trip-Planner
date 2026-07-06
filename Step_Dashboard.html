@@ -170,37 +170,34 @@
       return;
     }
     container.style.display = 'flex';
-    container.innerHTML = Array.from(missingByKey.values()).map((row) => {
-      // Defensive escape: today's API_KEY_INFO values are 'openweather' / 'nasa'
-      // / 'ipgeolocation' (no apostrophes), but the onclick handler embeds the
-      // keyName inside a single-quoted JS string inside a double-quoted HTML
-      // attribute. If a future vendor name contained `'` the attribute would
-      // close early. \x27 survives the HTML round-trip intact and JS treats
-      // it as `'`.
-      const safeKey = String(row.keyInfo.keyName || '').replace(/'/g, '\\x27');
-      return `
-      <div style="background: rgba(243, 156, 18, 0.1); border: 1px solid rgba(243, 156, 18, 0.3); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 10px;">
-        <span style="font-size: 22px; flex-shrink: 0; line-height: 1;">${row.pluginIcon || '⚠️'}</span>
-        <div style="flex: 1; text-align: left; min-width: 0;">
-          <div style="color: #f39c12; font-size: 12px; font-weight: 800; letter-spacing: 0.3px;">Missing ${row.keyInfo.displayName} API key</div>
-          <div style="color: #aaa; font-size: 10px; margin-top: 2px; line-height: 1.4;">Required to enable the <b style="color:#ddd;">${row.pluginLabel}</b> plugin.</div>
-        </div>
-        <button type="button" onclick="window.globalFixMissingApiKey('${safeKey}')"
-          style="background: #f39c12; color: #000; border: none; padding: 7px 12px; border-radius: 6px; font-size: 10px; font-weight: 800; cursor: pointer; flex-shrink: 0; letter-spacing: 0.5px; transition: all 0.15s;"
-          onmouseover="this.style.background='#e67e22'"
-          onmouseout="this.style.background='#f39c12'">
-          ADD KEY
-        </button>
-        <button type="button" onclick="window.globalDismissMissingApiKey('${safeKey}')"
-          style="background: transparent; color: #888; border: 1px solid rgba(255,255,255,0.15); padding: 7px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: all 0.15s;"
-          onmouseover="this.style.color='#fff'; this.style.borderColor='rgba(255,255,255,0.4)'"
-          onmouseout="this.style.color='#888'; this.style.borderColor='rgba(255,255,255,0.15)'"
-          title="Dismiss for this session">
-          ✕
-        </button>
+    // Subtle 1-line notice: list the unique key vendors behind the missing
+    // keys, point users to Preferences / API Keys via a single inline link,
+    // and offer a tiny ✕ to dismiss the whole group for the session. The
+    // previous chunky card with chunky ADD KEY buttons was too noisy for a
+    // passive dashboard affordance.
+    const labels = Array.from(missingByKey.values())
+      .map(r => r.keyInfo.displayName || r.pluginLabel || 'API');
+    const namesList = labels.join(', ');
+    // Defensive escape: a future vendor displayName could contain `<` / `&` /
+    // quotes that break the inline markup. Strip angle brackets and HTML
+    // entities at minimum so the inline plain-text label stays safe.
+    const safeNamesList = namesList
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    container.innerHTML = `
+      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 11px; color: #888; line-height: 1.4;">
+        <span style="opacity: 0.6; font-size: 12px; flex-shrink: 0;" aria-hidden="true">🔑</span>
+        <span style="flex: 1; min-width: 0;">
+          Add API key${labels.length > 1 ? 's' : ''} for <b style="color: #d4a574; font-weight: 700;">${safeNamesList}</b>
+        </span>
+        <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
+           style="color: var(--accent); text-decoration: none; font-weight: 700; flex-shrink: 0; cursor: pointer; font-size: 11px; white-space: nowrap;">Manage →</a>
+        <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
+           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1;" title="Dismiss for now"
+           onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">✕</a>
       </div>
     `;
-    }).join('');
   };
 
   // Click-through from the banner to Preferences/API Keys, then highlight
@@ -221,8 +218,28 @@
   // Per-session dismissal. We deliberately use localStorage so the warning
   // sticks across reloads until the user actually adds the key — they keep
   // re-seeing it on every dashboard entry until the underlying state is fixed.
+  // The dashboard's subtle 1-line banner passes 'all' so a single ✕ click
+  // dismisses every currently-missing key in one go (otherwise the row would
+  // re-appear the moment the second key is still missing).
   window.globalDismissMissingApiKey = function (keyName) {
-    try { localStorage.setItem('dismissed_api_warning_' + keyName, 'true'); } catch (e) {}
+    try {
+      if (!keyName || keyName === 'all') {
+        const _map = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+        const _keys = window.currentPluginsApiKeys || {};
+        const _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const _toDismiss = new Set();
+        _cat.forEach(p => {
+          if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+          const ki = _map[p.id];
+          if (!ki) return;
+          if ((_keys[ki.keyName] || '').trim().length > 0) return;
+          _toDismiss.add(ki.keyName);
+        });
+        _toDismiss.forEach(k => localStorage.setItem('dismissed_api_warning_' + k, 'true'));
+      } else {
+        localStorage.setItem('dismissed_api_warning_' + keyName, 'true');
+      }
+    } catch (e) {}
     window.globalCheckMissingApiKeys();
   };
 
