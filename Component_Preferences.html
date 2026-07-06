@@ -20,16 +20,18 @@
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
     { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins' },
+    { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true }
   ];
 
-  // Visual accent per category (matches the legacy modal's grouped headers).
-  const PLUGIN_CATEGORIES = {
-    'Meteorology':       '#2ecc71',
-    'Astronomy':         '#9b59b6',
-    'Location Services': '#3498db',
-    'Planning Utilities':'#f1c40f'
-  };
+  // Canonical metadata for the API Keys section. Each row renders from
+  // this list; signUpUrl stays in sync with the runtime pluginKeysMap in
+  // Component_PluginsManager.html.
+  const API_KEY_INFO = [
+    { keyName: 'openweather',   icon: '🌤️', displayName: 'OpenWeather',    signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast' },
+    { keyName: 'nasa',          icon: '🚀', displayName: 'NASA',           signUpUrl: 'https://api.nasa.gov',          usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map' },
+    { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io',      usedBy: 'IP Geolocation' }
+  ];
 
   function isUserPro() {
     return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
@@ -114,14 +116,31 @@
         </div>
       `;
     }
-    const groups = {};
-    catalog.forEach(p => {
-      const cat = p.category || 'Planning Utilities';
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push(p);
-    });
-    const sortedCats = Object.keys(groups).sort();
-    let html = `
+    // Apply the server-provided tier overrides onto each catalog entry, then
+    // split into Basic / Pro buckets sorted alphabetically by label so both
+    // subsections read top-to-bottom in name order (per user spec).
+    const withTier = catalog.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
+    const basicEntry = withTier.filter(e => e.tier !== 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+    const proEntry = withTier.filter(e => e.tier === 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+
+    const renderSubsection = (headingLabel, accentColor, entries) => {
+      if (!entries.length) return '';
+      return `
+        <div style="margin-top: 4px;">
+          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 6px;">
+            <span>${headingLabel}</span>
+            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700;">${entries.length}</span>
+          </h4>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+            ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    return `
       <div class="pref-section" id="sec-plugins" data-section="plugins">
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🧩 PLUGINS</h3>
@@ -136,21 +155,53 @@
             </div>
           </div>
         ` : ''}
+        ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
+        ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
+      </div>
     `;
-    sortedCats.forEach(cat => {
-      const color = PLUGIN_CATEGORIES[cat] || '#aaa';
-      groups[cat].sort((a, b) => a.label.localeCompare(b.label));
-      html += `
-        <div style="margin-bottom: 8px;">
-          <h4 style="margin: 6px 0 8px 0; font-size: 10px; font-weight: 800; color: ${color}; text-transform: uppercase; letter-spacing: 1.2px;">${cat}</h4>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
-            ${groups[cat].map(p => renderPluginCard(p, (tiers && tiers[p.id]) || p.tier, userApiKeys)).join('')}
+  }
+
+  // ── API Keys section ──────────────────────────────────────────────────────
+  // Renders one pref-card per supported API key with a password-masked
+  // input, a status pill, and a "Get yours" outbound link to the sign-up
+  // page. Auto-save is wired in wirePreferenceHandlers (debounced 600ms
+  // per input; immediate on blur) and POSTs the full 3-key payload to
+  // /api/auth/api-keys on every save.
+  function renderApiKeysPanel(userApiKeys) {
+    const keys = userApiKeys || {};
+    return `
+      <div class="pref-section" id="sec-apikeys" data-section="apikeys">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🔑 API KEYS</h3>
+          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent plugin. Each key only needs to be entered once.</div>
+        ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+      </div>
+    `;
+  }
+
+  function renderApiKeyCard(info, currentValue) {
+    const hasKey = (currentValue || '').trim().length > 0;
+    // Mask the placeholder when a key is configured so the user can sanity-
+    // check which one is set even though the input is type=password. The
+    // masked tail only lives in the placeholder — the input value is
+    // always empty so a shoulder-surfer can't peek.
+    const maskedTail = hasKey ? ('••••••••' + currentValue.slice(-4)) : 'Paste your API key…';
+    return `
+      <div class="pref-card" data-api-key-card="${info.keyName}">
+        <div class="pref-card-icon">${info.icon}</div>
+        <div class="pref-card-body">
+          <div class="pref-card-title">${info.displayName} API Key</div>
+          <div class="pref-card-desc">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
+          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
+            <input type="password" data-api-key-input="${info.keyName}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
+              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+            <span data-api-status="${info.keyName}" style="font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; ${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
           </div>
         </div>
-      `;
-    });
-    html += `</div>`;
-    return html;
+      </div>
+    `;
   }
 
   // ── Notifications prefs (Pro only) ────────────────────────────────────────
@@ -302,6 +353,7 @@
   function renderSectionPanels(tiers, userApiKeys) {
     return renderPluginsPanel(tiers || {}, userApiKeys || {})
       + renderPreferencesPanel()
+      + renderApiKeysPanel(userApiKeys || {})
       + renderNotificationsPanel();
   }
 
@@ -548,17 +600,37 @@
       });
     });
 
-    // API key "Configure" CTAs (close prefs → open ApiKeyManager). The
-    // && short-circuit protects against the close helper not being loaded;
-    // a thrown close handler is treated as a real bug and not swallowed.
+    // API key "Configure" CTAs (now scroll within the Prefs modal to the
+    // API Keys section instead of opening the standalone ApiKeyManager).
+    // The legacy standalone modal stays intact for direct callers.
     root.querySelectorAll('button[data-configure-key]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        window.globalCloseWebAppModal && window.globalCloseWebAppModal();
-        setTimeout(() => {
-          if (window.ApiKeyManager && typeof window.ApiKeyManager.showModal === 'function') {
-            window.ApiKeyManager.showModal();
-          }
-        }, 80);
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const secEl = document.getElementById('sec-apikeys');
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const prefRoot = btn.closest('.pref-root');
+        const nav = prefRoot && prefRoot.querySelector('.pref-sidenav');
+        if (nav) {
+          nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+          const link = nav.querySelector('[data-section-target="apikeys"]');
+          if (link) link.classList.add('active');
+        }
+      });
+    });
+
+    // API key inputs — debounced auto-save (600ms) on input events + an
+    // immediate save on blur. We POST the FULL 3-key payload on every save
+    // so the server stays in sync even if a prior save was aborted mid-edit.
+    const keyDebounceTimers = {};
+    root.querySelectorAll('input[data-api-key-input]').forEach(input => {
+      const keyName = input.getAttribute('data-api-key-input');
+      input.addEventListener('input', () => {
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        keyDebounceTimers[keyName] = setTimeout(() => persistApiKey(root, keyName, input.value), 600);
+      });
+      input.addEventListener('blur', () => {
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        persistApiKey(root, keyName, input.value);
       });
     });
 
@@ -595,6 +667,65 @@
         chip.style.background = 'rgba(46,204,113,0.15)';
       }, 1300);
     });
+  }
+
+  // Persist a single API key (alongside the staged values from the other
+  // two inputs) to /api/auth/api-keys. On success, refresh the status pill
+  // and the masked placeholder, update window.currentPluginsApiKeys, flash
+  // the Auto-saved chip, and surface a small toast — same UX as the legacy
+  // globalSaveSingleApiKey but stays inside the Prefs modal.
+  function persistApiKey(root, keyName, value) {
+    if (typeof fetch !== 'function') return;
+    const payload = {};
+    root.querySelectorAll('input[data-api-key-input]').forEach(input => {
+      payload[input.getAttribute('data-api-key-input')] = input.value;
+    });
+    const trimmed = (value || '').trim();
+    const info = API_KEY_INFO.find(k => k.keyName === keyName);
+    fetch('/api/auth/api-keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(res => (res && typeof res.json === 'function') ? res.json() : {})
+      .then(data => {
+        if (!data || data.success === false) {
+          // Surface server-side validation/network failures so the user
+          // isn't left wondering why the green Auto-saved chip never lit up.
+          if (typeof globalShowToast === 'function') {
+            const msg = (data && data.error) ? data.error : ('Failed to save ' + (info ? info.displayName : 'API key') + '.');
+            globalShowToast(msg, 'error');
+          }
+          return;
+        }
+        window.currentPluginsApiKeys = { ...(window.currentPluginsApiKeys || {}), ...payload };
+        const pill = root.querySelector('[data-api-status="' + keyName + '"]');
+        const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
+        if (pill) {
+          if (trimmed.length > 0) {
+            pill.textContent = '✓ Configured';
+            pill.style.background = 'rgba(46,204,113,0.15)';
+            pill.style.color = '#2ecc71';
+            if (matchingInput) matchingInput.placeholder = '••••••••' + trimmed.slice(-4);
+          } else {
+            pill.textContent = '⚠️ Missing';
+            pill.style.background = 'rgba(241,196,15,0.15)';
+            pill.style.color = '#f1c40f';
+            if (matchingInput) matchingInput.placeholder = 'Paste your API key…';
+          }
+        }
+        flashSaved(root);
+        if (info && typeof globalShowToast === 'function') {
+          globalShowToast(info.displayName + ' API key saved.', 'success');
+        }
+      })
+      .catch(() => {
+        // Network failure (offline, CSP, etc.) — show a toast so the user
+        // knows their edit didn't persist silently.
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Network error — ' + (info ? info.displayName : '') + ' API key not saved.', 'error');
+        }
+      });
   }
 
   window.globalOpenPreferencesModal = globalOpenPreferencesModal;
