@@ -1709,8 +1709,7 @@
 
     google.script.run
       .withSuccessHandler(() => {
-        window.invalidateAllGearCache();
-        window.loadAllGearManager();
+        window.globalSoftRefreshAllGearManager();
       })
       .withFailureHandler(err => {
         alert(`Failed to save changes: ${err.message}`);
