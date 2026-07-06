@@ -406,6 +406,35 @@
     window.globalShowEditGearModal(newItemData, onSaveCallback);
   };
 
+  window.globalShowAddGearModalWithPrefilledCategory = function (category) {
+    const newItemData = {
+      brand: '',
+      name: '',
+      displayName: '',
+      category: category || '',
+      weight: 0,
+      price: '',
+      desc: '',
+      imgUrl: '',
+      url: '',
+      bestForTemp: 'any',
+      bestForActivity: 'any',
+      weightType: 0,
+      quantity: 1,
+      unit: 'g',
+      tags: []
+    };
+    const onSaveCallback = function () {
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
+    };
+    window.globalShowEditGearModal(newItemData, onSaveCallback);
+  };
+
   window.detectRecommendations = function (name) {
     const n = name.toLowerCase();
     let category = "";
