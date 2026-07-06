@@ -18015,17 +18015,28 @@ document.addEventListener('click', (event) => {
   };
 
   // ── Preferences section renderer ────────────────────────────────────────
+  // All 4 cards (Activities, Weight Units, Ultralight, History) sit in a single
+  // 2-column pref-card-grid so the section reads as a uniform 2×2 tile mosaic
+  // matching the plugin/notification/inspiration sections. Each tile uses the
+  // shared renderPrefTile so the icon / title / desc / control / footer layout
+  // is consistent across every section of the dialog.
+  //   - Activities: pref-tile with a 2-col sub-grid of activity switches rendered
+  //     inside the body via the `extra` slot.
+  //   - Weight Units: pref-tile with the 2-button segmented control rendered
+  //     in the right-side control slot.
+  //   - Ultralight + History: pref-tile with a single switch (pro-locked footer
+  //     appears when the user is on Basic User Mode).
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
 
     const activitiesHtml = `
-      <div class="pref-card-grid" style="background: rgba(0,0,0,0.15); padding: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+      <div class="pref-act-grid">
         ${activities.map(act => {
           const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
           const checked = localStorage.getItem('activity_' + act.label) !== 'false';
-          return `<div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+          return `<div class="pref-act-row">
             <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch"></button>
-            <label for="${actId}" style="font-size: 13px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis;">${act.icon} ${act.label}</label>
+            <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
           </div>`;
         }).join('')}
       </div>
@@ -18042,26 +18053,22 @@ document.addEventListener('click', (event) => {
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
         </header>
-        <div class="pref-card">
-          <div class="pref-card-icon">🏃</div>
-          <div class="pref-card-body">
-            <div class="pref-card-title">Setup Activities</div>
-            <div class="pref-card-desc">Show activity options on the stepper. At least 1 must remain enabled.</div>
-            ${activitiesHtml}
-          </div>
-        </div>
-        <div class="pref-card">
-          <div class="pref-card-icon">⚖️</div>
-          <div class="pref-card-body">
-            <div class="pref-card-title">Weight Units</div>
-            <div class="pref-card-desc">Choose the default measurement unit across gear weight displays.</div>
-            <div class="pref-segmented" style="display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; width: 100%;">
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g" style="margin: 0; flex: 1 1 0%; min-width: 0;">Grams (g)</button>
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz" style="margin: 0; flex: 1 1 0%; min-width: 0;">Ounces (oz)</button>
-            </div>
-          </div>
-        </div>
-        <div class="pref-card-grid">
+        <div class="pref-card-grid pref-card-grid--2col">
+          ${renderPrefTile({
+            icon: '🏃',
+            title: 'Setup Activities',
+            desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
+            extra: activitiesHtml
+          })}
+          ${renderPrefTile({
+            icon: '⚖️',
+            title: 'Weight Units',
+            desc: 'Choose the default measurement unit across gear weight displays.',
+            control: `<div class="pref-tile-segmented">
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
+            </div>`
+          })}
           ${renderPrefTile({
             icon: '🪶',
             title: 'Ultralight Loadout',
@@ -18354,6 +18361,24 @@ document.addEventListener('click', (event) => {
         .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
         .pref-tile-switch { align-self: flex-end; }
+        /* Activities sub-grid that lives inside the Activities pref-tile's body.
+           2-col layout so the switch + label pair sits side by side, matching the
+           rest of the pref-card-grid 2-col rhythm. min-width: 0 on the label
+           lets long activity names truncate with ellipsis instead of overflowing. */
+        .pref-act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+        .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Compact segmented that lives inside a pref-tile control slot.
+           Buttons flex:1 so the two options share the slot width equally. */
+        .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
+        .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; }
+        /* Force 2-col even on wide screens. The default .pref-card-grid flips
+           to 3 columns at ≥1100px, which creates a 3+1 orphan for sections
+           with exactly 4 tiles (e.g. the Preferences 2×2). The plugin /
+           notification / inspiration grids still benefit from the 3-col flip
+           (they have ≥3 tiles) so this is a per-section opt-in, not a global
+           change. !important is needed to beat the @media query specificity. */
+        .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
         .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
         .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
