@@ -24048,10 +24048,22 @@ async function handleFirstRun() {
     } catch (e) {
       console.warn("Error clearing cached data:", e);
     }
+    if (typeof window.globalHideLoader === 'function') {
+      window.globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
     showImportSampleDataDialog();
   } else {
     localStorage.setItem('has_seen_welcome_message', 'true');
     console.log("> [FIRST_RUN] User has existing gear data on MongoDB, preserving preferences.");
+    if (typeof window.globalHideLoader === 'function') {
+      window.globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
   }
   localStorage.removeItem('show_dashboard_on_load');
 
@@ -25297,6 +25309,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   } else {
     doRpcCall();
   }
+}
 
 /**
  * Populates the active mission summary card on step 0.
