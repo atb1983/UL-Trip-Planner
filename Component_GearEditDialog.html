@@ -369,8 +369,12 @@
 
   window.globalSetAgmViewMode = function (mode) {
     localStorage.setItem('agm-view-mode', mode);
-    window.invalidateAllGearCache();
-    window.loadAllGearManager();
+    if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+      window.globalSoftRefreshAllGearManager();
+    } else {
+      window.invalidateAllGearCache();
+      window.loadAllGearManager();
+    }
   };
 
   window.globalShowAddGearModal = function () {
@@ -392,8 +396,12 @@
       tags: []
     };
     const onSaveCallback = function () {
-      window.invalidateAllGearCache();
-      window.loadAllGearManager();
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
     };
     window.globalShowEditGearModal(newItemData, onSaveCallback);
   };

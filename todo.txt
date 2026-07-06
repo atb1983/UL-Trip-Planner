@@ -62,9 +62,7 @@ Login,
     onclick http://
     - we should have an option to export CSV on the setting´s panel 📥 CSV Operations section
 
-          
-USER PROFILE
--  Loading stats... the loding indicator is not vertically aligned
+
 
 🎒 Locations & FAVOURITE LOCATIONS
 
@@ -95,7 +93,7 @@ USER PROFILE
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
     Export to PDF can be a plugin .
     Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
-    globalSavePlugins() refreshes the whole app !
+
 
 📦 Unified Data & Onboarding
     Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
@@ -106,20 +104,6 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
-We need a new settings button that allow us to 
-  - hide and show activities
-  - show the available tempeatures
-       const UNIFIED_TEMP_RANGES = [
-  { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
-  { val: 'gt18', label: '>18º', i: '🔥' },
-  { val: 'range15_18', label: '15–18°C', i: '☀️' },
-  { val: 'range12_15', label: '12–15°C', i: '🍃' },
-  { val: 'range8_12', label: '8–12°C', i: '🌤️' },
-  { val: 'range5_8', label: '5–8°C', i: '🥶' },
-  { val: 'range2_5', label: '2–5°C', i: '❄️' },
-  { val: 'range0_2', label: '0–2°C', i: '🧊' },
-  { val: 'lt0', label: '<0°C', i: '🏔️' }
-];
 
 but the user can add and remove them
 for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
