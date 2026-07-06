@@ -421,11 +421,124 @@
     #unverified-message.hidden {
       display: none;
     }
+
+    /* Visually hidden but accessible to screen readers */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Password input wrapper with show/hide toggle */
+    .password-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .password-wrapper input {
+      width: 100%;
+      padding-right: 44px;
+      box-sizing: border-box;
+    }
+    .password-toggle {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      padding: 6px 8px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .password-toggle:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .password-toggle:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+    .password-toggle svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Loading state for the primary auth button (Sign In / Create Account) */
+    .auth-btn.loading {
+      cursor: wait;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+    .auth-btn.loading::after {
+      content: '';
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-left: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-top-color: #fff;
+      border-radius: 50%;
+      vertical-align: middle;
+      animation: spin 1s linear infinite;
+    }
+
+    /* Responsive: shrink padding + chrome on small viewports */
+    @media (max-width: 600px) {
+      .container {
+        padding: 28px 20px !important;
+        max-width: 100% !important;
+        margin: 0 12px !important;
+        width: calc(100% - 24px) !important;
+        box-sizing: border-box !important;
+        border-radius: 18px !important;
+      }
+      .title {
+        font-size: 28px !important;
+      }
+      .login-logo {
+        width: 84px !important;
+        height: 84px !important;
+        margin-bottom: 18px !important;
+      }
+      .login-logo img {
+        width: 44px !important;
+        height: 44px !important;
+      }
+      .login-adventure-icons {
+        gap: 14px !important;
+        margin-bottom: 18px !important;
+      }
+      .adventure-icon {
+        width: 26px !important;
+        height: 26px !important;
+      }
+      .subtitle {
+        margin-bottom: 24px !important;
+      }
+      .auth-form input {
+        padding: 12px 14px !important;
+        font-size: 14px !important;
+      }
+      .auth-btn {
+        padding: 13px 20px !important;
+      }
+    }
   </style>
 </head>
 
 <body>
-  <div class="mountain-bg">
+  <div class="mountain-bg" aria-hidden="true">
     <svg width="100%" height="100%" viewBox="0 0 1440 320" preserveAspectRatio="none"
       xmlns="http://www.w3.org/2000/svg">
       <path fill="white"
@@ -437,7 +550,7 @@
     <div class="login-logo">
       <img src="/assets/icon without bg.png" alt="Trip Dialed Logo">
     </div>
-    <div class="login-adventure-icons">
+    <div class="login-adventure-icons" aria-hidden="true">
       <svg class="adventure-icon" width="32" height="32" viewBox="0 0 24 24" fill="none"
         xmlns="http://www.w3.org/2000/svg">
         <path d="M12 2L2 22H22L12 2Z" fill="var(--color-text)" opacity="0.9" />
@@ -467,32 +580,46 @@
 
     <div id="login-form" class="auth-form">
       <form onsubmit="handleLogin(event)">
-        <input type="email" id="login-email" placeholder="Email" required>
-        <input type="password" id="login-password" placeholder="Password" required>
-        <!-- Captcha / Robot check -->
+        <label for="login-email" class="sr-only">Email</label>
+        <input type="email" id="login-email" placeholder="Email" autocomplete="email" required>
+        <label for="login-password" class="sr-only">Password</label>
+        <div class="password-wrapper">
+          <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePassword('login-password', this)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <!-- Human verification -->
         <div class="captcha-box">
           <div class="captcha-left">
             <input type="checkbox" id="login-captcha" required>
             <label for="login-captcha" class="captcha-label">I'm not a robot</label>
           </div>
-          <div class="captcha-right">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/a/ad/RecaptchaLogo.svg" alt="reCAPTCHA"
-              class="recaptcha-logo" style="width: 24px; height: 24px;">
-            <span
-              style="font-size: 8px; color: var(--color-text-secondary); text-align: center; display: block; line-height: 1;">reCAPTCHA<br>Privacy
-              - Terms</span>
-          </div>
         </div>
 
-        <button type="submit" class="auth-btn">Sign In</button>
+        <button type="submit" class="auth-btn" data-loading-text="Signing In…">Sign In</button>
       </form>
     </div>
 
     <div id="register-form" class="auth-form hidden">
       <form onsubmit="handleRegister(event)">
-        <input type="text" id="register-username" placeholder="Username" required>
-        <input type="email" id="register-email" placeholder="Email" required>
-        <input type="password" id="register-password" placeholder="Password (min 6 characters)" required minlength="6">
+        <label for="register-username" class="sr-only">Username</label>
+        <input type="text" id="register-username" placeholder="Username" autocomplete="username" required>
+        <label for="register-email" class="sr-only">Email</label>
+        <input type="email" id="register-email" placeholder="Email" autocomplete="email" required>
+        <label for="register-password" class="sr-only">Password</label>
+        <div class="password-wrapper">
+          <input type="password" id="register-password" placeholder="Password (min 6 characters)" autocomplete="new-password" minlength="6" required>
+          <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePassword('register-password', this)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
 
         <!-- Terms checkbox -->
         <div class="checkbox-container">
@@ -502,22 +629,15 @@
           </label>
         </div>
 
-        <!-- Captcha / Robot check -->
+        <!-- Human verification -->
         <div class="captcha-box">
           <div class="captcha-left">
             <input type="checkbox" id="register-captcha" required>
             <label for="register-captcha" class="captcha-label">I'm not a robot</label>
           </div>
-          <div class="captcha-right">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/a/ad/RecaptchaLogo.svg" alt="reCAPTCHA"
-              class="recaptcha-logo" style="width: 24px; height: 24px;">
-            <span
-              style="font-size: 8px; color: var(--color-text-secondary); text-align: center; display: block; line-height: 1;">reCAPTCHA<br>Privacy
-              - Terms</span>
-          </div>
         </div>
 
-        <button type="submit" class="auth-btn">Create Account</button>
+        <button type="submit" class="auth-btn" data-loading-text="Creating Account…">Create Account</button>
       </form>
     </div>
 
@@ -572,6 +692,46 @@
       document.getElementById('error-message').classList.add('hidden');
     }
 
+    // Show/hide password toggle. Swaps input.type between 'password' and
+    // 'text' and updates the button's aria-label + icon so screen readers
+    // announce the action correctly.
+    const PASSWORD_EYE_OPEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const PASSWORD_EYE_CLOSED = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.setAttribute('aria-label', 'Hide password');
+        btn.setAttribute('aria-pressed', 'true');
+        btn.innerHTML = PASSWORD_EYE_CLOSED;
+      } else {
+        input.type = 'password';
+        btn.setAttribute('aria-label', 'Show password');
+        btn.setAttribute('aria-pressed', 'false');
+        btn.innerHTML = PASSWORD_EYE_OPEN;
+      }
+    }
+
+    // Toggle a primary auth button's loading state. Saves the original label
+    // so we can restore it once the request completes.
+    function setAuthButtonLoading(btn, loading) {
+      if (!btn) return;
+      if (loading) {
+        if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
+        btn.classList.add('loading');
+        const loadingText = btn.getAttribute('data-loading-text');
+        if (loadingText) btn.textContent = loadingText;
+      } else {
+        btn.classList.remove('loading');
+        if (btn.dataset.originalText) {
+          btn.textContent = btn.dataset.originalText;
+          delete btn.dataset.originalText;
+        }
+      }
+    }
+
     async function performAuthAction(url, body, defaultErrorMsg) {
       const errorDiv = document.getElementById('error-message');
       const unverifiedDiv = document.getElementById('unverified-message');
@@ -581,10 +741,10 @@
       unverifiedDiv.classList.add('hidden');
 
       try {
-        const response = await fetch(url, { // No change here
+        const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body) // No change here
+          body: JSON.stringify(body)
         });
 
         const data = await response.json();
@@ -597,14 +757,14 @@
             errorDiv.style.borderColor = 'rgba(46,204,113,0.35)';
             errorDiv.textContent = data.message || 'Account created! Please check your email to verify before logging in.';
             errorDiv.classList.remove('hidden');
-            // Switch to login tab so they can sign in after verifying
-            setTimeout(() => switchTab('login'), 1500);
+            return { ok: true, needsVerification: true };
           } else {
             // Successful login — clear storage and redirect
             localStorage.clear();
             sessionStorage.clear();
             localStorage.setItem('show_dashboard_on_load', 'true');
             window.location.href = '/';
+            return { ok: true, needsVerification: false };
           }
         } else {
           // Reset error div styling in case it was coloured green previously
@@ -618,47 +778,83 @@
               unverifiedText.innerHTML = `Your email <strong>${body.email}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">Resend verification email</button>`;
             }
             unverifiedDiv.classList.remove('hidden');
+            return { ok: false, reason: 'unverified' };
           } else {
             errorDiv.textContent = data.error || defaultErrorMsg;
             errorDiv.classList.remove('hidden');
+            return { ok: false, reason: 'error', error: data.error };
           }
-        } // No change here
+        }
       } catch (err) {
         errorDiv.textContent = 'A network error occurred. Please try again.';
         errorDiv.classList.remove('hidden');
+        return { ok: false, reason: 'network' };
       }
     }
 
     async function handleLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('login-email').value;
-      const password = document.getElementById('login-password').value;
-      const captchaChecked = document.getElementById('login-captcha').checked;
-      if (!captchaChecked) {
-        const errorDiv = document.getElementById('error-message');
-        errorDiv.textContent = "Please complete the \"I'm not a robot\" check.";
-        errorDiv.classList.remove('hidden');
-        return;
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      setAuthButtonLoading(btn, true);
+      try {
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        const captchaChecked = document.getElementById('login-captcha').checked;
+        if (!captchaChecked) {
+          const errorDiv = document.getElementById('error-message');
+          errorDiv.textContent = "Please complete the \"I'm not a robot\" check.";
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+        await performAuthAction('/api/auth/login', { email, password }, 'Login failed');
+      } finally {
+        setAuthButtonLoading(btn, false);
       }
-      await performAuthAction('/api/auth/login', { email, password }, 'Login failed');
     }
 
     async function handleRegister(e) {
       e.preventDefault();
-      const username = document.getElementById('register-username').value;
-      const email = document.getElementById('register-email').value;
-      const password = document.getElementById('register-password').value;
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      setAuthButtonLoading(btn, true);
+      try {
+        const username = document.getElementById('register-username').value;
+        const email = document.getElementById('register-email').value;
+        const password = document.getElementById('register-password').value;
 
-      const termsChecked = document.getElementById('register-terms').checked;
-      const captchaChecked = document.getElementById('register-captcha').checked;
-      if (!termsChecked || !captchaChecked) {
-        const errorDiv = document.getElementById('error-message');
-        errorDiv.textContent = 'Please agree to the Terms & Conditions and check the Captcha.';
-        errorDiv.classList.remove('hidden');
-        return;
+        const termsChecked = document.getElementById('register-terms').checked;
+        const captchaChecked = document.getElementById('register-captcha').checked;
+        if (!termsChecked || !captchaChecked) {
+          const errorDiv = document.getElementById('error-message');
+          errorDiv.textContent = 'Please agree to the Terms & Conditions and check the Captcha.';
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+
+        // Register, then auto-attempt login with the credentials we just
+        // submitted so the user doesn't have to retype them — especially
+        // helpful on the unverified-email path where they only have to
+        // verify and click Sign In once.
+        const result = await performAuthAction('/api/auth/register', { username, email, password }, 'Registration failed');
+        if (result && result.ok && result.needsVerification) {
+          // Pre-fill the login form with the registered credentials so the
+          // user can sign in with a single click after verifying their email.
+          const loginEmailEl = document.getElementById('login-email');
+          const loginPasswordEl = document.getElementById('login-password');
+          if (loginEmailEl) loginEmailEl.value = email;
+          if (loginPasswordEl) loginPasswordEl.value = password;
+
+          // Try to log in now — the server will reject with the unverified
+          // error, and performAuthAction's unverified branch will show the
+          // yellow banner with the "Resend verification email" button.
+          await performAuthAction('/api/auth/login', { email, password }, 'Auto-login failed');
+
+          // Switch to login tab so the user can sign in after verifying
+          setTimeout(() => switchTab('login'), 1500);
+        }
+        // If !needsVerification, performAuthAction already redirected to dashboard.
+      } finally {
+        setAuthButtonLoading(btn, false);
       }
-
-      await performAuthAction('/api/auth/register', { username, email, password }, 'Registration failed');
     }
 
     function handleGoogleSignIn(e) {
@@ -702,9 +898,21 @@
     }
 
     // Switch tab if mode or tab is set to register in the URL
-    window.addEventListener('DOMContentLoaded', () => {
-      // Always clear storage on loading the login page to ensure a clean state.
-      // This prevents any stale data from a previous session from interfering.
+    window.addEventListener('DOMContentLoaded', async () => {
+      // If the user is already authenticated, redirect to the dashboard
+      // instead of clearing their session and forcing a re-login.
+      try {
+        const checkRes = await fetch('/api/auth/check');
+        const checkData = await checkRes.json();
+        if (checkData && checkData.authenticated) {
+          window.location.href = '/';
+          return;
+        }
+      } catch (e) {
+        // /api/auth/check is best-effort; fall through to the login form.
+      }
+
+      // Not authenticated — clear any stale local state and show the login form.
       localStorage.clear();
       sessionStorage.clear();
 
