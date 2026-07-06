@@ -2,6 +2,17 @@
   /**
    * Component_PluginsManager.html
    * Handles the UI and logic for the Plugins configuration modal.
+   *
+   * Tier model:
+   *   - 'basic' (default): the modal exposes only the Settings tab.
+   *     Basic plugins are always on (locally and on render) and Pro plugins
+   *     are forced off on save. Users can upgrade to Pro from Settings.
+   *   - 'pro': the modal exposes all three tabs (Basic, Pro, Settings)
+   *     so the user can toggle any plugin as they please.
+   *
+   * Ultralight Loadout Toggle and Trip & Search History live in the
+   * Settings tab for both tiers — they are no longer rendered under the
+   * Basic Plugins tab.
    */
 
   const pluginKeysMap = {
@@ -30,6 +41,67 @@
       displayName: 'IP Geolocation API Key',
       signUpUrl: 'https://ipgeolocation.io'
     }
+  };
+
+  /**
+   * Single source of truth for the plugin catalog.
+   * `location` controls where each plugin surfaces in the modal:
+   *   - 'plugin' → falls under Basic or Pro tab based on `tier`
+   *   - 'settings' → rendered as a toggle in the Settings tab
+   *                 (used for Ultralight Loadout Toggle and Trip & Search History)
+   */
+  const pluginList = [
+    { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+
+    // Settings-only entries — these always render under the Settings tab
+    // for both Basic and Pro users. They are no longer "plugins" in the
+    // traditional sense, but are toggleable settings that drive the same
+    // plugin_* localStorage flags used elsewhere in the app.
+    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' },
+    { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
+  ];
+
+  // Plugin ids that share an underlying tier. We snapshot it for the
+  // "basic user default-on" behaviour so we can mass-toggle them.
+  const BASIC_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
+  const PRO_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
+  const SETTINGS_PLUGIN_IDS = pluginList.filter(p => p.location === 'settings').map(p => p.id);
+  const ALL_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+
+  /**
+   * Reads the user tier from localStorage. Defaults to 'basic'.
+   */
+  window.globalGetUserTier = function () {
+    const t = localStorage.getItem('user_tier');
+    return t === 'pro' ? 'pro' : 'basic';
+  };
+
+  /**
+   * Persists the user tier to localStorage. Also updates the cached
+   * `window.currentUserTier` (in case renderPluginsModalWithTiers set it).
+   */
+  window.globalSetUserTierPersist = function (tier) {
+    const safe = tier === 'pro' ? 'pro' : 'basic';
+    localStorage.setItem('user_tier', safe);
+    window.currentUserTier = safe;
   };
 
   window.globalToggleKeyInput = function (id) {
@@ -123,7 +195,9 @@
           celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
           insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
           locations: 'basic', packwizard: 'pro', mock: 'pro', history: 'basic',
-          weather: 'basic', geolocation: 'basic', logicManager: 'pro', adventureTeam: 'pro'
+          weather: 'basic', geolocation: 'basic', logicManager: 'pro', adventureTeam: 'pro',
+          gearInventory: 'pro', nutrition: 'basic', ultralight: 'basic',
+          lifetime: 'pro', lastAdventure: 'basic'
         }, userApiKeys, isDeveloper);
       })
       .getPluginTiers();
@@ -134,7 +208,7 @@
     const basicBtn = document.getElementById('plugin-tab-basic-btn');
     const proBtn = document.getElementById('plugin-tab-pro-btn');
     const settingsBtn = document.getElementById('plugin-tab-settings-btn');
-    
+
     const basicTab = document.getElementById('plugin-tab-basic');
     const proTab = document.getElementById('plugin-tab-pro');
     const settingsTab = document.getElementById('plugin-tab-settings');
@@ -163,36 +237,34 @@
     }
   };
 
-  window.globalSetUserTier = function(tier) {
+  /**
+   * Switches user tier from inside the Settings tab. Also fixes up plugin
+   * localStorage so the visual state always matches the active tier:
+   *   - Switching to basic → force all Pro plugin flags off.
+   *   - Switching to pro   → enable all basic plugin flags (they default on).
+   */
+  window.globalSetUserTier = function (tier) {
+    const safe = tier === 'pro' ? 'pro' : 'basic';
+    window.globalSetUserTierPersist(safe);
+
     const basicBtn = document.getElementById('tier-btn-basic');
     const proBtn = document.getElementById('tier-btn-pro');
-    if (tier === 'basic') {
-      if (basicBtn) basicBtn.classList.add('active');
-      if (proBtn) proBtn.classList.remove('active');
-      
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-      list.forEach(id => {
-        const el = document.getElementById(`plugin-${id}`);
-        if (el && !el.disabled) {
-          const t = (window.currentPluginTiers && window.currentPluginTiers[id]) || 'basic';
-          el.checked = (t === 'basic');
-        }
-      });
-    } else {
-      if (basicBtn) basicBtn.classList.remove('active');
-      if (proBtn) proBtn.classList.add('active');
-      
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-      list.forEach(id => {
-        const el = document.getElementById(`plugin-${id}`);
-        if (el && !el.disabled) {
-          el.checked = true;
-        }
-      });
-    }
+    if (basicBtn) basicBtn.classList.toggle('active', safe === 'basic');
+    if (proBtn) proBtn.classList.toggle('active', safe === 'pro');
+
+    ALL_PLUGIN_IDS.forEach(id => {
+      const el = document.getElementById(`plugin-${id}`);
+      if (!el || el.disabled) return;
+      const tierOfPlugin = (window.currentPluginTiers && window.currentPluginTiers[id]) || 'basic';
+      if (safe === 'basic') {
+        if (tierOfPlugin === 'pro') el.checked = false;
+      } else {
+        el.checked = true;
+      }
+    });
   };
 
-  window.globalSetSettingsUnit = function(unit) {
+  window.globalSetSettingsUnit = function (unit) {
     const btnG = document.getElementById('unit-btn-g');
     const btnOz = document.getElementById('unit-btn-oz');
     if (btnG) btnG.classList.toggle('active', unit === 'g');
@@ -206,17 +278,27 @@
   function renderPluginsModalWithTiers(tiers, userApiKeys, isDeveloper) {
     window.currentPluginsApiKeys = { ...userApiKeys };
     window.currentPluginTiers = { ...tiers };
+    const userTier = window.globalGetUserTier();
+    window.currentUserTier = userTier;
 
-    const getPluginState = (id) => localStorage.getItem(`plugin_${id}`) !== 'false';
+    // Returns the stored preference when set, otherwise falls back to the
+    // tier default. For basic users we always treat basic plugins as enabled
+    // (per the spec: basic user ships with basic plugins enabled by default).
+    const getPluginState = (id) => {
+      const stored = localStorage.getItem(`plugin_${id}`);
+      if (stored === 'true' || stored === 'false') return stored === 'true';
+      if (userTier === 'basic') {
+        const tierOfPlugin = tiers[id] || 'basic';
+        return tierOfPlugin === 'basic';
+      }
+      // Pro default: respect existing localStorage (which defaults to true
+      // when missing because the comparisons elsewhere use !== 'false').
+      return stored !== 'false';
+    };
 
-    const renderPluginCard = (id, label, icon, desc, isChecked) => {
-      const tier = tiers[id] || 'basic';
-      const isPro = tier === 'pro';
+    const renderPluginCard = (id, label, icon, desc, isChecked, isPro, isCard) => {
       const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
       const badgeText = isPro ? 'PRO' : 'BASIC';
-
-      const pObj = pluginList.find(p => p.id === id);
-      const isCard = pObj ? pObj.isCard : false;
       const cardTagHtml = isCard ? `<span style="font-size: 8px; font-weight: 900; background: rgba(52, 152, 219, 0.15); color: #3498db; border: 1px solid rgba(52, 152, 219, 0.3); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">CARD</span>` : '';
 
       const keyInfo = pluginKeysMap[id];
@@ -234,32 +316,18 @@
               <span style="color:#2ecc71; font-weight: 600;">🔑 API Key verified (Developer)</span>
             </div>
           `;
-          keyInputHtml = '';
           onclickOverride = '';
         } else {
           warningHtml = `
             <div class="key-status-label" style="display: flex; align-items: center; margin-top: 6px; font-size: 11px; white-space: nowrap;">
               ${hasKey
               ? '<span style="color:#2ecc71; font-weight: 600;">🔑 Key configured</span>'
-              : `<button type="button" onclick="event.stopPropagation(); window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); })" style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; transition: background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">⚠️ API Key required</button>`}
-            </div>
-          `;
-
-          keyInputHtml = `
-            <div id="key-container-${id}" style="display: none; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
-              <div style="font-size: 11px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 600; color: #aaa;">${keyInfo.displayName}</span>
-                <a href="${keyInfo.signUpUrl}" target="_blank" style="color: #3498db; text-decoration: none; font-size: 10px;">Get Key ↗</a>
-              </div>
-              <div style="display: flex; gap: 8px;">
-                <input type="password" id="key-input-${id}" value="${currentKeyVal}" placeholder="Enter API Key" style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px;" />
-                <button type="button" onclick="globalSaveSingleApiKey('${id}', '${keyInfo.keyName}')" style="background: #2ecc71; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 700;">Save</button>
-              </div>
+              : `<button type="button" onclick="event.stopPropagation(); window.globalCloseWebAppModal(); window.ApiKeyManager.showModal();" style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; transition: background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">⚠️ Configure Key</button>`}
             </div>
           `;
 
           if (!hasKey) {
-            onclickOverride = `onclick="if(this.checked) { this.checked = false; window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); }); return false; }"`;
+            onclickOverride = `onclick="if(this.checked) { this.checked = false; window.globalCloseWebAppModal(); window.ApiKeyManager.showModal(); return false; }"`;
           }
         }
       }
@@ -271,7 +339,7 @@
           <div style="flex: 1;">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span style="font-size: 14px; font-weight: 800; color: #fff;">${label}</span>
-              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>
+              ${userTier === 'pro' ? `<span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>` : ''}
               ${cardTagHtml}
             </div>
             <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
@@ -281,45 +349,42 @@
             <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} ${onclickOverride} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
           </div>
         </div>
-        ${keyInputHtml}
       </div>
       `;
     };
 
-    const pluginList = [
-      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, category: 'Astronomy' },
-      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, category: 'Astronomy' },
-      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, category: 'Astronomy' },
-      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, category: 'Meteorology' },
-      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, category: 'Meteorology' },
-      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, category: 'Location Services' },
-      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, category: 'Planning Utilities' },
-      { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, category: 'Planning Utilities' },
-      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, category: 'Planning Utilities' },
-      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, category: 'Planning Utilities' },
-      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, category: 'Planning Utilities' },
-      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isCard: false, category: 'Planning Utilities' },
-      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, category: 'Planning Utilities' },
-      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
-      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' },
-      { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, category: 'Planning Utilities' },
-      { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
-      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' },
-      { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, category: 'Planning Utilities' },
-      { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, category: 'Planning Utilities' }
-    ];
+    /**
+     * Renders a "settings-only" toggle card (Ultralight / History) used
+     * in the Settings tab. Behaves like a normal plugin toggle but with
+     * a softer visual treatment that matches the Settings cards.
+     */
+    const renderSettingsToggleCard = (id, label, icon, desc, isChecked, isLocked) => {
+      return `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 18px; border-radius: 12px; display: flex; align-items: center; gap: 14px; transition: all 0.2s;">
+        <div style="font-size: 22px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px; flex-shrink: 0;">${icon}</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 14px; font-weight: 800; color: #fff;">${label}</div>
+          <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc} ${isLocked ? '<span style="color:#f1c40f; font-weight:600;">(always on in Basic User Mode)</span>' : ''}</div>
+        </div>
+        <div style="position: relative; display: inline-block; flex-shrink: 0;">
+          <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled' : ''} style="width: 22px; height: 22px; cursor: ${isLocked ? 'not-allowed' : 'pointer'}; margin: 0; opacity: ${isLocked ? '0.55' : '1'};" />
+        </div>
+      </div>
+      `;
+    };
 
     const basicPlugins = [];
     const proPlugins = [];
+    const settingsPlugins = [];
 
     pluginList.forEach(p => {
-      const tier = tiers[p.id] || 'basic';
-      if (tier === 'pro') {
-        proPlugins.push(p);
-      } else {
-        basicPlugins.push(p);
+      if (p.location === 'settings') {
+        settingsPlugins.push(p);
+        return;
       }
+      const tier = tiers[p.id] || p.tier || 'basic';
+      if (tier === 'pro') proPlugins.push(p);
+      else basicPlugins.push(p);
     });
 
     const categories = {
@@ -328,8 +393,6 @@
       'Location Services': { icon: '📍', color: '#3498db' },
       'Planning Utilities': { icon: '🛠️', color: '#f1c40f' }
     };
-
-    const activities = window.UNIFIED_ACTIVITIES || [];
 
     const renderGroupedHtml = (pluginsForTier, isBasicTier) => {
       const grouped = {};
@@ -354,7 +417,15 @@
               <span>${catIcon}</span> ${catName}
             </h4>
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
-              ${grouped[catName].map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, getPluginState(p.id))).join('')}
+              ${grouped[catName].map(p => renderPluginCard(
+                p.id,
+                p.label,
+                p.icon,
+                p.desc,
+                getPluginState(p.id),
+                (tiers[p.id] || p.tier) === 'pro',
+                p.isCard
+              )).join('')}
             </div>
           </div>
         `;
@@ -366,79 +437,82 @@
     const basicHtml = renderGroupedHtml(basicPlugins, true);
     const proHtml = renderGroupedHtml(proPlugins, false);
 
-    // Preset active user tier
-    const proPluginIds = ['celestial', 'lunar', 'sky', 'locations', 'logicManager', 'gearInventory', 'packwizard', 'mock', 'pitch', 'adventureTeam'];
-    const anyProActive = proPluginIds.some(id => getPluginState(id));
-    const activeTier = anyProActive ? 'pro' : 'basic';
+    // ── Settings tab content ─────────────────────────────────────────────
+    const settingsTogglesHtml = settingsPlugins.map(p => {
+      const isLocked = userTier === 'basic';
+      return renderSettingsToggleCard(
+        p.id,
+        p.label,
+        p.icon,
+        p.desc,
+        getPluginState(p.id),
+        isLocked
+      );
+    }).join('');
 
-    const htmlContent = `
-      <div style="padding: 10px 20px; color: #fff;">
-        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
-        
-        <!-- User Tier Segmented Control -->
-        <div style="margin-bottom: 20px;">
-          <div style="font-size: 11px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">User Mode Presets</div>
-          <div class="segmented-control">
-            <button type="button" class="tab-btn ${activeTier === 'basic' ? 'active' : ''}" id="tier-btn-basic" onclick="globalSetUserTier('basic')">👤 Basic User Mode</button>
-            <button type="button" class="tab-btn ${activeTier === 'pro' ? 'active' : ''}" id="tier-btn-pro" onclick="globalSetUserTier('pro')">⭐ Pro User Mode</button>
+    const settingsTabHtml = `
+      <div style="display: flex; flex-direction: column; gap: 18px;">
+        <!-- User Mode Presets (always shown regardless of tier) -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: start; gap: 12px;">
+            <div style="font-size: 22px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">👤</div>
+            <div style="flex: 1;">
+              <div style="font-size: 14px; font-weight: 800; color: #fff;">User Mode Presets</div>
+              <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">Choose how much control you need. Basic hides plugin tabs and keeps essentials on. Pro unlocks full customisation.</div>
+            </div>
+          </div>
+          <div class="segmented-control" style="margin: 4px 0 0 0;">
+            <button type="button" class="tab-btn ${userTier === 'basic' ? 'active' : ''}" id="tier-btn-basic" onclick="globalSetUserTier('basic')">👤 Basic User Mode</button>
+            <button type="button" class="tab-btn ${userTier === 'pro' ? 'active' : ''}" id="tier-btn-pro" onclick="globalSetUserTier('pro')">⭐ Pro User Mode</button>
           </div>
         </div>
 
-        <!-- Segmented Control Tabs -->
+        <!-- Permanent Settings Toggles: Ultralight & History -->
+        ${settingsTogglesHtml}
+
+        <!-- Settings hub shortcut: Activities, Units, Theme, Notifications,
+             and the Ultralight/History toggles now live there. -->
+        <div style="background: rgba(52, 152, 219, 0.06); border: 1px solid rgba(52, 152, 219, 0.25); padding: 18px; border-radius: 12px; display: flex; align-items: center; gap: 14px;">
+          <div style="font-size: 26px; padding: 8px; background: rgba(52, 152, 219, 0.12); border-radius: 8px; flex-shrink: 0;">⚙️</div>
+          <div style="flex: 1;">
+            <div style="font-size: 14px; font-weight: 800; color: #fff;">More Preferences</div>
+            <div style="font-size: 11px; color: #aaa; margin-top: 4px; line-height: 1.4;">Activities, weight units, theme & density, and Pro notifications are managed in the new Preferences hub.</div>
+          </div>
+          <button type="button" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal(), 60);" style="background: #3498db; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 12px; flex-shrink: 0; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">OPEN</button>
+        </div>
+      </div>
+    `;
+
+    // Build top tab strip — Basic / Pro tab buttons are simply *omitted*
+    // for basic users. The Settings tab stays and is the default.
+    const tabBarHtml = userTier === 'pro'
+      ? `
         <div class="segmented-control" style="margin-bottom: 20px;">
           <button type="button" class="tab-btn active" id="plugin-tab-basic-btn" onclick="globalSwitchPluginTab('basic')">🟢 Basic Plugins</button>
           <button type="button" class="tab-btn" id="plugin-tab-pro-btn" onclick="globalSwitchPluginTab('pro')">🟡 Pro Plugins</button>
           <button type="button" class="tab-btn" id="plugin-tab-settings-btn" onclick="globalSwitchPluginTab('settings')">⚙️ Settings</button>
         </div>
-
-        <!-- Tab contents -->
-        <div id="plugin-tab-basic" class="plugin-tab-content">
-          ${basicHtml}
+        <div id="plugin-tab-basic" class="plugin-tab-content">${basicHtml}</div>
+        <div id="plugin-tab-pro" class="plugin-tab-content" style="display: none;">${proHtml}</div>
+        <div id="plugin-tab-settings" class="plugin-tab-content" style="display: none;">${settingsTabHtml}</div>
+      `
+      : `
+        <div class="segmented-control" style="margin-bottom: 20px;">
+          <button type="button" class="tab-btn active" id="plugin-tab-settings-btn" onclick="globalSwitchPluginTab('settings')">⚙️ Settings</button>
         </div>
+        <div id="plugin-tab-basic" class="plugin-tab-content" style="display: none;">${basicHtml}</div>
+        <div id="plugin-tab-pro" class="plugin-tab-content" style="display: none;">${proHtml}</div>
+        <div id="plugin-tab-settings" class="plugin-tab-content">${settingsTabHtml}</div>
+      `;
 
-        <div id="plugin-tab-pro" class="plugin-tab-content" style="display: none;">
-          ${proHtml}
-        </div>
+    const introBlurb = userTier === 'basic'
+      ? `<p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">You're in <b>Basic User Mode</b>. Essential planning features are enabled by default. Use <b>Settings → User Mode Presets</b> to upgrade to Pro and unlock customisation.</p>`
+      : `<p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>`;
 
-        <div id="plugin-tab-settings" class="plugin-tab-content" style="display: none;">
-          <div style="display: flex; flex-direction: column; gap: 20px;">
-            <!-- Activities Setting -->
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; align-items: start; gap: 12px;">
-                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
-                <div style="flex: 1;">
-                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Setup Activities</div>
-                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
-                </div>
-              </div>
-              
-              <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-                ${activities.map(act => `
-                  <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
-                    <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-
-            <!-- Units Setting -->
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; align-items: start; gap: 12px;">
-                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">⚖️</div>
-                <div style="flex: 1;">
-                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Weight Units</div>
-                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Choose the default unit of measurement for gear items across the app.</div>
-                </div>
-              </div>
-
-              <div class="segmented-control" style="margin-top: 5px; margin-bottom:0;">
-                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') !== 'oz' ? 'active' : ''}" id="unit-btn-g" onclick="globalSetSettingsUnit('g')">Grams (g)</button>
-                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') === 'oz' ? 'active' : ''}" id="unit-btn-oz" onclick="globalSetSettingsUnit('oz')">Ounces (oz)</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
+    const htmlContent = `
+      <div style="padding: 10px 20px; color: #fff;">
+        ${introBlurb}
+        ${tabBarHtml}
         <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px; margin-top: 15px;">
           Save Plugin Settings
         </button>
@@ -448,8 +522,7 @@
   }
 
   function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-    list.forEach(id => {
+    ALL_PLUGIN_IDS.forEach(id => {
       const el = document.getElementById(`plugin-${id}`);
       if (el && !el.disabled) {
         el.checked = checked;
@@ -459,31 +532,42 @@
   window.globalToggleSelectAllPlugins = globalToggleSelectAllPlugins;
 
   async function globalSavePlugins() {
-    const activities = window.UNIFIED_ACTIVITIES || [];
-    const activityStates = activities.map(act => document.getElementById(`act-${act.label}`).checked);
+    // Activities / Units / Ultralight / History are managed in the
+    // Preferences hub (Component_Preferences.html) and write directly to
+    // localStorage; we no longer re-read them here. The historic
+    // "minimum one activity" guard is enforced inside the Preferences hub
+    // so we don't need to re-validate on this path.
 
-    if (activityStates.every(s => s === false)) {
-      alert("⚠️ You must enable at least one activity option!");
-      return;
-    }
+    const tier = window.globalGetUserTier();
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
     const preferences = {};
-    plugins.forEach(p => {
-      const el = document.getElementById(`plugin-${p}`);
-      if (el) {
-        localStorage.setItem(`plugin_${p}`, el.checked);
-        preferences[`plugin_${p}`] = el.checked;
+    ALL_PLUGIN_IDS.forEach(id => {
+      const el = document.getElementById(`plugin-${id}`);
+      if (!el) return;
+
+      let desired;
+      if (tier === 'basic') {
+        // Forced enforcement: basic users cannot enable Pro plugins.
+        const isPro = PRO_PLUGIN_IDS.includes(id);
+        if (isPro) {
+          desired = false;
+          el.checked = false;
+          // Also clear any stale "true" record from localStorage.
+          localStorage.setItem(`plugin_${id}`, 'false');
+        } else {
+          desired = el.checked;
+          localStorage.setItem(`plugin_${id}`, desired);
+        }
+      } else {
+        desired = el.checked;
+        localStorage.setItem(`plugin_${id}`, desired);
       }
+      preferences[`plugin_${id}`] = desired;
     });
 
-    activities.forEach((act, i) => {
-      const key = `activity_${act.label}`;
-      localStorage.setItem(key, activityStates[i]);
-      preferences[key] = activityStates[i];
-    });
+    // Persist the active tier as part of preferences (server-side backup).
+    preferences['user_tier'] = tier;
 
-    // Save to database
     try {
       await fetch('/api/auth/preferences', {
         method: 'POST',
@@ -496,7 +580,9 @@
 
     globalCloseWebAppModal();
     globalApplyPlugins();
-    globalShowToast("Plugin configurations synchronized!");
+    globalShowToast(tier === 'basic'
+      ? "Basic settings saved. Pro-only plugins remain disabled."
+      : "Plugin configurations synchronized!");
   }
   window.globalSavePlugins = globalSavePlugins;
 
@@ -538,33 +624,39 @@
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
     const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
 
+    // For basic users: enforce that no pro plugin is operational, even if
+    // the localStorage flag is stale (e.g. carried over from a previous
+    // pro-mode session).
+    const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+    const userIsPro = tier === 'pro';
+
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
-      if (astroBtn) astroBtn.style.display = celestial ? 'flex' : 'none';
+      if (astroBtn) astroBtn.style.display = (celestial && userIsPro) ? 'flex' : 'none';
 
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
-      if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
+      if (lunarBtn) lunarBtn.style.display = (lunar && userIsPro) ? 'flex' : 'none';
 
       const envSec = document.getElementById('menu-environment-section');
       if (envSec) {
-        envSec.style.display = (celestial || lunar) ? 'block' : 'none';
+        envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
       }
 
       const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
 
       const logicBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('logicManager'));
-      if (logicBtn) logicBtn.style.display = logicManager ? 'flex' : 'none';
+      if (logicBtn) logicBtn.style.display = (logicManager && userIsPro) ? 'flex' : 'none';
 
       const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
-      if (gearBtn) gearBtn.style.display = gearInventory ? 'flex' : 'none';
+      if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
     if (inspCard) {
       const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
-      parentCard.style.display = inspiration ? 'block' : 'none';
+      parentCard.style.display = (inspiration && userIsPro) ? 'block' : 'none';
     }
 
     const actOpts = document.getElementById('activity-opts');
@@ -596,8 +688,8 @@
     // Adventure Team/Crew UI elements
     const teamLabel = document.getElementById('adventure-team-label');
     const teamRow = document.getElementById('adventure-team-row');
-    if (teamLabel) teamLabel.style.display = adventureTeam ? 'block' : 'none';
-    if (teamRow) teamRow.style.display = adventureTeam ? 'flex' : 'none';
+    if (teamLabel) teamLabel.style.display = (adventureTeam && userIsPro) ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = (adventureTeam && userIsPro) ? 'flex' : 'none';
 
     // Nutrition UI elements
     const nutritionCard = document.getElementById('nutrition-card');
@@ -612,10 +704,10 @@
     if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
 
     const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
-    if (pitchCard) pitchCard.style.display = pitch ? 'block' : 'none';
+    if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
 
     const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
-    if (skyCard) skyCard.style.display = sky ? 'block' : 'none';
+    if (skyCard) skyCard.style.display = (sky && userIsPro) ? 'block' : 'none';
 
     const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
     if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
@@ -644,7 +736,7 @@
     }
 
     const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
-    if (mockOptBtn) mockOptBtn.style.display = mock ? '' : 'none';
+    if (mockOptBtn) mockOptBtn.style.display = (mock && userIsPro) ? '' : 'none';
 
     const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
     if (mockSelectOpt) mockSelectOpt.disabled = !mock;
@@ -693,10 +785,10 @@
       }
     }
 
-    // Lifetime Metrics Plugin
+    // Lifetime Metrics Plugin (pro)
     const statsCard = document.getElementById('mgmt-stats-card');
     if (statsCard) {
-      statsCard.style.display = lifetime ? 'inline-flex' : 'none';
+      statsCard.style.display = (lifetime && userIsPro) ? 'inline-flex' : 'none';
     }
 
     // Last Adventure Plugin
@@ -715,4 +807,16 @@
     }
   }
   window.globalApplyPlugins = globalApplyPlugins;
+
+  // Expose the catalog and key mapping so other components (e.g. the new
+  // Component_Preferences.html hub) can render the same plugin tiles without
+  // duplicating the source-of-truth. Filters out `location: 'settings'`
+  // entries (Ultralight / History) which already live in the Preferences
+  // section under a different idiom.
+  window.globalGetPluginCatalog = function () {
+    return pluginList.filter(p => p.location !== 'settings');
+  };
+  window.globalGetPluginKeysMap = function () {
+    return pluginKeysMap;
+  };
 </script>

@@ -35,8 +35,10 @@
         Pack Optimizer</button>
       <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
         Gear Inventory</button>
-      <button class="menu-item" onclick="globalHandleMenuAction('plugins')"><span class="menu-icon">🧩</span>
+      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"><span class="menu-icon">🧩</span>
         Plugins</button>
+      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal()"><span class="menu-icon">⚙️</span>
+        Preferences</button>
 
       <div id="menu-environment-section">
         <div

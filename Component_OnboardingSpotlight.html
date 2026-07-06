@@ -1,0 +1,81 @@
+<script>
+  /**
+   * Component_OnboardingSpotlight.html
+   * Minimal first-launch tip pointing at the new Preferences hub.
+   *
+   * Shows a soft banner once per browser (dismissed via "Got it" → set
+   * localStorage `pref_tour_dismissed=1`). Does NOT block the dashboard;
+   * auto-dismisses after 12s.
+   */
+  (function mountOnboardingSpotlight() {
+    // Defer until DOM is ready and core handlers exist.
+    const start = () => {
+      if (localStorage.getItem('pref_tour_dismissed') === '1') return;
+      if ((typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() !== 'basic') return;
+
+      // Avoid stacking duplicate banners
+      if (document.getElementById('pref-onboarding-banner')) return;
+
+      const banner = document.createElement('div');
+      banner.id = 'pref-onboarding-banner';
+      banner.style.cssText = `
+        position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 460px;
+        margin: 0 auto; padding: 14px 16px; z-index: 15000;
+        background: linear-gradient(135deg, rgba(52,152,219,0.18), rgba(162,155,254,0.18));
+        border: 1px solid rgba(52,152,219,0.35); border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+        color: #fff; font-family: system-ui, -apple-system, sans-serif;
+        display: flex; align-items: center; gap: 12px;
+        opacity: 0; transform: translateY(20px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      `;
+      banner.innerHTML = `
+        <div style="font-size: 24px; flex-shrink: 0;">🎯</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;">New: Preferences Hub</div>
+          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-shrink: 0;">
+          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">OPEN</button>
+          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'">Got it</button>
+        </div>
+      `;
+      document.body.appendChild(banner);
+
+      requestAnimationFrame(() => {
+        banner.style.opacity = '1';
+        banner.style.transform = 'translateY(0)';
+      });
+
+      const dismiss = (openAfter) => {
+        banner.style.opacity = '0';
+        banner.style.transform = 'translateY(8px)';
+        setTimeout(() => banner.remove(), 350);
+        localStorage.setItem('pref_tour_dismissed', '1');
+        if (openAfter && typeof window.globalOpenPreferencesModal === 'function') {
+          window.globalOpenPreferencesModal();
+        }
+      };
+
+      document.getElementById('pref-tour-open-btn').addEventListener('click', () => dismiss(true));
+      document.getElementById('pref-tour-got-it-btn').addEventListener('click', () => dismiss(false));
+
+      // Auto-dismiss after 12s (but never auto-opens).
+      setTimeout(() => {
+        if (banner.isConnected) {
+          banner.style.opacity = '0';
+          banner.style.transform = 'translateY(8px)';
+          setTimeout(() => banner.remove(), 350);
+          localStorage.setItem('pref_tour_dismissed', '1');
+        }
+      }, 12000);
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else {
+      // Defer slightly so dashboard route logic settles first.
+      setTimeout(start, 2500);
+    }
+  })();
+</script>
