@@ -12,7 +12,7 @@ Login,
  - do not use the DEV_DEV_to_email
  
  
-
+dashboard, we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
  
 - preferences
  - cthose segemented controls got some extra top padding somehow. 
