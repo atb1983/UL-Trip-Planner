@@ -300,7 +300,9 @@ const PLUGIN_TIERS = {
   history: 'basic',
   weather: 'basic',
   geolocation: 'basic',
-  gearInventory: 'pro'
+  gearInventory: 'pro',
+  logicManager: 'pro',
+  adventureTeam: 'pro'
 };
 
 function getPluginTiers() {

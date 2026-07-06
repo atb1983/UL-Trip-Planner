@@ -39,16 +39,7 @@ Login,
     globalShowEditGearModal 
     🏷️ Tags doesn´t have autocompletion 
      📷 Image URL the preview button width shoudl be smaller and
-    
-    dialog´s height shouldnt´change if we move from general info tab to the other tab
-    remove teh unnecesary gaps between input controsl
-    save changes we get editGearItemServer error: Master Gear not found.
-        [RPC Error] in method 'editGearItemServer': Error: Master Gear not found.
-            at GearRepository.editGearItem (GearRepository.js:486:41)
-            at Object.editGearItemServer (AppGlobals.js:2430:48)
-
-
- 
+     
 
 📦 GEAR INVENTORY
 - review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
@@ -59,9 +50,8 @@ Hidratatuion/nutrition
  - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
 
 🎒 Locations & FAVOURITE LOCATIONS
-
     Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.
-    Edit State Hydration:
+    
 
 🎨 UI/UX Refinement & Layouts
 
@@ -72,22 +62,17 @@ Hidratatuion/nutrition
 🤖 Smart Automation Features
 
     Smart Gear Tagging: Automatically predict and pre-fill "Optimization & Activity" tags based on the item name. Only trigger this once per new item (do not overwrite manual edits) and add a manual "Recommend" button.
-    Asset Sourcing Links: Add deep-linked buttons next to Image URL and Product URL fields that launch Google Image/Product searches prepopulated with the item name.
     Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
 
-🧩 Plugin dialog Architecture & Companions
- - it is not showing the previously selected items.
-
-  instead of the select all option perhaps we can show a segmented control with the options of Basic user and Pro users
-
-    Remove the activities plugin as we will move it to the settings
-    Adventure team 
-    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
+🧩 Plugin dialog Architecture & Companions    
     Nutrition Plugin: Integrate a modular nutrition and fuel planning plugin.
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
     Export to PDF can be a plugin .
     Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
+
+    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
+    
 
 
 📦 Unified Data & Onboarding
@@ -99,9 +84,8 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
-
-but the user can add and remove them
-for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
+- option to add more activities 
+- for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
 
 
 
