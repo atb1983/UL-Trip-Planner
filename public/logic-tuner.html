@@ -2542,19 +2542,20 @@
       }
     });
 
-    // Toggle visibility of bulk action bar
-    const bulkBar = doc.getElementById('glm-bulk-actions-bar');
-    const bulkCountEl = doc.getElementById('glm-bulk-select-count');
-    const hasSelections = checkedCount > 0;
-
-     if (bulkBar) {
-      bulkBar.classList.toggle('hidden', !hasSelections);
-      if (bulkCountEl) {
-        bulkCountEl.textContent = `${checkedCount} row${checkedCount > 1 ? 's' : ''} selected`;
-      }
-      const previewBtn = bulkBar.querySelector('.bulk-preview-btn');
-      if (previewBtn) {
-        previewBtn.style.display = checkedCount > 1 ? 'none' : 'inline-block';
+    // Toggle visibility of bulk action bar via reusable component
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      if (checkedCount > 0) {
+        FloatingBulkActionsBar.show(checkedCount);
+        // Hide preview button when multiple rows selected
+        const barEl = document.getElementById('glm-bulk-actions-bar');
+        if (barEl) {
+          const previewBtn = barEl.querySelector('.bulk-preview');
+          if (previewBtn) {
+            previewBtn.style.display = checkedCount > 1 ? 'none' : '';
+          }
+        }
+      } else {
+        FloatingBulkActionsBar.hide();
       }
     }
   };
@@ -2776,6 +2777,9 @@
     }
     const checkboxes = doc.querySelectorAll('input.glm-row-checkbox, input.glm-select-all-checkbox');
     checkboxes.forEach(cb => cb.checked = false);
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.hide();
+    }
     window.globalUpdateSelectAllState();
   };
 
