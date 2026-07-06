@@ -1,5 +1,4 @@
 🌌 Core, Loading & API
-    Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
 
@@ -13,17 +12,13 @@ Login,
  - do not use the DEV_DEV_to_email
  
  
-dashboard, we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
+dashboard,
+ -  we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
  
-- preferences
+- preferences dialog
  - cthose segemented controls got some extra top padding somehow can you remove that? 
  - and fix the avatar image . it is not showing
- - 🚀 INSPIRATION SETTINGS move the inspirations settings to the preference dialog and remove the old dialog
-
-
--inspiration card
- - add soem icons to the save preferenes
-
+ - increase the size of the dialog on desktops
  
     
 ⚙️ PACK LIST OPTIMIZER´s     

@@ -1,0 +1,245 @@
+<script>
+/**
+ * Component_ApiKeyWarning.html
+ *
+ * Reusable "missing / invalid API key" warning component. Included via
+ * <?!= include('Component_ApiKeyWarning'); ?> from any page that mounts a
+ * #dashboard-api-warnings container (or wants the instance-mode hook).
+ *
+ * Two modes:
+ *
+ *   1. SCAN MODE — window.globalCheckMissingApiKeys()
+ *      Walks the enabled plugin catalog from window.globalGetPluginCatalog(),
+ *      dedupes by keyName, and paints a single aggregated row into the
+ *      #dashboard-api-warnings container. Reads plugin enable state from
+ *      localStorage.plugin_${id}, current keys from window.currentPluginsApiKeys,
+ *      and prior dismissals from localStorage.dismissed_api_warning_${keyName}.
+ *
+ *   2. INSTANCE MODE — window.globalShowApiKeyWarning(mountPointOrNull, options)
+ *      Mounts a single-key row into a caller-chosen container — used by
+ *      individual plugins when their server call returns 401 / 403 / invalid
+ *      key. Trusts the caller's options object, honors the same dismissal
+ *      flag, and dedupes by keyName within the mountPoint.
+ *
+ * The HERE link on every row opens Preferences → API Keys, then highlights
+ * the matching card via window.globalHighlightApiKeyCard (defined in
+ * Component_Preferences.html). The ✕ dispatches window.globalDismissMissingApiKey,
+ * which records dismissal in localStorage and re-runs the scan-mode paint so
+ * the dashboard banner re-syncs. 'all' as the keyName dismisses every
+ * currently-missing key in one click.
+ *
+ * Includes a `__componentApiKeyWarningLoaded` guard so a second include
+ * becomes a no-op (no globals clobbered, no leaked storage listeners).
+ */
+if (!window.__componentApiKeyWarningLoaded) {
+  window.__componentApiKeyWarningLoaded = true;
+
+  // -------- internal helpers --------
+
+  /** Defensive escape for inline text/HTML — covers & < > " ' for templates and attributes. */
+  function _escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  /** Escape ONLY for safe-keyName embed inside single/double-quoted onclick attrs. */
+  function _safeKeyForAttr(s) {
+    return String(s == null ? '' : s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+  }
+
+  // -------- SCAN MODE (dashboard banner) --------
+
+  /**
+   * @public
+   * Walks the enabled plugin set, dedupes by keyName, and renders one row.
+   * Idempotent — safe to call on every dashboard paint. Early-returns when
+   * no container is mounted (e.g. on a page that only uses instance mode).
+   */
+  window.globalCheckMissingApiKeys = function () {
+    const container = document.getElementById('dashboard-api-warnings');
+    if (!container) return;
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    const keysMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const apiKeys = window.currentPluginsApiKeys || {};
+    if (!catalog.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    // Enabled = localStorage === 'true'. The key isn't required for a
+    // disabled plugin — only warn when the user has explicitly enabled one.
+    const missingByKey = new Map();
+    catalog.forEach((p) => {
+      if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+      const keyInfo = keysMap[p.id];
+      if (!keyInfo) return;
+      const haveKey = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      if (haveKey) return;
+      if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
+      if (!missingByKey.has(keyInfo.keyName)) {
+        missingByKey.set(keyInfo.keyName, {
+          pluginId: p.id,
+          pluginLabel: p.label,
+          pluginIcon: p.icon,
+          keyInfo: keyInfo
+        });
+      }
+    });
+    if (missingByKey.size === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    const labels = Array.from(missingByKey.values())
+      .map((r) => r.keyInfo.displayName || r.pluginLabel || 'API');
+    const namesList = labels.join(', ');
+    const safe = _escapeHtml(namesList);
+    container.style.display = 'flex';
+    container.innerHTML = `
+      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45;">
+        <span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">🔑</span>
+        <span style="flex: 1; min-width: 0;">
+          You're using plugins that require API keys (<b style="color: #d4a574; font-weight: 700;">${safe}</b>). Click
+          <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
+             style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>
+          to add them.
+        </span>
+        <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
+           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"
+           onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">✕</a>
+      </div>
+    `;
+  };
+
+  /**
+   * @public
+   * Click-through from any warning row → Preferences → API Keys, then highlight
+   * the matching card after the modal shell + async key-cards fetch settles.
+   */
+  window.globalFixMissingApiKey = function (keyName) {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+      // 250ms gives the modal shell + async /api/auth/api-keys fetch time
+      // to mount the key cards before we scroll/highlight.
+      setTimeout(() => {
+        if (typeof window.globalHighlightApiKeyCard === 'function') {
+          window.globalHighlightApiKeyCard(keyName);
+        }
+      }, 250);
+    }
+  };
+
+  /**
+   * @public
+   * Per-session dismissal. We deliberately use localStorage so the warning
+   * sticks across reloads until the user actually adds the key — they keep
+   * re-seeing it on every dashboard entry until the underlying state is fixed.
+   * Pass 'all' (or empty) to dismiss every currently-missing key in one click.
+   * After persistence we re-run the scan-mode paint so the dashboard banner
+   * disappears immediately when the last missing key was dismissed.
+   */
+  window.globalDismissMissingApiKey = function (keyName) {
+    try {
+      if (!keyName || keyName === 'all') {
+        const _map = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+        const _keys = window.currentPluginsApiKeys || {};
+        const _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const _toDismiss = new Set();
+        _cat.forEach((p) => {
+          if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+          const ki = _map[p.id];
+          if (!ki) return;
+          if ((_keys[ki.keyName] || '').trim().length > 0) return;
+          _toDismiss.add(ki.keyName);
+        });
+        _toDismiss.forEach((k) => localStorage.setItem('dismissed_api_warning_' + k, 'true'));
+      } else {
+        localStorage.setItem('dismissed_api_warning_' + keyName, 'true');
+      }
+    } catch (e) { /* localStorage may be unavailable (e.g. file:// or private mode) */ }
+    if (typeof window.globalCheckMissingApiKeys === 'function') {
+      window.globalCheckMissingApiKeys();
+    }
+  };
+
+  // -------- INSTANCE MODE (per-error inline mount) --------
+
+  /**
+   * @public
+   * Mount a single-key warning row in a caller-chosen container. Use this
+   * from any plugin whose server call just returned 401 / 403 / invalid_key
+   * — the row will surface a real error context AND a clear path back to
+   * Preferences → API Keys (with the failing card highlighted).
+   *
+   * @param {HTMLElement|null} mountPointOrNull - DOM node to mount into.
+   *        Pass null/undefined to fall back to #dashboard-api-warnings.
+   * @param {Object} options
+   * @param {string} options.keyName             - underlying key (e.g. 'openweather').
+   * @param {string} [options.pluginLabel]       - human label (e.g. 'Weather Forecast').
+   * @param {string} [options.displayName]       - vendor name (e.g. 'OpenWeather').
+   * @param {string} [options.pluginIcon]        - emoji (defaults to 🔑).
+   * @param {string} [options.message]           - error context (e.g. 'API returned 401').
+   *
+   * Honors localStorage.dismissed_api_warning_${keyName} — if the user
+   * already dismissed this key elsewhere (dashboard ✕ in another tab,
+   * earlier instance-mode ✕, etc.) we silently no-op so the row does not
+   * reappear. Dedupe by keyName within a single mountPoint: any prior row
+   * for the same keyName is replaced instead of stacked.
+   */
+  window.globalShowApiKeyWarning = function (mountPointOrNull, options) {
+    const o = options || {};
+    if (!o.keyName) return;
+    if (localStorage.getItem('dismissed_api_warning_' + o.keyName) === 'true') return;
+    const node = (mountPointOrNull && mountPointOrNull.nodeType)
+      ? mountPointOrNull
+      : document.getElementById('dashboard-api-warnings');
+    if (!node) return;
+    const safePluginLabel = _escapeHtml(o.pluginLabel || o.displayName || o.keyName);
+    const safeMessage = _escapeHtml(o.message || 'API returned an authentication error.');
+    const safeKey = _safeKeyForAttr(o.keyName);
+    const safeIcon = _escapeHtml(o.pluginIcon || '🔑');
+    // Dedupe by keyName within the mountPoint.
+    const marker = 'apikeywarning_' + o.keyName;
+    const prior = node.querySelector('[data-apikey-warning-key="' + marker + '"]');
+    if (prior) prior.remove();
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-apikey-warning-key', marker);
+    wrapper.setAttribute('role', 'status');
+    wrapper.style.cssText = 'margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45; font-family: inherit;';
+    wrapper.innerHTML =
+      '<span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">' + safeIcon + '</span>' +
+      '<span style="flex: 1; min-width: 0;">' +
+        'Plugin <b style="color: #d4a574; font-weight: 700;">' + safePluginLabel + '</b> returned an error: ' + safeMessage + '. Click ' +
+        '<a href="#" onclick="event.preventDefault(); window.globalFixMissingApiKey(\'' + safeKey + '\');"' +
+        ' style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>' +
+        ' to fix it.' +
+      '</span>' +
+      '<a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey(\'' + safeKey + '\'); this.parentNode.remove();"' +
+      ' style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"' +
+      ' onmouseover="this.style.color=\'#aaa\'" onmouseout="this.style.color=\'#666\'">✕</a>';
+    node.appendChild(wrapper);
+    // Make sure the default dashboard container is visible if it was hidden.
+    if (node.id === 'dashboard-api-warnings') {
+      node.style.display = 'flex';
+    }
+  };
+
+  // -------- Auto-bind on first paint --------
+
+  // Initial paint + re-paint on storage changes (a sibling tab may have
+  // toggled a plugin or saved a key while this tab is open). The scan-mode
+  // function early-returns when no container is mounted, so it's safe to
+  // include this on pages that don't have a dashboard banner.
+  if (typeof window.globalCheckMissingApiKeys === 'function') {
+    window.globalCheckMissingApiKeys();
+    window.addEventListener('storage', (ev) => {
+      if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
+        window.globalCheckMissingApiKeys();
+      }
+    });
+  }
+}
+</script>

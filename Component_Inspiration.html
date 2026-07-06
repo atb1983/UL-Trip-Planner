@@ -255,107 +255,13 @@
     });
   };
 
-  /**
-   * UI: Renders the inspiration preference modal.
-   */
-  window.globalOpenInspirationSettings = function(event) {
-    if (event) event.stopPropagation();
-
-    const settings = {
-      celestial: localStorage.getItem('insp_celestial') !== 'false',
-      moon: localStorage.getItem('insp_moon') !== 'false',
-      activities: localStorage.getItem('insp_activities') !== 'false',
-      favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false',
-      tips: localStorage.getItem('insp_tips') !== 'false'
-    };
-
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
-    if (!modalTitle || !modalBody) return;
-
-    // Per-source icons for the settings dialog rows. Kept co-located with
-    // renderRow so the toggle list scans iconographically (the renderGroup
-    // headings already carry their own header emoji above each group).
-    const SETTINGS_ROW_ICONS = { celestial: '\u{1F30C}', moon: '\u{1F319}', favorites: '\u{2B50}', discovery: '\u{1F6F0}\u{FE0F}', activities: '\u{1F7BE}', tips: '\u{1F4A1}' };
-    const renderRow = (id, label, desc) => `
-      <div class="insp-settings-row" style="align-items: flex-start;">
-        <div style="flex: 1; padding-right: 12px;">
-          <label for="insp-set-${id}" style="display:block; margin-bottom: 2px;">${SETTINGS_ROW_ICONS[id] ? SETTINGS_ROW_ICONS[id] + ' ' + label : label}</label>
-          <div style="font-size: 11px; color: #888; font-weight: 500; line-height: 1.4;">${desc}</div>
-        </div>
-        <input type="checkbox" id="insp-set-${id}" style="width:22px; height:22px; margin:0; flex-shrink:0;" ${settings[id] ? 'checked' : ''}>
-      </div>
-    `;
-
-    const renderGroup = (title, icon, rows) => `
-      <div style="margin-bottom: 8px;">
-        <div style="font-size: 10px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; padding: 8px 0 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;">
-          ${icon} ${title}
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          ${rows}
-        </div>
-      </div>
-    `;
-
-    modalTitle.innerText = "🚀 INSPIRATION SETTINGS";
-    modalBody.innerHTML = `
-      <div style="padding: 20px;">
-        <p style="font-size: 13px; color: #888; margin-bottom: 18px;">Personalize your adventure discovery engine. Changes will apply on the next refresh.</p>
-        ${renderGroup('Celestial Signals', '🌌', [
-          renderRow('celestial', 'Celestial Windows', 'Meteor showers, eclipses, planetary alignments.'),
-          renderRow('moon', 'Moon Phases', 'New & full moon ideas for dark-sky or night hikes.')
-        ].join(''))}
-        ${renderGroup('Discovery Sources', '🛰️', [
-          renderRow('favorites', 'Saved Favorites', 'Trips near spots you starred.'),
-          renderRow('discovery', 'Discovered Landmarks', 'New places the engine found nearby.')
-        ].join(''))}
-        ${renderGroup('Activity Ideas', '🏃', [
-          renderRow('activities', 'Activity Ideas', 'Distance + activity suggestions (walk, hike, cycle, run).')
-        ].join(''))}
-        ${renderGroup('Bonus Content', '💡', [
-          renderRow('tips', 'Mission Tips', 'Ultralight wisdom cards with no specific location.')
-        ].join(''))}
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 22px;">
-          <button onclick="window.globalResetInspirationSettings()" type="button" style="background: transparent; border: none; color: var(--accent); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0;">Restore defaults</button>
-          <button onclick="window.globalSaveInspirationSettings()" type="button" style="background: var(--accent); color: #fff; font-weight: 800; height: 44px; padding: 0 22px; border-radius: 10px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true">💾</span> SAVE PREFERENCES</button>
-        </div>
-      </div>
-    `;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-  };
-
-  window.globalResetInspirationSettings = function() {
-    ['celestial', 'moon', 'activities', 'favorites', 'discovery', 'tips'].forEach(key => {
-      localStorage.setItem(`insp_${key}`, 'true');
-    });
-    document.querySelectorAll('[id^="insp-set-"]').forEach(el => { el.checked = true; });
-    // Auto-save so the reset actually persists — closes the modal, refreshes the inspiration card, and toasts.
-    if (typeof window.globalSaveInspirationSettings === 'function') window.globalSaveInspirationSettings();
-  };
-
-  window.globalSaveInspirationSettings = function() {
-    const keys = ['celestial', 'moon', 'activities', 'favorites', 'discovery', 'tips'];
-    const anyChecked = keys.some(key => {
-      const el = document.getElementById(`insp-set-${key}`);
-      return el && el.checked;
-    });
-
-    if (!anyChecked) {
-      window.globalShowToast("⚠️ At least one inspiration source must be enabled.");
-      return;
-    }
-
-    keys.forEach(key => {
-      const el = document.getElementById(`insp-set-${key}`);
-      if (el) localStorage.setItem(`insp_celestial`.replace('celestial', key), el.checked);
-    });
-    
-    window.globalCloseWebAppModal();
-    window.globalRefreshInspiration();
-    window.globalShowToast("Preferences synchronized.");
-  };
+  // The 🚀 INSPIRATION SETTINGS stand-alone modal that used to live here
+  // has been merged into the Preferences dialog (see Component_Preferences.html
+  // PREFERENCES_NAV[id=inspiration] + renderInspirationPanel). The settings
+  // read/write the same localStorage.insp_<key> namespace the dashboard's
+  // picker / generate functions already consult, so no bridge code is needed.
+  // The gear icon in Component_Inspiration.js now opens Preferences and lands
+  // on sec-inspiration instead of mounting this dialog.
 
   window.globalGenerateInspiration = function(hasLastAdventure, force = false) {
     const container = document.getElementById('dashboard-inspiration-container');
