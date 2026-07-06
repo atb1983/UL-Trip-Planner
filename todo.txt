@@ -15,7 +15,9 @@ Login,
     , - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
     - and fix the avatar image . it is not showing
 
- 
+ - inspiration card
+   if an idea is suggesting a location and the location is null, we shouldnt´show it nor show the plan button. this happnes if  user location is missing i.e. just signed in
+
 Trip briefing
  - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
  

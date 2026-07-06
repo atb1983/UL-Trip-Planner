@@ -1,99 +1,363 @@
+<style>
+  /* ── Dashboard theme tokens ────────────────────────────────────────────
+     Mirrors Login.html so the dashboard feels like the same product.
+     We duplicate the values rather than reference a global theme file
+     because Component_Loader/Step_Dashboard are GAS-included into the
+     main template and may render before any global stylesheet is
+     available. */
+  #step-0 {
+    --db-bg: hsl(210, 10%, 8%);
+    --db-card: rgba(15, 22, 36, 0.7);
+    --db-card-solid: hsl(210, 12%, 15%);
+    --db-panel: hsl(220, 25%, 11%);
+    --db-border: hsla(210, 12%, 35%, 0.55);
+    --db-border-strong: hsla(210, 12%, 50%, 0.75);
+    --db-text: hsl(0, 0%, 96%);
+    --db-text-secondary: hsl(210, 10%, 65%);
+    --db-text-muted: hsl(210, 8%, 50%);
+    --db-accent: hsl(210, 80%, 60%);
+    --db-accent-strong: hsl(210, 85%, 50%);
+    --db-grad-text: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
+    --db-grad-btn: linear-gradient(135deg, var(--db-accent) 0%, var(--db-accent-strong) 100%);
+    --db-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --db-font-display: 'Outfit', 'Inter', sans-serif;
+    color: var(--db-text);
+    font-family: var(--db-font-body);
+  }
+
+  /* Dashboard brand mark — same gradient rounded square as the login's
+     brand-logo, used in the welcome hero and the user pill avatar. */
+  .db-brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--db-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(52, 152, 219, 0.35);
+    flex-shrink: 0;
+  }
+  .db-brand-mark svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Primary action button — gradient pill with hover lift, matching
+     the login's .auth-btn. Defined here as a class so we can apply it
+     to the existing #btn-new-trip without changing its ID or onclick
+     handler. */
+  .db-btn-primary {
+    background: var(--db-grad-btn) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.35) !important;
+    border-radius: 12px !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .db-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(52, 152, 219, 0.5) !important;
+    filter: brightness(1.05);
+  }
+  .db-btn-primary:active {
+    transform: translateY(0);
+  }
+
+  /* Secondary action button — glass pill matching the login's tabs. */
+  .db-btn-secondary {
+    background: rgba(255, 255, 255, 0.04) !important;
+    color: var(--db-text-secondary) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .db-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: var(--db-border-strong) !important;
+    color: var(--db-text) !important;
+    transform: translateY(-2px);
+  }
+
+  /* Glass card — the base surface for the welcome widget, action cards,
+     and management tiles. We avoid tinting the entire card so the
+     dashboard reads as a cohesive dark UI; identity comes from a
+     coloured left-border accent instead. */
+  .db-card {
+    background: var(--db-card) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    color: var(--db-text) !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .db-card:hover {
+    border-color: var(--db-border-strong) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Accent edge variants — gives the two management cards their identity
+     (yellow for Favourites, purple for Plugins) without overwhelming
+     the surface with colour. */
+  .db-card-accent-yellow {
+    border-left: 4px solid #f1c40f !important;
+  }
+  .db-card-accent-purple {
+    border-left: 4px solid #9b59b6 !important;
+  }
+  .db-card-accent-blue {
+    border-left: 4px solid var(--db-accent) !important;
+  }
+  .db-card-accent-green {
+    border-left: 4px solid #2ecc71 !important;
+  }
+
+  /* Accent colour helpers — used for icon glyphs in management cards
+     and the stats card so the colour identity survives even when the
+     card background goes neutral. */
+  .db-accent-yellow { color: #f1c40f !important; }
+  .db-accent-purple { color: #9b59b6 !important; }
+  .db-accent-blue { color: var(--db-accent) !important; }
+  .db-accent-green { color: #2ecc71 !important; }
+
+  /* Gradient text — used by the dashboard title and any large numeric
+     stat that should feel celebratory. */
+  .db-grad-text {
+    background: var(--db-grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Display typography — for headings and numeric stats. */
+  .db-display {
+    font-family: var(--db-font-display);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  /* Subtle pulse for the user pill's online dot — matches the login's
+     pulse-dot but tuned a little slower for the dashboard context. */
+  .db-pulse-dot {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    background: #2ecc71;
+    border-radius: 50%;
+    border: 2px solid var(--db-bg);
+    box-shadow: 0 0 8px rgba(46, 204, 113, 0.7);
+    animation: db-pulse 2.2s infinite;
+  }
+  @keyframes db-pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.55); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(46, 204, 113, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+  }
+
+  /* User pill — glass background with the gradient brand avatar. */
+  .db-user-pill {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid var(--db-border) !important;
+    padding: 5px 12px 5px 5px !important;
+    border-radius: 22px !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--db-text);
+  }
+  .db-user-pill:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: var(--db-border-strong) !important;
+  }
+  .db-user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--db-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    position: relative;
+  }
+
+  /* Buy-me-a-coffee badge — quiet by default, reveals its warmth on
+     hover. Avoids the heavy yellow outline that fought with the new
+     dark theme. */
+  #bmc-corner-btn {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid var(--db-border) !important;
+    color: var(--db-text-secondary) !important;
+    border-radius: 22px !important;
+    padding: 6px 12px !important;
+    transition: all 0.25s ease !important;
+  }
+  #bmc-corner-btn:hover {
+    background: rgba(255, 213, 79, 0.08) !important;
+    border-color: rgba(255, 213, 79, 0.35) !important;
+    color: #ffd54f !important;
+  }
+
+  /* Stale data notice — quieter than the cards, sits as a footnote. */
+  #db-stale-data-notice {
+    color: var(--db-text-muted) !important;
+    font-size: 11px;
+  }
+  #db-stale-data-notice button {
+    color: var(--db-accent) !important;
+  }
+
+  /* Missing-API-key warnings container — let children render their own
+     backgrounds but ensure the gap is consistent. */
+  #dashboard-api-warnings {
+    margin: 18px auto 0 auto;
+    max-width: 480px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Active mission summary card — JS-generated content, so we only set
+     outer card chrome here to keep it on-theme without rewriting the
+     inner HTML that the helper emits. */
+  #active-mission-summary-card {
+    background: var(--db-card) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Honour reduced motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .db-pulse-dot,
+    .db-btn-primary,
+    .db-btn-secondary,
+    .db-card,
+    #bmc-corner-btn,
+    .db-user-pill {
+      transition: none !important;
+    }
+    .db-pulse-dot { animation: none !important; }
+  }
+</style>
+
 <div id="step-0" class="setup-step" style="position: relative;">
   <!-- Buy Me a Coffee — subtle fixed corner badge -->
   <a href="https://buymeacoffee.com/atb1983" target="_blank" id="bmc-corner-btn"
-    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; background: rgba(255,213,79,0.08); border: 1px solid rgba(255,213,79); color: rgba(255,213,79); border-radius: 20px; padding: 5px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); transition: all 0.3s ease; cursor: pointer; white-space: nowrap; user-select: none;"
-    onmouseover="this.style.opacity='1'; this.style.background='rgba(255,213,79,0.18)'; this.style.color='rgba(255,213,79,0.9)'; this.style.borderColor='rgba(255,213,79,0.4)';"
-    onmouseout="this.style.opacity='1'; this.style.background='rgba(255,213,79,0.08)'; this.style.color='rgba(255,213,79,0.45)'; this.style.borderColor='rgba(255,213,79,0.18)';">
+    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;">
     ☕ Buy me a coffee
   </a>
-  <!-- System Ops as small icon top right -->
+
+  <!-- User pill — top right, uses the brand gradient avatar -->
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
-    <div id="user-info-display" class="has-tooltip"
-      style="display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.05); padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;"
+    <div id="user-info-display" class="db-user-pill has-tooltip"
       onclick="globalToggleGlobalMenu(event)" title="Account & System Status">
-      <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-        <div id="user-avatar"
-          style="width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: white;">
-          U</div>
-        <span class="pulse-dot"
-          style="position: absolute; bottom: -2px; right: -2px; width: 8px; height: 8px; background: #2ecc71; border-radius: 50%; border: 2px solid #1a1a1a; box-shadow: 0 0 6px rgba(46, 204, 113, 0.6);"></span>
+      <div class="db-user-avatar">
+        <span id="user-avatar-letter">U</span>
+        <span class="db-pulse-dot"></span>
       </div>
       <span id="user-name"
-        style="font-size: 11px; font-weight: 700; color: #fff; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+        style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
     </div>
   </div>
 
   <div style="text-align: center;">
     <div class="dashboard-hero">
-      <div id="dashboard-welcome-icon"
-        style="font-size: 32px; margin-bottom: 8px; filter: drop-shadow(0 0 8px rgba(52, 152, 219, 0.3)); transition: transform 0.3s ease;">
-        🏔️</div>
-      <h2 id="dashboard-welcome-text"
-        style="margin: 0; color: #fff; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; opacity: 0.4; margin-bottom: 4px;">
-        Trip Dialed</h2>
-      <div id="base-weather-widget" class="hidden"
-        style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.03); padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 10px;">
-        <span id="base-weather-icon" style="font-size: 16px;">☀️</span>
-        <span id="base-weather-temp" style="font-size: 12px; font-weight: 800; font-family: monospace;">22°C</span>
-        <span id="base-weather-loc"
-          style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase;">HOME</span>
+      <!-- Brand mark replaces the plain emoji so the dashboard top-of-page
+           reads as a continuation of the login's brand panel. -->
+      <div id="dashboard-welcome-icon" class="db-brand-mark" style="margin: 0 auto 12px; transition: transform 0.3s ease;">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M3 20h18L14 8l-4 7-3-4-4 9z" fill="rgba(255,255,255,0.95)" />
+          <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
+        </svg>
       </div>
-      <h2 id="dashboard-title"
-        style="margin: 0; color: var(--accent); font-size: 19px; text-transform: uppercase; letter-spacing: 1px;">Pack
-        Dialed: Trip Planner</h2>
-      <p id="dashboard-subtext" style="color: #888; font-size: 12px; margin-top: 6px;">You can create a new trip or revisit old ones.</p>
+      <h2 id="dashboard-welcome-text"
+        style="margin: 0; color: var(--db-text-secondary); font-family: var(--db-font-display); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; opacity: 0.5; margin-bottom: 6px;">
+        Trip Dialed</h2>
+
+      <div id="base-weather-widget" class="hidden"
+        style="display: inline-flex; align-items: center; gap: 8px; background: var(--db-card); padding: 5px 12px; border-radius: 22px; border: 1px solid var(--db-border); margin-bottom: 12px; backdrop-filter: blur(8px);">
+        <span id="base-weather-icon" style="font-size: 16px;">☀️</span>
+        <span id="base-weather-temp" class="db-display" style="font-size: 13px; font-weight: 800;">22°C</span>
+        <span id="base-weather-loc"
+          style="font-size: 9px; font-weight: 900; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">HOME</span>
+      </div>
+
+      <h2 id="dashboard-title" class="db-display db-grad-text"
+        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;">Pack Dialed: Trip Planner</h2>
+      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;">You can create a new trip or revisit old ones.</p>
     </div>
 
     <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
-    <div id="dashboard-api-warnings" style="margin: 18px auto 0 auto; max-width: 480px; display: none; flex-direction: column; gap: 10px;"></div>
+    <div id="dashboard-api-warnings"></div>
 
     <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
     <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
-      style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; text-align: left;">
+      style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; cursor: pointer; text-align: left;">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
     <!-- Primary Actions — above the fold so users can start/triage trips immediately -->
-    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: 480px; margin: 18px auto 0 auto; display: flex; flex-direction: column; gap: 10px;">
+    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: 480px; margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
       <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
-        style="background: linear-gradient(135deg, rgba(46, 204, 113, 0.28), rgba(46, 204, 113, 0.08)) !important; border: 1px solid rgba(46, 204, 113, 0.5) !important; color: #2ecc71 !important; position: relative; height: 56px; font-size: 13px; letter-spacing: 1.2px;">
+        style="position: relative; height: 58px; font-size: 13px; letter-spacing: 1.2px;">
         <span style="font-size: 16px; margin-right: 6px;">🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
-          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #1e1e1e; font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
+          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--db-bg); font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
       </button>
-      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-primary has-tooltip"
-        style="background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.1) !important; color: #c8d3e1 !important; position: relative; opacity: 1 !important; cursor: pointer !important; height: 36px; font-size: 11px;">
+      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-secondary has-tooltip"
+        style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 40px; font-size: 11px;">
         <span style="margin-right: 6px;">📜</span> <b>HISTORY</b> <span id="history-count-badge"
-          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e;">0</span>
+          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg);">0</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
       </button>
     </div>
 
     <!-- Stale Data Notice — demoted to a single muted inline hint, no pulse/orange treatment -->
     <div id="db-stale-data-notice" class="card hidden"
-      style="background: transparent; border: none; padding: 6px 0; margin: 14px auto 0 auto; max-width: 480px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #888; font-size: 11px;">
+      style="background: transparent; border: none; padding: 6px 0; margin: 18px auto 0 auto; max-width: 480px; display: flex; align-items: center; justify-content: center; gap: 8px;">
       <span style="font-size: 13px;">📡</span>
       <span id="db-stale-data-info" style="opacity: 0.7;">Last sync: --</span>
       <button onclick="window.process(true)"
-        style="background: none; border: none; color: var(--accent); font-size: 11px; font-weight: 700; padding: 0; margin: 0; cursor: pointer; text-decoration: underline;">Refresh</button>
+        style="background: none; border: none; font-size: 11px; font-weight: 700; padding: 0; margin: 0; cursor: pointer; text-decoration: underline;">Refresh</button>
     </div>
 
-    <!-- Management Grid: always visible so Plugins + Favourites remain reachable mid-draft -->
-    <div id="dashboard-mgmt-grid" class="management-grid"
-      style="grid-template-columns: 1fr 1fr; max-width: 480px; margin: 22px auto 20px auto; gap: 15px;">
-      <div id="dashboard-saved-locations-card" class="mgmt-card has-tooltip"
+    <!-- Management Grid: always visible so Plugins + Favourites remain reachable mid-draft.
+         Cards now share a neutral glass surface and use a coloured left-border
+         accent for identity (yellow for Favourites, purple for Plugins). -->
+    <div id="dashboard-mgmt-grid" class="management-grid db-card"
+      style="max-width: 480px; margin: 24px auto 20px auto; gap: 12px; padding: 14px;">
+      <div id="dashboard-saved-locations-card" class="mgmt-card db-card-accent-yellow has-tooltip"
         onclick="window.globalOpenBucketListModal(this)"
-        style="background: linear-gradient(180deg, rgba(241, 196, 15, 0.15), rgba(241, 196, 15, 0.05)) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important; padding: 18px 10px !important;">
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important; position: relative;">
         <span id="saved-locations-count-badge"
-          style="position: absolute; top: -5px; right: -5px; background: var(--accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid #1e1e1e; font-weight: 900; z-index: 10;">0</span>
-        <span class="mgmt-icon">🌟</span>
-        <span class="mgmt-label" style="color: #f1c40f !important;">Favourite Locations</span>
+          style="position: absolute; top: -5px; right: -5px; background: var(--db-accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg); font-weight: 900; z-index: 10;">0</span>
+        <span class="mgmt-icon db-accent-yellow">🌟</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Favourite Locations</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
       </div>
-      <div id="dashboard-plugins-card" class="mgmt-card has-tooltip" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"
-        style="background: linear-gradient(180deg, rgba(155, 89, 182, 0.15), rgba(155, 89, 182, 0.05)) !important; border: 1px solid rgba(155, 89, 182, 0.3) !important; color: #9b59b6 !important; padding: 18px 10px !important;">
-        <span class="mgmt-icon">🧩</span>
-        <span class="mgmt-label" style="color: #9b59b6 !important;">Plugins</span>
+      <div id="dashboard-plugins-card" class="mgmt-card db-card-accent-purple has-tooltip" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important;">
+        <span class="mgmt-icon db-accent-purple">🧩</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Plugins</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
       </div>
     </div>
@@ -108,18 +372,20 @@
     <div id="dashboard-featured-card" class="hidden"
       style="width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
 
-    <!-- Lifetime Stats Footer with Tooltip -->
-    <div id="mgmt-stats-card" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="margin: 20px auto 0 auto; padding: 15px; background: rgba(52,152,219,0.05); border: 1px solid rgba(52,152,219,0.15); border-radius: 12px; display: inline-flex; align-items: center; gap: 15px; cursor: help; text-align: left; transition: all 0.2s;">
-      <div
-        style="font-size: 20px; padding: 8px; background: rgba(52, 152, 219, 0.12); color: #3498db; border-radius: 8px; line-height: 1;">
-        📈</div>
+    <!-- Lifetime Stats Footer — glass card with the same gradient brand mark -->
+    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+      style="margin: 20px auto 0 auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: help; text-align: left; transition: all 0.2s;">
+      <div class="db-brand-mark" style="width: 38px; height: 38px; border-radius: 10px;">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polyline points="3 17 9 11 13 15 21 7" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline points="14 7 21 7 21 14" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
       <div>
-        <div
-          style="font-size: 9px; color: #5dade2; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">
+        <div class="db-display"
+          style="font-size: 9px; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">
           Lifetime Metrics</div>
-        <div id="mgmt-stats-label" style="font-size: 14px; font-weight: 900; color: #fff; margin-top: 2px;">0km • 0
-          trips</div>
+        <div id="mgmt-stats-label" class="db-display" style="font-size: 16px; color: var(--db-text); margin-top: 2px;">0km • 0 trips</div>
       </div>
       <div id="mgmt-stats-tooltip" class="custom-tooltip"
         style="width: 220px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
