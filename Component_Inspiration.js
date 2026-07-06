@@ -75,7 +75,7 @@ const InspirationComponent = {
     const tooltipAttr = isTip ? '' : `title="${tooltipText.replace(/"/g, '&quot;')}"`;
 
     // Disable click-to-select for tips since there's no actionable location
-    const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}')"`;
+    const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true)"`;
 
     return `
       <div class="featured-inspiration-card" 

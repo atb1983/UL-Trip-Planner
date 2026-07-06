@@ -22,14 +22,9 @@ Login,
 
 bug:
 - store the user´s location as part of the user´s session on the mongodb 
-
-dashboard
- - show the base location if we have one set
-     Dashboard Theme: Shift the dashboard color scheme to a more cohesive, blue-centric palette to match the landing and login screens.
  
-
+ 
 inspiration card
-- if we don´t have a location we can´t generate inspiration cards except mission tips.
  - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
 
 user profile  📊 STATS OVERVIEW 
