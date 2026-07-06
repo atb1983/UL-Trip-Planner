@@ -1,7 +1,187 @@
+<style>
+  /* Scoped styles for the Edit Gear Item dialog.
+     All selectors are prefixed with .edit-modal-card to prevent global leakage. */
+  .edit-modal-card {
+    background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    width: 760px;
+    max-width: 95vw;
+    border-radius: 16px;
+    padding: 18px 22px 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: #fff;
+    box-sizing: border-box;
+    transform: scale(0.92);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+  }
+  .edit-modal-card .emc-form-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    row-gap: 8px;
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex: 1;
+    min-height: 0;
+    padding-right: 4px;
+  }
+  /* Section divider strip between field groups */
+  .edit-modal-card .emc-section-label {
+    grid-column: span 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 2px;
+  }
+  .edit-modal-card .emc-section-label:first-child { margin-top: 4px; }
+  .edit-modal-card .emc-section-label .emc-section-text {
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    white-space: nowrap;
+  }
+  .edit-modal-card .emc-section-label .emc-section-rule {
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  /* Tag bubbles (scoped — overrides Client_Journal.html tags-app-wide global without leaking) */
+  .edit-modal-card .tag-bubble {
+    background: rgba(162, 155, 254, 0.15);
+    color: #a29bfe;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid rgba(162, 155, 254, 0.3);
+    line-height: 1;
+  }
+  .edit-modal-card .tag-remove-btn {
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: bold;
+    font-size: 10px;
+    margin-left: 3px;
+    transition: color 0.2s;
+  }
+  .edit-modal-card .tag-remove-btn:hover {
+    color: #ff7675;
+  }
+  .edit-modal-card .tag-suggestion {
+    font-size: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .edit-modal-card .tag-suggestion:hover {
+    background: rgba(162, 155, 254, 0.1);
+    border-color: rgba(162, 155, 254, 0.3);
+    color: #a29bfe;
+  }
+  /* Validation: native required tooltip is fine, but we also flash an inline hint */
+  .edit-modal-card .emc-field-error {
+    font-size: 10px;
+    color: #ff7675;
+    margin-top: 2px;
+    display: none;
+  }
+  .edit-modal-card .emc-field-error.visible { display: block; }
+  /* Optimization segment button — active state */
+  .edit-modal-card .opt-logic-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    outline: none;
+    font-size: 11px;
+    font-weight: 600;
+    height: 42px;
+    font-family: inherit;
+  }
+  .edit-modal-card .opt-logic-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .edit-modal-card .opt-logic-btn.active[data-wt="0"] {
+    background: rgba(52, 152, 219, 0.15);
+    border-color: #3498db;
+  }
+  .edit-modal-card .opt-logic-btn.active[data-wt="1"] {
+    background: rgba(46, 204, 113, 0.15);
+    border-color: #2ecc71;
+  }
+  .edit-modal-card .opt-logic-btn.active[data-wt="2"] {
+    background: rgba(230, 126, 34, 0.15);
+    border-color: #e67e22;
+  }
+  /* Close button chip */
+  .edit-modal-card .emc-close-chip {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #aaa;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    padding: 0;
+    line-height: 1;
+  }
+  .edit-modal-card .emc-close-chip:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #fff;
+  }
+  /* Footer button row */
+  .edit-modal-card .emc-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+  }
+  .edit-modal-card .emc-save-btn {
+    min-width: 160px;
+  }
+</style>
+
 <script>
   /**
    * Component_GearEditDialog.html
    * Encapsulates the modal dialog for creating and editing Gear Inventory items.
+   *
+   * Layout (single scrollable page, no inner tabs):
+   *   - Identification: Name, Brand, Category, Display nickname
+   *   - Metrics:       Weight + Optimization Logic (Pack / Worn / Consumable)
+   *   - Context:       Best for Temp, Best for Activity
+   *   - Details & Media: Product URL, Image URL, Description, Tags
    */
 
   const GEAR_EDIT_CATEGORIES = [
@@ -17,33 +197,7 @@
     "Others"
   ];
 
-  window.globalSwitchEditGearTab = function (tabId, btn) {
-    const topDoc = window.parent?.document || document;
-    
-    // Hide all tab contents
-    const contents = topDoc.querySelectorAll('.edit-tab-content');
-    contents.forEach(c => c.style.display = 'none');
-    
-    // Show target content
-    const targetContent = topDoc.getElementById(`tab-${tabId}-content`);
-    if (targetContent) {
-      targetContent.style.display = 'grid';
-    }
-    
-    // Toggle active classes / styles on buttons
-    const buttons = btn.parentNode.querySelectorAll('.modal-tab-btn');
-    buttons.forEach(b => {
-      b.style.color = '#888';
-      const indicator = b.querySelector('.active-tab-indicator');
-      if (indicator) indicator.style.backgroundColor = 'transparent';
-    });
-    
-    btn.style.color = '#fff';
-    const activeIndicator = btn.querySelector('.active-tab-indicator');
-    if (activeIndicator) activeIndicator.style.backgroundColor = '#3498db';
-  };
-
-  window.globalFilterEditGearTags = function() {
+  window.globalFilterEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const input = topDoc.getElementById('edit-gear-tags-input');
     if (!input) return;
@@ -51,7 +205,7 @@
     window.globalRenderEditGearTags(filterText);
   };
 
-  window.globalToggleUltralightTag = function(checkbox) {
+  window.globalToggleUltralightTag = function (checkbox) {
     if (checkbox.checked) {
       window.globalAddEditGearTag('#ultralight');
     } else {
@@ -81,7 +235,7 @@
     if (suggestionsDisplay && window._allAvailableGearTags) {
       const currentTags = new Set(tags);
       let filteredSuggestions = Array.from(window._allAvailableGearTags).filter(t => !currentTags.has(t));
-      
+
       if (filterText) {
         filteredSuggestions = filteredSuggestions.filter(t => t.toLowerCase().includes(filterText));
       }
@@ -162,26 +316,13 @@
     window.globalShowEditGearModal(newItemData, onSaveCallback);
   };
 
-  window.detectRecommendations = function(name) {
+  window.detectRecommendations = function (name) {
     const n = name.toLowerCase();
     let category = "";
     let weightType = 0;
     let bestForTemp = "any";
     let bestForActivity = "any";
     let tags = [];
-
-    const C = {
-      ACTIVE: GEAR_EDIT_CATEGORIES[0],
-      CARRY: GEAR_EDIT_CATEGORIES[1],
-      SHELL: GEAR_EDIT_CATEGORIES[2],
-      BOTTOMS: GEAR_EDIT_CATEGORIES[3],
-      SOCKS: GEAR_EDIT_CATEGORIES[4],
-      SHOES: GEAR_EDIT_CATEGORIES[5],
-      GLOVES: GEAR_EDIT_CATEGORIES[6],
-      ACCESSORIES: GEAR_EDIT_CATEGORIES[7],
-      DOG: GEAR_EDIT_CATEGORIES[8],
-      OTHERS: GEAR_EDIT_CATEGORIES[9]
-    };
 
     if (/tent|tarp|bivy|shelter/i.test(n)) {
       category = "Carry (Stops / Static) ⛺";
@@ -205,10 +346,10 @@
       tags = ["#sleep", "#luxury"];
     } else if (/jacket|hoodie|fleece|pullover|coat|sweater|puffy/i.test(n)) {
       category = "Active Layer (Moving) 🏃";
-      weightType = 0;
+      weightType = 1;
       if (/rain|wind|shell/i.test(n)) {
         category = "Shell 🛡️";
-        weightType = 0;
+        weightType = 1;
         tags = ["#outerwear", "#protection"];
       } else {
         tags = ["#clothing", "#insulation"];
@@ -228,7 +369,7 @@
       tags = ["#clothing", "#socks"];
     } else if (/glove|mitt/i.test(n)) {
       category = "Gloves 🧤";
-      weightType = 0;
+      weightType = 1;
       tags = ["#clothing", "#extremities"];
     } else if (/hat|cap|beanie/i.test(n)) {
       category = "Accessories";
@@ -284,7 +425,7 @@
     return { category, weightType, bestForTemp, bestForActivity, tags };
   };
 
-  window.globalAutoRecommendGearFields = function(force = false) {
+  window.globalAutoRecommendGearFields = function (force = false) {
     const topDoc = window.parent?.document || document;
     const nameVal = topDoc.getElementById('edit-gear-name')?.value || '';
     if (!nameVal) return;
@@ -301,12 +442,7 @@
       // Weight Type
       if (rec.weightType !== undefined) {
         const btns = topDoc.querySelectorAll('.opt-logic-btn');
-        const targetBtn = Array.from(btns).find(b => {
-          const t = b.textContent.toLowerCase();
-          if (rec.weightType === 0) return t.includes('carry');
-          if (rec.weightType === 1) return t.includes('worn');
-          return t.includes('consumable');
-        });
+        const targetBtn = Array.from(btns).find(b => parseInt(b.getAttribute('data-wt'), 10) === rec.weightType);
         if (targetBtn) {
           window.globalSelectModalWeightType(rec.weightType, targetBtn);
         }
@@ -328,6 +464,7 @@
 
   /**
    * Premium modal for editing gear item details.
+   * Single scrollable page (no inner tabs). Weight + Optimization Logic are colocated.
    */
   window.globalShowEditGearModal = function (itemData, onSaveCallback) {
     window._editingGearItemData = itemData;
@@ -348,7 +485,7 @@
     const currentBestForTemp = itemData.bestForTemp || 'any';
     const currentBestForActivity = itemData.bestForActivity || 'any';
     const currentWeightType = parseInt(itemData.weightType || '0', 10);
-    
+
     const doc = window.globalGetActiveDocument();
 
     // Gather unique brands, categories and tags for autocompletion
@@ -365,7 +502,7 @@
         try {
           const rowTags = JSON.parse(r.getAttribute('data-tags') || '[]');
           rowTags.forEach(t => { if (t) tagsSet.add(t); });
-        } catch (e) {}
+        } catch (e) { }
       });
     }
     window._allAvailableGearTags = tagsSet;
@@ -373,7 +510,7 @@
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
     const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => `<option value="${c.replace(/"/g, '&quot;')}">`).join('');
 
-    let categoryFound = false; // Using GEAR_EDIT_CATEGORIES now
+    let categoryFound = false;
     let categoryHtml = `<option value="" ${!currentCategory ? 'selected' : ''}>-- Select Category --</option>` + GEAR_EDIT_CATEGORIES.map(cat => {
       const isSel = (cat.toLowerCase().trim() === currentCategory.toLowerCase().trim());
       if (isSel) categoryFound = true;
@@ -405,299 +542,221 @@
     overlay.style.transition = 'opacity 0.3s ease';
     overlay.style.opacity = '0';
     overlay.style.pointerEvents = 'none';
-    overlay.style.fontFamily = "'Inter', sans-serif";
 
-    const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box;`;
+    const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit;`;
     const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 42px; line-height: 40px; font-family: 'Inter', sans-serif; cursor: pointer; box-sizing: border-box;`;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
     overlay.innerHTML = `
-      <div class="edit-modal-card" style="background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); width: 720px; max-width: 95%; height: 800px; max-height: 90%; border-radius: 16px; padding: 15px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 95vh; overflow-y: auto;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <h3 style="margin: 0; font-size: 15px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">
+      <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="emc-title">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px;">
+          <h3 id="emc-title" style="margin: 0; font-size: 20px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">
             ${itemData.name ? '✏️ Edit Gear Item' : '➕ Create New Gear Item'}
           </h3>
-          <span style="font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#888'" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times;</span>
+          <button type="button" class="emc-close-chip" aria-label="Close dialog" title="Close (Esc)">&times;</button>
         </div>
 
-        <div class="edit-modal-tabs" style="display: flex; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
-          <button type="button" class="modal-tab-btn" onclick="window.globalSwitchEditGearTab('general', this)" style="background: none; border: none; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 8px; cursor: pointer; position: relative; transition: color 0.2s; outline: none;">
-            📋 General Info
-            <div class="active-tab-indicator" style="position: absolute; bottom: -7px; left: 0; right: 0; height: 2px; background: #3498db; transition: all 0.3s ease;"></div>
-          </button>
-          <button type="button" class="modal-tab-btn" onclick="window.globalSwitchEditGearTab('optimization', this)" style="background: none; border: none; color: #888; font-size: 12px; font-weight: 600; padding: 4px 8px; cursor: pointer; position: relative; transition: color 0.2s; outline: none;">
-            ⚙️ Optimization & Activity
-            <div class="active-tab-indicator" style="position: absolute; bottom: -7px; left: 0; right: 0; height: 2px; background: transparent; transition: all 0.3s ease;"></div>
-          </button>
-        </div>
-        
-        <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 6px;">
+        <form id="gear-edit-form" class="emc-form-body">
+
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
           <datalist id="edit-category-suggestions">${categoryDatalistOptions}</datalist>
 
-          <div id="edit-gear-tabs-container" style="position: relative; height: 450px; overflow-y: auto; overflow-x: hidden;">
-            <div id="tab-general-content" class="edit-tab-content" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
-              <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                🏷️ Item Name *
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 200px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The unique name/model of this gear item.</span>
-                </span>
-              </label>
-              <div style="display: flex; gap: 6px; align-items: center; width: 100%;">
-                <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required style="${inputStyle} flex: 1; height: 42px; box-sizing: border-box;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()" oninput="window.globalToggleEditGearFormVisibility()">
-                <button type="button" onclick="window.globalAutoRecommendGearFields(true)" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.3); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="🪄 Auto-detect category & tags from name">🪄</button>
-              </div>
-            </div>
+          <!-- ============ SECTION: IDENTIFICATION ============ -->
+          <div class="emc-section-label">
+            <span class="emc-section-text">Identification</span>
+            <div class="emc-section-rule"></div>
+          </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                🏭 Brand
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The manufacturer/brand name.</span>
-                </span>
-              </label>
-              <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-name" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">
+              🏷️ Item Name
+              <span style="color: #ff7675; font-weight: 700;">*</span>
+            </label>
+            <div style="display: flex; gap: 6px; align-items: stretch; width: 100%;">
+              <input type="text" id="edit-gear-name" value="${currentName.replace(/"/g, '&quot;')}" required placeholder="e.g. Therm-a-Rest NeoAir XLite" style="${inputStyle} flex: 1;" ${inputFocusEvents} onblur="window.globalAutoRecommendGearFields()" oninput="window._gearFieldsTouched = true; window.globalUpdateEditGearSaveButton();">
+              <button type="button" onclick="window.globalAutoRecommendGearFields(true)" title="🪄 Auto-Detect Specs from Name" aria-label="Auto-Detect Specs from Name" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.4); color: #a29bfe; height: 42px; min-width: 42px; padding: 0 12px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0; font-size: 13px; font-weight: 600; gap: 6px;">
+                <span>🪄</span><span style="font-size: 11px;">Auto-detect</span>
+              </button>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                📂 Category
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The category this item belongs to.</span>
-                </span>
-              </label>
-              <select id="edit-gear-category" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
-                ${categoryHtml}
-              </select>
-            </div>
+            <span id="edit-gear-name-error" class="emc-field-error">Item name is required.</span>
+          </div>
 
-            <div style="display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                ⚖️ Weight (${currentWeightUnit})
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Weight in grams or ounces.</span>
-                </span>
-              </label>
-              <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
-            </div>
-            <div style="grid-column: span 1;"></div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-brand" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🏭 Brand</label>
+            <input type="text" id="edit-gear-brand" list="edit-brand-suggestions" value="${currentBrand.replace(/"/g, '&quot;')}" placeholder="e.g. Therm-a-Rest" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
+          </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                🌐 Product URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Purchase link or spec sheet URL.</span>
-                </span>
-              </label>
-              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
-                <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Search Google">🔍</button>
-                <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box; flex-shrink: 0;" title="Open Link">🔗</a>
-              </div>
-            </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-category" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📂 Category</label>
+            <select id="edit-gear-category" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
+              ${categoryHtml}
+            </select>
+          </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                📷 Image URL
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Link to a web image of this item.</span>
-                </span>
-              </label>
-              <div style="display: flex; align-items: center; gap: 6px; height: 42px; width: 100%;">
-                <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); preview.src = this.value; if(this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
-                <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;" title="Find on Google Images">🖼️</button>
-                <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0;" title="Preview Image">
-                  <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block;" alt="👁️">
-                </button>
-              </div>
-            </div>
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-display" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">
+              ✨ Nickname
+              <span style="font-size: 10px; font-weight: 500; color: #64748b; text-transform: none; letter-spacing: 0;">(optional, shown instead of brand+name)</span>
+            </label>
+            <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" placeholder="e.g. My Favourite Tent" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
+          </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                📝 Description
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Material details, technical specs, etc.</span>
-                </span>
-              </label>
-              <textarea id="edit-gear-desc" style="${inputStyle} height: 60px; padding: 8px 12px; resize: none;" ${inputFocusEvents}>${currentDesc}</textarea>
-            </div>
+          <!-- ============ SECTION: METRICS ============ -->
+          <div class="emc-section-label">
+            <span class="emc-section-text">Metrics</span>
+            <div class="emc-section-rule"></div>
+          </div>
 
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px; width: 100%;">
-              <style>
-                .tag-bubble {
-                  background: rgba(162, 155, 254, 0.15) !important;
-                  color: #a29bfe !important;
-                  padding: 4px 8px !important;
-                  border-radius: 12px !important;
-                  font-size: 11px !important;
-                  display: inline-flex !important;
-                  align-items: center !important;
-                  gap: 5px !important;
-                  border: 1px solid rgba(162, 155, 254, 0.3) !important;
-                  line-height: 1 !important;
-                }
-                .tag-remove-btn {
-                  cursor: pointer !important;
-                  color: rgba(255, 255, 255, 0.6) !important;
-                  font-weight: bold !important;
-                  font-size: 10px !important;
-                  margin-left: 3px !important;
-                  transition: color 0.2s !important;
-                }
-                .tag-remove-btn:hover {
-                  color: #ff7675 !important;
-                }
-                .tag-suggestion {
-                  font-size: 10px !important;
-                  background: rgba(255,255,255,0.04) !important;
-                  border: 1px solid rgba(255,255,255,0.08) !important;
-                  color: #94a3b8 !important;
-                  padding: 2px 6px !important;
-                  border-radius: 4px !important;
-                  cursor: pointer !important;
-                  transition: all 0.2s !important;
-                }
-                .tag-suggestion:hover {
-                  background: rgba(162, 155, 254, 0.1) !important;
-                  border-color: rgba(162, 155, 254, 0.3) !important;
-                  color: #a29bfe !important;
-                }
-              </style>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  🏷️ Tags
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                   ⓘ
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Search filters/labels (press Enter to add).</span>
-                  </span>
-                </label>
-                <label style="font-size: 11px; font-weight: 500; color: #ccc; display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                  <input type="checkbox" id="edit-gear-ultralight-cb" onchange="window.globalToggleUltralightTag(this); window._gearFieldsTouched = true;" style="accent-color: #3498db; cursor: pointer; transform: scale(0.9);">
-                  Ultralight
-                </label>
-              </div>
-              <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle}" ${inputFocusEvents} oninput="window.globalFilterEditGearTags();" onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
-              <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 24px; align-items: center;"></div>
-              <div id="edit-gear-tag-suggestions" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08); align-items: center;"></div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-weight" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚖️ Weight (${currentWeightUnit})</label>
+            <input type="number" step="any" id="edit-gear-weight" value="${displayWeight}" min="0" style="${inputStyle} width: 100%;" ${inputFocusEvents}>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚙️ Counts As</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; width: 100%;">
+              <button type="button" class="opt-logic-btn ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" onclick="window.globalSelectModalWeightType(0, this); window._gearFieldsTouched = true;" title="Carried in your pack · counts toward base weight">🎒 Carry</button>
+              <button type="button" class="opt-logic-btn ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" onclick="window.globalSelectModalWeightType(1, this); window._gearFieldsTouched = true;" title="Worn on body · excluded from base weight">👕 Worn</button>
+              <button type="button" class="opt-logic-btn ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" onclick="window.globalSelectModalWeightType(2, this); window._gearFieldsTouched = true;" title="Eaten/burned · weight decays over the trip">🍏 Consumed</button>
+            </div>
+            <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
+          </div>
+
+          <!-- ============ SECTION: CONTEXT ============ -->
+          <div class="emc-section-label">
+            <span class="emc-section-text">Context</span>
+            <div class="emc-section-rule"></div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-best-temp" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🌡️ Best for Temp</label>
+            <select id="edit-gear-best-temp" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
+              ${tempRanges.map(t => `<option value="${t.val}" ${currentBestForTemp === t.val ? 'selected' : ''}>${t.i} ${t.label}</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-best-activity" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🏃 Best for Activity</label>
+            <select id="edit-gear-best-activity" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
+              ${[
+                { val: 'any', label: 'Any activity' },
+                { val: 'Walk 🚶', label: 'Walk 🚶' },
+                { val: 'Hiking 🏔️', label: 'Hiking 🏔️' },
+                { val: 'Cycling 🚴', label: 'Cycling 🚴' },
+                { val: 'Running 🏃', label: 'Running 🏃' }
+              ].map(a => `<option value="${a.val}" ${currentBestForActivity === a.val ? 'selected' : ''}>${a.label}</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- ============ SECTION: DETAILS & MEDIA ============ -->
+          <div class="emc-section-label">
+            <span class="emc-section-text">Details &amp; Media</span>
+            <div class="emc-section-rule"></div>
+          </div>
+
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-url" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🌐 Product URL</label>
+            <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
+              <input type="url" id="edit-gear-url" value="${currentUrl.replace(/"/g, '&quot;')}" placeholder="https://…" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const btn = document.getElementById('edit-gear-url-tap'); const val = this.value.trim(); const isValid = val.startsWith('http://') || val.startsWith('https://'); btn.style.opacity = isValid ? '1' : '0.3'; btn.style.pointerEvents = isValid ? 'auto' : 'none'; btn.href = isValid ? val : '#';">
+              <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?q=' + encodeURIComponent(brand + ' ' + name), '_blank')" title="Search Google for this item" aria-label="Search Google" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;">🔍</button>
+              <a id="edit-gear-url-tap" href="${currentUrl.startsWith('http://') || currentUrl.startsWith('https://') ? currentUrl : '#'}" target="_blank" rel="noopener noreferrer" title="Open product URL" aria-label="Open URL in new tab" style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; font-size: 14px; text-decoration: none; cursor: pointer; color: #fff; transition: all 0.2s; opacity: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? '1' : '0.3'}; pointer-events: ${(currentUrl.startsWith('http://') || currentUrl.startsWith('https://')) ? 'auto' : 'none'}; box-sizing: border-box; flex-shrink: 0;">🔗</a>
             </div>
           </div>
 
-          <div id="tab-optimization-content" class="edit-tab-content" style="display: none; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;">
-
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                ✨ Display Name / Nickname
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Custom display title (e.g. My Favorite Tent).</span>
-                </span>
-              </label>
-              <input type="text" id="edit-gear-display" value="${currentDisplayName.replace(/"/g, '&quot;')}" style="${inputStyle}" ${inputFocusEvents}>
-            </div>
-
-            <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 3px;">
-              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                ⚙️ Optimization Logic
-                <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                 ⓘ
-                  <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Worn weight is excluded from pack weight. Consumables reduce weight over time.</span>
-                </span>
-              </label>
-              <div class="edit-segment-control-wrapper" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%;">
-                <button type="button" class="opt-logic-btn ${currentWeightType === 0 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(0, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 0 ? 'rgba(52, 152, 219, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 0 ? '#3498db' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
-                  <span>🎒 Pack Carry</span>
-                </button>
-                <button type="button" class="opt-logic-btn ${currentWeightType === 1 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(1, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 1 ? 'rgba(46, 204, 113, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 1 ? '#2ecc71' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
-                  <span>👕 Body Worn</span>
-                </button>
-                <button type="button" class="opt-logic-btn ${currentWeightType === 2 ? 'active' : ''}" onclick="window.globalSelectModalWeightType(2, this); window._gearFieldsTouched = true;" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: ${currentWeightType === 2 ? 'rgba(230, 126, 34, 0.15)' : 'rgba(255,255,255,0.02)'}; border: 1px solid ${currentWeightType === 2 ? '#e67e22' : 'rgba(255,255,255,0.08)'}; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px;" onmouseover="this.style.background='rgba(255,255,255,0.06)';" onmouseout="if(!this.classList.contains('active')) this.style.background='rgba(255,255,255,0.02)';">
-                  <span>🍏 Consumable</span>
-                </button>
-                <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
-              </div>
-            </div>
-
-            <div style="grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <div style="display: flex; flex-direction: column; gap: 3px;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  🌡️ Best for Temp
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                   ⓘ
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">The temperature range this item is meant for.</span>
-                  </span>
-                </label>
-                <select id="edit-gear-best-temp" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
-                  ${tempRanges.map(t => `<option value="${t.val}" ${currentBestForTemp === t.val ? 'selected' : ''}>${t.i} ${t.label}</option>`).join('')}
-                </select>
-              </div>
-              <div style="display: flex; flex-direction: column; gap: 3px;">
-                <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 4px; position: relative;">
-                  🏃 Best for Activity
-                  <span class="has-tooltip" style="cursor: pointer; opacity: 0.6; font-size: 10px; display: inline-flex; align-items: center; z-index: 10;">
-                   ⓘ
-                    <span class="custom-tooltip" style="width: 180px; font-weight: normal; text-transform: none; white-space: normal; bottom: 125%; left: 50%; transform: translateX(-50%); text-align: center; border-radius: 4px; padding: 6px; font-size: 11px; z-index: 10;">Suitability for hiking, running, or cycling.</span>
-                  </span>
-                </label>
-                <select id="edit-gear-best-activity" style="${selectStyle} background-color: #0f1423; width: 100%;" onchange="window._gearFieldsTouched = true;">
-                  ${[
-                    { val: 'any', label: 'ANY ACTIVITY (default)' },
-                    { val: 'Walk 🚶', label: 'Walk 🚶' },
-                    { val: 'Hiking 🏔️', label: 'Hiking 🏔️' },
-                    { val: 'Cycling 🚴', label: 'Cycling 🚴' },
-                    { val: 'Running 🏃', label: 'Running 🏃' }
-                  ].map(a => `<option value="${a.val}" ${currentBestForActivity === a.val ? 'selected' : ''}>${a.label}</option>`).join('')}
-                </select>
-              </div>
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-img" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📷 Image URL</label>
+            <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
+              <input type="url" id="edit-gear-img" value="${currentImg.replace(/"/g, '&quot;')}" placeholder="https://…/image.jpg" style="${inputStyle} flex: 1;" ${inputFocusEvents} oninput="const preview = document.getElementById('edit-gear-img-preview'); const btn = document.getElementById('edit-gear-img-preview-btn'); if (this.value) { btn.style.opacity = '1'; btn.style.pointerEvents = 'auto'; preview.src = this.value; } else { btn.style.opacity = '0.3'; btn.style.pointerEvents = 'none'; }">
+              <button type="button" onclick="const name = document.getElementById('edit-gear-name').value; const brand = document.getElementById('edit-gear-brand').value; window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(brand + ' ' + name), '_blank')" title="Find images on Google" aria-label="Find images on Google" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex-shrink: 0;">🖼️</button>
+              <button type="button" id="edit-gear-img-preview-btn" onclick="const src = document.getElementById('edit-gear-img').value; if(src) window.globalShowImagePreview(src, document.getElementById('edit-gear-name').value || 'Preview', event)" title="Preview image" aria-label="Preview image" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; height: 42px; width: 42px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; transition: all 0.2s; opacity: ${currentImg ? '1' : '0.3'}; pointer-events: ${currentImg ? 'auto' : 'none'}; flex-shrink: 0; overflow: hidden;">
+                <img id="edit-gear-img-preview" src="${currentImg}" onerror="this.parentNode.style.opacity='0.3'; this.parentNode.style.pointerEvents='none';" style="max-height: 20px; max-width: 20px; border-radius: 4px; object-fit: contain; display: inline-block; margin: 0;" alt="👁️ preview">
+              </button>
             </div>
           </div>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
-          <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="const overlay=document.getElementById('gear-edit-modal-overlay'); overlay.style.opacity='0'; setTimeout(()=>overlay.remove(), 300);">&times; Cancel</button>
-          <button type="button" id="edit-gear-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
-            ${itemData.name ? 'Save Changes' : 'Create Item'}
-          </button>
+
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <label for="edit-gear-desc" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📝 Description</label>
+            <textarea id="edit-gear-desc" placeholder="Material, specs, fit, notes…" style="${inputStyle} height: 80px; padding: 10px 12px; resize: vertical; min-height: 60px; font-family: inherit;" ${inputFocusEvents}>${currentDesc}</textarea>
           </div>
+
+          <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <label for="edit-gear-tags-input" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🏷️ Tags</label>
+              <label style="font-size: 11px; font-weight: 600; color: #94a3b8; display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                <input type="checkbox" id="edit-gear-ultralight-cb" onchange="window.globalToggleUltralightTag(this); window._gearFieldsTouched = true;" style="accent-color: #3498db; cursor: pointer; transform: scale(1);">
+                Mark as Ultralight
+              </label>
+            </div>
+            <input type="text" id="edit-gear-tags-input" placeholder="Type a tag and press Enter" style="${inputStyle} width: 100%;" ${inputFocusEvents} oninput="window.globalFilterEditGearTags(); window._gearFieldsTouched = true;" onkeydown="window.globalHandleEditGearTagInput(event); window._gearFieldsTouched = true;">
+            <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 24px; align-items: center;"></div>
+            <div id="edit-gear-tag-suggestions" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08); align-items: center;"></div>
+          </div>
+
         </form>
+
+        <div class="emc-footer">
+          <button type="button" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; font-family: inherit;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';" onclick="window.globalCloseEditGearModal()">Cancel</button>
+          <button type="button" id="edit-gear-save-btn" class="emc-save-btn" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border: none; color: #fff; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; font-family: inherit;" onmouseover="this.style.background='linear-gradient(135deg, #2980b9 0%, #1f618d 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, #3498db 0%, #2980b9 100%)'; this.style.transform='none';" onclick="window.globalSaveGearEdit()">
+            <span id="edit-gear-save-label">💾 ${itemData.name ? 'Save Changes' : 'Create Item'}</span>
+          </button>
+        </div>
       </div>
     `;
-    
-    topDoc.body.appendChild(overlay);
 
-    // Render tags
-    window.globalRenderEditGearTags();
+    // Wire up: close chip, ESC, backdrop click, form submit, auto-detect auto-form
+    const card = overlay.querySelector('.edit-modal-card');
+    const closeChip = overlay.querySelector('.emc-close-chip');
+    if (closeChip) closeChip.onclick = () => window.globalCloseEditGearModal();
 
-
-    // Dismiss overlay on backdrop click
-    overlay.onclick = function(e) {
+    overlay.onclick = function (e) {
       if (e.target === overlay) {
-        overlay.style.opacity = '0';
-        setTimeout(() => overlay.remove(), 300);
+        window.globalCloseEditGearModal();
       }
     };
 
-    // Dismiss overlay on ESC key
     const escHandler = (e) => {
       if (e.key === 'Escape') {
-        overlay.style.opacity = '0';
-        setTimeout(() => overlay.remove(), 300);
+        window.globalCloseEditGearModal();
         topDoc.removeEventListener('keydown', escHandler);
       }
     };
     topDoc.addEventListener('keydown', escHandler);
 
-    // Auto-focus first input and select content
+    // Form submit: validate then save. Uses native required tooltip for "missing name".
+    const form = topDoc.getElementById('gear-edit-form');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        window.globalSaveGearEdit();
+      });
+      // Allow Enter on text inputs to submit
+      form.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+          // Allow Enter in tag input (its own handler)
+          if (e.target.id === 'edit-gear-tags-input') return;
+          if (e.target.type === 'textarea') return;
+          e.preventDefault();
+          window.globalSaveGearEdit();
+        }
+      });
+    }
+
+    topDoc.body.appendChild(overlay);
+
+    // Render tags
+    window.globalRenderEditGearTags();
+    window.globalUpdateEditGearSaveButton();
+
+    // Auto-focus first input and select content (small delay so transition kicks in cleanly)
     setTimeout(() => {
       const nameInput = topDoc.getElementById('edit-gear-name');
       if (nameInput) {
         nameInput.focus();
-        nameInput.select();
+        if (window._editingGearItemData?.name) {
+          // For edit, place caret at end so additions feel natural
+          const len = nameInput.value.length;
+          try { nameInput.setSelectionRange(len, len); } catch (e) { }
+        }
       }
     }, 100);
 
@@ -705,20 +764,27 @@
     setTimeout(() => {
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
-      const card = overlay.querySelector('.edit-modal-card');
       if (card) card.style.transform = 'scale(1)';
     }, 20);
-
-    // Initialize form visibility based on name field
-    window.globalToggleEditGearFormVisibility();
   };
 
   /**
-   * Toggles the visibility of the edit gear form body based on whether the item name is empty.
+   * Closes the modal with the standard fade-out.
    */
-  window.globalToggleEditGearFormVisibility = function () {
-    // This function is no longer needed as the main form body is always visible.
-    // The save button state is handled separately.
+  window.globalCloseEditGearModal = function () {
+    const topDoc = window.parent?.document || document;
+    const overlay = topDoc.getElementById('gear-edit-modal-overlay');
+    if (!overlay) return;
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+    setTimeout(() => overlay.remove(), 300);
+  };
+
+  /**
+   * Toggles the Save button's disabled state based on whether Name is empty.
+   * Replaces the old globalToggleEditGearFormVisibility (which was dead code).
+   */
+  window.globalUpdateEditGearSaveButton = function () {
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
@@ -735,10 +801,25 @@
   window.globalSaveGearEdit = function () {
     const topDoc = window.parent?.document || document;
     const saveBtn = topDoc.getElementById('edit-gear-save-btn');
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Saving...';
+    const saveLabel = topDoc.getElementById('edit-gear-save-label');
+    const nameInput = topDoc.getElementById('edit-gear-name');
+    const nameError = topDoc.getElementById('edit-gear-name-error');
+
+    // Inline validation: light UI hint + early return (the input itself has `required`, so the
+    // browser tooltip also fires when triggered by submit).
+    if (nameInput && !nameInput.value.trim()) {
+      if (nameError) nameError.classList.add('visible');
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.style.borderColor = '#ff7675';
+        setTimeout(() => { nameInput.style.borderColor = 'rgba(255,255,255,0.1)'; }, 1200);
+      }
+      return;
     }
+    if (nameError) nameError.classList.remove('visible');
+
+    if (saveBtn) saveBtn.disabled = true;
+    if (saveLabel) saveLabel.innerHTML = '<span class="spinner-ring" style="display:inline-block;width:12px;height:12px;border-width:2px;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 4px 0 0;vertical-align:middle;"></span>Saving…';
 
     const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
     const listTitle = window._editingGearItemData?.listTitle || '';
@@ -772,27 +853,35 @@
       tags: window._editingGearItemData?.tags || []
     };
 
-    if (!updatedItem.item) {
-      alert('Item Name is required.');
+    const restoreSaveButton = () => {
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.textContent = 'Save Changes';
+        saveBtn.style.opacity = '1';
+        saveBtn.style.cursor = 'pointer';
       }
-      return;
-    }
+      if (saveLabel) saveLabel.innerHTML = '💾 ' + (window._editingGearItemData?.name ? 'Save Changes' : 'Create Item');
+    };
 
     const handleSuccess = () => {
-      topDoc.getElementById('gear-edit-modal-overlay')?.remove();
+      window.globalCloseEditGearModal();
       if (typeof window._onEditGearSaveCallback === 'function') {
         window._onEditGearSaveCallback(updatedItem);
       }
     };
 
     const handleFailure = (err) => {
-      alert(`Failed to save changes: ${err.message}`);
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Save Changes';
+      restoreSaveButton();
+      const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      // Inline error stylised via inline message strip rather than native alert()
+      const footer = topDoc.querySelector('.edit-modal-card .emc-footer');
+      if (footer) {
+        const existing = topDoc.getElementById('emc-save-err');
+        if (existing) existing.remove();
+        const errEl = topDoc.createElement('div');
+        errEl.id = 'emc-save-err';
+        errEl.style.cssText = 'flex: 1; font-size: 12px; color: #ff7675; align-self: center; line-height: 1.3;';
+        errEl.textContent = '⚠️ ' + msg;
+        footer.insertBefore(errEl, footer.firstChild);
       }
     };
 
