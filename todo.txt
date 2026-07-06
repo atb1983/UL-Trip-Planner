@@ -14,7 +14,6 @@ Login,
  - take a look to the tooltips sometimes they are behind some other elements of the ui
  
 
-
  🛠️ SYSTEM OPTIONS
   🔭 ASTRONOMY the celestial outlook and lunar forecast buttond don´t have a small gap between them
 
@@ -64,7 +63,6 @@ Hidratatuion/nutrition
 
 🧩 Plugin dialog Architecture & Companions    
     Journal plugin: convert journal into a modular plugin. that the user and hide / show
-    Export to PDF can be a plugin .
     Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
 
     Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
@@ -80,6 +78,7 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
+- mission tips is just a structure list of tips, can we export the list to a json file so anyone can edit it and the mission tips can be content driven ?
 - option to add more activities 
 - for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
 
