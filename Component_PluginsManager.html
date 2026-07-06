@@ -170,7 +170,7 @@
       if (basicBtn) basicBtn.classList.add('active');
       if (proBtn) proBtn.classList.remove('active');
       
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition'];
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
       list.forEach(id => {
         const el = document.getElementById(`plugin-${id}`);
         if (el && !el.disabled) {
@@ -182,7 +182,7 @@
       if (basicBtn) basicBtn.classList.remove('active');
       if (proBtn) proBtn.classList.add('active');
       
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition'];
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
       list.forEach(id => {
         const el = document.getElementById(`plugin-${id}`);
         if (el && !el.disabled) {
@@ -304,7 +304,8 @@
       { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
       { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' },
       { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, category: 'Planning Utilities' },
-      { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' }
+      { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
+      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -445,7 +446,7 @@
   }
 
   function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition'];
+    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
     list.forEach(id => {
       const el = document.getElementById(`plugin-${id}`);
       if (el && !el.disabled) {
@@ -464,7 +465,7 @@
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -538,6 +539,7 @@
     const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
+    const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
 
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
@@ -674,6 +676,23 @@
       if (!history) {
         recentLocations.classList.add('hidden');
         recentLocations.innerHTML = '';
+      }
+    }
+
+    // Ultralight Loadout Toggle Plugin
+    const loadoutCard = document.getElementById('loadout-system-card');
+    if (loadoutCard) {
+      loadoutCard.style.display = ultralight ? '' : 'none';
+    }
+    if (!ultralight) {
+      const sleepModeIn = document.getElementById('sleep-mode-in');
+      if (sleepModeIn && sleepModeIn.value === 'ultralight') {
+        sleepModeIn.value = 'comfort';
+        localStorage.setItem('preferred_sleep_mode', 'comfort');
+        // Update the loadout option UI if visible
+        document.querySelectorAll('#loadout-system-opts .option-opt').forEach(opt => {
+          opt.classList.toggle('active', opt.getAttribute('data-value') === 'comfort');
+        });
       }
     }
   }
