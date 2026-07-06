@@ -6997,18 +6997,22 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         </div>
       </div>
 
-      <div
-        style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-        📋 PLANNER DATA</div>
-      <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
+      <div id="menu-planner-section">
+        <div
+          style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+          📋 PLANNER DATA</div>
+        <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
+      </div>
 
-      <div
-        style="font-size: 9px; font-weight: 800; color: #f39c12; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-        📦 INVENTORY</div>
-      <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
-        Pack Optimizer</button>
-      <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
-        Gear Inventory</button>
+      <div id="menu-inventory-section">
+        <div
+          style="font-size: 9px; font-weight: 800; color: #f39c12; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+          📦 INVENTORY</div>
+        <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
+          Pack Optimizer</button>
+        <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
+          Gear Inventory</button>
+      </div>
 
       <div id="menu-environment-section">
         <div
@@ -17791,6 +17795,23 @@ document.addEventListener('click', (event) => {
       if (envSec) {
         envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
       }
+
+      // Hide each menu section's header + buttons when none of its child
+      // buttons are visible. Each wrapper (📋 PLANNER DATA, 📦 INVENTORY,
+      // 🔭 ASTRONOMY) owns a discrete set of menu items, so we just probe
+      // the live button display styles. A section with zero visible
+      // buttons collapses entirely so the user doesn't see a stranded
+      // header with no entries.
+      const updateMenuSectionVisibility = (sectionId) => {
+        const section = document.getElementById(sectionId);
+        if (!section) return;
+        const buttons = section.querySelectorAll('button');
+        const hasVisible = Array.from(buttons).some(btn => btn.style.display !== 'none');
+        section.style.display = hasVisible ? 'block' : 'none';
+      };
+      updateMenuSectionVisibility('menu-planner-section');
+      updateMenuSectionVisibility('menu-inventory-section');
+      updateMenuSectionVisibility('menu-environment-section');
 
       const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
