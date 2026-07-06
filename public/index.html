@@ -3015,7 +3015,24 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
 <?!= include('Step_Duration'); ?>
   </div>
 
-  <div id="loader" class="loader-overlay hidden">
+  <style>
+  /* Loader fade-out: when .hidden is added the overlay cross-fades rather
+     than snapping to display:none, eliminating the dark-frame gap between
+     the loader leaving and the dashboard painting. The display:flex !important
+     override keeps the element laid-out during the fade so opacity actually
+     transitions (display:none would short-circuit it). pointer-events:none
+     keeps a fading loader from intercepting clicks meant for the dashboard. */
+  .loader-overlay {
+    transition: opacity 0.5s ease, visibility 0.5s ease;
+  }
+  .loader-overlay.hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    display: flex !important;
+    pointer-events: none;
+  }
+</style>
+<div id="loader" class="loader-overlay hidden">
   <div class="loader-content">
     <div class="spinner-ring" style="width: 44px; height: 44px; border-width: 2px; margin-bottom: 24px;"></div>
     
@@ -6733,21 +6750,25 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
         📋 PLANNER DATA</div>
       <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
+
+      <div
+        style="font-size: 9px; font-weight: 800; color: #f39c12; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+        📦 INVENTORY</div>
       <button class="menu-item" onclick="globalHandleMenuAction('logicManager')"><span class="menu-icon">⚙️</span>
         Pack Optimizer</button>
       <button class="menu-item" onclick="globalHandleMenuAction('allGearManager')"><span class="menu-icon">📦</span>
         Gear Inventory</button>
-      <button class="menu-item" onclick="globalHandleMenuAction('plugins')"><span class="menu-icon">🧩</span>
-        Plugins</button>
 
       <div id="menu-environment-section">
         <div
           style="font-size: 9px; font-weight: 800; color: #2ecc71; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           🔭 ASTRONOMY</div>
-        <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
-          Celestial Outlook</button>
-        <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
-          Forecast</button>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <button class="menu-item" onclick="globalHandleMenuAction('astro')"><span class="menu-icon">🔭</span>
+            Celestial Outlook</button>
+          <button class="menu-item" onclick="globalHandleMenuAction('lunar')"><span class="menu-icon">🌙</span> Lunar
+            Forecast</button>
+        </div>
       </div>
 
       <div
@@ -6756,6 +6777,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       <button class="menu-item" onclick="globalHandleMenuAction('bmc')"
         style="background: rgba(255, 221, 0, 0.05); color: #ffdd00; border-top: 1px solid rgba(255, 221, 0, 0.1); border-bottom: 1px solid rgba(255, 221, 0, 0.1);"><span
           class="menu-icon">☕</span> Buy Me a Coffee</button>
+
+      <div
+        style="font-size: 9px; font-weight: 800; color: #3498db; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.4;">
+        ⚙️ PERSONAL</div>
+      <button class="menu-item" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal()"
+        style="border-top: 1px solid rgba(255,255,255,0.06);"><span class="menu-icon">⚙️</span>
+        Preferences</button>
 
       <div id="menu-admin-section" style="display: none;">
         <div
@@ -17358,7 +17386,22 @@ document.addEventListener('click', (event) => {
   <script>
   /**
    * Component_PluginsManager.html
-   * Handles the UI and logic for the Plugins configuration modal.
+   * Catalog source-of-truth for the plugin registry. The legacy standalone
+   * plugin modal that used to live here has been retired now that the
+   * Preferences hub (Component_Preferences.html) hosts plugins directly:
+   *   - Toggle behaviour lives in renderPluginsPanel / wirePreferenceHandlers.
+   *   - Tier enforcement lives in renderPluginCard (isUserPro guard).
+   *   - API key entry lives in renderApiKeyCard (Inputs + validation).
+   *
+   * What remains in this file:
+   *   - `pluginList` + `pluginKeysMap` — shown via window.globalGetPluginCatalog()
+   *     and window.globalGetPluginKeysMap() so the Preferences hub doesn't
+   *     duplicate the source-of-truth.
+   *   - *_PLUGIN_IDS constants — used by globalApplyPlugins.
+   *   - globalGetUserTier / globalSetUserTierPersist — tier state.
+   *   - globalSyncUserPreferences — pulls plugin_* flags from the server.
+   *   - globalApplyPlugins — visibility toggle for every UI element driven
+   *     by plugin_* flags. Still called from many places (boot, save).
    */
 
   const pluginKeysMap = {
@@ -17389,473 +17432,55 @@ document.addEventListener('click', (event) => {
     }
   };
 
-  window.globalToggleKeyInput = function (id) {
-    const el = document.getElementById(`key-container-${id}`);
-    if (el) {
-      el.style.display = el.style.display === 'none' ? 'block' : 'none';
-    }
+  /**
+   * Single source of truth for the plugin catalog.
+   * `location` controls where each plugin surfaces in the Preferences hub:
+   *   - 'plugin' → falls under Basic or Pro subsection (default-on / default-on-for-pro)
+   *   - 'settings' → rendered in the Preferences section (Ultralight / History)
+   */
+  const pluginList = [
+    { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+
+    // Settings-only entries — these always render under the Preferences
+    // section's Ultralight / History cards, not under the plugin subsections.
+    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' },
+    { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
+  ];
+
+  const BASIC_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
+  const PRO_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
+  const SETTINGS_PLUGIN_IDS = pluginList.filter(p => p.location === 'settings').map(p => p.id);
+  const ALL_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+
+  /** Reads the user tier from localStorage. Defaults to 'basic'. */
+  window.globalGetUserTier = function () {
+    const t = localStorage.getItem('user_tier');
+    return t === 'pro' ? 'pro' : 'basic';
   };
 
-  window.globalSaveSingleApiKey = async function (id, keyName) {
-    const input = document.getElementById(`key-input-${id}`);
-    if (!input) return;
-    const newVal = input.value.trim();
-
-    window.currentPluginsApiKeys[keyName] = newVal;
-
-    Object.keys(pluginKeysMap).forEach(pid => {
-      if (pluginKeysMap[pid].keyName === keyName) {
-        const siblingInput = document.getElementById(`key-input-${pid}`);
-        if (siblingInput) siblingInput.value = newVal;
-      }
-    });
-
-    try {
-      const res = await fetch('/api/auth/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(window.currentPluginsApiKeys)
-      });
-      const data = await res.json();
-      if (data && data.success) {
-        globalShowToast("API key saved successfully!");
-        const hasKey = newVal.length > 0;
-
-        Object.keys(pluginKeysMap).forEach(pid => {
-          if (pluginKeysMap[pid].keyName === keyName) {
-            const container = document.getElementById(`key-container-${pid}`);
-            const checkbox = document.getElementById(`plugin-${pid}`);
-            if (checkbox) {
-              if (hasKey) {
-                checkbox.removeAttribute('onclick');
-              } else {
-                checkbox.setAttribute('onclick', `if(this.checked) { this.checked = false; globalToggleKeyInput('${pid}'); alert('Please configure your API Key first!'); return false; }`);
-                checkbox.checked = false;
-              }
-            }
-            const labelContainer = container?.previousElementSibling?.querySelector('.key-status-label');
-            if (labelContainer) {
-              labelContainer.innerHTML = `
-                ${hasKey ? '<span style="color:#2ecc71;">🔑 Key configured</span>' : '<span style="color:#f1c40f; display:flex; align-items:center; gap:3px;">⚠️ API Key required</span>'}
-                <button type="button" onclick="event.stopPropagation(); globalToggleKeyInput('${pid}')" style="background:none; border:none; color:#3498db; cursor:pointer; padding:2px; font-size:12px; display:inline-flex; align-items:center;" title="Configure API Key">✏️</button>
-              `;
-            }
-            if (container) container.style.display = 'none';
-          }
-        });
-      } else {
-        alert("Failed to save API key: " + (data?.error || "Unknown error"));
-      }
-    } catch (e) {
-      console.error(e);
-      alert("Failed to save API key due to network error");
-    }
+  window.globalSetUserTierPersist = function (tier) {
+    const safe = tier === 'pro' ? 'pro' : 'basic';
+    localStorage.setItem('user_tier', safe);
+    window.currentUserTier = safe;
   };
-
-  async function globalOpenPluginsModal() {
-    globalShowModalLoading("🧩 PLUGINS", "Loading plugin configurations...");
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    if (mc) mc.style.maxWidth = '850px';
-
-    let userApiKeys = { openweather: '', nasa: '', ipgeolocation: '' };
-    let isDeveloper = false;
-    try {
-      const res = await fetch('/api/auth/api-keys');
-      const data = await res.json();
-      if (data) {
-        if (data.apiKeys) userApiKeys = data.apiKeys;
-        if (data.isDeveloper) isDeveloper = data.isDeveloper;
-      }
-    } catch (err) {
-      console.warn("Failed to load user API keys:", err);
-    }
-
-    google.script.run
-      .withSuccessHandler(tiers => {
-        renderPluginsModalWithTiers(tiers || {}, userApiKeys, isDeveloper);
-      })
-      .withFailureHandler(err => {
-        console.warn("Failed to load plugin tiers, falling back to defaults:", err);
-        renderPluginsModalWithTiers({
-          celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
-          insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
-          locations: 'basic', packwizard: 'pro', mock: 'pro', history: 'basic',
-          weather: 'basic', geolocation: 'basic', logicManager: 'pro', adventureTeam: 'pro'
-        }, userApiKeys, isDeveloper);
-      })
-      .getPluginTiers();
-  }
-  window.globalOpenPluginsModal = globalOpenPluginsModal;
-
-  window.globalSwitchPluginTab = function (tabName) {
-    const basicBtn = document.getElementById('plugin-tab-basic-btn');
-    const proBtn = document.getElementById('plugin-tab-pro-btn');
-    const settingsBtn = document.getElementById('plugin-tab-settings-btn');
-    
-    const basicTab = document.getElementById('plugin-tab-basic');
-    const proTab = document.getElementById('plugin-tab-pro');
-    const settingsTab = document.getElementById('plugin-tab-settings');
-
-    if (tabName === 'basic') {
-      if (basicBtn) basicBtn.classList.add('active');
-      if (proBtn) proBtn.classList.remove('active');
-      if (settingsBtn) settingsBtn.classList.remove('active');
-      if (basicTab) basicTab.style.display = 'block';
-      if (proTab) proTab.style.display = 'none';
-      if (settingsTab) settingsTab.style.display = 'none';
-    } else if (tabName === 'pro') {
-      if (basicBtn) basicBtn.classList.remove('active');
-      if (proBtn) proBtn.classList.add('active');
-      if (settingsBtn) settingsBtn.classList.remove('active');
-      if (basicTab) basicTab.style.display = 'none';
-      if (proTab) proTab.style.display = 'block';
-      if (settingsTab) settingsTab.style.display = 'none';
-    } else {
-      if (basicBtn) basicBtn.classList.remove('active');
-      if (proBtn) proBtn.classList.remove('active');
-      if (settingsBtn) settingsBtn.classList.add('active');
-      if (basicTab) basicTab.style.display = 'none';
-      if (proTab) proTab.style.display = 'none';
-      if (settingsTab) settingsTab.style.display = 'block';
-    }
-  };
-
-  window.globalSetUserTier = function(tier) {
-    const basicBtn = document.getElementById('tier-btn-basic');
-    const proBtn = document.getElementById('tier-btn-pro');
-    if (tier === 'basic') {
-      if (basicBtn) basicBtn.classList.add('active');
-      if (proBtn) proBtn.classList.remove('active');
-      
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-      list.forEach(id => {
-        const el = document.getElementById(`plugin-${id}`);
-        if (el && !el.disabled) {
-          const t = (window.currentPluginTiers && window.currentPluginTiers[id]) || 'basic';
-          el.checked = (t === 'basic');
-        }
-      });
-    } else {
-      if (basicBtn) basicBtn.classList.remove('active');
-      if (proBtn) proBtn.classList.add('active');
-      
-      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-      list.forEach(id => {
-        const el = document.getElementById(`plugin-${id}`);
-        if (el && !el.disabled) {
-          el.checked = true;
-        }
-      });
-    }
-  };
-
-  window.globalSetSettingsUnit = function(unit) {
-    const btnG = document.getElementById('unit-btn-g');
-    const btnOz = document.getElementById('unit-btn-oz');
-    if (btnG) btnG.classList.toggle('active', unit === 'g');
-    if (btnOz) btnOz.classList.toggle('active', unit === 'oz');
-    localStorage.setItem('agm-weight-unit', unit);
-    if (typeof window.globalSetWeightUnit === 'function') {
-      window.globalSetWeightUnit(unit);
-    }
-  };
-
-  function renderPluginsModalWithTiers(tiers, userApiKeys, isDeveloper) {
-    window.currentPluginsApiKeys = { ...userApiKeys };
-    window.currentPluginTiers = { ...tiers };
-
-    const getPluginState = (id) => localStorage.getItem(`plugin_${id}`) !== 'false';
-
-    const renderPluginCard = (id, label, icon, desc, isChecked) => {
-      const tier = tiers[id] || 'basic';
-      const isPro = tier === 'pro';
-      const badgeColor = isPro ? '#f1c40f' : '#2ecc71';
-      const badgeText = isPro ? 'PRO' : 'BASIC';
-
-      const pObj = pluginList.find(p => p.id === id);
-      const isCard = pObj ? pObj.isCard : false;
-      const cardTagHtml = isCard ? `<span style="font-size: 8px; font-weight: 900; background: rgba(52, 152, 219, 0.15); color: #3498db; border: 1px solid rgba(52, 152, 219, 0.3); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">CARD</span>` : '';
-
-      const keyInfo = pluginKeysMap[id];
-      let warningHtml = '';
-      let keyInputHtml = '';
-      let onclickOverride = '';
-
-      if (keyInfo) {
-        const currentKeyVal = window.currentPluginsApiKeys[keyInfo.keyName] || '';
-        const hasKey = currentKeyVal.trim().length > 0;
-
-        if (isDeveloper) {
-          warningHtml = `
-            <div class="key-status-label" style="display: flex; align-items: center; margin-top: 6px; font-size: 11px; white-space: nowrap;">
-              <span style="color:#2ecc71; font-weight: 600;">🔑 API Key verified (Developer)</span>
-            </div>
-          `;
-          keyInputHtml = '';
-          onclickOverride = '';
-        } else {
-          warningHtml = `
-            <div class="key-status-label" style="display: flex; align-items: center; margin-top: 6px; font-size: 11px; white-space: nowrap;">
-              ${hasKey
-              ? '<span style="color:#2ecc71; font-weight: 600;">🔑 Key configured</span>'
-              : `<button type="button" onclick="event.stopPropagation(); window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); })" style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; transition: background 0.2s;" onmouseover="this.style.background='rgba(241,196,15,0.25)'" onmouseout="this.style.background='rgba(241,196,15,0.15)'">⚠️ API Key required</button>`}
-            </div>
-          `;
-
-          keyInputHtml = `
-            <div id="key-container-${id}" style="display: none; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
-              <div style="font-size: 11px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 600; color: #aaa;">${keyInfo.displayName}</span>
-                <a href="${keyInfo.signUpUrl}" target="_blank" style="color: #3498db; text-decoration: none; font-size: 10px;">Get Key ↗</a>
-              </div>
-              <div style="display: flex; gap: 8px;">
-                <input type="password" id="key-input-${id}" value="${currentKeyVal}" placeholder="Enter API Key" style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px;" />
-                <button type="button" onclick="globalSaveSingleApiKey('${id}', '${keyInfo.keyName}')" style="background: #2ecc71; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 700;">Save</button>
-              </div>
-            </div>
-          `;
-
-          if (!hasKey) {
-            onclickOverride = `onclick="if(this.checked) { this.checked = false; window.ApiKeyManager.showModal().then(res => { if(res) globalOpenPluginsModal(); }); return false; }"`;
-          }
-        }
-      }
-
-      return `
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.2s;">
-        <div style="display: flex; align-items: start; gap: 12px;">
-          <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">${icon}</div>
-          <div style="flex: 1;">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-size: 14px; font-weight: 800; color: #fff;">${label}</span>
-              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">${badgeText}</span>
-              ${cardTagHtml}
-            </div>
-            <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">${desc}</div>
-            ${warningHtml}
-          </div>
-          <div style="position: relative; display: inline-block;">
-            <input type="checkbox" id="plugin-${id}" ${isChecked ? 'checked' : ''} ${onclickOverride} style="width: 22px; height: 22px; cursor: pointer; margin: 0;" />
-          </div>
-        </div>
-        ${keyInputHtml}
-      </div>
-      `;
-    };
-
-    const pluginList = [
-      { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, category: 'Astronomy' },
-      { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, category: 'Astronomy' },
-      { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, category: 'Astronomy' },
-      { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, category: 'Meteorology' },
-      { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, category: 'Meteorology' },
-      { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, category: 'Location Services' },
-      { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, category: 'Location Services' },
-      { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, category: 'Planning Utilities' },
-      { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, category: 'Planning Utilities' },
-      { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, category: 'Planning Utilities' },
-      { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, category: 'Planning Utilities' },
-      { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, category: 'Planning Utilities' },
-      { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isCard: false, category: 'Planning Utilities' },
-      { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, category: 'Planning Utilities' },
-      { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
-      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' },
-      { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, category: 'Planning Utilities' },
-      { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
-      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' },
-      { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, category: 'Planning Utilities' },
-      { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, category: 'Planning Utilities' }
-    ];
-
-    const basicPlugins = [];
-    const proPlugins = [];
-
-    pluginList.forEach(p => {
-      const tier = tiers[p.id] || 'basic';
-      if (tier === 'pro') {
-        proPlugins.push(p);
-      } else {
-        basicPlugins.push(p);
-      }
-    });
-
-    const categories = {
-      'Meteorology': { icon: '🌤️', color: '#2ecc71' },
-      'Astronomy': { icon: '🌌', color: '#9b59b6' },
-      'Location Services': { icon: '📍', color: '#3498db' },
-      'Planning Utilities': { icon: '🛠️', color: '#f1c40f' }
-    };
-
-    const activities = window.UNIFIED_ACTIVITIES || [];
-
-    const renderGroupedHtml = (pluginsForTier, isBasicTier) => {
-      const grouped = {};
-      pluginsForTier.forEach(p => {
-        const cat = p.category || 'Planning Utilities';
-        if (!grouped[cat]) grouped[cat] = [];
-        grouped[cat].push(p);
-      });
-
-      const sortedCatNames = Object.keys(grouped).sort();
-
-      let groupHtml = '';
-      sortedCatNames.forEach(catName => {
-        grouped[catName].sort((a, b) => a.label.localeCompare(b.label));
-
-        const catIcon = categories[catName]?.icon || '🧩';
-        const catColor = categories[catName]?.color || '#aaa';
-
-        groupHtml += `
-          <div style="margin-bottom: 25px;">
-            <h4 style="margin: 0 0 12px 0; font-size: 11px; font-weight: 700; color: ${catColor}; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;">
-              <span>${catIcon}</span> ${catName}
-            </h4>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
-              ${grouped[catName].map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, getPluginState(p.id))).join('')}
-            </div>
-          </div>
-        `;
-      });
-
-      return groupHtml;
-    };
-
-    const basicHtml = renderGroupedHtml(basicPlugins, true);
-    const proHtml = renderGroupedHtml(proPlugins, false);
-
-    // Preset active user tier
-    const proPluginIds = ['celestial', 'lunar', 'sky', 'locations', 'logicManager', 'gearInventory', 'packwizard', 'mock', 'pitch', 'adventureTeam'];
-    const anyProActive = proPluginIds.some(id => getPluginState(id));
-    const activeTier = anyProActive ? 'pro' : 'basic';
-
-    const htmlContent = `
-      <div style="padding: 10px 20px; color: #fff;">
-        <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
-        
-        <!-- User Tier Segmented Control -->
-        <div style="margin-bottom: 20px;">
-          <div style="font-size: 11px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">User Mode Presets</div>
-          <div class="segmented-control">
-            <button type="button" class="tab-btn ${activeTier === 'basic' ? 'active' : ''}" id="tier-btn-basic" onclick="globalSetUserTier('basic')">👤 Basic User Mode</button>
-            <button type="button" class="tab-btn ${activeTier === 'pro' ? 'active' : ''}" id="tier-btn-pro" onclick="globalSetUserTier('pro')">⭐ Pro User Mode</button>
-          </div>
-        </div>
-
-        <!-- Segmented Control Tabs -->
-        <div class="segmented-control" style="margin-bottom: 20px;">
-          <button type="button" class="tab-btn active" id="plugin-tab-basic-btn" onclick="globalSwitchPluginTab('basic')">🟢 Basic Plugins</button>
-          <button type="button" class="tab-btn" id="plugin-tab-pro-btn" onclick="globalSwitchPluginTab('pro')">🟡 Pro Plugins</button>
-          <button type="button" class="tab-btn" id="plugin-tab-settings-btn" onclick="globalSwitchPluginTab('settings')">⚙️ Settings</button>
-        </div>
-
-        <!-- Tab contents -->
-        <div id="plugin-tab-basic" class="plugin-tab-content">
-          ${basicHtml}
-        </div>
-
-        <div id="plugin-tab-pro" class="plugin-tab-content" style="display: none;">
-          ${proHtml}
-        </div>
-
-        <div id="plugin-tab-settings" class="plugin-tab-content" style="display: none;">
-          <div style="display: flex; flex-direction: column; gap: 20px;">
-            <!-- Activities Setting -->
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; align-items: start; gap: 12px;">
-                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
-                <div style="flex: 1;">
-                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Setup Activities</div>
-                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
-                </div>
-              </div>
-              
-              <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-                ${activities.map(act => `
-                  <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
-                    <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-
-            <!-- Units Setting -->
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
-              <div style="display: flex; align-items: start; gap: 12px;">
-                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">⚖️</div>
-                <div style="flex: 1;">
-                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Weight Units</div>
-                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Choose the default unit of measurement for gear items across the app.</div>
-                </div>
-              </div>
-
-              <div class="segmented-control" style="margin-top: 5px; margin-bottom:0;">
-                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') !== 'oz' ? 'active' : ''}" id="unit-btn-g" onclick="globalSetSettingsUnit('g')">Grams (g)</button>
-                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') === 'oz' ? 'active' : ''}" id="unit-btn-oz" onclick="globalSetSettingsUnit('oz')">Ounces (oz)</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px; margin-top: 15px;">
-          Save Plugin Settings
-        </button>
-      </div>
-    `;
-    globalShowWebAppModal(htmlContent, "🧩 PLUGINS", false);
-  }
-
-  function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-    list.forEach(id => {
-      const el = document.getElementById(`plugin-${id}`);
-      if (el && !el.disabled) {
-        el.checked = checked;
-      }
-    });
-  }
-  window.globalToggleSelectAllPlugins = globalToggleSelectAllPlugins;
-
-  async function globalSavePlugins() {
-    const activities = window.UNIFIED_ACTIVITIES || [];
-    const activityStates = activities.map(act => document.getElementById(`act-${act.label}`).checked);
-
-    if (activityStates.every(s => s === false)) {
-      alert("⚠️ You must enable at least one activity option!");
-      return;
-    }
-
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight', 'lifetime', 'lastAdventure'];
-    const preferences = {};
-    plugins.forEach(p => {
-      const el = document.getElementById(`plugin-${p}`);
-      if (el) {
-        localStorage.setItem(`plugin_${p}`, el.checked);
-        preferences[`plugin_${p}`] = el.checked;
-      }
-    });
-
-    activities.forEach((act, i) => {
-      const key = `activity_${act.label}`;
-      localStorage.setItem(key, activityStates[i]);
-      preferences[key] = activityStates[i];
-    });
-
-    // Save to database
-    try {
-      await fetch('/api/auth/preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences })
-      });
-    } catch (err) {
-      console.error("Failed to persist plugin preferences to database:", err);
-    }
-
-    globalCloseWebAppModal();
-    globalApplyPlugins();
-    globalShowToast("Plugin configurations synchronized!");
-  }
-  window.globalSavePlugins = globalSavePlugins;
 
   function globalSyncUserPreferences() {
     fetch('/api/auth/preferences')
@@ -17895,33 +17520,39 @@ document.addEventListener('click', (event) => {
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
     const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
 
+    // For basic users: enforce that no pro plugin is operational, even if
+    // the localStorage flag is stale (e.g. carried over from a previous
+    // pro-mode session).
+    const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+    const userIsPro = tier === 'pro';
+
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
-      if (astroBtn) astroBtn.style.display = celestial ? 'flex' : 'none';
+      if (astroBtn) astroBtn.style.display = (celestial && userIsPro) ? 'flex' : 'none';
 
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
-      if (lunarBtn) lunarBtn.style.display = lunar ? 'flex' : 'none';
+      if (lunarBtn) lunarBtn.style.display = (lunar && userIsPro) ? 'flex' : 'none';
 
       const envSec = document.getElementById('menu-environment-section');
       if (envSec) {
-        envSec.style.display = (celestial || lunar) ? 'block' : 'none';
+        envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
       }
 
       const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
 
       const logicBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('logicManager'));
-      if (logicBtn) logicBtn.style.display = logicManager ? 'flex' : 'none';
+      if (logicBtn) logicBtn.style.display = (logicManager && userIsPro) ? 'flex' : 'none';
 
       const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
-      if (gearBtn) gearBtn.style.display = gearInventory ? 'flex' : 'none';
+      if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
     if (inspCard) {
       const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
-      parentCard.style.display = inspiration ? 'block' : 'none';
+      parentCard.style.display = (inspiration && userIsPro) ? 'block' : 'none';
     }
 
     const actOpts = document.getElementById('activity-opts');
@@ -17950,13 +17581,11 @@ document.addEventListener('click', (event) => {
     if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
     if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
 
-    // Adventure Team/Crew UI elements
     const teamLabel = document.getElementById('adventure-team-label');
     const teamRow = document.getElementById('adventure-team-row');
-    if (teamLabel) teamLabel.style.display = adventureTeam ? 'block' : 'none';
-    if (teamRow) teamRow.style.display = adventureTeam ? 'flex' : 'none';
+    if (teamLabel) teamLabel.style.display = (adventureTeam && userIsPro) ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = (adventureTeam && userIsPro) ? 'flex' : 'none';
 
-    // Nutrition UI elements
     const nutritionCard = document.getElementById('nutrition-card');
     if (nutritionCard) nutritionCard.style.display = nutrition ? 'block' : 'none';
     const nutritionGroup = document.querySelector('.nutrition-hydration-group');
@@ -17969,10 +17598,10 @@ document.addEventListener('click', (event) => {
     if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
 
     const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
-    if (pitchCard) pitchCard.style.display = pitch ? 'block' : 'none';
+    if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
 
     const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
-    if (skyCard) skyCard.style.display = sky ? 'block' : 'none';
+    if (skyCard) skyCard.style.display = (sky && userIsPro) ? 'block' : 'none';
 
     const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
     if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
@@ -18001,7 +17630,7 @@ document.addEventListener('click', (event) => {
     }
 
     const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
-    if (mockOptBtn) mockOptBtn.style.display = mock ? '' : 'none';
+    if (mockOptBtn) mockOptBtn.style.display = (mock && userIsPro) ? '' : 'none';
 
     const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
     if (mockSelectOpt) mockSelectOpt.disabled = !mock;
@@ -18033,7 +17662,6 @@ document.addEventListener('click', (event) => {
       }
     }
 
-    // Ultralight Loadout Toggle Plugin
     const loadoutCard = document.getElementById('loadout-system-card');
     if (loadoutCard) {
       loadoutCard.style.display = ultralight ? '' : 'none';
@@ -18043,20 +17671,17 @@ document.addEventListener('click', (event) => {
       if (sleepModeIn && sleepModeIn.value === 'ultralight') {
         sleepModeIn.value = 'comfort';
         localStorage.setItem('preferred_sleep_mode', 'comfort');
-        // Update the loadout option UI if visible
         document.querySelectorAll('#loadout-system-opts .option-opt').forEach(opt => {
           opt.classList.toggle('active', opt.getAttribute('data-value') === 'comfort');
         });
       }
     }
 
-    // Lifetime Metrics Plugin
     const statsCard = document.getElementById('mgmt-stats-card');
     if (statsCard) {
-      statsCard.style.display = lifetime ? 'inline-flex' : 'none';
+      statsCard.style.display = (lifetime && userIsPro) ? 'inline-flex' : 'none';
     }
 
-    // Last Adventure Plugin
     const featuredCard = document.getElementById('dashboard-featured-card');
     if (featuredCard) {
       if (!lastAdventure) {
@@ -18072,7 +17697,1187 @@ document.addEventListener('click', (event) => {
     }
   }
   window.globalApplyPlugins = globalApplyPlugins;
+
+  /**
+   * Catalog exposure — read by Component_Preferences.html via
+   * window.globalGetPluginCatalog() / window.globalGetPluginKeysMap().
+   * `location: 'settings'` entries (Ultralight / History) are filtered out
+   * here because they already live in the Preferences section under a
+   * different idiom and shouldn't be re-rendered as plugin toggles.
+   */
+  window.globalGetPluginCatalog = function () {
+    return pluginList.filter(p => p.location !== 'settings');
+  };
+  window.globalGetPluginKeysMap = function () {
+    return pluginKeysMap;
+  };
 </script>
+
+  <script>
+  /**
+   * Component_Preferences.html
+   * Unified Preferences hub — now hosts the plugin manager that used to
+   * live in Component_PluginsManager.html's standalone modal.
+   *
+   * Sections (side-nav):
+   *   - 🎨 Preferences   Activities / Units / Ultralight / History toggles.
+   *   - 🧩 Plugins       Basic + Pro plugin toggles, with API-key CTAs.
+   *                       Source of truth: Component_PluginsManager.html
+   *                       (canonical `pluginList`) — accessed via
+   *                       window.globalGetPluginCatalog() to avoid drift.
+   *   - 🔔 Notifications Pro-only — celestial events + weather advisories.
+   *
+   * Auto-save per toggle/segment writes to localStorage and flashes an
+   * "Auto-saved" chip in the section header. Server persistence is best-
+   * effort via POST /api/auth/preferences on each toggle.
+   */
+
+  const PREFERENCES_NAV = [
+    { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
+    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins' },
+    { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
+    { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' }
+  ];
+
+  // Canonical metadata for the API Keys section. Each row renders from
+  // this list; signUpUrl stays in sync with the runtime pluginKeysMap in
+  // Component_PluginsManager.html. The `validation` block lets the input
+  // surface live per-vendor format hints and block saving malformed keys.
+  const API_KEY_INFO = [
+    { keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast',
+      validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' } },
+    { keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
+      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' } },
+    { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } }
+  ];
+
+  /**
+   * Per-vendor validation helper. Returns { ok, reason } where reason is:
+   *   - 'empty'      → key cleared / not yet entered (display chip: Missing)
+   *   - 'tooShort'   → below minimum character count
+   *   - 'invalidChars' → contains characters outside the allowed charset
+   *   - null         → when ok === true
+   */
+  function validateApiKey(info, rawValue) {
+    const trimmed = (rawValue || '').trim();
+    if (!trimmed) return { ok: false, reason: 'empty' };
+    const v = info.validation;
+    if (trimmed.length < v.minLength) return { ok: false, reason: 'tooShort' };
+    if (v.pattern && !v.pattern.test(trimmed)) return { ok: false, reason: 'invalidChars' };
+    return { ok: true, reason: null };
+  }
+
+  function validationMessage(info, value) {
+    const trimmed = (value || '').trim();
+    if (!trimmed) return { tone: 'neutral', text: 'Awaiting key' };
+    const result = validateApiKey(info, trimmed);
+    if (result.ok) return { tone: 'ok', text: '✓ Looks good — ' + trimmed.length + ' chars' };
+    if (result.reason === 'tooShort') {
+      return { tone: 'warn', text: '⚠️ Too short (need at least ' + info.validation.minLength + ' characters)' };
+    }
+    if (result.reason === 'invalidChars') {
+      return { tone: 'error', text: '⚠️ Invalid characters — ' + info.validation.formatLabel };
+    }
+    return { tone: 'neutral', text: '' };
+  }
+
+  // Map a validation tone to its inline CSS — keeps the render function
+  // compact and centralises colour choices for any future re-theme. When
+  // the input is empty we keep the default muted colour so empty + invalid
+  // are visually distinct.
+  const VALIDATION_TONE_CSS = {
+    neutral: 'color: #888;',
+    ok:      'color: #2ecc71;',
+    warn:    'color: #f1c40f;',
+    error:   'color: #ff7675;'
+  };
+  const VALIDATION_INPUT_BORDER = {
+    neutral: 'rgba(255,255,255,0.15)',
+    ok:      'rgba(46,204,113,0.6)',
+    warn:    'rgba(241,196,15,0.6)',
+    error:   'rgba(255,118,117,0.6)'
+  };
+
+  function isUserPro() {
+    return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+  }
+
+  // ── Plugin rendering ─────────────────────────────────────────────────────
+  function renderPluginCard(p, tier, userApiKeys) {
+    const userPro = isUserPro();
+    const stored = localStorage.getItem(`plugin_${p.id}`);
+    // Default-rule parity with the legacy modal:
+    //   - Pro user: respect localStorage (default-on via !== 'false').
+    //   - Basic user: basic plugins default-on; pro plugins always OFF,
+    //     even if localStorage carries a stale 'true' from a previous Pro
+    //     session — we visually flip them off and write 'false' back.
+    const isProLocked = tier === 'pro' && !userPro;
+    if (isProLocked && stored === 'true') {
+      try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) {}
+    }
+    const isChecked = isProLocked ? false : (stored !== 'false');
+
+    const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
+      ? (window.globalGetPluginKeysMap()[p.id] || null)
+      : null;
+    let keyBadgeHtml = '';
+    // Key CTAs only matter for pro users who *can* enable the plugin.
+    // Suppress for basic users (their pro plugin is locked anyway) and for
+    // plugins that don't require a key.
+    if (keyInfo && userPro) {
+      const hasKey = ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0;
+      if (hasKey) {
+        keyBadgeHtml = `<div style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+      } else {
+        keyBadgeHtml = `
+          <div style="margin-top: 6px;">
+            <button type="button" data-configure-key="${p.id}"
+              style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
+              onmouseover="this.style.background='rgba(241,196,15,0.25)'"
+              onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+              ⚠️ Configure key
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
+    const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
+    return `
+      <div data-plugin-card="${p.id}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; ${isProLocked ? 'opacity: 0.55;' : ''}">
+        <div style="display: flex; align-items: start; gap: 10px;">
+          <div style="font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${p.icon}</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span style="font-size: 12px; font-weight: 800; color: #fff;">${p.label}</span>
+              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">${badgeText}</span>
+            </div>
+            <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${p.desc}</div>
+            ${keyBadgeHtml}
+          </div>
+          <input type="checkbox" data-plugin-id="${p.id}" data-plugin-tier="${tier}" ${isChecked ? 'checked' : ''} ${isProLocked ? 'disabled' : ''}
+            style="width: 18px; height: 18px; cursor: ${isProLocked ? 'not-allowed' : 'pointer'}; margin: 0; flex-shrink: 0;" />
+        </div>
+        ${isProLocked ? '<div style="font-size: 9px; color: #f1c40f; font-weight: 700; text-align: right;">Upgrade to Pro to enable</div>' : ''}
+      </div>
+    `;
+  }
+
+  function renderPluginsPanel(tiers, userApiKeys) {
+    const userPro = isUserPro();
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    if (!catalog.length) {
+      // Fallback: catalog helper isn't loaded (e.g. very early boot or a
+      // partial include). Render an explicit empty state so the user
+      // understands why nothing appears here.
+      return `
+        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+          <header>
+            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+          </header>
+          <div style="padding: 18px; color: #888; font-size: 12px;">Plugin catalog not available. The Plugins module failed to load.</div>
+        </div>
+      `;
+    }
+    // Apply the server-provided tier overrides onto each catalog entry, then
+    // split into Basic / Pro buckets sorted alphabetically by label so both
+    // subsections read top-to-bottom in name order (per user spec).
+    const withTier = catalog.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
+    const basicEntry = withTier.filter(e => e.tier !== 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+    const proEntry = withTier.filter(e => e.tier === 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+
+    const renderSubsection = (headingLabel, accentColor, entries) => {
+      if (!entries.length) return '';
+      return `
+        <div style="margin-top: 4px;">
+          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 6px;">
+            <span>${headingLabel}</span>
+            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700;">${entries.length}</span>
+          </h4>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+            ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    return `
+      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+        </header>
+        ${!userPro ? `
+          <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 22px;">⭐</div>
+            <div style="flex: 1;">
+              <div style="font-weight: 800; font-size: 13px; color: #f1c40f;">Basic User Mode</div>
+              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic plugins are enabled below. Pro plugins are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+            </div>
+          </div>
+        ` : ''}
+        ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
+        ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
+      </div>
+    `;
+  }
+
+  // ── API Keys section ──────────────────────────────────────────────────────
+  // Renders one pref-card per supported API key with a password-masked
+  // input, a status pill, and a "Get yours" outbound link to the sign-up
+  // page. Auto-save is wired in wirePreferenceHandlers (debounced 600ms
+  // per input; immediate on blur) and POSTs the full 3-key payload to
+  // /api/auth/api-keys on every save.
+  function renderApiKeysPanel(userApiKeys) {
+    const keys = userApiKeys || {};
+    return `
+      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f39c12; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent plugin. Each key only needs to be entered once.</div>
+        ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+      </div>
+    `;
+  }
+
+  function renderApiKeyCard(info, currentValue) {
+    const hasKey = (currentValue || '').trim().length > 0;
+    // Mask the placeholder when a key is configured so the user can sanity-
+    // check which one is set even though the input is type=password. The
+    // masked tail only lives in the placeholder — the input value is
+    // always empty so a shoulder-surfer can't peek.
+    const maskedTail = hasKey ? ('••••••••' + currentValue.slice(-4)) : 'Paste your API key…';
+    const initialMsg = validationMessage(info, currentValue || '');
+    return `
+      <div class="pref-card" data-api-key-card="${info.keyName}">
+        <div class="pref-card-icon">${info.icon}</div>
+        <div class="pref-card-body">
+          <div class="pref-card-title">${info.displayName} API Key</div>
+          <div class="pref-card-desc">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
+          <div style="font-size: 10px; color: #888; margin-top: 6px; line-height: 1.4;">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
+          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
+            <input type="password" data-api-key-input="${info.keyName}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
+              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" style="font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; ${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
+          </div>
+          <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; margin-top: 4px; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Notifications prefs (Pro only) ────────────────────────────────────────
+  window.globalGetNotificationPrefs = function () {
+    try {
+      return JSON.parse(localStorage.getItem('pref_notifications')) || {
+        celestialNearby: true,
+        weatherAdvisory: true,
+        savedDayWindow: true
+      };
+    } catch (e) {
+      return { celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
+    }
+  };
+
+  window.globalSetNotificationPref = function (key, value) {
+    const prefs = window.globalGetNotificationPrefs();
+    if (!(key in prefs)) return;
+    prefs[key] = !!value;
+    localStorage.setItem('pref_notifications', JSON.stringify(prefs));
+  };
+
+  // ── Preferences section renderer ────────────────────────────────────────
+  function renderPreferencesPanel() {
+    const activities = window.UNIFIED_ACTIVITIES || [];
+
+    const activitiesHtml = `
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: rgba(0,0,0,0.15); padding: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+        ${activities.map(act => `
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
+            <input type="checkbox" data-pref-key="activity__${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} class="pref-checkbox" style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
+          </label>
+        `).join('')}
+      </div>
+    `;
+
+    const currentSettingsUnit = localStorage.getItem('agm-weight-unit') !== 'oz' ? 'g' : 'oz';
+    const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
+    const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+    const ultralightDisabledForBasic = !isUserPro();
+    const historyDisabledForBasic = !isUserPro();
+
+    return `
+      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
+        </header>
+        <div class="pref-card">
+          <div class="pref-card-icon">🏃</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Setup Activities</div>
+            <div class="pref-card-desc">Show activity options on the stepper. At least 1 must remain enabled.</div>
+            ${activitiesHtml}
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">⚖️</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Weight Units</div>
+            <div class="pref-card-desc">Choose the default measurement unit across gear weight displays.</div>
+            <div class="pref-segmented" style="margin-top: 4px;">
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
+            </div>
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">🪶</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Ultralight Loadout Toggle</div>
+            <div class="pref-card-desc">Show the Comfort / Ultralight switcher on the Gear tab. ${ultralightDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
+            <div class="pref-row">
+              <input type="checkbox" id="pref-ultralight" data-pref-key="plugin__ultralight" class="pref-toggle" ${ulEnabled ? 'checked' : ''} ${ultralightDisabledForBasic ? 'disabled' : ''}>
+              <label for="pref-ultralight" class="pref-row-label">${ulEnabled ? 'Enabled' : 'Disabled'}</label>
+            </div>
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">📜</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Trip & Search History</div>
+            <div class="pref-card-desc">Track recent coordinates search history and archived trip logs. ${historyDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
+            <div class="pref-row">
+              <input type="checkbox" id="pref-history" data-pref-key="plugin__history" class="pref-toggle" ${historyEnabled ? 'checked' : ''} ${historyDisabledForBasic ? 'disabled' : ''}>
+              <label for="pref-history" class="pref-row-label">${historyEnabled ? 'Enabled' : 'Disabled'}</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderNotificationsPanel() {
+    const notifPrefs = window.globalGetNotificationPrefs();
+    const proLocked = !isUserPro();
+    return `
+      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
+        </header>
+        ${proLocked ? `
+          <div class="pref-pro-locked-card">
+            <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
+            <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
+            <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
+            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
+          </div>
+        ` : `
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+            ${[
+              { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
+              { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
+              { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
+            ].map(meta => `
+              <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px;">
+                <div style="display: flex; align-items: start; gap: 10px;">
+                  <div style="font-size: 18px; padding: 5px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${meta.icon}</div>
+                  <div style="flex: 1; min-width: 0;">
+                    <div style="font-size: 12px; font-weight: 800; color: #fff;">${meta.title}</div>
+                    <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${meta.desc}</div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                      <input type="checkbox" id="pref-notif-${meta.key}" class="pref-notif-toggle" data-notif-key="${meta.key}" ${notifPrefs[meta.key] ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #3498db; cursor: pointer;">
+                      <label for="pref-notif-${meta.key}" style="font-size: 11px; font-weight: 700; color: #ccc;">${notifPrefs[meta.key] ? 'On' : 'Off'}</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // ── Inspiration settings (formerly a standalone dialog) ──────────────────
+  // Card-per-toggle layout matches the rest of the Preferences window so the
+  // settings blend into the existing weight-units / ultralight / history
+  // cards. Each checkbox writes to localStorage.insp_<key>, the same key the
+  // dashboard's picker / generate functions already read.
+  function renderInspirationPanel() {
+    const items = [
+      { key: 'celestial',  title: 'Celestial Windows',     icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.' },
+      { key: 'moon',       title: 'Moon Phases',           icon: '🌙', desc: 'New & full moon ideas for dark-sky or night hikes.' },
+      { key: 'favorites',  title: 'Saved Favorites',       icon: '⭐', desc: 'Trips near spots you starred.' },
+      { key: 'discovery',  title: 'Discovered Landmarks',  icon: '🛰️', desc: 'New places the engine found nearby.' },
+      { key: 'activities', title: 'Activity Ideas',        icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
+      { key: 'tips',       title: 'Mission Tips',          icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
+    ];
+    return `
+      <div class="pref-section" id="sec-inspiration" data-section="inspiration" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Personalize your adventure discovery engine. At least one source must remain enabled. Changes apply on the next refresh of the inspiration card.</div>
+        ${items.map(item => `
+          <div class="pref-card">
+            <div class="pref-card-icon">${item.icon}</div>
+            <div class="pref-card-body">
+              <div class="pref-card-title">${item.title}</div>
+              <div class="pref-card-desc">${item.desc}</div>
+              <div class="pref-row">
+                <input type="checkbox" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle" ${localStorage.getItem('insp_' + item.key) !== 'false' ? 'checked' : ''}>
+                <label for="pref-insp-${item.key}" class="pref-row-label">${localStorage.getItem('insp_' + item.key) !== 'false' ? 'Enabled' : 'Disabled'}</label>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderSectionPanels(tiers, userApiKeys) {
+    // Match the order declared in PREFERENCES_NAV so the scroll view reads
+    // in the same sequence the side-nav promises. Otherwise users land on
+    // a section that isn't the first in the nav — disorienting.
+    return renderPreferencesPanel()
+      + renderPluginsPanel(tiers || {}, userApiKeys || {})
+      + renderApiKeysPanel(userApiKeys || {})
+      + renderNotificationsPanel()
+      + renderInspirationPanel();
+  }
+
+  function renderSideNav() {
+    const proLocked = !isUserPro();
+    return `
+      <nav class="pref-sidenav">
+        ${PREFERENCES_NAV.map(item => {
+          if (item.proOnly && proLocked) {
+            return `
+              <a class="pref-sidenav-item locked" href="#${item.section}" data-locked="1" title="Available in Pro User Mode">
+                <span class="pref-sidenav-icon">${item.icon}</span>
+                <span class="pref-sidenav-label">${item.label}</span>
+                <span class="pref-sidenav-pro">PRO</span>
+              </a>`;
+          }
+          return `
+            <a class="pref-sidenav-item" href="#${item.section}" data-section-target="${item.section}">
+              <span class="pref-sidenav-icon">${item.icon}</span>
+              <span class="pref-sidenav-label">${item.label}</span>
+            </a>`;
+        }).join('')}
+      </nav>
+    `;
+  }
+
+  // ── Modal open + async loader ────────────────────────────────────────────
+  // Optional `initialSection` argument ('plugins' | 'preferences' |
+  // 'notifications') lands the user on that side-nav section. Used by the
+  // hamburger-menu Plugins button so a click there opens Preferences at
+  // the Plugin section instead of at the default first entry.
+  function globalOpenPreferencesModal(initialSection) {
+    const userPro = isUserPro();
+    // Left: User Identity Header sourced from window.__userIdentity
+    // (populated by Client_Modals.html's globalUpdateUserInfo on
+    // /api/auth/check success). Click closes the prefs modal and opens
+    // globalOpenProfileModal so the user lands in their profile.
+    // Pull avatar URL fresh from the roster at prefs-open time because
+    // window.__userIdentity may not be populated yet on first open (the
+    // /api/auth/check cache can race the roster). The cache is still the
+    // preferred source — it's kept in sync by Client_Modals.html's
+    // globalUpdateUserInfo. If both miss we fall through to a gradient
+    // + initial placeholder.
+    function __resolveAvatarUrl() {
+      try {
+        if (window.__userIdentity && window.__userIdentity.avatarUrl) {
+          return window.__userIdentity.avatarUrl;
+        }
+        const svc = window.globalRosterService;
+        if (svc && typeof svc.getExplorers === 'function') {
+          const exp = svc.getExplorers()[0];
+          if (exp && exp.imgUrl) return exp.imgUrl;
+        }
+      } catch (e) { /* fall through */ }
+      return '';
+    }
+    const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
+    __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
+    const __hasAvatar = !!__identity.avatarUrl;
+    // Defensively escape the URL before interpolating into an HTML attribute —
+    // a roster URL that contains `"` or `&` would otherwise corrupt the
+    // markup. Roster values come from controlled origins today so this is
+    // belt-and-braces rather than a known exploit vector.
+    const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+    const identityHtml = `
+      <div data-pref-identity-header
+        onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+        style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; min-width: 0;"
+        onmouseover="this.style.background='rgba(255,255,255,0.05)'"
+        onmouseout="this.style.background='transparent'"
+        title="Open user profile">
+        <div style="position: relative; flex-shrink: 0;">
+          <div data-pref-identity-avatar
+            style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: ${__hasAvatar ? `url('${__safeAvatarUrl}') center/cover no-repeat, linear-gradient(135deg, #667eea 0%, #764ba2 100%)` : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
+            <span data-pref-identity-initial style="${__hasAvatar ? 'display:none;' : 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;'}">
+              ${__identity.initial || 'U'}
+            </span>
+          </div>
+          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
+        </div>
+        <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
+          <div style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.displayName || 'User'}</div>
+          <div style="font-size: 10px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.email || ''}</div>
+        </div>
+      </div>
+    `;
+    // Right: BASIC | PRO segmented tier switcher (replaces the old static
+    // tier pill). Click persists the tier via globalSetUserTierPersist and
+    // re-opens the modal so all derived state (side-nav proOnly entries,
+    // plugin tier badges, Pro notifications gate) reflects the new tier.
+    // Hover styling is wired in JS below instead of inline handlers so the
+    // markup stays declarative and the template-literal substitutions stay
+    // unnested (avoids an unescaped-quote parse trap inside `${}`).
+    const tierSegHtml = `
+  <div data-tier-segmented
+    style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+    <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
+      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+      👤 Basic
+    </button>
+    <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
+      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+      ⭐ Pro
+    </button>
+  </div>
+`;
+
+    // First paint: shell + side-nav + a loading placeholder in main. The
+    // shell is mounted synchronously so the user sees responsive feedback
+    // even while tiers + API keys are still in flight.
+    const html = `
+      <div class="pref-root" data-pref-root>
+        <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
+          ${identityHtml}
+          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+            ${tierSegHtml}
+          </div>
+        </header>
+        <div class="pref-shell">
+          ${renderSideNav()}
+          <main class="pref-main" data-pref-main>
+            <div style="text-align: center; padding: 60px 20px; color: #888;">
+              <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+              <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <style>
+        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; }
+        .pref-shell { display: grid; grid-template-columns: 200px 1fr; min-height: 540px; }
+        .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
+        .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
+        .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
+        .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
+        .pref-sidenav-icon { font-size: 16px; }
+        .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
+        .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+        .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
+        .pref-section { display: flex; flex-direction: column; gap: 12px; }
+        .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .pref-autosave-chip { font-size: 9px; background: rgba(46,204,113,0.15); color: #2ecc71; font-weight: 800; padding: 3px 8px; border-radius: 10px; letter-spacing: 0.5px; opacity: 0.85; }
+        .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
+        .pref-card:hover { background: rgba(255,255,255,0.05); }
+        .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
+        .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
+        .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
+        .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
+        .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
+        .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+        .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .pref-seg-btn.active { background: #3498db; color: #fff; }
+        .pref-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+        .pref-toggle, .pref-notif-toggle { width: 22px; height: 22px; accent-color: #3498db; cursor: pointer; }
+        .pref-toggle:disabled, .pref-notif-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+        .pref-row-label { font-size: 12px; font-weight: 700; color: #ccc; }
+        .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
+        .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+      </style>
+    `;
+
+    globalShowWebAppModal(html, '⚙️ Preferences', false);
+
+    // Widen the modal so the 2-col plugin grid breathes (default ~600px
+    // minus the 200px side-nav leaves only 400px for content).
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    if (mc) mc.style.maxWidth = '850px';
+
+    // Tier switcher lives in the header (outside [data-pref-main]), so it
+    // is wired separately from wirePreferenceHandlers (which only sees the
+    // section panels). We attach BOTH click and hover listeners; the hover
+    // ones use data-tier-active so the inactive arm of the segmented gets
+    // a light shimmer while the active arm keeps its bold color.
+    const prefRootModal = document.querySelector('[data-pref-root]');
+    if (prefRootModal) {
+      prefRootModal.querySelectorAll('button[data-set-tier]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'rgba(255,255,255,0.06)';
+          btn.style.color = '#ccc';
+        });
+        btn.addEventListener('mouseleave', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'transparent';
+          btn.style.color = '#888';
+        });
+        btn.addEventListener('click', () => {
+          const newTier = btn.getAttribute('data-set-tier');
+          if (typeof window.globalSetUserTierPersist === 'function') {
+            window.globalSetUserTierPersist(newTier);
+          }
+          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+            window.globalApplyProBadgeToAvatars();
+          }
+          if (typeof window.globalApplyPlugins === 'function') {
+            window.globalApplyPlugins();
+          }
+          globalCloseWebAppModal();
+          setTimeout(() => {
+            if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal(initialSection);
+          }, 60);
+        });
+      });
+    }
+
+    // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
+    // Both fetches are failure-tolerant — empty fallbacks keep the modal
+    // usable even if either endpoint is down at open time.
+    Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+      const main = document.querySelector('[data-pref-main]');
+      if (main) {
+        main.innerHTML = renderSectionPanels(tiers, userApiKeys);
+        requestAnimationFrame(() => wirePreferenceHandlers(main, initialSection));
+      }
+    });
+  }
+
+  function fetchPluginTiers() {
+    return new Promise(resolve => {
+      try {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          return resolve({});
+        }
+        google.script.run
+          .withSuccessHandler(res => resolve(res || {}))
+          .withFailureHandler(() => resolve({}))
+          .getPluginTiers();
+      } catch (e) {
+        resolve({});
+      }
+    });
+  }
+
+  function fetchUserApiKeys() {
+    // Failure-tolerant: any throw / non-2xx / non-JSON response falls back
+    // to {}. The promise resolution path itself acts as the safety net;
+    // there's no outer try/catch because every failure mode is already
+    // covered by the .catch() and the `res.json && ...` guard.
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    return new Promise(resolve => {
+      fetch('/api/auth/api-keys')
+        .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
+        .then(data => resolve((data && data.apiKeys) || {}))
+        .catch(() => resolve({}));
+    });
+  }
+
+  // Single wiring pass for every interaction in the modal:
+  //   - side-nav scroll-to-section
+  //   - activities minimum-one guard
+  //   - weight units segmented
+  //   - ultralight / history plugin toggles
+  //   - plugin manager auto-save per toggle
+  //   - API key "Configure" CTAs (close prefs → open ApiKeyManager)
+  //   - notification toggles
+  //   - optionally land on a caller-requested section via `initialSection`
+  function wirePreferenceHandlers(root, initialSection) {
+    // Side-nav: scroll to anchor when clicked, mark current active.
+    root.querySelectorAll('[data-section-target]').forEach(link => {
+      link.addEventListener('click', (ev) => {
+        const target = link.getAttribute('data-section-target');
+        const secEl = document.getElementById(target);
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ev.preventDefault();
+        const nav = link.closest('.pref-sidenav');
+        if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+        link.classList.add('active');
+      });
+    });
+
+    // Activities toggles — enforce "at least one activity enabled".
+    root.querySelectorAll('input[data-pref-key^="activity__"]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const label = cb.getAttribute('data-pref-key').replace('activity__', '');
+        if (!cb.checked) {
+          const enabledCount = Array.from(root.querySelectorAll('input[data-pref-key^="activity__"]'))
+            .filter(el => el !== cb && el.checked).length;
+          if (enabledCount === 0) {
+            cb.checked = true;
+            globalShowToast && globalShowToast('At least one activity must remain enabled.', 'error');
+            return;
+          }
+        }
+        localStorage.setItem('activity_' + label, cb.checked ? 'true' : 'false');
+        flashSaved(root);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Weight units segmented.
+    root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const value = btn.getAttribute('data-pref-key').replace('unit__', '');
+        root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
+        localStorage.setItem('agm-weight-unit', value);
+        if (typeof window.globalSetWeightUnit === 'function') {
+          window.globalSetWeightUnit(value);
+        }
+        flashSaved(root);
+      });
+    });
+
+    // Ultralight / History toggles (rendered in the Preferences section).
+    ['ultralight', 'history'].forEach(id => {
+      const cb = root.querySelector(`input[data-pref-key="plugin__${id}"]`);
+      const lbl = cb && cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+      if (!cb) return;
+      cb.addEventListener('change', () => {
+        if (!isUserPro() && cb.checked) {
+          cb.checked = true;
+          localStorage.setItem('plugin_' + id, 'true');
+        } else {
+          localStorage.setItem('plugin_' + id, cb.checked ? 'true' : 'false');
+        }
+        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        // Ultralight / History toggle plugin_<id> on / off; the dashboard
+        // banner should re-evaluate so the row disappears immediately when
+        // the user has satisfied all the dependent keys.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        flashSaved(root);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Plugin Manager auto-save per toggle. Basic users cannot enable Pro
+    // plugins — defending belt-and-braces against browser-vendor differences
+    // where disabled checkboxes occasionally fire 'change' on programmatic
+    // flips is unnecessary here because the disabled flag is set in markup;
+    // belt-and-braces re-confirm from the data-plugin-tier attribute.
+    root.querySelectorAll('input[data-plugin-id]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = cb.getAttribute('data-plugin-id');
+        const tier = cb.getAttribute('data-plugin-tier');
+        if (!isUserPro() && tier === 'pro') {
+          cb.checked = false;
+          localStorage.setItem('plugin_' + id, 'false');
+          // Pro-locked clears also update localStorage.plugin_<id>; the banner
+          // wants the new state, not the stale one from before the click.
+          if (typeof window.globalCheckMissingApiKeys === 'function') {
+            try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+          }
+          flashSaved(root);
+          return;
+        }
+        const desired = cb.checked;
+        localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: { ['plugin_' + id]: desired ? 'true' : 'false' } })
+          }).catch(() => {});
+        } catch (e) {}
+        if (typeof window.globalApplyPlugins === 'function') {
+          window.globalApplyPlugins();
+        }
+        // Re-check the dashboard missing-key banner after any plugin toggle —
+        // the disabled-then-reenabled path doesn't write localStorage when
+        // cb.checked stays the same, but pro-locked clears above do, and we
+        // want the banner to disappear the moment there are zero mismatches.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        flashSaved(root);
+      });
+    });
+
+    // API key "Configure" CTAs (now scroll within the Prefs modal to the
+    // API Keys section instead of opening the standalone ApiKeyManager).
+    // The legacy standalone modal stays intact for direct callers.
+    root.querySelectorAll('button[data-configure-key]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const secEl = document.getElementById('sec-apikeys');
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const prefRoot = btn.closest('.pref-root');
+        const nav = prefRoot && prefRoot.querySelector('.pref-sidenav');
+        if (nav) {
+          nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+          const link = nav.querySelector('[data-section-target="apikeys"]');
+          if (link) link.classList.add('active');
+        }
+      });
+    });
+
+    // API key inputs — live format validation surfaces in a coloured hint
+    // line under the input (and a matching border on the input itself).
+    // Saving is gated by the validator: empty inputs POST as a clear,
+    // well-formed input POSTs the value, malformed input surfaces a
+    // toast and skips the POST so the user can fix the format.
+    const keyDebounceTimers = {};
+    root.querySelectorAll('input[data-api-key-input]').forEach(input => {
+      const keyName = input.getAttribute('data-api-key-input');
+      const info = API_KEY_INFO.find(k => k.keyName === keyName);
+      const applyVisualState = () => {
+        if (!info) return;
+        const msg = validationMessage(info, input.value || '');
+        const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
+        if (hintEl) {
+          hintEl.textContent = msg.text;
+          hintEl.setAttribute('data-api-validation-tone', msg.tone);
+          hintEl.style.cssText = 'font-size: 10px; font-weight: 700; margin-top: 4px; ' + VALIDATION_TONE_CSS[msg.tone];
+        }
+        input.style.borderColor = VALIDATION_INPUT_BORDER[msg.tone];
+      };
+      applyVisualState();
+      input.addEventListener('input', () => {
+        applyVisualState();
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        keyDebounceTimers[keyName] = setTimeout(() => persistApiKey(root, keyName, input.value), 600);
+      });
+      input.addEventListener('blur', () => {
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        persistApiKey(root, keyName, input.value);
+      });
+    });
+
+    // Notification toggles (only rendered for Pro users).
+    root.querySelectorAll('.pref-notif-toggle').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const key = cb.getAttribute('data-notif-key');
+        window.globalSetNotificationPref(key, cb.checked);
+        const lbl = cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        flashSaved(root);
+      });
+    });
+
+    // Inspiration source toggles — "at least one" rule mirrors the legacy
+    // standalone dialog's behaviour. Toggle writes localStorage.insp_<key>;
+    // the dashboard's generate / refresh picks up the change on the next
+    // render (no extra plumbing).
+    root.querySelectorAll('.pref-insp-toggle').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const key = cb.getAttribute('data-insp-key');
+        if (!key) return;
+        if (!cb.checked) {
+          const stillEnabled = Array.from(root.querySelectorAll('.pref-insp-toggle'))
+            .filter((el) => el !== cb && el.checked).length;
+          if (stillEnabled === 0) {
+            cb.checked = true;
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('At least one inspiration source must remain enabled.', 'error');
+            }
+            return;
+          }
+        }
+        localStorage.setItem('insp_' + key, cb.checked ? 'true' : 'false');
+        const lbl = cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        flashSaved(root);
+      });
+    });
+
+    // Scrollspy: mark the side-nav item whose section is closest to the
+    // top of the scrolling [data-pref-main] viewport. Pairs with the click
+    // handler above so manual jumps and free-form scrolling stay in sync.
+    // Throttled via requestAnimationFrame so the per-frame listener cost
+    // stays bounded even on long plugin lists.
+    const prefMain = document.querySelector('.pref-main[data-pref-main]') || document.querySelector('[data-pref-main]');
+    const sideNav = root.querySelector('.pref-sidenav');
+    const navItems = Array.from(root.querySelectorAll('[data-section-target]'));
+    if (prefMain && sideNav && navItems.length) {
+      let spyRafPending = false;
+      const applyActive = () => {
+        spyRafPending = false;
+        if (!prefMain) return;
+        const containerTop = prefMain.getBoundingClientRect().top;
+        let bestId = navItems[0].getAttribute('data-section-target');
+        for (const link of navItems) {
+          const secId = link.getAttribute('data-section-target');
+          const secEl = document.getElementById(secId);
+          if (!secEl) continue;
+          const rect = secEl.getBoundingClientRect();
+          // Section is "current" once its top has crossed just below the
+          // viewport top. We use a -8px bias so the highlight flips right
+          // when the next header bumps into the viewport edge.
+          if (rect.top - containerTop <= 8) bestId = secId;
+        }
+        navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
+      };
+      prefMain.addEventListener('scroll', () => {
+        if (spyRafPending) return;
+        spyRafPending = true;
+        requestAnimationFrame(applyActive);
+      });
+      // Run once so the freshly-opened section is correct without a touch.
+      requestAnimationFrame(applyActive);
+    }
+
+    // Default active section: either the caller-requested one (e.g. 'plugins'
+    // from the hamburger menu), or the first item in the side-nav.
+    let activeLink = null;
+    if (initialSection) {
+      activeLink = root.querySelector(`[data-section-target="${initialSection}"]`);
+      const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
+      if (secEl) secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+    if (!activeLink) activeLink = root.querySelector('[data-section-target]');
+    if (activeLink) activeLink.classList.add('active');
+  }
+
+  function flashSaved(root) {
+    // The single Auto-saved chip lives in the modal header (no longer
+    // duplicated per section). Walk up from `root` (the section main) to
+    // the modal-level `[data-pref-root]` container so the chip flashes
+    // regardless of which section triggered the save.
+    const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
+    const chips = scope.querySelectorAll('[data-autosave-status]');      chips.forEach(chip => {
+        chip.textContent = '💾 Saved ✓';
+        chip.style.background = 'rgba(46,204,113,0.25)';
+        setTimeout(() => {
+          chip.textContent = '💾 Auto-saved';
+          chip.style.background = 'rgba(46,204,113,0.15)';
+        }, 1300);
+      });
+  }
+
+  // Persist a single API key (alongside the staged values from the other
+  // two inputs) to /api/auth/api-keys. On success, refresh the status pill
+  // and the masked placeholder, update window.currentPluginsApiKeys, flash
+  // the Auto-saved chip, and surface a small toast — same UX as the legacy
+  // globalSaveSingleApiKey but stays inside the Prefs modal.
+  //
+  // Validation gate: malformed values are rejected before the network
+  // round-trip so the server never receives a bogus key. Empty input still
+  // POSTs (the server treats empty as a key-clear), but malformed input
+  // surfaces an error toast and keeps the user's edit intact.
+  function persistApiKey(root, keyName, value) {
+    if (typeof fetch !== 'function') return;
+    const info = API_KEY_INFO.find(k => k.keyName === keyName);
+    const trimmed = (value || '').trim();
+    if (trimmed.length > 0 && info) {
+      const result = validateApiKey(info, trimmed);
+      if (!result.ok && result.reason !== 'empty') {
+        // Skip the POST; the visual state already shows the format issue.
+        // Surface a toast so the user understands why the green Auto-saved
+        // chip didn't light up — silent rejection is worse UX.
+        if (typeof globalShowToast === 'function') {
+          const reasonText = result.reason === 'tooShort'
+            ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
+            : ' has invalid characters';
+          globalShowToast(info.displayName + reasonText + '. Not saved.', 'error');
+        }
+        return;
+      }
+    }
+    // CRITICAL: payload MUST seed from the in-memory cache, NOT iterate
+    // every input. Inputs render with `placeholder` set to the masked key
+    // tail but `input.value === ''` (we never repopulate the value
+    // attribute for security — a shoulder-surfer could otherwise read it
+    // out of DevTools). Reading input.value for unedited fields would
+    // send `''` and the server's `/api/auth/api-keys` replace-merge would
+    // wipe those sibling keys. Always start from window.currentPluginsApiKeys.
+    const payload = { ...(window.currentPluginsApiKeys || {}) };
+    // Now write the field actually being saved — `value` is the string
+    // passed by the caller (the input's current content); fall back to
+    // '' so a key clear still works.
+    payload[keyName] = value || '';
+    fetch('/api/auth/api-keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(res => (res && typeof res.json === 'function') ? res.json() : {})
+      .then(data => {
+        if (!data || data.success === false) {
+          // Surface server-side validation/network failures so the user
+          // isn't left wondering why the green Auto-saved chip never lit up.
+          if (typeof globalShowToast === 'function') {
+            const msg = (data && data.error) ? data.error : ('Failed to save ' + (info ? info.displayName : 'API key') + '.');
+            globalShowToast(msg, 'error');
+          }
+          return;
+        }
+        window.currentPluginsApiKeys = { ...(window.currentPluginsApiKeys || {}), ...payload };
+        const pill = root.querySelector('[data-api-status="' + keyName + '"]');
+        const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
+        if (pill) {
+          if (trimmed.length > 0) {
+            pill.textContent = '✓ Configured';
+            pill.style.background = 'rgba(46,204,113,0.15)';
+            pill.style.color = '#2ecc71';
+            if (matchingInput) matchingInput.placeholder = '••••••••' + trimmed.slice(-4);
+          } else {
+            pill.textContent = '⚠️ Missing';
+            pill.style.background = 'rgba(241,196,15,0.15)';
+            pill.style.color = '#f1c40f';
+            if (matchingInput) matchingInput.placeholder = 'Paste your API key…';
+          }
+        }
+        flashSaved(root);
+        if (info && typeof globalShowToast === 'function') {
+          globalShowToast(info.displayName + ' API key saved.', 'success');
+        }
+        // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
+        // has been updated — if this save was triggered from a banner click, the banner
+        // should disappear; if it was a manual edit, the banner should reflect the new state.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+      })
+      .catch(() => {
+        // Network failure (offline, CSP, etc.) — show a toast so the user
+        // knows their edit didn't persist silently.
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Network error — ' + (info ? info.displayName : '') + ' API key not saved.', 'error');
+        }
+      });
+  }
+
+  window.globalOpenPreferencesModal = globalOpenPreferencesModal;
+
+  /**
+   * globalHighlightApiKeyCard(keyName)
+   * Called by the dashboard banner after globalOpenPreferencesModal('apikeys')
+   * has mounted the API keys section. Scrolls the matching card into view
+   * and pulses a 2.5s amber-aura highlight so the user lands directly on
+   * the key they came to enter. Idempotent — calling twice is harmless.
+   */
+  window.globalHighlightApiKeyCard = function (keyName) {
+    if (!keyName) return;
+    const card = document.querySelector('[data-api-key-card="' + keyName + '"]');
+    if (!card) return;
+    // Mark first so any parallel mark-then-scroll is idempotent.
+    card.setAttribute('data-highlight-pulse', '1');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.style.transition = 'box-shadow 0.6s ease, border-color 0.6s ease, transform 0.6s ease';
+    card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.85), 0 0 22px rgba(241,196,15,0.45)';
+    card.style.borderColor = '#f1c40f';
+    card.style.transform = 'translateZ(0) scale(1.015)';
+    setTimeout(() => {
+      card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.4), 0 0 26px rgba(241,196,15,0.6)';
+    }, 350);
+    setTimeout(() => {
+      card.style.boxShadow = '';
+      card.style.borderColor = '';
+      card.style.transform = '';
+      card.removeAttribute('data-highlight-pulse');
+    }, 2500);
+  };
+</script>
+
+  <script>
+  /**
+   * Component_OnboardingSpotlight.html
+   * Minimal first-launch tip pointing at the new Preferences hub.
+   *
+   * Shows a soft banner once per browser (dismissed via "Got it" → set
+   * localStorage `pref_tour_dismissed=1`). Does NOT block the dashboard;
+   * auto-dismisses after 12s.
+   */
+  (function mountOnboardingSpotlight() {
+    // Defer until DOM is ready and core handlers exist.
+    const start = () => {
+      if (localStorage.getItem('pref_tour_dismissed') === '1') return;
+      if ((typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() !== 'basic') return;
+
+      // Avoid stacking duplicate banners
+      if (document.getElementById('pref-onboarding-banner')) return;
+
+      const banner = document.createElement('div');
+      banner.id = 'pref-onboarding-banner';
+      banner.style.cssText = `
+        position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 460px;
+        margin: 0 auto; padding: 14px 16px; z-index: 15000;
+        background: linear-gradient(135deg, rgba(52,152,219,0.18), rgba(162,155,254,0.18));
+        border: 1px solid rgba(52,152,219,0.35); border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+        color: #fff; font-family: system-ui, -apple-system, sans-serif;
+        display: flex; align-items: center; gap: 12px;
+        opacity: 0; transform: translateY(20px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      `;
+      banner.innerHTML = `
+        <div style="font-size: 24px; flex-shrink: 0;">🎯</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;">New: Preferences Hub</div>
+          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-shrink: 0;">
+          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">OPEN</button>
+          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'">Got it</button>
+        </div>
+      `;
+      document.body.appendChild(banner);
+
+      requestAnimationFrame(() => {
+        banner.style.opacity = '1';
+        banner.style.transform = 'translateY(0)';
+      });
+
+      const dismiss = (openAfter) => {
+        banner.style.opacity = '0';
+        banner.style.transform = 'translateY(8px)';
+        setTimeout(() => banner.remove(), 350);
+        localStorage.setItem('pref_tour_dismissed', '1');
+        if (openAfter && typeof window.globalOpenPreferencesModal === 'function') {
+          window.globalOpenPreferencesModal();
+        }
+      };
+
+      document.getElementById('pref-tour-open-btn').addEventListener('click', () => dismiss(true));
+      document.getElementById('pref-tour-got-it-btn').addEventListener('click', () => dismiss(false));
+
+      // Auto-dismiss after 12s (but never auto-opens).
+      setTimeout(() => {
+        if (banner.isConnected) {
+          banner.style.opacity = '0';
+          banner.style.transform = 'translateY(8px)';
+          setTimeout(() => banner.remove(), 350);
+          localStorage.setItem('pref_tour_dismissed', '1');
+        }
+      }, 12000);
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start, { once: true });
+    } else {
+      // Defer slightly so dashboard route logic settles first.
+      setTimeout(start, 2500);
+    }
+  })();
+</script>
+
   <script>
   /**
    * Client_Modals.html
@@ -18136,7 +18941,7 @@ document.addEventListener('click', (event) => {
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
       case 'allGearManager': globalOpenAllGearManagerDirect(); break;
-      case 'plugins': globalOpenPluginsModal(); break;
+      case 'plugins': window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'); break;
       case 'bmc': window.open('https://www.buymeacoffee.com/atb1983', '_blank'); break;
       case 'map': window.globalOpenMap(); break;
       case 'importCsv': window.globalStartImportFlow(); break;
@@ -18322,6 +19127,14 @@ document.addEventListener('click', (event) => {
   function globalUpdateUserAvatar() {
     if (typeof window.globalRosterService === 'undefined') return;
     const mainMember = window.globalRosterService.getExplorers()[0];
+    // Read tier once per pass so every avatar keeps its badge in sync.
+    // 'pro' => prepend the amber PRO pill anchored top-right (negative
+    // offsets so it overlaps the avatar edge and stays visible on any
+    // background); 'basic' / unknown leaves avatars bare.
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const proPillHtml = userPro
+      ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
+      : '';
     if (mainMember) {
       const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
       avatarEls.forEach(el => {
@@ -18337,15 +19150,35 @@ document.addEventListener('click', (event) => {
         el.style.position = 'relative';
         
         if (el.id === 'profile-user-avatar') {
-          el.innerHTML = `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+          el.innerHTML = proPillHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
         } else {
           el.textContent = '';
-          el.innerHTML = `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+          el.innerHTML = proPillHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
         }
       });
     }
   }
   window.globalUpdateUserAvatar = globalUpdateUserAvatar;
+
+  /**
+   * Toggle the PRO badge on every visible avatar in place — for use when
+   * the user flips BASIC <-> PRO in the Preferences tier switcher so the
+   * badge reflects the new state without rebuilding the whole avatar (the
+   * background image and explorer emoji stay intact).
+   */
+  function globalApplyProBadgeToAvatars() {
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const pillHtml = `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-pro-pill');
+      if (userPro && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userPro && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
   function globalUpdateUserInfo() {
     // Fetch user info from server
@@ -18355,6 +19188,19 @@ document.addEventListener('click', (event) => {
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          // Cache identity for components that need to render a user chip
+          // (e.g. Component_Preferences.html's User Identity Header) without
+          // round-tripping /api/auth/check. Sync displays only, no auth here.
+          window.__userIdentity = {
+            displayName: user.displayName || user.username || 'User',
+            email: user.email || '',
+            initial: initial,
+            avatarUrl: (typeof window.globalRosterService !== 'undefined')
+              ? ((window.globalRosterService.getExplorers()[0] && window.globalRosterService.getExplorers()[0].imgUrl) || '')
+              : '',
+            tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
+            isDeveloper: !!user.isDeveloper
+          };
           
           // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {
@@ -19050,6 +19896,16 @@ function globalChangeStep(stepNumber) {
   
   const setupHeader = document.getElementById('setup-header');
   if (setupHeader) setupHeader.classList.toggle('hidden', stepNumber === 0);
+
+  // Refresh the missing-API-key warning banner whenever the dashboard
+  // (#step-0) becomes the active step. This catches nav-back-to-dashboard
+  // moments where the user just toggled a plugin or saved a key on another
+  // step and re-entered the dashboard. If the helper isn't loaded yet
+  // (Stack ordering race on cold boot), skip — the dashboard init script
+  // already runs the check on its own mount.
+  if (stepNumber === 0 && typeof window.globalCheckMissingApiKeys === 'function') {
+    try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+  }
 
   if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);

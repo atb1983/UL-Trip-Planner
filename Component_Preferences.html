@@ -528,18 +528,18 @@
     // markup stays declarative and the template-literal substitutions stay
     // unnested (avoids an unescaped-quote parse trap inside `${}`).
     const tierSegHtml = `
-      <div data-tier-segmented
-        style="display: flex; align-self: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px;">
-        <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
-          style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
-          👤 Basic
-        </button>
-        <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
-          style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
-          ⭐ Pro
-        </button>
-      </div>
-    `;
+  <div data-tier-segmented
+    style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+    <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
+      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+      👤 Basic
+    </button>
+    <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
+      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+      ⭐ Pro
+    </button>
+  </div>
+`;
 
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
