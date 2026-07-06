@@ -370,7 +370,15 @@ function globalUpdateWeatherCard(r) {
   console.log("> [CLIENT] globalUpdateWeatherCard called.");
 
   if (!r || !r.weather) {
-    console.warn("> [CLIENT] globalUpdateWeatherCard: Missing 'r' or 'r.weather' object. Cannot update weather card.");
+    console.warn("> [CLIENT] globalUpdateWeatherCard: Missing 'r' or 'r.weather' object. Rendering unavailable state.");
+    // The server returns r.weather === null when the user hasn't set an
+    // OpenWeather key (or the request failed). The card now stays in the
+    // grid as a warning tile instead of bailing out silently — earlier
+    // behaviour left the user staring at "FORECAST / --°C" with no
+    // indication of why the data was missing. The CTA opens Preferences
+    // straight at the API Keys section so the user can add the key in
+    // one click without hunting for the right modal.
+    globalRenderWeatherUnavailable(r);
     return;
   }
 
@@ -441,6 +449,54 @@ function globalUpdateWeatherCard(r) {
   }
 
 }
+
+/**
+ * Renders the weather card in its "unavailable" state when r.weather is
+ * missing. The card stays in the grid (the user keeps the slot to learn
+ * WHY the data is missing) and the expanded view shows a friendly warning
+ * + CTA into Preferences → API Keys. The summary header is updated so the
+ * minimized state reads "WEATHER UNAVAILABLE / ⚠️" instead of the default
+ * "FORECAST / --°C" (which would otherwise look like an unfinished load).
+ *
+ * Solar ribbon / forecast table are wiped to avoid a half-rendered card
+ * where a stale row peeks through behind the warning panel.
+ */
+function globalRenderWeatherUnavailable(r) {
+  const card = document.getElementById('weather-card-id');
+  if (!card) return;
+  const gridIcon = document.getElementById('weather-icon-grid');
+  if (gridIcon) gridIcon.innerText = '⚠️';
+  const title = document.getElementById('weather-title');
+  if (title) title.innerText = 'WEATHER UNAVAILABLE';
+  const snapshotIcon = document.getElementById('weather-snapshot-icon');
+  if (snapshotIcon) snapshotIcon.innerText = '⚠️';
+  const snapshotTemp = document.getElementById('weather-snapshot-temp');
+  if (snapshotTemp) snapshotTemp.innerText = '--°C';
+  const snapshotSev = document.getElementById('weather-snapshot-severity');
+  if (snapshotSev) snapshotSev.innerHTML = '';
+  const pGrid = document.getElementById('weather-briefing-grid-injection');
+  if (pGrid) {
+    pGrid.innerHTML = `
+      <div style="background: rgba(241,196,15,0.08); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 20px; text-align: center; margin: 12px 0;">
+        <div style="font-size: 36px; margin-bottom: 8px;">⚠️</div>
+        <div style="font-weight: 800; color: #f1c40f; font-size: 14px; margin-bottom: 6px;">Weather Data Unavailable</div>
+        <div style="color: #aaa; font-size: 12px; line-height: 1.5; max-width: 320px; margin: 0 auto;">Live forecasts require an OpenWeather API key. The rest of the briefing (gear, nutrition, advice) is intact — add a key any time to enable the forecast card.</div>
+        <button type="button" onclick="if(window.globalOpenPreferencesModal){window.globalOpenPreferencesModal('apikeys');}"
+          style="margin-top: 14px; background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.4); color: #f1c40f; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 800;">
+          🔑 ADD API KEY
+        </button>
+      </div>
+    `;
+  }
+  const pTable = document.getElementById('weather-forecast-table-container');
+  if (pTable) pTable.innerHTML = '';
+  const pSolar = document.getElementById('weather-solar-ribbon-injection');
+  if (pSolar) pSolar.innerHTML = '';
+  // Also wipe the date label in the summary so we don't show a stale weekday.
+  const headerSmall = card.querySelector('summary small');
+  if (headerSmall) headerSmall.innerText = '• Add API key to enable';
+}
+window.globalRenderWeatherUnavailable = globalRenderWeatherUnavailable;
 
 /**
  * Populates the Insight card.

@@ -83,6 +83,54 @@ function startDashboardCountdown(r) {
 }
 window.startDashboardCountdown = startDashboardCountdown;
 
+/**
+ * Smoothly reveals a destination view underneath the loading overlay.
+ *
+ * The destination is unhidden first so the browser starts laying it out,
+ * then we wait TWO animation frames (a single rAF runs before the view
+ * removal has been composited), then trigger the loader's CSS fade-out.
+ * Without this sequencing, the loader's opacity transition begins on the
+ * same tick as the view reveal and the user sees a momentary dark frame
+ * as the loader fades against an unrendered destination.
+ *
+ * A short view-reveal animation is also applied to the destination so
+ * the new content eases in (slight opacity + blur unblur) rather than
+ * appearing fully formed. The animation class is auto-stripped after
+ * the transition ends so future step navigations (which use .setup-step's
+ * tabFadeIn) are unaffected.
+ *
+ * Safe to call when the loader is already hidden — the hide step is a
+ * no-op and only the view-reveal anim plays (or does nothing if the view
+ * is already on screen).
+ */
+function globalRevealAfterLoader(viewEl) {
+  if (!viewEl) return;
+  const loader = document.getElementById('loader');
+
+  // 1. Reveal the destination view so the browser starts composing it.
+  viewEl.classList.remove('hidden');
+  viewEl.classList.add('view-reveal-anim');
+
+  // 2. Strip the anim class after the transition ends. Doing it via a
+  //    timeout is fine because the keyframes run to completion; if the
+  //    user navigates away mid-anim the worst case is the class is
+  //    present for an extra tick, which is invisible to the user.
+  setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
+
+  // 3. Wait for the next TWO animation frames. A single rAF runs before
+  //    the browser has composited the view removal; the second rAF
+  //    guarantees the destination is on screen before the loader fade
+  //    starts, eliminating the dark-frame gap between the two layers.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (loader && !loader.classList.contains('hidden')) {
+        loader.classList.add('hidden');
+      }
+    });
+  });
+}
+window.globalRevealAfterLoader = globalRevealAfterLoader;
+
 window.addEventListener('load', function() {
   // 1. Version-based Cache Busting: Detect if app was updated
   const savedVersion = localStorage.getItem('app_deployment_version');
@@ -153,13 +201,13 @@ window.addEventListener('load', function() {
     lastApiResult = cachedResult;
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
-      globalDraw(cachedResult, target);
-    } else if (showDashboardPref) {
-      updateActiveMissionSummaryCard(cachedResult);
-      globalChangeStep(0);
-      document.getElementById('setup-view').classList.remove('hidden');
-      document.getElementById('loader').classList.add('hidden');
-    }
+      globalDraw(cachedResult, target);      } else if (showDashboardPref) {
+        updateActiveMissionSummaryCard(cachedResult);
+        globalChangeStep(0);
+        // Use the loader-aware reveal so the cached dashboard eases in
+        // instead of popping against the still-fading loader overlay.
+        globalRevealAfterLoader(document.getElementById('setup-view'));
+      }
   }
 
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
@@ -225,8 +273,10 @@ window.addEventListener('load', function() {
           } catch(e) {}
         }
 
-        if (loader) loader.classList.add('hidden'); // Hide loader
-        if (setupView) setupView.classList.remove('hidden');
+        // Hide loader and reveal the dashboard in one sequenced transition
+        // (double rAF + view-reveal-anim) so the user doesn't see a dark
+        // frame between the loader fading and the destination painting.
+        globalRevealAfterLoader(setupView);
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
         globalUpdateDashboardDynamicGreeting();
       } else {
@@ -308,10 +358,8 @@ window.addEventListener('load', function() {
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
             if (window.isMissionCompleted) {
-              if (loader) loader.classList.add('hidden');
+              globalRevealAfterLoader(document.getElementById('setup-view'));
               updateActiveMissionSummaryCard(lastApiResult); 
-              const setupView = document.getElementById('setup-view');
-              if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
@@ -336,9 +384,8 @@ window.addEventListener('load', function() {
               initialTargetTab = 'briefing'; // Default to briefing if not locked
             }
 
-              if (loader) loader.classList.add('hidden');
+              globalRevealAfterLoader(setupView);
               updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
-              if (setupView) setupView.classList.remove('hidden');
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
@@ -348,9 +395,7 @@ window.addEventListener('load', function() {
           }
           globalUpdateActiveMissionBadgeVisibility();
         } else {
-          if (loader) loader.classList.add('hidden');
-          const setupView = document.getElementById('setup-view');
-          if (setupView) setupView.classList.remove('hidden');
+          globalRevealAfterLoader(document.getElementById('setup-view'));
           if (showDashboard) globalChangeStep(0);
           else globalChangeStep(1); 
           globalDisplayMissionCompletedStatus();
@@ -713,22 +758,24 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   }
   }; // end doRpcCall
 
-  // Check if weather API key is missing for non-developer users
+  // OpenWeather key check — soft-fail. Earlier revisions BLOCKED the plan
+  // with ApiKeyManager.showModal() when the user hadn't set a key yet, but
+  // that turned "I want to see my gear/journal/advice without a forecast"
+  // into a hard stop. The new contract: warn the user that the weather
+  // card will be unavailable, then proceed with the RPC. The server
+  // returns r.weather === null when no key is configured, and
+  // globalRenderWeatherUnavailable turns that into a friendly warning
+  // state with a CTA into Preferences → API Keys. The user can review
+  // the rest of the briefing (gear, nutrition, advice, journal) and add
+  // the key any time to unlock the forecast.
   if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
     fetch('/api/auth/api-keys')
       .then(r => r.json())
       .then(data => {
         if (!data.isDeveloper && !data.apiKeys?.openweather) {
-          // Show API key modal instead of using fallback key
-          window.ApiKeyManager.showModal().then(saved => {
-            if (saved) {
-              // Reset processing flag so retry isn't blocked
-              isProcessing = false;
-              // Keys saved — retry the mission plan with fresh weather data
-              process(forceRefresh || true, isSilent, targetTab, callback);
-            }
-          });
-          return;
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable. Add it in Preferences → API Keys.', 'warn');
+          }
         }
         doRpcCall();
       })
