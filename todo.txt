@@ -3,8 +3,6 @@
 
 
 Login, 
- - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
- - if we just register an user, we can try to log the user in as we should also remember teh credentials
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
