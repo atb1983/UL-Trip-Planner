@@ -1,0 +1,601 @@
+<script>
+  /**
+   * Component_Preferences.html
+   * Unified Preferences hub — now hosts the plugin manager that used to
+   * live in Component_PluginsManager.html's standalone modal.
+   *
+   * Sections (side-nav):
+   *   - 🎨 Preferences   Activities / Units / Ultralight / History toggles.
+   *   - 🧩 Plugins       Basic + Pro plugin toggles, with API-key CTAs.
+   *                       Source of truth: Component_PluginsManager.html
+   *                       (canonical `pluginList`) — accessed via
+   *                       window.globalGetPluginCatalog() to avoid drift.
+   *   - 🔔 Notifications Pro-only — celestial events + weather advisories.
+   *
+   * Auto-save per toggle/segment writes to localStorage and flashes an
+   * "Auto-saved" chip in the section header. Server persistence is best-
+   * effort via POST /api/auth/preferences on each toggle.
+   */
+
+  const PREFERENCES_NAV = [
+    { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
+    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins' },
+    { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true }
+  ];
+
+  // Visual accent per category (matches the legacy modal's grouped headers).
+  const PLUGIN_CATEGORIES = {
+    'Meteorology':       '#2ecc71',
+    'Astronomy':         '#9b59b6',
+    'Location Services': '#3498db',
+    'Planning Utilities':'#f1c40f'
+  };
+
+  function isUserPro() {
+    return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+  }
+
+  // ── Plugin rendering ─────────────────────────────────────────────────────
+  function renderPluginCard(p, tier, userApiKeys) {
+    const userPro = isUserPro();
+    const stored = localStorage.getItem(`plugin_${p.id}`);
+    // Default-rule parity with the legacy modal:
+    //   - Pro user: respect localStorage (default-on via !== 'false').
+    //   - Basic user: basic plugins default-on; pro plugins always OFF,
+    //     even if localStorage carries a stale 'true' from a previous Pro
+    //     session — we visually flip them off and write 'false' back.
+    const isProLocked = tier === 'pro' && !userPro;
+    if (isProLocked && stored === 'true') {
+      try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) {}
+    }
+    const isChecked = isProLocked ? false : (stored !== 'false');
+
+    const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
+      ? (window.globalGetPluginKeysMap()[p.id] || null)
+      : null;
+    let keyBadgeHtml = '';
+    // Key CTAs only matter for pro users who *can* enable the plugin.
+    // Suppress for basic users (their pro plugin is locked anyway) and for
+    // plugins that don't require a key.
+    if (keyInfo && userPro) {
+      const hasKey = ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0;
+      if (hasKey) {
+        keyBadgeHtml = `<div style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+      } else {
+        keyBadgeHtml = `
+          <div style="margin-top: 6px;">
+            <button type="button" data-configure-key="${p.id}"
+              style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
+              onmouseover="this.style.background='rgba(241,196,15,0.25)'"
+              onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+              ⚠️ Configure key
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
+    const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
+    return `
+      <div data-plugin-card="${p.id}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; ${isProLocked ? 'opacity: 0.55;' : ''}">
+        <div style="display: flex; align-items: start; gap: 10px;">
+          <div style="font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0;">${p.icon}</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span style="font-size: 12px; font-weight: 800; color: #fff;">${p.label}</span>
+              <span style="font-size: 8px; font-weight: 900; background: ${badgeColor}; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">${badgeText}</span>
+            </div>
+            <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${p.desc}</div>
+            ${keyBadgeHtml}
+          </div>
+          <input type="checkbox" data-plugin-id="${p.id}" data-plugin-tier="${tier}" ${isChecked ? 'checked' : ''} ${isProLocked ? 'disabled' : ''}
+            style="width: 18px; height: 18px; cursor: ${isProLocked ? 'not-allowed' : 'pointer'}; margin: 0; flex-shrink: 0;" />
+        </div>
+        ${isProLocked ? '<div style="font-size: 9px; color: #f1c40f; font-weight: 700; text-align: right;">Upgrade to Pro to enable</div>' : ''}
+      </div>
+    `;
+  }
+
+  function renderPluginsPanel(tiers, userApiKeys) {
+    const userPro = isUserPro();
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    if (!catalog.length) {
+      // Fallback: catalog helper isn't loaded (e.g. very early boot or a
+      // partial include). Render an explicit empty state so the user
+      // understands why nothing appears here.
+      return `
+        <div class="pref-section" id="sec-plugins" data-section="plugins">
+          <header>
+            <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🧩 PLUGINS</h3>
+            <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+          </header>
+          <div style="padding: 18px; color: #888; font-size: 12px;">Plugin catalog not available. The Plugins module failed to load.</div>
+        </div>
+      `;
+    }
+    const groups = {};
+    catalog.forEach(p => {
+      const cat = p.category || 'Planning Utilities';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(p);
+    });
+    const sortedCats = Object.keys(groups).sort();
+    let html = `
+      <div class="pref-section" id="sec-plugins" data-section="plugins">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🧩 PLUGINS</h3>
+          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+        </header>
+        ${!userPro ? `
+          <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 22px;">⭐</div>
+            <div style="flex: 1;">
+              <div style="font-weight: 800; font-size: 13px; color: #f1c40f;">Basic User Mode</div>
+              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic plugins are enabled below. Pro plugins are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+            </div>
+          </div>
+        ` : ''}
+    `;
+    sortedCats.forEach(cat => {
+      const color = PLUGIN_CATEGORIES[cat] || '#aaa';
+      groups[cat].sort((a, b) => a.label.localeCompare(b.label));
+      html += `
+        <div style="margin-bottom: 8px;">
+          <h4 style="margin: 6px 0 8px 0; font-size: 10px; font-weight: 800; color: ${color}; text-transform: uppercase; letter-spacing: 1.2px;">${cat}</h4>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+            ${groups[cat].map(p => renderPluginCard(p, (tiers && tiers[p.id]) || p.tier, userApiKeys)).join('')}
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+    return html;
+  }
+
+  // ── Notifications prefs (Pro only) ────────────────────────────────────────
+  window.globalGetNotificationPrefs = function () {
+    try {
+      return JSON.parse(localStorage.getItem('pref_notifications')) || {
+        celestialNearby: true,
+        weatherAdvisory: true,
+        savedDayWindow: true
+      };
+    } catch (e) {
+      return { celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
+    }
+  };
+
+  window.globalSetNotificationPref = function (key, value) {
+    const prefs = window.globalGetNotificationPrefs();
+    if (!(key in prefs)) return;
+    prefs[key] = !!value;
+    localStorage.setItem('pref_notifications', JSON.stringify(prefs));
+  };
+
+  // ── Preferences section renderer ────────────────────────────────────────
+  function renderPreferencesPanel() {
+    const activities = window.UNIFIED_ACTIVITIES || [];
+
+    const activitiesHtml = `
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: rgba(0,0,0,0.15); padding: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+        ${activities.map(act => `
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
+            <input type="checkbox" data-pref-key="activity__${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} class="pref-checkbox" style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
+          </label>
+        `).join('')}
+      </div>
+    `;
+
+    const currentSettingsUnit = localStorage.getItem('agm-weight-unit') !== 'oz' ? 'g' : 'oz';
+    const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
+    const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+    const ultralightDisabledForBasic = !isUserPro();
+    const historyDisabledForBasic = !isUserPro();
+
+    return `
+      <div class="pref-section" id="sec-preferences" data-section="preferences">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🎨 PREFERENCES</h3>
+          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+        </header>
+        <div class="pref-card">
+          <div class="pref-card-icon">🏃</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Setup Activities</div>
+            <div class="pref-card-desc">Show activity options on the stepper. At least 1 must remain enabled.</div>
+            ${activitiesHtml}
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">⚖️</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Weight Units</div>
+            <div class="pref-card-desc">Choose the default measurement unit across gear weight displays.</div>
+            <div class="pref-segmented" style="margin-top: 8px;">
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
+            </div>
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">🪶</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Ultralight Loadout Toggle</div>
+            <div class="pref-card-desc">Show the Comfort / Ultralight switcher on the Gear tab. ${ultralightDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
+            <div class="pref-row">
+              <input type="checkbox" id="pref-ultralight" data-pref-key="plugin__ultralight" class="pref-toggle" ${ulEnabled ? 'checked' : ''} ${ultralightDisabledForBasic ? 'disabled' : ''}>
+              <label for="pref-ultralight" class="pref-row-label">${ulEnabled ? 'Enabled' : 'Disabled'}</label>
+            </div>
+          </div>
+        </div>
+        <div class="pref-card">
+          <div class="pref-card-icon">📜</div>
+          <div class="pref-card-body">
+            <div class="pref-card-title">Trip & Search History</div>
+            <div class="pref-card-desc">Track recent coordinates search history and archived trip logs. ${historyDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
+            <div class="pref-row">
+              <input type="checkbox" id="pref-history" data-pref-key="plugin__history" class="pref-toggle" ${historyEnabled ? 'checked' : ''} ${historyDisabledForBasic ? 'disabled' : ''}>
+              <label for="pref-history" class="pref-row-label">${historyEnabled ? 'Enabled' : 'Disabled'}</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderNotificationsPanel() {
+    const notifPrefs = window.globalGetNotificationPrefs();
+    const proLocked = !isUserPro();
+    return `
+      <div class="pref-section" id="sec-notifications" data-section="notifications">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
+          <span class="pref-autosave-chip" data-autosave-status>Auto-saved</span>
+        </header>
+        ${proLocked ? `
+          <div class="pref-pro-locked-card">
+            <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
+            <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
+            <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
+            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); window.globalOpenPluginsModal && window.globalOpenPluginsModal();">⚡ UPGRADE TO PRO</button>
+          </div>
+        ` : `
+          <div class="pref-card">
+            <div class="pref-card-icon">🔭</div>
+            <div class="pref-card-body">
+              <div class="pref-card-title">Celestial events near saved locations</div>
+              <div class="pref-card-desc">Get a one-time highlight when a notable celestial event (meteor shower, eclipse) lines up with a Favourite Location within ±7 days.</div>
+              <div class="pref-row">
+                <input type="checkbox" id="pref-celestial" class="pref-notif-toggle" data-notif-key="celestialNearby" ${notifPrefs.celestialNearby ? 'checked' : ''}>
+                <label for="pref-celestial" class="pref-row-label">${notifPrefs.celestialNearby ? 'Enabled' : 'Disabled'}</label>
+              </div>
+            </div>
+          </div>
+          <div class="pref-card">
+            <div class="pref-card-icon">⛈️</div>
+            <div class="pref-card-body">
+              <div class="pref-card-title">Weather advisories</div>
+              <div class="pref-card-desc">Surface critical advisories (high winds / floods / heat) for the locations you're actively planning trips to.</div>
+              <div class="pref-row">
+                <input type="checkbox" id="pref-weather" class="pref-notif-toggle" data-notif-key="weatherAdvisory" ${notifPrefs.weatherAdvisory ? 'checked' : ''}>
+                <label for="pref-weather" class="pref-row-label">${notifPrefs.weatherAdvisory ? 'Enabled' : 'Disabled'}</label>
+              </div>
+            </div>
+          </div>
+          <div class="pref-card">
+            <div class="pref-card-icon">📅</div>
+            <div class="pref-card-body">
+              <div class="pref-card-title">Saved trip-day windows</div>
+              <div class="pref-card-desc">Send a reminder 24h before any archived trip date so you can re-review conditions.</div>
+              <div class="pref-row">
+                <input type="checkbox" id="pref-tripday" class="pref-notif-toggle" data-notif-key="savedDayWindow" ${notifPrefs.savedDayWindow ? 'checked' : ''}>
+                <label for="pref-tripday" class="pref-row-label">${notifPrefs.savedDayWindow ? 'Enabled' : 'Disabled'}</label>
+              </div>
+            </div>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function renderSectionPanels(tiers, userApiKeys) {
+    return renderPluginsPanel(tiers || {}, userApiKeys || {})
+      + renderPreferencesPanel()
+      + renderNotificationsPanel();
+  }
+
+  function renderSideNav() {
+    const proLocked = !isUserPro();
+    return `
+      <nav class="pref-sidenav">
+        ${PREFERENCES_NAV.map(item => {
+          if (item.proOnly && proLocked) {
+            return `
+              <a class="pref-sidenav-item locked" href="#${item.section}" data-locked="1" title="Available in Pro User Mode">
+                <span class="pref-sidenav-icon">${item.icon}</span>
+                <span class="pref-sidenav-label">${item.label}</span>
+                <span class="pref-sidenav-pro">PRO</span>
+              </a>`;
+          }
+          return `
+            <a class="pref-sidenav-item" href="#${item.section}" data-section-target="${item.section}">
+              <span class="pref-sidenav-icon">${item.icon}</span>
+              <span class="pref-sidenav-label">${item.label}</span>
+            </a>`;
+        }).join('')}
+      </nav>
+    `;
+  }
+
+  // ── Modal open + async loader ────────────────────────────────────────────
+  // Optional `initialSection` argument ('plugins' | 'preferences' |
+  // 'notifications') lands the user on that side-nav section. Used by the
+  // hamburger-menu Plugins button so a click there opens Preferences at
+  // the Plugin section instead of at the default first entry.
+  function globalOpenPreferencesModal(initialSection) {
+    const tier = isUserPro() ? 'PRO' : 'BASIC';
+    const tierColor = isUserPro() ? '#f1c40f' : '#2ecc71';
+    const tierPill = `<span style="background: ${tierColor}; color: #000; padding: 2px 8px; font-size: 10px; font-weight: 900; border-radius: 4px; letter-spacing: 0.5px;">${tier}</span>`;
+
+    // First paint: shell + side-nav + a loading placeholder in main. The
+    // shell is mounted synchronously so the user sees responsive feedback
+    // even while tiers + API keys are still in flight.
+    const html = `
+      <div class="pref-root" data-pref-root>
+        <header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06);">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 18px;">⚙️</span>
+            <span style="font-weight: 900; font-size: 14px; color: #fff; letter-spacing: 1px; text-transform: uppercase;">Preferences</span>
+            ${tierPill}
+          </div>
+          <button onclick="window.globalCloseWebAppModal()" style="background: none; border: none; color: #888; cursor: pointer; font-size: 22px; line-height: 1; padding: 0;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#888'">×</button>
+        </header>
+        <div class="pref-shell">
+          ${renderSideNav()}
+          <main class="pref-main" data-pref-main>
+            <div style="text-align: center; padding: 60px 20px; color: #888;">
+              <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+              <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <style>
+        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; }
+        .pref-shell { display: grid; grid-template-columns: 200px 1fr; min-height: 540px; }
+        .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
+        .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
+        .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
+        .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
+        .pref-sidenav-icon { font-size: 16px; }
+        .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
+        .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+        .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
+        .pref-section { display: flex; flex-direction: column; gap: 12px; }
+        .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .pref-autosave-chip { font-size: 9px; background: rgba(46,204,113,0.15); color: #2ecc71; font-weight: 800; padding: 3px 8px; border-radius: 10px; letter-spacing: 0.5px; opacity: 0.85; }
+        .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
+        .pref-card:hover { background: rgba(255,255,255,0.05); }
+        .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
+        .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
+        .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
+        .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
+        .pref-segmented { display: inline-flex; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
+        .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+        .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .pref-seg-btn.active { background: #3498db; color: #fff; }
+        .pref-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+        .pref-toggle, .pref-notif-toggle { width: 22px; height: 22px; accent-color: #3498db; cursor: pointer; }
+        .pref-toggle:disabled, .pref-notif-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+        .pref-row-label { font-size: 12px; font-weight: 700; color: #ccc; }
+        .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
+        .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+      </style>
+    `;
+
+    globalShowWebAppModal(html, '⚙️ Preferences', false);
+
+    // Widen the modal so the 2-col plugin grid breathes (default ~600px
+    // minus the 200px side-nav leaves only 400px for content).
+    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+    if (mc) mc.style.maxWidth = '850px';
+
+    // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
+    // Both fetches are failure-tolerant — empty fallbacks keep the modal
+    // usable even if either endpoint is down at open time.
+    Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+      const main = document.querySelector('[data-pref-main]');
+      if (main) {
+        main.innerHTML = renderSectionPanels(tiers, userApiKeys);
+        requestAnimationFrame(() => wirePreferenceHandlers(main, initialSection));
+      }
+    });
+  }
+
+  function fetchPluginTiers() {
+    return new Promise(resolve => {
+      try {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          return resolve({});
+        }
+        google.script.run
+          .withSuccessHandler(res => resolve(res || {}))
+          .withFailureHandler(() => resolve({}))
+          .getPluginTiers();
+      } catch (e) {
+        resolve({});
+      }
+    });
+  }
+
+  function fetchUserApiKeys() {
+    // Failure-tolerant: any throw / non-2xx / non-JSON response falls back
+    // to {}. The promise resolution path itself acts as the safety net;
+    // there's no outer try/catch because every failure mode is already
+    // covered by the .catch() and the `res.json && ...` guard.
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    return new Promise(resolve => {
+      fetch('/api/auth/api-keys')
+        .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
+        .then(data => resolve((data && data.apiKeys) || {}))
+        .catch(() => resolve({}));
+    });
+  }
+
+  // Single wiring pass for every interaction in the modal:
+  //   - side-nav scroll-to-section
+  //   - activities minimum-one guard
+  //   - weight units segmented
+  //   - ultralight / history plugin toggles
+  //   - plugin manager auto-save per toggle
+  //   - API key "Configure" CTAs (close prefs → open ApiKeyManager)
+  //   - notification toggles
+  //   - optionally land on a caller-requested section via `initialSection`
+  function wirePreferenceHandlers(root, initialSection) {
+    // Side-nav: scroll to anchor when clicked, mark current active.
+    root.querySelectorAll('[data-section-target]').forEach(link => {
+      link.addEventListener('click', (ev) => {
+        const target = link.getAttribute('data-section-target');
+        const secEl = document.getElementById(target);
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ev.preventDefault();
+        const nav = link.closest('.pref-sidenav');
+        if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+        link.classList.add('active');
+      });
+    });
+
+    // Activities toggles — enforce "at least one activity enabled".
+    root.querySelectorAll('input[data-pref-key^="activity__"]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const label = cb.getAttribute('data-pref-key').replace('activity__', '');
+        if (!cb.checked) {
+          const enabledCount = Array.from(root.querySelectorAll('input[data-pref-key^="activity__"]'))
+            .filter(el => el !== cb && el.checked).length;
+          if (enabledCount === 0) {
+            cb.checked = true;
+            globalShowToast && globalShowToast('At least one activity must remain enabled.', 'error');
+            return;
+          }
+        }
+        localStorage.setItem('activity_' + label, cb.checked ? 'true' : 'false');
+        flashSaved(root);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Weight units segmented.
+    root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const value = btn.getAttribute('data-pref-key').replace('unit__', '');
+        root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
+        localStorage.setItem('agm-weight-unit', value);
+        if (typeof window.globalSetWeightUnit === 'function') {
+          window.globalSetWeightUnit(value);
+        }
+        flashSaved(root);
+      });
+    });
+
+    // Ultralight / History toggles (rendered in the Preferences section).
+    ['ultralight', 'history'].forEach(id => {
+      const cb = root.querySelector(`input[data-pref-key="plugin__${id}"]`);
+      const lbl = cb && cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+      if (!cb) return;
+      cb.addEventListener('change', () => {
+        if (!isUserPro() && cb.checked) {
+          cb.checked = true;
+          localStorage.setItem('plugin_' + id, 'true');
+        } else {
+          localStorage.setItem('plugin_' + id, cb.checked ? 'true' : 'false');
+        }
+        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        flashSaved(root);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Plugin Manager auto-save per toggle. Basic users cannot enable Pro
+    // plugins — defending belt-and-braces against browser-vendor differences
+    // where disabled checkboxes occasionally fire 'change' on programmatic
+    // flips is unnecessary here because the disabled flag is set in markup;
+    // belt-and-braces re-confirm from the data-plugin-tier attribute.
+    root.querySelectorAll('input[data-plugin-id]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = cb.getAttribute('data-plugin-id');
+        const tier = cb.getAttribute('data-plugin-tier');
+        if (!isUserPro() && tier === 'pro') {
+          cb.checked = false;
+          localStorage.setItem('plugin_' + id, 'false');
+          flashSaved(root);
+          return;
+        }
+        const desired = cb.checked;
+        localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: { ['plugin_' + id]: desired ? 'true' : 'false' } })
+          }).catch(() => {});
+        } catch (e) {}
+        if (typeof window.globalApplyPlugins === 'function') {
+          window.globalApplyPlugins();
+        }
+        flashSaved(root);
+      });
+    });
+
+    // API key "Configure" CTAs (close prefs → open ApiKeyManager). The
+    // && short-circuit protects against the close helper not being loaded;
+    // a thrown close handler is treated as a real bug and not swallowed.
+    root.querySelectorAll('button[data-configure-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.globalCloseWebAppModal && window.globalCloseWebAppModal();
+        setTimeout(() => {
+          if (window.ApiKeyManager && typeof window.ApiKeyManager.showModal === 'function') {
+            window.ApiKeyManager.showModal();
+          }
+        }, 80);
+      });
+    });
+
+    // Notification toggles (only rendered for Pro users).
+    root.querySelectorAll('.pref-notif-toggle').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const key = cb.getAttribute('data-notif-key');
+        window.globalSetNotificationPref(key, cb.checked);
+        const lbl = cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        flashSaved(root);
+      });
+    });
+
+    // Default active section: either the caller-requested one (e.g. 'plugins'
+    // from the hamburger menu), or the first item in the side-nav.
+    let activeLink = null;
+    if (initialSection) {
+      activeLink = root.querySelector(`[data-section-target="${initialSection}"]`);
+      const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
+      if (secEl) secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+    if (!activeLink) activeLink = root.querySelector('[data-section-target]');
+    if (activeLink) activeLink.classList.add('active');
+  }
+
+  function flashSaved(root) {
+    const chips = (root || document).querySelectorAll('[data-autosave-status]');
+    chips.forEach(chip => {
+      chip.textContent = 'Saved ✓';
+      chip.style.background = 'rgba(46,204,113,0.25)';
+      setTimeout(() => {
+        chip.textContent = 'Auto-saved';
+        chip.style.background = 'rgba(46,204,113,0.15)';
+      }, 1300);
+    });
+  }
+
+  window.globalOpenPreferencesModal = globalOpenPreferencesModal;
+</script>

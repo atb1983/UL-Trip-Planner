@@ -4,7 +4,7 @@
 
 
 Login, 
- - register and login shouwld try to keep the same width and height
+ - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
  - if we just register an user, we can try to log the user in
  - verify domain (resend)
  - do not allow to sign in without a verified account
