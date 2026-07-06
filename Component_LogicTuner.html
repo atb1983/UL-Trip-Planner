@@ -2490,7 +2490,16 @@
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      const label = th.innerText.trim() || className.replace('col-', '');
+      // Extract clean column label from the <span> inside <div>, not from the <select> filter
+      const labelSpan = th.querySelector('div > span');
+      let label;
+      if (labelSpan) {
+        const clone = labelSpan.cloneNode(true);
+        const indicator = clone.querySelector('.sort-indicator');
+        if (indicator) indicator.remove();
+        label = clone.textContent.trim();
+      }
+      if (!label) label = className.replace('col-', '').replace(/-/g, ' ');
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
