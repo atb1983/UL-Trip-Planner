@@ -165,6 +165,19 @@
     if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
     if (mb) { mb.style.maxHeight = ''; }
 
+    // Drop decoration injected into modal-header by per-dialog openers
+    // (e.g. Component_Preferences.html's fullscreen toggle button lives
+    // there). Preserve the title chrome + close button so the next dialog
+    // opens with a clean header.
+    const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
+    if (modalHeader) {
+      Array.from(modalHeader.children).forEach(child => {
+        if (child.id !== 'modal-title' && !child.classList.contains('modal-close')) {
+          child.remove();
+        }
+      });
+    }
+
     const step0 = document.getElementById('step-0');
     if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
       window.globalRefreshDashboardExtras();
