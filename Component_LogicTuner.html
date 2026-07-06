@@ -139,15 +139,24 @@
    * Typically called from the Settings dialog.
    */
   function loadGearLogicManager() {
+    console.log("[LOGIC TUNER] loadGearLogicManager() called");
     let container = document.getElementById('logic-manager-root');
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
-      if (iframe) container = iframe.contentDocument.getElementById('logic-manager-root');
+      if (iframe) {
+        console.log("[LOGIC TUNER] loadGearLogicManager: checking iframe for logic-manager-root");
+        container = iframe.contentDocument.getElementById('logic-manager-root');
+      }
     }
-    if (!container) return;
+    if (!container) {
+      console.warn("[LOGIC TUNER] loadGearLogicManager: logic-manager-root not found in document or iframe. Skipping refresh.");
+      return;
+    }
+    console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
     // Use cache if available
     if (cachedLogicHtml) {
+      console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
       window.globalRestoreAllFilters();
       return;
@@ -165,8 +174,10 @@
     const lastApi = window.lastApiResult || (window.parent && window.parent.lastApiResult);
     const currentActivity = (lastApi && lastApi.activity) || 'hiking';
     const dogComing = !!(lastApi && lastApi.dogComing);
+    console.log("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
     google.script.run
       .withSuccessHandler(html => {
+        console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
@@ -182,6 +193,11 @@
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
         }
+        console.log("[LOGIC TUNER] loadGearLogicManager: refresh complete");
+      })
+      .withFailureHandler(err => {
+        console.error("[LOGIC TUNER] loadGearLogicManager: server fetch failed:", err);
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${err.message || err}</span></div>`;
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
@@ -1019,17 +1035,23 @@
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
-          console.log("[LOGIC TUNER] onSave called. Gear:", newGear, "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
+          console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
+          console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
           const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
           console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
+          console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
           if (spinner) spinner.classList.remove('hidden');
+
+          const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
+          console.log("[LOGIC TUNER] Calling google.script.run.addLogicRule with payload:", JSON.stringify(rpcPayload));
 
           google.script.run
             .withSuccessHandler(() => {
-              console.log("[LOGIC TUNER] addLogicRule RPC success handler started");
+              console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
+              console.log("[LOGIC TUNER] cachedLogicHtml invalidated. loadGearLogicManager exists?", typeof loadGearLogicManager === 'function');
               if (typeof loadGearLogicManager === 'function') {
                 console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
                 loadGearLogicManager();
@@ -1062,13 +1084,15 @@
               } catch (e) {
                 console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
               }
+              console.log("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
             })
             .withFailureHandler(err => {
+              console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");
               console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               alert("Failed to create rule: " + err.message);
             })
-            .addLogicRule(ruleSection, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+            .addLogicRule(ruleSection, rpcPayload);
         }
       });
     }

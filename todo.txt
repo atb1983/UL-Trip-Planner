@@ -24,6 +24,10 @@ Login,
     - create new rule is not working
 
        
+    - Plugins
+     -  basic plugin, Lifetime Metrics
+     -  basic plugin, Last adventure
+     
 👕 Clothing Layout
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
   if adding a new rule we need a soft update
@@ -61,17 +65,8 @@ Hidratatuion/nutrition
     Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
 
-🧩 Plugin dialog Architecture & Companions    
-    Journal plugin: convert journal into a modular plugin. that the user and hide / show
-    Have a row view or card view (our current viewo of the plugins is card view but it would be nice having a row view as well)
-
-    Ultralight Toggle Plugin: Turn the standard/ultralight gear classification system into a modular plugin.
-    
-
-
 📦 Unified Data & Onboarding
     Single-File CSV: Consolidate the current 3-file import/export structure into a single unified CSV format.
-    Dog Data Onboarding: Do not import companion data unless a companion is active. If a user adds their first companion, offer a prompt to import sample dog gear data.
 
 Future
 ------------
@@ -79,6 +74,7 @@ Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
 - mission tips is just a structure list of tips, can we export the list to a json file so anyone can edit it and the mission tips can be content driven ?
+- the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
 - option to add more activities 
 - for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
 

@@ -918,7 +918,7 @@ function deleteLogicRule(section, key) {
     const repo = ServiceRegistry.getGearRepository();
     const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
     const values = repo._getValues(sheetName);
-    if (!values || values.length < 2) return false;
+    if (!values || values.length < 2) throw new Error("Cannot delete rule: the " + section + " rules table is empty.");
 
     let headerRowIdx = 0;
     if (section === 'sleep') {
@@ -956,8 +956,8 @@ function deleteLogicRule(section, key) {
     repo.seedCategory(sheetName, newValues);
     return true;
   } catch (e) {
-    console.error("deleteLogicRule failed:", e);
-    return false;
+    console.error("[LOGIC RULES] deleteLogicRule failed:", e);
+    throw new Error("Failed to delete rule: " + (e.message || e.toString()));
   }
 }
 
@@ -966,7 +966,8 @@ function copyLogicRule(section, key) {
     const repo = ServiceRegistry.getGearRepository();
     const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
     const values = repo._getValues(sheetName);
-    if (!values || values.length < 2) return false;
+    console.log("[LOGIC RULES] copyLogicRule: section=" + section + " key=" + key + " existingRows=" + (values ? values.length : 0));
+    if (!values || values.length < 2) throw new Error("Cannot duplicate rule: the " + section + " rules table is empty.");
 
     let headerRowIdx = 0;
     if (section === 'sleep') {
@@ -1023,10 +1024,10 @@ function copyLogicRule(section, key) {
       repo.seedCategory(sheetName, newValues);
       return true;
     }
-    return false;
+    throw new Error("Could not find the rule to duplicate.");
   } catch (e) {
-    console.error("copyLogicRule failed:", e);
-    return false;
+    console.error("[LOGIC RULES] copyLogicRule failed:", e);
+    throw new Error("Failed to duplicate rule: " + (e.message || e.toString()));
   }
 }
 
@@ -1034,8 +1035,18 @@ function addLogicRule(section, newRule) {
   try {
     const repo = ServiceRegistry.getGearRepository();
     const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
-    const values = repo._getValues(sheetName);
-    if (!values || values.length === 0) return false;
+    let values = repo._getValues(sheetName);
+    console.log("[LOGIC RULES] addLogicRule: section=" + section + " sheetName=" + sheetName + " existingRows=" + (values ? values.length : 0));
+
+    // If the sheet is empty, create the header row first so the first rule can be saved.
+    if (!values || values.length === 0) {
+      console.log("[LOGIC RULES] addLogicRule: sheet is empty, creating header row for section=" + section);
+      if (section === 'sleep') {
+        values = [["Min Temp", "Loadout", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
+      } else {
+        values = [["Activity", "Min Expected Temp", "Loadout", "Active", "Static", "Shell", "Bottom", "Socks", "Shoes", "Gloves", "Accessories", "Dog"]];
+      }
+    }
 
     let headerRowIdx = 0;
     if (section === 'sleep') {
@@ -1119,11 +1130,13 @@ function addLogicRule(section, newRule) {
       newValues = [...values, newRow];
     }
 
+    console.log("[LOGIC RULES] addLogicRule: seeding " + sheetName + " with " + newValues.length + " rows");
     repo.seedCategory(sheetName, newValues);
+    console.log("[LOGIC RULES] addLogicRule: successfully saved new rule to " + section);
     return true;
   } catch (e) {
-    console.error("addLogicRule failed:", e);
-    return false;
+    console.error("[LOGIC RULES] addLogicRule failed:", e);
+    throw new Error("Failed to save rule: " + (e.message || e.toString()));
   }
 }
 
@@ -1131,8 +1144,18 @@ function importCSVRules(section, csvRules) {
   try {
     const repo = ServiceRegistry.getGearRepository();
     const sheetName = section === 'sleep' ? CONFIG.SHEETS.SLEEP : CONFIG.SHEETS.CLOTHING;
-    const values = repo._getValues(sheetName);
-    if (!values || values.length === 0) return 0;
+    let values = repo._getValues(sheetName);
+    console.log("[LOGIC RULES] importCSVRules: section=" + section + " sheetName=" + sheetName + " existingRows=" + (values ? values.length : 0) + " importCount=" + (csvRules ? csvRules.length : 0));
+
+    // If the sheet is empty, create the header row first.
+    if (!values || values.length === 0) {
+      console.log("[LOGIC RULES] importCSVRules: sheet is empty, creating header row for section=" + section);
+      if (section === 'sleep') {
+        values = [["Min Temp", "Loadout", "Pad", "Tent", "Bag", "Base Top", "Base Bottom", "Accessories", "Dog"]];
+      } else {
+        values = [["Activity", "Min Expected Temp", "Loadout", "Active", "Static", "Shell", "Bottom", "Socks", "Shoes", "Gloves", "Accessories", "Dog"]];
+      }
+    }
 
     let headerRowIdx = 0;
     if (section === 'sleep') {
@@ -1229,11 +1252,14 @@ function importCSVRules(section, csvRules) {
     }
 
     if (addedCount > 0) {
+      console.log("[LOGIC RULES] importCSVRules: seeding " + sheetName + " with " + newValues.length + " rows (added " + addedCount + ")");
       repo.seedCategory(sheetName, newValues);
+    } else {
+      console.log("[LOGIC RULES] importCSVRules: no new rules to add (all duplicates)");
     }
     return addedCount;
   } catch (e) {
-    console.error("importCSVRules failed:", e);
+    console.error("[LOGIC RULES] importCSVRules failed:", e);
     throw new Error(e.message);
   }
 }
