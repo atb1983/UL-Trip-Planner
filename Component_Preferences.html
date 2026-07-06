@@ -19,10 +19,10 @@
 
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
-    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins' },
+    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' }
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration', proOnly: true }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -338,7 +338,7 @@
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
         </header>
-        <div class="pref-card-grid pref-card-grid--2col">
+        <div class="pref-card-grid">
           ${renderPrefTile({
             icon: '🏃',
             title: 'Setup Activities',
@@ -353,13 +353,6 @@
               <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
               <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
             </div>`
-          })}
-          ${renderPrefTile({
-            icon: '🪶',
-            title: 'Ultralight Loadout',
-            desc: 'Show the Comfort / Ultralight switcher on the Gear tab.',
-            footer: ultralightDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
-            control: `<button type="button" role="switch" id="pref-ultralight" data-pref-key="plugin__ultralight" aria-checked="${ulEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${ultralightDisabledForBasic ? 'disabled' : ''}></button>`
           })}
           ${renderPrefTile({
             icon: '📜',
@@ -442,32 +435,27 @@
     // Match the order declared in PREFERENCES_NAV so the scroll view reads
     // in the same sequence the side-nav promises. Otherwise users land on
     // a section that isn't the first in the nav — disorienting.
+    // Pro-only sections (Plugins, Notifications, Inspiration) are skipped
+    // entirely for Basic users so the prefs dialog reads as a focused
+    // Preferences + API Keys hub instead of teasing locked content.
+    const proLocked = !isUserPro();
     return renderPreferencesPanel()
-      + renderPluginsPanel(tiers || {}, userApiKeys || {})
+      + (proLocked ? '' : renderPluginsPanel(tiers || {}, userApiKeys || {}))
       + renderApiKeysPanel(userApiKeys || {})
-      + renderNotificationsPanel()
-      + renderInspirationPanel();
+      + (proLocked ? '' : renderNotificationsPanel())
+      + (proLocked ? '' : renderInspirationPanel());
   }
 
   function renderSideNav() {
     const proLocked = !isUserPro();
     return `
       <nav class="pref-sidenav">
-        ${PREFERENCES_NAV.map(item => {
-          if (item.proOnly && proLocked) {
-            return `
-              <a class="pref-sidenav-item locked" href="#${item.section}" data-locked="1" title="Available in Pro User Mode">
-                <span class="pref-sidenav-icon">${item.icon}</span>
-                <span class="pref-sidenav-label">${item.label}</span>
-                <span class="pref-sidenav-pro">PRO</span>
-              </a>`;
-          }
-          return `
-            <a class="pref-sidenav-item" href="#${item.section}" data-section-target="${item.section}">
-              <span class="pref-sidenav-icon">${item.icon}</span>
-              <span class="pref-sidenav-label">${item.label}</span>
-            </a>`;
-        }).join('')}
+        ${PREFERENCES_NAV.filter(item => !(item.proOnly && proLocked)).map(item => `
+          <a class="pref-sidenav-item" href="#${item.section}" data-section-target="${item.section}">
+            <span class="pref-sidenav-icon">${item.icon}</span>
+            <span class="pref-sidenav-label">${item.label}</span>
+          </a>
+        `).join('')}
       </nav>
     `;
   }
@@ -477,12 +465,26 @@
   // 'notifications') lands the user on that side-nav section. Used by the
   // hamburger-menu Plugins button so a click there opens Preferences at
   // the Plugin section instead of at the default first entry.
+  //
+  // Soft refresh: clicking the BASIC | PRO segmented tier switcher does NOT
+  // close + reopen the modal (which would cause a visible flicker). Instead
+  // it re-renders the .pref-root in place via getMarkup(), re-wires the
+  // tier switcher and section handlers, and re-applies fullscreen styles.
+  // The fullscreen button in the OUTER modal-header persists because the
+  // modal-header itself isn't replaced — only modal-body.innerHTML changes.
   function globalOpenPreferencesModal(initialSection) {
-    const userPro = isUserPro();
-    // Left: User Identity Header sourced from window.__userIdentity
-    // (populated by Client_Modals.html's globalUpdateUserInfo on
-    // /api/auth/check success). Click closes the prefs modal and opens
-    // globalOpenProfileModal so the user lands in their profile.
+    // currentInitialSection is tracked across soft refreshes so the user
+    // stays on the same section after a tier switch. If the section is
+    // hidden for the new tier, wirePreferenceHandlers falls back to the
+    // first available section via its existing initialSection fallback.
+    let currentInitialSection = initialSection;
+
+    // Fullscreen toggle. Persists across opens via localStorage.pref_fullscreen
+    // so re-opening lands the user in the same size they left. Read once
+    // at open; the fullscreen button's click handler manages subsequent
+    // writes.
+    const fullscreenInitial = (() => { try { return localStorage.getItem('pref_fullscreen') === 'true'; } catch (e) { return false; } })();
+
     // Pull avatar URL fresh from the roster at prefs-open time because
     // window.__userIdentity may not be populated yet on first open (the
     // /api/auth/check cache can race the roster). The cache is still the
@@ -502,236 +504,313 @@
       } catch (e) { /* fall through */ }
       return '';
     }
-    const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
-    __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
-    const __hasAvatar = !!__identity.avatarUrl;
-    // Defensively escape the URL before interpolating into an HTML attribute —
-    // a roster URL that contains `"` or `&` would otherwise corrupt the
-    // markup. Roster values come from controlled origins today so this is
-    // belt-and-braces rather than a known exploit vector.
-    const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
-    const identityHtml = `
-      <div data-pref-identity-header
-        onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
-        style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; min-width: 0;"
-        onmouseover="this.style.background='rgba(255,255,255,0.05)'"
-        onmouseout="this.style.background='transparent'"
-        title="Open user profile">
-        <div style="position: relative; flex-shrink: 0;">
-          <div data-pref-identity-avatar
-            style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: ${__hasAvatar ? `url('${__safeAvatarUrl}') center/cover no-repeat, linear-gradient(135deg, #667eea 0%, #764ba2 100%)` : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
-            <span data-pref-identity-initial style="${__hasAvatar ? 'display:none;' : 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;'}">
-              ${__identity.initial || 'U'}
-            </span>
-          </div>
-          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
-        </div>
-        <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
-          <div style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.displayName || 'User'}</div>
-          <div style="font-size: 10px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.email || ''}</div>
-        </div>
-      </div>
-    `;
-    // Right: BASIC | PRO segmented tier switcher (replaces the old static
-    // tier pill). Click persists the tier via globalSetUserTierPersist and
-    // re-opens the modal so all derived state (side-nav proOnly entries,
-    // plugin tier badges, Pro notifications gate) reflects the new tier.
-    // Hover styling is wired in JS below instead of inline handlers so the
-    // markup stays declarative and the template-literal substitutions stay
-    // unnested (avoids an unescaped-quote parse trap inside `${}`).
-    const tierSegHtml = `
-  <div data-tier-segmented
-    style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
-    <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
-      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
-      👤 Basic
-    </button>
-    <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
-      style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
-      ⭐ Pro
-    </button>
-  </div>
-`;
 
-    // Fullscreen toggle. Persists across opens via localStorage.pref_fullscreen
-    // so re-opening lands the user in the same size they left. The button
-    // itself is injected into the OUTER modal-header (not the inner prefs
-    // header) — see attachFullscreenToggleToModalHeader() below — so the
-    // minimal icon-only control lives beside the close button.
-    const fullscreenInitial = (() => { try { return localStorage.getItem('pref_fullscreen') === 'true'; } catch (e) { return false; } })();
-
-    // First paint: shell + side-nav + a loading placeholder in main. The
-    // shell is mounted synchronously so the user sees responsive feedback
-    // even while tiers + API keys are still in flight.
-    const html = `
-      <div class="pref-root" data-pref-root>
-        <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
-          ${identityHtml}
-          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            ${tierSegHtml}
-            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
-          </div>
-        </header>
-        <div class="pref-shell">
-          ${renderSideNav()}
-          <main class="pref-main" data-pref-main>
-            <div style="text-align: center; padding: 60px 20px; color: #888;">
-              <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
-              <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+    // Returns the full .pref-root + <style> HTML for the CURRENT tier state.
+    // Called for the initial mount AND for every soft refresh on tier switch.
+    // Re-renders the identity header (PRO badge appears/disappears), the
+    // tier segmented (active arm flips), the side-nav (proOnly entries
+    // hide/show), and the section panels (Plugins/Notifications/Inspiration
+    // are conditionally rendered based on tier). Reading isUserPro() at
+    // render time (not at open time) is what makes the soft refresh work.
+    function getMarkup() {
+      const userPro = isUserPro();
+      const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
+      __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
+      const __hasAvatar = !!__identity.avatarUrl;
+      // Defensively escape the URL before interpolating into an HTML attribute —
+      // a roster URL that contains `"` or `&` would otherwise corrupt the
+      // markup. Roster values come from controlled origins today so this is
+      // belt-and-braces rather than a known exploit vector.
+      const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+      const identityHtml = `
+        <div data-pref-identity-header
+          onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+          style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; min-width: 0;"
+          onmouseover="this.style.background='rgba(255,255,255,0.05)'"
+          onmouseout="this.style.background='transparent'"
+          title="Open user profile">
+          <div style="position: relative; flex-shrink: 0;">
+            <div data-pref-identity-avatar
+              style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: ${__hasAvatar ? `url('${__safeAvatarUrl}') center/cover no-repeat, linear-gradient(135deg, #667eea 0%, #764ba2 100%)` : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
+              <span data-pref-identity-initial style="${__hasAvatar ? 'display:none;' : 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;'}">
+                ${__identity.initial || 'U'}
+              </span>
             </div>
-          </main>
+            ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
+          </div>
+          <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
+            <div style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.displayName || 'User'}</div>
+            <div style="font-size: 10px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.email || ''}</div>
+          </div>
         </div>
-      </div>
+      `;
+      // Right: BASIC | PRO segmented tier switcher. Click persists the tier
+      // via globalSetUserTierPersist and triggers a SOFT REFRESH (see
+      // wireTierSwitcher below) so all derived state — side-nav proOnly
+      // entries, plugin tier badges, Pro notifications gate, Ultralight
+      // plugin visibility — reflects the new tier without closing the
+      // modal. Hover styling is wired in JS (data-tier-active) so the
+      // template-literal substitutions stay unnested.
+      const tierSegHtml = `
+    <div data-tier-segmented
+      style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+      <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
+        style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+        👤 Basic
+      </button>
+      <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
+        style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+        ⭐ Pro
+      </button>
+    </div>
+  `;
 
-      <style>
-        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
-        .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 540px; flex: 1; min-height: 0; }
-        /* When prefs enters fullscreen the modal-content fills the viewport
-           and modal-body gets a deterministic height (calc(100vh - 55px)). We
-           also toggle a hook class on [data-pref-root] so this rulestrip
-           drops the 560px cap on .pref-main and the pref-shell / pref-root
-           floors so the scrolling region uses all the available vertical
-           space. The sidebar .pref-sidenav gets the same stretch because
-           .pref-shell is a grid whose row stretches its items by default. */
-        /* In fullscreen the modal-body has a determinate height
-           (set via inline style by applyPrefsFullscreenStyles). pref-root
-           needs height: 100% so the flex column chain reaches .pref-main
-           — without it pref-root would stay content-driven (~600px) and
-           leave a chunk of vertical space empty. */
-        .pref-root--fullscreen { min-height: 0; height: 100%; }
-        .pref-root--fullscreen .pref-shell { min-height: 0; }
-        .pref-root--fullscreen .pref-main { max-height: none; height: 100%; }
-        @media (max-width: 700px) {
-          .pref-shell { grid-template-columns: 180px 1fr; }
-        }
-        .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
-        .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
-        .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
-        .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
-        .pref-sidenav-icon { font-size: 16px; }
-        .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
-        .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
-        .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
-        .pref-section { display: flex; flex-direction: column; gap: 12px; }
-        .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
-        /* Auto-saved chip — hidden by default, only visible briefly after a save.
-           Single-row inline-flex layout, vertically centered to match the
-           neighbouring controls. Opacity transition handles the fade-out. */
-        .pref-autosave-chip {
-          display: inline-flex; align-items: center; justify-content: center;
-          gap: 6px; height: 28px; padding: 0 10px;
-          background: rgba(46,204,113,0.18); color: #2ecc71;
-          font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
-          border: 1px solid rgba(46,204,113,0.3);
-          border-radius: 6px; white-space: nowrap;
-          transition: opacity 0.5s ease;
-        }
-        .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
-        .pref-card:hover { background: rgba(255,255,255,0.05); }
-        .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
-        .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
-        .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
-        .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
-        /* Unified tile — same visual for plugin / notification / inspiration / preference switches.
-           Outer is a flex column, top row holds icon + body + control side-by-side, footer sits below
-           for pro-locked / key-required callouts. Switches align to the right edge of the body. */
-        .pref-tile { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
-        .pref-tile:hover { background: rgba(255,255,255,0.05); }
-        .pref-tile-top { display: flex; align-items: start; gap: 10px; }
-        .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
-        .pref-tile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-        .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
-        .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
-        .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
-        .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
-        .pref-tile-switch { align-self: flex-end; }
-        /* Activities sub-grid that lives inside the Activities pref-tile's body.
-           2-col layout so the switch + label pair sits side by side, matching the
-           rest of the pref-card-grid 2-col rhythm. min-width: 0 on the label
-           lets long activity names truncate with ellipsis instead of overflowing. */
-        .pref-act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-        .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-        .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        /* Compact segmented that lives inside a pref-tile control slot.
-           Buttons flex:1 so the two options share the slot width equally. */
-        .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
-        .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; }
-        /* Force 2-col even on wide screens. The default .pref-card-grid flips
-           to 3 columns at ≥1100px, which creates a 3+1 orphan for sections
-           with exactly 4 tiles (e.g. the Preferences 2×2). The plugin /
-           notification / inspiration grids still benefit from the 3-col flip
-           (they have ≥3 tiles) so this is a per-section opt-in, not a global
-           change. !important is needed to beat the @media query specificity. */
-        .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
-        .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
-        .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
-        .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
-        .pref-seg-btn.active { background: #3498db; color: #fff; }
-        /* 2-state pill switch — grey-out LOCKED state, normal-with-border ON state.
-           Markup contract: <button type="button" role="switch" aria-checked="true|false" class="pref-switch">.
-           Native <input type="checkbox"> is dropped entirely; state lives entirely on aria-checked
-           so screen readers announce the role correctly and CSS owns the visual. */
-        .pref-switch {
-          position: relative; display: inline-block;
-          width: 44px; height: 24px;
-          border-radius: 12px; padding: 0; margin: 0; flex-shrink: 0;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.15);
-          cursor: pointer; outline: none; vertical-align: middle;
-          transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
-        }
-        .pref-switch::after {
-          content: ''; position: absolute; top: 2px; left: 2px;
-          width: 18px; height: 18px; border-radius: 50%;
-          background: #888;
-          transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
-          pointer-events: none;
-        }
-        .pref-switch[aria-checked="true"] {
-          background: rgba(46, 204, 113, 0.18);
-          border-color: rgba(46, 204, 113, 0.6);
-        }
-        .pref-switch[aria-checked="true"]::after {
-          background: #2ecc71;
-          transform: translateX(20px);
-          box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
-        }
-        .pref-switch[disabled], .pref-switch[aria-disabled="true"] {
-          opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
-        }
-        .pref-switch:focus-visible {
-          outline: 2px solid rgba(52, 152, 219, 0.55);
-          outline-offset: 2px;
-        }
-        /* Generic 2-col card grid that flips to 3-col on wider desktop modals
-           (the modal width bump from 850px to 1100px lets the extra column breathe). */
-        .pref-card-grid {
-          display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
-        }
-        @media (min-width: 1100px) {
-          .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-        .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
-        .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
-      </style>
-    `;
+      // First paint: shell + side-nav + a loading placeholder in main. The
+      // shell is mounted synchronously so the user sees responsive feedback
+      // even while tiers + API keys are still in flight.
+      return `
+        <div class="pref-root" data-pref-root>
+          <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
+            ${identityHtml}
+            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+              ${tierSegHtml}
+              <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+            </div>
+          </header>
+          <div class="pref-shell">
+            ${renderSideNav()}
+            <main class="pref-main" data-pref-main>
+              <div style="text-align: center; padding: 60px 20px; color: #888;">
+                <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+                <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+              </div>
+            </main>
+          </div>
+        </div>
 
-    globalShowWebAppModal(html, '⚙️ Preferences', false);
+        <style>
+          .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
+          .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 540px; flex: 1; min-height: 0; }
+          .pref-root--fullscreen { min-height: 0; height: 100%; }
+          .pref-root--fullscreen .pref-shell { min-height: 0; }
+          .pref-root--fullscreen .pref-main { max-height: none; height: 100%; }
+          @media (max-width: 700px) {
+            .pref-shell { grid-template-columns: 180px 1fr; }
+          }
+          .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
+          .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
+          .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
+          .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
+          .pref-sidenav-icon { font-size: 16px; }
+          .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
+          .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+          .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
+          .pref-section { display: flex; flex-direction: column; gap: 12px; }
+          .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+          .pref-autosave-chip {
+            display: inline-flex; align-items: center; justify-content: center;
+            gap: 6px; height: 28px; padding: 0 10px;
+            background: rgba(46,204,113,0.18); color: #2ecc71;
+            font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+            border: 1px solid rgba(46,204,113,0.3);
+            border-radius: 6px; white-space: nowrap;
+            transition: opacity 0.5s ease;
+          }
+          .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
+          .pref-card:hover { background: rgba(255,255,255,0.05); }
+          .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
+          .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
+          .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
+          .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
+          .pref-tile { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
+          .pref-tile:hover { background: rgba(255,255,255,0.05); }
+          .pref-tile-top { display: flex; align-items: start; gap: 10px; }
+          .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
+          .pref-tile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+          .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+          .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
+          .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
+          .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
+          .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
+          .pref-tile-switch { align-self: flex-end; }
+          .pref-act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+          .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+          .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
+          .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; }
+          .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
+          .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
+          .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+          .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+          .pref-seg-btn.active { background: #3498db; color: #fff; }
+          .pref-switch {
+            position: relative; display: inline-block;
+            width: 44px; height: 24px;
+            border-radius: 12px; padding: 0; margin: 0; flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            cursor: pointer; outline: none; vertical-align: middle;
+            transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+          }
+          .pref-switch::after {
+            content: ''; position: absolute; top: 2px; left: 2px;
+            width: 18px; height: 18px; border-radius: 50%;
+            background: #888;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+            pointer-events: none;
+          }
+          .pref-switch[aria-checked="true"] {
+            background: rgba(46, 204, 113, 0.18);
+            border-color: rgba(46, 204, 113, 0.6);
+          }
+          .pref-switch[aria-checked="true"]::after {
+            background: #2ecc71;
+            transform: translateX(20px);
+            box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
+          }
+          .pref-switch[disabled], .pref-switch[aria-disabled="true"] {
+            opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
+          }
+          .pref-switch:focus-visible {
+            outline: 2px solid rgba(52, 152, 219, 0.55);
+            outline-offset: 2px;
+          }
+          .pref-card-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+          }
+          @media (min-width: 1100px) {
+            .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
+          }
+          .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
+          .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+        </style>
+      `;
+    }
+
+    // Widen the modal on desktops so the 3-col plugin/notification grids
+    // breathe (1100px minus the 240px side-nav leaves ~860px for cards).
+    // On smaller viewports we still get a comfortable fit via 95vw. If the
+    // user persisted pref_fullscreen=true, override to full-bleed instead
+    // so the saved size matches the previous session. Re-queried on every
+    // call so tier-switch soft refreshes (which replace the pref-root)
+    // get the class toggled on the new element.
+    function applyPrefsFullscreenStyles(on) {
+      const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+      const mb = document.getElementById('modal-body');
+      if (!mc) return;
+      if (on) {
+        mc.style.maxWidth = '100%';
+        mc.style.width = '100%';
+        mc.style.height = '100%';
+        mc.style.borderRadius = '0';
+        if (mb) {
+          // Both maxHeight AND height are needed: maxHeight caps when the
+          // content grows beyond the viewport; height gives the pref-root
+          // (with its flex column + min-height: 0 chain) a determinate
+          // parent height so its child .pref-shell can fill.
+          mb.style.maxHeight = 'calc(100vh - 55px)';
+          mb.style.height = 'calc(100vh - 55px)';
+        }
+      } else {
+        mc.style.maxWidth = '1100px';
+        mc.style.width = '95vw';
+        mc.style.height = '';
+        mc.style.borderRadius = '';
+        if (mb) { mb.style.maxHeight = ''; mb.style.height = ''; }
+      }
+      // Toggle the .pref-root--fullscreen class so the CSS rule-strip
+      // drops the 560px cap on the scrolling region (.pref-main) and lets
+      // it fill every available pixel of the modal body. Re-query each
+      // call rather than caching — soft refreshes destroy the previous
+      // pref-root, leaving any cached reference stale.
+      const prefRoot = document.querySelector('[data-pref-root]');
+      if (prefRoot) {
+        prefRoot.classList.toggle('pref-root--fullscreen', !!on);
+      }
+    }
+
+    // Tier switcher wiring — called on initial mount AND after every soft
+    // refresh. Re-queries the pref-root each time because soft refreshes
+    // replace the element. Hover handlers use data-tier-active so the
+    // active arm keeps its bold color while the inactive arm gets a light
+    // shimmer. The click handler is the soft-refresh entry point.
+    function wireTierSwitcher() {
+      const prefRootModal = document.querySelector('[data-pref-root]');
+      if (!prefRootModal) return;
+      prefRootModal.querySelectorAll('button[data-set-tier]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'rgba(255,255,255,0.06)';
+          btn.style.color = '#ccc';
+        });
+        btn.addEventListener('mouseleave', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'transparent';
+          btn.style.color = '#888';
+        });
+        btn.addEventListener('click', () => {
+          const newTier = btn.getAttribute('data-set-tier');
+          if (typeof window.globalSetUserTierPersist === 'function') {
+            window.globalSetUserTierPersist(newTier);
+          }
+          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+            window.globalApplyProBadgeToAvatars();
+          }
+          if (typeof window.globalApplyPlugins === 'function') {
+            window.globalApplyPlugins();
+          }
+          // Soft refresh: re-render the .pref-root in place so the user
+          // stays in the dialog (no close+reopen flicker) and the
+          // fullscreen button in the OUTER modal-header persists across
+          // the tier switch. modal-body.innerHTML replaces the pref-root
+          // and its <style> block atomically; the modal-header is not
+          // touched.
+          const mb = document.getElementById('modal-body');
+          if (mb) mb.innerHTML = getMarkup();
+          // Re-establish DOM bindings on the new pref-root.
+          wireTierSwitcher();
+          applyPrefsFullscreenStyles(fullscreenInitial);
+          loadContent();
+        });
+      });
+    }
+
+    // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
+    // Both fetches are failure-tolerant — empty fallbacks keep the modal
+    // usable even if either endpoint is down at open time. Called on
+    // initial mount AND after every soft refresh. Passes the FULL
+    // pref-root (not just the main area) to wirePreferenceHandlers so the
+    // side-nav click handler can find its [data-section-target] items
+    // (which are siblings of the main area, not children). Scroll resets
+    // to 0 on every render so wirePreferenceHandlers' scrollIntoView on
+    // currentInitialSection lands the user at the top of the new section.
+    function loadContent() {
+      Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+        const main = document.querySelector('[data-pref-main]');
+        const root = document.querySelector('[data-pref-root]');
+        if (main && root) {
+          main.innerHTML = renderSectionPanels(tiers, userApiKeys);
+          main.scrollTop = 0;
+          requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+        }
+      });
+    }
+
+    // ── Initial mount ──────────────────────────────────────────────────────
+    globalShowWebAppModal(getMarkup(), '⚙️ Preferences', false);
 
     // Inject the fullscreen toggle into the OUTER modal-header (icon-only,
-    // beside the close button). Reading localStorage on each open guarantees
-    // the icon glyph reflects the persisted size, and the click handler
-    // directly closes over `applyPrefsFullscreenStyles` below so there's no
-    // extra plumbing. The button is mounted here (post-show) rather than in
-    // the inner header template because the inner markup can't substitute
-    // the click handler — it lives in JS scope.
+    // beside the close button). The button is mounted here (post-show)
+    // rather than in the inner header template because the inner markup
+    // can't substitute the click handler — it lives in JS scope. Soft
+    // refreshes don't re-call this because the modal-header isn't replaced
+    // (only the modal-body innerHTML changes), and the defensive
+    // stale.remove() at the top of the IIFE would just be a no-op.
     (function attachFullscreenToggleToModalHeader() {
       const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
       if (!modalHeader) return;
-      // Defensive cleanup: tier-switch close+reopen keeps the modal-header
-      // chrome mounted (globalCloseWebAppModal only empties modal-body), so
-      // any stale button from a prior prefs session would accumulate.
+      // Defensive cleanup: any stale button from a prior prefs session
+      // would accumulate if the modal is re-opened without a full close.
       const stale = modalHeader.querySelector('[data-prefs-fullscreen-btn]');
       if (stale) stale.remove();
       const fsBtn = document.createElement('button');
@@ -760,99 +839,10 @@
       });
     })();
 
-    // Widen the modal on desktops so the 3-col plugin/notification grids
-    // breathe (1100px minus the 240px side-nav leaves ~860px for cards).
-    // On smaller viewports we still get a comfortable fit via 95vw. If the
-    // user persisted pref_fullscreen=true, override to full-bleed instead
-    // so the saved size matches the previous session.
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    const mb = document.getElementById('modal-body');
-    const applyPrefsFullscreenStyles = (on) => {
-      if (!mc) return;
-      if (on) {
-        mc.style.maxWidth = '100%';
-        mc.style.width = '100%';
-        mc.style.height = '100%';
-        mc.style.borderRadius = '0';
-        if (mb) {
-          // Both maxHeight AND height are needed: maxHeight caps when the
-          // content grows beyond the viewport; height gives the pref-root
-          // (with its flex column + min-height: 0 chain) a determinate
-          // parent height so its child .pref-shell can fill.
-          mb.style.maxHeight = 'calc(100vh - 55px)';
-          mb.style.height = 'calc(100vh - 55px)';
-        }
-      } else {
-        mc.style.maxWidth = '1100px';
-        mc.style.width = '95vw';
-        mc.style.height = '';
-        mc.style.borderRadius = '';
-        if (mb) { mb.style.maxHeight = ''; mb.style.height = ''; }
-      }
-      // Toggle the .pref-root--fullscreen class so the CSS rule-strip
-      // drops the 560px cap on the scrolling region (.pref-main) and lets
-      // it fill every available pixel of the modal body. Re-query each
-      // call rather than caching — tier-switch (close + reopen) destroys
-      // the previous pref-root, leaving any cached reference stale.
-      const prefRoot = document.querySelector('[data-pref-root]');
-      if (prefRoot) {
-        prefRoot.classList.toggle('pref-root--fullscreen', !!on);
-      }
-    };
+    // Apply fullscreen styles + wire tier switcher + async fetch.
     applyPrefsFullscreenStyles(fullscreenInitial);
-
-    // Tier switcher lives in the header (outside [data-pref-main]), so it
-    // is wired separately from wirePreferenceHandlers (which only sees the
-    // section panels). We attach BOTH click and hover listeners; the hover
-    // ones use data-tier-active so the inactive arm of the segmented gets
-    // a light shimmer while the active arm keeps its bold color.
-    const prefRootModal = document.querySelector('[data-pref-root]');
-    if (prefRootModal) {
-      prefRootModal.querySelectorAll('button[data-set-tier]').forEach(btn => {
-        btn.addEventListener('mouseenter', () => {
-          if (btn.getAttribute('data-tier-active') === '1') return;
-          btn.style.background = 'rgba(255,255,255,0.06)';
-          btn.style.color = '#ccc';
-        });
-        btn.addEventListener('mouseleave', () => {
-          if (btn.getAttribute('data-tier-active') === '1') return;
-          btn.style.background = 'transparent';
-          btn.style.color = '#888';
-        });
-        btn.addEventListener('click', () => {
-          const newTier = btn.getAttribute('data-set-tier');
-          if (typeof window.globalSetUserTierPersist === 'function') {
-            window.globalSetUserTierPersist(newTier);
-          }
-          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
-            window.globalApplyProBadgeToAvatars();
-          }
-          if (typeof window.globalApplyPlugins === 'function') {
-            window.globalApplyPlugins();
-          }
-          globalCloseWebAppModal();
-          setTimeout(() => {
-            if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal(initialSection);
-          }, 60);
-        });
-      });
-
-      // Note: the fullscreen toggle was moved out of the inner prefs header
-      // into the OUTER modal-header in this iteration, so its click handler
-      // lives in attachFullscreenToggleToModalHeader() above where it can
-      // close over `applyPrefsFullscreenStyles` directly.
-    }
-
-    // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
-    // Both fetches are failure-tolerant — empty fallbacks keep the modal
-    // usable even if either endpoint is down at open time.
-    Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
-      const main = document.querySelector('[data-pref-main]');
-      if (main) {
-        main.innerHTML = renderSectionPanels(tiers, userApiKeys);
-        requestAnimationFrame(() => wirePreferenceHandlers(main, initialSection));
-      }
-    });
+    wireTierSwitcher();
+    loadContent();
   }
 
   function fetchPluginTiers() {
