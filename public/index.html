@@ -3506,10 +3506,12 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
+      ${localStorage.getItem('plugin_adventureTeam') !== 'false' ? `
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
+      ` : ''}
     </div>`;
 }
 
@@ -5962,11 +5964,12 @@ function globalRenderDetailedChecklist(items) {
     grouped[cat].push(item);
   });
 
+  const showNutrition = localStorage.getItem('plugin_nutrition') !== 'false';
   const categoryConfigs = [
     { id: 'clothing', label: '🧥 Clothing', color: '#e67e22' },
     { id: 'dog', label: '🐶 Pet Gear', color: '#9b59b6' },
     { id: 'sleep', label: '🛌 Sleep System', color: '#8b5cf6' },
-    { id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' },
+    ...(showNutrition ? [{ id: 'nutrition', label: '🍎 Nutrition & Hydration', color: '#2ecc71' }] : []),
     { id: 'safety', label: '🩹 Safety & Medical', color: '#e74c3c' },
     { id: 'base', label: '⚙️ Base Gear', color: '#3498db' },
     { id: 'other', label: '📦 Other', color: '#95a5a6' }
@@ -8189,15 +8192,24 @@ if (typeof window !== 'undefined') {
    * Typically called from the Settings dialog.
    */
   function loadGearLogicManager() {
+    console.log("[LOGIC TUNER] loadGearLogicManager() called");
     let container = document.getElementById('logic-manager-root');
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
-      if (iframe) container = iframe.contentDocument.getElementById('logic-manager-root');
+      if (iframe) {
+        console.log("[LOGIC TUNER] loadGearLogicManager: checking iframe for logic-manager-root");
+        container = iframe.contentDocument.getElementById('logic-manager-root');
+      }
     }
-    if (!container) return;
+    if (!container) {
+      console.warn("[LOGIC TUNER] loadGearLogicManager: logic-manager-root not found in document or iframe. Skipping refresh.");
+      return;
+    }
+    console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
     // Use cache if available
     if (cachedLogicHtml) {
+      console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
       window.globalRestoreAllFilters();
       return;
@@ -8215,8 +8227,10 @@ if (typeof window !== 'undefined') {
     const lastApi = window.lastApiResult || (window.parent && window.parent.lastApiResult);
     const currentActivity = (lastApi && lastApi.activity) || 'hiking';
     const dogComing = !!(lastApi && lastApi.dogComing);
+    console.log("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
     google.script.run
       .withSuccessHandler(html => {
+        console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
         window.globalRestoreAllFilters();
@@ -8232,6 +8246,11 @@ if (typeof window !== 'undefined') {
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
         }
+        console.log("[LOGIC TUNER] loadGearLogicManager: refresh complete");
+      })
+      .withFailureHandler(err => {
+        console.error("[LOGIC TUNER] loadGearLogicManager: server fetch failed:", err);
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${err.message || err}</span></div>`;
       })
       .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
   }
@@ -9069,17 +9088,23 @@ if (typeof window !== 'undefined') {
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
-          console.log("[LOGIC TUNER] onSave called. Gear:", newGear, "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
+          console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
+          console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
           const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
           console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
+          console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
           if (spinner) spinner.classList.remove('hidden');
+
+          const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
+          console.log("[LOGIC TUNER] Calling google.script.run.addLogicRule with payload:", JSON.stringify(rpcPayload));
 
           google.script.run
             .withSuccessHandler(() => {
-              console.log("[LOGIC TUNER] addLogicRule RPC success handler started");
+              console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
+              console.log("[LOGIC TUNER] cachedLogicHtml invalidated. loadGearLogicManager exists?", typeof loadGearLogicManager === 'function');
               if (typeof loadGearLogicManager === 'function') {
                 console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
                 loadGearLogicManager();
@@ -9112,13 +9137,15 @@ if (typeof window !== 'undefined') {
               } catch (e) {
                 console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
               }
+              console.log("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
             })
             .withFailureHandler(err => {
+              console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");
               console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               alert("Failed to create rule: " + err.message);
             })
-            .addLogicRule(ruleSection, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+            .addLogicRule(ruleSection, rpcPayload);
         }
       });
     }
@@ -10516,7 +10543,16 @@ if (typeof window !== 'undefined') {
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      const label = th.innerText.trim() || className.replace('col-', '');
+      // Extract clean column label from the <span> inside <div>, not from the <select> filter
+      const labelSpan = th.querySelector('div > span');
+      let label;
+      if (labelSpan) {
+        const clone = labelSpan.cloneNode(true);
+        const indicator = clone.querySelector('.sort-indicator');
+        if (indicator) indicator.remove();
+        label = clone.textContent.trim();
+      }
+      if (!label) label = className.replace('col-', '').replace(/-/g, ' ');
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
@@ -17444,7 +17480,7 @@ document.addEventListener('click', (event) => {
           celestial: 'pro', lunar: 'pro', inspiration: 'pro', trends: 'basic',
           insights: 'basic', pitch: 'pro', sky: 'pro', tips: 'basic',
           locations: 'basic', packwizard: 'pro', mock: 'pro', history: 'basic',
-          weather: 'basic', geolocation: 'basic', logicManager: 'pro'
+          weather: 'basic', geolocation: 'basic', logicManager: 'pro', adventureTeam: 'pro'
         }, userApiKeys, isDeveloper);
       })
       .getPluginTiers();
@@ -17454,24 +17490,79 @@ document.addEventListener('click', (event) => {
   window.globalSwitchPluginTab = function (tabName) {
     const basicBtn = document.getElementById('plugin-tab-basic-btn');
     const proBtn = document.getElementById('plugin-tab-pro-btn');
+    const settingsBtn = document.getElementById('plugin-tab-settings-btn');
+    
     const basicTab = document.getElementById('plugin-tab-basic');
     const proTab = document.getElementById('plugin-tab-pro');
+    const settingsTab = document.getElementById('plugin-tab-settings');
 
     if (tabName === 'basic') {
       if (basicBtn) basicBtn.classList.add('active');
       if (proBtn) proBtn.classList.remove('active');
+      if (settingsBtn) settingsBtn.classList.remove('active');
       if (basicTab) basicTab.style.display = 'block';
       if (proTab) proTab.style.display = 'none';
+      if (settingsTab) settingsTab.style.display = 'none';
+    } else if (tabName === 'pro') {
+      if (basicBtn) basicBtn.classList.remove('active');
+      if (proBtn) proBtn.classList.add('active');
+      if (settingsBtn) settingsBtn.classList.remove('active');
+      if (basicTab) basicTab.style.display = 'none';
+      if (proTab) proTab.style.display = 'block';
+      if (settingsTab) settingsTab.style.display = 'none';
+    } else {
+      if (basicBtn) basicBtn.classList.remove('active');
+      if (proBtn) proBtn.classList.remove('active');
+      if (settingsBtn) settingsBtn.classList.add('active');
+      if (basicTab) basicTab.style.display = 'none';
+      if (proTab) proTab.style.display = 'none';
+      if (settingsTab) settingsTab.style.display = 'block';
+    }
+  };
+
+  window.globalSetUserTier = function(tier) {
+    const basicBtn = document.getElementById('tier-btn-basic');
+    const proBtn = document.getElementById('tier-btn-pro');
+    if (tier === 'basic') {
+      if (basicBtn) basicBtn.classList.add('active');
+      if (proBtn) proBtn.classList.remove('active');
+      
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
+      list.forEach(id => {
+        const el = document.getElementById(`plugin-${id}`);
+        if (el && !el.disabled) {
+          const t = (window.currentPluginTiers && window.currentPluginTiers[id]) || 'basic';
+          el.checked = (t === 'basic');
+        }
+      });
     } else {
       if (basicBtn) basicBtn.classList.remove('active');
       if (proBtn) proBtn.classList.add('active');
-      if (basicTab) basicTab.style.display = 'none';
-      if (proTab) proTab.style.display = 'block';
+      
+      const list = ['celestial', 'lunar', 'sky', 'weather', 'trends', 'geolocation', 'locations', 'logicManager', 'gearInventory', 'inspiration', 'packwizard', 'mock', 'history', 'insights', 'pitch', 'tips', 'adventureTeam', 'nutrition', 'ultralight'];
+      list.forEach(id => {
+        const el = document.getElementById(`plugin-${id}`);
+        if (el && !el.disabled) {
+          el.checked = true;
+        }
+      });
+    }
+  };
+
+  window.globalSetSettingsUnit = function(unit) {
+    const btnG = document.getElementById('unit-btn-g');
+    const btnOz = document.getElementById('unit-btn-oz');
+    if (btnG) btnG.classList.toggle('active', unit === 'g');
+    if (btnOz) btnOz.classList.toggle('active', unit === 'oz');
+    localStorage.setItem('agm-weight-unit', unit);
+    if (typeof window.globalSetWeightUnit === 'function') {
+      window.globalSetWeightUnit(unit);
     }
   };
 
   function renderPluginsModalWithTiers(tiers, userApiKeys, isDeveloper) {
     window.currentPluginsApiKeys = { ...userApiKeys };
+    window.currentPluginTiers = { ...tiers };
 
     const getPluginState = (id) => localStorage.getItem(`plugin_${id}`) !== 'false';
 
@@ -17568,7 +17659,10 @@ document.addEventListener('click', (event) => {
       { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Enable tracking of recent coordinates search history and archived trip log history.', isCard: false, category: 'Planning Utilities' },
       { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, category: 'Planning Utilities' },
       { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, category: 'Planning Utilities' },
-      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' }
+      { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, category: 'Planning Utilities' },
+      { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, category: 'Planning Utilities' },
+      { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
+      { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -17591,27 +17685,6 @@ document.addEventListener('click', (event) => {
     };
 
     const activities = window.UNIFIED_ACTIVITIES || [];
-
-    const activitiesCardHtml = `
-          <!-- The 4 Activities Sub-control -->
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; grid-column: span 1;">
-            <div style="display: flex; align-items: start; gap: 12px;">
-              <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
-              <div style="flex: 1;">
-                <div style="font-size: 14px; font-weight: 800; color: #fff;">Setup Activities</div>
-                <div style="font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
-              </div>
-            </div>
-            
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: rgba(0,0,0,0.15); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-              ${activities.map(act => `
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                  <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 16px; height: 16px; margin:0;" /> ${act.icon} ${act.label}
-                </label>
-              `).join('')}
-            </div>
-          </div>
-    `;
 
     const renderGroupedHtml = (pluginsForTier, isBasicTier) => {
       const grouped = {};
@@ -17636,27 +17709,11 @@ document.addEventListener('click', (event) => {
               <span>${catIcon}</span> ${catName}
             </h4>
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
-              ${grouped[catName].map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, p.isChecked)).join('')}
-              ${catName === 'Planning Utilities' && isBasicTier ? activitiesCardHtml : ''}
+              ${grouped[catName].map(p => renderPluginCard(p.id, p.label, p.icon, p.desc, getPluginState(p.id))).join('')}
             </div>
           </div>
         `;
       });
-
-      if (!grouped['Planning Utilities'] && isBasicTier) {
-        const catIcon = categories['Planning Utilities']?.icon || '🧩';
-        const catColor = categories['Planning Utilities']?.color || '#aaa';
-        groupHtml += `
-          <div style="margin-bottom: 25px;">
-            <h4 style="margin: 0 0 12px 0; font-size: 11px; font-weight: 700; color: ${catColor}; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;">
-              <span>${catIcon}</span> Planning Utilities
-            </h4>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
-              ${activitiesCardHtml}
-            </div>
-          </div>
-        `;
-      }
 
       return groupHtml;
     };
@@ -17664,23 +17721,30 @@ document.addEventListener('click', (event) => {
     const basicHtml = renderGroupedHtml(basicPlugins, true);
     const proHtml = renderGroupedHtml(proPlugins, false);
 
+    // Preset active user tier
+    const proPluginIds = ['celestial', 'lunar', 'sky', 'locations', 'logicManager', 'gearInventory', 'packwizard', 'mock', 'pitch', 'adventureTeam'];
+    const anyProActive = proPluginIds.some(id => getPluginState(id));
+    const activeTier = anyProActive ? 'pro' : 'basic';
+
     const htmlContent = `
       <div style="padding: 10px 20px; color: #fff;">
         <p style="font-size: 13px; color: #aaa; margin-bottom: 25px;">Toggle features and customize workspace panels to match your routing requirements.</p>
         
-                <!-- Select All Row -->
-        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 12px 15px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
-          <input type="checkbox" id="select-all-plugins" onchange="globalToggleSelectAllPlugins(this.checked)" style="width: 22px; height: 22px; cursor: pointer; margin: 0;">
-          <label for="select-all-plugins" style="font-weight: 700; color: #eee; font-size: 13px; cursor: pointer; margin: 0; line-height: 1;">SELECT ALL PLUGINS</label>
+        <!-- User Tier Segmented Control -->
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 11px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">User Mode Presets</div>
+          <div class="segmented-control">
+            <button type="button" class="tab-btn ${activeTier === 'basic' ? 'active' : ''}" id="tier-btn-basic" onclick="globalSetUserTier('basic')">👤 Basic User Mode</button>
+            <button type="button" class="tab-btn ${activeTier === 'pro' ? 'active' : ''}" id="tier-btn-pro" onclick="globalSetUserTier('pro')">⭐ Pro User Mode</button>
+          </div>
         </div>
 
-        
         <!-- Segmented Control Tabs -->
         <div class="segmented-control" style="margin-bottom: 20px;">
           <button type="button" class="tab-btn active" id="plugin-tab-basic-btn" onclick="globalSwitchPluginTab('basic')">🟢 Basic Plugins</button>
           <button type="button" class="tab-btn" id="plugin-tab-pro-btn" onclick="globalSwitchPluginTab('pro')">🟡 Pro Plugins</button>
+          <button type="button" class="tab-btn" id="plugin-tab-settings-btn" onclick="globalSwitchPluginTab('settings')">⚙️ Settings</button>
         </div>
-
 
         <!-- Tab contents -->
         <div id="plugin-tab-basic" class="plugin-tab-content">
@@ -17689,6 +17753,45 @@ document.addEventListener('click', (event) => {
 
         <div id="plugin-tab-pro" class="plugin-tab-content" style="display: none;">
           ${proHtml}
+        </div>
+
+        <div id="plugin-tab-settings" class="plugin-tab-content" style="display: none;">
+          <div style="display: flex; flex-direction: column; gap: 20px;">
+            <!-- Activities Setting -->
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; align-items: start; gap: 12px;">
+                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">🏃</div>
+                <div style="flex: 1;">
+                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Setup Activities</div>
+                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Configure activity options on the stepper. Minimum of 1 is required.</div>
+                </div>
+              </div>
+              
+              <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: rgba(0,0,0,0.15); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+                ${activities.map(act => `
+                  <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
+                    <input type="checkbox" id="act-${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Units Setting -->
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; align-items: start; gap: 12px;">
+                <div style="font-size: 24px; padding: 8px; background: rgba(255,255,255,0.03); border-radius: 8px;">⚖️</div>
+                <div style="flex: 1;">
+                  <div style="font-size: 15px; font-weight: 800; color: #fff;">Weight Units</div>
+                  <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Choose the default unit of measurement for gear items across the app.</div>
+                </div>
+              </div>
+
+              <div class="segmented-control" style="margin-top: 5px; margin-bottom:0;">
+                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') !== 'oz' ? 'active' : ''}" id="unit-btn-g" onclick="globalSetSettingsUnit('g')">Grams (g)</button>
+                <button type="button" class="tab-btn ${localStorage.getItem('agm-weight-unit') === 'oz' ? 'active' : ''}" id="unit-btn-oz" onclick="globalSetSettingsUnit('oz')">Ounces (oz)</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <button onclick="globalSavePlugins()" style="width: 100%; background: #2ecc71; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 13px; height: 45px; margin-top: 15px;">
@@ -17700,7 +17803,7 @@ document.addEventListener('click', (event) => {
   }
 
   function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory'];
+    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
     list.forEach(id => {
       const el = document.getElementById(`plugin-${id}`);
       if (el && !el.disabled) {
@@ -17719,7 +17822,7 @@ document.addEventListener('click', (event) => {
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory', 'adventureTeam', 'nutrition', 'ultralight'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -17749,13 +17852,6 @@ document.addEventListener('click', (event) => {
     globalCloseWebAppModal();
     globalApplyPlugins();
     globalShowToast("Plugin configurations synchronized!");
-
-    if (typeof lastApiResult !== 'undefined' && lastApiResult) {
-      const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
-      globalDraw(lastApiResult, activeTab);
-    } else {
-      window.location.reload();
-    }
   }
   window.globalSavePlugins = globalSavePlugins;
 
@@ -17791,6 +17887,9 @@ document.addEventListener('click', (event) => {
     const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
     const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
+    const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
+    const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
 
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
@@ -17846,6 +17945,18 @@ document.addEventListener('click', (event) => {
 
     if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
     if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
+
+    // Adventure Team/Crew UI elements
+    const teamLabel = document.getElementById('adventure-team-label');
+    const teamRow = document.getElementById('adventure-team-row');
+    if (teamLabel) teamLabel.style.display = adventureTeam ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = adventureTeam ? 'flex' : 'none';
+
+    // Nutrition UI elements
+    const nutritionCard = document.getElementById('nutrition-card');
+    if (nutritionCard) nutritionCard.style.display = nutrition ? 'block' : 'none';
+    const nutritionGroup = document.querySelector('.nutrition-hydration-group');
+    if (nutritionGroup) nutritionGroup.style.display = nutrition ? 'block' : 'none';
 
     const insightsCard = document.getElementById('insight-card-placeholder') || document.getElementById('insight-card-id');
     if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
@@ -17915,6 +18026,23 @@ document.addEventListener('click', (event) => {
       if (!history) {
         recentLocations.classList.add('hidden');
         recentLocations.innerHTML = '';
+      }
+    }
+
+    // Ultralight Loadout Toggle Plugin
+    const loadoutCard = document.getElementById('loadout-system-card');
+    if (loadoutCard) {
+      loadoutCard.style.display = ultralight ? '' : 'none';
+    }
+    if (!ultralight) {
+      const sleepModeIn = document.getElementById('sleep-mode-in');
+      if (sleepModeIn && sleepModeIn.value === 'ultralight') {
+        sleepModeIn.value = 'comfort';
+        localStorage.setItem('preferred_sleep_mode', 'comfort');
+        // Update the loadout option UI if visible
+        document.querySelectorAll('#loadout-system-opts .option-opt').forEach(opt => {
+          opt.classList.toggle('active', opt.getAttribute('data-value') === 'comfort');
+        });
       }
     }
   }
@@ -20137,7 +20265,10 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
     content += `<div style="max-height: 450px; overflow-y: auto; padding-right: 5px; margin-top: 10px;">`;
     
     // Extract and sort unique categories found in the target items
-    const categories = Object.keys(displayItemsGrouped).sort();
+    const showNutrition = localStorage.getItem('plugin_nutrition') !== 'false';
+    const categories = Object.keys(displayItemsGrouped)
+      .filter(cat => showNutrition || (cat.toLowerCase() !== 'nutrition'))
+      .sort();
     
     categories.forEach(cat => {
       const items = displayItemsGrouped[cat];
@@ -23934,6 +24065,7 @@ const applySelectedPreset = () => {
       plugin_weather: 'true',
       plugin_geolocation: 'true',
       plugin_gearInventory: isPro ? 'true' : 'false',
+      plugin_ultralight: 'true',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
@@ -24085,6 +24217,7 @@ function showImportSampleDataDialog() {
       plugin_weather: 'true',
       plugin_geolocation: 'true',
       plugin_gearInventory: isPro ? 'true' : 'false',
+      plugin_ultralight: 'true',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
