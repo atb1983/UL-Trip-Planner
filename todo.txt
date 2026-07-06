@@ -26,6 +26,7 @@ Login,
 ⚙️ PACK LIST OPTIMIZER´s     
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
+    - create new rule is not working
 
        
 👕 Clothing Layout
@@ -79,7 +80,9 @@ Hidratatuion/nutrition
     Dynamic Tag Suggestions: Suggest tags after the user enters an item name if the system recognizes the gear.
 
 
-🧩 Plugin Architecture & Companions
+🧩 Plugin dialog Architecture & Companions
+ - it is not showing the previously selected items.
+
   instead of the select all option perhaps we can show a segmented control with the options of Basic user and Pro users
 
     Remove the activities plugin as we will move it to the settings

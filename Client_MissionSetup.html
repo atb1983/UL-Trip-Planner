@@ -103,14 +103,40 @@ window.addEventListener('load', function() {
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
   document.getElementById('setup-view').classList.add('hidden');
-  // Granular boot stage: surface the telemetry read so the loader has live text
-  // while waiting for `getLastMissionState` to resolve. Falls back to the
-  // historic CSS toggle if the helper hasn't loaded yet for any reason.
+  
+  let bootProgress = 10;
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(50, 'Fetching telemetry', 'Reading last trip configuration…', true);
+    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', true);
   } else {
     document.getElementById('loader').classList.remove('hidden');
   }
+
+  const bootInterval = setInterval(() => {
+    if (bootProgress < 95) {
+      bootProgress += 5 + Math.floor(Math.random() * 5);
+      if (bootProgress > 95) bootProgress = 95;
+      
+      let msg = 'Loading';
+      let sub = 'Please wait…';
+      if (bootProgress >= 85) {
+        msg = "Ready to Render";
+        sub = "Preparing layout viewports…";
+      } else if (bootProgress >= 65) {
+        msg = "Restoring Session";
+        sub = "Parsing cached parameters…";
+      } else if (bootProgress >= 45) {
+        msg = "Fetching Telemetry";
+        sub = "Reading last trip configuration…";
+      } else if (bootProgress >= 25) {
+        msg = "Connecting to Server";
+        sub = "Establishing secure handshake…";
+      }
+      
+      if (typeof globalUpdateLoader === 'function') {
+        globalUpdateLoader(bootProgress, msg, sub);
+      }
+    }
+  }, 150);
 
   // Start cyclical tip updates during loading
   updateLoaderTip();
@@ -142,6 +168,7 @@ window.addEventListener('load', function() {
     .withSuccessHandler(function(state) {
       const showDashboard = true;
       clearInterval(tipCycle);
+      clearInterval(bootInterval);
 
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
@@ -342,7 +369,11 @@ window.addEventListener('load', function() {
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
-    .withFailureHandler(globalHandleGlobalError)
+    .withFailureHandler(function(err) {
+      clearInterval(tipCycle);
+      clearInterval(bootInterval);
+      globalHandleGlobalError(err);
+    })
     .getLastMissionState();
 });
 
@@ -585,7 +616,24 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
         // visually tracks the calculation but never claims completion.
         const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
-        globalUpdateLoader(mapped, null, null);
+        
+        let msg = null;
+        let sub = null;
+        if (mapped >= 92) {
+          msg = "Finalizing Dashboard";
+          sub = "Structuring travel timeline…";
+        } else if (mapped >= 84) {
+          msg = "Generating Tactical Advice";
+          sub = "Simulating weather scenarios…";
+        } else if (mapped >= 76) {
+          msg = "Optimizing Gear Selections";
+          sub = "Analyzing weight distribution…";
+        } else if (mapped >= 68) {
+          msg = "Retrieving Climate Metrics";
+          sub = "Downloading regional wind maps…";
+        }
+        
+        globalUpdateLoader(mapped, msg, sub);
       } else if (progressBar) {
         progressBar.style.width = Math.min(95, p) + '%';
       }
