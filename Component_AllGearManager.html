@@ -1687,6 +1687,15 @@
     inputs.forEach(i => i.disabled = true);
     cell.style.opacity = '0.7';
 
+    // Show inline save spinner next to action buttons
+    const cellActions = cell.querySelector('.cell-actions');
+    let saveSpinner = null;
+    if (cellActions) {
+      saveSpinner = document.createElement('span');
+      saveSpinner.className = 'agm-save-spinner';
+      cellActions.appendChild(saveSpinner);
+    }
+
     const markedAsWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
 
     const updatedItem = {
@@ -1709,9 +1718,11 @@
 
     google.script.run
       .withSuccessHandler(() => {
+        if (saveSpinner) saveSpinner.remove();
         window.globalSoftRefreshAllGearManager();
       })
       .withFailureHandler(err => {
+        if (saveSpinner) saveSpinner.remove();
         alert(`Failed to save changes: ${err.message}`);
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
@@ -1794,6 +1805,18 @@
     transition: opacity 0.2s !important;
   }
   .cell-action-btn:hover {
+    opacity: 1 !important;
+  }
+  .agm-save-spinner {
+    display: inline-block !important;
+    width: 12px !important;
+    height: 12px !important;
+    border: 2px solid rgba(255,255,255,0.12) !important;
+    border-top: 2px solid var(--agm-primary) !important;
+    border-radius: 50% !important;
+    animation: agm-spin 0.7s linear infinite !important;
+    flex-shrink: 0 !important;
+    vertical-align: middle !important;
     opacity: 1 !important;
   }
   .agm-inline-input, .agm-inline-textarea {
