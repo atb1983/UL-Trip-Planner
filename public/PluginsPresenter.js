@@ -105,7 +105,7 @@ const PluginsPresenter = {
   renderPluginCard(plugin) {
     const isSystemCore = !plugin.keyRequired;
     const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
-    const actionHandler = isSystemCore ? '' : `onclick="window.ApiKeyManager.showModal().then(res => { if(res) window.location.reload(); })"`;
+    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
     const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
 
     // Add individual checkbox for each plugin

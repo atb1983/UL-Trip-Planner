@@ -357,10 +357,15 @@ function globalSetDogComing(val) {
   // Update Solo/Team Icons dynamically based on Roster
   if (soloIconEl) {
     soloIconEl.innerText = service.renderHumanIcons();
-    
-    // Refresh labels to match count (Text node after the icon span)
+
+    // Refresh labels to match count (Text node after the icon span).
+    // Use the explicit ID selector (`#solo-btn-icon`) — not a bare `'span'` —
+    // so the lookup survives any future DOM edits (custom-tooltip re-mounts,
+    // roster service prepending children, modern tooltip markup with its own
+    // <span>s, etc.) and never returns null and crashes on .nextSibling.
     if (dogNoBtn) {
-      const soloLabel = dogNoBtn.querySelector('span').nextSibling;
+      const soloIcon = dogNoBtn.querySelector('#solo-btn-icon');
+      const soloLabel = soloIcon && soloIcon.nextSibling;
       if (soloLabel) soloLabel.textContent = activeExplorers.length > 1 ? ' Group' : ' Solo';
     }
   }

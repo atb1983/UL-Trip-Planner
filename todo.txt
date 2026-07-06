@@ -18,6 +18,7 @@ dashboard,
 - preferences dialog
  - cthose segemented controls got some extra top padding somehow can you remove that? 
  - and fix the avatar image . it is not showing
+ - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
  - increase the size of the dialog on desktops
  
     
