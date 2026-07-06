@@ -495,13 +495,6 @@
     globalCloseWebAppModal();
     globalApplyPlugins();
     globalShowToast("Plugin configurations synchronized!");
-
-    if (typeof lastApiResult !== 'undefined' && lastApiResult) {
-      const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
-      globalDraw(lastApiResult, activeTab);
-    } else {
-      window.location.reload();
-    }
   }
   window.globalSavePlugins = globalSavePlugins;
 
