@@ -1,4 +1,26 @@
 <style>
+  /* ── Theme tokens ────────────────────────────────────────────────────────
+     These mirror the design language from Login.html so the loader feels
+     like a continuation of the same brand. The values are intentionally
+     duplicated rather than imported — this component is also rendered
+     when the user navigates to the landing page, where Login.html's
+     :root variables may not be in scope. */
+  #loader {
+    --ld-bg: hsl(210, 10%, 8%);
+    --ld-card: rgba(15, 22, 36, 0.7);
+    --ld-border: hsla(210, 12%, 35%, 0.55);
+    --ld-border-strong: hsla(210, 12%, 50%, 0.75);
+    --ld-text: hsl(0, 0%, 96%);
+    --ld-text-secondary: hsl(210, 10%, 65%);
+    --ld-text-muted: hsl(210, 8%, 50%);
+    --ld-accent: hsl(210, 80%, 60%);
+    --ld-accent-strong: hsl(210, 85%, 50%);
+    --ld-grad-text: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
+    --ld-grad-btn: linear-gradient(135deg, var(--ld-accent) 0%, var(--ld-accent-strong) 100%);
+    --ld-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --ld-font-display: 'Outfit', 'Inter', sans-serif;
+  }
+
   /* Loader fade-out: when .hidden is added the overlay cross-fades rather
      than snapping to display:none, eliminating the dark-frame gap between
      the loader leaving and the dashboard painting. The display:flex !important
@@ -40,26 +62,177 @@
       transform: scale(1);
     }
   }
+
+  /* Loader panel — full-bleed, no solid colour so the page's animated
+     background (set elsewhere) shines through, but blurred to suggest a
+     distinct layer. Font and palette match the login so the visual
+     language is continuous. */
+  #loader {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    background: radial-gradient(circle at 20% 20%, hsla(220, 50%, 18%, 0.55) 0%, transparent 55%),
+      radial-gradient(circle at 80% 80%, hsla(200, 50%, 16%, 0.45) 0%, transparent 55%);
+    color: var(--ld-text);
+    font-family: var(--ld-font-body);
+  }
+
+  /* Brand mark — the same gradient rounded square + pulsing glow as the
+     login page's brand-logo. Reuses the same animation names so they
+     don't collide. */
+  .loader-brand {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--ld-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 32px rgba(52, 152, 219, 0.45);
+    margin-bottom: 24px;
+    position: relative;
+  }
+  .loader-brand::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 24px;
+    background: radial-gradient(circle, rgba(52, 152, 219, 0.4) 0%, transparent 70%);
+    z-index: -1;
+    animation: loader-logo-pulse 4.5s ease-in-out infinite;
+  }
+  .loader-brand .loader-brand-icon {
+    width: 32px;
+    height: 32px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+  }
+  @keyframes loader-logo-pulse {
+    0%, 100% { opacity: 0.55; transform: scale(1); }
+    50% { opacity: 0.95; transform: scale(1.08); }
+  }
+
+  /* Spinner — the global .spinner-ring already paints the multi-colour
+     ring. We tighten its size + margin here so the loader stack is
+     visually balanced. */
+  #loader .spinner-ring {
+    width: 44px;
+    height: 44px;
+    border-width: 2.5px;
+    margin: 0 auto 22px;
+  }
+
+  /* Progress bar — keep the existing element but restyle the track and
+     fill to match the login's gradient language. The fill uses the same
+     tri-stop gradient as the login's headline span so progress feels
+     celebratory as it nears 100%. */
+  #main-loader-progress {
+    width: 0%;
+    height: 100%;
+    background: var(--ld-grad-text);
+    border-radius: 10px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+    position: relative;
+  }
+  #main-loader-progress::after {
+    /* Subtle highlight band that sweeps across the fill as it grows —
+       gives a "loading" sheen without being noisy. */
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 30%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.25) 50%, transparent 100%);
+    border-radius: 0 10px 10px 0;
+    opacity: 0.7;
+  }
+
+  /* Headline + sub — Outfit for the headline, Inter for the sub, with
+     the same tracking and weight as the login's form title. */
+  #loader-message {
+    font-family: var(--ld-font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ld-text);
+    text-transform: uppercase;
+    letter-spacing: 2.5px;
+    margin-bottom: 8px;
+    animation: pulse 2.5s infinite ease-in-out;
+  }
+  #loader-sub-message {
+    font-family: var(--ld-font-body);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ld-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.85;
+  }
+
+  /* Tip card — glass card consistent with the login's form-card style. */
+  #loader-tip-container {
+    background: var(--ld-card);
+    border: 1px solid var(--ld-border);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  #loader-tip-container > div:first-child {
+    color: var(--ld-accent) !important;
+    opacity: 0.9;
+  }
+  #loader-random-tip {
+    color: var(--ld-text) !important;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Honour reduced-motion preference. */
+  @media (prefers-reduced-motion: reduce) {
+    .loader-brand::after,
+    #loader-message,
+    #main-loader-progress::after,
+    .view-reveal-anim {
+      animation: none !important;
+    }
+  }
 </style>
+
 <div id="loader" class="loader-overlay hidden">
-  <div class="loader-content">
-    <div class="spinner-ring" style="width: 44px; height: 44px; border-width: 2px; margin-bottom: 24px;"></div>
-    
+  <div class="loader-content" style="display: flex; flex-direction: column; align-items: center; text-align: center;">
+    <!-- Brand mark — sits above the spinner as a focal anchor. The icon
+         is a generic mountain glyph because we can't be sure the logo
+         asset is loaded yet during the very first paint. -->
+    <div class="loader-brand" aria-hidden="true">
+      <svg class="loader-brand-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 20h18L14 8l-4 7-3-4-4 9z" fill="rgba(255,255,255,0.95)" />
+        <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
+      </svg>
+    </div>
+
+    <div class="spinner-ring"></div>
+
     <!-- Main System Progress -->
-    <div style="width: 200px; height: 4px; background: rgba(255,255,255,0.05); border-radius: 10px; margin: 0 auto 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-      <div id="main-loader-progress" style="width: 0%; height: 100%; background: var(--accent); transition: width 0.4s ease; box-shadow: 0 0 12px var(--accent);"></div>
+    <div style="width: 240px; height: 4px; background: rgba(255,255,255,0.06); border-radius: 10px; margin: 0 auto 22px; overflow: hidden; border: 1px solid var(--ld-border);">
+      <div id="main-loader-progress"></div>
     </div>
 
-    <div id="loader-message" style="font-size: 12px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 2.5px; margin-bottom: 10px; animation: pulse 2.5s infinite ease-in-out;">
-      Preparing Adventure
-    </div>
-    <div id="loader-sub-message" style="font-size: 10px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7;">Calibrating Details & Forecasts</div>
+    <div id="loader-message">Preparing Adventure</div>
+    <div id="loader-sub-message">Calibrating Details &amp; Forecasts</div>
 
-    <div id="loader-tip-container" style="margin-top: 40px; padding: 20px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; max-width: 300px; margin-left: auto; margin-right: auto; transition: all 0.5s ease;">
-      <div style="font-size: 9px; color: var(--accent); font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; opacity: 0.7;">
+    <div id="loader-tip-container" style="margin-top: 36px; padding: 18px 22px; max-width: 320px; margin-left: auto; margin-right: auto; transition: all 0.5s ease;">
+      <div style="font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px;">
         Adventure Insights
       </div>
-      <div id="loader-random-tip" style="font-size: 12px; color: #eee; line-height: 1.6; font-style: italic; min-height: 40px; transition: opacity 0.4s ease;"></div>
+      <div id="loader-random-tip" style="min-height: 40px; transition: opacity 0.4s ease;"></div>
     </div>
   </div>
 </div>
