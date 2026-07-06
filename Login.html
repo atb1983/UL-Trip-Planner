@@ -533,11 +533,166 @@
       .auth-btn {
         padding: 13px 20px !important;
       }
+      .input-icon {
+        left: 12px !important;
+        width: 16px !important;
+        height: 16px !important;
+      }
+      .input-wrapper > input,
+      .input-wrapper.password-wrapper > input {
+        padding-left: 38px !important;
+      }
+    }
+
+    /* ============ UI polish layer ============ */
+
+    /* Subtle starfield layered over the gradient. 16 white dots at varied
+       positions + sizes, twinkling softly via opacity. Sits above the
+       gradient-shimmer base layer; z-index 0 so it doesn't intercept clicks. */
+    .starfield {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1px 1px at 13% 17%, rgba(255,255,255,0.7), transparent 60%),
+        radial-gradient(1px 1px at 27% 47%, rgba(255,255,255,0.5), transparent 60%),
+        radial-gradient(1.5px 1.5px at 41% 23%, rgba(255,255,255,0.6), transparent 60%),
+        radial-gradient(1px 1px at 58% 67%, rgba(255,255,255,0.4), transparent 60%),
+        radial-gradient(1px 1px at 73% 13%, rgba(255,255,255,0.5), transparent 60%),
+        radial-gradient(1.5px 1.5px at 87% 37%, rgba(255,255,255,0.7), transparent 60%),
+        radial-gradient(1px 1px at 19% 77%, rgba(255,255,255,0.3), transparent 60%),
+        radial-gradient(1px 1px at 33% 87%, rgba(255,255,255,0.5), transparent 60%),
+        radial-gradient(1px 1px at 47% 57%, rgba(255,255,255,0.4), transparent 60%),
+        radial-gradient(1.5px 1.5px at 63% 93%, rgba(255,255,255,0.6), transparent 60%),
+        radial-gradient(1px 1px at 77% 73%, rgba(255,255,255,0.5), transparent 60%),
+        radial-gradient(1px 1px at 91% 53%, rgba(255,255,255,0.7), transparent 60%),
+        radial-gradient(1.5px 1.5px at 8% 38%, rgba(255,255,255,0.5), transparent 60%),
+        radial-gradient(1px 1px at 96% 82%, rgba(255,255,255,0.4), transparent 60%),
+        radial-gradient(1px 1px at 50% 7%, rgba(255,255,255,0.6), transparent 60%);
+      animation: twinkle 8s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    /* Soft pulsing glow behind the logo — feels alive without being noisy. */
+    .login-logo { position: relative; }
+    .login-logo::after {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      background: radial-gradient(circle, rgba(52, 152, 219, 0.35) 0%, transparent 70%);
+      border-radius: 50%;
+      z-index: -1;
+      animation: logo-pulse 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes logo-pulse {
+      0%, 100% { opacity: 0.5; transform: scale(1); }
+      50% { opacity: 0.9; transform: scale(1.08); }
+    }
+
+    /* Pill-shaped tab container — active tab gets a gradient pill. */
+    .auth-tabs {
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: none;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      border-radius: 8px;
+      margin-bottom: 0;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      transition: color 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .tab-btn.active {
+      color: var(--color-text);
+      background: linear-gradient(135deg, var(--color-accent) 0%, #2980b9 100%);
+      box-shadow: 0 2px 10px rgba(52, 152, 219, 0.35);
+      border-bottom: none;
+    }
+
+    /* Input wrapper with icon prefix. .password-wrapper stacks the right-side
+       toggle on top so both can coexist. */
+    .input-wrapper { position: relative; width: 100%; }
+    .input-wrapper > input,
+    .input-wrapper.password-wrapper > input {
+      padding-left: 44px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .input-wrapper.password-wrapper > input { padding-right: 44px; }
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--color-text-secondary);
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      transition: color 0.2s ease;
+    }
+    .input-wrapper:focus-within .input-icon { color: var(--color-accent); }
+
+    /* Diagonal shimmer sweep on the primary auth button on hover. The
+       .auth-btn > * rule keeps button text + the ::after spinner above
+       the shimmer so they remain readable. */
+    .auth-btn {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .auth-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(100deg, transparent 0%, rgba(255,255,255,0.25) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      transition: left 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .auth-btn:hover::before { left: 130%; }
+    .auth-btn > * { position: relative; z-index: 2; }
+
+    /* Slide-in entrance for messages so they don't pop into existence. */
+    .error-message,
+    .message,
+    #unverified-message {
+      animation: msg-slide-in 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    @keyframes msg-slide-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Respect users who don't want motion. */
+    @media (prefers-reduced-motion: reduce) {
+      .starfield,
+      .login-logo::after,
+      .error-message,
+      .message,
+      #unverified-message {
+        animation: none !important;
+      }
+      .auth-btn::before { display: none; }
+      .adventure-icon,
+      .login-logo { transition: none !important; }
     }
   </style>
 </head>
 
 <body>
+  <div class="starfield" aria-hidden="true"></div>
   <div class="mountain-bg" aria-hidden="true">
     <svg width="100%" height="100%" viewBox="0 0 1440 320" preserveAspectRatio="none"
       xmlns="http://www.w3.org/2000/svg">
@@ -581,10 +736,20 @@
     <div id="login-form" class="auth-form">
       <form onsubmit="handleLogin(event)">
         <label for="login-email" class="sr-only">Email</label>
-        <input type="email" id="login-email" placeholder="Email" autocomplete="email" required>
+        <div class="input-wrapper">
+          <input type="email" id="login-email" placeholder="Email" autocomplete="email" required>
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path d="m3 7 9 6 9-6"/>
+          </svg>
+        </div>
         <label for="login-password" class="sr-only">Password</label>
-        <div class="password-wrapper">
+        <div class="input-wrapper password-wrapper">
           <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" required>
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="10" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
           <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePassword('login-password', this)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -607,12 +772,28 @@
     <div id="register-form" class="auth-form hidden">
       <form onsubmit="handleRegister(event)">
         <label for="register-username" class="sr-only">Username</label>
-        <input type="text" id="register-username" placeholder="Username" autocomplete="username" required>
+        <div class="input-wrapper">
+          <input type="text" id="register-username" placeholder="Username" autocomplete="username" required>
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </div>
         <label for="register-email" class="sr-only">Email</label>
-        <input type="email" id="register-email" placeholder="Email" autocomplete="email" required>
+        <div class="input-wrapper">
+          <input type="email" id="register-email" placeholder="Email" autocomplete="email" required>
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path d="m3 7 9 6 9-6"/>
+          </svg>
+        </div>
         <label for="register-password" class="sr-only">Password</label>
-        <div class="password-wrapper">
+        <div class="input-wrapper password-wrapper">
           <input type="password" id="register-password" placeholder="Password (min 6 characters)" autocomplete="new-password" minlength="6" required>
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="10" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
           <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePassword('register-password', this)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
