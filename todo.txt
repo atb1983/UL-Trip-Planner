@@ -74,9 +74,6 @@ Component_ImportDialog.html
  - the X button should be place at the right top corner
 
 
-USER PROFILE
--  Loading stats... the loding indicator is not vertically aligned
-
 🎒 Locations & FAVOURITE LOCATIONS
 
     Item Counter: Fix the bug showing undefined when no items are found; it should display 0 elements.

@@ -441,8 +441,9 @@
 
     <!-- Stats Container Grid -->
     <div id="stats-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
-      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px; text-align: center; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
-         <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px 20px; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">
+        <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0;"></span>
+        <span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>
       </div>
     </div>
 

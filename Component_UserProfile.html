@@ -66,8 +66,9 @@ async function globalOpenProfileModal() {
         </button>
       </div>
       <div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px;">
-        <div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; text-align: center; color: #888; font-size: 12px;">
-          <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+        <div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; color: #888; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">
+          <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0;"></span>
+          <span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>
         </div>
       </div>
 
