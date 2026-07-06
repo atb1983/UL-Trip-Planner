@@ -2534,6 +2534,7 @@ async function getUserProfileStats() {
 }
 
 function hasUserGearData() {
+  console.log("> [SERVER] Starting hasUserGearData check...");
   try {
     const repo = ServiceRegistry.getGearRepository();
     const clothing = repo.getClothingValues() || [];
@@ -2544,7 +2545,9 @@ function hasUserGearData() {
     const hasSleep = sleep && sleep.length > 1;
     const hasMaster = master && master.length > 1;
     
-    return hasClothing || hasSleep || hasMaster;
+    const result = hasClothing || hasSleep || hasMaster;
+    console.log(`> [SERVER] hasUserGearData check finished. Result: ${result}`);
+    return result;
   } catch (e) {
     console.error("Error in hasUserGearData:", e);
     return false;
