@@ -1,37 +1,8 @@
-<!--
-  Component_ApiKeyWarning.html - reusable missing / invalid API key warning.
-  Include via:   <?!= include('Component_ApiKeyWarning'); ?>
-  Public globals (all on window):
-    globalCheckMissingApiKeys()                  - scan the enabled plugin catalog and paint
-                                                   a single aggregated row into the dashboard
-                                                   container. Idempotent; safe to re-call.
-    globalFixMissingApiKey(keyName)              - open Preferences -> API Keys and highlight
-                                                   the matching card after the modal settles.
-    globalDismissMissingApiKey(keyName)          - persist localStorage.dismissed_api_warning_<key>.
-                                                   Pass 'all' (or empty) to wipe every
-                                                   currently-missing key in one click.
-    globalShowApiKeyWarning(mountPointOrNull, options)
-                                                 - per-error inline warning mount used by
-                                                   individual plugins when their server call
-                                                   returns 401/403 / invalid key. Honors the
-                                                   same dismissal flag; dedupes by keyName
-                                                   per mountPoint.
-  State sources:
-    localStorage.plugin_<id>                     - plugin enable flag.
-    window.currentPluginsApiKeys                 - keys cached after the latest save.
-    localStorage.dismissed_api_warning_<key>     - per-key dismissal.
-  Double-include safe via window.__componentApiKeyWarningLoaded.
-  (This HTML comment is intentionally outside the <script> so the documentation
-  prose can never leak as visible page text even if a serve/build pipeline drops
-  <script> boundaries.)
--->
 <script>
 if (!window.__componentApiKeyWarningLoaded) {
   window.__componentApiKeyWarningLoaded = true;
 
-  // -------- internal helpers --------
 
-  // Defensive escape for inline text/HTML - covers & < > " '.
   function _escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -40,15 +11,10 @@ if (!window.__componentApiKeyWarningLoaded) {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
-  // Tighter escape for safe-keyName embed inside single/double-quoted onclick attrs.
   function _safeKeyForAttr(s) {
     return String(s == null ? '' : s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
   }
 
-  // -------- SCAN MODE (dashboard banner) --------
-
-  // Walk enabled plugin set, dedupe by keyName, render one inline row.
-  // Early-returns when no #dashboard-api-warnings container is mounted.
   window.globalCheckMissingApiKeys = function () {
     const container = document.getElementById('dashboard-api-warnings');
     if (!container) return;
@@ -103,7 +69,6 @@ if (!window.__componentApiKeyWarningLoaded) {
     `;
   };
 
-  // Click-through from any warning row -> Preferences -> API Keys, then highlight the matching card after the modal shell + async key-cards fetch settles.
   window.globalFixMissingApiKey = function (keyName) {
     if (typeof window.globalOpenPreferencesModal === 'function') {
       window.globalOpenPreferencesModal('apikeys');
@@ -115,7 +80,6 @@ if (!window.__componentApiKeyWarningLoaded) {
     }
   };
 
-  // Per-session dismissal. Pass 'all' (or empty) to dismiss every currently-missing key in one click.
   window.globalDismissMissingApiKey = function (keyName) {
     try {
       if (!keyName || keyName === 'all') {
@@ -134,22 +98,12 @@ if (!window.__componentApiKeyWarningLoaded) {
       } else {
         localStorage.setItem('dismissed_api_warning_' + keyName, 'true');
       }
-    } catch (e) { /* localStorage may be unavailable (file:// or private mode) */ }
+    } catch (e) {}
     if (typeof window.globalCheckMissingApiKeys === 'function') {
       window.globalCheckMissingApiKeys();
     }
   };
 
-  // -------- INSTANCE MODE (per-error inline mount) --------
-
-  // Mount a single-key warning row in a caller-chosen container. Use this
-  // from any plugin whose server call just returned 401 / 403 / invalid_key
-  // - the row surfaces a real error context AND a clear path back to
-  // Preferences -> API Keys (with the failing card highlighted via HERE).
-  // Honors localStorage.dismissed_api_warning_<key> so dashboard-banner
-  // dismissal in another tab/mountPoint also suppresses this inline one.
-  // Dedupe by keyName within a single mountPoint: any prior row for the
-  // same keyName is replaced instead of stacked.
   window.globalShowApiKeyWarning = function (mountPointOrNull, options) {
     const o = options || {};
     if (!o.keyName) return;
@@ -186,12 +140,6 @@ if (!window.__componentApiKeyWarningLoaded) {
     }
   };
 
-  // -------- Auto-bind on first paint --------
-
-  // Initial paint + re-paint on storage changes (a sibling tab may have
-  // toggled a plugin or saved a key while this tab is open). The scan-mode
-  // function early-returns when no container is mounted, so it's safe to
-  // include this on pages that don't have a dashboard banner.
   if (typeof window.globalCheckMissingApiKeys === 'function') {
     window.globalCheckMissingApiKeys();
     window.addEventListener('storage', (ev) => {

@@ -2,6 +2,8 @@
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
 
+dashboard
+ - better transition between the loading page and teh dashboard. perhaps we can fade out the loading page and the dashboard is already there?
 
 Login, 
  - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
@@ -15,11 +17,18 @@ Login,
 dashboard,
  -  we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
  
+ 
 - preferences dialog
- - cthose segemented controls got some extra top padding somehow can you remove that? 
- - and fix the avatar image . it is not showing
+- the full screen icon , move it to the top right corner, just before to the X button is placed
+
+-  inspiration card´setting button it should open the preferences dialog and go directly to the insipration section
+
+- 🚀 INSPIRATION elemets and 🎨 PREFERENCES, can we use 2 columns as we did with the plugins ? and try to make the elements similar across the group of elements (i.e a plugin element should be similar to a notificatin element for instance)
+- 💾 Auto-saved , placed it after teh basic/pro segmented controls and only show it after saving data
+
  - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
- - increase the size of the dialog on desktops
+ - and fix the avatar image . it is not showing
+ 
  
     
 ⚙️ PACK LIST OPTIMIZER´s     

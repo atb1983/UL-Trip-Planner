@@ -17858,8 +17858,7 @@ document.addEventListener('click', (event) => {
             <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${p.desc}</div>
             ${keyBadgeHtml}
           </div>
-          <input type="checkbox" data-plugin-id="${p.id}" data-plugin-tier="${tier}" ${isChecked ? 'checked' : ''} ${isProLocked ? 'disabled' : ''}
-            style="width: 18px; height: 18px; cursor: ${isProLocked ? 'not-allowed' : 'pointer'}; margin: 0; flex-shrink: 0;" />
+          <button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch" ${isProLocked ? 'disabled' : ''} style="margin: 0;"></button>
         </div>
         ${isProLocked ? '<div style="font-size: 9px; color: #f1c40f; font-weight: 700; text-align: right;">Upgrade to Pro to enable</div>' : ''}
       </div>
@@ -17900,7 +17899,7 @@ document.addEventListener('click', (event) => {
             <span>${headingLabel}</span>
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700;">${entries.length}</span>
           </h4>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+          <div class="pref-card-grid">
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
           </div>
         </div>
@@ -17997,12 +17996,15 @@ document.addEventListener('click', (event) => {
     const activities = window.UNIFIED_ACTIVITIES || [];
 
     const activitiesHtml = `
-      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: rgba(0,0,0,0.15); padding: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
-        ${activities.map(act => `
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: #eee; margin:0;">
-            <input type="checkbox" data-pref-key="activity__${act.label}" ${localStorage.getItem(`activity_${act.label}`) !== 'false' ? 'checked' : ''} class="pref-checkbox" style="width: 18px; height: 18px; margin:0;" /> ${act.icon} ${act.label}
-          </label>
-        `).join('')}
+      <div class="pref-card-grid" style="background: rgba(0,0,0,0.15); padding: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.03);">
+        ${activities.map(act => {
+          const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
+          const checked = localStorage.getItem('activity_' + act.label) !== 'false';
+          return `<div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch"></button>
+            <label for="${actId}" style="font-size: 13px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis;">${act.icon} ${act.label}</label>
+          </div>`;
+        }).join('')}
       </div>
     `;
 
@@ -18030,9 +18032,9 @@ document.addEventListener('click', (event) => {
           <div class="pref-card-body">
             <div class="pref-card-title">Weight Units</div>
             <div class="pref-card-desc">Choose the default measurement unit across gear weight displays.</div>
-            <div class="pref-segmented" style="margin-top: 4px;">
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
+            <div class="pref-segmented" style="display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; width: 100%;">
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g" style="margin: 0; flex: 1 1 0%; min-width: 0;">Grams (g)</button>
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz" style="margin: 0; flex: 1 1 0%; min-width: 0;">Ounces (oz)</button>
             </div>
           </div>
         </div>
@@ -18042,8 +18044,7 @@ document.addEventListener('click', (event) => {
             <div class="pref-card-title">Ultralight Loadout Toggle</div>
             <div class="pref-card-desc">Show the Comfort / Ultralight switcher on the Gear tab. ${ultralightDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
             <div class="pref-row">
-              <input type="checkbox" id="pref-ultralight" data-pref-key="plugin__ultralight" class="pref-toggle" ${ulEnabled ? 'checked' : ''} ${ultralightDisabledForBasic ? 'disabled' : ''}>
-              <label for="pref-ultralight" class="pref-row-label">${ulEnabled ? 'Enabled' : 'Disabled'}</label>
+              <button type="button" role="switch" id="pref-ultralight" data-pref-key="plugin__ultralight" aria-checked="${ulEnabled ? 'true' : 'false'}" class="pref-switch" ${ultralightDisabledForBasic ? 'disabled' : ''}></button>
             </div>
           </div>
         </div>
@@ -18053,8 +18054,7 @@ document.addEventListener('click', (event) => {
             <div class="pref-card-title">Trip & Search History</div>
             <div class="pref-card-desc">Track recent coordinates search history and archived trip logs. ${historyDisabledForBasic ? '<span style="color:#f1c40f; font-weight:600;">Locked while on Basic User Mode.</span>' : ''}</div>
             <div class="pref-row">
-              <input type="checkbox" id="pref-history" data-pref-key="plugin__history" class="pref-toggle" ${historyEnabled ? 'checked' : ''} ${historyDisabledForBasic ? 'disabled' : ''}>
-              <label for="pref-history" class="pref-row-label">${historyEnabled ? 'Enabled' : 'Disabled'}</label>
+              <button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>
             </div>
           </div>
         </div>
@@ -18078,7 +18078,7 @@ document.addEventListener('click', (event) => {
             <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
           </div>
         ` : `
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+          <div class="pref-card-grid">
             ${[
               { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
               { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
@@ -18090,9 +18090,8 @@ document.addEventListener('click', (event) => {
                   <div style="flex: 1; min-width: 0;">
                     <div style="font-size: 12px; font-weight: 800; color: #fff;">${meta.title}</div>
                     <div style="font-size: 10px; color: #888; margin-top: 3px; line-height: 1.4;">${meta.desc}</div>
-                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-                      <input type="checkbox" id="pref-notif-${meta.key}" class="pref-notif-toggle" data-notif-key="${meta.key}" ${notifPrefs[meta.key] ? 'checked' : ''} style="width: 16px; height: 16px; accent-color: #3498db; cursor: pointer;">
-                      <label for="pref-notif-${meta.key}" style="font-size: 11px; font-weight: 700; color: #ccc;">${notifPrefs[meta.key] ? 'On' : 'Off'}</label>
+                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px;">
+                      <button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] ? 'true' : 'false'}"></button>
                     </div>
                   </div>
                 </div>
@@ -18131,8 +18130,7 @@ document.addEventListener('click', (event) => {
               <div class="pref-card-title">${item.title}</div>
               <div class="pref-card-desc">${item.desc}</div>
               <div class="pref-row">
-                <input type="checkbox" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle" ${localStorage.getItem('insp_' + item.key) !== 'false' ? 'checked' : ''}>
-                <label for="pref-insp-${item.key}" class="pref-row-label">${localStorage.getItem('insp_' + item.key) !== 'false' ? 'Enabled' : 'Disabled'}</label>
+                <button type="button" role="switch" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle pref-switch" aria-checked="${localStorage.getItem('insp_' + item.key) !== 'false' ? 'true' : 'false'}"></button>
               </div>
             </div>
           </div>
@@ -18256,6 +18254,13 @@ document.addEventListener('click', (event) => {
   </div>
 `;
 
+    // Fullscreen toggle. Persists across opens via localStorage.pref_fullscreen
+    // so re-opening lands the user in the same size they left. The button
+    // itself is injected into the OUTER modal-header (not the inner prefs
+    // header) — see attachFullscreenToggleToModalHeader() below — so the
+    // minimal icon-only control lives beside the close button.
+    const fullscreenInitial = (() => { try { return localStorage.getItem('pref_fullscreen') === 'true'; } catch (e) { return false; } })();
+
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
     // even while tiers + API keys are still in flight.
@@ -18264,7 +18269,7 @@ document.addEventListener('click', (event) => {
         <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
           ${identityHtml}
           <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
             ${tierSegHtml}
           </div>
         </header>
@@ -18280,8 +18285,26 @@ document.addEventListener('click', (event) => {
       </div>
 
       <style>
-        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; }
-        .pref-shell { display: grid; grid-template-columns: 200px 1fr; min-height: 540px; }
+        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
+        .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 540px; flex: 1; min-height: 0; }
+        /* When prefs enters fullscreen the modal-content fills the viewport
+           and modal-body gets a deterministic height (calc(100vh - 55px)). We
+           also toggle a hook class on [data-pref-root] so this rulestrip
+           drops the 560px cap on .pref-main and the pref-shell / pref-root
+           floors so the scrolling region uses all the available vertical
+           space. The sidebar .pref-sidenav gets the same stretch because
+           .pref-shell is a grid whose row stretches its items by default. */
+        /* In fullscreen the modal-body has a determinate height
+           (set via inline style by applyPrefsFullscreenStyles). pref-root
+           needs `height: 100%` so the flex column chain reaches .pref-main
+           — without it pref-root would stay content-driven (~600px) and
+           leave a chunk of vertical space empty. */
+        .pref-root--fullscreen { min-height: 0; height: 100%; }
+        .pref-root--fullscreen .pref-shell { min-height: 0; }
+        .pref-root--fullscreen .pref-main { max-height: none; height: 100%; }
+        @media (max-width: 700px) {
+          .pref-shell { grid-template-columns: 180px 1fr; }
+        }
         .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
         .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
         .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
@@ -18292,7 +18315,18 @@ document.addEventListener('click', (event) => {
         .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
         .pref-section { display: flex; flex-direction: column; gap: 12px; }
         .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
-        .pref-autosave-chip { font-size: 9px; background: rgba(46,204,113,0.15); color: #2ecc71; font-weight: 800; padding: 3px 8px; border-radius: 10px; letter-spacing: 0.5px; opacity: 0.85; }
+        /* Auto-saved chip — hidden by default, only visible briefly after a save.
+           Single-row inline-flex layout, vertically centered to match the
+           neighbouring controls. Opacity transition handles the fade-out. */
+        .pref-autosave-chip {
+          display: inline-flex; align-items: center; justify-content: center;
+          gap: 6px; height: 28px; padding: 0 10px;
+          background: rgba(46,204,113,0.18); color: #2ecc71;
+          font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+          border: 1px solid rgba(46,204,113,0.3);
+          border-radius: 6px; white-space: nowrap;
+          transition: opacity 0.5s ease;
+        }
         .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
         .pref-card:hover { background: rgba(255,255,255,0.05); }
         .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
@@ -18304,9 +18338,50 @@ document.addEventListener('click', (event) => {
         .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
         .pref-seg-btn.active { background: #3498db; color: #fff; }
         .pref-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-        .pref-toggle, .pref-notif-toggle { width: 22px; height: 22px; accent-color: #3498db; cursor: pointer; }
-        .pref-toggle:disabled, .pref-notif-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
-        .pref-row-label { font-size: 12px; font-weight: 700; color: #ccc; }
+        /* 2-state pill switch — grey-out LOCKED state, normal-with-border ON state.
+           Markup contract: <button type="button" role="switch" aria-checked="true|false" class="pref-switch">.
+           Native <input type="checkbox"> is dropped entirely; state lives entirely on aria-checked
+           so screen readers announce the role correctly and CSS owns the visual. */
+        .pref-switch {
+          position: relative; display: inline-block;
+          width: 44px; height: 24px;
+          border-radius: 12px; padding: 0; margin: 0; flex-shrink: 0;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          cursor: pointer; outline: none; vertical-align: middle;
+          transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+        }
+        .pref-switch::after {
+          content: ''; position: absolute; top: 2px; left: 2px;
+          width: 18px; height: 18px; border-radius: 50%;
+          background: #888;
+          transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+          pointer-events: none;
+        }
+        .pref-switch[aria-checked="true"] {
+          background: rgba(46, 204, 113, 0.18);
+          border-color: rgba(46, 204, 113, 0.6);
+        }
+        .pref-switch[aria-checked="true"]::after {
+          background: #2ecc71;
+          transform: translateX(20px);
+          box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
+        }
+        .pref-switch[disabled], .pref-switch[aria-disabled="true"] {
+          opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
+        }
+        .pref-switch:focus-visible {
+          outline: 2px solid rgba(52, 152, 219, 0.55);
+          outline-offset: 2px;
+        }
+        /* Generic 2-col card grid that flips to 3-col on wider desktop modals
+           (the modal width bump from 850px to 1100px lets the extra column breathe). */
+        .pref-card-grid {
+          display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+        }
+        @media (min-width: 1100px) {
+          .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
+        }
         .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
         .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
       </style>
@@ -18314,10 +18389,87 @@ document.addEventListener('click', (event) => {
 
     globalShowWebAppModal(html, '⚙️ Preferences', false);
 
-    // Widen the modal so the 2-col plugin grid breathes (default ~600px
-    // minus the 200px side-nav leaves only 400px for content).
+    // Inject the fullscreen toggle into the OUTER modal-header (icon-only,
+    // beside the close button). Reading localStorage on each open guarantees
+    // the icon glyph reflects the persisted size, and the click handler
+    // directly closes over `applyPrefsFullscreenStyles` below so there's no
+    // extra plumbing. The button is mounted here (post-show) rather than in
+    // the inner header template because the inner markup can't substitute
+    // the click handler — it lives in JS scope.
+    (function attachFullscreenToggleToModalHeader() {
+      const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
+      if (!modalHeader) return;
+      // Defensive cleanup: tier-switch close+reopen keeps the modal-header
+      // chrome mounted (globalCloseWebAppModal only empties modal-body), so
+      // any stale button from a prior prefs session would accumulate.
+      const stale = modalHeader.querySelector('[data-prefs-fullscreen-btn]');
+      if (stale) stale.remove();
+      const fsBtn = document.createElement('button');
+      fsBtn.type = 'button';
+      fsBtn.setAttribute('data-prefs-fullscreen-btn', '1');
+      fsBtn.setAttribute('aria-pressed', fullscreenInitial ? 'true' : 'false');
+      fsBtn.title = fullscreenInitial ? 'Restore to normal size' : 'Expand to full screen';
+      fsBtn.setAttribute('aria-label', fsBtn.title);
+      fsBtn.style.cssText = 'background: transparent; border: none; color: #aaa; width: 32px; height: 32px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, color 0.15s; margin: 0 4px 0 0; flex-shrink: 0;';
+      fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.1)'; this.style.color = '#fff'; };
+      fsBtn.onmouseout = function () { this.style.background = 'transparent'; this.style.color = '#aaa'; };
+      fsBtn.textContent = fullscreenInitial ? '⤡' : '⛶';
+      const closeBtn = modalHeader.querySelector('.modal-close');
+      if (closeBtn) modalHeader.insertBefore(fsBtn, closeBtn);
+      else modalHeader.appendChild(fsBtn);
+      fsBtn.addEventListener('click', () => {
+        const wasOn = fsBtn.getAttribute('aria-pressed') === 'true';
+        const next = !wasOn;
+        try { localStorage.setItem('pref_fullscreen', next ? 'true' : 'false'); } catch (e) { /* storage may be unavailable */ }
+        applyPrefsFullscreenStyles(next);
+        fsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        fsBtn.textContent = next ? '⤡' : '⛶';
+        const t = next ? 'Restore to normal size' : 'Expand to full screen';
+        fsBtn.title = t;
+        fsBtn.setAttribute('aria-label', t);
+      });
+    })();
+
+    // Widen the modal on desktops so the 3-col plugin/notification grids
+    // breathe (1100px minus the 240px side-nav leaves ~860px for cards).
+    // On smaller viewports we still get a comfortable fit via 95vw. If the
+    // user persisted pref_fullscreen=true, override to full-bleed instead
+    // so the saved size matches the previous session.
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    if (mc) mc.style.maxWidth = '850px';
+    const mb = document.getElementById('modal-body');
+    const applyPrefsFullscreenStyles = (on) => {
+      if (!mc) return;
+      if (on) {
+        mc.style.maxWidth = '100%';
+        mc.style.width = '100%';
+        mc.style.height = '100%';
+        mc.style.borderRadius = '0';
+        if (mb) {
+          // Both maxHeight AND height are needed: maxHeight caps when the
+          // content grows beyond the viewport; height gives the pref-root
+          // (with its flex column + min-height: 0 chain) a determinate
+          // parent height so its child .pref-shell can fill.
+          mb.style.maxHeight = 'calc(100vh - 55px)';
+          mb.style.height = 'calc(100vh - 55px)';
+        }
+      } else {
+        mc.style.maxWidth = '1100px';
+        mc.style.width = '95vw';
+        mc.style.height = '';
+        mc.style.borderRadius = '';
+        if (mb) { mb.style.maxHeight = ''; mb.style.height = ''; }
+      }
+      // Toggle the .pref-root--fullscreen class so the CSS rule-strip
+      // drops the 560px cap on the scrolling region (.pref-main) and lets
+      // it fill every available pixel of the modal body. Re-query each
+      // call rather than caching — tier-switch (close + reopen) destroys
+      // the previous pref-root, leaving any cached reference stale.
+      const prefRoot = document.querySelector('[data-pref-root]');
+      if (prefRoot) {
+        prefRoot.classList.toggle('pref-root--fullscreen', !!on);
+      }
+    };
+    applyPrefsFullscreenStyles(fullscreenInitial);
 
     // Tier switcher lives in the header (outside [data-pref-main]), so it
     // is wired separately from wirePreferenceHandlers (which only sees the
@@ -18354,6 +18506,11 @@ document.addEventListener('click', (event) => {
           }, 60);
         });
       });
+
+      // Note: the fullscreen toggle was moved out of the inner prefs header
+      // into the OUTER modal-header in this iteration, so its click handler
+      // lives in attachFullscreenToggleToModalHeader() above where it can
+      // close over `applyPrefsFullscreenStyles` directly.
     }
 
     // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
@@ -18422,19 +18579,21 @@ document.addEventListener('click', (event) => {
     });
 
     // Activities toggles — enforce "at least one activity enabled".
-    root.querySelectorAll('input[data-pref-key^="activity__"]').forEach(cb => {
-      cb.addEventListener('change', () => {
+    root.querySelectorAll('button[data-pref-key^="activity__"]').forEach(cb => {
+      cb.addEventListener('click', () => {
         const label = cb.getAttribute('data-pref-key').replace('activity__', '');
-        if (!cb.checked) {
-          const enabledCount = Array.from(root.querySelectorAll('input[data-pref-key^="activity__"]'))
-            .filter(el => el !== cb && el.checked).length;
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        if (!desired) {
+          const enabledCount = Array.from(root.querySelectorAll('button[data-pref-key^="activity__"]'))
+            .filter(el => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (enabledCount === 0) {
-            cb.checked = true;
-            globalShowToast && globalShowToast('At least one activity must remain enabled.', 'error');
+            if (typeof globalShowToast === 'function') globalShowToast('At least one activity must remain enabled.', 'error');
             return;
           }
         }
-        localStorage.setItem('activity_' + label, cb.checked ? 'true' : 'false');
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('activity_' + label, desired ? 'true' : 'false');
         flashSaved(root);
         window.globalApplyPlugins && window.globalApplyPlugins();
       });
@@ -18455,17 +18614,19 @@ document.addEventListener('click', (event) => {
 
     // Ultralight / History toggles (rendered in the Preferences section).
     ['ultralight', 'history'].forEach(id => {
-      const cb = root.querySelector(`input[data-pref-key="plugin__${id}"]`);
-      const lbl = cb && cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
+      const cb = root.querySelector(`button[data-pref-key="plugin__${id}"]`);
       if (!cb) return;
-      cb.addEventListener('change', () => {
-        if (!isUserPro() && cb.checked) {
-          cb.checked = true;
-          localStorage.setItem('plugin_' + id, 'true');
-        } else {
-          localStorage.setItem('plugin_' + id, cb.checked ? 'true' : 'false');
+      cb.addEventListener('click', () => {
+        if (cb.hasAttribute('disabled')) return;
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        // Basic-user mode locks these ON — we don't let a click flip them off.
+        if (!isUserPro() && !desired) {
+          if (typeof globalShowToast === 'function') globalShowToast('Locked while on Basic User Mode.', 'warn');
+          return;
         }
-        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
         // Ultralight / History toggle plugin_<id> on / off; the dashboard
         // banner should re-evaluate so the row disappears immediately when
         // the user has satisfied all the dependent keys.
@@ -18482,12 +18643,16 @@ document.addEventListener('click', (event) => {
     // where disabled checkboxes occasionally fire 'change' on programmatic
     // flips is unnecessary here because the disabled flag is set in markup;
     // belt-and-braces re-confirm from the data-plugin-tier attribute.
-    root.querySelectorAll('input[data-plugin-id]').forEach(cb => {
-      cb.addEventListener('change', () => {
+    root.querySelectorAll('button[data-plugin-id]').forEach(cb => {
+      cb.addEventListener('click', () => {
         const id = cb.getAttribute('data-plugin-id');
         const tier = cb.getAttribute('data-plugin-tier');
+        // Disabled switch clicks are no-ops at the handler level — the
+        // CSS already paints them greyed out, so this is purely defensive
+        // against disabled-button clicks firing in any browser.
+        if (cb.hasAttribute('disabled')) return;
         if (!isUserPro() && tier === 'pro') {
-          cb.checked = false;
+          cb.setAttribute('aria-checked', 'false');
           localStorage.setItem('plugin_' + id, 'false');
           // Pro-locked clears also update localStorage.plugin_<id>; the banner
           // wants the new state, not the stale one from before the click.
@@ -18497,7 +18662,9 @@ document.addEventListener('click', (event) => {
           flashSaved(root);
           return;
         }
-        const desired = cb.checked;
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
         try {
           fetch('/api/auth/preferences', {
@@ -18572,11 +18739,12 @@ document.addEventListener('click', (event) => {
 
     // Notification toggles (only rendered for Pro users).
     root.querySelectorAll('.pref-notif-toggle').forEach(cb => {
-      cb.addEventListener('change', () => {
+      cb.addEventListener('click', () => {
         const key = cb.getAttribute('data-notif-key');
-        window.globalSetNotificationPref(key, cb.checked);
-        const lbl = cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
-        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        window.globalSetNotificationPref(key, desired);
         flashSaved(root);
       });
     });
@@ -18586,40 +18754,45 @@ document.addEventListener('click', (event) => {
     // the dashboard's generate / refresh picks up the change on the next
     // render (no extra plumbing).
     root.querySelectorAll('.pref-insp-toggle').forEach(cb => {
-      cb.addEventListener('change', () => {
+      cb.addEventListener('click', () => {
         const key = cb.getAttribute('data-insp-key');
         if (!key) return;
-        if (!cb.checked) {
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        if (!desired) {
           const stillEnabled = Array.from(root.querySelectorAll('.pref-insp-toggle'))
-            .filter((el) => el !== cb && el.checked).length;
+            .filter((el) => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (stillEnabled === 0) {
-            cb.checked = true;
             if (typeof globalShowToast === 'function') {
               globalShowToast('At least one inspiration source must remain enabled.', 'error');
             }
             return;
           }
         }
-        localStorage.setItem('insp_' + key, cb.checked ? 'true' : 'false');
-        const lbl = cb.parentElement && cb.parentElement.querySelector('.pref-row-label');
-        if (lbl) lbl.textContent = cb.checked ? 'Enabled' : 'Disabled';
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('insp_' + key, desired ? 'true' : 'false');
         flashSaved(root);
       });
     });
 
-    // Scrollspy: mark the side-nav item whose section is closest to the
-    // top of the scrolling [data-pref-main] viewport. Pairs with the click
-    // handler above so manual jumps and free-form scrolling stay in sync.
-    // Throttled via requestAnimationFrame so the per-frame listener cost
-    // stays bounded even on long plugin lists.
+    // Scrollspy: mark the side-nav item whose section is the topmost one in
+    // the scrolling [data-pref-main] viewport. Built on IntersectionObserver
+    // so the highlight stays in sync with free-form scrolling inside the
+    // plugins region even when it's the tallest section in the dialog.
+    // Each time a section's intersection ratio crosses a threshold we
+    // recompute the trigger-line winner; the very first observer fire is
+    // suppressed so the initialSection-driven default active at the end of
+    // wirePreferenceHandlers stays the seed until the user scrolls.
     const prefMain = document.querySelector('.pref-main[data-pref-main]') || document.querySelector('[data-pref-main]');
     const sideNav = root.querySelector('.pref-sidenav');
     const navItems = Array.from(root.querySelectorAll('[data-section-target]'));
-    if (prefMain && sideNav && navItems.length) {
-      let spyRafPending = false;
-      const applyActive = () => {
-        spyRafPending = false;
-        if (!prefMain) return;
+    if (prefMain && sideNav && navItems.length && typeof IntersectionObserver !== 'undefined') {
+      // Shared gate so BOTH the IO observer AND the defensive scrollspy
+      // sit out the initial scrollIntoView('start') driven by initialSection.
+      // Without it, the scroll handler can race the default-active logic
+      // and overwrite the seed before the user has scrolled.
+      let spyFirstFire = true;
+      const recomputeActive = () => {
         const containerTop = prefMain.getBoundingClientRect().top;
         let bestId = navItems[0].getAttribute('data-section-target');
         for (const link of navItems) {
@@ -18627,20 +18800,53 @@ document.addEventListener('click', (event) => {
           const secEl = document.getElementById(secId);
           if (!secEl) continue;
           const rect = secEl.getBoundingClientRect();
-          // Section is "current" once its top has crossed just below the
-          // viewport top. We use a -8px bias so the highlight flips right
-          // when the next header bumps into the viewport edge.
           if (rect.top - containerTop <= 8) bestId = secId;
         }
         navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
       };
+      const observer = new IntersectionObserver(() => {
+        if (spyFirstFire) { spyFirstFire = false; return; }
+        recomputeActive();
+      }, { root: prefMain, threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '0px' });
+      navItems.forEach(item => {
+        const secId = item.getAttribute('data-section-target');
+        const secEl = document.getElementById(secId);
+        if (secEl) observer.observe(secEl);
+      });
+      // Defensive rAF scrollspy in tandem with the IO observer. Gates on
+      // spyFirstFire too so it never races the initial-section scrollIntoView;
+      // once the user scrolls, the rAF listener catches updates the observer
+      // might miss (sections that exactly fit the viewport and never cross a
+      // threshold). Recompute is idempotent so dual-fire is harmless.
+      let spyRafPending = false;
       prefMain.addEventListener('scroll', () => {
-        if (spyRafPending) return;
+        if (spyRafPending || spyFirstFire) return;
+        spyRafPending = true;
+        requestAnimationFrame(() => { spyRafPending = false; recomputeActive(); });
+      });
+    } else if (prefMain && navItems.length) {
+      // Pre-IO browsers fall back to a rAF-throttled scroll listener.
+      let spyFirstFire = true;
+      const applyActive = () => {
+        spyRafPending = false;
+        const containerTop = prefMain.getBoundingClientRect().top;
+        let bestId = navItems[0].getAttribute('data-section-target');
+        for (const link of navItems) {
+          const secId = link.getAttribute('data-section-target');
+          const secEl = document.getElementById(secId);
+          if (!secEl) continue;
+          const rect = secEl.getBoundingClientRect();
+          if (rect.top - containerTop <= 8) bestId = secId;
+        }
+        navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
+      };
+      let spyRafPending = false;
+      prefMain.addEventListener('scroll', () => {
+        if (spyRafPending || spyFirstFire) return;
         spyRafPending = true;
         requestAnimationFrame(applyActive);
       });
-      // Run once so the freshly-opened section is correct without a touch.
-      requestAnimationFrame(applyActive);
+      requestAnimationFrame(() => { spyFirstFire = false; applyActive(); });
     }
 
     // Default active section: either the caller-requested one (e.g. 'plugins'
@@ -18656,19 +18862,40 @@ document.addEventListener('click', (event) => {
   }
 
   function flashSaved(root) {
-    // The single Auto-saved chip lives in the modal header (no longer
-    // duplicated per section). Walk up from `root` (the section main) to
-    // the modal-level `[data-pref-root]` container so the chip flashes
-    // regardless of which section triggered the save.
+    // The Auto-saved chip is hidden by default and only surfaces after a
+    // save event — per the user-facing UX contract, idle = invisible.
+    // On every save we expose the chip with a "Saved ✓" message for ~1.3s,
+    // then fade it out (.pref-autosave-chip has a 0.5s opacity transition)
+    // and hide it again so it never lingers in the chrome.
+    //
+    // Rapid successive saves race risk: without per-chip timer tracking a
+    // second flash before the first chain finishes would schedule a second
+    // hide timeout while the first chain's is still armed. The chip would
+    // then disappear early (when the first chain's hide fires) instead of
+    // staying visible for the full duration of the second flash. To avoid
+    // that we stash the in-flight timer IDs on the chip itself and clear
+    // them on every new flash.
     const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
-    const chips = scope.querySelectorAll('[data-autosave-status]');      chips.forEach(chip => {
-        chip.textContent = '💾 Saved ✓';
-        chip.style.background = 'rgba(46,204,113,0.25)';
-        setTimeout(() => {
-          chip.textContent = '💾 Auto-saved';
-          chip.style.background = 'rgba(46,204,113,0.15)';
-        }, 1300);
-      });
+    const chips = scope.querySelectorAll('[data-autosave-status]');
+    chips.forEach(chip => {
+      if (chip._saveFadeTimers && chip._saveFadeTimers.length) {
+        chip._saveFadeTimers.forEach(id => clearTimeout(id));
+      }
+      chip._saveFadeTimers = [];
+      chip.textContent = '💾 Saved ✓';
+      chip.style.display = 'inline-flex';
+      chip.style.opacity = '1';
+      const fadeTimer = setTimeout(() => {
+        chip.style.opacity = '0';
+        const hideTimer = setTimeout(() => {
+          chip.style.display = 'none';
+          chip.style.opacity = '';
+          chip.textContent = '💾 Saved';
+        }, 500);
+        chip._saveFadeTimers.push(hideTimer);
+      }, 1300);
+      chip._saveFadeTimers.push(fadeTimer);
+    });
   }
 
   // Persist a single API key (alongside the staged values from the other
@@ -19044,6 +19271,19 @@ document.addEventListener('click', (event) => {
     const mb = document.getElementById('modal-body');
     if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
     if (mb) { mb.style.maxHeight = ''; }
+
+    // Drop decoration injected into modal-header by per-dialog openers
+    // (e.g. Component_Preferences.html's fullscreen toggle button lives
+    // there). Preserve the title chrome + close button so the next dialog
+    // opens with a clean header.
+    const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
+    if (modalHeader) {
+      Array.from(modalHeader.children).forEach(child => {
+        if (child.id !== 'modal-title' && !child.classList.contains('modal-close')) {
+          child.remove();
+        }
+      });
+    }
 
     const step0 = document.getElementById('step-0');
     if (step0 && !step0.classList.contains('hidden') && typeof window.globalRefreshDashboardExtras === 'function') {
