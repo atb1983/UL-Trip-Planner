@@ -70,9 +70,8 @@ Login,
     - we should have an option to export CSV on the setting´s panel 📥 CSV Operations section
 
           
-Component_ImportDialog.html
- - the X button should be place at the right top corner
-
+USER PROFILE
+-  Loading stats... the loding indicator is not vertically aligned
 
 🎒 Locations & FAVOURITE LOCATIONS
 
