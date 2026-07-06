@@ -17664,7 +17664,7 @@ document.addEventListener('click', (event) => {
       { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, category: 'Planning Utilities' },
       { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Enable the Comfort / Ultralight gear classification toggle on the Gear tab.', isCard: false, category: 'Planning Utilities' },
       { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, category: 'Planning Utilities' },
-      { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: true, category: 'Planning Utilities' }
+      { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, category: 'Planning Utilities' }
     ];
 
     const basicPlugins = [];
@@ -24008,6 +24008,12 @@ window.GearDataImporter = GearDataImporter;
  * Handles the logic for prompting the user to import sample data on their first visit.
  */
 
+// Boot-phase loader markers (line 14 sets these exact strings). Hoisted as
+// module-level constants so a future boot copy reword doesn't silently
+// disable the safety-net below.
+const FIRST_RUN_STUCK_MSG = 'Checking identity';
+const FIRST_RUN_STUCK_SUB = 'Verifying gear data on server…';
+
 /**
  * Checks if the welcome message has been seen and shows the import dialog if not.
  */
@@ -24048,6 +24054,58 @@ async function handleFirstRun() {
     console.log("> [FIRST_RUN] User has existing gear data on MongoDB, preserving preferences.");
   }
   localStorage.removeItem('show_dashboard_on_load');
+
+  // SAFETY NET: Make sure the loader cannot strand at "Checking identity" /
+  // "Verifying gear data on server…" forever. In a healthy boot the next
+  // event is Client_MissionSetup.html's window.load handler (which fires
+  // within ~150ms, ticks the loader message to "Connecting to Server" /
+  // "Restoring Session", and renders the dashboard). If that handler never
+  // registers — e.g. an upstream include has a parse error that the bundle
+  // dismisses silently — this timeout forces the loader to clear the
+  // phase-35 text and hand control back to the import overlay / dashboard
+  // shell so the user can interact. 5s is comfortable headroom against the
+  // load chain's usual <1s transition without sitting on the visible
+  // loader too long.
+  // The page-lifetime `_firstRunSafetyFired` flag makes this a one-shot:
+  // a re-entrant `handleFirstRun` call still re-runs the localstorage + RPC
+  // branches above for idempotency and then exits without re-arming a
+  // duplicate setTimeout.
+  if (window._firstRunSafetyFired) return;
+  window._firstRunSafetyFired = true;
+  setTimeout(() => {
+    if (typeof window === 'undefined') return;
+    // Bail immediately if the legitimate boot chain already hid the loader.
+    // `displayedAt` resets to 0 inside `globalHideLoader` on every hide,
+    // so this also defends against false positives in a healthy boot.
+    const loaderOnScreen = window._globalLoaderState && window._globalLoaderState.displayedAt !== 0;
+    if (!loaderOnScreen) return;
+
+    const msgEl = document.getElementById('loader-message');
+    const subEl = document.getElementById('loader-sub-message');
+    const currentMsg = (msgEl && msgEl.innerText) || '';
+    const currentSub = (subEl && subEl.innerText) || '';
+
+    // Exact-string match against the boot-phase markers declared at module
+    // top. Avoid fuzzy substring matching — e.g. `includes('Verifying gear')`
+    // could collide with any future loader text that happens to contain
+    // those words.
+    if (currentMsg.trim() === FIRST_RUN_STUCK_MSG && currentSub.trim() === FIRST_RUN_STUCK_SUB) {
+      console.warn("> [FIRST_RUN] Safety net engaged: unsticking loader from 35.");
+      if (typeof window.globalUpdateLoader === 'function') {
+        window.globalUpdateLoader(95, 'Ready to Render', 'Recovering layout…');
+      }
+      if (typeof window.globalHideLoader === 'function') {
+        // skipMinDelay so we don't sit on the loader's 450ms anti-flash
+        // minimum — by definition we're already past 5s of stuck state.
+        window.globalHideLoader({ skipMinDelay: true });
+      } else {
+        // Global_Core.html itself failed to parse — fall back to direct
+        // DOM mutation so the loader overlay actually disappears.
+        const loader = document.getElementById('loader');
+        if (loader) loader.classList.add('hidden');
+      }
+    }
+  }, 5000);
 }
 
 let selectedPreset = 'basic';
@@ -25188,6 +25246,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
   localStorage.setItem('last_mission_params', JSON.stringify(params));
 
+  // ── API Key Check: prevent using fallback key for non-developer users ──
+  const doRpcCall = () => {
   try {
     google.script.run // No change here
       .withSuccessHandler(r => {
@@ -25209,7 +25269,34 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
     globalHandleGlobalError(e);
   }
-};
+  }; // end doRpcCall
+
+  // Check if weather API key is missing for non-developer users
+  if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
+    fetch('/api/auth/api-keys')
+      .then(r => r.json())
+      .then(data => {
+        if (!data.isDeveloper && !data.apiKeys?.openweather) {
+          // Show API key modal instead of using fallback key
+          window.ApiKeyManager.showModal().then(saved => {
+            if (saved) {
+              // Reset processing flag so retry isn't blocked
+              isProcessing = false;
+              // Keys saved — retry the mission plan with fresh weather data
+              process(forceRefresh || true, isSilent, targetTab, callback);
+            }
+          });
+          return;
+        }
+        doRpcCall();
+      })
+      .catch(err => {
+        console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
+        doRpcCall();
+      });
+  } else {
+    doRpcCall();
+  }
 
 /**
  * Populates the active mission summary card on step 0.
@@ -25359,8 +25446,9 @@ function globalRefreshDashboardExtras() {
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
-  // 2. Featured Content Logic (Show Last Adventure only when idle)
-  if (hasActiveTrip || logs.length === 0) {
+  // 2. Featured Content Logic (Show Last Adventure only when idle AND plugin is enabled)
+  const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
+  if (hasActiveTrip || logs.length === 0 || !isLastAdventureEnabled) {
     featuredContainer.style.display = 'none';
     featuredContainer.classList.add('hidden');
     return;
