@@ -48,10 +48,10 @@ const JournalService = {
     }
   },
   
-  deleteLog(index) {
+  async deleteLog(index) {
     try {
       const repo = this._getTripLogsRepository();
-      const logs = repo.getAll();
+      const logs = await repo.getAll();
       
       if (index < 0 || index >= logs.length) {
         console.warn(`> [JOURNAL] Invalid log index: ${index}`);
@@ -59,7 +59,7 @@ const JournalService = {
       }
       
       const logToDelete = logs[index];
-      const success = repo.deleteById(logToDelete._id || logToDelete.id);
+      const success = await repo.deleteById(logToDelete._id || logToDelete.id);
       
       if (success) {
         console.log(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
