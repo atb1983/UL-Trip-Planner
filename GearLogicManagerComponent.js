@@ -8,6 +8,13 @@ const GearLogicManagerComponent = {
    * @returns {string} HTML string for the gear logic manager.
    */
   render(rules, sleepRules = [], dogComing = false) {
+    // Persist the rules counter so the User Profile 📊 STATS OVERVIEW can show it.
+    // Updated each render so a freshly-imported rule set reflects immediately.
+    try {
+      const total = (rules ? rules.length : 0) + (sleepRules ? sleepRules.length : 0);
+      localStorage.setItem('glm_rules_count', String(total));
+      localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
+    } catch (e) { /* localStorage unavailable — non-fatal */ }
 
     if (rules.length === 0 && sleepRules.length === 0) {
       return `
