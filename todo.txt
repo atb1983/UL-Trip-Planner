@@ -1,17 +1,9 @@
 🌌 Core, Loading & API
+   - lazy loading on the dashboard page so we can speed up the loading
     
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
-
-
-Cache
-Can we make sure the cache system works ?
-   -  we need better console log for This  that tell us when the cache is missed or stale, the name and the date and how many items are stored
-   - we need to make sure that the main elements of the app are stored on the db. i.e. journal info etc
-   - if there is not local hash we neeed to try to load from mongodb
-   - if local cache we need to check with mongodb the updatedat value in order to invalidate or not data
-   - for the gear closet, gear optimiser engine. if no data is found we neeed to show the import data dialog (welcome feature already have it)
 
 Login, 
  - register and login shouwld try to keep the same width and height
@@ -58,6 +50,7 @@ Login,
  
 
 📦 GEAR INVENTORY
+- this is also a plugin, a pro plugin and we can hide it or show it 
 
  - when selecting a row. we should show the floating action controls in the same way we did it on the ⚙️ PACK LIST OPTIMIZER glm-bulk-actions-bar. can we isolate this last component so both dialogs can reuse it ?
 - if we are grouping by category , the filter should be only applied to that group not the whole dialog
