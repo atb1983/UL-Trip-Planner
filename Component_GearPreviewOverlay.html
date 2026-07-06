@@ -493,7 +493,16 @@
                                  (a.value === 'hike' && isHike) ||
                                  (a.value === 'cycle' && isCycle) ||
                                  (a.value === 'run' && isRun) ? 'selected' : '';
-              return `<option value="${a.value}" ${isSelected}>${a.label}</option>`;
+              let dbValue = a.value;
+              if (a.value === 'all') {
+                dbValue = 'All';
+              } else {
+                const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+                if (found) {
+                  dbValue = found.planningLabel;
+                }
+              }
+              return `<option value="${dbValue}" ${isSelected}>${a.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -505,7 +514,8 @@
           <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${libraryTemps.map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
-              return `<option value="${t.val}" ${isSelected}>${t.i} ${t.label}</option>`;
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
             }).join('')}
           </select>
         </div>
