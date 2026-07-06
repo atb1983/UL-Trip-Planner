@@ -186,15 +186,16 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
     container.innerHTML = `
-      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 11px; color: #888; line-height: 1.4;">
-        <span style="opacity: 0.6; font-size: 12px; flex-shrink: 0;" aria-hidden="true">🔑</span>
+      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45;">
+        <span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">🔑</span>
         <span style="flex: 1; min-width: 0;">
-          Add API key${labels.length > 1 ? 's' : ''} for <b style="color: #d4a574; font-weight: 700;">${safeNamesList}</b>
+          You're using plugins that require API keys (<b style="color: #d4a574; font-weight: 700;">${safeNamesList}</b>). Click
+          <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
+             style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>
+          to add them.
         </span>
-        <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
-           style="color: var(--accent); text-decoration: none; font-weight: 700; flex-shrink: 0; cursor: pointer; font-size: 11px; white-space: nowrap;">Manage →</a>
         <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
-           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1;" title="Dismiss for now"
+           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"
            onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">✕</a>
       </div>
     `;

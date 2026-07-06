@@ -6,7 +6,8 @@
 
 Login, 
  - register and login should use a better use of space , especailyl on the right and left. can we increase teh input components perhaps ?
- - if we just register an user, we can try to log the user in
+ - if we just register an user, we can try to log the user in as we should also remember teh credentials
+
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
@@ -15,13 +16,12 @@ Login,
 dashboard, we need a narrower and smaller version of the tripcommoncard that we display there  for the dashboard and history. we need to make sure we still show the most important information but some elements could be reduced or removed, maybe some icons or irrelevant info 
  
 - preferences
- - cthose segemented controls got some extra top padding somehow. 
+ - cthose segemented controls got some extra top padding somehow can you remove that? 
  - and fix the avatar image . it is not showing
+ - 🚀 INSPIRATION SETTINGS move the inspirations settings to the preference dialog and remove the old dialog
 
- 
 
 -inspiration card
- - add new ideas regarding seasons related, sunset, sunrise, magic hour etc. for photopraphy . this is part of the discovery plugin, and we could say something like, what about hiking 10km and take pictures of X during sunset? i
  - add soem icons to the save preferenes
 
  
