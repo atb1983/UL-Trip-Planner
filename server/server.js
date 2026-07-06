@@ -1246,17 +1246,6 @@ app.get('/terms.html', (req, res) => {
   }
 });
 
-
-// Serve API Keys modal
-app.get('/api-keys-modal.html', ensureAuthenticated, (req, res) => {
-  try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'ApiKeysModal.html'), 'utf8');
-    res.send(html);
-  } catch (err) {
-    res.status(500).send("Failed to render API Keys modal: " + err.message);
-  }
-});
-
 // Serve ApiKeyManager client script
 app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'ApiKeyManager.js'));
