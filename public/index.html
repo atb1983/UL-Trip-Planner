@@ -1338,8 +1338,11 @@
 .spinner-ring {
   width: 50px;
   height: 50px;
-  border: 3px solid rgba(74, 222, 128, 0.1);
-  border-top: 3px solid #4ade80;
+  border: 3px solid rgba(255, 255, 255, 0.05);
+  border-top: 3px solid #3498db;
+  border-right: 3px solid #2ecc71;
+  border-bottom: 3px solid #e74c3c;
+  border-left: 3px solid #f1c40f;
   border-radius: 50%;
   margin: 0 auto 20px;
   animation: spin 1s linear infinite;
@@ -7431,7 +7434,16 @@ if (typeof window !== 'undefined') {
                                  (a.value === 'hike' && isHike) ||
                                  (a.value === 'cycle' && isCycle) ||
                                  (a.value === 'run' && isRun) ? 'selected' : '';
-              return `<option value="${a.value}" ${isSelected}>${a.label}</option>`;
+              let dbValue = a.value;
+              if (a.value === 'all') {
+                dbValue = 'All';
+              } else {
+                const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+                if (found) {
+                  dbValue = found.planningLabel;
+                }
+              }
+              return `<option value="${dbValue}" ${isSelected}>${a.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -7443,7 +7455,8 @@ if (typeof window !== 'undefined') {
           <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${libraryTemps.map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
-              return `<option value="${t.val}" ${isSelected}>${t.i} ${t.label}</option>`;
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -7459,7 +7472,36 @@ if (typeof window !== 'undefined') {
         </div>
       ` : '';
  
-      controlsRow.innerHTML = actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      const categorySelectHtml = isNew ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
+          <select id="glm-preview-edit-category" style="background:#e67e22; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="clothing" ${!isSleep ? 'selected' : ''}>👕 Clothing</option>
+            <option value="sleep" ${isSleep ? 'selected' : ''}>🛌 Sleep System</option>
+          </select>
+        </div>
+      ` : '';
+ 
+      controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+      
+      const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
+      if (categorySelect) {
+        categorySelect.onchange = () => {
+          const newIsSleep = categorySelect.value === 'sleep';
+          closePreview();
+          
+          const newGear = newIsSleep
+            ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+            : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+          
+          window.globalShowGearPreview({
+            ...params,
+            isSleep: newIsSleep,
+            gear: newGear,
+            loadout: newIsSleep ? 'comfort' : 'comfort'
+          });
+        };
+      }
       
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
@@ -7484,24 +7526,31 @@ if (typeof window !== 'undefined') {
     buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
  
     const actionCloseBtn = targetDoc.createElement('button');
+    actionCloseBtn.type = 'button';
     actionCloseBtn.innerHTML = '❌ Cancel';
     actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+    actionCloseBtn.onclick = (e) => {
+      if (e) e.preventDefault();
+      closePreview();
+    };
     
     buttonRow.appendChild(actionCloseBtn);
  
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
+      saveBtn.type = 'button';
       saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
       saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
       
-      saveBtn.onclick = () => {
+      saveBtn.onclick = (e) => {
+        if (e) e.preventDefault();
         const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
         const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
         const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
         
         closePreview();
         if (onSave) {
-          onSave(gear, actVal, tempVal, loadoutVal);
+          onSave(gear, actVal, tempVal, loadoutVal, isSleep);
         }
       };
       buttonRow.appendChild(saveBtn);
@@ -7735,7 +7784,7 @@ if (typeof window !== 'undefined') {
     flex-wrap: nowrap;
     align-items: center;
     gap: 12px;
-    z-index: 10000;
+    z-index: 10003;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -7818,6 +7867,24 @@ if (typeof window !== 'undefined') {
   }
   .bulk-actions-bar .bulk-btn.bulk-cons:hover {
     background: rgba(230, 126, 34, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry {
+    background: rgba(26, 188, 156, 0.15);
+    border: 1px solid rgba(26, 188, 156, 0.3);
+    color: #1abc9c;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry:hover {
+    background: rgba(26, 188, 156, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit {
+    background: rgba(46, 204, 113, 0.15);
+    border: 1px solid rgba(46, 204, 113, 0.3);
+    color: #2ecc71;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit:hover {
+    background: rgba(46, 204, 113, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-cancel-btn {
@@ -7904,7 +7971,11 @@ if (typeof window !== 'undefined') {
 
       // Build action buttons HTML
       const actionButtonsHtml = actions.map(a => {
-        return `<button type="button" class="bulk-btn ${a.styleClass || ''}" onclick="${a.onClick || ''}">${a.label}</button>`;
+        let btn = `<button type="button" class="bulk-btn ${a.styleClass || ''}" onclick="${a.onClick || ''}">${a.label}</button>`;
+        if (a.dividerBefore) {
+          btn = `<span class="bulk-divider"></span>` + btn;
+        }
+        return btn;
       }).join('');
 
       const barEl = doc.createElement('div');
@@ -8997,31 +9068,57 @@ if (typeof window !== 'undefined') {
         isEditable: true,
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
-        onSave: (newGear, newAct, newTemp, newLoadout) => {
+        onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
+          console.log("[LOGIC TUNER] onSave called. Gear:", newGear, "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
+          const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
+          console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
 
           google.script.run
             .withSuccessHandler(() => {
+              console.log("[LOGIC TUNER] addLogicRule RPC success handler started");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
               if (typeof loadGearLogicManager === 'function') {
+                console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
                 loadGearLogicManager();
+              } else {
+                console.warn("[LOGIC TUNER] loadGearLogicManager function not found!");
               }
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
-              // Soft refresh parent calculations
-              if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-                const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-                window.parent.globalProcessMission(activeTab, true);
+              
+              // Soft refresh calculations
+              try {
+                const processMissionFn = (window.parent && typeof window.parent.globalProcessMission === 'function') ? window.parent.globalProcessMission : (typeof window.globalProcessMission === 'function' ? window.globalProcessMission : null);
+                if (processMissionFn) {
+                  console.log("[LOGIC TUNER] Calling globalProcessMission()");
+                  const activeTab = (window.parent ? window.parent.localStorage.getItem('last_active_tab') : null) || localStorage.getItem('last_active_tab') || 'gear';
+                  processMissionFn(activeTab, true);
+                } else {
+                  console.log("[LOGIC TUNER] globalProcessMission is not available");
+                }
+              } catch (e) {
+                console.warn("[LOGIC TUNER] Error calling processMissionFn:", e);
               }
-              const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
-              if (softUpdateFn) softUpdateFn();
+              try {
+                const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+                if (softUpdateFn) {
+                  console.log("[LOGIC TUNER] Calling softUpdateFn()");
+                  softUpdateFn();
+                } else {
+                  console.log("[LOGIC TUNER] softUpdateFn not found");
+                }
+              } catch (e) {
+                console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
+              }
             })
             .withFailureHandler(err => {
+              console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               alert("Failed to create rule: " + err.message);
             })
-            .addLogicRule(section, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
+            .addLogicRule(ruleSection, { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear });
         }
       });
     }
@@ -11036,19 +11133,28 @@ if (typeof window !== 'undefined') {
   /**
    * Filters the gear library table.
    */
-  window.globalFilterGearTable = function (val) {
+  window.globalFilterGearTable = function (val, triggerEl) {
     const doc = window.globalGetActiveDocument();
+    const groupWrapper = triggerEl ? triggerEl.closest('.agm-category-group-wrapper') : null;
+    const context = groupWrapper || doc;
 
     const searchInput = doc.getElementById('agm-gear-search');
-    const filterBrand = doc.getElementById('header-filter-brand');
-    const filterName = doc.getElementById('header-filter-name');
-    const filterCategory = doc.getElementById('header-filter-category');
-    const filterWeightMin = doc.getElementById('header-filter-weight-min');
-    const filterWeightMax = doc.getElementById('header-filter-weight-max');
-    const filterDesc = doc.getElementById('header-filter-desc');
-    const filterPriceMin = doc.getElementById('header-filter-price-min');
-    const filterPriceMax = doc.getElementById('header-filter-price-max');
-    const filterWtype = doc.getElementById('header-filter-wtype');
+    const getFilterInput = (id) => {
+      if (groupWrapper) {
+        return groupWrapper.querySelector('#' + id);
+      }
+      return doc.getElementById(id);
+    };
+
+    const filterBrand = getFilterInput('header-filter-brand');
+    const filterName = getFilterInput('header-filter-name');
+    const filterCategory = getFilterInput('header-filter-category');
+    const filterWeightMin = getFilterInput('header-filter-weight-min');
+    const filterWeightMax = getFilterInput('header-filter-weight-max');
+    const filterDesc = getFilterInput('header-filter-desc');
+    const filterPriceMin = getFilterInput('header-filter-price-min');
+    const filterPriceMax = getFilterInput('header-filter-price-max');
+    const filterWtype = getFilterInput('header-filter-wtype');
 
     const query = (val !== undefined ? val : searchInput?.value || '').toLowerCase();
     const brandVal = (filterBrand?.value || '').toLowerCase();
@@ -11061,21 +11167,23 @@ if (typeof window !== 'undefined') {
     const priceMaxVal = parseFloat(filterPriceMax?.value) || null;
     const wtypeVal = filterWtype?.value || '';
 
-    // Persist filters in localStorage
-    localStorage.setItem('agm-filter-search', query);
-    localStorage.setItem('agm-filter-brand', brandVal);
-    localStorage.setItem('agm-filter-name', nameVal);
-    localStorage.setItem('agm-filter-category', categoryVal);
-    localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
-    localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
-    localStorage.setItem('agm-filter-desc', descVal);
-    localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
-    localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
-    localStorage.setItem('agm-filter-wtype', wtypeVal);
+    // Persist filters in localStorage (only if global/non-grouped or we want global persistence)
+    if (!groupWrapper) {
+      localStorage.setItem('agm-filter-search', query);
+      localStorage.setItem('agm-filter-brand', brandVal);
+      localStorage.setItem('agm-filter-name', nameVal);
+      localStorage.setItem('agm-filter-category', categoryVal);
+      localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
+      localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
+      localStorage.setItem('agm-filter-desc', descVal);
+      localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
+      localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
+      localStorage.setItem('agm-filter-wtype', wtypeVal);
+    }
 
-    // Toggle active state classes on the trigger buttons
+    // Toggle active state classes on the trigger buttons within context
     const updateTriggerClass = (id, hasValue) => {
-      const trigger = doc.getElementById(id);
+      const trigger = context.querySelector ? context.querySelector('#' + id) : doc.getElementById(id);
       if (trigger) trigger.classList.toggle('active-filter', hasValue);
     };
     updateTriggerClass('trigger-filter-brand', !!brandVal);
@@ -11086,7 +11194,7 @@ if (typeof window !== 'undefined') {
     updateTriggerClass('trigger-filter-price', priceMinVal !== null || priceMaxVal !== null);
     updateTriggerClass('trigger-filter-wtype', !!wtypeVal);
 
-    const rows = doc.querySelectorAll('.agm-gear-row');
+    const rows = context.querySelectorAll('.agm-gear-row');
     let visibleCount = 0;
 
     rows.forEach(row => {
@@ -12106,9 +12214,78 @@ if (typeof window !== 'undefined') {
   /**
    * Toggle select all gear items.
    */
+  /**
+   * Exports the full master gear library to a downloadable CSV file.
+   */
+  window.globalExportGearLibraryToCsv = function () {
+    const doc = window.globalGetActiveDocument();
+    const spinner = doc.getElementById('agm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    google.script.run
+      .withSuccessHandler(function (items) {
+        if (spinner) spinner.classList.add('hidden');
+        if (!items || items.length === 0) {
+          alert('No gear items found to export.');
+          return;
+        }
+
+        const headers = ['Item', 'Brand', 'Category', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags'];
+        const csvRows = [headers.join(',')];
+
+        items.forEach(item => {
+          const tagsStr = Array.isArray(item.tags) ? item.tags.join(';') : '';
+          const values = [
+            item.name || '',
+            item.brand || '',
+            item.category || '',
+            item.weight !== undefined ? item.weight : '',
+            item.price !== undefined ? item.price : '',
+            item.desc || '',
+            item.imgUrl || '',
+            item.url || '',
+            item.bestForTemp || '',
+            item.bestForActivity || '',
+            item.markedAsWeightType !== undefined ? item.markedAsWeightType : '',
+            tagsStr
+          ];
+
+          const escapedValues = values.map(val => {
+            let str = val.toString();
+            if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+              str = '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+          });
+
+          csvRows.push(escapedValues.join(','));
+        });
+
+        const csvContent = csvRows.join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', 'master_gear_library.csv');
+        link.style.visibility = 'hidden';
+        doc.body.appendChild(link);
+        link.click();
+        doc.body.removeChild(link);
+      })
+      .withFailureHandler(function (err) {
+        if (spinner) spinner.classList.add('hidden');
+        alert('Failed to retrieve gear library: ' + err.message);
+      })
+      .getGearLibraryFull();
+  };
+
+  /**
+   * Toggle select all gear items.
+   */
   window.globalToggleSelectAllGear = function (headerCheckbox) {
     const doc = window.globalGetActiveDocument();
-    const checkboxes = doc.querySelectorAll('.agm-row-select');
+    const groupWrapper = headerCheckbox.closest('.agm-category-group-wrapper') || headerCheckbox.closest('.gear-table');
+    const checkboxes = groupWrapper ? groupWrapper.querySelectorAll('.agm-row-select') : doc.querySelectorAll('.agm-row-select');
     checkboxes.forEach(cb => {
       const row = cb.closest('.agm-gear-row');
       if (row && row.style.display !== 'none') {
@@ -12133,8 +12310,8 @@ if (typeof window !== 'undefined') {
     const doc = window.globalGetActiveDocument();
     const checkboxes = doc.querySelectorAll('.agm-row-select');
     checkboxes.forEach(cb => { cb.checked = false; });
-    const selectAll = doc.getElementById('agm-select-all');
-    if (selectAll) selectAll.checked = false;
+    const selectAlls = doc.querySelectorAll('#agm-select-all');
+    selectAlls.forEach(selectAll => { selectAll.checked = false; });
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       FloatingBulkActionsBar.hide();
     }
@@ -12146,23 +12323,39 @@ if (typeof window !== 'undefined') {
   window.globalUpdateBulkBarState = function () {
     const doc = window.globalGetActiveDocument();
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
-    const selectAll = doc.getElementById('agm-select-all');
 
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       if (checkboxes.length > 0) {
         FloatingBulkActionsBar.show(checkboxes.length);
+        const topDoc = window.parent?.document || document;
+        const bulkBar = topDoc.getElementById('agm-bulk-actions-bar');
+        if (bulkBar) {
+          const editBtn = bulkBar.querySelector('.bulk-edit');
+          if (editBtn) {
+            const isSingle = checkboxes.length === 1;
+            editBtn.style.display = isSingle ? 'inline-flex' : 'none';
+            const prev = editBtn.previousElementSibling;
+            if (prev && prev.classList.contains('bulk-divider')) {
+              prev.style.display = isSingle ? 'inline-block' : 'none';
+            }
+          }
+        }
       } else {
         FloatingBulkActionsBar.hide();
       }
     }
 
-    if (selectAll) {
-      const visibleCheckboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => {
-        const row = cb.closest('.agm-gear-row');
-        return row && row.style.display !== 'none';
-      });
-      selectAll.checked = visibleCheckboxes.length > 0 && visibleCheckboxes.every(cb => cb.checked);
-    }
+    const selectAlls = doc.querySelectorAll('#agm-select-all');
+    selectAlls.forEach(selectAll => {
+      const groupWrapper = selectAll.closest('.agm-category-group-wrapper') || selectAll.closest('.gear-table');
+      if (groupWrapper) {
+        const visibleCheckboxes = Array.from(groupWrapper.querySelectorAll('.agm-row-select')).filter(cb => {
+          const row = cb.closest('.agm-gear-row');
+          return row && row.style.display !== 'none';
+        });
+        selectAll.checked = visibleCheckboxes.length > 0 && visibleCheckboxes.every(cb => cb.checked);
+      }
+    });
   };
 
   /**
@@ -12172,6 +12365,15 @@ if (typeof window !== 'undefined') {
     const doc = window.globalGetActiveDocument();
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
     if (checkboxes.length === 0) return;
+
+    if (action === 'edit') {
+      const row = checkboxes[0].closest('.agm-gear-row');
+      if (row) {
+        const name = row.getAttribute('data-name');
+        window.globalShowEditGearModalFromRow(name);
+      }
+      return;
+    }
 
     const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
     if (action === 'delete') {
@@ -12353,8 +12555,10 @@ if (typeof window !== 'undefined') {
       id: 'agm-bulk-actions-bar',
       doc: topDoc,
       actions: [
+        { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(&quot;carry&quot;)' },
         { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(&quot;worn&quot;)' },
         { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(&quot;consumable&quot;)' },
+        { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(&quot;edit&quot;)' },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(&quot;delete&quot;)' }
       ],
       cancelLabel: 'Cancel',
@@ -12525,6 +12729,21 @@ if (typeof window !== 'undefined') {
 
     const inputs = cell.querySelectorAll('input, textarea, button');
     inputs.forEach(i => i.disabled = true);
+
+    // Show inline save spinner and hide action buttons, exit edit mode
+    const cellActions = cell.querySelector('.cell-actions');
+    const actionBtns = cellActions ? cellActions.querySelectorAll('.cell-action-btn') : [];
+    let saveSpinner = null;
+    if (cellActions) {
+      // Hide all action buttons
+      actionBtns.forEach(btn => { btn.style.display = 'none'; });
+      // Append spinner
+      saveSpinner = document.createElement('span');
+      saveSpinner.className = 'agm-save-spinner';
+      cellActions.appendChild(saveSpinner);
+    }
+    // Exit edit mode immediately — revert to view-mode text while saving
+    cell.classList.remove('agm-editing-cell');
     cell.style.opacity = '0.7';
 
     const markedAsWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
@@ -12549,13 +12768,17 @@ if (typeof window !== 'undefined') {
 
     google.script.run
       .withSuccessHandler(() => {
-        window.invalidateAllGearCache();
-        window.loadAllGearManager();
+        if (saveSpinner) saveSpinner.remove();
+        window.globalSoftRefreshAllGearManager();
       })
       .withFailureHandler(err => {
-        alert(`Failed to save changes: ${err.message}`);
+        if (saveSpinner) saveSpinner.remove();
+        // Re-show action buttons and re-enter edit mode on failure
+        actionBtns.forEach(btn => { btn.style.display = ''; });
+        cell.classList.add('agm-editing-cell');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
+        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
       })
       .editGearItemServer(originalName, updatedItem);
   };
@@ -12598,11 +12821,14 @@ if (typeof window !== 'undefined') {
     display: none !important;
   }
   .agm-editable-cell.agm-editing-cell .edit-mode {
-    display: block !important;
+    display: flex !important;
+    align-items: center !important;
+    height: 100% !important;
   }
   .agm-editable-cell.agm-editing-cell {
     background: rgba(52, 152, 219, 0.08) !important;
     cursor: default !important;
+    vertical-align: middle !important;
   }
   .agm-editable-cell .view-mode {
     display: flex !important;
@@ -12635,6 +12861,18 @@ if (typeof window !== 'undefined') {
     transition: opacity 0.2s !important;
   }
   .cell-action-btn:hover {
+    opacity: 1 !important;
+  }
+  .agm-save-spinner {
+    display: inline-block !important;
+    width: 12px !important;
+    height: 12px !important;
+    border: 2px solid rgba(255,255,255,0.12) !important;
+    border-top: 2px solid var(--agm-primary) !important;
+    border-radius: 50% !important;
+    animation: agm-spin 0.7s linear infinite !important;
+    flex-shrink: 0 !important;
+    vertical-align: middle !important;
     opacity: 1 !important;
   }
   .agm-inline-input, .agm-inline-textarea {
@@ -13062,6 +13300,13 @@ if (typeof window !== 'undefined') {
 
   .col-gear-weight {
     width: 8.5em !important;
+    text-align: right !important;
+  }
+  .col-gear-weight .view-mode {
+    justify-content: flex-end !important;
+  }
+  .col-gear-weight .agm-inline-input {
+    text-align: right !important;
   }
 
   .col-gear-price {
@@ -14075,6 +14320,35 @@ if (typeof window !== 'undefined') {
       name: '',
       displayName: '',
       category: '',
+      weight: 0,
+      price: '',
+      desc: '',
+      imgUrl: '',
+      url: '',
+      bestForTemp: 'any',
+      bestForActivity: 'any',
+      weightType: 0,
+      quantity: 1,
+      unit: 'g',
+      tags: []
+    };
+    const onSaveCallback = function () {
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
+    };
+    window.globalShowEditGearModal(newItemData, onSaveCallback);
+  };
+
+  window.globalShowAddGearModalWithPrefilledCategory = function (category) {
+    const newItemData = {
+      brand: '',
+      name: '',
+      displayName: '',
+      category: category || '',
       weight: 0,
       price: '',
       desc: '',
@@ -17287,6 +17561,7 @@ document.addEventListener('click', (event) => {
       { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, category: 'Location Services' },
       { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, category: 'Location Services' },
       { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, category: 'Planning Utilities' },
+      { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, category: 'Planning Utilities' },
       { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, category: 'Planning Utilities' },
       { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, category: 'Planning Utilities' },
       { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, category: 'Planning Utilities' },
@@ -17425,7 +17700,7 @@ document.addEventListener('click', (event) => {
   }
 
   function globalToggleSelectAllPlugins(checked) {
-    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager'];
+    const list = ['celestial', 'lunar', 'inspiration', 'locations', 'packwizard', 'mock', 'history', 'geolocation', 'weather', 'insights', 'trends', 'pitch', 'sky', 'tips', 'logicManager', 'gearInventory'];
     list.forEach(id => {
       const el = document.getElementById(`plugin-${id}`);
       if (el && !el.disabled) {
@@ -17444,7 +17719,7 @@ document.addEventListener('click', (event) => {
       return;
     }
 
-    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager'];
+    const plugins = ['celestial', 'lunar', 'inspiration', 'trends', 'insights', 'pitch', 'sky', 'tips', 'locations', 'packwizard', 'mock', 'history', 'weather', 'geolocation', 'logicManager', 'gearInventory'];
     const preferences = {};
     plugins.forEach(p => {
       const el = document.getElementById(`plugin-${p}`);
@@ -17515,6 +17790,7 @@ document.addEventListener('click', (event) => {
     const weather = localStorage.getItem('plugin_weather') !== 'false';
     const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
+    const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
 
     const menuList = document.querySelector('.menu-list');
     if (menuList) {
@@ -17534,6 +17810,9 @@ document.addEventListener('click', (event) => {
 
       const logicBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('logicManager'));
       if (logicBtn) logicBtn.style.display = logicManager ? 'flex' : 'none';
+
+      const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
+      if (gearBtn) gearBtn.style.display = gearInventory ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
@@ -17796,6 +18075,11 @@ document.addEventListener('click', (event) => {
 
     document.getElementById('webapp-modal-overlay').classList.add('hidden');
     document.getElementById('modal-body').innerHTML = '';
+
+    // Hide any floating bulk actions bar
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.hide();
+    }
 
     // Reset any full-screen style overrides
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -23649,6 +23933,7 @@ const applySelectedPreset = () => {
       plugin_history: 'true',
       plugin_weather: 'true',
       plugin_geolocation: 'true',
+      plugin_gearInventory: isPro ? 'true' : 'false',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
@@ -23799,6 +24084,7 @@ function showImportSampleDataDialog() {
       plugin_history: 'true',
       plugin_weather: 'true',
       plugin_geolocation: 'true',
+      plugin_gearInventory: isPro ? 'true' : 'false',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
@@ -24159,14 +24445,40 @@ window.addEventListener('load', function() {
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
   document.getElementById('setup-view').classList.add('hidden');
-  // Granular boot stage: surface the telemetry read so the loader has live text
-  // while waiting for `getLastMissionState` to resolve. Falls back to the
-  // historic CSS toggle if the helper hasn't loaded yet for any reason.
+  
+  let bootProgress = 10;
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(50, 'Fetching telemetry', 'Reading last trip configuration…', true);
+    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', true);
   } else {
     document.getElementById('loader').classList.remove('hidden');
   }
+
+  const bootInterval = setInterval(() => {
+    if (bootProgress < 95) {
+      bootProgress += 5 + Math.floor(Math.random() * 5);
+      if (bootProgress > 95) bootProgress = 95;
+      
+      let msg = 'Loading';
+      let sub = 'Please wait…';
+      if (bootProgress >= 85) {
+        msg = "Ready to Render";
+        sub = "Preparing layout viewports…";
+      } else if (bootProgress >= 65) {
+        msg = "Restoring Session";
+        sub = "Parsing cached parameters…";
+      } else if (bootProgress >= 45) {
+        msg = "Fetching Telemetry";
+        sub = "Reading last trip configuration…";
+      } else if (bootProgress >= 25) {
+        msg = "Connecting to Server";
+        sub = "Establishing secure handshake…";
+      }
+      
+      if (typeof globalUpdateLoader === 'function') {
+        globalUpdateLoader(bootProgress, msg, sub);
+      }
+    }
+  }, 150);
 
   // Start cyclical tip updates during loading
   updateLoaderTip();
@@ -24198,6 +24510,7 @@ window.addEventListener('load', function() {
     .withSuccessHandler(function(state) {
       const showDashboard = true;
       clearInterval(tipCycle);
+      clearInterval(bootInterval);
 
       // Pre-fetch logic rules and master gear list while app loads
       if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
@@ -24398,7 +24711,11 @@ window.addEventListener('load', function() {
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
-    .withFailureHandler(globalHandleGlobalError)
+    .withFailureHandler(function(err) {
+      clearInterval(tipCycle);
+      clearInterval(bootInterval);
+      globalHandleGlobalError(err);
+    })
     .getLastMissionState();
 });
 
@@ -24641,7 +24958,24 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
         // visually tracks the calculation but never claims completion.
         const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
-        globalUpdateLoader(mapped, null, null);
+        
+        let msg = null;
+        let sub = null;
+        if (mapped >= 92) {
+          msg = "Finalizing Dashboard";
+          sub = "Structuring travel timeline…";
+        } else if (mapped >= 84) {
+          msg = "Generating Tactical Advice";
+          sub = "Simulating weather scenarios…";
+        } else if (mapped >= 76) {
+          msg = "Optimizing Gear Selections";
+          sub = "Analyzing weight distribution…";
+        } else if (mapped >= 68) {
+          msg = "Retrieving Climate Metrics";
+          sub = "Downloading regional wind maps…";
+        }
+        
+        globalUpdateLoader(mapped, msg, sub);
       } else if (progressBar) {
         progressBar.style.width = Math.min(95, p) + '%';
       }

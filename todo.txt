@@ -1,8 +1,4 @@
 🌌 Core, Loading & API
-   - lazy loading on the dashboard page so we can speed up the loading
-   - add some color to the loading spinner
-   - we have some progressbar when loading the dashboard, but can we add some more steps to that progress bar so it looks like it is advancing 
-    
     Error Handling: Fix broken UX by implementing robust error handling when a user attempts to access features without an API key configured.
     - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
 
@@ -17,7 +13,7 @@ Login,
  dashboard
  - take a look to the tooltips sometimes they are behind some other elements of the ui
  
- 
+
 
  🛠️ SYSTEM OPTIONS
   🔭 ASTRONOMY the celestial outlook and lunar forecast buttond don´t have a small gap between them

@@ -1038,20 +1038,21 @@
               }
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
               
-              // Soft refresh parent calculations
+              // Soft refresh calculations
               try {
-                if (window.parent && window.parent !== window && typeof window.parent.globalProcessMission === 'function') {
-                  console.log("[LOGIC TUNER] Calling window.parent.globalProcessMission()");
-                  const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-                  window.parent.globalProcessMission(activeTab, true);
+                const processMissionFn = (window.parent && typeof window.parent.globalProcessMission === 'function') ? window.parent.globalProcessMission : (typeof window.globalProcessMission === 'function' ? window.globalProcessMission : null);
+                if (processMissionFn) {
+                  console.log("[LOGIC TUNER] Calling globalProcessMission()");
+                  const activeTab = (window.parent ? window.parent.localStorage.getItem('last_active_tab') : null) || localStorage.getItem('last_active_tab') || 'gear';
+                  processMissionFn(activeTab, true);
                 } else {
-                  console.log("[LOGIC TUNER] window.parent.globalProcessMission is not available or same window");
+                  console.log("[LOGIC TUNER] globalProcessMission is not available");
                 }
               } catch (e) {
-                console.warn("[LOGIC TUNER] Parent is cross-origin, skipping parent processMission:", e);
+                console.warn("[LOGIC TUNER] Error calling processMissionFn:", e);
               }
               try {
-                const softUpdateFn = (window.parent && window.parent !== window && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+                const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
                 if (softUpdateFn) {
                   console.log("[LOGIC TUNER] Calling softUpdateFn()");
                   softUpdateFn();
@@ -1060,10 +1061,6 @@
                 }
               } catch (e) {
                 console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
-                if (typeof window.globalSoftUpdate === 'function') {
-                  console.log("[LOGIC TUNER] Falling back to local window.globalSoftUpdate()");
-                  window.globalSoftUpdate();
-                }
               }
             })
             .withFailureHandler(err => {
