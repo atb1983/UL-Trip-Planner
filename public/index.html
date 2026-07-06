@@ -17765,7 +17765,7 @@ document.addEventListener('click', (event) => {
     { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration', proOnly: true }
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -18109,7 +18109,7 @@ document.addEventListener('click', (event) => {
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
         </header>
-        <div class="pref-card-grid">
+        <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
             icon: '🏃',
             title: 'Setup Activities',

@@ -17,8 +17,7 @@ dashboard,
  
 - preferences dialog
     - the full screen icon , move it to the top right corner, just before to the X button is placed
-    -  inspiration card´setting button it should open the preferences dialog and go directly to the insipration section
-    . 🎨 PREFERENCES section, show it  in 2 columns if text is too cramped 
+    -  inspiration card´setting button it should open the preferences dialog and scroll down  directly to the insipration section
     , - if the user is on the scrollview of plugins, we should highlight the pref-sidenav-item
     - and fix the avatar image . it is not showing
 
