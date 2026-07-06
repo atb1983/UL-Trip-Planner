@@ -1126,20 +1126,25 @@
     const spinner = doc.getElementById('agm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    const bulkBar = doc.getElementById('agm-bulk-bar');
-    if (bulkBar) bulkBar.style.pointerEvents = 'none';
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.setDisabled(true);
+    }
 
     google.script.run
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
-        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
         
         window.invalidateAllGearCache();
         window.loadAllGearManager();
       })
       .withFailureHandler(err => {
         if (spinner) spinner.classList.add('hidden');
-        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
         alert(`Bulk action failed: ${err.message}`);
       })
       .bulkModifyGearLibraryCsvServer(itemNames, 'setWeightType:' + weightType);
@@ -1282,21 +1287,32 @@
   };
 
   /**
-   * Updates state of bulk action bar.
+   * Clears all gear row selections and hides the floating bulk bar.
+   */
+  window.globalClearBulkGearSelection = function () {
+    const doc = window.globalGetActiveDocument();
+    const checkboxes = doc.querySelectorAll('.agm-row-select');
+    checkboxes.forEach(cb => { cb.checked = false; });
+    const selectAll = doc.getElementById('agm-select-all');
+    if (selectAll) selectAll.checked = false;
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.hide();
+    }
+  };
+
+  /**
+   * Updates state of floating bulk actions bar.
    */
   window.globalUpdateBulkBarState = function () {
     const doc = window.globalGetActiveDocument();
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
-    const bulkBar = doc.getElementById('agm-bulk-bar');
-    const bulkCount = doc.getElementById('agm-bulk-count');
     const selectAll = doc.getElementById('agm-select-all');
 
-    if (bulkBar) {
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
       if (checkboxes.length > 0) {
-        bulkBar.classList.remove('hidden');
-        if (bulkCount) bulkCount.textContent = `${checkboxes.length} item${checkboxes.length > 1 ? 's' : ''} selected`;
+        FloatingBulkActionsBar.show(checkboxes.length);
       } else {
-        bulkBar.classList.add('hidden');
+        FloatingBulkActionsBar.hide();
       }
     }
 
@@ -1325,13 +1341,17 @@
     const spinner = doc.getElementById('agm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    const bulkBar = doc.getElementById('agm-bulk-bar');
-    if (bulkBar) bulkBar.style.pointerEvents = 'none';
+    // Disable floating bar buttons during bulk action
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.setDisabled(true);
+    }
 
     google.script.run
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
-        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
         
         window.invalidateAllGearCache();
         
@@ -1347,12 +1367,14 @@
 
         const selectAll = doc.getElementById('agm-select-all');
         if (selectAll) selectAll.checked = false;
-        window.globalUpdateBulkBarState();
+        window.globalClearBulkGearSelection();
         window.globalFilterGearTable();
       })
       .withFailureHandler(err => {
         if (spinner) spinner.classList.add('hidden');
-        if (bulkBar) bulkBar.style.pointerEvents = 'auto';
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
         alert(`Bulk action failed: ${err.message}`);
       })
       .bulkModifyGearLibraryCsvServer(itemNames, action);
@@ -1479,6 +1501,26 @@
 
   // Note: Edit Gear Dialog modal functions (globalSwitchEditGearTab, globalRenderEditGearTags, etc.)
   // have been isolated to Component_GearEditDialog.html
+
+  // ── Initialize floating bulk actions bar for gear inventory ──────────────
+  (function initAgmBulkBar() {
+    if (typeof FloatingBulkActionsBar === 'undefined') {
+      setTimeout(initAgmBulkBar, 250);
+      return;
+    }
+    const topDoc = window.parent?.document || document;
+    FloatingBulkActionsBar.init({
+      id: 'agm-bulk-actions-bar',
+      doc: topDoc,
+      actions: [
+        { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(&quot;worn&quot;)' },
+        { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(&quot;consumable&quot;)' },
+        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(&quot;delete&quot;)' }
+      ],
+      cancelLabel: 'Cancel',
+      onCancel: 'window.globalClearBulkGearSelection()'
+    });
+  })();
 
   /**
    * Starts inline editing for a single cell.
@@ -2484,71 +2526,6 @@
     background: var(--agm-primary) !important;
     color: #fff !important;
     font-weight: 700 !important;
-  }
-
-  /* Bulk action bar styling */
-  .agm-bulk-bar {
-    display: flex !important;
-    align-items: center !important;
-    gap: 12px !important;
-    padding: 10px 14px !important;
-    background: rgba(52, 152, 219, 0.05) !important;
-    border: 1px solid rgba(52, 152, 219, 0.15) !important;
-    border-radius: 8px !important;
-    margin-top: 10px !important;
-    box-sizing: border-box !important;
-    transition: all 0.3s ease !important;
-    width: 100% !important;
-  }
-  .agm-bulk-bar.hidden {
-    display: none !important;
-  }
-  .agm-bulk-count {
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    color: #94a3b8 !important;
-    margin-right: auto !important;
-  }
-  .agm-bulk-btn {
-    background: rgba(255, 255, 255, 0.04) !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    color: #fff !important;
-    border-radius: 6px !important;
-    padding: 5px 12px !important;
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    cursor: pointer !important;
-    transition: all 0.2s ease !important;
-    height: 28px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
-  .agm-bulk-btn:hover {
-    transform: translateY(-1px) !important;
-    background: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(255, 255, 255, 0.2) !important;
-  }
-  .agm-bulk-btn.bulk-worn:hover {
-    background: rgba(52, 152, 219, 0.2) !important;
-    border-color: rgba(52, 152, 219, 0.4) !important;
-    color: #54a0ff !important;
-  }
-  .agm-bulk-btn.bulk-cons:hover {
-    background: rgba(230, 126, 34, 0.2) !important;
-    border-color: rgba(230, 126, 34, 0.4) !important;
-    color: #ff9f43 !important;
-  }
-  .agm-bulk-btn.bulk-delete {
-    background: rgba(231, 76, 60, 0.1) !important;
-    border-color: rgba(231, 76, 60, 0.2) !important;
-    color: #ff7675 !important;
-  }
-  .agm-bulk-btn.bulk-delete:hover {
-    background: rgba(231, 76, 60, 0.25) !important;
-    border-color: rgba(231, 76, 60, 0.5) !important;
-    color: #ff7675 !important;
-    box-shadow: 0 0 8px rgba(231, 76, 60, 0.3) !important;
   }
 
   /* Segmented control styling */

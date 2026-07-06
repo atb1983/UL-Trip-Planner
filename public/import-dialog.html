@@ -33,9 +33,7 @@
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
         <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:480px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
 
-          <button id="onboarding-import-close-btn" onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:0; right:0; background:none; border:none; color:#667; font-size:22px; cursor:pointer; line-height:1; padding:16px; transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">
-            ✕
-          </button>          
+
           
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:20px;">
@@ -110,6 +108,12 @@
             </button>
           </div>
 
+          <!-- Persistent Cancel Import button — sits at the bottom of the card so it's reachable on every state. -->
+          <button id="onboarding-import-close-btn" type="button" onclick="window.globalCloseOnboardingImportDialog()" style="margin-top:20px; width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); border:none; color:#fff; padding:12px; border-radius:10px; font-weight:700; cursor:pointer; font-size:12px; letter-spacing:0.6px; box-shadow:0 4px 15px rgba(231,76,60,0.35); transition:filter 0.2s, transform 0.1s;" onmouseover="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.filter='brightness(1)'; this.style.transform='none';">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Cancel Import</span>
+          </button>
+
         </div>
       </div>
       
@@ -136,6 +140,9 @@
   window.globalBackToUpload = function() {
     document.getElementById('onboarding-import-initial-view').style.display = 'block';
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
+    // Restore the Cancel Import button when returning to the upload view.
+    const cancelBtn = document.getElementById('onboarding-import-close-btn');
+    if (cancelBtn) cancelBtn.style.display = '';
   };
 
   function setupDragAndDropHandlers() {
@@ -453,6 +460,10 @@
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';
         document.getElementById('onboarding-import-results-view').style.display = 'block';
+        // Hide the redundant Cancel Import button once the import has succeeded — the green Done button
+        // already routes through globalCloseOnboardingImportDialog via globalFinishImportFlow.
+        const cancelBtn = document.getElementById('onboarding-import-close-btn');
+        if (cancelBtn) cancelBtn.style.display = 'none';
         document.getElementById('onboarding-results-text').innerHTML = `
           Successfully processed <b>${window._successCount}</b> new entries.<br>
           Skipped <b>${window._dbDupCount}</b> existing database duplicates and <b>${window._fileDupCount}</b> inside-file duplicates.

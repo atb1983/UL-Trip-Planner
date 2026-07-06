@@ -851,59 +851,34 @@ const GearLogicManagerComponent = {
           </div>
         </div>
       </div>
-      <div id="glm-bulk-actions-bar" class="glm-bulk-actions-bar hidden">
-        <span id="glm-bulk-select-count">0 rows selected</span>
-        <div class="glm-bulk-divider"></div>
-        <button onclick="window.globalBulkPreviewRules()" class="glm-bulk-btn bulk-preview-btn" style="background:rgba(155, 89, 182, 0.2); border:1px solid rgba(155,89,182,0.4); color:#d284f6;">👁️ Preview</button>
-        <button onclick="window.globalBulkDuplicateRules()" class="glm-bulk-btn bulk-dup-btn">📋 Duplicate</button>
-        <button onclick="window.globalBulkDeleteRules()" class="glm-bulk-btn bulk-del-btn">🗑️ Delete</button>
-        <button onclick="window.globalClearBulkSelection()" class="glm-bulk-cancel-btn">Cancel</button>
       </div>
-      <style>
+      <script>
+  // ── Initialize floating bulk actions bar for Item Pack Optimiser ──────────
+  (function initGlmBulkBar() {
+    if (typeof FloatingBulkActionsBar === 'undefined') {
+      setTimeout(initGlmBulkBar, 250);
+      return;
+    }
+    const topDoc = window.parent?.document || document;
+    FloatingBulkActionsBar.init({
+      id: 'glm-bulk-actions-bar',
+      doc: topDoc,
+      actions: [
+        { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: 'window.globalBulkPreviewRules()' },
+        { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: 'window.globalBulkDuplicateRules()' },
+        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkDeleteRules()' }
+      ],
+      cancelLabel: 'Cancel',
+      onCancel: 'window.globalClearBulkSelection()'
+    });
+  })();
+  </script>
         ${!dogComing ? `
         .col-dog, .col-sleep-dog, th.col-dog, th.col-sleep-dog, td.col-dog, td.col-sleep-dog {
           display: none !important;
         }
         ` : ''}
 
-        /* Floating Bulk Actions Bar */
-        .glm-bulk-actions-bar {
-          position: fixed;
-          bottom: 24px;
-          left: 50%;
-          transform: translateX(-50%);
-          background: rgba(24, 28, 46, 0.95);
-          border: 1px solid rgba(52, 152, 219, 0.4);
-          box-shadow: 0 20px 40px rgba(0,0,0,0.6), 0 0 15px rgba(52,152,219,0.15);
-          border-radius: 12px;
-          padding: 8px 16px;
-          display: flex;
-          flex-direction: row;
-          flex-wrap: nowrap;
-          white-space: nowrap;
-          align-items: center;
-          gap: 12px;
-          z-index: 10000;
-          backdrop-filter: blur(10px);
-          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .glm-bulk-actions-bar.hidden {
-          opacity: 0;
-          transform: translate(-50%, 40px) !important;
-          pointer-events: none;
-        }
-        #glm-bulk-select-count {
-          color: #fff;
-          font-size: 11px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-        }
-        .glm-bulk-divider {
-          width: 1px;
-          height: 16px;
-          background: rgba(255,255,255,0.12);
-        }
         /* The outer row - expanded to full width to force left/right separation */
         .settings-row-container {
           display: flex;
@@ -962,52 +937,6 @@ const GearLogicManagerComponent = {
           background-color: #3b82f6 !important; 
           color: #ffffff !important;
         }
-        .glm-bulk-btn {
-          border: none;
-          padding: 6px 12px;
-          border-radius: 6px;
-          font-size: 11px;
-          font-weight: bold;
-          cursor: pointer;
-          transition: all 0.2s;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-        }
-        .bulk-dup-btn {
-          background: rgba(52, 152, 219, 0.15);
-          border: 1px solid rgba(52, 152, 219, 0.3);
-          color: #5dade2;
-        }
-        .bulk-dup-btn:hover {
-          background: rgba(52, 152, 219, 0.3);
-          transform: translateY(-1px);
-        }
-        .bulk-del-btn {
-          background: rgba(231, 76, 60, 0.15);
-          border: 1px solid rgba(231, 76, 60, 0.3);
-          color: #ff7675;
-        }
-        .bulk-del-btn:hover {
-          background: rgba(231, 76, 60, 0.3);
-          transform: translateY(-1px);
-        }
-        .glm-bulk-cancel-btn {
-          background: transparent;
-          border: none;
-          color: rgba(255,255,255,0.4);
-          cursor: pointer;
-          font-size: 11px;
-          font-weight: 600;
-          transition: color 0.2s;
-          display: inline-flex;
-          align-items: center;
-          height: 26px;
-        }
-        .glm-bulk-cancel-btn:hover {
-          color: #fff;
-        }
-
 :root {
   --control-height: 36px;
   --font-family: 'Inter', sans-serif;
@@ -1860,22 +1789,6 @@ const GearLogicManagerComponent = {
       window.location.reload();
     }
   }
-
-  // ── Inject bulk selection bar above the table ─────────────────────────────
-  (function injectBulkBar() {
-    var tableCol = document.querySelector('.glm-table-column');
-    if (tableCol && !document.getElementById('glm-bulk-bar')) {
-      var bulkBar = document.createElement('div');
-      bulkBar.id = 'glm-bulk-bar';
-      bulkBar.style.cssText = 'display:none;align-items:center;gap:12px;background:rgba(52,152,219,0.07);border:1px solid rgba(52,152,219,0.2);border-radius:10px;padding:8px 14px;margin-bottom:10px;font-size:12px;color:#fff;flex-wrap:wrap;';
-      bulkBar.innerHTML =
-        '<span id="glm-bulk-count" style="font-weight:700;color:#5dade2;">0 selected</span>' +
-        '<button onclick="window.globalBulkDuplicateRules()" style="background:rgba(52,152,219,0.2);border:1px solid rgba(52,152,219,0.4);color:#5dade2;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;">\uD83D\uDCCB Duplicate All</button>' +
-        '<button onclick="window.globalBulkDeleteRules()" style="background:rgba(231,76,60,0.15);border:1px solid rgba(231,76,60,0.35);color:#ff7675;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700;">\uD83D\uDDD1\uFE0F Delete All</button>' +
-        '<button onclick="window.globalClearSelection()" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);color:#aaa;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;">\u2715 Deselect</button>';
-      tableCol.insertBefore(bulkBar, tableCol.firstChild);
-    }
-  })();
 
   // ── Single rule operations ─────────────────────────────────────────────────
   window.globalCopyLogicRuleRow = async function(section, key) {

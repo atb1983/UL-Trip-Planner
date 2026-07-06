@@ -37,7 +37,6 @@ Login,
     globalShowEditGearModal 
     🏷️ Tags doesn´t have autocompletion 
      📷 Image URL the preview button width shoudl be smaller and
-     - we need a way to mark the item as ultralight
     
     dialog´s height shouldnt´change if we move from general info tab to the other tab
     remove teh unnecesary gaps between input controsl
@@ -118,9 +117,7 @@ for basic users we can use  very cool, cool, normal, hot, very hot. but they sho
 📋 Internal (For Me)
     Data Anonymization: Sanitize sample CSV files to remove personal names and data.
     Branding: Brainstorm icon concept for the app.
-    Email Provider: Move confirmation and feedback emails uniformly to resend.
 
-    Temperature Unification: Enforce the use of TemperatureConfig.js (UNIFIED_TEMP_RANGES) globally and deprecate other instances.
     File naming , we need to make it more consistent  and remove non used clases and functions
 
 

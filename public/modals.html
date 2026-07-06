@@ -352,7 +352,14 @@
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
-    const discoveryCount = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]').length;
+    // Engine Rules counter: cache written by GearLogicManagerComponent.render() each time the user opens
+    // the Pack Optimiser. Reading from localStorage keeps this synchronous + offline-safe; if the user has
+    // never opened Pack Optimiser we show 0 with a tap-to-populate hint (title attribute).
+    const rulesCountRaw = localStorage.getItem('glm_rules_count');
+    const rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+    const rulesHint = rulesCount === 0
+      ? 'Open Pack Optimiser to populate.'
+      : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`;
     statsContainer.innerHTML = `
       <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
         <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
@@ -366,9 +373,9 @@
         <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
         <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
       </div>
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-        <div style="font-size: 24px; font-weight: 800; color: #e67e22;">${discoveryCount || 0}</div>
-        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Discovery Items</div>
+      <div title="${rulesHint}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: help;">
+        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${rulesCount}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Engine Rules</div>
       </div>
     `;
   };
@@ -434,8 +441,9 @@
 
     <!-- Stats Container Grid -->
     <div id="stats-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
-      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px; text-align: center; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
-         <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; border-top-color: var(--accent); vertical-align: middle; margin-right: 8px;"></span> Loading stats...
+      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px 20px; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">
+        <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0; margin: 0;"></span>
+        <span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>
       </div>
     </div>
 
