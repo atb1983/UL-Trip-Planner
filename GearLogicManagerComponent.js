@@ -1780,13 +1780,19 @@ const GearLogicManagerComponent = {
 
   // ── Refresh helper ────────────────────────────────────────────────────────
   function glmTriggerRefresh() {
+    console.log("[GLM] glmTriggerRefresh() called");
     var reloadFn = window.globalRefreshLogicManager ||
                    (window.parent && window.parent.globalRefreshLogicManager) ||
                    (window.top && window.top.globalRefreshLogicManager);
     if (typeof reloadFn === 'function') {
+      console.log("[GLM] glmTriggerRefresh: found globalRefreshLogicManager, calling it");
       reloadFn();
     } else {
-      window.location.reload();
+      console.warn("[GLM] glmTriggerRefresh: globalRefreshLogicManager not found - skipping refresh. Avoided window.location.reload().");
+      var toastFn = typeof showToast === 'function' ? showToast : (typeof window.globalShowToast === 'function' ? window.globalShowToast : null);
+      if (toastFn) {
+        toastFn('Could not refresh logic manager. Please try reopening the dialog.', '#e74c3c');
+      }
     }
   }
 
