@@ -74,13 +74,16 @@ const InspirationComponent = {
     const tooltipText = isTip ? 'This is an insight card with no specific location.' : `📍 Location: ${placeName}\n🗺️ Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}`;
     const tooltipAttr = isTip ? '' : `title="${tooltipText.replace(/"/g, '&quot;')}"`;
 
-    // Disable click-to-select for tips since there's no actionable location
+    // Disable click-to-select for tips since there's no actionable location.
+    // Card is keyboard-accessible: role=button + tabindex + onkeydown handles Enter/Space.
+    const a11yAttrs = isTip ? '' : `role="button" tabindex="0" aria-label="Plan trip at ${placeName}"`;
+    const keydownAttr = isTip ? '' : `onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true);}"`;
     const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true)"`;
 
     return `
-      <div class="featured-inspiration-card" 
-           style="background-image: url('${choice.img}');" 
-           ${clickAttr} ${tooltipAttr}>
+      <div class="featured-inspiration-card"
+           style="background-image: url('${choice.img}');"
+           ${clickAttr} ${keydownAttr} ${tooltipAttr} ${a11yAttrs}>
         <div class="insp-badge">${choice.badge}</div>
         <div class="insp-text-container">
           <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
@@ -96,8 +99,8 @@ const InspirationComponent = {
           </div>
           ${isTip ? '' : '<div class="insp-cta-btn">PLAN ⮕</div>'}
         </div>
-        <div onclick="window.globalOpenInspirationSettings(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Settings">⚙️</div>
-        <div onclick="window.globalRefreshInspiration(event)" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15);" title="Refresh">🔄</div>
+        <div onclick="window.globalOpenInspirationSettings(event); event.stopPropagation();" role="button" tabindex="0" aria-label="Inspiration settings" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.globalOpenInspirationSettings(event);}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Settings">⚙️</div>
+        <div onclick="window.globalRefreshInspiration(event); event.stopPropagation();" role="button" tabindex="0" aria-label="Refresh inspiration" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.globalRefreshInspiration(event);}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Refresh">🔄</div>
       </div>
     `;
   },

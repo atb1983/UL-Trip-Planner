@@ -24,9 +24,6 @@ bug:
 - store the user´s location as part of the user´s session on the mongodb 
  
  
-inspiration card
- - if we tap on plan becuase I wanna do the suggested plan on the suggested location, the location of the step 1 is not shown on the location-input. it shows the previous one
-
 user profile  📊 STATS OVERVIEW 
    show the pack optimizer engine rulescounter  instead of Discovery Items
 
