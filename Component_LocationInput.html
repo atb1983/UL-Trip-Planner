@@ -14,7 +14,20 @@ function globalGetLocationInputHtml(config = {}) {
   const val = config.value || '';
   const height = config.height || '50px';
   const btnLabel = config.btnLabel || 'VALIDATE';
-  
+
+  // Pro gate: hide the 🗺️ button entirely for free-tier users. The click
+  // is also gated inside globalOpenMapView (centralized gate), but a
+  // visible-but-dead button is misleading UX. The Pro check defaults to
+  // true (so the feature stays usable until a real pro check is wired in)
+  // and the user can force the free view by setting
+  // localStorage.map_force_free = 'true' to test the gate.
+  const isProUser = (typeof window !== 'undefined' && typeof window.globalIsProUser === 'function')
+    ? window.globalIsProUser()
+    : true;
+  const mapBtnHtml = isProUser
+    ? `<span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>`
+    : '';
+
   return `
     <div id="${prefix}-input-wrapper" style="flex: 1; width: 100%; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: ${height}; position: relative; transition: all 0.3s ease;">
       <span id="${prefix}-input-type-icon" class="location-input-icon-style">🔍</span>
@@ -23,6 +36,7 @@ function globalGetLocationInputHtml(config = {}) {
       <span id="${prefix}-clear-btn" class="location-input-icon-style" style="color: #555; display: ${val ? 'inline' : 'none'}; cursor: pointer; line-height: 1;">&times;</span>
       <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
       <span id="${prefix}-gps-btn" class="location-input-icon-style" style="font-size: 20px; color: var(--accent); cursor: pointer;" title="Use GPS Location">𖦏</span>
+      ${mapBtnHtml}
       <button id="${prefix}-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; line-height: 32px; cursor: pointer;">${btnLabel}</button>
     </div>
   `;
@@ -38,7 +52,8 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
   const validate = document.getElementById(`${prefix}-validate-btn`);
   const gps = document.getElementById(`${prefix}-gps-btn`);
   const clear = document.getElementById(`${prefix}-clear-btn`);
-  
+  const mapBtn = document.getElementById(`${prefix}-map-btn`);
+
   if (!input) return;
 
   // Internal UI Sync for Clear Button
@@ -58,6 +73,41 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
       if (input.refreshLocationUI) input.refreshLocationUI();
       if (onClear) onClear();
     });
+  }
+
+  // Map button: opens the in-app map modal once the location is validated.
+  // Shows a friendly toast if the user clicks before validating, so the icon
+  // can stay always-visible without looking broken.
+  const openMapFromInput = () => {
+    const lat = parseFloat(input.dataset.lat);
+    const lon = parseFloat(input.dataset.lon);
+    const name = input.dataset.resolvedName || input.value;
+    if (isNaN(lat) || isNaN(lon)) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+      } else {
+        alert('Validate the location first, then tap 🗺️ to open the map.');
+      }
+      return;
+    }
+    if (typeof window.globalOpenMapView === 'function') {
+      window.globalOpenMapView(lat, lon, name);
+    } else if (typeof globalShowToast === 'function') {
+      globalShowToast('Map feature is loading… please try again in a moment.', 'error');
+    }
+  };
+  if (mapBtn) {
+    mapBtn.addEventListener('click', openMapFromInput);
+    // Visual hint: full opacity when validated, dimmed when not.
+    const refreshMapBtnState = () => {
+      const isValid = input.dataset.validated === 'true' && !isNaN(parseFloat(input.dataset.lat));
+      mapBtn.style.opacity = isValid ? '1' : '0.45';
+      mapBtn.title = isValid ? 'View on map' : 'Validate the location first, then tap 🗺️';
+    };
+    refreshMapBtnState();
+    input.addEventListener('input', refreshMapBtnState);
+    // Also re-evaluate on the next animation frame in case validation flips in a sibling handler.
+    requestAnimationFrame(refreshMapBtnState);
   }
 
   if (typeof globalInitLocationDetection === 'function') {

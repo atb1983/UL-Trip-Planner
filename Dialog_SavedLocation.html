@@ -868,6 +868,14 @@
           const btnAdd = document.getElementById('btnDiscoveryAdd');
           const filterRow = document.getElementById('modalFilterContainer');
 
+          // Pro gate for the in-app map action (same pattern as globalRender).
+          const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+            ? window.parent.globalIsProUser()
+            : true;
+          const inAppMapBtnHtml = isProUser
+            ? `<div class="btn-icon" onclick="event.stopPropagation(); window.globalOpenMapView(${item.lat}, ${item.lon}, ${JSON.stringify(item.name)})" title="View in app map (Pro)">🗺️</div>`
+            : '';
+
           if (!container) return;
 
           const refCoords = this.state.discoveryReference || this.state.coords;
@@ -953,6 +961,7 @@ const distHtml = (dVal !== null)
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
                   <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
                   <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
+                  ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
               </div>
@@ -1088,7 +1097,18 @@ const distHtml = (dVal !== null)
           const container = document.getElementById('placesGrid');
           const countEl = document.getElementById('archive-count');
           const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
-          
+
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+          // like HtmlService context, so reach the parent's globalIsProUser
+          // via window.parent. Defaults to true so the feature stays usable
+          // until a real pro check is wired in.
+          const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+            ? window.parent.globalIsProUser()
+            : true;
+          const inAppMapBtnHtml = isProUser
+            ? `<div class="btn-icon" onclick="event.stopPropagation(); window.globalOpenMapView(${p.lat}, ${p.lon}, ${JSON.stringify(p.name)})" title="View in app map (Pro)">🗺️</div>`
+            : '';
+
           const q = this.state.query.toLowerCase();
           
           // Apply client-side sorting preference
@@ -1166,6 +1186,7 @@ const distHtml = (dVal !== null)
               <div class="card-actions">
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
+                ${inAppMapBtnHtml}
                 ${wikiBtn}
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
