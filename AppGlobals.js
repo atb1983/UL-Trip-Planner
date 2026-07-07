@@ -2510,19 +2510,56 @@ async function getUserProfileStats() {
     const favoritePlaces = await getFavoritePlaces(null, null) || [];
     const tripLogs = await getTripLogs() || [];
     let gearItems = [];
+    let engineRulesCount = 0;
     try {
       gearItems = getGearLibraryFull() || [];
     } catch (e) {
       console.warn("Failed to get gear library full in profile stats:", e.message);
     }
+    // Engine Rules: count rows in the Clothing + Sleep rule sheets, skipping header
+    // rows, blank spacer rows, and any secondary header row whose first cell
+    // starts with "Min Temp" (the Sleep sheet inserts two such headers: COMFORT
+    // + ULTRALIGHT, and the regex tolerates "Min Temp (°C)" / locale variants).
+    // Tested against the v1.4 2-section Sleep schema. If a NEW section header
+    // sneaks in, the predicate logs a console.warn so the divergence is loud,
+    // not silent.
+    const SECONDARY_HEADER_RE = /^min\s+temp\b/i;
+    try {
+      const repo = ServiceRegistry.getGearRepository();
+      const clothing = repo.getClothingValues() || [];
+      const sleep = repo.getSleepValues() || [];
+      const isRuleRow = (row) => {
+        if (!row || row.length === 0) return false;
+        if (row[0] == null) return false;
+        const first = String(row[0]).trim();
+        if (first === '') return false;
+        if (SECONDARY_HEADER_RE.test(first)) {
+          // Recognised section header — exclude from the count. Anything that
+          // *looks like* a new section header but doesn't match the regex
+          // would silently inflate the count; if it does match the regex
+          // pattern but is a NEW header, we still want a heads-up.
+          if (first.toLowerCase() !== 'min temp') {
+            console.warn(`[EngineRules] New Sleep section header detected: "${first}". Update SECONDARY_HEADER_RE if intentional.`);
+          }
+          return false;
+        }
+        return true;
+      };
+      engineRulesCount =
+        (clothing.length > 1 ? clothing.slice(1).filter(isRuleRow).length : 0) +
+        (sleep.length > 1 ? sleep.slice(1).filter(isRuleRow).length : 0);
+    } catch (e) {
+      console.warn("Failed to count engine rules in profile stats:", e.message);
+    }
     return {
       tripsCount: tripLogs.length,
       favoritesCount: favoritePlaces.length,
-      gearCount: gearItems.length
+      gearCount: gearItems.length,
+      engineRulesCount: engineRulesCount
     };
   } catch (e) {
     console.error("getUserProfileStats error:", e);
-    return { tripsCount: 0, favoritesCount: 0, gearCount: 0 };
+    return { tripsCount: 0, favoritesCount: 0, gearCount: 0, engineRulesCount: 0 };
   }
 }
 

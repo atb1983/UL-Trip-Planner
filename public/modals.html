@@ -412,14 +412,30 @@
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
-    // Engine Rules counter: cache written by GearLogicManagerComponent.render() each time the user opens
-    // the Pack Optimiser. Reading from localStorage keeps this synchronous + offline-safe; if the user has
-    // never opened Pack Optimiser we show 0 with a tap-to-populate hint (title attribute).
-    const rulesCountRaw = localStorage.getItem('glm_rules_count');
-    const rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+    // Engine Rules counter: prefer the server-provided count (authoritative)
+    // from getUserProfileStats().engineRulesCount. Mirror it back into the
+    // legacy localStorage cache so offline reads + render() paths stay in
+    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
+    // hint when the user has never opened Pack Optimiser.
+    let rulesCount;
+    let rulesSource;
+    if (typeof stats.engineRulesCount === 'number') {
+      rulesCount = stats.engineRulesCount;
+      rulesSource = 'server';
+      try {
+        localStorage.setItem('glm_rules_count', String(rulesCount));
+        localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
+      } catch (e) { /* localStorage unavailable — non-fatal */ }
+    } else {
+      const rulesCountRaw = localStorage.getItem('glm_rules_count');
+      rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+      rulesSource = 'cache';
+    }
     const rulesHint = rulesCount === 0
       ? 'Open Pack Optimiser to populate.'
-      : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`;
+      : (rulesSource === 'server'
+          ? `Updated just now`
+          : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`);
     statsContainer.innerHTML = `
       <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
         <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
