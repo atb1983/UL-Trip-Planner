@@ -1411,6 +1411,24 @@
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
+    // Restore persisted sort from localStorage if present (#task2); otherwise fall through
+    // to the default Activity/Temp sort as before.
+    try {
+      const savedCol = localStorage.getItem('glm-sort-col');
+      const savedDir = localStorage.getItem('glm-sort-dir');
+      if (savedCol && doc.querySelector('th.' + savedCol)) {
+        if (typeof window.globalSortLogicTable === 'function') {
+          // Pass null event so the handler treats it as a programmatic restore (no re-persist loop).
+          window.globalSortLogicTable(savedCol, null);
+          // Force the recorded direction if it differs from 'asc' (toggle-set inside handler is idempotent).
+          const table = doc.querySelector('.logic-table') || doc.querySelector('table');
+          if (table && savedDir && table.getAttribute('data-sort-dir') !== savedDir) {
+            window.globalSortLogicTable(savedCol, null);
+          }
+          return;
+        }
+      }
+    } catch (e) { /* ignore and fall through to default */ }
     const tables = doc.querySelectorAll('.logic-table');
     tables.forEach(table => {
       const th = table.querySelector('.col-temp, .col-sleep-temp');
@@ -2188,6 +2206,11 @@
 
     table.setAttribute('data-sort-col', colClass);
     table.setAttribute('data-sort-dir', newSortDir);
+    // Persist sort state so it survives dialog close/reopen and page navigation (#task2).
+    try {
+      localStorage.setItem('glm-sort-col', colClass);
+      localStorage.setItem('glm-sort-dir', newSortDir);
+    } catch (e) { /* localStorage may be disabled — safe to ignore */ }
 
     function getTempSortValue(text) {
       const norm = text.toLowerCase()

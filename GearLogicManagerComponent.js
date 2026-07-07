@@ -2456,3 +2456,97 @@ const GearLogicManagerComponent = {
     `;
   }
 };
+  // ────────────────────────────────────────────────────────────────────────────
+  // Self-contained bulk handlers (#task4 fallback).
+  //
+  // These run if and ONLY IF this file is loaded into the dialog's scope and no
+  // other copy of the same name wins. They guarantee window.globalBulkDeleteRules /
+  // Duplicate / Preview / OpenEditOverlay / ClearBulkSelection exist on whatever
+  // `window` the floating bar's button click resolves to — so the bulk bar no-ops
+  // no longer silently when Component_LogicTuner.html is not loaded alongside.
+  // They delegate to google.script.run with the same calls the legacy handlers use.
+  // ────────────────────────────────────────────────────────────────────────────
+  (function () {
+    function _glmSelectedCbs() {
+      return Array.from(document.querySelectorAll('.glm-row-checkbox:checked'));
+    }
+    function _glmToast(msg, kind) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
+      else if (typeof console !== 'undefined') console.log('[GLM]', msg);
+    }
+
+    if (typeof window.globalBulkDeleteRules !== 'function') {
+      window.globalBulkDeleteRules = async function () {
+        const sel = _glmSelectedCbs();
+        if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
+        if (!confirm('Delete ' + sel.length + ' selected rule(s)? This cannot be undone.')) return;
+        let ok = 0;
+        for (const cb of sel) {
+          const section = cb.dataset.section, key = cb.dataset.key;
+          if (!section || !key) continue;
+          await new Promise((resolve) => {
+            try {
+              google.script.run
+                .withSuccessHandler(() => { ok++; resolve(); })
+                .withFailureHandler((e) => { console.warn('[GLM] deleteLogicRule fail', section, key, e); resolve(); })
+                .deleteLogicRule(section, key);
+            } catch (e) { resolve(); }
+          });
+          const tr = cb.closest && cb.closest('tr'); if (tr) tr.remove();
+        }
+        _glmToast('Deleted ' + ok + ' rule(s).', 'success');
+        if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
+      };
+    }
+
+    if (typeof window.globalBulkDuplicateRules !== 'function') {
+      window.globalBulkDuplicateRules = async function () {
+        const sel = _glmSelectedCbs();
+        if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
+        for (const cb of sel) {
+          const section = cb.dataset.section, key = cb.dataset.key;
+          if (!section || !key) continue;
+          await new Promise((resolve) => {
+            try {
+              google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler((e) => { console.warn('[GLM] copyLogicRule fail', section, key, e); resolve(); })
+                .copyLogicRule(section, key);
+            } catch (e) { resolve(); }
+          });
+        }
+        _glmToast('Duplicated ' + sel.length + ' rule(s). Refreshing…', 'success');
+        if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
+      };
+    }
+
+    if (typeof window.globalBulkPreviewRules !== 'function') {
+      window.globalBulkPreviewRules = function () {
+        const sel = _glmSelectedCbs();
+        if (!sel.length) { _glmToast('No rules selected to preview.', 'warn'); return; }
+        if (typeof window.globalShowRowPreview === 'function') {
+          const first = sel[0];
+          window.globalShowRowPreview(first.dataset.section, first.dataset.key);
+          _glmToast('Previewing rule ' + (first.dataset.key || ''), 'info');
+        } else {
+          _glmToast('Preview unavailable in this scope.', 'info');
+        }
+      };
+    }
+
+    if (typeof window.globalBulkOpenEditOverlay !== 'function') {
+      window.globalBulkOpenEditOverlay = function () {
+        const sel = _glmSelectedCbs();
+        if (!sel.length) { _glmToast('Select at least one row to edit.', 'warn'); return; }
+        _glmToast('Bulk Edit Overlay — coming soon.', 'info');
+      };
+    }
+
+    if (typeof window.globalClearBulkSelection !== 'function') {
+      window.globalClearBulkSelection = function () {
+        document.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox').forEach(function (cb) { cb.checked = false; });
+        if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+        if (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar.hide) FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
+      };
+    }
+  })();

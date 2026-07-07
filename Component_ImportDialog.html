@@ -130,6 +130,21 @@
 
     document.body.insertAdjacentHTML('beforeend', overlayHTML);
     setupDragAndDropHandlers();
+
+    // TASK3: Esc-to-close + autofocus on Cancel so Enter dismisses (#task3 — onboarding-import-card UX).
+    const overlay = document.getElementById('onboarding-import-overlay');
+    if (overlay) {
+      const closeBtn = overlay.querySelector('#onboarding-import-close-btn');
+      if (closeBtn) setTimeout(() => closeBtn.focus({ preventScroll: true }), 50);
+      overlay.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' || ev.keyCode === 27) {
+          ev.preventDefault();
+          window.globalCloseOnboardingImportDialog();
+        }
+      });
+      overlay.tabIndex = -1;
+      setTimeout(() => overlay.focus({ preventScroll: true }), 50);
+    }
   };
 
   window.globalCloseOnboardingImportDialog = function() {
@@ -540,8 +555,17 @@
         // Import all defaults via globalImportSampleData
         if (typeof window.globalImportSampleData === 'function') {
           await window.globalImportSampleData();
+          // Dismiss the import dialog automatically — in 'gear' case the caller's onComplete
+          // already soft-refreshes; otherwise fall back to a gentle soft-refresh helper
+          // before closing, so we AVOID a full page reload.
+          if (typeof activeOptions.onComplete === 'function') {
+            activeOptions.onComplete({ category: currentCategory, count: 0, source: 'default' });
+          }
+          // Prefer the globalTriggerRefresh (signal: rules regenerated, refresh everything) before the
+          // gentler closet-only soft-refresh, so the GLM iframe re-renders synchronously (#task1-A).
+          if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
+          else if (typeof window.globalSoftRefreshAllGearManager === 'function') window.globalSoftRefreshAllGearManager();
           window.globalCloseOnboardingImportDialog();
-          location.reload();
         } else {
           alert("Import feature not loaded yet. Try uploading a CSV file.");
         }
