@@ -10,7 +10,6 @@ Login,
   
  
 - preferences dialog
-    - the full screen icon , move it to the top right corner, just before to the X button is placed
     - and fix the avatar image . it is not showing
 
  

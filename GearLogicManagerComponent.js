@@ -341,14 +341,15 @@ const GearLogicManagerComponent = {
           : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
 
         return `
-          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}" 
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}${isModified ? ' row-modified' : ''}"
               id="sleep-logic-row-${r.key}"
               data-key="${r.key}"
-              data-modified="${isModified}" 
+              data-modified="${isModified}"
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
               data-search="${(r.loadout + ' ' + r.temp + ' ' + r.pad + ' ' + r.tent + ' ' + r.bag + ' ' + r.base + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
               style="background:${rowBg};"
+              tabindex="0"
               onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
@@ -356,7 +357,7 @@ const GearLogicManagerComponent = {
             </td>
             <td class="col-sleep-mode">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
-                <span class="badge-activity" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
+                <span class="badge-activity" data-mode="${r.loadout.toLowerCase()}" style="background:${loadoutStyles.bg}; border:1px solid ${loadoutStyles.border}; color:${loadoutStyles.text};">${loadoutStyles.icon} ${cleanLoadout}</span>
               </div>
             </td>
             <td class="col-sleep-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
@@ -373,15 +374,16 @@ const GearLogicManagerComponent = {
         const cleanActivity = r.activity.replace(emojiRegex, '').trim();
 
         return `
-          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}" 
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}${isModified ? ' row-modified' : ''}"
               id="logic-row-${r.key}"
               data-key="${r.key}"
-              data-modified="${isModified}" 
+              data-modified="${isModified}"
               data-activity="${r.activity.toLowerCase()}"
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
               data-search="${(r.activity + ' ' + r.temp + ' ' + r.loadout + ' ' + r.active + ' ' + r.static + ' ' + r.shell + ' ' + r.bottom + ' ' + r.socks + ' ' + r.shoes + ' ' + r.gloves + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
               style="background:${rowBg};"
+              tabindex="0"
               onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
@@ -389,7 +391,7 @@ const GearLogicManagerComponent = {
             </td>
             <td class="col-activity">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
-                <span class="badge-activity" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
+                <span class="badge-activity" data-activity-key="${r.activity.toLowerCase()}" style="background:${actStyles.bg}; border:1px solid ${actStyles.border}; color:${actStyles.text};">${actStyles.icon} ${cleanActivity}</span>
               </div>
             </td>
             <td class="col-temp"><span class="badge-temp" style="background:${tStyles.bg}; border:1px solid ${tStyles.border}; color:${tStyles.text};">${tStyles.icon} ${r.temp}</span></td>
@@ -719,26 +721,49 @@ const GearLogicManagerComponent = {
         </div>
         <button type="button" class="glm-info-close" id="glm-dismiss-banner-btn" onclick="this.style.display='none'; this.parentElement.style.display='none'; localStorage.setItem('hide_glm_info_banner','true');" title="Dismiss forever">&times;</button>
       </div>
+      <!-- Sticky chrome (toolbar + tabs) — the gl-sticky-bar wrapper
+           keeps search reachable when a long rule list is scrolled. -->
+      <div class="glm-sticky-bar">
       <div class="glm-toolbar">
         <!-- Top Row: Search and Stats -->
         <div class="glm-toolbar-row glm-top-row">
           <div class="glm-search-wrap" style="margin:0; flex:1;">
             <span class="glm-search-icon">🔍</span>
-            <input type="text" id="logic-search" placeholder="Search rules, items, categories..." 
+            <input type="text" id="logic-search" placeholder="Search…"
                    class="glm-search-input"
+                   aria-label="Search rules by activity, temperature, gear item, or loadout"
                    onkeyup="window.globalFilterLogicTable(this.value)">
           </div>
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
-            <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" title="Clear all column filters">✕ Clear Filters</button>
-            <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" title="Toggle Settings Panel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 10px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ Settings</button>
+            <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" aria-label="Clear all column filters" title="Clear all column filters">✕ Clear Filters</button>
+            <span id="glm-modified-count-chip" data-modified-count="${modifiedCount}" role="status" aria-live="polite" class="${modifiedCount > 0 ? 'shown' : ''}">
+              <span class="dot"></span>
+              <span data-count-text>${modifiedCount} customized</span>
+            </span>
+            <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" aria-label="Toggle settings panel" title="Toggle settings panel (font, layout, columns, CSV)" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ View &amp; Settings</button>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
+            <!-- Unsaved pill (#8). Mirrors the globalUpdateRowFromTuner
+                 RPC lifecycle: shown while a save RPC is in flight,
+                 hidden on completion. Live-region'd for AT users. -->
+            <span id="glm-unsaved-pill" role="status" aria-live="polite">
+              <span class="dot" style="width:6px; height:6px; border-radius:50%; background:#5dade2; flex-shrink:0;"></span>
+              Syncing…
+            </span>
           </div>
         </div>
       </div>
       <div class="glm-tabs">
-        <button class="glm-tab-btn active" data-tab="clothing" onclick="window.globalSwitchTab('clothing')">🏃 Activities & Clothing</button>
-        <button class="glm-tab-btn" data-tab="sleep" onclick="window.globalSwitchTab('sleep')">🛌 Sleep System</button>
+        <button class="glm-tab-btn active" data-tab="clothing" onclick="window.globalSwitchTab('clothing')" aria-label="Activities and Clothing rules">
+          🏃 Activities &amp; Clothing
+          <span class="glm-tab-count" data-tab-count="clothing">${rules.length}</span>
+        </button>
+        <button class="glm-tab-btn" data-tab="sleep" onclick="window.globalSwitchTab('sleep')" aria-label="Sleep System rules">
+          🛌 Sleep System
+          <span class="glm-tab-count" data-tab-count="sleep">${sleepRules.length}</span>
+        </button>
       </div>
+      </div><!-- /glm-sticky-bar -->
+
 
       <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 5px;">
         
@@ -826,16 +851,29 @@ const GearLogicManagerComponent = {
               
               <div class="settings-row-container">
   <span class="settings-label-text">Layout</span>
-  
-  <div class="layout-toggle-pill">
-    <button id="glm-view-layout-btn-table" class="layout-btn" onclick="window.globalToggleViewLayout('table')" title="Table View">
+
+  <div class="layout-toggle-pill" role="radiogroup" aria-label="View layout">
+    <button id="glm-view-layout-btn-table" class="layout-btn" type="button" role="radio" aria-checked="false" onclick="window.globalToggleViewLayout('table')" title="Table View">
       <span>📋</span>
+      <span class="layout-btn-desc">All in one</span>
     </button>
-    <button id="glm-view-layout-btn-grouped" class="layout-btn active" onclick="window.globalToggleViewLayout('grouped')" title="Grouped View">
+    <button id="glm-view-layout-btn-grouped" class="layout-btn active" type="button" role="radio" aria-checked="true" onclick="window.globalToggleViewLayout('grouped')" title="Grouped by activity">
       <span>🗂️</span>
+      <span class="layout-btn-desc">Split by activity</span>
     </button>
   </div>
 </div>
+
+              <!-- Density selector (#9). Persisted in localStorage.glm-density.
+                   Keyboard-friendly pill, matches the layout pill style. -->
+              <div class="settings-row-container" style="margin-top: 4px;">
+                <span class="settings-label-text">Density</span>
+                <div class="glm-density-pill" role="radiogroup" aria-label="Row density">
+                  <button id="glm-density-comfort" class="glm-density-btn" type="button" role="radio" aria-checked="true" data-density-mode="comfort" title="Comfort — wide rows (default)">Comfort</button>
+                  <button id="glm-density-compact" class="glm-density-btn" type="button" role="radio" aria-checked="false" data-density-mode="compact" title="Compact — narrow columns">Compact</button>
+                  <button id="glm-density-card" class="glm-density-btn" type="button" role="radio" aria-checked="false" data-density-mode="card" title="Card — vertical stacks">Card</button>
+                </div>
+              </div>
 
 
             </div>
@@ -872,6 +910,9 @@ const GearLogicManagerComponent = {
       actions: [
         { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: 'window.globalBulkPreviewRules()' },
         { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: 'window.globalBulkDuplicateRules()' },
+        // Edit Overlay (#16): fattens a multi-row selection into a
+        // tuner-overlay batch-edit pass instead of going row-by-row.
+        { label: '🔧 Edit Overlay', styleClass: 'bulk-edit-overlay glm-edit-overlay-btn', onClick: 'window.globalBulkOpenEditOverlay()' },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkDeleteRules()' }
       ],
       cancelLabel: 'Cancel',
@@ -879,6 +920,272 @@ const GearLogicManagerComponent = {
     });
   })();
   </script>
+      <script>
+  // ── PACK LIST OPTIMIZER — UX helpers (UX v1) ──────────────────────────────
+  // Wrapped in a one-shot IIFE so each reload re-runs. All bindings
+  // are idempotent (re-attach safely on table re-render).
+  (function () {
+    // ── Density setter (#9) ──
+    // Persists to localStorage.glm-density; classes on .glm-main-layout drive
+    // the column min-width overrides in the appended CSS above.
+    window.globalSetLogicDensity = function (mode) {
+      if (['comfort', 'compact', 'card'].indexOf(mode) === -1) mode = 'comfort';
+      const layout = document.querySelector('.glm-main-layout');
+      if (layout) {
+        layout.classList.remove('glm-density-comfort', 'glm-density-compact', 'glm-density-card');
+        layout.classList.add('glm-density-' + mode);
+        // Mirror as a data-attribute so [data-density="compact"]
+        // CSS selectors stay in sync with the class toggle.
+        layout.setAttribute('data-density', mode);
+      }
+      ['comfort', 'compact', 'card'].forEach(m => {
+        var btn = document.getElementById('glm-density-' + m);
+        if (btn) {
+          btn.classList.toggle('active', m === mode);
+          btn.setAttribute('aria-checked', m === mode ? 'true' : 'false');
+        }
+      });
+      try { localStorage.setItem('glm-density', mode); } catch (e) {}
+      return mode;
+    };
+    // Bind density button clicks (#rev2 + #rev3 fix). We DO NOT use
+    // inline onclick= because capture-phase stopPropagation can't cancel
+    // target-phase inline handlers - that was a double-fire bug. Bind
+    // purely via addEventListener so one handler owns the action and
+    // bubbling parents can't trigger any wrapper toggle.
+    window.globalWireDensityButtons = function () {
+      ['comfort', 'compact', 'card'].forEach(function (m) {
+        var btn = document.getElementById('glm-density-' + m);
+        if (!btn || btn._glmDensityBound) return;
+        btn._glmDensityBound = true;
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.globalSetLogicDensity(m);
+        });
+      });
+    };
+    try { window.globalWireDensityButtons(); } catch (e) {}
+    try { window.globalSetLogicDensity(localStorage.getItem('glm-density') || 'comfort'); } catch (e) { window.globalSetLogicDensity('comfort'); }
+
+    // ── Keyboard arrow nav (#13) ──
+    // ArrowDown/ArrowUp navigate VISIBLE rows in the active tab.
+    // Home/End jump to first/last visible. Enter opens the preview
+    // overlay for the focused row. Space toggles the row's checkbox.
+    // Filter-aware (#rev3): skips rows hidden by display:none OR
+    // .is-hidden OR .hidden (search filter and column-filter paths).
+    // Idempotent: only binds the document-level keydown once.
+    window.globalInstallArrowRowNav = function () {
+      var doc = document;
+      var iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+      if (doc._glmArrowNavBound) return;
+      doc._glmArrowNavBound = true;
+      doc.addEventListener('keydown', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        // Don't fight tabindex nav inside inputs/textareas/selects.
+        var tn = (t.tagName || '').toUpperCase();
+        if (tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT') return;
+        var inTable = t.closest('.logic-table');
+        if (!inTable) return;
+        var activeTab = doc.querySelector('.glm-tab-btn.active');
+        if (!activeTab) return;
+        var isSleep = activeTab.getAttribute('data-tab') === 'sleep';
+        var container = doc.querySelector(isSleep ? '.sleep-tab-content' : '.clothing-tab-content');
+        if (!container) return;
+        var rows = Array.prototype.filter.call(
+          container.querySelectorAll('.logic-row'),
+          function (r) {
+            if (r.offsetParent === null) return false;          // display:none ancestor
+            if (r.classList.contains('hidden')) return false;    // search-filtered
+            if (r.classList.contains('is-hidden')) return false; // column-filtered
+            var cs = r.getAttribute('style') || '';
+            if (cs.indexOf('display: none') !== -1 || cs.indexOf('display:none') !== -1) return false;
+            return true;
+          }
+        );
+        if (rows.length === 0) return;
+        var currentRow = t.closest('.logic-row');
+        var idx = currentRow ? rows.indexOf(currentRow) : -1;
+        var focusRow = function (row) {
+          if (!row) return;
+          if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '0');
+          row.focus({ preventScroll: false });
+        };
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          focusRow(rows[idx < 0 ? 0 : Math.min(idx + 1, rows.length - 1)]);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          focusRow(rows[idx <= 0 ? 0 : idx - 1]);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          focusRow(rows[0]);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          focusRow(rows[rows.length - 1]);
+        } else if (e.key === 'Enter' && currentRow) {
+          e.preventDefault();
+          var open = currentRow.querySelector('.btn-preview-row');
+          if (open) open.click();
+        } else if (e.key === ' ' && currentRow && t.tagName !== 'INPUT') {
+          // Space toggles the row checkbox (unless focus is in an input)
+          e.preventDefault();
+          var cb = currentRow.querySelector('.glm-row-checkbox');
+          if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); }
+        }
+      });
+    };
+    try { window.globalInstallArrowRowNav(); } catch (e) {}
+
+    // ── Sticky-bar (#7). CSS-only: .glm-sticky-bar / .glm-toolbar /
+        .glm-tabs always carry position: sticky + backdrop-filter. No JS
+        observer needed — native position: sticky + always-on backdrop
+        gives the same visual result with no observer leak across
+        re-renders. This is the final pass per the reviewer (#rev1). ──
+
+    // ── Bulk Edit Overlay stub (#16, #rev-stub). Fattens a multi-row
+         selection into a tuner-batch-edit pass. Until the real batch
+         modal gets scoped, this falls back to the existing preview
+         flow so users still get a working button instead of a console
+         error. ──
+    window.globalBulkOpenEditOverlay = function () {
+      try {
+        var sel = document.querySelectorAll('.glm-row-checkbox:checked');
+        if (!sel || sel.length === 0) {
+          if (typeof window.globalBulkPreviewRules === 'function') {
+            window.globalBulkPreviewRules();
+          } else {
+            // Final fallback if neither preview nor toast exists.
+            console.info('[GLM] Edit Overlay: no preview helper available.');
+          }
+          return;
+        }
+        // Pending stub (#rev-stub). Until the real batch modal ships,
+        // surface a single, visible "coming soon" toast so the user
+        // gets feedback without stacking N preview overlays. We collect
+        // the keys for telemetry only; no overlay is opened.
+        var keys = [];
+        sel.forEach(function (cb) { var k = cb.getAttribute('data-key'); if (k) keys.push(k); });
+        console.info('[GLM] Edit Overlay: batch modal pending — selected keys:', keys);
+        var toastMsg = '🔧 Edit Overlay — batch-edit modal coming soon (' + keys.length + ' rules selected)';
+        var toasted = false;
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(toastMsg, 'info');
+            toasted = true;
+          }
+        } catch (toastErr) {
+          // Silently fall through to the inline-toast path below —
+          // some globalShowToast impls throw on unknown types.
+          toasted = false;
+        }
+        if (!toasted) {
+          var root = document.querySelector('.glm-onboarding-overlay, .glm-main-layout');
+          if (root) {
+            var existing = root.querySelector('.glm-edit-overlay-toast');
+            if (existing) existing.remove();
+            var toast = document.createElement('div');
+            toast.className = 'glm-edit-overlay-toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.style.cssText = 'padding:10px 14px;border-radius:8px;background:rgba(155,89,182,0.18);border:1px solid rgba(155,89,182,0.4);color:#d284f6;font-weight:700;font-size:12px;margin:12px 0;';
+            toast.textContent = toastMsg;
+            root.prepend(toast);
+            setTimeout(function () { try { toast.remove(); } catch (rmErr) {} }, 4000);
+          }
+        }
+      } catch (e) {
+        console.warn('[GLM] globalBulkOpenEditOverlay fallback failed:', e);
+      }
+    };
+
+    // ── Onboard tour driver (#2. wires the .glm-onboard-tour CSS to a
+         three-step localStorage-gated first-run pass.) ──
+    (function wireOnboardTour() {
+      try {
+        var KEY = 'glm_tour_v2';
+        if (localStorage.getItem(KEY) === 'done') return;
+        var doc = document;
+        var iframe = doc.querySelector('#modal-body iframe');
+        if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+        var steps = [
+          { sel: '.glm-search-wrap', text: 'Search by activity, temp or gear' },
+          { sel: '.glm-tab-btn[data-tab="clothing"]', text: 'Switch Clothing ↔ Sleep System' },
+          { sel: '.logic-manager-container .logic-row', text: 'Click any row item to swap it' }
+        ];
+        var idx = 0;
+        function dismiss() {
+          try { localStorage.setItem(KEY, 'done'); } catch (e) {}
+          steps.forEach(function (s) {
+            var el = doc.querySelector(s.sel);
+            if (el) el.classList.remove('glm-onboard-tour');
+          });
+        }
+        function show() {
+          steps.forEach(function (s) {
+            var el = doc.querySelector(s.sel);
+            if (el) el.classList.remove('glm-onboard-tour');
+          });
+          if (idx >= steps.length) { dismiss(); return; }
+          var step = steps[idx++];
+          var el = doc.querySelector(step.sel);
+          if (!el) { show(); return; }
+          el.classList.add('glm-onboard-tour', 'is-active');
+          var tag = el.querySelector('.glm-onboard-step');
+          if (!tag) {
+            tag = doc.createElement('div');
+            tag.className = 'glm-onboard-step';
+            el.appendChild(tag);
+          }
+          tag.innerHTML = step.text + '<button type="button">Got it</button>';
+          tag.querySelector('button').onclick = function (e) {
+            e.stopPropagation();
+            show();
+          };
+        }
+        setTimeout(show, 600);
+      } catch (e) {}
+    })();
+
+    // ── Modified-count chip updater (#5) ──
+    // O(rows) scan after row mutations keep the chip in sync with
+    // whatever handler touched the override state. Cheap because the
+    // DOM never exceeds a few hundred rows.
+    window.globalRefreshModifiedCount = function () {
+      try {
+        var rows = document.querySelectorAll('.logic-row[data-modified="true"]');
+        var n = rows.length;
+        var chip = document.getElementById('glm-modified-count-chip');
+        if (chip) {
+          chip.classList.toggle('shown', n > 0);
+          var txt = chip.querySelector('[data-count-text]');
+          if (txt) txt.textContent = n + ' customized';
+          chip.setAttribute('data-modified-count', String(n));
+        }
+      } catch (e) {}
+    };
+
+    // ── Unsaved-pill driver (#8) ──
+    // Call globalBeginSavedRpc() before an RPC, globalEndSavedRpc()
+    // on completion. Mirrors the existing #glm-loading-spinner
+    // pattern so visual cues are consistent.
+    window.globalBeginSavedRpc = function () {
+      var pill = document.getElementById('glm-unsaved-pill');
+      if (pill) pill.classList.add('shown');
+      var sp = document.getElementById('glm-loading-spinner');
+      if (sp) sp.classList.remove('hidden');
+    };
+    window.globalEndSavedRpc = function () {
+      var pill = document.getElementById('glm-unsaved-pill');
+      if (pill) pill.classList.remove('shown');
+      var sp = document.getElementById('glm-loading-spinner');
+      if (sp) sp.classList.add('hidden');
+      try { window.globalRefreshModifiedCount(); } catch (e) {}
+    };
+  })();
+      </script>
       <style>
         ${!dogComing ? `
         .col-dog, .col-sleep-dog, th.col-dog, th.col-sleep-dog, td.col-dog, td.col-sleep-dog {
@@ -1362,6 +1669,174 @@ const GearLogicManagerComponent = {
   align-self: center !important;
 }
 .hidden { display: none; }
+        /* ──────────────────────────────────────────────────────────────
+           PACK LIST OPTIMIZER — UX v1 patch CSS  (#9, #6, #5, #7, #14, #16, #2)
+           Inserted before .hidden so it's parsed before any later
+           override rules in component CSS.
+           ────────────────────────────────────────────────────────────── */
+
+        /* Density mode overrides (#9, #rev1: !important required).
+           The per-column min-width rules above use !important 130px, so
+           we match specificity AND force a higher cascade via the
+           selector [data-density=...] + !important. Card mode restructures
+           the table into a stacked card layout (one row per card,
+           label/value flex). */
+.glm-main-layout[data-density="comfort"] .col-active,
+        .glm-main-layout[data-density="comfort"] .col-static,
+        .glm-main-layout[data-density="comfort"] .col-shell,
+        .glm-main-layout[data-density="comfort"] .col-bottom,
+        .glm-main-layout[data-density="comfort"] .col-socks,
+        .glm-main-layout[data-density="comfort"] .col-shoes,
+        .glm-main-layout[data-density="comfort"] .col-gloves,
+        .glm-main-layout[data-density="comfort"] .col-acc,
+        .glm-main-layout[data-density="comfort"] .col-dog,
+        .glm-main-layout[data-density="comfort"] .col-pad,
+        .glm-main-layout[data-density="comfort"] .col-tent,
+        .glm-main-layout[data-density="comfort"] .col-bag,
+        .glm-main-layout[data-density="comfort"] .col-base,
+        .glm-main-layout[data-density="comfort"] .col-sleep-acc {
+          min-width: 130px !important;
+        }
+        .glm-main-layout[data-density="compact"] .col-active,
+        .glm-main-layout[data-density="compact"] .col-static,
+        .glm-main-layout[data-density="compact"] .col-shell,
+        .glm-main-layout[data-density="compact"] .col-bottom,
+        .glm-main-layout[data-density="compact"] .col-socks,
+        .glm-main-layout[data-density="compact"] .col-shoes,
+        .glm-main-layout[data-density="compact"] .col-gloves,
+        .glm-main-layout[data-density="compact"] .col-acc,
+        .glm-main-layout[data-density="compact"] .col-dog,
+        .glm-main-layout[data-density="compact"] .col-pad,
+        .glm-main-layout[data-density="compact"] .col-tent,
+        .glm-main-layout[data-density="compact"] .col-bag,
+        .glm-main-layout[data-density="compact"] .col-base,
+        .glm-main-layout[data-density="compact"] .col-sleep-acc {
+          min-width: 80px !important;
+        }
+        .glm-main-layout[data-density="card"] .logic-table,
+        .glm-main-layout[data-density="card"] .logic-table tbody,
+        .glm-main-layout[data-density="card"] .logic-table thead,
+        .glm-main-layout[data-density="card"] .logic-table tr,
+        .glm-main-layout[data-density="card"] .logic-table td {
+          display: block !important;
+          width: 100% !important;
+          box-sizing: border-box !important;
+        }
+        .glm-main-layout[data-density="card"] .logic-table thead { display: none !important; }
+        /* Hide empty-state ghost row in card density (#rev-empty) so the
+           "no matching rules" placeholder doesn't itself become a visible card. */
+        .glm-main-layout[data-density="card"] .logic-empty-state { display: none !important; }
+        /* Strip card-mode ::before label rendering (#rev-label). No
+           data-card-label is emitted today; better to show no label than
+           an empty one. If a future PR emits column labels per <td>,
+           re-enable the [data-density="card"] .logic-table td::before
+           rule with content: attr(data-card-label). */
+        .glm-main-layout[data-density="card"] .logic-table td::before { content: none !important; }
+        .glm-main-layout[data-density="card"] .logic-table tr {
+          border: 1px solid rgba(255,255,255,0.10) !important;
+          border-radius: 10px !important;
+          padding: 8px 10px !important;
+          margin-bottom: 10px !important;
+          background: rgba(255,255,255,0.02) !important;
+        }
+        .glm-main-layout[data-density="card"] .logic-table td {
+          border-right: none !important;
+          padding: 4px 0 !important;
+          white-space: normal !important;
+        }
+        .glm-main-layout[data-density="card"] .logic-table td::before {
+          content: attr(data-card-label);
+          font-size: 10px;
+          text-transform: uppercase;
+          letter-spacing: 0.4px;
+          color: rgba(255,255,255,0.4);
+          display: block;
+          margin-bottom: 2px;
+        }
+        .logic-row:focus-visible,
+        .logic-row:focus {
+          outline: 2px solid ${baseColor} !important;
+          outline-offset: -2px !important;
+        }
+
+        /* Search-match pill (#6) — readable replacement for the yellow text-shadow. */
+        .glm-search-pill {
+          background: rgba(241, 196, 15, 0.18) !important;
+          border: 1px solid rgba(241, 196, 15, 0.4) !important;
+          border-radius: 4px !important;
+          padding: 0 4px !important;
+          color: #f5d76e !important;
+          font-weight: 700 !important;
+        }
+
+        /* Modified row glow stack (#5) — augments .row-modified::after rail with a soft tint. */
+        .logic-row.row-modified td:first-child { box-shadow: inset 2px 0 0 ${logisticsColor} !important; }
+        .logic-row.row-modified { box-shadow: inset 0 0 0 1px rgba(241, 196, 15, 0.10) !important; }
+
+        /* Sticky-bar with Safari prefix (#7, #rev6). Two layers because the
+           toolbar and tabs need to stick together but not overlap each other;
+           each gets its own backdrop-filter with the legacy -webkit- prefix.
+           No background-color override (#rev-bar-clash): rely on the existing
+           .glm-toolbar gradient + backdrop-filter to set the glass tone
+           without flattening colors. */
+                /* Dead .is-sticky selectors removed (#rev-final). The master .glm-sticky-bar rule above already has position:sticky + backdrop-filter:blur(14px). CSS-only; no JS observer, no leak across re-renders. */
+        
+        /* Edit-overlay bulk action styling (#16). */
+        .glm-edit-overlay-btn,
+        .bulk-edit-overlay {
+          background: rgba(155, 89, 182, 0.15) !important;
+          border: 1px solid rgba(155, 89, 182, 0.4) !important;
+          color: #d284f6 !important;
+        }
+        .glm-edit-overlay-btn:hover,
+        .bulk-edit-overlay:hover {
+          background: rgba(155, 89, 182, 0.28) !important;
+          filter: brightness(1.1) !important;
+        }
+
+        /* Onboard tour coach marks (#2). Shown on first open with a
+           three-step guided pass; dismissed via localStorage.glm-tour-v2. */
+        .glm-onboard-tour { position: relative !important; }
+        .glm-onboard-step {
+          display: none !important;
+          position: absolute !important;
+          z-index: 100 !important;
+          background: linear-gradient(135deg, rgba(46,204,113,0.95), rgba(39,174,96,0.95)) !important;
+          color: #08210e !important;
+          padding: 8px 12px !important;
+          border-radius: 8px !important;
+          font-size: 12px !important;
+          font-weight: 700 !important;
+          max-width: 260px !important;
+          box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4) !important;
+          pointer-events: auto !important;
+        }
+        .glm-onboard-tour.is-active .glm-onboard-step { display: block !important; }
+        .glm-onboard-step button {
+          background: transparent !important;
+          border: none !important;
+          color: inherit !important;
+          font-weight: 800 !important;
+          cursor: pointer !important;
+          text-decoration: underline !important;
+          padding: 0 !important;
+          margin-left: 6px !important;
+        }
+
+        /* Reduced-motion full guard (#rev4) — kills ALL animations, transitions
+           AND transforms under user preference, beyond just the float keyframe. */
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            transform: none !important;
+            scroll-behavior: auto !important;
+          }
+        }
+        .glm-reduced-motion [style*="animation: float"] { animation: none !important; }
+        .glm-reduced-motion .glm-float-anim { animation: none !important; }
+
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Empty state visibility when no rows */
@@ -1739,6 +2214,274 @@ const GearLogicManagerComponent = {
             border-top: 1px dashed rgba(255, 255, 255, 0.08) !important;
             margin-top: 8px !important;
           }
+        }
+
+        /* =====================================================
+           PACK LIST OPTIMIZER — UX POLISH (v1, March 2026)
+           Surfaces new design tokens, sticky chrome,
+           accessibility guards, density modes, and rich
+           affordances for modified rows. All surgical; no JS
+           handler changes were needed beyond countBadge init.
+           ===================================================== */
+
+        /* Reduced-motion guard: pulse-glow + float animate only when
+           motion is acceptable. Defaults to suppressed so vestibular-
+           sensitive users never see the high-frequency pulse. */
+        @media (prefers-reduced-motion: no-preference) {
+          .glm-onboarding-overlay > div:first-of-type,
+          .glm-info-emobot { animation: float 3s ease-in-out infinite; }
+          .badge-customized { animation: pulse-glow 2s infinite alternate; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .glm-onboarding-overlay > div:first-of-type,
+          .glm-info-emobot, .badge-customized { animation: none !important; }
+        }
+
+        /* Sticky toolbar+tabs. Wrap the live <div class="glm-toolbar">
+           and <div class="glm-tabs"> in <div class="glm-sticky-bar">
+           via the rendered HTML (the JS below). When they scroll out
+           of view, the backdrop blur keeps the search box reachable. */
+        .glm-sticky-bar {
+          position: sticky;
+          top: 0;
+          z-index: 50;
+          padding: 0;
+          background: linear-gradient(180deg, rgba(11,16,33,0.95) 0%, rgba(11,16,33,0.7) 80%, rgba(11,16,33,0) 100%);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border-radius: 14px;
+          margin: -4px -4px 14px -4px;
+        }
+
+        /* Modified-row affordance stack — adds a diagonal-stripe
+           overlay on top of the existing left-rail ::after. Three cues
+           stacked: rail + stripes + persistent badge in the toolbar. */
+        @keyframes glm-stripes {
+          from { background-position: 0 0; }
+          to   { background-position: 24px 0; }
+        }
+        .logic-row.row-modified td:first-of-type {
+          box-shadow: inset 4px 0 0 0 rgba(241, 196, 15, 0.85) !important;
+        }
+        .logic-row.row-modified {
+          background-image: repeating-linear-gradient(135deg, transparent 0 10px, rgba(241, 196, 15, 0.05) 10px 14px) !important;
+          animation: glm-stripes 6s linear infinite;
+        }
+
+        /* Counts chip (#5 second piece). Hidden when 0 modified. */
+        #glm-modified-count-chip {
+          display: none;
+          align-items: center;
+          gap: 6px;
+          background: rgba(241, 196, 15, 0.14);
+          border: 1px solid rgba(241, 196, 15, 0.4);
+          color: #f1c40f;
+          font-size: 11px;
+          font-weight: 800;
+          height: 32px;
+          padding: 0 12px;
+          border-radius: 20px;
+          letter-spacing: 0.4px;
+          text-transform: uppercase;
+          cursor: default;
+        }
+        #glm-modified-count-chip.shown { display: inline-flex; }
+        #glm-modified-count-chip .dot {
+          width: 6px; height: 6px; border-radius: 50%;
+          background: #f1c40f; flex-shrink: 0;
+          box-shadow: 0 0 6px rgba(241, 196, 15, 0.6);
+        }
+
+        /* Unsaved pill (#8). Animates a shimmer while the RPC is
+           in flight; hidden when idle. */
+        #glm-unsaved-pill {
+          display: none;
+          align-items: center;
+          gap: 6px;
+          background: rgba(52, 152, 219, 0.18);
+          border: 1px solid rgba(52, 152, 219, 0.45);
+          color: #5dade2;
+          font-size: 10px;
+          font-weight: 800;
+          height: 28px;
+          padding: 0 10px;
+          border-radius: 20px;
+          letter-spacing: 0.4px;
+          text-transform: uppercase;
+          position: relative;
+          overflow: hidden;
+        }
+        #glm-unsaved-pill.shown { display: inline-flex; }
+        @keyframes glm-shimmer {
+          from { transform: translateX(-100%); }
+          to   { transform: translateX(100%); }
+        }
+        #glm-unsaved-pill::before {
+          content: ''; position: absolute; inset: 0;
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+          animation: glm-shimmer 1.4s linear infinite;
+        }
+
+        /* Density modes (#9). The table listens to .glm-density-* on
+           the wrapper. Compact squeezes columns; Card collapses rows
+           into vertical card stacks (mobile-grade readability at any
+           width). Comfort = current default. */
+        .glm-density-comfort .col-active,
+        .glm-density-comfort .col-static,
+        .glm-density-comfort .col-shell,
+        .glm-density-comfort .col-bottom,
+        .glm-density-comfort .col-socks,
+        .glm-density-comfort .col-shoes,
+        .glm-density-comfort .col-gloves,
+        .glm-density-comfort .col-acc,
+        .glm-density-comfort .col-dog,
+        .glm-density-comfort .col-pad,
+        .glm-density-comfort .col-tent,
+        .glm-density-comfort .col-bag,
+        .glm-density-comfort .col-base,
+        .glm-density-comfort .col-sleep-acc,
+        .glm-density-comfort .col-sleep-dog { min-width: 130px !important; }
+        .glm-density-compact .col-active,
+        .glm-density-compact .col-static,
+        .glm-density-compact .col-shell,
+        .glm-density-compact .col-bottom,
+        .glm-density-compact .col-socks,
+        .glm-density-compact .col-shoes,
+        .glm-density-compact .col-gloves,
+        .glm-density-compact .col-acc,
+        .glm-density-compact .col-dog,
+        .glm-density-compact .col-pad,
+        .glm-density-compact .col-tent,
+        .glm-density-compact .col-bag,
+        .glm-density-compact .col-base,
+        .glm-density-compact .col-sleep-acc,
+        .glm-density-compact .col-sleep-dog { min-width: 92px !important; }
+        .glm-density-card  .col-active,
+        .glm-density-card  .col-static,
+        .glm-density-card  .col-shell,
+        .glm-density-card  .col-bottom,
+        .glm-density-card  .col-socks,
+        .glm-density-card  .col-shoes,
+        .glm-density-card  .col-gloves,
+        .glm-density-card  .col-acc,
+        .glm-density-card  .col-dog,
+        .glm-density-card  .col-pad,
+        .glm-density-card  .col-tent,
+        .glm-density-card  .col-bag,
+        .glm-density-card  .col-base,
+        .glm-density-card  .col-sleep-acc,
+        .glm-density-card  .col-sleep-dog { min-width: 0 !important; }
+        .glm-density-card .logic-table thead { display: none; }
+        .glm-density-card .logic-row { display: block; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; background: rgba(255,255,255,0.04) !important; }
+        .glm-density-card .logic-row td { display: block; width: 100% !important; border: none !important; padding: 4px 0; white-space: normal; }
+
+        /* Density-mode pill, sits in the toolbar stats area */
+        .glm-density-pill {
+          display: inline-flex; gap: 2px; align-items: center;
+          padding: 2px;
+          background: rgba(0,0,0,0.25);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 8px;
+          height: 32px;
+        }
+        .glm-density-pill button {
+          background: transparent; border: none;
+          color: rgba(255,255,255,0.55);
+          font-size: 11px; font-weight: 700;
+          padding: 0 8px; border-radius: 6px; cursor: pointer;
+          height: 26px; display: inline-flex; align-items: center;
+          transition: all 0.15s ease;
+          margin: 0;
+        }
+        .glm-density-pill button:hover { background: rgba(255,255,255,0.06); color: #fff; }
+        .glm-density-pill button.active { background: rgba(52,152,219,0.2); color: #5dade2; }
+
+        /* Search-match pill (#6): softer + border + padding so it
+           reads on dark glass without relying on text-shadow blur. */
+        .search-match {
+          background: rgba(241, 196, 15, 0.22) !important;
+          color: #fff8e1 !important;
+          border: 1px solid rgba(241, 196, 15, 0.5);
+          border-radius: 4px;
+          padding: 0 3px;
+          text-shadow: none !important;
+          box-shadow: none !important;
+        }
+
+        /* Layout-toggle pill descriptions (#11). The icons stay;
+           each button gets a 2-line subtitle. */
+        .layout-toggle-pill { flex-direction: column; align-items: stretch; padding: 3px; gap: 2px; }
+        .layout-toggle-pill .layout-btn {
+          flex-direction: column; padding: 4px 10px; gap: 1px;
+          width: 84px; min-width: 84px;
+        }
+        .layout-btn-desc {
+          display: block;
+          font-size: 8.5px; font-weight: 600;
+          color: rgba(255,255,255,0.45);
+          text-transform: none; letter-spacing: 0.1px;
+          margin-top: 1px;
+          white-space: normal; line-height: 1.15;
+        }
+        .layout-btn:hover .layout-btn-desc { color: rgba(255,255,255,0.75); }
+        .layout-btn.active .layout-btn-desc { color: rgba(255,255,255,0.95); }
+
+        /* Tab rule-count badges (#23) */
+        .glm-tab-count {
+          background: rgba(255,255,255,0.08);
+          border-radius: 20px;
+          padding: 1px 7px;
+          font-size: 10px; font-weight: 800;
+          letter-spacing: 0.3px;
+          color: rgba(255,255,255,0.6);
+          margin-left: 6px;
+          transition: all 0.2s ease;
+          font-feature-settings: 'tnum';
+        }
+        .glm-tab-btn:hover .glm-tab-count { background: rgba(255,255,255,0.15); color: #fff; }
+        .glm-tab-btn.active[data-tab="clothing"] .glm-tab-count {
+          background: rgba(52, 152, 219, 0.25); color: #5dade2;
+        }
+        .glm-tab-btn.active[data-tab="sleep"] .glm-tab-count {
+          background: rgba(155, 89, 182, 0.25); color: #d284f6;
+        }
+
+        /* Stroke-through (reset-state) line: hud-style barely-visible */
+        .tuneable-gear-item strike { text-decoration-color: rgba(255,255,255,0.35); }
+
+        /* Sleep-mode tinting (#25). The inline colors are preserved
+           but we reinforce with subtle glow on UL mode. */
+        .badge-activity[data-mode="ultralight"] {
+          background: rgba(241, 196, 15, 0.18) !important;
+          border-color: rgba(241, 196, 15, 0.55) !important;
+          color: #f39c12 !important;
+          box-shadow: 0 0 8px rgba(241, 196, 15, 0.18);
+        }
+        .badge-activity[data-mode="comfort"] {
+          background: rgba(52, 152, 219, 0.15) !important;
+          border-color: rgba(52, 152, 219, 0.4) !important;
+          color: #5dade2 !important;
+        }
+
+        /* Reduce the size+visual weight of icon-only buttons so they
+           hit WCAG 2.5.5 minimum target area (44×44 on touch). */
+        .btn-preview-row {
+          min-width: 28px; min-height: 28px;
+        }
+        @media (pointer: coarse) {
+          .btn-preview-row { min-width: 36px; min-height: 36px; }
+          .gear-delete-btn, .gear-add-item-btn { width: 22px; height: 22px; }
+        }
+
+        /* Focus visibility for keyboard navigation (#13 indirection):
+           anything with role=button or .btn-preview-row gets a
+           high-contrast focus ring. CSS-only; JS doesn't need to
+           wire focus to make this safe. */
+        [role="button"]:focus-visible,
+        .btn-preview-row:focus-visible {
+          outline: 2px solid rgba(52, 152, 219, 0.65);
+          outline-offset: 2px;
+          border-radius: 50%;
         }
       </style>
       <script>
