@@ -1,6 +1,6 @@
 bug
   if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that? 
-
+singout takes us to landing.html which it fails. can you fix it ?
 
 Login, 
 - login html should also have some kind of home button that goes to the landing
@@ -15,6 +15,14 @@ Login,
   on the preference´s dialog, we have ata-pref-identity, replace it for the new component avatar
   user profile´s avatar component can now use our new component_avatar
   user-info-container can now use our new componet avatar
+
+
+- the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
+can we move those config json files into a config/ folder? 
+
+
+PAST TRIP LOGs
+ - do an audit of UI ux 
 
 
 Preferences
@@ -62,7 +70,6 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
-- the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
 - option to add more activities 
 
 

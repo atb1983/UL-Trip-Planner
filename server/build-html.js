@@ -74,30 +74,43 @@ function inlineNutritionConfig(content, componentsDir) {
 }
 
 /**
- * Resolves include directives in HTML files
+ * Resolves include directives in HTML files. Iterates until no more
+ * directives remain so nested includes (e.g. Dialog → Wizard_TripSetup →
+ * Step_Dashboard) are resolved in a single build pass. Without this loop,
+ * inner directives from an inlined file would leak into the bundle as
+ * literal `<?!= include(...) ?>` text.
  */
 function resolveIncludes(content, baseDir) {
   const includeRegex = /<\?!= include\('([^']+)'\); \?>/g;
-  
-  return content.replace(includeRegex, (match, filePath) => {
-    try {
-      let resolvedPath = path.join(baseDir, filePath);
-      if (!fs.existsSync(resolvedPath)) {
-        if (fs.existsSync(resolvedPath + '.html')) {
-          resolvedPath += '.html';
-        } else {
-          console.warn(`Warning: Include file not found: ${filePath}`);
-          return `<!-- Include not found: ${filePath} -->`;
+  let prev = '';
+  let next = content;
+  let safetyLimit = 8; // hard cap so a malformed recursive tree can't loop forever
+  while (next !== prev && safetyLimit-- > 0) {
+    prev = next;
+    next = next.replace(includeRegex, (match, filePath) => {
+      try {
+        let resolvedPath = path.join(baseDir, filePath);
+        if (!fs.existsSync(resolvedPath)) {
+          if (fs.existsSync(resolvedPath + '.html')) {
+            resolvedPath += '.html';
+          } else {
+            console.warn(`Warning: Include file not found: ${filePath}`);
+            return `<!-- Include not found: ${filePath} -->`;
+          }
         }
+        const includedContent = fs.readFileSync(resolvedPath, 'utf8');
+        console.log(`  ✓ Included: ${filePath}`);
+        return includedContent;
+      } catch (error) {
+        console.error(`Error including ${filePath}:`, error.message);
+        return `<!-- Error including ${filePath} -->`;
       }
-      const includedContent = fs.readFileSync(resolvedPath, 'utf8');
-      console.log(`  ✓ Included: ${filePath}`);
-      return includedContent;
-    } catch (error) {
-      console.error(`Error including ${filePath}:`, error.message);
-      return `<!-- Error including ${filePath} -->`;
-    }
-  });
+    });
+  }
+  if (safetyLimit <= 0) {
+    console.warn(`Warning: resolveIncludes reached safety cap; nested includes may be un-resolved.`);
+  }
+  return next;
 }
 
 /**
@@ -128,7 +141,7 @@ function processHtmlFile(inputPath, outputPath, opts = {}) {
  */
 function build() {
   console.log('🔨 Building HTML files...\n');
-  
+
   const filesToProcess = [
     { input: 'Dialog.html', output: 'index.html' },
     { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no NutritionService
@@ -137,7 +150,7 @@ function build() {
     { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
     { input: 'Component_ImportDialog.html', output: 'import-dialog.html' }
   ];
-  
+
   filesToProcess.forEach(({ input, output, skipNutritionConfig }) => {
     const inputPath = path.join(COMPONENTS_DIR, input);
     const outputPath = path.join(PUBLIC_DIR, output);
@@ -148,10 +161,10 @@ function build() {
       console.warn(`⚠️  Source file not found: ${input}`);
     }
   });
-  
+
   // Copy other static assets
   console.log('\n📦 Copying static assets...');
-  
+
   // Copy all JS files
   const jsDir = path.join(COMPONENTS_DIR, 'js');
   if (fs.existsSync(jsDir)) {
@@ -159,7 +172,7 @@ function build() {
     if (!fs.existsSync(publicJsDir)) {
       fs.mkdirSync(publicJsDir, { recursive: true });
     }
-    
+
     const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js'));
     jsFiles.forEach(file => {
       fs.copyFileSync(
@@ -169,7 +182,7 @@ function build() {
       console.log(`  ✓ Copied: js/${file}`);
     });
   }
-  
+
   // Copy ApiKeyManager.js and PluginsPresenter.js to public/
   const clientScripts = ['ApiKeyManager.js', 'PluginsPresenter.js'];
   clientScripts.forEach(file => {
@@ -179,7 +192,7 @@ function build() {
       console.log(`  ✓ Copied: ${file}`);
     }
   });
-  
+
   // Copy CSS files
   const cssFiles = fs.readdirSync(COMPONENTS_DIR).filter(f => f.endsWith('.css') || f.endsWith('.html') && f.includes('Styles'));
   cssFiles.forEach(file => {
@@ -191,14 +204,14 @@ function build() {
       console.log(`  ✓ Copied: ${file}`);
     }
   });
-  
+
   // Copy _redirects file if it exists
   const redirectsPath = path.join(COMPONENTS_DIR, '_redirects');
   if (fs.existsSync(redirectsPath)) {
     fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
     console.log('  ✓ Copied: _redirects');
   }
-  
+
   console.log('\n✅ Build complete!');
   console.log(`📁 Output directory: ${PUBLIC_DIR}`);
 }

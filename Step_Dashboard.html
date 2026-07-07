@@ -215,15 +215,6 @@
     color: #ffd54f !important;
   }
 
-  /* Stale data notice — quieter than the cards, sits as a footnote. */
-  #db-stale-data-notice {
-    color: var(--db-text-muted) !important;
-    font-size: 11px;
-  }
-  #db-stale-data-notice button {
-    color: var(--db-accent) !important;
-  }
-
   /* Missing-API-key warnings container — let children render their own
      backgrounds but ensure the gap is consistent. */
   #dashboard-api-warnings {
@@ -359,6 +350,16 @@
     <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
     <div id="dashboard-api-warnings"></div>
 
+    <!-- Stale Data Refresh Notice for Briefing Tab -->
+    <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin: 0 auto 20px auto; max-width: 520px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
+      <div style="font-size: 20px;">⏳</div>
+      <div style="flex: 1;">
+        <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+        <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+      </div>
+      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+    </div>
+
     <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
     <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
       style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; cursor: pointer; text-align: left;">
@@ -381,14 +382,6 @@
       </button>
     </div>
 
-    <!-- Stale Data Notice — demoted to a single muted inline hint, no pulse/orange treatment -->
-    <div id="db-stale-data-notice" class="card hidden"
-      style="background: transparent; border: none; padding: 6px 0; margin: 18px auto 0 auto; max-width: 480px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-      <span style="font-size: 13px;">📡</span>
-      <span id="db-stale-data-info" style="opacity: 0.7;">Last sync: --</span>
-      <button onclick="window.process(true)"
-        style="background: none; border: none; font-size: 11px; font-weight: 700; padding: 0; margin: 0; cursor: pointer; text-decoration: underline;">Refresh</button>
-    </div>
 
     <!-- Management Grid: always visible so Plugins + Favourites remain reachable mid-draft.
          Cards now share a neutral glass surface and use a coloured left-border
