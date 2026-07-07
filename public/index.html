@@ -3228,13 +3228,1603 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   window.globalRenderSetupStep2MissionCard = globalRenderSetupStep2MissionCard;
 </script>
 
-<?!= include('Component_SetupHeader'); ?>
+<div id="setup-header" class="header hidden" style="margin-bottom: 25px;">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
+      <div onclick="globalChangeStep(0)" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+        <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
+      </div>
+      <div id="setup-prev-btn" onclick="globalHandleSetupBack()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ BACK
+        <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Previous Step</div>
+      </div>
+    </div>
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+      <h2 id="setup-header-title" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
+        <span id="setup-location-name">TRIP SETUP</span>
+        <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+      </h2>
+    </div>
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
+      <div id="header-user-info" class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
+        <div id="header-user-avatar" class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
+        <span id="header-user-name" class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+      </div>
+      <div id="setup-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn" title="System Options" style="display: block;">⚙️</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function globalHandleSetupBack() {
+    const currentStepEl = Array.from(document.querySelectorAll('.setup-step')).find(s => !s.classList.contains('hidden'));
+    const currentStep = currentStepEl ? parseInt(currentStepEl.id.replace('step-', '')) : 1;
+    if (currentStep > 0) globalChangeStep(currentStep - 1);
+  }
+
+  /**
+   * Updates the setup header title with the selected location when progressing past Step 1.
+   */
+  function globalUpdateSetupHeader(stepNumber) {
+    const titleEl = document.getElementById('setup-header-title');
+    if (!titleEl) return;
+
+    const locIn = document.getElementById('loc-in');
+    const name = locIn ? (locIn.dataset.resolvedName || locIn.value.trim()) : null;
+    const isValidated = locIn?.dataset.validated === 'true';
+
+    // Check for Mock Mode via the hidden logic input
+    const logicIn = document.getElementById('logic-in');
+    const isMock = logicIn && logicIn.value === 'mock';
+
+    // Priority: If in Mock mode, override the location display with a simulation label
+    if (isMock && stepNumber >= 1) {
+      titleEl.innerHTML = `<span id="setup-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+      return;
+    }
+
+    // Show location if we are in Step 2+ OR if we are in Step 1 and the location is validated
+    if (name && (stepNumber >= 2 || (stepNumber === 1 && isValidated))) {
+      const lat = locIn ? parseFloat(locIn.dataset.lat) : null;
+      const lon = locIn ? parseFloat(locIn.dataset.lon) : null;
+      
+      if (typeof window.globalRenderLocationComponentHtml === 'function') {
+        // Synchronize with trip_main structure: Re-render title content using the shared location component
+        const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, { 
+          id: 'setup-location-name',
+          onclick: "globalToggleCustomTooltip(event, this)" 
+        });
+        titleEl.innerHTML = `
+          ${locationHtml}
+          <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+        `;
+      } else {
+        titleEl.innerHTML = `<span id="setup-location-name" style="color: var(--accent);">📍 ${name}</span><span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+      }
+      return;
+    }
+    
+    // Default fallback for Step 0/1
+    titleEl.innerHTML = `
+      <span id="setup-location-name">TRIP SETUP</span>
+      <span id="setup-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>
+    `;
+  }
+  window.globalUpdateSetupHeader = globalUpdateSetupHeader;
+</script>
+
+<style>
+  #setup-location-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #setup-location-weather {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+  }
+</style>
 <div id="setup-stepper"></div>
 
-<?!= include('Step_Dashboard'); ?>
-<?!= include('Step_Environment'); ?>
-<?!= include('Step_TripProfile'); ?>
-<?!= include('Step_Duration'); ?>
+<style>
+  /* ── Dashboard theme tokens ────────────────────────────────────────────
+     Mirrors Login.html so the dashboard feels like the same product.
+     We duplicate the values rather than reference a global theme file
+     because Component_Loader/Step_Dashboard are GAS-included into the
+     main template and may render before any global stylesheet is
+     available. */
+  #step-0 {
+    --db-bg: hsl(210, 10%, 8%);
+    --db-card: rgba(15, 22, 36, 0.7);
+    --db-card-glass: rgba(15, 22, 36, 0.55);
+    --db-card-solid: hsl(210, 12%, 15%);
+    --db-panel: hsl(220, 25%, 11%);
+    --db-border: hsla(210, 12%, 35%, 0.55);
+    --db-border-strong: hsla(210, 12%, 50%, 0.75);
+    --db-text: hsl(0, 0%, 96%);
+    --db-text-secondary: hsl(210, 10%, 65%);
+    --db-text-muted: hsl(210, 8%, 50%);
+    --db-accent: hsl(210, 80%, 60%);
+    --db-accent-strong: hsl(210, 85%, 50%);
+    --db-grad-text: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
+    --db-grad-btn: linear-gradient(135deg, var(--db-accent) 0%, var(--db-accent-strong) 100%);
+    --db-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --db-font-display: 'Outfit', 'Inter', sans-serif;
+    color: var(--db-text);
+    font-family: var(--db-font-body);
+  }
+
+  /* Dashboard brand mark — same gradient rounded square as the login's
+     brand-logo, used in the welcome hero and the user pill avatar. */
+  .db-brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--db-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(52, 152, 219, 0.35);
+    flex-shrink: 0;
+  }
+  .db-brand-mark svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Primary action button — gradient pill with hover lift, matching
+     the login's .auth-btn. Defined here as a class so we can apply it
+     to the existing #btn-new-trip without changing its ID or onclick
+     handler. */
+  .db-btn-primary {
+    background: var(--db-grad-btn) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.35) !important;
+    border-radius: 12px !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+  .db-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(52, 152, 219, 0.5) !important;
+    filter: brightness(1.05);
+  }
+  .db-btn-primary:active {
+    transform: translateY(0);
+  }
+
+  /* Secondary action button — glass pill matching the login's tabs. */
+  .db-btn-secondary {
+    background: rgba(255, 255, 255, 0.04) !important;
+    color: var(--db-text-secondary) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .db-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: var(--db-border-strong) !important;
+    color: var(--db-text) !important;
+    transform: translateY(-2px);
+  }
+
+  /* Glass card — the base surface for the welcome widget, action cards,
+     and management tiles. We avoid tinting the entire card so the
+     dashboard reads as a cohesive dark UI; identity comes from a
+     coloured left-border accent instead. */
+  .db-card {
+    background: var(--db-card) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    color: var(--db-text) !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .db-card:hover {
+    border-color: var(--db-border-strong) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Accent edge variants — gives the two management cards their identity
+     (yellow for Favourites, purple for Plugins) without overwhelming
+     the surface with colour. */
+  .db-card-accent-yellow {
+    border-left: 4px solid #f1c40f !important;
+  }
+  .db-card-accent-purple {
+    border-left: 4px solid #9b59b6 !important;
+  }
+  .db-card-accent-blue {
+    border-left: 4px solid var(--db-accent) !important;
+  }
+  .db-card-accent-green {
+    border-left: 4px solid #2ecc71 !important;
+  }
+
+  /* Accent colour helpers — used for icon glyphs in management cards
+     and the stats card so the colour identity survives even when the
+     card background goes neutral. */
+  .db-accent-yellow { color: #f1c40f !important; }
+  .db-accent-purple { color: #9b59b6 !important; }
+  .db-accent-blue { color: var(--db-accent) !important; }
+  .db-accent-green { color: #2ecc71 !important; }
+
+  /* Gradient text — used by the dashboard title and any large numeric
+     stat that should feel celebratory. */
+  .db-grad-text {
+    background: var(--db-grad-text);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Display typography — for headings and numeric stats. */
+  .db-display {
+    font-family: var(--db-font-display);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  /* Subtle pulse for the user pill's online dot — matches the login's
+     pulse-dot but tuned a little slower for the dashboard context. */
+  .db-pulse-dot {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    background: #2ecc71;
+    border-radius: 50%;
+    border: 2px solid var(--db-bg);
+    box-shadow: 0 0 8px rgba(46, 204, 113, 0.7);
+    animation: db-pulse 2.2s infinite;
+  }
+  @keyframes db-pulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.55); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(46, 204, 113, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+  }
+
+  /* User pill — glass background with the gradient brand avatar. */
+  .db-user-pill {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid var(--db-border) !important;
+    padding: 5px 12px 5px 5px !important;
+    border-radius: 22px !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--db-text);
+  }
+  .db-user-pill:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: var(--db-border-strong) !important;
+  }
+  .db-user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--db-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    position: relative;
+  }
+
+  /* Buy-me-a-coffee badge — quiet by default, reveals its warmth on
+     hover. Avoids the heavy yellow outline that fought with the new
+     dark theme. */
+  #bmc-corner-btn {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid var(--db-border) !important;
+    color: var(--db-text-secondary) !important;
+    border-radius: 22px !important;
+    padding: 6px 12px !important;
+    transition: all 0.25s ease !important;
+  }
+  #bmc-corner-btn:hover {
+    background: rgba(255, 213, 79, 0.08) !important;
+    border-color: rgba(255, 213, 79, 0.35) !important;
+    color: #ffd54f !important;
+  }
+
+  /* Missing-API-key warnings container — let children render their own
+     backgrounds but ensure the gap is consistent. */
+  #dashboard-api-warnings {
+    margin: 18px auto 0 auto;
+    max-width: 480px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Active mission summary card — JS-generated content, so we only set
+     outer card chrome here to keep it on-theme without rewriting the
+     inner HTML that the helper emits. */
+  #active-mission-summary-card {
+    background: var(--db-card) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 14px !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  /* ── Dashboard management grid ─────────────────────────────────────
+     Override the legacy Wizard `.management-grid` / `.mgmt-card`
+     defaults (1fr 1fr + white-tinted background) so the dashboard
+     tiles share the same width and visual weight as the action
+     buttons above. Cards sit in a single column at the same 480px
+     max-width, pick up a tinted blue-glass fill that echoes the
+     dashboard's --db-card surface, and switch to a horizontal
+     icon+label layout so they match the 58px primary button height.
+     Without these overrides the inner cards read as empty
+     rectangles inside the parent .db-card wrapper. */
+  #dashboard-mgmt-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  #dashboard-mgmt-grid .mgmt-card {
+    background: var(--db-card-glass) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 12px !important;
+    min-height: 64px;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+    text-align: left !important;
+  }
+  #dashboard-mgmt-grid .mgmt-card:hover {
+    background: rgba(52, 152, 219, 0.12) !important;
+    border-color: var(--db-accent) !important;
+  }
+  #dashboard-mgmt-grid .mgmt-icon {
+    font-size: 22px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  #dashboard-mgmt-grid .mgmt-label {
+    text-align: left !important;
+    font-size: 11px !important;
+    letter-spacing: 0.4px !important;
+  }
+
+  /* Honour reduced motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .db-pulse-dot,
+    .db-btn-primary,
+    .db-btn-secondary,
+    .db-card,
+    #bmc-corner-btn,
+    .db-user-pill,
+    #dashboard-mgmt-grid,
+    #dashboard-mgmt-grid .mgmt-card {
+      transition: none !important;
+    }
+    .db-pulse-dot { animation: none !important; }
+  }
+</style>
+
+<div id="step-0" class="setup-step" style="position: relative;">
+  <!-- Buy Me a Coffee — subtle fixed corner badge -->
+  <a href="https://buymeacoffee.com/atb1983" target="_blank" id="bmc-corner-btn"
+    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;">
+    ☕ Buy me a coffee
+  </a>
+
+  <!-- User pill — top right, uses the brand gradient avatar -->
+  <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
+    <div id="user-info-display" class="db-user-pill has-tooltip"
+      onclick="globalToggleGlobalMenu(event)" title="Account & System Status">
+      <div class="db-user-avatar">
+        <span id="user-avatar-letter">U</span>
+        <span class="db-pulse-dot"></span>
+      </div>
+      <span id="user-name"
+        style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+    </div>
+  </div>
+
+  <div style="text-align: center;">
+    <div class="dashboard-hero">
+      <!-- Brand mark replaces the plain emoji so the dashboard top-of-page
+           reads as a continuation of the login's brand panel. -->
+      <div id="dashboard-welcome-icon" class="db-brand-mark" style="margin: 0 auto 12px; transition: transform 0.3s ease;">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M3 20h18L14 8l-4 7-3-4-4 9z" fill="rgba(255,255,255,0.95)" />
+          <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
+        </svg>
+      </div>
+      <h2 id="dashboard-welcome-text"
+        style="margin: 0; color: var(--db-text-secondary); font-family: var(--db-font-display); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; opacity: 0.5; margin-bottom: 6px;">
+        Trip Dialed</h2>
+
+      <div id="base-weather-widget" class="hidden"
+        style="display: inline-flex; align-items: center; gap: 8px; background: var(--db-card); padding: 5px 12px; border-radius: 22px; border: 1px solid var(--db-border); margin-bottom: 12px; backdrop-filter: blur(8px);">
+        <span id="base-weather-icon" style="font-size: 16px;">☀️</span>
+        <span id="base-weather-temp" class="db-display" style="font-size: 13px; font-weight: 800;">22°C</span>
+        <span id="base-weather-loc"
+          style="font-size: 9px; font-weight: 900; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">HOME</span>
+      </div>
+
+      <h2 id="dashboard-title" class="db-display db-grad-text"
+        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;">Pack Dialed: Trip Planner</h2>
+      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;">You can create a new trip or revisit old ones.</p>
+    </div>
+
+    <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
+    <div id="dashboard-api-warnings"></div>
+
+    <!-- Stale Data Refresh Notice for Briefing Tab -->
+    <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin: 0 auto 20px auto; max-width: 520px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
+      <div style="font-size: 20px;">⏳</div>
+      <div style="flex: 1;">
+        <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+        <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+      </div>
+      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+    </div>
+
+    <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
+    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
+      style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; cursor: pointer; text-align: left;">
+      <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
+    </div>
+
+    <!-- Primary Actions — above the fold so users can start/triage trips immediately -->
+    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: 480px; margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
+      <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
+        style="position: relative; height: 58px; font-size: 13px; letter-spacing: 1.2px;">
+        <span style="font-size: 16px; margin-right: 6px;">🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
+          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--db-bg); font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
+        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
+      </button>
+      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-secondary has-tooltip"
+        style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 58px; font-size: 12px;">
+        <span style="margin-right: 6px;">📜</span> <b>HISTORY</b> <span id="history-count-badge"
+          style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg);">0</span>
+        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
+      </button>
+    </div>
+
+
+    <!-- Management Grid: always visible so Plugins + Favourites remain reachable mid-draft.
+         Cards now share a neutral glass surface and use a coloured left-border
+         accent for identity (yellow for Favourites, purple for Plugins). -->
+    <div id="dashboard-mgmt-grid" class="management-grid db-card"
+      style="max-width: 480px; margin: 24px auto 20px auto; gap: 12px; padding: 14px;">
+      <div id="dashboard-saved-locations-card" class="mgmt-card db-card-accent-yellow has-tooltip"
+        onclick="window.globalOpenBucketListModal(this)"
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important; position: relative;">
+        <span id="saved-locations-count-badge"
+          style="position: absolute; top: -5px; right: -5px; background: var(--db-accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg); font-weight: 900; z-index: 10;">0</span>
+        <span class="mgmt-icon db-accent-yellow">🌟</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Favourite Locations</span>
+        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
+      </div>
+      <div id="dashboard-plugins-card" class="mgmt-card db-card-accent-purple has-tooltip" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important;">
+        <span class="mgmt-icon db-accent-purple">🧩</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Plugins</span>
+        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
+      </div>
+    </div>
+
+    <!-- Trip Inspiration Section — moved below the management grid so it acts as secondary discovery -->
+    <div id="dashboard-inspiration-container" style="margin: 0 auto 22px auto; max-width: 520px; text-align: left;">
+      <style>
+  .insp-highlight-act { color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
+  .insp-highlight-val { color: #2ecc71; font-weight: 800; background: rgba(46, 204, 113, 0.15); padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(46, 204, 113, 0.2); }
+  .insp-highlight-loc { color: var(--accent); font-weight: 800; border-bottom: 1px dashed rgba(52, 152, 219, 0.4); }
+  .insp-highlight-time { color: #f1c40f; font-weight: 700; font-size: 0.85em; text-transform: uppercase; }
+
+  .inspiration-travel-pill {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #eee;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  
+  .insp-cta-btn {
+    background: rgba(52, 152, 219, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(52, 152, 219, 0.5);
+    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.18);
+  }
+
+  .featured-inspiration-card:hover .insp-cta-btn {
+    background: var(--accent);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: scale(1.05);
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+  }
+  
+  .featured-inspiration-card {
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 180px;
+    border-radius: 12px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color: #111;
+    background-size: cover;
+    background-position: center;
+    cursor: pointer;
+    text-align: left;
+    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .insp-text-container {
+    width: 100%;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 70%, transparent 100%);
+    padding: 50px 20px 20px 20px;
+    box-sizing: border-box;
+    z-index: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 15px;
+  }
+
+  .insp-badge {
+    position: absolute; top: 15px; left: 15px;
+    font-size: 9px; font-weight: 900; color: #fff;
+    background: rgba(52, 152, 219, 0.6);
+    padding: 4px 12px; border-radius: 20px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.2);
+    letter-spacing: 1px; z-index: 2; text-transform: uppercase;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+
+  .featured-inspiration-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(52, 152, 219, 0.4);
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.6);
+  }
+
+  @keyframes inspEntrance {
+    from { opacity: 0; filter: blur(20px) brightness(0.8); transform: scale(0.99); }
+    to { opacity: 1; filter: blur(0) brightness(1); transform: scale(1); }
+  }
+
+  .insp-loader {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; min-height: 180px; width: 100%;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px; margin-bottom: 12px;
+  }
+
+  /* Mood Toggle Styles */
+  .mood-toggle-container {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    background: rgba(255,255,255,0.03);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .mood-btn {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    border-radius: 6px;
+    transition: 0.3s;
+    opacity: 0.4;
+  }
+  .mood-btn.active {
+    background: rgba(52, 152, 219, 0.2);
+    opacity: 1;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  .insp-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 15px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+  }
+  .insp-settings-row label {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #eee;
+    text-transform: none;
+    cursor: pointer;
+  }
+
+  /* Empty-state CTA card shown when no basecamp is cached AND there are no favourites/discovery places. */
+  .insp-cta-card {
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 180px;
+    padding: 24px 22px;
+    border-radius: 12px;
+    border: 1px solid rgba(52, 152, 219, 0.25);
+    background: linear-gradient(150deg, rgba(52, 152, 219, 0.18), rgba(46, 204, 113, 0.06));
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .insp-cta-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4));
+  }
+  .insp-cta-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .insp-cta-text {
+    font-size: 12px;
+    color: #c8d3e1;
+    line-height: 1.5;
+    max-width: 360px;
+    margin: 0 auto 16px auto;
+  }
+  .insp-cta-button {
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .insp-cta-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(52, 152, 219, 0.35);
+  }
+</style>
+
+<script>
+/**
+ * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
+ */
+(function() {
+  const FALLBACK_IMAGES = [
+    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80"
+  ];
+
+  const ACTIVITY_PROPS = {
+    'Walk 🚶': { label: "Walk", icon: "🚶", distRange: [3, 15], speed: 5 },
+    'Hiking 🏔️': { label: "Hike", icon: "🏔️", distRange: [10, 45], speed: 4 },
+    'Cycling 🚴': { label: "Cycle", icon: "🚴", distRange: [30, 150], speed: 20 },
+    'Running 🏃': { label: "Run", icon: "🏃", distRange: [5, 30], speed: 8 }
+  };
+
+  /**
+   * Mood bar bootstrap — wires the 4 emoji buttons above the inspiration card.
+   * Stores the choice in localStorage.insp_mood_pref and re-runs inspiration on click.
+   */
+  window.globalSetInspirationMood = function(mood, event) {
+    if (event) event.stopPropagation();
+    if (!mood) return;
+    localStorage.setItem('insp_mood_pref', mood);
+    const bar = document.getElementById('insp-mood-bar');
+    if (bar) {
+      bar.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mood === mood);
+      });
+    }
+    if (typeof window.globalRefreshInspiration === 'function') window.globalRefreshInspiration();
+  };
+
+  window.globalBootstrapInspirationMoodBar = function() {
+    const bar = document.getElementById('insp-mood-bar');
+    if (!bar) return;
+    const current = localStorage.getItem('insp_mood_pref') || '🔭';
+    bar.querySelectorAll('.mood-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mood === current);
+      btn.onclick = (e) => window.globalSetInspirationMood(btn.dataset.mood, e);
+    });
+  };
+
+  // The 🚀 INSPIRATION SETTINGS stand-alone modal that used to live here
+  // has been merged into the Preferences dialog (see Component_Preferences.html
+  // PREFERENCES_NAV[id=inspiration] + renderInspirationPanel). The settings
+  // read/write the same localStorage.insp_<key> namespace the dashboard's
+  // picker / generate functions already consult, so no bridge code is needed.
+  // The gear icon in Component_Inspiration.js now opens Preferences and lands
+  // on sec-inspiration instead of mounting this dialog.
+
+  window.globalGenerateInspiration = function(hasLastAdventure, force = false) {
+    const container = document.getElementById('dashboard-inspiration-container');
+    const inspSlot = document.getElementById('inspiration-slot');
+    if (!container || !inspSlot) return;
+
+    // Re-bind mood bar so persistence + active-class underline the user's current vibe every render.
+    if (typeof window.globalBootstrapInspirationMoodBar === 'function') window.globalBootstrapInspirationMoodBar();
+
+    const userLocName = (localStorage.getItem('user_location_name') || "Current Base").replace("[object Object]", "Base");
+    const userCoords = JSON.parse(localStorage.getItem('user_location_coords') || 'null');
+      const currentMood = localStorage.getItem('insp_mood_pref') || '🔭'; // Default to Discovery
+
+      // Read activity visibility from plugin settings
+      const visWalk = localStorage.getItem('activity_Walk') !== 'false';
+      const visHike = localStorage.getItem('activity_Hike') !== 'false';
+      const visCycle = localStorage.getItem('activity_Cycle') !== 'false';
+      const visRun = localStorage.getItem('activity_Run') !== 'false';
+      const visibleActivities = Object.keys(ACTIVITY_PROPS).filter(key => {
+        // Map ACTIVITY_PROPS keys to localStorage keys
+        if (key === 'Walk 🚶') return visWalk;
+        if (key === 'Hiking 🏔️') return visHike;
+        if (key === 'Cycling 🚴') return visCycle;
+        if (key === 'Running 🏃') return visRun;
+        return true;
+      });
+      // Fallback: if somehow none are visible, enable all
+      const enabledActivities = visibleActivities.length > 0 ? visibleActivities : Object.keys(ACTIVITY_PROPS);
+
+    const inspSettings = {
+      celestial: localStorage.getItem('insp_celestial') !== 'false',
+      moon: localStorage.getItem('insp_moon') !== 'false',
+      activities: localStorage.getItem('insp_activities') !== 'false',
+      favorites: localStorage.getItem('insp_favorites') !== 'false',
+      discovery: localStorage.getItem('insp_discovery') !== 'false',
+      tips: localStorage.getItem('insp_tips') !== 'false'
+    };
+    
+    const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
+      console.log(`> [INSPIRATION] handleAllData called. Data source: ${isCached ? 'Client Cache' : 'Server'}`);
+      // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
+      const uniqueSaved = inspSettings.favorites ? (saved || []).filter(p => !!p.name) : [];
+      const uniqueDisc = inspSettings.discovery ? (discoveryPlaces || []).filter(p => !!p.name) : [];
+
+      const allPlacesMap = new Map();
+      uniqueDisc.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: true }));
+      uniqueSaved.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: false }));
+      
+      const places = Array.from(allPlacesMap.values());
+
+      const astroEvents = astroData.events || [];
+      const moonPhase = astroData.moonPhase !== undefined ? astroData.moonPhase : 0.5;
+
+      // --- Empty-state CTA: prompt the user to set a real basecamp ---
+      // Show the "Set your basecamp" card when no location is cached AND there
+      // are no favourites/discovery places/imminent celestial events. Tools that
+      // don't need a basecamp (moon/activities) still flow through to the
+      // standard paths below when the user actually has one.
+      const userLocNameRaw = localStorage.getItem('user_location_name');
+      const hasRealBasecamp = !!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base';
+
+      // Don't early-return if moon phase or activities are enabled — they can work with just the user's base location
+      const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
+      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities) {
+        if (!hasLastAdventure && !hasRealBasecamp) {
+          inspSlot.innerHTML = `
+            <div class="insp-cta-card" onclick="window.globalSendToBasecampSetup && window.globalSendToBasecampSetup()">
+              <div class="insp-cta-icon">🗺️</div>
+              <div class="insp-cta-title">Set your basecamp</div>
+              <div class="insp-cta-text">Pick the spot you head out from so we can suggest regional hikes, dark-sky walks, and moonlit adventures near you.</div>
+              <button class="insp-cta-button" type="button">📍 SET BASECAMP</button>
+            </div>`;
+        } else if (!hasLastAdventure) {
+          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
+        }
+        return;
+      }
+
+      const selectionPool = [];
+      const userLat = userCoords?.lat;
+      const userLon = userCoords?.lon;
+
+      places.forEach(p => {
+        if (userLat && userLon && p.lat && p.lon) {
+          p.distAway = window.globalCalculateDistance ? window.globalCalculateDistance(userLat, userLon, p.lat, p.lon) : null;
+        }
+      });
+
+      // --- Strategy A: Celestial/Astrophotography ---
+      let astroWeight = 4 + Math.random() * 4; // Random base 4-8 for celestial
+      if (currentMood === '📸') astroWeight *= 1.5; // Boost if photography mood
+
+      const imminentAstro = inspSettings.celestial ? astroEvents.find(ev => { // Prioritize meteor showers or eclipses
+        const et = new Date(ev.date).getTime();
+        return et > Date.now() && et < (Date.now() + 7 * 86400000) && (ev.type === 'meteor' || ev.type === 'eclipse' || ev.type === 'planet');
+      }) : null;
+      if (imminentAstro) {
+        // Randomly pick from all places, not just nearby ones, for more variety
+        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: 'Dark Sky Area' };
+        const actType = 'Hiking 🏔️'; // Default activity for astro
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        selectionPool.push({
+          badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
+          img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
+          text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>!`,
+          place: target, weight: astroWeight
+        });
+      }
+
+      // --- Moon Phase Inspiration (all notable phases) ---
+      let moonWeight = 3 + Math.random() * 4; // Random base 3-7 for moon ideas
+      if (currentMood === '📸') moonWeight *= 1.5; // Boost if photography mood
+      if (currentMood === '⛺') moonWeight *= 1.5; // Boost if overnight mood
+
+      if (inspSettings.moon) {
+        // Use a place if available, otherwise fall back to user's base location
+        const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
+        const isNewMoon = moonPhase <= 0.08 || moonPhase >= 0.92;
+        const isFullMoon = moonPhase >= 0.45 && moonPhase <= 0.55;
+        const isQuarterMoon = (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78);
+
+        if (isNewMoon) {
+          const actType = 'Walk 🚶';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const newMoonImgs = [
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
+            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
+            img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
+            text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
+            place: target, weight: moonWeight
+          });
+        } else if (isFullMoon) {
+          const actType = 'Hiking 🏔️';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const fullMoonImgs = [
+            'https://images.unsplash.com/photo-1532767153582-b1a0e6145009?w=1200&q=80',
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
+            img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
+            text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>! No headlamp needed.`,
+            place: target, weight: moonWeight
+          });
+        } else if (isQuarterMoon) {
+          const actType = 'Cycling 🚴';
+          const act = ACTIVITY_PROPS[actType];
+          const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          const quarterMoonImgs = [
+            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80',
+            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
+            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80'
+          ];
+          selectionPool.push({
+            badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
+            img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
+            text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>.`,
+            place: target, weight: moonWeight
+          });
+        }
+      }
+
+      // --- Strategy B: Spanish Seasonal Awareness ---
+      let ruralWeight = 4 + Math.random() * 4; // Random base 4-8 for rural advice
+      if (currentMood === '⛺') ruralWeight *= 1.5; // Boost if overnight mood
+
+      const month = new Date().getMonth();
+      const isES = userLocName.toLowerCase().includes("spain") || (uniqueDisc.length > 0 && uniqueDisc[0].name.includes(", ES"));
+      if (isES && (month >= 9 || month <= 1)) {
+        const target = places[Math.floor(Math.random() * places.length)];
+        const actType = 'Hiking 🏔️'; // Default activity for rural
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        if (target) selectionPool.push({
+          badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
+          img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
+          text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? Just stay alert for active hunting.`,
+          place: target, weight: ruralWeight
+        });
+      }
+
+      // --- Strategy C: Unexplored Frontier (Unique to Discovery Caches) ---
+      let frontierWeight = 6 + Math.random() * 6; // Random base 6-12 for new frontier
+      if (currentMood === '🔭') frontierWeight *= 1.5; // Boost if discovery mood
+
+      const unexplored = places.filter(p => p.isDiscovery);
+      if (unexplored.length > 0) {
+        const target = unexplored[Math.floor(Math.random() * unexplored.length)];
+        const actType = 'Running 🏃'; // Default activity for frontier
+        const act = ACTIVITY_PROPS[actType];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+
+        selectionPool.push({
+          badge: '🚀 NEW FRONTIER', icon: '🗺️', time: '1', activity: actType,
+          img: target.img || FALLBACK_IMAGES[0],
+          text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
+          place: target, weight: frontierWeight
+        });
+      }
+
+      // --- Strategy D: Elevation & Activity Awareness ---
+      let activityWeight = 5 + Math.random() * 5; // Random base 5-10 for activity
+      if (currentMood === '🏃') activityWeight *= 1.5; // Boost if fitness mood
+      if (currentMood === '⛺') activityWeight *= 1.5; // Boost if overnight mood
+
+      if (inspSettings.activities) {
+        // Use a place if available, otherwise fall back to user's base location
+        const randPlace = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
+        const isMountain = randPlace.name.toLowerCase().match(/peak|mount|sierra|cima|pico/);
+        
+        // Select activity based on mood or randomly, respecting visible activities
+        let selectedActivityType;
+        if (currentMood === '🏃') { // Fitness mood
+          const fitnessOpts = ['Running 🏃', 'Cycling 🚴'].filter(a => enabledActivities.includes(a));
+          selectedActivityType = fitnessOpts.length > 0 ? fitnessOpts[Math.floor(Math.random() * fitnessOpts.length)] : enabledActivities[0];
+        } else if (currentMood === '📸') { // Photography mood
+          selectedActivityType = enabledActivities.includes('Walk 🚶') ? 'Walk 🚶' : enabledActivities[0];
+        } else if (isMountain) {
+          selectedActivityType = enabledActivities.includes('Hiking 🏔️') ? 'Hiking 🏔️' : enabledActivities[0];
+        } else {
+          selectedActivityType = enabledActivities[Math.floor(Math.random() * enabledActivities.length)];
+        }
+        const act = ACTIVITY_PROPS[selectedActivityType];
+
+        const minKm = act.distRange[0];
+        const maxKm = act.distRange[1];
+        const randomDist = Math.floor(Math.random() * (maxKm - minKm + 1)) + minKm;
+        
+        selectionPool.push({
+          badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
+          icon: act.icon, time: '2', activity: selectedActivityType,
+          img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+          text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>?`,
+          place: randPlace,
+          routeDist: randomDist,
+          weight: activityWeight
+        });
+      }
+
+      // --- Strategy E: Fallback Wisdom (Ensures pool is never empty) ---
+      // Only add tips if the setting is enabled
+      if (inspSettings.tips) {
+        const tipTexts = [
+          'Smartwater bottles are the gold standard for ultralight hydration.',
+          'A frameless pack works best when your base weight is under 10 lbs.',
+          'Alpha Direct fleece is the best warmth-to-weight ratio for active layers.',
+          'DCF (Dyneema) is waterproof but degrades in UV — use a pack liner instead.',
+          'A 1/8" thinlight pad under your main pad adds warmth and doubles as a sit pad.',
+          'Trekking poles save your knees and double as tent poles for trekking pole tents.',
+          'Esbit tabs are lighter than canisters for short trips in warm weather.',
+          'A bidet is lighter and more sustainable than packing out toilet paper.',
+          'Ditch the stuff sacks — use your pack itself as your compression system.',
+          'A wind shirt is one of the most versatile pieces for active insulation.'
+        ];
+        selectionPool.push({
+          type: 'TIP',
+          badge: '💡 ULTRALIGHT WISDOM',
+          icon: '🚀',
+          title: 'Technical Insight',
+          text: `<span class="insp-highlight-act">Mission Tip:</span> ${tipTexts[Math.floor(Math.random() * tipTexts.length)]}`,
+          img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+          place: { name: userLocName, distAway: 0 },
+          activity: 'Planning 📋',
+          time: '0',
+        weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
+      });
+    }
+
+    // --- Strategy F: Photography — Sunrise / Sunset / Golden Hour / Blue Hour / Season ---
+    // Pure client-side approximation: solar declination + hour-angle formula
+    // flags whether the user is *currently* inside the blue-hour / golden-hour
+    // windows of today. Good enough to surface a "snap X during sunset"-style
+    // idea without an internet round-trip. Northern-hemisphere season words
+    // for the season palette hints — the imagery rotates around the year
+    // regardless of hemisphere so the prompt stays readable for everyone.
+    function approxSunTimes(lat, date) {
+      const safeLat = (typeof lat === 'number' && !isNaN(lat)) ? lat : 0;
+      const start = Date.UTC(date.getFullYear(), 0, 0);
+      const diff = date.getTime() - start;
+      const d = Math.floor(diff / 86400000);
+      const deltaDeg = 23.45 * Math.sin((2 * Math.PI / 365) * (284 + d));
+      const phi = safeLat * Math.PI / 180;
+      const delta = deltaDeg * Math.PI / 180;
+      const cosH = -Math.tan(phi) * Math.tan(delta);
+      if (cosH > 1)  return { sunriseMinutes: 12 * 60,  sunsetMinutes: 12 * 60 + 1 }; // polar night
+      if (cosH < -1) return { sunriseMinutes: 0,        sunsetMinutes: 24 * 60 - 1 }; // polar day
+      const H = (Math.acos(cosH) * 180 / Math.PI) / 15; // hour-angle in hours
+      const noonMinutes = 12 * 60;
+      return {
+        sunriseMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes - H * 60))),
+        sunsetMinutes:  Math.max(0, Math.min(24 * 60, Math.round(noonMinutes + H * 60)))
+      };
+    }
+    let photoWeight = 5 + Math.random() * 5; // Random base 5-10 for photography
+    if (currentMood === '\u{1F4F8}') photoWeight *= 2; // Strong boost in photography mood
+    // Photography depends on a target location but doesn't gate on the strict
+    // discovery/favorites settings — any saved place or the user's basecamp
+    // works as a destination for a golden-hour walk.
+    if ((inspSettings.discovery || inspSettings.favorites) || places.length > 0) {
+      const sun = approxSunTimes(userLat, new Date());
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const m = now.getMonth();
+      const seasonWord = (m <= 1 || m === 11) ? 'winter' : (m >= 2 && m <= 4) ? 'spring' : (m >= 5 && m <= 7) ? 'summer' : 'autumn';
+      const seasonCap = seasonWord.charAt(0).toUpperCase() + seasonWord.slice(1);
+      const inGoldenAM = Math.abs(nowMinutes - sun.sunriseMinutes) <= 60;          // ~1h after sunrise
+      const inGoldenPM = Math.abs(nowMinutes - sun.sunsetMinutes)  <= 60;          // ~1h before sunset
+      const inBluePre  = (sun.sunriseMinutes - nowMinutes >= 0) && (sun.sunriseMinutes - nowMinutes <= 30);
+      const inBluePost = (nowMinutes - sun.sunsetMinutes  >= 0) && (nowMinutes - sun.sunsetMinutes  <= 30);
+      let motif = null;
+      if (inGoldenAM)      motif = { emoji: '\u{1F305}', badge: '\u{1F305} GOLDEN HOUR — SUNRISE', desc: 'soft warm light, mist over ridges' };
+      else if (inGoldenPM) motif = { emoji: '\u{1F307}', badge: '\u{1F307} GOLDEN HOUR — SUNSET',  desc: 'long shadows, golden east-facing ridges' };
+      else if (inBluePre)  motif = { emoji: '\u{1F30C}', badge: '\u{1F535} BLUE HOUR — DAWN',      desc: 'still-blue sky against sleepy city lights' };
+      else if (inBluePost) motif = { emoji: '\u{1F535}', badge: '\u{1F535} BLUE HOUR — DUSK',      desc: 'deep saturated sky — perfect for silhouettes' };
+      const target = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName };
+      if (motif && (inGoldenAM || inGoldenPM || inBluePre || inBluePost)) {
+        // Right-now card: the user is literally inside a magic window today.
+        const act = ACTIVITY_PROPS['Walk \u{1F6B6}'];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        const magicImg = 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1200&q=80';
+        selectionPool.push({
+          badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
+          img: magicImg,
+          text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? ${seasonCap} light is magic right now.`,
+          place: target, weight: photoWeight
+        });
+      } else if (places.length > 0) {
+        // Season-themed fallback: still a photography idea, but timed for the
+        // coming week's palette rather than the current minute.
+        const seasonImgs = {
+          spring: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1200&q=80',
+          summer: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80',
+          autumn: 'https://images.unsplash.com/photo-1507371341162-763b5e819408?w=1200&q=80',
+          winter: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1200&q=80'
+        };
+        const seasonMeta = {
+          spring: { badge: '\u{1F338} SPRING BLOOMS',    icon: '\u{1F337}', verb: 'capture fresh blooms' },
+          summer: { badge: '\u{2600}\u{FE0F} SUMMER LIGHT', icon: '\u{1F31E}', verb: 'catch the long-day palette' },
+          autumn: { badge: '\u{1F342} AUTUMN COLOURS',  icon: '\u{1F341}', verb: 'frame the foliage' },
+          winter: { badge: '\u{2744}\u{FE0F} WINTER CONTRAST', icon: '\u{2744}\u{FE0F}', verb: 'lean into stark monochrome light' }
+        }[seasonWord];
+        const act = ACTIVITY_PROPS['Hiking \u{1F3D4}\u{FE0F}'];
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+        selectionPool.push({
+          badge: seasonMeta.badge, icon: seasonMeta.icon, time: '2', activity: 'Hiking \u{1F3D4}\u{FE0F}',
+          img: seasonImgs[seasonWord],
+          text: `Hey! ${seasonCap} is in full swing — how about a <span class="insp-highlight-val">${randomDist}km</span> hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span> to ${seasonMeta.verb}?`,
+          place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
+        });
+      }
+    }
+
+    // --- Weighted Random Selection ---
+    // Filter out non-TIP items whose place is unusable (null/empty or the
+    // "Current Base" placeholder when the user has no real basecamp yet).
+    // TIP items have no place dependency and are kept unconditionally so
+    // newly-signed-in users still see useful content instead of an empty
+    // card or a fake-location suggestion.
+    function __isUsablePlace(place) {
+      if (!place) return false;
+      const n = String(place.name || '').trim();
+      if (!n) return false;
+      if (n === 'Current Base' || n === 'null' || n === 'undefined') return false;
+      return true;
+    }
+    const filteredPool = selectionPool.filter(item => item.type === 'TIP' || __isUsablePlace(item.place));
+    // If the filter ate every idea (typical for a just-signed-in user with
+    // no basecamp + no favourites), drop a single seed TIP into the pool so
+    // the user still sees something rather than the empty-pool fallback.
+    if (filteredPool.length === 0 && selectionPool.some(i => i.type === 'TIP')) {
+      const tip = selectionPool.find(i => i.type === 'TIP');
+      if (tip) filteredPool.push(tip);
+    }
+    const totalWeight = filteredPool.reduce((sum, item) => sum + (item.weight || 1), 0);
+    let randomWeight = Math.random() * totalWeight;
+    let choice = null;
+    for (const item of filteredPool) {
+      randomWeight -= (item.weight || 1);
+      if (randomWeight <= 0) {
+        choice = item;
+        break;
+      }
+    }
+    if (!choice && filteredPool.length > 0) choice = filteredPool[0]; // Fallback if calculation error
+
+      if (choice) {
+        const travelDist = Math.round(choice.place.distAway || 0);
+        choice.fromTo = `FROM ${userLocName.split(',')[0].toUpperCase()} TO ${choice.place.name.split(',')[0].toUpperCase()}`;
+        
+        // Commute is estimated using car speed
+        const commuteSpeed = 75; 
+        choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
+        
+        choice.isCached = isCached;
+        google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
+      } else {
+        // Safety fallback: if no idea was selected (empty pool), show a message
+        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
+      }
+    }; // End of handleAllData
+
+    // Client-side caching for inspiration data
+    const ASTRO_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+    const FAVORITES_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+    const cachedFavs = localStorage.getItem('insp_cache_favorites');
+    const cachedFavsTime = localStorage.getItem('insp_cache_favorites_timestamp');
+    const cachedAstro = localStorage.getItem('insp_cache_astro');
+    const cachedAstroTime = localStorage.getItem('insp_cache_astro_timestamp');
+    const cachedNearby = localStorage.getItem('insp_cache_nearby');
+    const cachedNearbyLat = localStorage.getItem('insp_cache_nearby_lat');
+    const cachedNearbyLon = localStorage.getItem('insp_cache_nearby_lon');
+
+    // Check if favorites are fresh
+    const isFavsFresh = !force && cachedFavs && cachedFavsTime && (Date.now() - parseInt(cachedFavsTime) < FAVORITES_CACHE_TTL);
+    // Check if astro is fresh
+    const isAstroFresh = !force && cachedAstro && cachedAstroTime && (Date.now() - parseInt(cachedAstroTime) < ASTRO_CACHE_TTL);
+    // Check if nearby matches current location
+    let isNearbyFresh = false;
+    if (!force && cachedNearby && userCoords && userCoords.lat !== null && userCoords.lon !== null) {
+      if (cachedNearbyLat && cachedNearbyLon) {
+        const dLat = Math.abs(parseFloat(cachedNearbyLat) - userCoords.lat);
+        const dLon = Math.abs(parseFloat(cachedNearbyLon) - userCoords.lon);
+        // within ~10 meters (roughly 0.0001 degrees)
+        if (dLat < 0.0001 && dLon < 0.0001) {
+          isNearbyFresh = true;
+        }
+      }
+    } else if (!force && cachedNearby && (!userCoords || (userCoords.lat === null && userCoords.lon === null))) {
+      isNearbyFresh = true;
+    }
+
+    if (isFavsFresh && isAstroFresh && isNearbyFresh) {
+      console.log("> [INSPIRATION] Client-side cache hit. Rendering from cache.");
+      const favs = JSON.parse(cachedFavs);
+      const astro = JSON.parse(cachedAstro);
+      const nearby = JSON.parse(cachedNearby || '[]');
+      handleAllData(favs, nearby, astro, true);
+    } else {
+      const fetchFavs = !isFavsFresh;
+      const fetchAstro = !isAstroFresh;
+      const fetchNearby = !isNearbyFresh;
+
+      console.log(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
+      
+      // Placeholder UI while loading — with a safety timeout to prevent permanent stuck state
+      inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;
+
+      // Safety timeout: clear loading state after 15s if RPC never returns
+      const loadTimeout = setTimeout(() => {
+        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not generate ideas.<br>Please try refreshing.</div></div>`;
+      }, 15000);
+
+      // Make a single RPC call to fetch only the necessary data
+      google.script.run.withSuccessHandler(data => {
+        clearTimeout(loadTimeout);
+        // Store fresh data in client-side cache
+        if (data.favoritePlaces) {
+          localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
+          localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+        }
+        if (data.astroEventsData) {
+          localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
+          localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
+        }
+        if (data.discoveryPlaces) {
+          localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
+          localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
+          localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+        }
+
+        const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
+        const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
+        const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
+
+        handleAllData(favs, nearby, astro, false);
+      }).withFailureHandler(() => {
+        clearTimeout(loadTimeout);
+        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+      }).getInspirationData(userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby);
+    }
+  };
+
+  window.globalRefreshInspiration = function(event) {
+    if (event) event.stopPropagation();
+    window.globalGenerateInspiration(!!window.lastApiResult, false);
+  };
+
+  /**
+   * Sends the user to the trip-setup wizard step 1 and focuses the location input.
+   * Used by the inspiration empty-state CTA when no basecamp is cached.
+   */
+  window.globalSendToBasecampSetup = function() {
+    if (typeof window.globalChangeStep === 'function') window.globalChangeStep(1);
+    setTimeout(() => {
+      const locIn = document.getElementById('loc-in');
+      if (locIn) {
+        if (typeof locIn.focus === 'function') locIn.focus();
+        if (typeof locIn.scrollIntoView === 'function') {
+          locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      }
+    }, 220);
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Pick your basecamp to unlock regional ideas', 'info');
+    }
+  };
+
+  function globalEstimateTravelTime(dist, speedKmH = 75) {
+    if (!dist || dist <= 0) return '';
+    const totalMinutes = (dist / speedKmH) * 60;
+    const h = Math.floor(totalMinutes / 60), m = Math.round(totalMinutes % 60);
+    return `~${h > 0 ? h + 'h ' : ''}${m}m`;
+  }
+})();
+</script>
+      <div id="inspiration-slot"></div>
+    </div>
+
+    <!-- Featured Card (Last Adventure Archive) -->
+    <div id="dashboard-featured-card" class="hidden"
+      style="width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
+
+    <!-- Lifetime Stats Footer — glass card with the same gradient brand mark -->
+    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+      style="margin: 20px auto 0 auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: help; text-align: left; transition: all 0.2s;">
+      <div class="db-brand-mark" style="width: 38px; height: 38px; border-radius: 10px;">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <polyline points="3 17 9 11 13 15 21 7" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <polyline points="14 7 21 7 21 14" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <div>
+        <div class="db-display"
+          style="font-size: 9px; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">
+          Lifetime Metrics</div>
+        <div id="mgmt-stats-label" class="db-display" style="font-size: 16px; color: var(--db-text); margin-top: 2px;">0km • 0 trips</div>
+      </div>
+      <div id="mgmt-stats-tooltip" class="custom-tooltip"
+        style="width: 220px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal;">
+        Calculating lifetime metrics...
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+if (!window.__componentApiKeyWarningLoaded) {
+  window.__componentApiKeyWarningLoaded = true;
+
+
+  function _escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function _safeKeyForAttr(s) {
+    return String(s == null ? '' : s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+  }
+
+  window.globalCheckMissingApiKeys = function () {
+    const container = document.getElementById('dashboard-api-warnings');
+    if (!container) return;
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    const keysMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const apiKeys = window.currentPluginsApiKeys || {};
+    if (!catalog.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    const missingByKey = new Map();
+    catalog.forEach((p) => {
+      if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+      const keyInfo = keysMap[p.id];
+      if (!keyInfo) return;
+      const haveKey = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      if (haveKey) return;
+      if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
+      if (!missingByKey.has(keyInfo.keyName)) {
+        missingByKey.set(keyInfo.keyName, {
+          pluginId: p.id,
+          pluginLabel: p.label,
+          pluginIcon: p.icon,
+          keyInfo: keyInfo
+        });
+      }
+    });
+    if (missingByKey.size === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    const labels = Array.from(missingByKey.values())
+      .map((r) => r.keyInfo.displayName || r.pluginLabel || 'API');
+    const namesList = labels.join(', ');
+    const safe = _escapeHtml(namesList);
+    container.style.display = 'flex';
+    container.innerHTML = `
+      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45;">
+        <span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">&#128273;</span>
+        <span style="flex: 1; min-width: 0;">
+          You're using plugins that require API keys (<b style="color: #d4a574; font-weight: 700;">${safe}</b>). Click
+          <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
+             style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>
+          to add them.
+        </span>
+        <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
+           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"
+           onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">&times;</a>
+      </div>
+    `;
+  };
+
+  window.globalFixMissingApiKey = function (keyName) {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+      setTimeout(() => {
+        if (typeof window.globalHighlightApiKeyCard === 'function') {
+          window.globalHighlightApiKeyCard(keyName);
+        }
+      }, 250);
+    }
+  };
+
+  window.globalDismissMissingApiKey = function (keyName) {
+    try {
+      if (!keyName || keyName === 'all') {
+        const _map = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+        const _keys = window.currentPluginsApiKeys || {};
+        const _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const _toDismiss = new Set();
+        _cat.forEach((p) => {
+          if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+          const ki = _map[p.id];
+          if (!ki) return;
+          if ((_keys[ki.keyName] || '').trim().length > 0) return;
+          _toDismiss.add(ki.keyName);
+        });
+        _toDismiss.forEach((k) => localStorage.setItem('dismissed_api_warning_' + k, 'true'));
+      } else {
+        localStorage.setItem('dismissed_api_warning_' + keyName, 'true');
+      }
+    } catch (e) {}
+    if (typeof window.globalCheckMissingApiKeys === 'function') {
+      window.globalCheckMissingApiKeys();
+    }
+  };
+
+  window.globalShowApiKeyWarning = function (mountPointOrNull, options) {
+    const o = options || {};
+    if (!o.keyName) return;
+    if (localStorage.getItem('dismissed_api_warning_' + o.keyName) === 'true') return;
+    const node = (mountPointOrNull && mountPointOrNull.nodeType)
+      ? mountPointOrNull
+      : document.getElementById('dashboard-api-warnings');
+    if (!node) return;
+    const safePluginLabel = _escapeHtml(o.pluginLabel || o.displayName || o.keyName);
+    const safeMessage = _escapeHtml(o.message || 'API returned an authentication error.');
+    const safeKey = _safeKeyForAttr(o.keyName);
+    const safeIcon = _escapeHtml(o.pluginIcon || '\u{1F511}');
+    const marker = 'apikeywarning_' + o.keyName;
+    const prior = node.querySelector('[data-apikey-warning-key="' + marker + '"]');
+    if (prior) prior.remove();
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-apikey-warning-key', marker);
+    wrapper.setAttribute('role', 'status');
+    wrapper.style.cssText = 'margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45; font-family: inherit;';
+    wrapper.innerHTML =
+      '<span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">' + safeIcon + '</span>' +
+      '<span style="flex: 1; min-width: 0;">' +
+        'Plugin <b style="color: #d4a574; font-weight: 700;">' + safePluginLabel + '</b> returned an error: ' + safeMessage + '. Click ' +
+        '<a href="#" onclick="event.preventDefault(); window.globalFixMissingApiKey(\'' + safeKey + '\');"' +
+        ' style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>' +
+        ' to fix it.' +
+      '</span>' +
+      '<a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey(\'' + safeKey + '\'); this.parentNode.remove();"' +
+      ' style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"' +
+      ' onmouseover="this.style.color=\'#aaa\'" onmouseout="this.style.color=\'#666\'">&times;</a>';
+    node.appendChild(wrapper);
+    if (node.id === 'dashboard-api-warnings') {
+      node.style.display = 'flex';
+    }
+  };
+
+  if (typeof window.globalCheckMissingApiKeys === 'function') {
+    window.globalCheckMissingApiKeys();
+    window.addEventListener('storage', (ev) => {
+      if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
+        window.globalCheckMissingApiKeys();
+      }
+    });
+  }
+}
+</script>
+
+
+<div id="step-1" class="setup-step hidden">
+  <div id="step-1-loader" class="step-overlay hidden">
+    <div class="spinner-ring" style="width: 40px; height: 40px; margin-bottom: 15px;"></div>
+    <b class="loader-message-text">LOCATING...</b>
+  </div>
+  <h3 style="margin-top:0;">1. Environment 📍</h3>
+
+  <label>Forecast Source</label>
+  <div id="forecast-opts" class="option-grid">
+    <div class="option-opt active" data-value="live" onclick="globalSetForecastSource('live')"><span>📡</span>Live</div>
+    <div class="option-opt" data-value="mock" onclick="globalSetForecastSource('mock')"><span>🧪</span>Mock</div>
+  </div>
+  <select id="logic-in" class="hidden">
+    <option value="live">live</option>
+    <option value="mock">mock</option>
+  </select>
+
+  <div id="location-setup-group" style="margin-top: 20px;">
+    <label style="margin-bottom: 8px;">Location (City or Lat, Lon Coordinates)</label>
+    <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+      <div id="main-loc-input-slot" style="flex: 1;"></div>
+      
+      <!-- Favourite Locations Shortcut as Button -->
+      <button id="step1-saved-locations-btn" onclick="window.globalOpenBucketListModal(this)" style="width: 48px; height: 48px; margin: 0; padding: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: all 0.2s;" title="Open Favourite Locations" onmouseover="this.style.background='rgba(52,152,219,0.15)'; this.style.borderColor='var(--accent)';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.1)';">
+        🌟
+      </button>
+    </div>
+
+  <!-- Recent Locations History (Injected by Client_UI_Interaction.html) -->
+    <div id="recent-locations" class="recent-locations-container hidden"></div>
+  </div>
+
+  <div id="mock-scenario-box" class="hidden" style="margin-top: 15px;">
+    <label>Mock Scenario</label>
+    <div id="mock-scenario-opts" class="option-grid">
+      <div class="option-opt active" data-value="clear" onclick="window.globalSetMockScenario('clear')"><span>☀️</span>Clear</div>
+      <div class="option-opt" data-value="bad" onclick="window.globalSetMockScenario('bad')"><span>🚨</span>Bad</div>
+      <div class="option-opt" data-value="extreme" onclick="window.globalSetMockScenario('extreme')"><span>⛈️</span>Extreme</div>
+      <div class="option-opt" data-value="heat" onclick="window.globalSetMockScenario('heat')"><span>🔥</span>Heat</div>
+      <div class="option-opt" data-value="night" onclick="window.globalSetMockScenario('night')"><span>🌙</span>Night</div>
+    </div>
+    <input type="hidden" id="mock-scenario-in" value="clear">
+  </div>
+  <div class="nav-buttons">
+    <button onclick="globalValidateAndGoToProfile()" id="btn-next-profile" style="background: var(--accent);">Next: Profile →</button>
+  </div>
+</div>
+<div id="step-2" class="setup-step hidden">
+  <div id="setup-step2-mission-card" style="margin-bottom: 25px;"></div>
+
+  <h3 style="margin-top:0;">2. Trip Profile 🏔️</h3>
+  <label>Select Activity</label>
+  <div id="activity-opts" class="option-grid">
+    <div class="option-opt active" data-value="Walk 🚶" onclick="globalSetActivity('Walk 🚶')">
+      <span>🚶</span>Walk<small>⚡ LOW</small></div>
+    <div class="option-opt" data-value="Hiking 🏔️" onclick="globalSetActivity('Hiking 🏔️')">
+      <span>🏔️</span>Hike<small>⚡⚡ MOD</small></div>
+    <div class="option-opt" data-value="Cycling 🚴" onclick="globalSetActivity('Cycling 🚴')">
+      <span>🚴</span>Cycle<small>⚡⚡⚡ HIGH</small></div>
+    <div class="option-opt" data-value="Running 🏃" onclick="globalSetActivity('Running 🏃')">
+      <span>🏃</span>Run<small>⚡⚡⚡ HIGH</small></div>
+  </div>
+  <select id="act-in" class="hidden">
+    <option value="Walk 🚶">Walk 🚶</option>
+    <option value="Hiking 🏔️">Hiking 🏔️</option>
+    <option value="Cycling 🚴">Cycling 🚴</option>
+    <option value="Running 🏃">Running 🏃</option>
+  </select>
+
+  <label style="margin-top: 25px;" id="adventure-team-label">Adventure Team ⚖️</label>
+  <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;" id="adventure-team-row">
+    <div id="dog-opts" class="option-grid" style="flex: 1; margin: 0; grid-template-columns: 1fr;">
+      <div class="option-opt active has-tooltip" id="dog-no-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(false)">
+        <span id="solo-btn-icon">👤</span> Solo
+        <div class="custom-tooltip" id="solo-btn-tooltip"
+          style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
+      </div>
+      <div class="option-opt hidden has-tooltip" id="dog-yes-btn" onclick="globalToggleCustomTooltip(event, this); globalSetDogComing(true)">
+        <span id="team-btn-icon">👥</span> Team
+        <div class="custom-tooltip" id="team-btn-tooltip"
+          style="width: 250px; text-transform: none; letter-spacing: normal;"></div>
+      </div>
+    </div>
+    <button onclick="globalOpenCrewQuickEditor(event)" class="icon-action-btn"
+      style="width: 50px; height: 50px; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; font-size: 20px;"
+      title="Team Configuration">⚙️</button>
+  </div>
+  <input type="checkbox" id="dog-coming" class="hidden">
+  <input type="hidden" id="user-weight-in" value="68">
+  <input type="hidden" id="dog-weight-in" value="8.7">
+
+  <div class="nav-buttons">
+    <button onclick="globalChangeStep(3)" id="btn-next-duration" style="background: var(--accent);">Next: Duration →</button>
+  </div>
+</div>
+<div id="step-3" class="setup-step hidden">
+  <h3 style="margin-top:0;">3. Duration 🕒</h3>
+  <label>Trip Start Date</label>
+  <div id="start-date-opts" class="option-grid"></div>
+  <div id="start-date-summary" class="hidden" style="margin-top: 15px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 800; color: #eee; text-align: center; justify-content: center;"></div>
+  <select id="start-date-in" class="hidden"></select>
+
+  <label id="duration-label">Trip Duration</label>
+  <div id="duration-opts" class="duration-grid"></div>
+  <select id="duration-in" class="hidden"></select>
+
+  <div class="nav-buttons">
+    <button onclick="window.globalStartPlanning()" id="btn-start-planning" style="background: #27ae60;">🚀 START PLANNING</button>
+  </div>
+</div>
   </div>
 
   <style>
@@ -4347,27 +5937,1231 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   <div id="loadout-mini-loader" class="mini-spinner hidden"
     style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
   <div id="result-view" class="hidden">
-    <?!= include('Component_MainHeader'); ?>
+    <div class="header">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
+      <div onclick="globalReturnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+        <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
+      </div>
+      <div id="btn-replan-header" onclick="globalBackToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
+        <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
+      </div>
+    </div>
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+      <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
+        <span id="out-location-name"></span>
+        <span id="out-location-weather"></span>
+      </h2>
+    </div>
+    <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
+      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
+        <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
+        <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+      </div>
+      <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+    </div>
+  </div>
+</div>
+<input type="hidden" id="city-id-store">
+<div id="out-update-info" class="hidden" style="font-size: 10px; opacity: 0.7; margin-top: 2px; text-align: center;"></div>
+
+<script>
+  (function() {
+    const el = document.getElementById('out-update-info');
+    if (!el) return;
+    // Reactive visibility: Hide the container if it has no content (not stale)
+    const syncVisibility = () => { el.classList.toggle('hidden', !el.innerText.trim()); };
+    const observer = new MutationObserver(syncVisibility);
+    observer.observe(el, { childList: true, characterData: true, subtree: true });
+    syncVisibility(); // Initial check
+  })();
+</script>
+<script>
+// LiveEditor – simplified toolbar (no drag & drop)
+(function() {
+  document.addEventListener('DOMContentLoaded', initLiveEditor);
+  function initLiveEditor() {
+    const liveEls = document.querySelectorAll('[data-live-edit="true"]');
+    liveEls.forEach(el => {
+      if (getComputedStyle(el).position === 'static' || !getComputedStyle(el).position) {
+        el.style.position = 'relative';
+      }
+      if (!el.querySelector('.live-toolbar')) {
+        const toolbar = document.createElement('div');
+        toolbar.className = 'live-toolbar';
+        toolbar.innerHTML = `
+          <button class="toolbar-btn" title="Add" onclick="liveAdd(this)">➕</button>
+          <button class="toolbar-btn" title="Edit" onclick="liveEdit(this)">✏️</button>
+          <button class="toolbar-btn" title="Delete" onclick="liveDelete(this)">🗑️</button>
+        `;
+        el.appendChild(toolbar);
+      }
+    });
+  }
+  window.liveAdd = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    const type = prompt('Enter element type (e.g., div, p, img)');
+    if (!type) return;
+    const newEl = document.createElement(type);
+    if (type.toLowerCase() === 'img') {
+      const src = prompt('Image URL:');
+      if (src) newEl.src = src;
+      newEl.alt = 'New Image';
+    } else {
+      newEl.textContent = 'New ' + type;
+    }
+    newEl.classList.add('editable');
+    container.appendChild(newEl);
+  };
+  window.liveEdit = function(btn) {
+    const container = btn.closest('[data-live-edit="true"]');
+    container.querySelectorAll('.editable').forEach(el => {
+      el.setAttribute('contenteditable', 'true');
+      if (!document.activeElement || document.activeElement === document.body) {
+        el.focus();
+      }
+    });
+  };
+  window.liveDelete = function(btn) {
+    if (confirm('Delete this block?')) {
+      const target = btn.closest('[data-live-edit="true"]');
+      if (target) target.remove();
+    }
+  };
+})();
+</script>
+
+<style>
+  #out-location-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #out-location-weather {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+  }
+</style>
 
 <div id="main-content-wrapper">
   <!-- Infrastructure -->
-  <?!= include('Component_MissionStepper'); ?>
+  <div class="mission-stepper" id="mission-progress-bar">
+  <div class="mission-step active" id="mstep-briefing" onclick="globalSwitchMainTab('briefing')" data-icon="📡">
+    <div class="step-circle">📡</div>
+    <span class="step-label" data-base-label="Briefing">Briefing</span>
+  </div>
+  <div class="mission-step-line" id="mline-1"></div>
+  <div class="mission-step" id="mstep-gear" onclick="globalSwitchMainTab('gear')" data-icon="🎒">
+    <div class="step-circle">🎒</div>
+    <span class="step-label" data-base-label="Gear">Gear <span id="gear-progress-pct" style="font-size: 0.9em; opacity: 0.7; margin-left: 2px;"></span></span>
+  </div>
+  <div class="mission-step-line" id="mline-2"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-summary" onclick="globalSwitchMainTab('summary')" data-icon="🛰️">
+    <div class="step-circle">🛰️</div>
+    <span class="step-label" data-base-label="Set">Set 🔒</span>
+  </div>
+  <div class="mission-step-line" id="mline-3"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-journal" onclick="globalSwitchMainTab('journal')" data-icon="📓">
+    <div class="step-circle">📓</div>
+    <span class="step-label" data-base-label="Journal">Journal 🔒</span>
+  </div>
+  <div class="mission-step-line" id="mline-4"></div>
+  <div class="mission-step disabled locked-tab" id="mstep-completed" onclick="globalSwitchMainTab('completed')" data-icon="🏆">
+    <div class="step-circle">🏆</div>
+    <span class="step-label" data-base-label="Done">Done 🔒</span>
+  </div>
+</div>
 
   <!-- Tab Contents -->
-  <?!= include('Tab_Briefing'); ?>
-  <?!= include('Tab_Gear'); ?>
-  <?!= include('Tab_Summary'); ?>
-  <?!= include('Tab_Journal'); ?>
-  <?!= include('Tab_Completed'); ?>
+  <div id="view-briefing-tab" class="result-tab-content">
+  <div id="out-status"></div>
+
+  <!-- Stale Data Refresh Notice for Briefing Tab -->
+  <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
+    <div style="font-size: 20px;">⏳</div>
+    <div style="flex: 1;">
+      <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
+      <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+    </div>
+    <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+  </div>
+
+  <div id="out-briefing" style="position: relative;"></div>
+  <div id="out-briefing-grid" class="briefing-sections-grid"></div>
+
+  <button class="btn-primary next-step-btn" id="btn-check-gear" onclick="globalSwitchMainTab('gear')">
+    🎒 CHECK YOUR GEAR →
+  </button>
+</div>
+  <div id="view-gear-tab" class="result-tab-content hidden" style="position: relative;">
+  <div id="gear-tab-ready-status" style="margin-bottom: 15px;"></div>
+  <div onclick="globalShowGearConfigModal()" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 14px; z-index: 5;" title="Config Gear Weights">⚙️</div>
+  
+  <div id="loadout-system-card" class="card" style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.3); padding: 16px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+    <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">🧳Trip Loadout System</div>
+    <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
+      <div class="option-opt has-tooltip" data-value="comfort" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_COMFORT, true)"><span>🧳</span>Comfort
+        <div class="custom-tooltip" style="width: 180px;">Standard setup with higher safety margins.</div>
+      </div>
+      <div class="option-opt has-tooltip" data-value="ultralight" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_ULTRALIGHT, true)"><span>🪶</span>Ultralight
+        <div class="custom-tooltip" style="width: 180px;">Minimalist setup. Requires experience and stable conditions.</div>
+      </div>
+    </div>
+    <div id="loadout-mini-loader" class="mini-spinner hidden"></div>
+  </div>
+  <input type="hidden" id="sleep-mode-in" value="comfort">
+
+  <div id="out-gear-summary"></div>
+  <div id="ul-goal-info" class="ul-goal-tag" style="display:none; margin: 10px 0 15px 0; text-align:center;"></div>
+  
+  <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🧥 Clothing</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+        <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-cloth"></div>
+  </div>
+
+  <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🐾 Pet Gear</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenNewItemEditor(event, 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-dog"></div>
+  </div>
+  
+  <div id="trip-ready-indicator" class="card hidden" style="text-align: center; padding: 30px 20px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(46, 204, 113, 0.3); margin-bottom: 15px; border-radius: 12px;">
+    <h3 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">🚀 READY TO GO</h3>
+    <p style="color: #eee; font-size: 14px;">All your gear is ready. Have a great adventure!</p>
+  </div>
+
+  <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
+    <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>🛌 Sleep System</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenNewItemEditor(event, 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items">🎒</span>
+      </span>
+    </h3>
+    <div id="out-sleep"></div>
+  </div>
+
+  <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>💧 Nutrition & Hydration</span>
+      <span style="display: flex; align-items: center; gap: 10px;">
+        <span onclick="globalOpenNewItemEditor(event, 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+        <span id="pack-all-nutrition-icon" class="pack-icon pack-all" data-section-id="nutrition" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+      </span>
+    </h3>
+    <div id="out-nutrition"></div>
+  </div>
+
+  <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
+    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <span>📦 ESSENTIALS & EXTRAS</span>
+      <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
+        <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+        <span onclick="globalOpenNewItemEditor(event, 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; margin-right: 5px;" title="Add custom item">✚</span>
+        <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items">🎒</span>
+      </span>
+    </h3>
+    <div id="checklist-container" style="margin-top: 15px;"></div>
+    <div id="custom-items-container"></div>
+    <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
+  </div>
+  
+  <button id="btn-mission-ready" class="next-step-btn" onclick="globalEnterMissionReadyMode()" style="margin-bottom: 20px;">
+    🚀 ALL SET: START ADVENTURE
+  </button>
+
+  <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div>
+  <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
+  <div class="dashboard-topbar">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      ● STATUS: --
+      <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Pack weight check.</div>
+    </div>
+    <div id="ft-sticky-toggle" class="sticky-toggle-btn has-tooltip" onclick="globalToggleDashboardSticky(event)">
+      📌
+      <div class="custom-tooltip" style="width: 140px; right: 0; left: auto; transform: none;"><b>Pin Dashboard</b></div>
+    </div>
+  </div>
+
+  <div class="tracker-header">
+    <div style="display: flex; flex-direction: column; gap: 4px; flex: 0.7;">
+      <button id="ft-pack-all-btn" class="tracker-pack-all-btn has-tooltip" onclick="globalPackAllMissionItems(this)" style="width: 100%;">
+        <span id="ft-pack-all-icon">🎒</span> <span id="ft-pack-all-text">PACK</span>
+      </button>
+    </div>
+    
+    <div class="tracker-weight-display has-tooltip" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;" onclick="globalOpenPackedGearOverview()">
+      <small>PACKED BASE</small>
+      <div class="weight-value" style="font-size: 19px;"><span id="ft-base-weight">0.00</span><span class="unit"></span></div>
+    </div>
+
+    <div class="tracker-weight-display has-tooltip" style="flex: 1.3; display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 12px; cursor: pointer;" onclick="globalOpenPackedGearOverview()">
+      <div style="display: flex; flex-direction: column; align-items: flex-end;">
+        <small>VERIFIED TOTAL</small>
+        <div class="weight-value" style="font-size: 19px;"><span id="ft-current-weight">0.00</span><span class="unit"></span></div>
+      </div>
+      <span style="font-size: 22px; opacity: 0.8; margin-top: 4px; filter: drop-shadow(0 0 5px rgba(52, 152, 219, 0.4));" title="Trip Readiness Overview">🔍</span>
+    </div>
+  </div>
+
+  <div class="tracker-bars has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+    <div class="segmented-bar">
+      <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
+      <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
+      <div id="ft-worn-segment" class="weight-segment worn-bg" style="width: 0%"></div>
+      <div id="ft-limit-marker" class="bar-marker marker-ul" title="UL Target Weight">
+        <span class="marker-label">UL TARGET</span>
+      </div>
+    </div>
+    <div class="custom-tooltip" style="width: 220px;"><b>Weight Distribution:</b> Visualizes Carry (Blue), Consumables (Orange), and Worn (Gray) weight against your UL target marker.</div>
+  </div>
+
+  <div class="telemetry-chips">
+    <div class="telemetry-chip worn-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
+      <div class="custom-tooltip" style="width: 180px;"><b>Worn Gear:</b> Total weight of items you are wearing. This is excluded from base pack weight.</div>
+    </div>
+    <div class="telemetry-chip carry-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
+      <div class="custom-tooltip" style="width: 180px;"><b>Base Weight:</b> Total weight of non-consumable gear inside your pack.</div>
+    </div>
+    <div class="telemetry-chip cons-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
+      <div class="custom-tooltip" style="width: 180px;"><b>Consumables:</b> Total weight of food, water, and fuel. This weight reduces over the mission duration.</div>
+    </div>
+  </div>
+</div>
+</div>
+  <div id="view-summary-tab" class="result-tab-content hidden">
+  <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); background-image: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80');">
+     <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
+     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 15px rgba(46, 204, 113, 0.4);">ADVENTURE TIME</h2>
+     <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+       <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+      </div>
+      <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
+        <span id="summary-location-name"></span>
+        <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
+        <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
+     </div>
+     <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
+     <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
+       <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;" title="Unlock gear">🔓</button>
+       <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;" title="Add to Calendar">🗓️</button>
+     </div>
+     <div style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-wrap: wrap;">
+       <button onclick="globalDownloadTripSummary(event)" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 EXPORT TRIP</button>
+       <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow" style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px;">📓 JOURNAL TRIP</button>
+     </div>
+  </div>
+</div>
+  <div id="view-journal-tab" class="result-tab-content hidden" style="position: relative;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
+    <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📓 TRIP JOURNAL</h3>
+  </div>
+  <div id="trip-notes-panel"></div>
+</div>
+  <div id="view-completed-tab" class="result-tab-content hidden">
+  <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
+     <div style="margin-bottom: 20px; animation: pulse-success 2s infinite;">
+       <div id="done-trophy-emoji" style="font-size: 64px; display: inline-block;">🏆</div>
+     </div>
+     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP COMPLETED</h2>
+     <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete.</p>
+     <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
+       <button onclick="globalDownloadTripSummary(event)" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 DOWNLOAD FINAL REPORT</button>
+       <button onclick="globalReturnToDashboard()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 14px; height: 55px;">🏠 RETURN TO DASHBOARD</button>
+     </div>
+  </div>
+</div>
 
   <!-- Hidden Component Storage (Shared across SIT-REP tabs) -->
   <div id="hidden-component-container" class="hidden">
-    <?!= include('Component_InsightCard'); ?>
-    <?!= include('Component_WeatherCard'); ?>
-    <?!= include('Component_Trends'); ?>
-    <?!= include('Component_PitchAssistantCard'); ?>
-    <?!= include('Component_SkyTimelineCard'); ?>
-    <?!= include('Component_AdviceTipsCard'); ?>
+    <details class="sit-rep-details" id="insight-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="insight-icon-grid" class="summary-icon">🛡️</span>
+      <b id="insight-title">TRIP INSIGHTS</b>
+      <div id="insight-badges" class="summary-badges-container"></div>
+
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 10px;">
+    <div class="insight-group timeline-group">
+      <h5 class="insight-section-header"><span>📍</span> Timeline</h5>
+      <div id="tactical-timeline-injection"></div>
+    </div>
+    <!-- NEW: Celestial Events Section -->
+    <div class="insight-group celestial-events-group">
+      <h5 class="insight-section-header">🌌 Celestial Events</h5>
+      <div id="tactical-astro-injection"></div>
+    </div>
+    <!-- Full Visibility Content (including header and group) will be injected here -->
+    <div id="tactical-visibility-full-injection"></div>
+    <div class="insight-group gear-logic-group">
+      <h5 class="insight-section-header">🎒 Gear Guide</h5>
+      <div id="tactical-gear-logic-injection"></div>
+    </div>
+    <div class="insight-group nutrition-hydration-group">
+      <h5 class="insight-section-header">🍎 Nutrition & Hydration</h5>
+      <div id="tactical-nutrition-injection"></div>
+    </div>
+  </div>
+
+  <style>
+    #insight-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1759167625071-069dc252702f?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(26,26,26,0.3) 0%, rgba(10,10,10,0.85) 100%), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #e74c3c;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+    }
+    #insight-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(20,20,20,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
+      min-height: auto;
+    }
+
+    #insight-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #insight-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #insight-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #insight-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(231, 76, 60, 0.3);
+    }
+    #insight-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(-5deg);
+      filter: drop-shadow(0 0 10px rgba(231, 76, 60, 0.6));
+    }
+
+    #insight-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #insight-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #insight-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #insight-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #insight-card-id[open] .summary-snapshot { margin-left: auto; }
+    #insight-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+    }
+    #insight-card-id[open] .summary-status { margin-left: 8px; }
+
+    /* Summary Badges Styling */
+    .summary-badges-container {
+      display: flex;
+      gap: 6px;
+      margin-left: 10px;
+      transition: opacity 0.3s ease;
+    }
+    #insight-card-id[open] .summary-badges-container { opacity: 0; pointer-events: none; }
+    
+    .summary-badge-pill {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-alert { color: #ff7675; border-color: rgba(255, 118, 117, 0.3); }
+    .badge-event { color: #f1c40f; border-color: rgba(241, 196, 15, 0.3); }
+
+    /* Mission Health Bar */
+    .mission-health-wrapper {
+      margin: 0 0 15px 0;
+      padding: 0 5px;
+    }
+    .health-bar-container {
+      height: 4px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .health-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 1s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.5s;
+      box-shadow: 0 0 10px currentColor;
+    }
+    .health-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+      opacity: 0.6;
+    }
+
+    .insight-group {
+      margin-bottom: 15px;
+      padding: 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      transition: all 0.3s ease;
+    }
+
+    .insight-group:last-child { margin-bottom: 0; }
+
+    .insight-section-header {
+      margin: 0 0 10px 0;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-weight: 900; /* Aligned with app's bold headers */
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.8;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+      width: 100%;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    /* Group Specific Color Accents and Styles */
+    .forecast-group { border-left: 4px solid #3498db; }
+    .forecast-group .insight-section-header { color: #3498db; }
+
+    .timeline-group {
+      border-left: 4px solid #3498db;
+      background: rgba(52, 152, 219, 0.03);
+      border-color: rgba(52, 152, 219, 0.15);
+    }
+    .timeline-group .insight-section-header { 
+      color: #3498db; 
+      opacity: 1;
+      border-bottom-color: rgba(52, 152, 219, 0.2);
+    }
+
+    .hazard-group.is-optimal, .timeline-group.is-optimal {
+      border-left-color: #2ecc71 !important;
+      background: rgba(46, 204, 113, 0.06) !important;
+      border-color: rgba(46, 204, 113, 0.2) !important;
+    }
+    .hazard-group.is-optimal .insight-section-header, .timeline-group.is-optimal .insight-section-header {
+      color: #2ecc71 !important;
+      border-bottom-color: rgba(46, 204, 113, 0.2);
+    }
+
+    .celestial-events-group {
+      border-left: 4px solid #f1c40f;
+      position: relative;
+    }
+    .celestial-events-group.is-event-active {
+      background: radial-gradient(circle at top right, rgba(241, 196, 15, 0.08), rgba(255,255,255,0.02));
+      box-shadow: inset 0 0 20px rgba(241, 196, 15, 0.05);
+    }
+    .celestial-events-group .insight-section-header { color: #f1c40f; border-bottom-color: rgba(241, 196, 15, 0.2); }
+
+    /* Visibility Mist/Fog Effect */
+    .visibility-group.has-mist {
+      position: relative;
+      overflow: hidden;
+    }
+    .visibility-group.has-mist::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(45deg, rgba(255,255,255,0.05), transparent);
+      backdrop-filter: blur(1px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .visibility-group {
+      border-left: 4px solid #a29bfe;
+      background: rgba(162, 155, 254, 0.03);
+      border-color: rgba(162, 155, 254, 0.15);
+    }
+    .visibility-group .insight-section-header { 
+      color: #a29bfe; 
+      opacity: 1;
+      border-bottom-color: rgba(162, 155, 254, 0.2);
+    }
+
+    .gear-logic-group {
+      border-left: 4px solid #e67e22;
+      background: rgba(230, 126, 34, 0.03); /* Consistent with other groups */
+      border-color: rgba(230, 126, 34, 0.15);
+    }
+    .gear-logic-group .insight-section-header { 
+      color: #e67e22; 
+      opacity: 1;
+      border-bottom-color: rgba(230, 126, 34, 0.2);
+    }
+
+    .nutrition-hydration-group {
+      border-left: 4px solid #2ecc71;
+      background: rgba(46, 204, 113, 0.03);
+      border-color: rgba(46, 204, 113, 0.15);
+    }
+    .nutrition-hydration-group .insight-section-header {
+      color: #2ecc71;
+      border-bottom-color: rgba(46, 204, 113, 0.2);
+    }
+    .time-jump-btn {
+      cursor: pointer;
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-style: dotted;
+    }
+
+    /* Row-level Pop-up Animation for Trip Intel */
+    .pulse-row:hover {
+      transform: translateY(-5px) scale(1.02);
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 101;
+      filter: brightness(1.15);
+    }
+    .pulse-row:active {
+      transform: translateY(-2px) scale(1.0);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="weather-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="weather-icon-grid" class="summary-icon">📡</span>
+      <b id="weather-title">FORECAST</b>
+      <div id="weather-snapshot-container" >
+        <span id="weather-snapshot-severity" class="vis-alert-pulse" style="font-size: 18px; margin-right: 4px;"></span>
+        <span id="weather-snapshot-icon">☁️</span>
+        <span id="weather-snapshot-temp">--°C</span>
+      </div>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);">
+    <!-- Astronomical Solar Ribbon -->
+    <div id="weather-solar-ribbon-injection" style="margin-bottom: 20px;"></div>
+
+    <!-- Main Dynamic Grid Injection Point (Columns) -->
+    <div id="weather-briefing-grid-injection" style="margin-bottom: 10px;"></div>
+
+    <!-- Dynamic Forecast Table Injection Point -->
+    <div id="weather-forecast-table-container" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 12px;"></div>
+
+    <button onclick="globalOpenExternal('weather')" style="background:rgba(255,255,255,0.05); color:var(--accent); margin-top:20px; margin-bottom:10px; font-size: 13px; width: 100%;">📊 VIEW FULL FORECAST</button>
+  </div>
+
+  <style>
+    #weather-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80');
+      background-image: linear-gradient(rgba(26,26,26,0.4) 0%, rgba(10,10,10,0.9) 100%), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #3498db;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #weather-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1; /* Span full width when open */
+      background-image: linear-gradient(rgba(20,20,20,0.7), rgba(10,10,10,0.98)), var(--card-bg-img) !important;
+    }
+
+    #weather-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #weather-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #weather-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #weather-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(52, 152, 219, 0.3);
+    }
+    #weather-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.6));
+    }
+
+    #weather-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #weather-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #weather-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #weather-card-id .summary-snapshot {
+      font-weight: normal;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+    #weather-card-id[open] .summary-snapshot { margin-left: auto; }
+  </style>
+</details>
+    <details class="sit-rep-details" id="trends-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="trends-icon-grid" class="summary-icon">📈</span>
+      <b id="trends-title">WEATHER TRENDS</b>
+      <small id="trends-summary" class="summary-status"></small>
+    </div>
+  </summary>
+
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="trends-content-injection">
+      <!-- Trends HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #trends-card-id.sit-rep-details {
+      position: relative;
+      overflow: hidden;
+      border-left: 4px solid #2ecc71;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+
+      /* REAL IMAGE */
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.35),
+          rgba(46, 204, 113, 0.55)
+        ),
+        url('https://images.unsplash.com/a-snowy-road-with-trees-on-both-sides-YPrpSi9Wbxs?auto=format&fit=crop&w=1200&q=80');
+
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+
+      /* IMPORTANT */
+      background-blend-mode: overlay;
+    }
+
+    #trends-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      min-height: auto;
+
+      background-image:
+        linear-gradient(
+          rgba(46, 204, 113, 0.2),
+          rgba(46, 204, 113, 0.4)
+        ),
+        url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80');
+
+      background-blend-mode: overlay;
+    }
+
+    #trends-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #trends-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #trends-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Hover */
+    #trends-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.15);
+      box-shadow: 0 12px 40px rgba(46, 204, 113, 0.3);
+    }
+
+    #trends-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(46, 204, 113, 0.6));
+    }
+
+    #trends-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    #trends-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+
+    #trends-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+
+    #trends-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+
+    #trends-card-id[open] .summary-status {
+      margin-left: 8px;
+    }
+
+    .graph-clickable-wrapper {
+      cursor: zoom-in;
+      padding: 8px;
+      border-radius: 8px;
+      transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
+      border: 1px solid transparent;
+    }
+
+    .graph-clickable-wrapper:hover {
+      background-color: rgba(52, 152, 219, 0.1);
+      border-color: rgba(52, 152, 219, 0.3);
+      transform: translateY(-2px);
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="pitch-assistant-card-id">
+  <summary>
+      <div class="summary-wrapper">
+      <span id="pitch-assistant-icon-grid" class="summary-icon">🏕️</span>
+      <b id="pitch-assistant-title">PITCH GUIDE</b>
+      <small id="pitch-assistant-summary" class="summary-status"></small>
+      <span id="pitch-assistant-lock-icon" class="lock-icon" style="display: none;">🔒</span>
+    </div>    
+    <div id="pitch-assistant-locked-message" style="font-size: 11px; opacity: 0.7; margin-top: 5px; display: none;"></div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="pitch-assistant-content-injection">
+      <!-- Environmental Tactics HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #pitch-assistant-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1537905569824-f89f14cceb68?auto=format&fit=crop&w=1200&q=80'); /* Camping image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #e67e22;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #pitch-assistant-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);      
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #pitch-assistant-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #pitch-assistant-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #pitch-assistant-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #pitch-assistant-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(230, 126, 34, 0.3);
+    }
+    #pitch-assistant-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(230, 126, 34, 0.6));
+    }
+
+    #pitch-assistant-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #pitch-assistant-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #pitch-assistant-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #pitch-assistant-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #pitch-assistant-card-id[open] .summary-status { margin-left: 8px; }
+  </style>
+</details>
+    <details class="sit-rep-details" id="sky-timeline-card-id">
+  <summary>
+    <div onclick="event.stopPropagation(); window.globalToggleSkyTimelineFullScreen()" class="sky-fullscreen-btn" title="Full Screen View">
+        <span>⛶</span>
+    </div>
+    <div class="summary-wrapper">
+      <span id="sky-timeline-icon-grid" class="summary-icon">🌌</span>
+      <b id="sky-timeline-title">SKY MAP</b>
+      <small id="sky-timeline-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="sky-timeline-content-injection">
+      <!-- Sky Timeline HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #sky-timeline-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1502957291543-d85480254bf8?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #a29bfe;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+    }
+    #sky-timeline-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #sky-timeline-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative; /* Establish positioning context for absolute children */
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #sky-timeline-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #sky-timeline-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #sky-timeline-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(162, 155, 254, 0.3);
+    }
+    #sky-timeline-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(162, 155, 254, 0.6));
+    }
+
+    #sky-timeline-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #sky-timeline-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #sky-timeline-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #sky-timeline-card-id .summary-status {
+      font-weight: normal;
+      opacity: 0.6;
+      font-size: 14px;
+    }
+    #sky-timeline-card-id[open] .summary-status { margin-left: 8px; }
+
+    .sky-fullscreen-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      color: #a29bfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s ease, opacity 0.3s ease;
+      opacity: 0; /* Hidden by default to prevent ghosting */
+      pointer-events: none; /* Prevent accidental clicks when invisible */
+    }
+    .sky-fullscreen-btn:hover {
+      background: rgba(162, 155, 254, 0.2);
+      transform: scale(1.1);
+      border-color: #a29bfe;
+    }
+    #sky-timeline-card-id:hover .sky-fullscreen-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sky-fullscreen-btn span { font-size: 14px; }
+    #sky-timeline-card-id[open] .sky-fullscreen-btn {
+      right: 48px; /* Shift to the left of the 'X' button when card is open */
+    }
+  </style>
+</details>
+    <details class="sit-rep-details" id="advice-tips-card-id">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="advice-tips-icon-grid" class="summary-icon">💡</span>
+      <b id="advice-tips-title">TRAVEL TIPS</b>
+      <span class="summary-separator"></span>
+      <small id="advice-tips-summary" class="summary-status"></small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="advice-tips-content-injection">
+      <!-- Advice & Tips HTML will be injected here -->
+    </div>
+  </div>
+
+  <style>
+    #advice-tips-card-id.sit-rep-details {
+      --card-bg-img: url('https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'); /* Default image */
+      background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+      background-size: cover;
+      background-position: center;
+      border-left: 4px solid #f1c40f;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px; /* Ensure consistent height when closed */
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #advice-tips-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background-image: linear-gradient(rgba(10,10,10,0.6), rgba(10,10,10,0.95)) !important, var(--card-bg-img);
+      min-height: auto; /* Allow to expand when open */
+    }
+
+    #advice-tips-card-id summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 15px;
+      transition: all 0.3s ease;
+    }
+
+    #advice-tips-card-id .summary-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    #advice-tips-card-id .summary-icon {
+      font-size: 32px;
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease;
+    }
+
+    /* Reactive Hover State */
+    #advice-tips-card-id:not([open]):hover {
+      transform: translateY(-8px) scale(1.03);
+      filter: brightness(1.25);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7), 0 0 20px rgba(241, 196, 15, 0.1);
+      z-index: 100;
+      border-left-width: 8px !important;
+    }
+    #advice-tips-card-id:active {
+      transform: translateY(-4px) scale(0.98);
+      filter: brightness(0.9);
+      transition-duration: 0.1s;
+    }
+    #advice-tips-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(241, 196, 15, 0.6));
+    }
+
+    #advice-tips-card-id[open] summary {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+    }
+    #advice-tips-card-id[open] .summary-wrapper {
+      flex-direction: row;
+      gap: 10px;
+      justify-content: flex-start;
+    }
+    #advice-tips-card-id[open] .summary-icon {
+      font-size: 20px;
+    }
+    #advice-tips-card-id .summary-separator {
+      display: none;
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.15);
+      margin: 0 2px;
+    }
+    #advice-tips-card-id[open] .summary-separator {
+      display: block;
+    }
+    #advice-tips-title {
+      letter-spacing: 1.2px;
+      font-weight: 900;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id .summary-status {
+      font-weight: 600;
+      opacity: 0.5;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    #advice-tips-card-id[open] .summary-status { margin-left: 2px; }
+  </style>
+</details>
   </div>
 
   <!-- Backdrop for mobile slide-in panel -->
@@ -8831,7 +11625,955 @@ if (typeof window !== 'undefined') {
   };
 </script>
 
-  <?!= include('Component_GearPreviewOverlay'); ?>
+  <script>
+  /**
+   * Reusable Gear Preview Overlay Component.
+   * Renders a vector figure layout of clothing or sleep gear inside a beautiful modal.
+   */
+
+  function getGearIcon(val, defaultIcon) {
+    if (!val || val === '-') return defaultIcon;
+    const emojiRegex = /^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
+    const match = val.match(emojiRegex);
+    return match ? match[0] : defaultIcon;
+  }
+
+  function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
+    const act = activityText.toLowerCase();
+    
+    if (isSleep) {
+      return `
+        <svg width="340" height="340" viewBox="0 0 200 200" style="width:100%; max-width:320px; height:auto;">
+          <path d="M10 160 L40 120 L75 160 Z" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+          <path d="M50 160 L90 100 L130 160 Z" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+          <line x1="5" y1="160" x2="195" y2="160" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+          
+          <polygon points="20,160 100,50 180,160" fill="rgba(46,204,113,0.03)" stroke="${gear.tent !== '-' ? '#2ecc71' : 'rgba(46,204,113,0.2)'}" stroke-width="2.5" stroke-dasharray="${gear.tent !== '-' ? 'none' : '4,4'}" />
+          <polygon points="35,160 100,65 165,160" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
+          
+          <rect x="50" y="148" width="100" height="8" rx="2" fill="${gear.pad !== '-' ? 'rgba(230,126,34,0.15)' : 'none'}" stroke="${gear.pad !== '-' ? '#e67e22' : 'rgba(230,126,34,0.2)'}" stroke-width="1.5" stroke-dasharray="${gear.pad !== '-' ? 'none' : '3,3'}" />
+          
+          <rect x="55" y="132" width="22" height="12" rx="4" fill="${gear.accessories !== '-' ? 'rgba(52,152,219,0.2)' : 'none'}" stroke="${gear.accessories !== '-' ? '#3498db' : 'rgba(52,152,219,0.2)'}" stroke-width="1.5" />
+          
+          <path d="M 72 130 L 142 135 C 152 136, 152 148, 142 149 L 72 147 C 62 147, 62 130, 72 130 Z" fill="${gear.bag !== '-' ? 'rgba(155,89,182,0.2)' : 'none'}" stroke="${gear.bag !== '-' ? '#9b59b6' : 'rgba(155,89,182,0.2)'}" stroke-width="2" />
+                
+          <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
+          <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
+          
+          ${(hasDog && gear.dog !== '-') ? `
+            <!-- Separated Dog Frame -->
+            <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+            <!-- Scaled up Dog Shape -->
+            <g transform="translate(138, 120) scale(1.65)">
+              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
+              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
+            </g>
+          ` : ''}
+          
+          <circle cx="100" cy="65" r="6" class="preview-hotspot hs-tent" data-layer="tent"/>
+          <circle cx="110" cy="152" r="6" class="preview-hotspot hs-pad" data-layer="pad"/>
+          <circle cx="66" cy="132" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
+          <circle cx="108" cy="140" r="6" class="preview-hotspot hs-bag" data-layer="bag"/>
+          <circle cx="70" cy="122" r="6" class="preview-hotspot hs-base" data-layer="base"/>
+          ${(hasDog && gear.dog !== '-') ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+          <text x="100" y="47" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="tent" style="opacity: ${gear.tent !== '-' ? '1' : '0.22'};">${getGearIcon(gear.tent, '⛺')}</text>
+          <text x="110" y="137" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="pad" style="opacity: ${gear.pad !== '-' ? '1' : '0.22'};">${getGearIcon(gear.pad, '💤')}</text>
+          <text x="108" y="123" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bag" style="opacity: ${gear.bag !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bag, '🛌')}</text>
+          <text x="70" y="105" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="base" style="opacity: ${gear.base !== '-' ? '1' : '0.22'};">${getGearIcon(gear.base, '👕')}</text>
+          <text x="48" y="132" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🎒')}</text>
+          ${(hasDog && gear.dog !== '-') ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+        </svg>
+      `;
+    }
+    
+    let actionFigureSvg = '';
+    const hasCarry = (gear.static && gear.static !== '-');
+    let packSvg = '';
+    
+    let headX = 100, headY = 42;
+    let torsoX = 100, torsoY = 70;
+    let handX = 76, handY = 71;
+    let legX = 94, legY = 120;
+    let footLeftX = 84, footLeftY = 152;
+    let footRightX = 112, footRightY = 152;
+    let backX = 92, backY = 70;
+    
+    if (act.includes('bike') || act.includes('cycl')) {
+      headX = 106; headY = 52;
+      torsoX = 104; torsoY = 78;
+      handX = 132; handY = 88;
+      legX = 97; legY = 121;
+      footLeftX = 75; footLeftY = 145;
+      footRightX = 100; footRightY = 142;
+      backX = 83; backY = 82;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="76" y="72" width="14" height="26" rx="4" transform="rotate(-15, 83, 85)" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Straps -->
+        <path d="M 80 73 C 76 73, 76 92, 80 92" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Bike wheels and frame -->
+        <circle cx="70" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
+        <circle cx="150" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
+        <polyline points="70,142 110,142 135,108 95,108 70,142" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="110" y1="142" x2="98" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="150" y1="142" x2="138" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="130" y1="88" x2="142" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+
+        <!-- Fatter Cycling Silhouette -->
+        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Arm (filled logic via double stroke) -->
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <!-- Leg (filled logic via double stroke) -->
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    } else if (act.includes('run')) {
+      headX = 112; headY = 40;
+      torsoX = 108; torsoY = 70;
+      handX = 122; handY = 76;
+      legX = 115; legY = 107;
+      footLeftX = 78; footLeftY = 137;
+      footRightX = 138; footRightY = 124;
+      backX = 89; backY = 74;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="82" y="64" width="14" height="26" rx="4" transform="rotate(-10, 89, 77)" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Straps -->
+        <path d="M 86 65 C 82 65, 82 84, 86 84" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Fatter Running Silhouette -->
+        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        
+        <!-- Arms -->
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
+        
+        <!-- Legs -->
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    } else {
+      headX = 100; headY = 42;
+      torsoX = 100; torsoY = 70;
+      handX = 76; handY = 71;
+      legX = 94; legY = 120;
+      footLeftX = 84; footLeftY = 152;
+      footRightX = 112; footRightY = 152;
+      backX = 78; backY = 78;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="71" y="66" width="14" height="28" rx="4" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Backpack straps -->
+        <path d="M 71 72 C 67 72, 67 86, 71 86" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Hiking poles -->
+        <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+        <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+ 
+        <!-- Fatter Hiker Silhouette -->
+        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        
+        <!-- Arms -->
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <!-- Legs -->
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    }
+
+    const leftShoe = `<ellipse cx="${footLeftX}" cy="${footLeftY}" rx="6" ry="3" fill="${gear.shoes !== '-' ? '#e74c3c' : 'none'}" stroke="${gear.shoes !== '-' ? '#e74c3c' : 'rgba(255,255,255,0.3)'}" stroke-width="1.5" />`;
+    const rightShoe = `<ellipse cx="${footRightX}" cy="${footRightY}" rx="6" ry="3" fill="${gear.shoes !== '-' ? '#e74c3c' : 'none'}" stroke="${gear.shoes !== '-' ? '#e74c3c' : 'rgba(255,255,255,0.3)'}" stroke-width="1.5" />`;
+    const leftSock = `<line x1="${footLeftX - 1}" y1="${footLeftY - 3}" x2="${footLeftX - 1}" y2="${footLeftY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
+    const rightSock = `<line x1="${footRightX - 1}" y1="${footRightY - 3}" x2="${footRightX - 1}" y2="${footRightY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
+
+    let dogSvg = '';
+    if (hasDog && gear.dog && gear.dog !== '-') {
+      dogSvg = `
+        <!-- Separated Dog Frame -->
+        <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+        <!-- Scaled up Dog Shape -->
+        <g transform="translate(15, 118) scale(1.65)">
+          <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
+          <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
+        </g>
+      `;
+    }
+
+    return `
+      <svg width="340" height="340" viewBox="0 0 200 200" style="width:100%; max-width:320px; height:auto;">
+        <line x1="15" y1="158" x2="185" y2="158" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+        ${packSvg}
+        ${actionFigureSvg}
+        ${leftSock}
+        ${rightSock}
+        ${leftShoe}
+        ${rightShoe}
+        ${dogSvg}
+        
+        <circle cx="${headX}" cy="${headY}" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
+        <circle cx="${torsoX}" cy="${torsoY - 5}" r="6" class="preview-hotspot hs-active" data-layer="active"/>
+        <circle cx="${backX}" cy="${backY}" r="6" class="preview-hotspot hs-static" data-layer="static"/>
+        <circle cx="${torsoX + 6}" cy="${torsoY + 12}" r="6" class="preview-hotspot hs-shell" data-layer="shell"/>
+        <circle cx="${handX}" cy="${handY}" r="6" class="preview-hotspot hs-gloves" data-layer="gloves"/>
+        <circle cx="${legX}" cy="${legY}" r="6" class="preview-hotspot hs-bottom" data-layer="bottom"/>
+        <circle cx="${footLeftX - 1}" cy="${footLeftY - 6}" r="6" class="preview-hotspot hs-socks" data-layer="socks"/>
+        <circle cx="${footRightX}" cy="${footRightY}" r="6" class="preview-hotspot hs-shoes" data-layer="shoes"/>
+        ${(hasDog && gear.dog !== '-') ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+        <text x="${headX}" y="${headY - 16}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🧢')}</text>
+        <text x="${torsoX + 22}" y="${torsoY - 5}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="active" style="opacity: ${gear.active !== '-' ? '1' : '0.22'};">${getGearIcon(gear.active, '👕')}</text>
+        <text x="${backX - 22}" y="${backY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="static" style="opacity: ${gear.static !== '-' ? '1' : '0.22'};">${getGearIcon(gear.static, '🧥')}</text>
+        <text x="${torsoX + 28}" y="${torsoY + 12}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shell" style="opacity: ${gear.shell !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shell, '🛡️')}</text>
+        <text x="${handX - 18}" y="${handY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="gloves" style="opacity: ${gear.gloves !== '-' ? '1' : '0.22'};">${getGearIcon(gear.gloves, '🧤')}</text>
+        <text x="${legX + 20}" y="${legY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bottom" style="opacity: ${gear.bottom !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bottom, '👖')}</text>
+        <text x="${footLeftX - 19}" y="${footLeftY - 6}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="socks" style="opacity: ${gear.socks !== '-' ? '1' : '0.22'};">${getGearIcon(gear.socks, '🧦')}</text>
+        <text x="${footRightX + 18}" y="${footRightY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shoes" style="opacity: ${gear.shoes !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shoes, '👟')}</text>
+        ${(hasDog && gear.dog !== '-') ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+      </svg>
+    `;
+  }
+
+  /**
+   * Main Standalone Reusable Gear Preview Dialog function.
+   * Renders overlay on screen with parameters.
+   */
+
+  window.globalShowGearPreview = function(params) {
+    const {
+      key = "",
+      isSleep = false,
+      activityText = "Trip",
+      tempText = "Unknown Temp",
+      activityStyles = "background:#34495e; color:#fff;",
+      tempStyles = "background:#34495e; color:#fff;",
+      gear = {},
+      onHotspotClick = null,
+      isEditable = false,
+      isNew = false,
+      loadout = "comfort",
+      onSave = null
+    } = params;
+
+    const targetDoc = document;
+
+    const overlay = targetDoc.createElement('div');
+    overlay.id = 'glm-preview-overlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.backgroundColor = 'rgba(5, 7, 16, 0.85)';
+    overlay.style.backdropFilter = 'blur(8px)';
+    overlay.style.zIndex = '99999';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.fontFamily = "'Inter', sans-serif";
+    overlay.style.animation = 'fadeIn 0.25s ease-out';
+    
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const hasDog = (params.hasDog !== undefined ? params.hasDog : (params.dogComing !== undefined ? params.dogComing : (apiResult?.dogComing || false)));
+    
+    const figureSvg = getPreviewSvg(activityText, isSleep, gear, hasDog);
+    
+    const modal = targetDoc.createElement('div');
+    modal.style.background = 'linear-gradient(160deg, #181c2e, #111420)';
+    modal.style.border = '1px solid rgba(255, 255, 255, 0.12)';
+    modal.style.borderRadius = '20px';
+    modal.style.width = '90%';
+    modal.style.maxWidth = '360px';
+    modal.style.display = 'flex';
+    modal.style.flexDirection = 'column';
+    modal.style.boxShadow = '0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05)';
+    modal.style.overflow = 'hidden';
+    modal.style.position = 'relative';
+    modal.style.animation = 'scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    
+    // Inject stylesheet if not exist
+    if (!targetDoc.getElementById('glm-preview-styles')) {
+      const styleSheet = targetDoc.createElement('style');
+      styleSheet.id = 'glm-preview-styles';
+      styleSheet.textContent = `
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleUp { from { transform: scale(0.9) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes pulseActive {
+          0% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+          50% {
+            r: 7.5px;
+            filter: drop-shadow(0 0 6px rgba(46,204,113,0.9));
+          }
+          100% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+        }
+        .preview-hotspot {
+          fill: #3498db;
+          stroke: #fff;
+          stroke-width: 1.5px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          filter: drop-shadow(0 0 3px rgba(52,152,219,0.5));
+        }
+        .preview-hotspot.active-hotspot {
+          fill: #2ecc71;
+          filter: drop-shadow(0 0 3px rgba(46,204,113,0.6));
+          animation: pulseActive 2s infinite ease-in-out;
+        }
+        .preview-hotspot:hover {
+          fill: #f1c40f;
+          stroke-width: 2px;
+          r: 8px;
+          filter: drop-shadow(0 0 6px rgba(241,196,15,0.8));
+          animation: none;
+        }
+        .preview-icon-label {
+          cursor: pointer;
+          transition: all 0.2s ease;
+          user-select: none;
+          font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif;
+        }
+        .preview-icon-label:hover {
+          font-size: 19px !important;
+          filter: drop-shadow(0 0 4px rgba(241,196,15,0.8));
+        }
+        .preview-tooltip {
+          position: absolute;
+          background: #0b1021;
+          border: 1px solid rgba(255,255,255,0.15);
+          color: #fff;
+          padding: 4px 8px;
+          border-radius: 6px;
+          font-size: 10px;
+          z-index: 100000;
+          pointer-events: none;
+          box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+          display: none;
+        }
+      `;
+      targetDoc.head.appendChild(styleSheet);
+    }
+    
+    const header = targetDoc.createElement('div');
+    header.style.padding = '12px 20px';
+    header.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
+    header.style.display = 'flex';
+    header.style.alignItems = 'center';
+    header.style.justifyContent = 'space-between';
+    header.style.gap = '12px';
+    header.style.flexWrap = 'nowrap';
+    header.style.whiteSpace = 'nowrap';
+    
+    const titleContainer = targetDoc.createElement('div');
+    titleContainer.style.display = 'flex';
+    titleContainer.style.alignItems = 'center';
+    titleContainer.style.gap = '8px';
+    titleContainer.style.flexWrap = 'nowrap';
+    titleContainer.style.whiteSpace = 'nowrap';
+    
+    const titleText = targetDoc.createElement('h3');
+    titleText.textContent = isSleep ? '🛌 Sleep System' : '👕 Clothing Layout';
+    titleText.style.margin = '0';
+    titleText.style.color = '#fff';
+    titleText.style.fontSize = '13px';
+    titleText.style.fontWeight = '800';
+    titleText.style.textTransform = 'uppercase';
+    titleText.style.letterSpacing = '0.5px';
+    titleText.style.whiteSpace = 'nowrap';
+    titleText.style.flexShrink = '0';
+    
+    const badges = targetDoc.createElement('div');
+    badges.style.display = 'flex';
+    badges.style.gap = '6px';
+    badges.style.flexWrap = 'nowrap';
+    badges.style.whiteSpace = 'nowrap';
+    badges.style.flexShrink = '0';
+
+    badges.innerHTML = `
+      <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+    `;
+    
+    titleContainer.appendChild(titleText);
+  
+    header.appendChild(titleContainer);
+    
+    const body = targetDoc.createElement('div');
+    body.style.flex = '1';
+    body.style.display = 'flex';
+    body.style.justifyContent = 'center';
+    body.style.alignItems = 'center';
+    body.style.padding = '12px';
+    
+    const sceneCol = targetDoc.createElement('div');
+    sceneCol.style.width = '100%';
+    sceneCol.style.display = 'flex';
+    sceneCol.style.alignItems = 'center';
+    sceneCol.style.justifyContent = 'center';
+    sceneCol.style.position = 'relative';
+    sceneCol.style.background = 'radial-gradient(circle, rgba(255,255,255,0.02) 0%, transparent 70%)';
+    sceneCol.innerHTML = figureSvg;
+    
+    body.appendChild(sceneCol);
+    
+    const footer = targetDoc.createElement('div');
+    footer.style.padding = '12px 20px';
+    footer.style.borderTop = '1px solid rgba(255,255,255,0.06)';
+    footer.style.background = 'rgba(0,0,0,0.15)';
+    footer.style.display = 'flex';
+    footer.style.flexDirection = 'column';
+    footer.style.alignItems = 'center';
+    footer.style.gap = '10px';
+ 
+    const tipText = targetDoc.createElement('div');
+    tipText.style.color = 'rgba(255,255,255,0.35)';
+    tipText.style.fontSize = '10px';
+    tipText.style.textAlign = 'center';
+    tipText.textContent = isNew
+      ? 'Configure the activity and temperature range for your new rule.'
+      : (isEditable 
+        ? '💡 Click any hotspot on the figure to select recommended gear.'
+        : '💡 Click any hotspot on the figure to customize its suggested gear.');
+    
+    let controlsRow = null;
+    if (isEditable) {
+      controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
+      
+      const normActVal = (activityText || '').toLowerCase();
+      const isWalk = normActVal.includes('walk');
+      const isHike = normActVal.includes('hik');
+      const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
+      const isRun = normActVal.includes('run');
+      const isAll = !isWalk && !isHike && !isCycle && !isRun;
+
+
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const cleanTempText = (tempText || '').toLowerCase().replace(/\s+/g, '');
+      let tempVal = 'any';
+      if (cleanTempText) {
+        const matchedTemp = libraryTemps.find(t => {
+          if (t.val === 'any') return false;
+          if (t.val === 'gt18' && (cleanTempText.includes('>18') || cleanTempText.includes('gt18'))) return true;
+          if (t.val === 'lt0' && (cleanTempText.includes('<0') || cleanTempText.includes('lt0'))) return true;
+          const parts = t.val.replace('range', '').split('_');
+          if (parts.length === 2 && cleanTempText.includes(parts[0]) && cleanTempText.includes(parts[1])) return true;
+          return false;
+        });
+        if (matchedTemp) {
+          tempVal = matchedTemp.val;
+        }
+      }
+      const loadoutVal = loadout.toLowerCase();
+      
+      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const loadoutVal = loadout.toLowerCase();
+
+      let currentFilteredActivities = unifiedActivities;
+      let currentFilteredSleepModes = ['comfort', 'ultralight'];
+
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+        if (isSleep) {
+          currentFilteredSleepModes = ['comfort', 'ultralight'].filter(mode => {
+            const matchingRules = activeRules.filter(r => (r.loadout || '').toLowerCase().trim() === mode);
+            return matchingRules.length < libraryTemps.length;
+          });
+        } else {
+          currentFilteredActivities = unifiedActivities.filter(a => {
+            let dbValue = a.value;
+            if (a.value === 'all') {
+              dbValue = 'All';
+            } else {
+              const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+              if (found) {
+                dbValue = found.planningLabel;
+              }
+            }
+            const matchingRules = activeRules.filter(r => (r.activity || '').toLowerCase().trim() === dbValue.toLowerCase().trim());
+            return matchingRules.length < libraryTemps.length;
+          });
+        }
+      }
+
+      const actSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
+          <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${currentFilteredActivities.map(a => {
+              const isSelected = (a.value === 'all' && isAll) || 
+                                 (a.value === 'walk' && isWalk) ||
+                                 (a.value === 'hike' && isHike) ||
+                                 (a.value === 'cycle' && isCycle) ||
+                                 (a.value === 'run' && isRun) ? 'selected' : '';
+              let dbValue = a.value;
+              if (a.value === 'all') {
+                dbValue = 'All';
+              } else {
+                const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+                if (found) {
+                  dbValue = found.planningLabel;
+                }
+              }
+              return `<option value="${dbValue}" ${isSelected}>${a.label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `;
+
+      let initialUsedTemps = new Set();
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+        
+        let initialActVal = 'All';
+        if (currentFilteredActivities.length > 0) {
+          const firstAct = currentFilteredActivities[0];
+          if (firstAct.value === 'all') {
+            initialActVal = 'All';
+          } else {
+            const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === firstAct.value);
+            initialActVal = found ? found.planningLabel : firstAct.value;
+          }
+        }
+        const initialLoadoutVal = currentFilteredSleepModes.length > 0 ? currentFilteredSleepModes[0] : 'comfort';
+        
+        const matchingRules = activeRules.filter(r => {
+          if (isSleep) {
+            return (r.loadout || '').toLowerCase().trim() === initialLoadoutVal.toLowerCase().trim();
+          } else {
+            return (r.activity || '').toLowerCase().trim() === initialActVal.toLowerCase().trim();
+          }
+        });
+        initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+      }
+
+      const tempSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
+          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${libraryTemps.filter(t => {
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return !initialUsedTemps.has(dbValue.toLowerCase().trim());
+            }).map(t => {
+              const isSelected = (tempVal === t.val) ? 'selected' : '';
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `;
+
+      const loadoutSelectHtml = isSleep ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
+          <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${currentFilteredSleepModes.map(m => {
+              const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
+              return `<option value="${m}" ${loadoutVal === m ? 'selected' : ''}>${label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      ` : '';
+
+      const categorySelectHtml = isNew ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
+          <select id="glm-preview-edit-category" style="background:#e67e22; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="clothing" ${!isSleep ? 'selected' : ''}>👕 Clothing</option>
+            <option value="sleep" ${isSleep ? 'selected' : ''}>🛌 Sleep System</option>
+          </select>
+        </div>
+      ` : '';
+
+      controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+
+      const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
+      if (categorySelect) {
+        categorySelect.onchange = () => {
+          const newIsSleep = categorySelect.value === 'sleep';
+          closePreview();
+          
+          const newGear = newIsSleep
+            ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+            : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+          
+          window.globalShowGearPreview({
+            ...params,
+            isSleep: newIsSleep,
+            gear: newGear,
+            loadout: newIsSleep ? 'comfort' : 'comfort'
+          });
+        };
+      }
+
+      const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
+      if (actSelect) {
+        actSelect.onchange = () => {
+          const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
+          if (actBadge) actBadge.textContent = actSelect.value;
+          updateSvgAndHotspots();
+        };
+      }
+
+      const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      if (tempSelect) {
+        tempSelect.onchange = () => {
+          const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
+          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          updateSvgAndHotspots();
+        };
+      }
+
+      if (isNew) {
+        const updateAvailableOptions = () => {
+          const currentIsSleep = categorySelect ? categorySelect.value === 'sleep' : isSleep;
+          const activeRules = currentIsSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+          const selectedAct = actSelect ? actSelect.value : 'All';
+          const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+          const selectedLoadout = loadoutSelect ? loadoutSelect.value : 'comfort';
+          
+          const matchingRules = activeRules.filter(r => {
+            if (currentIsSleep) {
+              return (r.loadout || '').toLowerCase().trim() === selectedLoadout.toLowerCase().trim();
+            } else {
+              return (r.activity || '').toLowerCase().trim() === selectedAct.toLowerCase().trim();
+            }
+          });
+
+          const usedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+
+          // Re-populate Temp Select
+          const tempValBefore = tempSelect.value;
+          tempSelect.innerHTML = '';
+          libraryTemps.forEach(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            if (!usedTemps.has(dbValue.toLowerCase().trim())) {
+              const opt = doc.createElement('option');
+              opt.value = dbValue;
+              opt.textContent = `${t.i} ${t.label}`;
+              if (dbValue === tempValBefore) opt.selected = true;
+              tempSelect.appendChild(opt);
+            }
+          });
+
+          const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
+          const hasActOptions = !actSelect || actSelect.options.length > 0;
+          const hasLoadoutOptions = !loadoutSelect || loadoutSelect.options.length > 0;
+          const hasTempOptions = tempSelect && tempSelect.options.length > 0;
+          const hasOptions = (hasActOptions && hasLoadoutOptions && hasTempOptions);
+          
+          if (saveBtn) {
+            saveBtn.disabled = !hasOptions;
+            saveBtn.style.opacity = hasOptions ? '1' : '0.4';
+            saveBtn.style.pointerEvents = hasOptions ? 'auto' : 'none';
+          }
+        };
+
+        if (categorySelect) categorySelect.addEventListener('change', updateAvailableOptions);
+        if (actSelect) actSelect.addEventListener('change', updateAvailableOptions);
+        const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+        if (loadoutSelect) loadoutSelect.addEventListener('change', updateAvailableOptions);
+        
+        setTimeout(updateAvailableOptions, 0);
+      }
+    }
+ 
+    const buttonRow = targetDoc.createElement('div');
+    buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
+ 
+    const actionCloseBtn = targetDoc.createElement('button');
+    actionCloseBtn.type = 'button';
+    actionCloseBtn.innerHTML = '❌ Cancel';
+    actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+    actionCloseBtn.onclick = (e) => {
+      if (e) e.preventDefault();
+      closePreview();
+    };
+    
+    buttonRow.appendChild(actionCloseBtn);
+ 
+    if (isEditable) {
+      const saveBtn = targetDoc.createElement('button');
+      saveBtn.id = 'glm-preview-save-btn';
+      saveBtn.type = 'button';
+      saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
+      saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+      
+      saveBtn.onclick = (e) => {
+        if (e) e.preventDefault();
+        const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+        const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
+        const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
+        
+        closePreview();
+        if (onSave) {
+          onSave(gear, actVal, tempVal, loadoutVal, isSleep);
+        }
+      };
+      buttonRow.appendChild(saveBtn);
+    } else {
+      actionCloseBtn.innerHTML = '❌ Close Preview';
+    }
+ 
+    const tooltip = targetDoc.createElement('div');
+    tooltip.className = 'preview-tooltip';
+    targetDoc.body.appendChild(tooltip);
+    
+    function closePreview() {
+      overlay.remove();
+      tooltip.remove();
+      window.removeEventListener('keydown', handleKeyDown);
+    }
+    
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        closePreview();
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown);
+ 
+    actionCloseBtn.onclick = () => { closePreview(); };
+    
+    footer.appendChild(tipText);
+    footer.appendChild(buttonRow);
+    
+    modal.appendChild(header);
+    if (isEditable && controlsRow) {
+      modal.appendChild(controlsRow);
+    }
+    if (!isNew) {
+      modal.appendChild(body);
+    }
+    modal.appendChild(footer);
+ 
+    // Inline picker overlay inside the modal
+    const pickerOverlay = targetDoc.createElement('div');
+    pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
+    modal.appendChild(pickerOverlay);
+
+    overlay.appendChild(modal);
+    
+    // Backdrop click close behavior
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        closePreview();
+      }
+    };
+    
+    targetDoc.body.appendChild(overlay);
+    
+    const gearMeta = isSleep ? {
+      tent: { label: 'Shelter', icon: '⛺' },
+      pad: { label: 'Sleeping Pad', icon: '💤' },
+      bag: { label: 'Sleeping Bag', icon: '🛌' },
+      base: { label: 'Base Layer', icon: '👕' },
+      accessories: { label: 'Accessories', icon: '🎒' },
+      ...(hasDog ? { dog: { label: 'Dog Sleep Gear', icon: '🐕' } } : {})
+    } : {
+      accessories: { label: 'Headwear / Accs', icon: '🧢' },
+      active: { label: 'Active Layer', icon: '👕' },
+      static: { label: 'Carry / Insul (Inside Pack)', icon: '🧥' },
+      shell: { label: 'Shell Outer', icon: '🛡️' },
+      gloves: { label: 'Gloves', icon: '🧤' },
+      bottom: { label: 'Bottoms', icon: '👖' },
+      socks: { label: 'Socks', icon: '🧦' },
+      shoes: { label: 'Shoes / Boots', icon: '👟' },
+      ...(hasDog ? { dog: { label: 'Dog Gear', icon: '🐕' } } : {})
+    };
+
+    function showTooltipForHotspot(hsElement, label, val) {
+      const rect = hsElement.getBoundingClientRect();
+      const hasItem = val && val !== '-';
+      tooltip.innerHTML = `
+        <div style="font-weight:900; font-size:9px; color:#5dade2; text-transform:uppercase;">${label}</div>
+        <div style="font-weight:600; font-size:10px; color:${hasItem ? '#fff' : 'rgba(255,255,255,0.45)'}; white-space:nowrap;">${hasItem ? val : 'Tap to add'}</div>
+      `;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (rect.left + window.scrollX + 12) + 'px';
+      tooltip.style.top = (rect.top + window.scrollY - 15) + 'px';
+    }
+    
+    function hideTooltip() {
+      tooltip.style.display = 'none';
+    }
+
+    function showInlinePicker(layerKey) {
+      const cleanLayerName = layerKey === 'dogActive' ? 'dog' : layerKey;
+      const info = gearMeta[cleanLayerName];
+      
+      pickerOverlay.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:12px; font-weight:800; color:#3498db; text-transform:uppercase; display:flex; align-items:center; gap:6px;">${info.icon} Select ${info.label}</span>
+          <span class="picker-close" style="cursor:pointer; font-size:18px; color:#aaa; font-weight:bold;" onclick="this.parentNode.parentNode.style.display='none'">&times;</span>
+        </div>
+        <input type="text" id="glm-picker-search" placeholder="Search closet..." style="width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:12px; margin-bottom:12px; outline:none; box-sizing:border-box;">
+        <div id="glm-picker-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+      `;
+      pickerOverlay.style.display = 'flex';
+      
+      const searchInput = pickerOverlay.querySelector('#glm-picker-search');
+      const listContainer = pickerOverlay.querySelector('#glm-picker-list');
+      
+      const library = window.cachedMasterGearList || [];
+      
+      function renderList(query = '') {
+        listContainer.innerHTML = '';
+        
+        // Add "None" option
+        const noneRow = targetDoc.createElement('div');
+        noneRow.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; color:#e74c3c; font-weight:700;';
+        noneRow.textContent = '❌ - (None)';
+        noneRow.onclick = () => {
+          gear[cleanLayerName] = '-';
+          updateSvgAndHotspots();
+          pickerOverlay.style.display = 'none';
+        };
+        listContainer.appendChild(noneRow);
+
+        // Filter library
+        const filtered = library.filter(name => {
+          return name.toLowerCase().includes(query.toLowerCase());
+        });
+        
+        filtered.forEach(name => {
+          const row = targetDoc.createElement('div');
+          row.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; transition:background 0.2s;';
+          row.textContent = name;
+          row.onmouseover = () => { row.style.background = 'rgba(52,152,219,0.15)'; };
+          row.onmouseout = () => { row.style.background = 'rgba(255,255,255,0.03)'; };
+          row.onclick = () => {
+            gear[cleanLayerName] = name;
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(row);
+        });
+        
+        if (filtered.length === 0 && query.trim().length > 0) {
+          const addCustomRow = targetDoc.createElement('div');
+          addCustomRow.style.cssText = 'padding:10px; background:rgba(46,204,113,0.1); border:1px dashed rgba(46,204,113,0.3); border-radius:6px; font-size:12px; cursor:pointer; color:#2ecc71; font-weight:700; text-align:center;';
+          addCustomRow.textContent = `➕ Add Custom: "${query.trim()}"`;
+          addCustomRow.onclick = () => {
+            gear[cleanLayerName] = query.trim();
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(addCustomRow);
+        }
+      }
+      
+      searchInput.oninput = (e) => {
+        renderList(e.target.value);
+      };
+      
+      renderList();
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function updateSvgAndHotspots() {
+      const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear, hasDog);
+      
+      const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
+      hotspots.forEach(hs => {
+        const layerKey = hs.getAttribute('data-layer');
+        const info = gearMeta[layerKey];
+        const val = gear[layerKey];
+        
+        if (val && val !== '-') {
+          hs.classList.add('active-hotspot');
+        }
+        
+        hs.onclick = (e) => {
+          e.stopPropagation();
+          const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
+          if (isEditable) {
+            closePreview(); // Close the preview modal
+            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            if (tunerFn) {
+              const currentItem = gear[layerKey] || '-';
+              const logicSection = isSleep ? 'sleep' : 'clothing';
+              tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
+            } else {
+              console.error("openLogicTunerModal function not found.");
+            }
+          } else {
+            closePreview();
+            if (onHotspotClick) {
+              onHotspotClick(apiLayerKey);
+            } else if (window.globalEditLogicRule) {
+              window.globalEditLogicRule(key, apiLayerKey);
+            }
+          }
+        };
+        
+        hs.onmouseenter = () => {
+          showTooltipForHotspot(hs, info.label, val);
+        };
+        
+        hs.onmouseleave = () => {
+          hideTooltip();
+        };
+      });
+    }
+
+    // Initialize hotspots and binder
+    updateSvgAndHotspots();
+  };
+</script>
+
 <!-- Kept here (not in Dialog.html) so standalone / iframe / bundled dev pages that consume the tuner alone still load globalShowGearPreview. -->
 <script>
   /**
@@ -29403,7 +33145,7 @@ function updateActiveMissionSummaryCard(r) {
     }
     if (warningBadge) warningBadge.style.display = 'none';
     // Hide stale data notice if no mission or fresh state
-    const dbNotice = document.getElementById('db-stale-data-notice');
+    const dbNotice = document.getElementById('stale-data-notice');
     if (dbNotice) dbNotice.classList.add('hidden');
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
@@ -29442,7 +33184,7 @@ function updateActiveMissionSummaryCard(r) {
   }
 
   // Data Staleness Check for Dashboard (Step 0)
-  const dbNotice = document.getElementById('db-stale-data-notice');
+  const dbNotice = document.getElementById('stale-data-notice');
   if (dbNotice) {
     const now = Date.now();
     const ageMs = now - (r.timestamp || 0);
@@ -29451,7 +33193,7 @@ function updateActiveMissionSummaryCard(r) {
     // Show if data is > 2h old and mission is a draft (unlocked)
     if (ageHours >= 2 && !window.isMissionLocked && !window.isMissionCompleted) {
       dbNotice.classList.remove('hidden');
-      const infoEl = document.getElementById('db-stale-data-info');
+      const infoEl = document.getElementById('stale-data-info');
       const lastSync = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       if (infoEl) infoEl.innerText = `Sync was ${Math.round(ageHours)}h ago (${lastSync}).`;
     } else {
