@@ -9555,7 +9555,11 @@ if (typeof window !== 'undefined') {
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    const previewIframe = document.querySelector('#modal-body iframe');
+    const previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+                    (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function' && previewIframe.contentWindow.globalShowGearPreview) ||
+                    (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
+                    (window.top && typeof window.top.globalShowGearPreview === 'function' && window.top.globalShowGearPreview);
     if (previewFn) {
       previewFn({
         key: 'new_rule',
@@ -10914,7 +10918,11 @@ if (typeof window !== 'undefined') {
       return '-';
     }
 
-    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    const previewIframe = document.querySelector('#modal-body iframe');
+    const previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+                    (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function' && previewIframe.contentWindow.globalShowGearPreview) ||
+                    (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
+                    (window.top && typeof window.top.globalShowGearPreview === 'function' && window.top.globalShowGearPreview);
     if (previewFn) {
       previewFn({
         key: key,

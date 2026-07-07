@@ -33,8 +33,6 @@ Preferences
 
 ⚙️ PACK LIST OPTIMIZER´s    
    - [LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview
-   - bulk bar doesn´t show
-
 
      - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
   

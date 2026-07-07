@@ -1053,6 +1053,7 @@
 
     const previewFn =
       (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+      (iframe && iframe.contentWindow && typeof iframe.contentWindow.globalShowGearPreview === 'function' && iframe.contentWindow.globalShowGearPreview) ||
       (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
       (window.top    && typeof window.top.globalShowGearPreview    === 'function' && window.top.globalShowGearPreview);
     if (typeof previewFn === 'function') {
@@ -2416,7 +2417,11 @@
       return '-';
     }
 
-    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
+    const previewIframe = document.querySelector('#modal-body iframe');
+    const previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+                    (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function' && previewIframe.contentWindow.globalShowGearPreview) ||
+                    (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
+                    (window.top && typeof window.top.globalShowGearPreview === 'function' && window.top.globalShowGearPreview);
     if (previewFn) {
       previewFn({
         key: key,
