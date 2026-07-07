@@ -1420,16 +1420,9 @@ function globalSoftUpdate() {
   if (typeof window !== 'undefined') {
     try {
       const targetWin = window.parent || window;
-      let hasParentFunc = false;
-      try {
-        hasParentFunc = targetWin && typeof targetWin.globalProcessMission === 'function';
-      } catch (err) {}
-
-      if (hasParentFunc) {
-        const activeTab = targetWin.localStorage.getItem('last_active_tab') || 'gear';
-        targetWin.globalProcessMission(activeTab, true);
-      } else if (typeof window.process === 'function') {
-        window.process(true);
+      const processFn = targetWin.process || window.process;
+      if (typeof processFn === 'function') {
+        processFn(true, true, 'gear');
       }
     } catch (e) {
       console.warn("globalSoftUpdate failed:", e);

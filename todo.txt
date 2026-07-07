@@ -13,15 +13,14 @@ Login,
     - and fix the avatar image . it is not showing
 
 ⚙️ PACK LIST OPTIMIZER´s    
+     - add new rule works but can we have a some soft refresh instead of refreshing the whole dialog?
+     - if gropping by activity, the header filter should show teh options only for that group , not the whole dialog
+  
      - Font Size  feature is not working 
     - bulk bar is not shown 
     - bulk operations the delete, or the edit button, button is not working  for that table  
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
-  
-👕 Clothing Layout
-  show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
-
 
 👕 Tune Gear Suggestion    
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
