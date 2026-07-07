@@ -2923,11 +2923,14 @@ window.NUTRITION_CONFIG = {
 
 
 
+
+
+
   intensity: {
     rates: {
-      aerobic:  { hWR: 12,  dWR: 20,  hCR: 12,   dCR: 16   },  // run, cycle
-      standard: { hWR:  9,  dWR: 14,  hCR:  7.5, dCR:  9.5 },  // hike
-      low:      { hWR:  4.5, dWR:  7.5, hCR:  5.5, dCR:  5.5 }, // walk
+      aerobic:  { hWR:  8, dWR: 12, hCR: 10,   dCR: 12   },  // run, cycle
+      standard: { hWR:  5, dWR:  8, hCR:  5.5, dCR:  7   },  // hike
+      low:      { hWR:  3.5, dWR: 5, hCR:  3.5, dCR:  4.5 }, // walk
     }
   },
 
@@ -2937,33 +2940,36 @@ window.NUTRITION_CONFIG = {
 
   environment: {
     tiers: [
-      { tempC: 35, envMult: 1.8, exclusive: false },  // 35°C and above
-      { tempC: 28, envMult: 1.5, exclusive: false },  // 28°C … 34°C
-      { tempC: 25, envMult: 1.2, exclusive: true  },  // (25°C, 28°C) — strict
+      { tempC: 35, envMult: 1.5, exclusive: false },  // 35°C and above
+      { tempC: 28, envMult: 1.3, exclusive: false },  // 28°C … 34°C
+      { tempC: 25, envMult: 1.1, exclusive: true  },  // (25°C, 28°C) — strict
 
     ]
   },
 
 
 
+
+
   stressCal: {
     thresholdEnvMult: 1.3,    // envMult > this ⇒ apply bonus
-    bonus:            1.15,   // +15% calories while heat-stressed
+    bonus:            1.0,    // no bonus — pace self-regulation already accounts for heat
   },
 
   electrolyte: {
-    intenseHeatEnvMult: 1.6,        // envMult ≥ this ⇒ intenseHeatTabsPerL
+    intenseHeatEnvMult: 1.4,        // envMult ≥ this ⇒ intenseHeatTabsPerL
+
     intenseHeatTabsPerL: 2,         // 2 tabs / L in very hot conditions
     normalTabsPerL:     1.5,        // standard UL recommendation
   },
 
   human: {
-    restWater: 0.9,   // ml/kg/hr — insensible water loss + minimal activity
-    restCal:   1.0,   // kcal/kg/hr — roughly BMR scale
+    restWater: 0.6,   // ml/kg/hr — insensible water loss at rest (clinical norm)
+    restCal:   1.0,   // kcal/kg/hr — BMR scale, well-established
   },
 
   dog: {
-    restWater: 1.2,   // ml/kg/hr — dogs pant, slightly higher
+    restWater: 0.9,   // ml/kg/hr — slight pant factor over human
     restCal:   1.6,   // kcal/kg/hr
   },
 

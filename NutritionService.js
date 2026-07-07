@@ -27,22 +27,22 @@ const FALLBACK_CONFIG = {
   },
   intensity: {
     rates: {
-      aerobic:  { hWR: 12,  dWR: 20,  hCR: 12,   dCR: 16   },
-      standard: { hWR:  9,  dWR: 14,  hCR:  7.5, dCR:  9.5 },
-      low:      { hWR:  4.5, dWR:  7.5, hCR:  5.5, dCR:  5.5 },
+      aerobic:  { hWR:  8, dWR: 12, hCR: 10,   dCR: 12   },
+      standard: { hWR:  5, dWR:  8, hCR:  5.5, dCR:  7   },
+      low:      { hWR:  3.5, dWR: 5, hCR:  3.5, dCR:  4.5 },
     },
   },
   environment: {
     tiers: [
-      { tempC: 35, envMult: 1.8, exclusive: false },  // ≥ 35°C
-      { tempC: 28, envMult: 1.5, exclusive: false },  // 28°C … 34°C
-      { tempC: 25, envMult: 1.2, exclusive: true  },  // (25°C, 28°C)
+      { tempC: 35, envMult: 1.5, exclusive: false },  // ≥ 35°C
+      { tempC: 28, envMult: 1.3, exclusive: false },  // 28°C … 34°C
+      { tempC: 25, envMult: 1.1, exclusive: true  },  // (25°C, 28°C)
     ],
   },
-  stressCal:           { thresholdEnvMult: 1.3, bonus: 1.15 },
-  electrolyte:         { intenseHeatEnvMult: 1.6, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-  human:               { restWater: 0.9, restCal: 1.0 },  // multi-day hours live under `duration` only
-  dog:                 { restWater: 1.2, restCal: 1.6 },
+  stressCal:           { thresholdEnvMult: 1.3, bonus: 1.0 },
+  electrolyte:         { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
+  human:               { restWater: 0.6, restCal: 1.0 },
+  dog:                 { restWater: 0.9, restCal: 1.6 },
   consumables:         { kcalPerKg: 4000, electrolyteUnitKg: 0.005 },
 };
 
