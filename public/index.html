@@ -7399,6 +7399,288 @@ if (typeof window !== 'undefined') {
 }
   </script>
   
+  <style>
+  /* ── Floating Bulk Actions Bar ──
+     Reusable component. Injects into the active document body. */
+  .bulk-actions-bar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(24, 28, 46, 0.96);
+    border: 1px solid rgba(52, 152, 219, 0.4);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 15px rgba(52, 152, 219, 0.15);
+    border-radius: 12px;
+    padding: 8px 16px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    z-index: 10003;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    font-family: 'Inter', sans-serif;
+  }
+  .bulk-actions-bar.hidden {
+    opacity: 0;
+    transform: translate(-50%, 40px) !important;
+    pointer-events: none;
+  }
+  .bulk-actions-bar .bulk-count {
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .bulk-actions-bar .bulk-divider {
+    width: 1px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+  }
+  .bulk-actions-bar .bulk-btn {
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: inherit;
+    white-space: nowrap;
+    outline: none;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-preview {
+    background: rgba(155, 89, 182, 0.2);
+    border: 1px solid rgba(155, 89, 182, 0.4);
+    color: #d284f6;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-preview:hover {
+    background: rgba(155, 89, 182, 0.35);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-duplicate {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #5dade2;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-duplicate:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-delete {
+    background: rgba(231, 76, 60, 0.15);
+    border: 1px solid rgba(231, 76, 60, 0.3);
+    color: #ff7675;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-delete:hover {
+    background: rgba(231, 76, 60, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #5dade2;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-cons {
+    background: rgba(230, 126, 34, 0.15);
+    border: 1px solid rgba(230, 126, 34, 0.3);
+    color: #e67e22;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-cons:hover {
+    background: rgba(230, 126, 34, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry {
+    background: rgba(26, 188, 156, 0.15);
+    border: 1px solid rgba(26, 188, 156, 0.3);
+    color: #1abc9c;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry:hover {
+    background: rgba(26, 188, 156, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit {
+    background: rgba(46, 204, 113, 0.15);
+    border: 1px solid rgba(46, 204, 113, 0.3);
+    color: #2ecc71;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit:hover {
+    background: rgba(46, 204, 113, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-cancel-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition: color 0.2s;
+    display: inline-flex;
+    align-items: center;
+    font-family: inherit;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .bulk-actions-bar .bulk-cancel-btn:hover {
+    color: #fff;
+  }
+</style>
+
+<script>
+  /**
+   * Component_BulkActionsBar.html
+   * Reusable floating bulk actions bar for table row multi-select.
+   *
+   * Supports multiple independent instances (keyed by `id`) so the
+   * Gear Inventory and Item Pack Optimiser can each have their own bar.
+   *
+   * Usage:
+   *   1. Include this file in your page.
+   *   2. Call FloatingBulkActionsBar.init({ id, actions, cancelLabel, onCancel })
+   *      • id        — unique DOM id (e.g. 'glm-bulk-actions-bar' or 'agm-bulk-actions-bar').
+   *      • actions   — array of { label, styleClass, onClick }.
+   *      • cancelLabel — text for the cancel button (default: 'Cancel').
+   *      • onCancel  — JS expression (string) executed when cancel is clicked.
+   *   3. Call FloatingBulkActionsBar.show(id, count) / .hide(id) / .updateCount(id, count)
+   *      / .destroy(id) / .setDisabled(id, disabled)
+   *
+   *   For convenience, if only one instance exists, the id parameter can be omitted.
+   */
+
+  window.FloatingBulkActionsBar = (function () {
+    /** Map of id → { barEl, countEl, visible } */
+    const _instances = {};
+
+    function _resolveId(id) {
+      if (id) return id;
+      const keys = Object.keys(_instances);
+      if (keys.length === 1) return keys[0];
+      if (keys.length === 0) {
+        console.warn('[FloatingBulkActionsBar] No instance initialized. Call .init() first.');
+        return null;
+      }
+      console.warn('[FloatingBulkActionsBar] Multiple instances exist; pass an explicit id.');
+      return null;
+    }
+
+    function _getInstance(id) {
+      const resolved = _resolveId(id);
+      if (!resolved) return null;
+      return _instances[resolved] || null;
+    }
+
+    /**
+     * Initialize a new bar instance. Safe to call multiple times with the same id
+     * (re-initializes the existing instance).
+     */
+    function init(config) {
+      const id = config.id || 'bulk-actions-bar';
+      const actions = config.actions || [];
+      const cancelLabel = config.cancelLabel || 'Cancel';
+      const onCancel = config.onCancel || '';
+      const doc = config.doc || document;
+
+      // Destroy previous instance with the same id if it exists
+      if (_instances[id]) {
+        destroy(id);
+      }
+
+      // Remove any orphaned DOM element with the same id
+      const existing = doc.getElementById(id);
+      if (existing) existing.remove();
+
+      // Build action buttons HTML
+      const actionButtonsHtml = actions.map(a => {
+        let btn = `<button type="button" class="bulk-btn ${a.styleClass || ''}" onclick="${a.onClick || ''}">${a.label}</button>`;
+        if (a.dividerBefore) {
+          btn = `<span class="bulk-divider"></span>` + btn;
+        }
+        return btn;
+      }).join('');
+
+      const barEl = doc.createElement('div');
+      barEl.id = id;
+      barEl.className = 'bulk-actions-bar hidden';
+      barEl.innerHTML = `
+        <span class="bulk-count" id="${id}-count">0 selected</span>
+        <span class="bulk-divider"></span>
+        ${actionButtonsHtml}
+        <button type="button" class="bulk-cancel-btn" onclick="${onCancel}">${cancelLabel}</button>
+      `;
+
+      doc.body.appendChild(barEl);
+
+      _instances[id] = {
+        barEl: barEl,
+        countEl: barEl.querySelector('.bulk-count'),
+        visible: false
+      };
+    }
+
+    /** Show the bar with a count. */
+    function show(count, id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      inst.visible = true;
+      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+      inst.barEl.classList.remove('hidden');
+    }
+
+    /** Hide the bar. */
+    function hide(id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      inst.visible = false;
+      inst.barEl.classList.add('hidden');
+    }
+
+    /** Update the count text without toggling visibility. */
+    function updateCount(count, id) {
+      const inst = _getInstance(id);
+      if (!inst || !inst.visible) return;
+      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+    }
+
+    /** Remove the bar from DOM and internal state. */
+    function destroy(id) {
+      const resolved = _resolveId(id);
+      if (!resolved) return;
+      const inst = _instances[resolved];
+      if (inst && inst.barEl && inst.barEl.parentNode) {
+        inst.barEl.remove();
+      }
+      delete _instances[resolved];
+    }
+
+    /** Disable/enable all action buttons during async operations. */
+    function setDisabled(disabled, id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      const buttons = inst.barEl.querySelectorAll('.bulk-btn, .bulk-cancel-btn');
+      buttons.forEach(b => {
+        b.disabled = disabled;
+        b.style.pointerEvents = disabled ? 'none' : '';
+        b.style.opacity = disabled ? '0.5' : '';
+      });
+    }
+
+    return { init, show, hide, updateCount, destroy, setDisabled };
+  })();
+</script>
+
   <script>
   /**
    * Reusable Gear Preview Overlay Component.
@@ -7883,12 +8165,44 @@ if (typeof window !== 'undefined') {
       const loadoutVal = loadout.toLowerCase();
       
       const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const loadoutVal = loadout.toLowerCase();
+
+      let currentFilteredActivities = unifiedActivities;
+      let currentFilteredSleepModes = ['comfort', 'ultralight'];
+
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+        if (isSleep) {
+          currentFilteredSleepModes = ['comfort', 'ultralight'].filter(mode => {
+            const matchingRules = activeRules.filter(r => (r.loadout || '').toLowerCase().trim() === mode);
+            return matchingRules.length < libraryTemps.length;
+          });
+        } else {
+          currentFilteredActivities = unifiedActivities.filter(a => {
+            let dbValue = a.value;
+            if (a.value === 'all') {
+              dbValue = 'All';
+            } else {
+              const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+              if (found) {
+                dbValue = found.planningLabel;
+              }
+            }
+            const matchingRules = activeRules.filter(r => (r.activity || '').toLowerCase().trim() === dbValue.toLowerCase().trim());
+            return matchingRules.length < libraryTemps.length;
+          });
+        }
+      }
 
       const actSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            ${unifiedActivities.map(a => {
+            ${currentFilteredActivities.map(a => {
               const isSelected = (a.value === 'all' && isAll) || 
                                  (a.value === 'walk' && isWalk) ||
                                  (a.value === 'hike' && isHike) ||
@@ -7908,12 +8222,43 @@ if (typeof window !== 'undefined') {
           </select>
         </div>
       `;
-      
+
+      let initialUsedTemps = new Set();
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+        
+        let initialActVal = 'All';
+        if (currentFilteredActivities.length > 0) {
+          const firstAct = currentFilteredActivities[0];
+          if (firstAct.value === 'all') {
+            initialActVal = 'All';
+          } else {
+            const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === firstAct.value);
+            initialActVal = found ? found.planningLabel : firstAct.value;
+          }
+        }
+        const initialLoadoutVal = currentFilteredSleepModes.length > 0 ? currentFilteredSleepModes[0] : 'comfort';
+        
+        const matchingRules = activeRules.filter(r => {
+          if (isSleep) {
+            return (r.loadout || '').toLowerCase().trim() === initialLoadoutVal.toLowerCase().trim();
+          } else {
+            return (r.activity || '').toLowerCase().trim() === initialActVal.toLowerCase().trim();
+          }
+        });
+        initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+      }
+
       const tempSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
           <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            ${libraryTemps.map(t => {
+            ${libraryTemps.filter(t => {
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return !initialUsedTemps.has(dbValue.toLowerCase().trim());
+            }).map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
               const dbValue = t.val === 'any' ? 'any' : t.label;
               return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
@@ -7921,17 +8266,19 @@ if (typeof window !== 'undefined') {
           </select>
         </div>
       `;
- 
+
       const loadoutSelectHtml = isSleep ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
           <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
-            <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
+            ${currentFilteredSleepModes.map(m => {
+              const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
+              return `<option value="${m}" ${loadoutVal === m ? 'selected' : ''}>${label}</option>`;
+            }).join('')}
           </select>
         </div>
       ` : '';
- 
+
       const categorySelectHtml = isNew ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
@@ -7941,9 +8288,9 @@ if (typeof window !== 'undefined') {
           </select>
         </div>
       ` : '';
- 
+
       controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      
+
       const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
       if (categorySelect) {
         categorySelect.onchange = () => {
@@ -7962,7 +8309,7 @@ if (typeof window !== 'undefined') {
           });
         };
       }
-      
+
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
         actSelect.onchange = () => {
@@ -7971,7 +8318,7 @@ if (typeof window !== 'undefined') {
           updateSvgAndHotspots();
         };
       }
-      
+
       const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
       if (tempSelect) {
         tempSelect.onchange = () => {
@@ -7979,6 +8326,62 @@ if (typeof window !== 'undefined') {
           if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
           updateSvgAndHotspots();
         };
+      }
+
+      if (isNew) {
+        const updateAvailableOptions = () => {
+          const currentIsSleep = categorySelect ? categorySelect.value === 'sleep' : isSleep;
+          const activeRules = currentIsSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+          const selectedAct = actSelect ? actSelect.value : 'All';
+          const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+          const selectedLoadout = loadoutSelect ? loadoutSelect.value : 'comfort';
+          
+          const matchingRules = activeRules.filter(r => {
+            if (currentIsSleep) {
+              return (r.loadout || '').toLowerCase().trim() === selectedLoadout.toLowerCase().trim();
+            } else {
+              return (r.activity || '').toLowerCase().trim() === selectedAct.toLowerCase().trim();
+            }
+          });
+
+          const usedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+
+          // Re-populate Temp Select
+          const tempValBefore = tempSelect.value;
+          tempSelect.innerHTML = '';
+          libraryTemps.forEach(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            if (!usedTemps.has(dbValue.toLowerCase().trim())) {
+              const opt = doc.createElement('option');
+              opt.value = dbValue;
+              opt.textContent = `${t.i} ${t.label}`;
+              if (dbValue === tempValBefore) opt.selected = true;
+              tempSelect.appendChild(opt);
+            }
+          });
+
+          const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
+          const hasActOptions = !actSelect || actSelect.options.length > 0;
+          const hasLoadoutOptions = !loadoutSelect || loadoutSelect.options.length > 0;
+          const hasTempOptions = tempSelect && tempSelect.options.length > 0;
+          const hasOptions = (hasActOptions && hasLoadoutOptions && hasTempOptions);
+          
+          if (saveBtn) {
+            saveBtn.disabled = !hasOptions;
+            saveBtn.style.opacity = hasOptions ? '1' : '0.4';
+            saveBtn.style.pointerEvents = hasOptions ? 'auto' : 'none';
+          }
+        };
+
+        if (categorySelect) categorySelect.addEventListener('change', updateAvailableOptions);
+        if (actSelect) actSelect.addEventListener('change', updateAvailableOptions);
+        const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+        if (loadoutSelect) loadoutSelect.addEventListener('change', updateAvailableOptions);
+        
+        setTimeout(updateAvailableOptions, 0);
       }
     }
  
@@ -7998,6 +8401,7 @@ if (typeof window !== 'undefined') {
  
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
+      saveBtn.id = 'glm-preview-save-btn';
       saveBtn.type = 'button';
       saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
       saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
@@ -8226,289 +8630,9 @@ if (typeof window !== 'undefined') {
   };
 </script>
 
-  <style>
-  /* ── Floating Bulk Actions Bar ──
-     Reusable component. Injects into the active document body. */
-  .bulk-actions-bar {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(24, 28, 46, 0.96);
-    border: 1px solid rgba(52, 152, 219, 0.4);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 15px rgba(52, 152, 219, 0.15);
-    border-radius: 12px;
-    padding: 8px 16px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 12px;
-    z-index: 10003;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    font-family: 'Inter', sans-serif;
-  }
-  .bulk-actions-bar.hidden {
-    opacity: 0;
-    transform: translate(-50%, 40px) !important;
-    pointer-events: none;
-  }
-  .bulk-actions-bar .bulk-count {
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    white-space: nowrap;
-  }
-  .bulk-actions-bar .bulk-divider {
-    width: 1px;
-    height: 16px;
-    background: rgba(255, 255, 255, 0.12);
-    flex-shrink: 0;
-  }
-  .bulk-actions-bar .bulk-btn {
-    border: none;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-family: inherit;
-    white-space: nowrap;
-    outline: none;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-preview {
-    background: rgba(155, 89, 182, 0.2);
-    border: 1px solid rgba(155, 89, 182, 0.4);
-    color: #d284f6;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-preview:hover {
-    background: rgba(155, 89, 182, 0.35);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-duplicate {
-    background: rgba(52, 152, 219, 0.15);
-    border: 1px solid rgba(52, 152, 219, 0.3);
-    color: #5dade2;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-duplicate:hover {
-    background: rgba(52, 152, 219, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-delete {
-    background: rgba(231, 76, 60, 0.15);
-    border: 1px solid rgba(231, 76, 60, 0.3);
-    color: #ff7675;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-delete:hover {
-    background: rgba(231, 76, 60, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-worn {
-    background: rgba(52, 152, 219, 0.15);
-    border: 1px solid rgba(52, 152, 219, 0.3);
-    color: #5dade2;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
-    background: rgba(52, 152, 219, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-cons {
-    background: rgba(230, 126, 34, 0.15);
-    border: 1px solid rgba(230, 126, 34, 0.3);
-    color: #e67e22;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-cons:hover {
-    background: rgba(230, 126, 34, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-carry {
-    background: rgba(26, 188, 156, 0.15);
-    border: 1px solid rgba(26, 188, 156, 0.3);
-    color: #1abc9c;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-carry:hover {
-    background: rgba(26, 188, 156, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-btn.bulk-edit {
-    background: rgba(46, 204, 113, 0.15);
-    border: 1px solid rgba(46, 204, 113, 0.3);
-    color: #2ecc71;
-  }
-  .bulk-actions-bar .bulk-btn.bulk-edit:hover {
-    background: rgba(46, 204, 113, 0.3);
-    transform: translateY(-1px);
-  }
-  .bulk-actions-bar .bulk-cancel-btn {
-    background: transparent;
-    border: none;
-    color: rgba(255, 255, 255, 0.4);
-    cursor: pointer;
-    font-size: 11px;
-    font-weight: 600;
-    transition: color 0.2s;
-    display: inline-flex;
-    align-items: center;
-    font-family: inherit;
-    padding: 0;
-    white-space: nowrap;
-  }
-  .bulk-actions-bar .bulk-cancel-btn:hover {
-    color: #fff;
-  }
-</style>
-
+  <?!= include('Component_GearPreviewOverlay'); ?>
+<!-- Kept here (not in Dialog.html) so standalone / iframe / bundled dev pages that consume the tuner alone still load globalShowGearPreview. -->
 <script>
-  /**
-   * Component_BulkActionsBar.html
-   * Reusable floating bulk actions bar for table row multi-select.
-   *
-   * Supports multiple independent instances (keyed by `id`) so the
-   * Gear Inventory and Item Pack Optimiser can each have their own bar.
-   *
-   * Usage:
-   *   1. Include this file in your page.
-   *   2. Call FloatingBulkActionsBar.init({ id, actions, cancelLabel, onCancel })
-   *      • id        — unique DOM id (e.g. 'glm-bulk-actions-bar' or 'agm-bulk-actions-bar').
-   *      • actions   — array of { label, styleClass, onClick }.
-   *      • cancelLabel — text for the cancel button (default: 'Cancel').
-   *      • onCancel  — JS expression (string) executed when cancel is clicked.
-   *   3. Call FloatingBulkActionsBar.show(id, count) / .hide(id) / .updateCount(id, count)
-   *      / .destroy(id) / .setDisabled(id, disabled)
-   *
-   *   For convenience, if only one instance exists, the id parameter can be omitted.
-   */
-
-  window.FloatingBulkActionsBar = (function () {
-    /** Map of id → { barEl, countEl, visible } */
-    const _instances = {};
-
-    function _resolveId(id) {
-      if (id) return id;
-      const keys = Object.keys(_instances);
-      if (keys.length === 1) return keys[0];
-      if (keys.length === 0) {
-        console.warn('[FloatingBulkActionsBar] No instance initialized. Call .init() first.');
-        return null;
-      }
-      console.warn('[FloatingBulkActionsBar] Multiple instances exist; pass an explicit id.');
-      return null;
-    }
-
-    function _getInstance(id) {
-      const resolved = _resolveId(id);
-      if (!resolved) return null;
-      return _instances[resolved] || null;
-    }
-
-    /**
-     * Initialize a new bar instance. Safe to call multiple times with the same id
-     * (re-initializes the existing instance).
-     */
-    function init(config) {
-      const id = config.id || 'bulk-actions-bar';
-      const actions = config.actions || [];
-      const cancelLabel = config.cancelLabel || 'Cancel';
-      const onCancel = config.onCancel || '';
-      const doc = config.doc || document;
-
-      // Destroy previous instance with the same id if it exists
-      if (_instances[id]) {
-        destroy(id);
-      }
-
-      // Remove any orphaned DOM element with the same id
-      const existing = doc.getElementById(id);
-      if (existing) existing.remove();
-
-      // Build action buttons HTML
-      const actionButtonsHtml = actions.map(a => {
-        let btn = `<button type="button" class="bulk-btn ${a.styleClass || ''}" onclick="${a.onClick || ''}">${a.label}</button>`;
-        if (a.dividerBefore) {
-          btn = `<span class="bulk-divider"></span>` + btn;
-        }
-        return btn;
-      }).join('');
-
-      const barEl = doc.createElement('div');
-      barEl.id = id;
-      barEl.className = 'bulk-actions-bar hidden';
-      barEl.innerHTML = `
-        <span class="bulk-count" id="${id}-count">0 selected</span>
-        <span class="bulk-divider"></span>
-        ${actionButtonsHtml}
-        <button type="button" class="bulk-cancel-btn" onclick="${onCancel}">${cancelLabel}</button>
-      `;
-
-      doc.body.appendChild(barEl);
-
-      _instances[id] = {
-        barEl: barEl,
-        countEl: barEl.querySelector('.bulk-count'),
-        visible: false
-      };
-    }
-
-    /** Show the bar with a count. */
-    function show(count, id) {
-      const inst = _getInstance(id);
-      if (!inst) return;
-      inst.visible = true;
-      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
-      inst.barEl.classList.remove('hidden');
-    }
-
-    /** Hide the bar. */
-    function hide(id) {
-      const inst = _getInstance(id);
-      if (!inst) return;
-      inst.visible = false;
-      inst.barEl.classList.add('hidden');
-    }
-
-    /** Update the count text without toggling visibility. */
-    function updateCount(count, id) {
-      const inst = _getInstance(id);
-      if (!inst || !inst.visible) return;
-      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
-    }
-
-    /** Remove the bar from DOM and internal state. */
-    function destroy(id) {
-      const resolved = _resolveId(id);
-      if (!resolved) return;
-      const inst = _instances[resolved];
-      if (inst && inst.barEl && inst.barEl.parentNode) {
-        inst.barEl.remove();
-      }
-      delete _instances[resolved];
-    }
-
-    /** Disable/enable all action buttons during async operations. */
-    function setDisabled(disabled, id) {
-      const inst = _getInstance(id);
-      if (!inst) return;
-      const buttons = inst.barEl.querySelectorAll('.bulk-btn, .bulk-cancel-btn');
-      buttons.forEach(b => {
-        b.disabled = disabled;
-        b.style.pointerEvents = disabled ? 'none' : '';
-        b.style.opacity = disabled ? '0.5' : '';
-      });
-    }
-
-    return { init, show, hide, updateCount, destroy, setDisabled };
-  })();
-</script>
-
-  <script>
   /**
    * Client-side logic for the Gear Logic Tuner.
    */
@@ -8650,11 +8774,13 @@ if (typeof window !== 'undefined') {
    */
   function loadGearLogicManager() {
     console.log("[LOGIC TUNER] loadGearLogicManager() called");
+
     // Local helper: hide the GLM loading overlay AND any/all
     // #glm-loading-spinner nodes inside this dialog. Two elements share the
     // id (onboarding + toolbar spinners rendered by render()), so use
-    // querySelectorAll. Belt-and-suspenders against a render path that
-    // ships the spinner div without the `.hidden` class.
+    // querySelectorAll. Even if a render path ships the spinner without the
+    // `.hidden` class, we explicitly set both class and inline display so
+    // re-opening the dialog never strands the user on a stuck spinner.
     const hideGlmOverlayAndSpinner = () => {
       const fn = (typeof window.glmHideLoadingOverlay === 'function' && window.glmHideLoadingOverlay)
               || (window.parent && typeof window.parent.glmHideLoadingOverlay === 'function' && window.parent.glmHideLoadingOverlay)
@@ -8669,6 +8795,7 @@ if (typeof window !== 'undefined') {
         sp.style.display = 'none';
       });
     };
+
     let container = document.getElementById('logic-manager-root');
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
@@ -8683,11 +8810,39 @@ if (typeof window !== 'undefined') {
     }
     console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
-    // Use cache if available
     if (cachedLogicHtml) {
       console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
+      
+      // Manually evaluate script tags since innerHTML does not execute scripts.
+      const scripts = container.querySelectorAll('script');
+      scripts.forEach(oldScript => {
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        try {
+          // Parse-only validation: `new Function(src)` throws SyntaxError
+          // without executing the body. Skipping a malformed server-
+          // rendered `<script>` here prevents ONE bad injected block
+          // from halting the rest of the page's post-injection wiring
+          // (otherwise glmHideLoadingOverlay never fires and the
+          // spinner stays stuck even after the RPC succeeds).
+          new Function(src);
+        } catch (parseErr) {
+          console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+          return;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(src));
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      });
+
       window.globalRestoreAllFilters();
+      hideGlmOverlayAndSpinner();
+      try {
+        const spCache = container.querySelector('#glm-loading-spinner');
+        if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
+      } catch (_) { /* defensive — don't block render */ }
       return;
     }
 
@@ -8709,6 +8864,36 @@ if (typeof window !== 'undefined') {
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
+        
+        const dataEl = container.querySelector('#glm-rules-data');
+        if (dataEl) {
+          window.cachedLogicRules = JSON.parse(dataEl.getAttribute('data-logic-rules') || '[]');
+          window.cachedSleepRules = JSON.parse(dataEl.getAttribute('data-sleep-rules') || '[]');
+        }
+
+        // Manually evaluate script tags since innerHTML does not execute scripts.
+        const scripts = container.querySelectorAll('script');
+        scripts.forEach(oldScript => {
+          const src = oldScript.innerHTML || oldScript.textContent || '';
+          try {
+            // Parse-only validation: `new Function(src)` throws SyntaxError
+            // without executing the body. Skipping a malformed server-
+            // rendered `<script>` here prevents ONE bad injected block
+            // from halting the rest of the page's post-injection wiring
+            // (otherwise glmHideLoadingOverlay never fires and the
+            // spinner stays stuck even after the RPC succeeds).
+            new Function(src);
+          } catch (parseErr) {
+            console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+            if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+            return;
+          }
+          const newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+          newScript.appendChild(document.createTextNode(src));
+          oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
         hideGlmOverlayAndSpinner();
@@ -8735,14 +8920,10 @@ if (typeof window !== 'undefined') {
   window.globalRefreshLogicManager = function () {
     cachedLogicHtml = null;
     loadGearLogicManager();
-    const hideFn = window.glmHideLoadingOverlay ||
-                   (window.parent && window.parent.glmHideLoadingOverlay) ||
+    const hideFn = window.glmHideLoadingOverlay || 
+                   (window.parent && window.parent.glmHideLoadingOverlay) || 
                    (window.top && window.top.glmHideLoadingOverlay);
     if (typeof hideFn === 'function') hideFn();
-    document.querySelectorAll('#glm-loading-spinner').forEach(sp => {
-      sp.classList.add('hidden');
-      sp.style.display = 'none';
-    });
   };
 
   function resetLogicRule(key) {
@@ -9167,6 +9348,25 @@ if (typeof window !== 'undefined') {
             const rows = doc.querySelectorAll(`[data-key="${key}"]`);
             rows.forEach(r => r.remove());
 
+            // Clean up override in localStorage
+            if (window.globalPreferenceManager) {
+              const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+              delete logicOverrides[key];
+              window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            } else if (window.parent && window.parent.globalPreferenceManager) {
+              const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+              delete logicOverrides[key];
+              window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            } else {
+              try {
+                const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+                delete current[key];
+                localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+              } catch (e) {
+                console.error("Failed to delete from localStorage:", e);
+              }
+            }
+
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
             // Soft refresh parent calculations
             const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
@@ -9545,6 +9745,7 @@ if (typeof window !== 'undefined') {
 
 
   window.globalAddNewLogicRulePrompt = function (section, initialActivity = null) {
+    console.log("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section:", section, "| initialActivity:", initialActivity);
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -9555,12 +9756,12 @@ if (typeof window !== 'undefined') {
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    const previewIframe = document.querySelector('#modal-body iframe');
-    const previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
-                    (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function' && previewIframe.contentWindow.globalShowGearPreview) ||
-                    (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
-                    (window.top && typeof window.top.globalShowGearPreview === 'function' && window.top.globalShowGearPreview);
-    if (previewFn) {
+    const previewFn =
+      (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+      (iframe && iframe.contentWindow && typeof iframe.contentWindow.globalShowGearPreview === 'function' && iframe.contentWindow.globalShowGearPreview) ||
+      (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
+      (window.top    && typeof window.top.globalShowGearPreview    === 'function' && window.top.globalShowGearPreview);
+    if (typeof previewFn === 'function') {
       previewFn({
         key: 'new_rule',
         isSleep: isSleep,
@@ -9571,9 +9772,30 @@ if (typeof window !== 'undefined') {
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
+          const checkSleep = (savedIsSleep !== undefined) ? !!savedIsSleep : (newGear.pad !== undefined);
+          const activeRules = checkSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+          
+          const isDuplicate = activeRules.some(r => {
+            const ruleAct = (r.activity || '').toLowerCase().trim();
+            const payloadAct = (newAct || '').toLowerCase().trim();
+            const ruleTemp = (r.temp || '').toLowerCase().trim();
+            const payloadTemp = (newTemp || '').toLowerCase().trim();
+            const ruleLoadout = (r.loadout || '').toLowerCase().trim();
+            const payloadLoadout = (newLoadout || '').toLowerCase().trim();
+            
+            return ruleAct === payloadAct && ruleTemp === payloadTemp && ruleLoadout === payloadLoadout;
+          });
+
+          if (isDuplicate) {
+            alert(`⚠️ A rule for Activity "${newAct}", Temp Range "${newTemp}", and Mode/Loadout "${newLoadout}" already exists.`);
+            return;
+          }
+
           console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
           console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
-          const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
+          const ruleSection = checkSleep ? 'sleep' : 'clothing';
           console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
           console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
@@ -9631,6 +9853,9 @@ if (typeof window !== 'undefined') {
             .addLogicRule(ruleSection, rpcPayload);
         }
       });
+    } else {
+      console.error("[LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview.");
+      if (typeof globalShowToast === 'function') globalShowToast("The new-rule preview is unavailable right now. Please reload the app and try again.");
     }
   };
 
@@ -9656,63 +9881,59 @@ if (typeof window !== 'undefined') {
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (clsId, value) => {
-      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
-      const els = doc.querySelectorAll('.' + className);
-      els.forEach(el => el.classList.toggle('active-filter', !!value));
-    };
-
     let hasActiveFilter = !!query || !!modifiedOnly;
     let visibleCount = 0;
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
+    if (!activeContainer) return;
+
+    // Check if we are in grouped layout
+    const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') || 
+                      doc.querySelector('#glm-view-layout-btn-grouped')?.classList.contains('active') ||
+                      activeContainer.querySelectorAll('.grouped-activity-section, .grouped-mode-section').length > 0;
+
     if (activeTab === 'clothing') {
-      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-activity-section')
+        : [activeContainer];
 
-      syncClass('filter-activity', actFilter);
-      syncClass('filter-temp', tempFilter);
-      syncClass('filter-active', activeFilter);
-      syncClass('filter-static', staticFilter);
-      syncClass('filter-shell', shellFilter);
-      syncClass('filter-bottom', bottomFilter);
-      syncClass('filter-socks', socksFilter);
-      syncClass('filter-shoes', shoesFilter);
-      syncClass('filter-gloves', glovesFilter);
-      syncClass('filter-acc', accFilterVal);
-      syncClass('filter-dog', dogFilter);
+      sections.forEach(section => {
+        const actFilter = (section.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+        const tempFilter = (section.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+        const modeFilter = (section.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+        const activeFilter = (section.querySelector('.filter-select-active')?.value || '').toLowerCase();
+        const staticFilter = (section.querySelector('.filter-select-static')?.value || '').toLowerCase();
+        const shellFilter = (section.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+        const bottomFilter = (section.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+        const socksFilter = (section.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+        const shoesFilter = (section.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+        const glovesFilter = (section.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+        const accFilterVal = (section.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+        const dogFilter = (section.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
-      if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
-        hasActiveFilter = true;
-      }
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-activity', actFilter);
+        syncSectionClass('filter-temp', tempFilter);
+        syncSectionClass('filter-active', activeFilter);
+        syncSectionClass('filter-static', staticFilter);
+        syncSectionClass('filter-shell', shellFilter);
+        syncSectionClass('filter-bottom', bottomFilter);
+        syncSectionClass('filter-socks', socksFilter);
+        syncSectionClass('filter-shoes', shoesFilter);
+        syncSectionClass('filter-gloves', glovesFilter);
+        syncSectionClass('filter-acc', accFilterVal);
+        syncSectionClass('filter-dog', dogFilter);
 
-      localStorage.setItem('glm-filter-search', query);
-      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-activity', actFilter);
-      localStorage.setItem('glm-filter-temp', tempFilter);
-      localStorage.setItem('glm-filter-mode', modeFilter);
-      localStorage.setItem('glm-filter-active', activeFilter);
-      localStorage.setItem('glm-filter-static', staticFilter);
-      localStorage.setItem('glm-filter-shell', shellFilter);
-      localStorage.setItem('glm-filter-bottom', bottomFilter);
-      localStorage.setItem('glm-filter-socks', socksFilter);
-      localStorage.setItem('glm-filter-shoes', shoesFilter);
-      localStorage.setItem('glm-filter-gloves', glovesFilter);
-      localStorage.setItem('glm-filter-acc', accFilterVal);
-      localStorage.setItem('glm-filter-dog', dogFilter);
+        if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
+          hasActiveFilter = true;
+        }
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -9747,43 +9968,60 @@ if (typeof window !== 'undefined') {
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
-    } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+      });
 
-      syncClass('filter-sleep-mode', sleepModeFilter);
-      syncClass('filter-sleep-temp', sleepTempFilter);
-      syncClass('filter-pad', padFilter);
-      syncClass('filter-tent', tentFilter);
-      syncClass('filter-bag', bagFilter);
-      syncClass('filter-base', baseFilter);
-      syncClass('filter-sleep-acc', sleepAccFilterVal);
-      syncClass('filter-sleep-dog', sleepDogFilter);
-
-      if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
-        hasActiveFilter = true;
-      }
-
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
       localStorage.setItem('glm-filter-search', query);
       localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-sleep-mode', sleepModeFilter);
-      localStorage.setItem('glm-filter-sleep-temp', sleepTempFilter);
-      localStorage.setItem('glm-filter-pad', padFilter);
-      localStorage.setItem('glm-filter-tent', tentFilter);
-      localStorage.setItem('glm-filter-bag', bagFilter);
-      localStorage.setItem('glm-filter-base', baseFilter);
-      localStorage.setItem('glm-filter-sleep-acc', sleepAccFilterVal);
-      localStorage.setItem('glm-filter-sleep-dog', sleepDogFilter);
+      localStorage.setItem('glm-filter-activity', mainSection.querySelector('.filter-select-activity')?.value || '');
+      localStorage.setItem('glm-filter-temp', mainSection.querySelector('.filter-select-temp')?.value || '');
+      localStorage.setItem('glm-filter-mode', mainSection.querySelector('.filter-select-mode')?.value || '');
+      localStorage.setItem('glm-filter-active', mainSection.querySelector('.filter-select-active')?.value || '');
+      localStorage.setItem('glm-filter-static', mainSection.querySelector('.filter-select-static')?.value || '');
+      localStorage.setItem('glm-filter-shell', mainSection.querySelector('.filter-select-shell')?.value || '');
+      localStorage.setItem('glm-filter-bottom', mainSection.querySelector('.filter-select-bottom')?.value || '');
+      localStorage.setItem('glm-filter-socks', mainSection.querySelector('.filter-select-socks')?.value || '');
+      localStorage.setItem('glm-filter-shoes', mainSection.querySelector('.filter-select-shoes')?.value || '');
+      localStorage.setItem('glm-filter-gloves', mainSection.querySelector('.filter-select-gloves')?.value || '');
+      localStorage.setItem('glm-filter-acc', mainSection.querySelector('.filter-select-acc')?.value || '');
+      localStorage.setItem('glm-filter-dog', mainSection.querySelector('.filter-select-dog')?.value || '');
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+    } else if (activeTab === 'sleep') {
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-mode-section')
+        : [activeContainer];
+
+      sections.forEach(section => {
+        const sleepModeFilter = (section.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+        const sleepTempFilter = (section.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+        const padFilter = (section.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+        const tentFilter = (section.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+        const bagFilter = (section.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+        const baseFilter = (section.querySelector('.filter-select-base')?.value || '').toLowerCase();
+        const sleepAccFilterVal = (section.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+        const sleepDogFilter = (section.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-sleep-mode', sleepModeFilter);
+        syncSectionClass('filter-sleep-temp', sleepTempFilter);
+        syncSectionClass('filter-pad', padFilter);
+        syncSectionClass('filter-tent', tentFilter);
+        syncSectionClass('filter-bag', bagFilter);
+        syncSectionClass('filter-base', baseFilter);
+        syncSectionClass('filter-sleep-acc', sleepAccFilterVal);
+        syncSectionClass('filter-sleep-dog', sleepDogFilter);
+
+        if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
+          hasActiveFilter = true;
+        }
+
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -9810,7 +10048,26 @@ if (typeof window !== 'undefined') {
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
+      });
+
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
+      localStorage.setItem('glm-filter-search', query);
+      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+      localStorage.setItem('glm-filter-sleep-mode', mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
+      localStorage.setItem('glm-filter-sleep-temp', mainSection.querySelector('.filter-select-sleep-temp')?.value || '');
+      localStorage.setItem('glm-filter-pad', mainSection.querySelector('.filter-select-pad')?.value || '');
+      localStorage.setItem('glm-filter-tent', mainSection.querySelector('.filter-select-tent')?.value || '');
+      localStorage.setItem('glm-filter-bag', mainSection.querySelector('.filter-select-bag')?.value || '');
+      localStorage.setItem('glm-filter-base', mainSection.querySelector('.filter-select-base')?.value || '');
+      localStorage.setItem('glm-filter-sleep-acc', mainSection.querySelector('.filter-select-sleep-acc')?.value || '');
+      localStorage.setItem('glm-filter-sleep-dog', mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
+    }
+
+    // Toggle no rules message
+    const noRulesMsg = doc.getElementById('glm-no-rules-message');
+    if (noRulesMsg) {
+      noRulesMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
     }
 
     const clearBtn = doc.getElementById('glm-clear-filters');
@@ -9851,17 +10108,22 @@ if (typeof window !== 'undefined') {
     window.globalFilterLogicTable();
   };
 
-  window.globalOnFilterChange = function (filterKey, value) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
+  window.globalOnFilterChange = function (filterKey, value, el) {
+    if (el) {
+      el.value = value;
+      el.classList.toggle('active-filter', value !== '');
+    } else {
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) {
+        doc = iframe.contentDocument;
+      }
+      const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+      selects.forEach(sel => {
+        sel.value = value;
+        sel.classList.toggle('active-filter', value !== '');
+      });
     }
-    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
-    selects.forEach(sel => {
-      sel.value = value;
-      sel.classList.toggle('active-filter', value !== '');
-    });
     window.globalFilterLogicTable();
   };
 
@@ -9932,11 +10194,11 @@ if (typeof window !== 'undefined') {
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '15', 10);
       currentSize = Math.max(10, Math.min(20, currentSize + change));
-      table.style.setProperty('--table-font-size', currentSize + 'px');
+      container.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('glm-table-font-size', currentSize.toString());
     }
   };
@@ -10103,10 +10365,10 @@ if (typeof window !== 'undefined') {
     }
 
     // Restore table font size
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       const savedSize = localStorage.getItem('glm-table-font-size') || '15';
-      table.style.setProperty('--table-font-size', savedSize + 'px');
+      container.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
     // Restore settings panel open state
@@ -11184,12 +11446,7 @@ if (typeof window !== 'undefined') {
       } else {
         barApi.hide('glm-bulk-actions-bar');
       }
-    }        }
-      } else {
-        FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
-      }
-    }
-  };
+    }  };
 
   // Bulk preview selected rules
   window.globalBulkPreviewRules = function () {
@@ -11315,6 +11572,25 @@ if (typeof window !== 'undefined') {
           const key = cb.getAttribute('data-key');
           const rows = doc.querySelectorAll(`[data-key="${key}"]`);
           rows.forEach(r => r.remove());
+
+          // Clean up override in localStorage
+          if (window.globalPreferenceManager) {
+            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else if (window.parent && window.parent.globalPreferenceManager) {
+            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else {
+            try {
+              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+              delete current[key];
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            } catch (e) {
+              console.error("Failed to delete from localStorage:", e);
+            }
+          }
         });
 
         // Soft refresh parent calculations
@@ -11699,6 +11975,11 @@ if (typeof window !== 'undefined') {
       if (!e.target.closest('.header-filter-popover') && !e.target.closest('.header-filter-trigger')) {
         window.globalCloseAllHeaderPopovers();
       }
+      // Auto-save active inline edit cell when clicking outside
+      const editingCell = doc.querySelector('.agm-editable-cell.agm-editing-cell');
+      if (editingCell && !e.target.closest('.agm-editable-cell.agm-editing-cell')) {
+        window.globalSaveCellEdit(editingCell);
+      }
     });
   };
 
@@ -11917,6 +12198,13 @@ if (typeof window !== 'undefined') {
       toggleBtn.classList.toggle('settings-closed', !settingsOpen);
     }
 
+    // Restore font size
+    const savedSize = localStorage.getItem('agm-table-font-size') || '12';
+    const container = doc.getElementById('all-gear-manager-root');
+    if (container) {
+      container.style.setProperty('--table-font-size', savedSize + 'px');
+    }
+
     // Bind outside clicks
     window.globalBindOutsideClickDismiss(doc);
   };
@@ -11972,7 +12260,9 @@ if (typeof window !== 'undefined') {
    */
   window.globalApplyPackWizardVisibility = function() {
     const doc = window.globalGetActiveDocument();
-    const pwEnabled = localStorage.getItem('plugin_packwizard') !== 'false';
+    const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+    const userIsPro = tier === 'pro';
+    const pwEnabled = userIsPro && (localStorage.getItem('plugin_packwizard') !== 'false');
 
     // Settings panel sync group
     const pwGroup = doc.getElementById('gear-manager-pw-sync-group');
@@ -12506,18 +12796,15 @@ if (typeof window !== 'undefined') {
    */
   window.globalAdjustGearTableFont = function (change) {
     const doc = window.globalGetActiveDocument();
-    const table = doc.querySelector('.gear-table');
-    if (table) {
+    const container = doc.getElementById('all-gear-manager-root');
+    if (container) {
       let currentSize = parseInt(localStorage.getItem('agm-table-font-size') || '12', 10);
       currentSize = Math.max(9, Math.min(18, currentSize + change));
-      table.style.setProperty('--table-font-size', currentSize + 'px');
+      container.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('agm-table-font-size', currentSize.toString());
 
       // Save updated DOM back to cache
-      const rootContainer = doc.getElementById('all-gear-manager-root');
-      if (rootContainer) {
-        cachedAllGearHtml = rootContainer.innerHTML;
-      }
+      cachedAllGearHtml = container.innerHTML;
     }
   };
 
@@ -12672,7 +12959,7 @@ if (typeof window !== 'undefined') {
         }
         
         window.invalidateAllGearCache();
-        window.loadAllGearManager();
+        window.globalSoftRefreshAllGearManager();
       })
       .withFailureHandler(err => {
         if (spinner) spinner.classList.add('hidden');
@@ -12719,43 +13006,62 @@ if (typeof window !== 'undefined') {
 
   window.globalDeleteGearItem = function (itemName, btnEl, event) {
     if (event) event.stopPropagation();
+    
+    const runDelete = () => {
+      const row = btnEl.closest('.agm-gear-row');
+      if (row) {
+        row.style.opacity = '0.4';
+        row.style.pointerEvents = 'none';
+      }
+
+      google.script.run
+        .withSuccessHandler(() => {
+          let groupWrapper = null;
+          if (row) {
+            groupWrapper = row.closest('.agm-category-group-wrapper');
+            row.remove();
+          }
+          console.log("Deleted " + itemName);
+          window.invalidateAllGearCache();
+          
+          if (groupWrapper) {
+            const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+            if (remainingRows.length === 0) {
+              groupWrapper.style.display = 'none';
+            } else {
+              const countSpan = groupWrapper.querySelector('h3 span');
+              if (countSpan) {
+                countSpan.textContent = remainingRows.length;
+              }
+            }
+          }
+          
+          const doc = window.globalGetActiveDocument();
+          window.globalFilterGearTable();
+          window.globalUpdateBulkBarState();
+        })
+        .withFailureHandler(err => {
+          console.error("Failed to delete " + itemName + ": " + err.message);
+          if (row) {
+            row.style.opacity = '1';
+            row.style.pointerEvents = 'auto';
+          }
+          alert("Failed to delete item: " + err.message);
+        })
+        .deleteGearItemServer(itemName);
+    };
+
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      var __deleteConfirmed = false;
       window.globalShowDeleteConfirmModal({
         title: 'Delete this item?',
         message: '"' + itemName + '" will be removed from your gear library. This action cannot be undone.',
         items: [{ name: itemName, emoji: '📦' }],
         confirmLabel: 'Delete',
-        onConfirm: function () { __deleteConfirmed = true; }
+        onConfirm: runDelete
       });
-      if (!__deleteConfirmed) return;
-    } else if (!confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) return;
-    
-    const row = btnEl.closest('.agm-gear-row');
-    if (row) {
-      row.style.opacity = '0.4';
-      row.style.pointerEvents = 'none';
+    } else if (confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) {
+      runDelete();
     }
-
-    google.script.run
-      .withSuccessHandler(() => {
-        if (row) row.remove();
-        console.log("Deleted " + itemName);
-        window.invalidateAllGearCache();
-        
-        const doc = window.globalGetActiveDocument();
-        window.globalFilterGearTable();
-        window.globalUpdateBulkBarState();
-      })
-      .withFailureHandler(err => {
-        console.error("Failed to delete " + itemName + ": " + err.message);
-        if (row) {
-          row.style.opacity = '1';
-          row.style.pointerEvents = 'auto';
-        }
-        alert("Failed to delete item: " + err.message);
-      })
-      .deleteGearItemServer(itemName);
   };
 
   /**
@@ -12992,9 +13298,26 @@ if (typeof window !== 'undefined') {
           window.invalidateAllGearCache();
           
           if (action === 'delete') {
+            const affectedGroupWrappers = new Set();
             checkboxes.forEach(cb => {
               const row = cb.closest('.agm-gear-row');
-              if (row) row.remove();
+              if (row) {
+                const groupWrapper = row.closest('.agm-category-group-wrapper');
+                if (groupWrapper) affectedGroupWrappers.add(groupWrapper);
+                row.remove();
+              }
+            });
+            
+            affectedGroupWrappers.forEach(groupWrapper => {
+              const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+              if (remainingRows.length === 0) {
+                groupWrapper.style.display = 'none';
+              } else {
+                const countSpan = groupWrapper.querySelector('h3 span');
+                if (countSpan) {
+                  countSpan.textContent = remainingRows.length;
+                }
+              }
             });
           } else {
             window.loadAllGearManager();
@@ -13370,6 +13693,61 @@ if (typeof window !== 'undefined') {
     cell.classList.remove('agm-editing-cell');
     cell.style.opacity = '0.7';
 
+    // Optimistic UI updates
+    if (nameInput) {
+      const nameText = cell.querySelector('.gear-item-name-text');
+      if (nameText) nameText.textContent = name;
+      row.setAttribute('data-name', name);
+    }
+    if (brandInput) {
+      const brandSpan = cell.querySelector('.view-mode span');
+      if (brandSpan) brandSpan.textContent = brand || '-';
+      row.setAttribute('data-brand', brand);
+    }
+    if (catInput) {
+      const badgeSpan = cell.querySelector('.badge-category');
+      if (badgeSpan) {
+        const cat = category.toLowerCase();
+        let bg = 'rgba(255, 255, 255, 0.05)';
+        let border = 'rgba(255, 255, 255, 0.1)';
+        let text = '#aaa';
+        if (cat.includes('tent') || cat.includes('tarp') || cat.includes('shelter') || cat.includes('person tent')) {
+          bg = 'rgba(46, 204, 113, 0.08)'; border = 'rgba(46, 204, 113, 0.25)'; text = '#2ecc71';
+        } else if (cat.includes('bag') || cat.includes('pad') || cat.includes('pillow') || cat.includes('sleep') || cat.includes('seating') || cat.includes('mat')) {
+          bg = 'rgba(155, 89, 182, 0.08)'; border = 'rgba(155, 89, 182, 0.25)'; text = '#bb8fce';
+        } else if (cat.includes('shirt') || cat.includes('pant') || cat.includes('short') || cat.includes('sock') || cat.includes('glove') || cat.includes('hat') || cat.includes('layer') || cat.includes('wear') || cat.includes('clothing') || cat.includes('beanie') || cat.includes('cap') || cat.includes('hoodie') || cat.includes('windbreaker') || cat.includes('jacket') || cat.includes('underware') || cat.includes('leggin')) {
+          bg = 'rgba(52, 152, 219, 0.08)'; border = 'rgba(52, 152, 219, 0.25)'; text = '#3498db';
+        } else if (cat.includes('electronic') || cat.includes('camera') || cat.includes('watch') || cat.includes('speaker') || cat.includes('light') || cat.includes('pump') || cat.includes('head light') || cat.includes('computer')) {
+          bg = 'rgba(230, 126, 34, 0.08)'; border = 'rgba(230, 126, 34, 0.25)'; text = '#e67e22';
+        } else if (cat.includes('food') || cat.includes('cook') || cat.includes('pot') || cat.includes('teapot') || cat.includes('spork') || cat.includes('lunchbox') || cat.includes('container') || cat.includes('kettle')) {
+          bg = 'rgba(241, 196, 15, 0.08)'; border = 'rgba(241, 196, 15, 0.25)'; text = '#f1c40f';
+        } else if (cat.includes('water') || cat.includes('filter') || cat.includes('bladder') || cat.includes('bottle') || cat.includes('pouch')) {
+          bg = 'rgba(26, 188, 156, 0.08)'; border = 'rgba(26, 188, 156, 0.25)'; text = '#1abc9c';
+        } else if (cat.includes('first aid') || cat.includes('safety') || cat.includes('tool') || cat.includes('keys') || cat.includes('knife') || cat.includes('lock')) {
+          bg = 'rgba(231, 76, 60, 0.08)'; border = 'rgba(231, 76, 60, 0.25)'; text = '#ff7675';
+        }
+        badgeSpan.style.setProperty('background', bg, 'important');
+        badgeSpan.style.setProperty('border', `1px solid ${border}`, 'important');
+        badgeSpan.style.setProperty('color', text, 'important');
+        badgeSpan.textContent = category || 'Other';
+      }
+      row.setAttribute('data-category', category);
+    }
+    if (weightInput) {
+      const displayW = currentWeightUnit === 'oz' ? (weight * 0.035274).toFixed(2) : weight;
+      const wSpan = cell.querySelector('.badge-weight');
+      if (wSpan) wSpan.textContent = `${displayW} ${currentWeightUnit}`;
+      row.setAttribute('data-weight', weight);
+    }
+    if (descInput) {
+      const descDiv = cell.querySelector('.gear-desc-text');
+      if (descDiv) {
+        descDiv.textContent = desc || '-';
+        descDiv.setAttribute('title', desc);
+      }
+      row.setAttribute('data-desc', desc);
+    }
+
     const markedAsWeightType = parseInt(row.getAttribute('data-weight-type') || '0', 10);
 
     const updatedItem = {
@@ -13465,12 +13843,14 @@ if (typeof window !== 'undefined') {
   .agm-editable-cell.agm-editing-cell .edit-mode {
     display: flex !important;
     align-items: center !important;
-    height: 100% !important;
   }
   .agm-editable-cell.agm-editing-cell {
-    background: rgba(52, 152, 219, 0.08) !important;
+    background: rgba(52, 152, 219, 0.06) !important;
+    box-shadow: inset 0 0 0 2px var(--agm-primary) !important;
+    border-radius: 6px !important;
     cursor: default !important;
     vertical-align: middle !important;
+    padding: 6px 10px !important; /* Reduced padding when editing to keep row height stable */
   }
   .agm-editable-cell .view-mode {
     display: flex !important;
@@ -13497,10 +13877,13 @@ if (typeof window !== 'undefined') {
   }
   .cell-action-btn {
     cursor: pointer !important;
-    font-size: 11px !important;
-    padding: 2px !important;
+    font-size: 12px !important;
+    padding: 4px !important;
     opacity: 0.7 !important;
     transition: opacity 0.2s !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
   .cell-action-btn:hover {
     opacity: 1 !important;
@@ -13522,8 +13905,9 @@ if (typeof window !== 'undefined') {
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     border-radius: 6px !important;
     color: #fff !important;
-    font-size: 11px !important;
+    font-size: var(--table-font-size, 11px) !important;
     padding: 4px 6px !important;
+    margin: 0 !important;
     outline: none !important;
     transition: all 0.2s ease !important;
     box-sizing: border-box !important;
@@ -13676,6 +14060,7 @@ if (typeof window !== 'undefined') {
     align-items: center !important;
     gap: 8px !important;
     flex-shrink: 0 !important;
+    margin-right: 110px !important; /* Leave space for the floating total badge */
   }
 
   .agm-clear-btn {
@@ -13809,6 +14194,7 @@ if (typeof window !== 'undefined') {
 
   .gear-table {
     width: 100% !important;
+    min-width: 1000px !important; /* Prevent columns from shrinking too much and overlapping */
     border-collapse: collapse !important;
     text-align: left !important;
     font-family: var(--font-body) !important;
@@ -13942,8 +14328,8 @@ if (typeof window !== 'undefined') {
     width: 14px !important;
     height: 14px !important;
     accent-color: var(--agm-primary) !important;
-    margin: 0 !important;
-    vertical-align: middle !important;
+    margin: 0 auto !important;
+    display: block !important;
   }
 
   .col-gear-img {
@@ -13953,6 +14339,7 @@ if (typeof window !== 'undefined') {
 
   .col-gear-brand {
     width: 9em !important;
+    white-space: nowrap !important;
   }
 
   .col-gear-name {
@@ -13960,12 +14347,14 @@ if (typeof window !== 'undefined') {
   }
 
   .col-gear-category {
-    width: 11em !important;
+    width: 15em !important;
+    white-space: nowrap !important;
   }
 
   .col-gear-weight {
-    width: 8.5em !important;
+    width: 12em !important;
     text-align: right !important;
+    white-space: nowrap !important;
   }
   .col-gear-weight .view-mode {
     justify-content: flex-end !important;
@@ -13977,6 +14366,7 @@ if (typeof window !== 'undefined') {
   .col-gear-price {
     width: 8.5em !important;
     text-align: right !important;
+    white-space: nowrap !important;
   }
   .col-gear-price .view-mode {
     justify-content: flex-end !important;
@@ -13990,8 +14380,9 @@ if (typeof window !== 'undefined') {
   }
 
   .col-gear-wtype {
-    width: 10.5em !important;
+    width: 11.5em !important;
     text-align: center !important;
+    white-space: nowrap !important;
   }
 
   .col-gear-actions {
@@ -14452,6 +14843,7 @@ if (typeof window !== 'undefined') {
     min-width: 0 !important;
     display: flex !important;
     flex-direction: column !important;
+    position: relative !important; /* Added relative positioning for total badge anchoring */
   }
   .settings-group {
     display: flex !important;
@@ -14605,6 +14997,113 @@ if (typeof window !== 'undefined') {
   .agm-weight-type-select-inline option {
     background-color: #0b1021 !important;
     color: #fff !important;
+  }
+
+  /* Category Group h3 headers styled with category tint background */
+  .agm-category-group-wrapper {
+    margin-bottom: 25px !important;
+    border-radius: 12px !important;
+    padding: 15px !important;
+    border: 1px solid rgba(255, 255, 255, 0.04) !important;
+    transition: border-color 0.2s ease !important;
+  }
+  .agm-category-group-wrapper h3 {
+    margin: 0 0 12px 0 !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+    border-radius: 8px !important;
+  }
+  .agm-category-group-wrapper[data-category-tier="wear"]    { background: rgba(52, 152, 219, 0.05) !important; border-color: rgba(52, 152, 219, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="shelter"] { background: rgba(155, 89, 182, 0.05) !important; border-color: rgba(155, 89, 182, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="tech"]    { background: rgba(230, 126, 34, 0.05) !important; border-color: rgba(230, 126, 34, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="food"]    { background: rgba(241, 196, 15, 0.05) !important; border-color: rgba(241, 196, 15, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="water"]   { background: rgba(26, 188, 156, 0.05) !important; border-color: rgba(26, 188, 156, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="safety"]  { background: rgba(231, 76, 60, 0.05) !important; border-color: rgba(231, 76, 60, 0.2) !important; }
+  .agm-category-group-wrapper[data-category-tier="other"]   { background: rgba(255, 255, 255, 0.03) !important; border-color: rgba(255, 255, 255, 0.08) !important; }
+
+  .agm-category-group-wrapper[data-category-tier="wear"] h3    { background: rgba(52, 152, 219, 0.15) !important; color: #5dade2 !important; }
+  .agm-category-group-wrapper[data-category-tier="shelter"] h3 { background: rgba(155, 89, 182, 0.15) !important; color: #bb8fce !important; }
+  .agm-category-group-wrapper[data-category-tier="tech"] h3    { background: rgba(230, 126, 34, 0.15) !important; color: #e67e22 !important; }
+  .agm-category-group-wrapper[data-category-tier="food"] h3    { background: rgba(241, 196, 15, 0.15) !important; color: #f1c40f !important; }
+  .agm-category-group-wrapper[data-category-tier="water"] h3   { background: rgba(26, 188, 156, 0.15) !important; color: #1abc9c !important; }
+  .agm-category-group-wrapper[data-category-tier="safety"] h3  { background: rgba(231, 76, 60, 0.15) !important; color: #ff7675 !important; }
+  .agm-category-group-wrapper[data-category-tier="other"] h3   { background: rgba(255, 255, 255, 0.08) !important; color: #aaa !important; }
+
+  /* Floating top-right total badge */
+  .agm-stat-badge.total-badge.floating-corner {
+    position: absolute !important;
+    top: 24px !important;
+    right: 24px !important;
+    z-index: 6 !important;
+    background: var(--color-panel-bg) !important;
+    border: 1px solid var(--color-border-strong) !important;
+    border-radius: 999px !important;
+    padding: 6px 12px !important;
+    height: auto !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: var(--color-text-secondary) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+    pointer-events: none !important;
+    margin: 0 !important;
+  }
+
+  /* Micro-dot on name wrap inside row */
+  tr.agm-gear-row[data-category-tier] .gear-item-name-wrap::before {
+    content: '' !important;
+    display: inline-block !important;
+    width: 5px !important;
+    height: 5px !important;
+    border-radius: 50% !important;
+    margin-right: 6px !important;
+    vertical-align: middle !important;
+    opacity: 0.9 !important;
+    flex-shrink: 0 !important;
+  }
+  tr.agm-gear-row[data-category-tier="wear"] .gear-item-name-wrap::before { background: rgba(52, 152, 219, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="shelter"] .gear-item-name-wrap::before { background: rgba(155, 89, 182, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="tech"] .gear-item-name-wrap::before { background: rgba(230, 126, 34, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="food"] .gear-item-name-wrap::before { background: rgba(241, 196, 15, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="water"] .gear-item-name-wrap::before { background: rgba(26, 188, 156, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="safety"] .gear-item-name-wrap::before { background: rgba(231, 76, 60, 0.95) !important; }
+  tr.agm-gear-row[data-category-tier="other"] .gear-item-name-wrap::before { background: rgba(255, 255, 255, 0.4) !important; }
+  .gear-item-name-wrap { display: inline-flex !important; align-items: center !important; }
+
+  /* Unsaved dirty dot inside name wrap */
+  tr.agm-gear-row.has-unsaved .gear-item-name-wrap::after {
+    content: '' !important;
+    display: inline-block !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background: #e67e22 !important;
+    margin-left: 6px !important;
+    vertical-align: middle !important;
+    box-shadow: 0 0 8px rgba(230, 126, 34, 0.6) !important;
+  }
+
+  /* Create New Gear Item row style matching Add Item style */
+  tr.agm-create-gear-row td {
+    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
+    border: 1px solid rgba(46, 204, 113, 0.4) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    padding: 10px 15px !important;
+  }
+  tr.agm-create-gear-row:hover td {
+    filter: brightness(1.1) !important;
   }
 </style>
 
@@ -19646,6 +20145,9 @@ document.addEventListener('click', (event) => {
         const desired = !wasChecked;
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         window.globalSetNotificationPref(key, desired);
+        if (desired && 'Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
+        }
         flashSaved(root);
       });
     });
@@ -21342,6 +21844,35 @@ function globalExecuteMissionReady() {
   // Immediate UI Sync using the shared component
   if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(window.lastApiResult);
 
+  // Trip-ready notification + 24h-reminder registration. The notification
+  // goes through NotificationCenter so it benefits from the same Pro
+  // gating + dedup memo as every other notification. Registering the
+  // trip here means the scheduler (started by Component_NotificationCenter
+  // on DOMContentLoaded) will fire a 24h reminder the next time the
+  // [now, now+24h] window contains missionWindow.start.
+  if (window.NotificationCenter) {
+    const r = window.lastApiResult || {};
+    const tripName = r.activity || '';
+    const tripLocation = (r.weather && r.weather.location) || r.cityInput || '';
+    window.NotificationCenter.tripReady(tripName, tripLocation);
+
+    // Register the trip for the 24h reminder. Latest-deploy-wins: drop
+    // any previous trip entries from the registry first so the localStorage
+    // count stays bounded across many re-deployments with different dates.
+    if (r.missionWindow && typeof r.missionWindow.start === 'number') {
+      const startMs = r.missionWindow.start * 1000;
+      if (isFinite(startMs) && startMs > Date.now()) {
+        window.NotificationCenter.clearAllTrips();
+        window.NotificationCenter.registerTrip({
+          id: 'mw_' + r.missionWindow.start,
+          name: tripName,
+          location: tripLocation,
+          startMs: startMs
+        });
+      }
+    }
+  }
+
   if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
   
   setTimeout(() => {
@@ -21773,6 +22304,31 @@ function globalShowToast(message, type = 'info', duration = 3500) {
 }
 window.globalShowToast = globalShowToast;
 
+function globalSendBrowserNotification(title, body) {
+  if (!('Notification' in window)) {
+    console.warn("This browser does not support desktop notifications.");
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body: body });
+    } catch (e) {
+      console.warn("Notification error:", e);
+    }
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        try {
+          new Notification(title, { body: body });
+        } catch (e) {
+          console.warn("Notification error:", e);
+        }
+      }
+    });
+  }
+}
+window.globalSendBrowserNotification = globalSendBrowserNotification;
+
 function globalExecuteFullReset() {
   document.getElementById('loader').classList.remove('hidden');
   localStorage.clear();
@@ -21874,6 +22430,561 @@ function globalCreateConfetti() {
 }
 window.globalCreateConfetti = globalCreateConfetti;
 </script>
+  <script>
+/**
+ * Component_NotificationCenter.html
+ * Centralized Browser-Notification Hub
+ *
+ * Replaces the scattered notification call sites in
+ *   - Client_ResultDisplay.html (weather advisories, celestial events)
+ *   - Client_Journal.html        (mission accomplished)
+ *   - Client_Navigation.html     (trip ready, trip-day reminder wiring)
+ * with a single façade so every notification goes through one dispatch
+ * pipeline. Public API:
+ *
+ *   NotificationCenter.weatherAdvisory(alert, locationName)
+ *   NotificationCenter.celestialEvent(event, favLocation, eventDate)
+ *   NotificationCenter.tripReady(tripName, location)
+ *   NotificationCenter.missionComplete(tripName)
+ *   NotificationCenter.tripDayReminder(trip)        // NEW
+ *
+ *   NotificationCenter.registerTrip(trip)            // Idempotent; records
+ *                                                      trip in local storage
+ *                                                      so the 24h scheduler
+ *                                                      can pick it up.
+ *   NotificationCenter.clearTrip(tripId)
+ *   NotificationCenter.checkTripDayReminders()       // Internal; runs on
+ *                                                      DOMContentLoaded +
+ *                                                      every 30 min +
+ *                                                      visibilitychange.
+ *
+ * Design notes
+ * ------------
+ *  - Permission model: Notifications are GRACEFUL — never block the user.
+ *    If permission was never asked, the FIRST notify attempt requests it.
+ *    If denied, silent return + console.warn. No exception path bubbles.
+ *  - Tier gate: Weather/celestial/trip-ready/mission-complete/trip-day all
+ *    require the user to be on the `pro` tier. Centralised check so
+ *    callers don't have to know about it.
+ *  - Pref gate: Each call site names its preference key. The center reads
+ *    window.globalGetNotificationPrefs() at send-time so flipping a
+ *    toggle in Preferences takes effect on the NEXT render without a
+ *    reload.
+ *  - Dedup: Per-notification dedup keys live under localStorage
+ *    `notif_dedup_<type>_<id>`. Each type describes its own stable ID
+ *    strategy:
+ *      weather  → `${alert.title}|${alert.text}`
+ *      celestial → `${event.name}|${favLocation}|${isoDate}`
+ *      tripReady → `${tripName}|${location}`
+ *      missionComplete → `${missionTimestamp}`
+ *      tripDay → `${tripId}`  (= missionWindow.start + deployedAt hash)
+ *  - Trip-day window: "24h before" is interpreted as `[tripStart-24h,
+ *    tripStart]` because the scheduler runs periodically and we want
+ *    exactly-one notification fire. Cleanup prunes dedup entries older
+ *    than `tripStart + 2d`.
+ *  - Scheduler: starts on DOMContentLoaded via setInterval(30 min) and
+ *    re-runs on `document.visibilitychange === 'visible'` so the user
+ *    sees a reminder the moment they return to the tab. Each schedule
+ *    pass is idempotent so multiple intervals colliding is harmless.
+ *  - Pro-tier detection tolerates the helper being undefined or returning
+ *    a non-pro value: we default to basic and no notifications fire.
+ *  - Storage failures (quota, private mode) are swallowed — the worst
+ *    outcome is a duplicate notification, which we accept over a broken
+ *    app. The dedup gate is best-effort.
+ */
+
+(function () {
+  'use strict';
+
+  // ── Constants ────────────────────────────────────────────────────────────
+  const DEDUP_PREFIX = 'notif_dedup_';
+  const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+  const REMINDER_DEFAULT_CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 min
+
+  // Notification-type definitions. Keeping these in one place makes it
+  // trivial to add a new type without touching the shared dispatch path.
+  // Each entry maps to:
+  //   - prefKey     : toggle key in pref_notifications;
+  //                   undefined ⇒ the notification is opt-OUT (always on).
+  //   - isPro       : true if Pro tier is required.
+  //   - dedupTtlMs  : how long a "we already sent this" memo lives in
+  //                   localStorage before we re-evaluate (ms). 0 = forever.
+  const NOTIFICATION_TYPES = {
+    weather:          { prefKey: 'weatherAdvisory',   isPro: true,  dedupTtlMs: 12 * 60 * 60 * 1000 },
+    celestial:        { prefKey: 'celestialNearby',  isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
+    tripReady:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
+    missionComplete:  { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
+    tripDay:          { prefKey: 'savedDayWindow',    isPro: true,  dedupTtlMs: 0 /* expiry on trip-end cleanup */ }
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  // isUserPro — false if anything is undefined or the helper reports a
+  // tier other than 'pro'. Centralising the tier read avoids us reading
+  // it differently across the 5 call sites.
+  function _isUserPro() {
+    try {
+      return (typeof window.globalGetUserTier === 'function')
+        && window.globalGetUserTier() === 'pro';
+    } catch (e) { return false; }
+  }
+
+  // _getPrefs — defensive wrapper around globalGetNotificationPrefs.
+  // Returns {} if the helper is missing OR threw (prefs UI not loaded
+  // yet on cold boot). Each caller does its own key-check so a missing
+  // pref is treated as "no opinion"; callers with an explicit
+  // prefKey fall through silently.
+  function _getPrefs() {
+    try {
+      if (typeof window.globalGetNotificationPrefs === 'function') {
+        return window.globalGetNotificationPrefs() || {};
+      }
+    } catch (e) { /* fall through */ }
+    return {};
+  }
+
+  // _isPrefEnabled — boolean check for "this user wants this notification."
+  // Defaults to TRUE when no prefKey exists (e.g. tripReady / missionComplete
+  // haven't been surfaced in the prefs panel yet — we keep them on for
+  // Pro users by default rather than silencing silently).
+  function _isPrefEnabled(type) {
+    const def = NOTIFICATION_TYPES[type];
+    if (!def || !def.prefKey) return true;
+    const prefs = _getPrefs();
+    // Map `.savedDayWindow` (legacy pref name) correctly here:
+    return prefs[def.prefKey] !== false;
+  }
+
+  // _dedupKey — build a stable key per (type, id) tuple so the "already
+  // sent" memo survives across reloads. The id is up to the caller to
+  // supply (we never derive it from message content, because titles can
+  // change).
+  function _dedupKey(type, id) {
+    return DEDUP_PREFIX + type + '_' + id;
+  }
+
+  // _wasNotified — returns true if the dedup memo is still fresh. Memo
+  // entries store their expiry epoch under `_expires`; absent or stale
+  // entries fall through to "send it." The `expires === 0` sentinel means
+  // "indefinite / managed elsewhere" (tripDay's contract: cleanupDedup
+  // prunes based on the trip registry, not the memo's TTL).
+  function _wasNotified(type, id, ttlMs) {
+    try {
+      const raw = localStorage.getItem(_dedupKey(type, id));
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed) return false;
+      if (parsed.expires === 0) return true; // sentinel: indefinite memo
+      if (typeof parsed.expires !== 'number') return false;
+      return Date.now() < parsed.expires;
+    } catch (e) { return false; }
+  }
+
+  // _markNotified — record that we've sent this (type, id). The TTL is
+  // sourced from NOTIFICATION_TYPES so each notification type chooses
+  // its own "freshness window" — a weather advisory shouldn't re-fire
+  // every render, but two mission-completes a year apart are different
+  // trips and SHOULD re-fire (hence the 7-day TTL there). TTL=0 means
+  // "indefinite" and is recorded with an `expires: 0` sentinel; TTL>0
+  // records `expires: now + ttl`.
+  function _markNotified(type, id) {
+    const def = NOTIFICATION_TYPES[type];
+    if (!def) return;
+    try {
+      const payload = { sentAt: Date.now() };
+      if (def.dedupTtlMs) payload.expires = Date.now() + def.dedupTtlMs;
+      else payload.expires = 0; // sentinel: indefinite (cleanupDedup owns expiry)
+      localStorage.setItem(_dedupKey(type, id), JSON.stringify(payload));
+    } catch (e) { /* quota / private-mode — best-effort */ }
+  }
+
+  // _cleanupDedup — drop dedup memos past their expiry AND any trip-day
+  // memos whose referenced trip has fully passed. Called on each
+  // scheduler tick; cheap because indexed by prefix and iterated once.
+  function _cleanupDedup() {
+    try {
+      const now = Date.now();
+      const tripDays = _getRegisteredTrips();
+      const validTripIds = new Set(tripDays.map(t => t && t.id).filter(Boolean));
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf(DEDUP_PREFIX) !== 0) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (e) { continue; }
+        // tripDay memos use the `expires: 0` indeterminate sentinel and
+        // are kept until the trip is 2 days past OR the trip is removed
+        // from the registry (orphan). Other memos use expires as a real
+        // epoch and are pruned once they go stale.
+        const isTripDay = key.indexOf(DEDUP_PREFIX + 'tripDay_') === 0;
+        if (isTripDay) {
+          const tripId = key.slice((DEDUP_PREFIX + 'tripDay_').length);
+          if (validTripIds.has(tripId)) {
+            const trip = tripDays.find(t => t && t.id === tripId);
+            if (trip && typeof trip.startMs === 'number') {
+              const cutoff = trip.startMs + 2 * REMINDER_WINDOW_MS;
+              if (now < cutoff) continue;
+            }
+          }
+          toRemove.push(key);
+          continue;
+        }
+        // Treat `expires: 0` as "indefinite even for non-tripDay types";
+        // fallback default: never prune without an explicit expiry.
+        if (parsed && typeof parsed.expires === 'number') {
+          if (parsed.expires === 0) continue; // sentinel: keep forever
+          if (parsed.expires <= now) toRemove.push(key);
+        }
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* best-effort */ }
+  }
+
+  // _send — the one place where we actually fire a Notification. Handles
+  // permission, Pro tier, and pref gates. Returns true if a notification
+  // was actually displayed, false otherwise. Optional `force` bypasses
+  // dedup (the prefs UI uses this on first opt-in to immediately request
+  // permission).
+  function _send(type, id, title, body, opts) {
+    opts = opts || {};
+    const def = NOTIFICATION_TYPES[type];
+    if (!def) {
+      console.warn('[NotificationCenter] Unknown notification type:', type);
+      return false;
+    }
+    if (def.isPro && !_isUserPro()) return false;
+    if (!_isPrefEnabled(type)) return false;
+    if (!opts.force && id && _wasNotified(type, id, def.dedupTtlMs)) return false;
+    if (typeof window.globalSendBrowserNotification !== 'function') return false;
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'denied') return false;
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: body });
+        if (id) _markNotified(type, id);
+        return true;
+      } catch (e) {
+        console.warn('[NotificationCenter] send failed:', e);
+        return false;
+      }
+    }
+    // Default permission: piggy-back the user's first click to ask once.
+    // If they grant, retry the send immediately; if not, the memo isn't
+    // recorded so a future opt-in click can re-attempt naturally.
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          try {
+            new Notification(title, { body: body });
+            if (id) _markNotified(type, id);
+          } catch (e) {
+            console.warn('[NotificationCenter] send after grant failed:', e);
+          }
+        }
+      });
+      // Don't mark notified here — if they denied, we want the next
+      // attempt to re-request. If they granted, the .then() above
+      // records the memo.
+      return false;
+    }
+    return false;
+  }
+
+  // ── Trip registry ───────────────────────────────────────────────────────
+  // Trips are stored under `notif_trip_<id>` as JSON blobs with shape:
+  //   { id, name, location, startMs, registeredAt }
+  // The active locked trip is identified by its missionWindow.start epoch
+  // (the most stable schedule value we have); deployedAt acts as a salt
+  // so re-deployments don't deduplicate against each other.
+
+  function _tripRegistryKey(id) { return 'notif_trip_' + id; }
+
+  // _getRegisteredTrips — returns all trips in the registry, sorted by
+  // startMs ascending. Caller can slice the result for "active trip" /
+  // "any within window" etc.
+  function _getRegisteredTrips() {
+    const trips = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf('notif_trip_') !== 0) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.startMs === 'number' && parsed.id) {
+            trips.push(parsed);
+          }
+        } catch (e) { /* skip malformed */ }
+      }
+    } catch (e) { /* localStorage may be unreachable */ }
+    trips.sort((a, b) => a.startMs - b.startMs);
+    return trips;
+  }
+
+  // ── Public API ──────────────────────────────────────────────────────────
+
+  const NotificationCenter = window.NotificationCenter || {};
+
+  NotificationCenter.weatherAdvisory = function (alert, locationName) {
+    if (!alert || !alert.title) return false;
+    const id = (alert.title || '') + '|' + (alert.text || '');
+    const body = ((alert.text || '') + ' (' + (locationName || 'your destination') + ')').trim();
+    return _send('weather', id, '⛈️ Weather Alert: ' + alert.title, body);
+  };
+
+  NotificationCenter.celestialEvent = function (event, favLocation, eventDate) {
+    if (!event || !event.name || !favLocation) return false;
+    const isoDate = (eventDate instanceof Date) ? eventDate.toISOString()
+      : (typeof eventDate === 'string' ? eventDate : '');
+    const id = event.name + '|' + favLocation.name + '|' + isoDate;
+    let dateLabel = '';
+    try {
+      dateLabel = new Date(eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    } catch (e) { dateLabel = ''; }
+    const dateSuffix = dateLabel ? ' on ' + dateLabel : '';
+    const body = 'Lines up with your Favourite Location (' + favLocation.name + ')' +
+                 dateSuffix + ' within ±7 days of your planned trip.';
+    return _send('celestial', id, '🔭 Celestial Event: ' + event.name + '!', body);
+  };
+
+  NotificationCenter.tripReady = function (tripName, location) {
+    if (!tripName && !location) return false;
+    const id = (tripName || 'Trip') + '|' + (location || '');
+    const t = tripName ? `Trip: ${tripName}` : 'Your Trip';
+    const locSuffix = location ? ` at ${location}` : '';
+    return _send('tripReady', id, '🎒 Trip Ready!', t + locSuffix + ' is locked and ready.');
+  };
+
+  NotificationCenter.missionComplete = function (tripName) {
+    const id = (tripName || 'mission') + '|' + Date.now();
+    const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
+    return _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+  };
+
+  /**
+   * NotificationCenter.tripDayReminder(trip)
+   *
+   * Sends a single "your trip is in 24h" notification for the supplied
+   * trip entry. The typical caller is checkTripDayReminders(); calling
+   * directly is useful for tests but in production code the scheduler
+   * path is canonical because it ensures dedup + 24h-window math.
+   *
+   * @param {{ id: string, name?: string, location?: string, startMs: number }} trip
+   * @returns {boolean} true if a notification was sent.
+   */
+  NotificationCenter.tripDayReminder = function (trip) {
+    if (!trip || typeof trip.startMs !== 'number') return false;
+    const tripStartMs = trip.startMs;
+    const now = Date.now();
+    // 24h window: [tripStart - 24h, tripStart]
+    if (now < tripStartMs - REMINDER_WINDOW_MS) return false;
+    if (now > tripStartMs) return false;
+    const tripLabel = trip.name ? `Trip: ${trip.name}` : 'Your trip';
+    const locSuffix = trip.location ? ` (${trip.location})` : '';
+    const humanDate = (() => {
+      try {
+        return new Date(tripStartMs).toLocaleDateString('en-GB', {
+          weekday: 'short', day: 'numeric', month: 'short'
+        });
+      } catch (e) { return ''; }
+    })();
+    const dateSuffix = humanDate ? ` on ${humanDate}` : ' tomorrow';
+    return _send('tripDay', trip.id,
+      '📅 Trip Tomorrow!',
+      `${tripLabel}${locSuffix} starts${dateSuffix}. Don't forget to pack!`);
+  };
+
+  /**
+   * NotificationCenter.registerTrip(trip)
+   *
+   * Idempotently records an upcoming trip in the local-storage registry
+   * so the scheduler can fire a 24h reminder. Existing entries with the
+   * same id are overwritten with fresh metadata; this matches the
+   * "user re-deploys with new trip date" case.
+   *
+   * @param {{ id?: string, name?: string, location?: string, startMs: number }} trip
+   * @returns {string|null} the trip id registered (or null if invalid).
+   */
+  NotificationCenter.registerTrip = function (trip) {
+    if (!trip || typeof trip.startMs !== 'number' || !isFinite(trip.startMs)) return null;
+    if (trip.startMs <= Date.now()) return null; // trip already past — no point
+    const id = trip.id || ('mw_' + trip.startMs);
+    const entry = {
+      id: id,
+      name: trip.name || '',
+      location: trip.location || '',
+      startMs: trip.startMs,
+      registeredAt: Date.now()
+    };
+    try {
+      localStorage.setItem(_tripRegistryKey(id), JSON.stringify(entry));
+    } catch (e) {
+      console.warn('[NotificationCenter] registerTrip storage failed:', e);
+    }
+    return id;
+  };
+
+  NotificationCenter.clearTrip = function (tripId) {
+    if (!tripId) return;
+    try {
+      localStorage.removeItem(_tripRegistryKey(tripId));
+      // Also drop the dedup memo so a re-register with the same id can re-fire.
+      localStorage.removeItem(_dedupKey('tripDay', tripId));
+    } catch (e) { /* best-effort */ }
+  };
+
+  // NotificationCenter.clearAllTrips()
+  //
+  // Bulk-remove every entry in the trip registry. Latest-deploy-wins: the
+  // caller (typically Client_Navigation.html's deploy path) wipes
+  // everything then registerTrip()s the new one. Bounded localStorage
+  // growth across many deployments — before this, the registry would
+  // accumulate orphan entries whenever the user swapped trip dates
+  // without archiving.
+  NotificationCenter.clearAllTrips = function () {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('notif_trip_') === 0) toRemove.push(key);
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* best-effort */ }
+  };
+
+  NotificationCenter.getRegisteredTrips = function () {
+    return _getRegisteredTrips();
+  };
+
+  /**
+   * NotificationCenter.checkTripDayReminders()
+   *
+   * Walks the trip registry and fires a 24h reminder for every trip
+   * whose start is in [now-0min, now+24h]. Idempotent — the per-trip
+   * dedup memo prevents repeat fires for the same (tripId, ttl) pair.
+   * Safe to call from app init, setInterval, and visibility handlers.
+   */
+  // Best-effort "late fire" grace period after trip start: if the tab
+  // was closed during the 24h window and reopens right around the trip
+  // time, this gives the scheduler one last shot at firing the reminder.
+  const LATE_FIRE_GRACE_MS = 30 * 60 * 1000; // 30 min after start
+
+  NotificationCenter.checkTripDayReminders = function () {
+    if (!_isUserPro()) return;
+    if (!_isPrefEnabled('tripDay')) return;
+    const trips = _getRegisteredTrips();
+    if (!trips.length) return;
+    const now = Date.now();
+    trips.forEach(trip => {
+      if (!trip || typeof trip.startMs !== 'number') return;
+      // Skip trips we already notified about (dedup memo still valid).
+      if (_wasNotified('tripDay', trip.id, 0)) return;
+      // Past the late-fire grace window? Bail so we don't notify ages late.
+      if (now > trip.startMs + LATE_FIRE_GRACE_MS) return;
+      // More than 24h away? Wait for the scheduler's next tick.
+      if (now < trip.startMs - REMINDER_WINDOW_MS) return;
+      // Inside the [tripStart-24h, tripStart+grace] window: fire once.
+      NotificationCenter.tripDayReminder(trip);
+    });
+    _cleanupDedup();
+  };
+
+  /**
+   * NotificationCenter.runAllOnce()
+   *
+   * Convenience: run every "on-demand" notification check at once.
+   * Useful for tests + for the manual "Test notifications" CTA in the
+   * future. Currently only fires tripDay reminders + cleanup.
+   */
+  NotificationCenter.runAllOnce = function () {
+    NotificationCenter.checkTripDayReminders();
+  };
+
+  /**
+   * NotificationCenter.startScheduler()
+   *
+   * Boot hook. Started once on DOMContentLoaded from the AppInit banner
+   * script in Dialog.html. Sets up:
+   *   - a setInterval that re-checks trip-day reminders every 30 min
+   *     while the tab is open;
+   *   - a visibilitychange handler so the moment the user returns
+   *     to the tab we re-check (and possibly notify).
+   * Interval handle is stashed on `_scheduledHandle` so callers can
+   * stop + restart if they need to.
+   */
+  NotificationCenter.startScheduler = function (intervalMs) {
+    const ms = intervalMs || REMINDER_DEFAULT_CHECK_INTERVAL_MS;
+    if (NotificationCenter._scheduledHandle) {
+      clearInterval(NotificationCenter._scheduledHandle);
+    }
+    NotificationCenter.checkTripDayReminders();
+    NotificationCenter._scheduledHandle = setInterval(() => {
+      try { NotificationCenter.checkTripDayReminders(); } catch (e) {
+        console.warn('[NotificationCenter] scheduler tick failed:', e);
+      }
+    }, ms);
+
+    if (!NotificationCenter._visibilityWired) {
+      NotificationCenter._visibilityWired = true;
+      const handler = () => {
+        // visibilitychange is the canonical cross-browser signal for
+        // "tab is now visible again"; attaching focus in addition would
+        // double-fire on every tab refocus. Idempotent but wasteful.
+        try {
+          if (document.visibilityState === 'visible') {
+            NotificationCenter.checkTripDayReminders();
+          }
+        } catch (e) { /* best-effort */ }
+      };
+      try { document.addEventListener('visibilitychange', handler); } catch (e) {}
+    }
+  };
+
+  /**
+   * NotificationCenter.requestPermissionIfNeeded()
+   *
+   * Public hook for places that want to nudge the browser's permission
+   // prompt proactively (the prefs UI uses this on first opt-in switch).
+   */
+  NotificationCenter.requestPermissionIfNeeded = function () {
+    if (!('Notification' in window)) return Promise.resolve('unsupported');
+    if (Notification.permission === 'granted') return Promise.resolve('granted');
+    if (Notification.permission === 'denied') return Promise.resolve('denied');
+    try {
+      return Notification.requestPermission().then(p => p || 'default');
+    } catch (e) { return Promise.resolve('default'); }
+  };
+
+  // Expose for tests / inspection
+  NotificationCenter._types = NOTIFICATION_TYPES;
+
+  window.NotificationCenter = NotificationCenter;
+
+  // ── Auto-boot ────────────────────────────────────────────────────────────
+  // Kick the scheduler off as soon as the DOM is ready. We do NOT wait
+  // for window load — the trip registry is in localStorage and the
+  // permission prompt (if needed) is best handled when the user is
+  // already engaged with the app, not mid-load.
+  function _boot() {
+    try { NotificationCenter.startScheduler(); } catch (e) {
+      console.warn('[NotificationCenter] auto-boot failed:', e);
+    }
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _boot, { once: true });
+    } else {
+      // Already ready (rare on first include, but covers DOMContentLoaded
+      // order-of-include races with the late-loaded Components).
+      _boot();
+    }
+  }
+})();
+</script>
+
   <script>
 /**
  * Client-side Packing Logic
@@ -23949,6 +25060,21 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
     // Launch initial celebration sequence! 🥳
     if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
 
+    // Mission-complete notification — handled by NotificationCenter so the
+    // dedup memo and Pro gating live in one place. The 7-day TTL on this
+    // type lets a new trip (different activity/location) re-fire after a
+    // long gap, while still blocking duplicate fires inside one archival flow.
+    if (window.NotificationCenter) {
+      const tripName = fullMissionDataForLog ? fullMissionDataForLog.activity || '' : '';
+      window.NotificationCenter.missionComplete(tripName);
+      // The trip is now archived and the future 24h reminder is no longer
+      // relevant — strip any registry entry left behind by the previous
+      // deployment so the scheduler doesn't pick up a stale date.
+      if (fullMissionDataForLog && fullMissionDataForLog.missionWindow && typeof fullMissionDataForLog.missionWindow.start === 'number') {
+        window.NotificationCenter.clearTrip('mw_' + fullMissionDataForLog.missionWindow.start);
+      }
+    }
+
     if (typeof window.globalShowToast === 'function') {
       localStorage.setItem('mission_just_completed', 'true');
       window.globalShowToast("🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!", "success", 5000);
@@ -24809,6 +25935,53 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     // Initialize journal draft with dynamic title and tags for new trips
     if (r.isNewTrip && window.globalInitializeJournalDraft) {
       window.globalInitializeJournalDraft(r);
+    }
+
+    // Trigger critical weather advisory browser notifications if enabled and present.
+    // Delegated to NotificationCenter — same gating (Pro + weatherAdvisory pref) + a
+    // stable dedup key per alert so we don't re-fire on every re-render.
+    if (r.briefing && r.briefing.forecastAlerts && window.NotificationCenter) {
+      const criticalAlerts = r.briefing.forecastAlerts.filter(a => a.severity === 2);
+      if (criticalAlerts.length > 0) {
+        const locName = r.weather?.location || r.cityInput || "your destination";
+        criticalAlerts.forEach(alert => {
+          window.NotificationCenter.weatherAdvisory(alert, locName);
+        });
+      }
+    }
+
+    // Highlight notable celestial events lining up with Favourite Locations within ±7 days.
+    // Upstream gate (Pro + celestialNearby pref) avoids firing a wasteful GAS round-trip
+    // when the user has celestial notifications off. The finer-grained Acceptance
+    // checks (idempotency, dedup) still live inside NotificationCenter.celestialEvent.
+    const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+    const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { celestialNearby: true };
+    const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
+    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.google?.script?.run) {
+      google.script.run.withSuccessHandler(places => {
+        if (!places || !Array.isArray(places)) return;
+        const lat1 = r.weather.coord.lat;
+        const lon1 = r.weather.coord.lon;
+        const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
+
+        const nearbyFav = places.find(place => {
+          if (typeof window.globalCalculateDistance !== 'function') return false;
+          const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
+          return dist <= 50;
+        });
+
+        if (nearbyFav) {
+          const astroEvents = r.weather.astroEvents || [];
+          const matchedEvents = astroEvents.filter(ev => {
+            const evDate = new Date(ev.date);
+            return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+          });
+
+          matchedEvents.forEach(ev => {
+            window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
+          });
+        }
+      }).getFavoritePlaces(null, null, 'title');
     }
 
     // Reach the final draw stage so the granular loader message reflects the

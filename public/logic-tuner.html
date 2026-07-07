@@ -1,4 +1,953 @@
-<?!= include('Component_GearPreviewOverlay'); ?>
+<script>
+  /**
+   * Reusable Gear Preview Overlay Component.
+   * Renders a vector figure layout of clothing or sleep gear inside a beautiful modal.
+   */
+
+  function getGearIcon(val, defaultIcon) {
+    if (!val || val === '-') return defaultIcon;
+    const emojiRegex = /^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
+    const match = val.match(emojiRegex);
+    return match ? match[0] : defaultIcon;
+  }
+
+  function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
+    const act = activityText.toLowerCase();
+    
+    if (isSleep) {
+      return `
+        <svg width="340" height="340" viewBox="0 0 200 200" style="width:100%; max-width:320px; height:auto;">
+          <path d="M10 160 L40 120 L75 160 Z" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+          <path d="M50 160 L90 100 L130 160 Z" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+          <line x1="5" y1="160" x2="195" y2="160" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+          
+          <polygon points="20,160 100,50 180,160" fill="rgba(46,204,113,0.03)" stroke="${gear.tent !== '-' ? '#2ecc71' : 'rgba(46,204,113,0.2)'}" stroke-width="2.5" stroke-dasharray="${gear.tent !== '-' ? 'none' : '4,4'}" />
+          <polygon points="35,160 100,65 165,160" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
+          
+          <rect x="50" y="148" width="100" height="8" rx="2" fill="${gear.pad !== '-' ? 'rgba(230,126,34,0.15)' : 'none'}" stroke="${gear.pad !== '-' ? '#e67e22' : 'rgba(230,126,34,0.2)'}" stroke-width="1.5" stroke-dasharray="${gear.pad !== '-' ? 'none' : '3,3'}" />
+          
+          <rect x="55" y="132" width="22" height="12" rx="4" fill="${gear.accessories !== '-' ? 'rgba(52,152,219,0.2)' : 'none'}" stroke="${gear.accessories !== '-' ? '#3498db' : 'rgba(52,152,219,0.2)'}" stroke-width="1.5" />
+          
+          <path d="M 72 130 L 142 135 C 152 136, 152 148, 142 149 L 72 147 C 62 147, 62 130, 72 130 Z" fill="${gear.bag !== '-' ? 'rgba(155,89,182,0.2)' : 'none'}" stroke="${gear.bag !== '-' ? '#9b59b6' : 'rgba(155,89,182,0.2)'}" stroke-width="2" />
+                
+          <circle cx="70" cy="122" r="7" fill="rgba(255,255,255,0.15)" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
+          <path d="M 64 130 C 64 125, 76 125, 76 130 Z" fill="none" stroke="${gear.base !== '-' ? '#1abc9c' : 'rgba(26,188,156,0.2)'}" stroke-width="1.5"/>
+          
+          ${(hasDog && gear.dog !== '-') ? `
+            <!-- Separated Dog Frame -->
+            <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+            <!-- Scaled up Dog Shape -->
+            <g transform="translate(138, 120) scale(1.65)">
+              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
+              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
+            </g>
+          ` : ''}
+          
+          <circle cx="100" cy="65" r="6" class="preview-hotspot hs-tent" data-layer="tent"/>
+          <circle cx="110" cy="152" r="6" class="preview-hotspot hs-pad" data-layer="pad"/>
+          <circle cx="66" cy="132" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
+          <circle cx="108" cy="140" r="6" class="preview-hotspot hs-bag" data-layer="bag"/>
+          <circle cx="70" cy="122" r="6" class="preview-hotspot hs-base" data-layer="base"/>
+          ${(hasDog && gear.dog !== '-') ? `<circle cx="170" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+          <text x="100" y="47" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="tent" style="opacity: ${gear.tent !== '-' ? '1' : '0.22'};">${getGearIcon(gear.tent, '⛺')}</text>
+          <text x="110" y="137" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="pad" style="opacity: ${gear.pad !== '-' ? '1' : '0.22'};">${getGearIcon(gear.pad, '💤')}</text>
+          <text x="108" y="123" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bag" style="opacity: ${gear.bag !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bag, '🛌')}</text>
+          <text x="70" y="105" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="base" style="opacity: ${gear.base !== '-' ? '1' : '0.22'};">${getGearIcon(gear.base, '👕')}</text>
+          <text x="48" y="132" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🎒')}</text>
+          ${(hasDog && gear.dog !== '-') ? `<text x="186" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+        </svg>
+      `;
+    }
+    
+    let actionFigureSvg = '';
+    const hasCarry = (gear.static && gear.static !== '-');
+    let packSvg = '';
+    
+    let headX = 100, headY = 42;
+    let torsoX = 100, torsoY = 70;
+    let handX = 76, handY = 71;
+    let legX = 94, legY = 120;
+    let footLeftX = 84, footLeftY = 152;
+    let footRightX = 112, footRightY = 152;
+    let backX = 92, backY = 70;
+    
+    if (act.includes('bike') || act.includes('cycl')) {
+      headX = 106; headY = 52;
+      torsoX = 104; torsoY = 78;
+      handX = 132; handY = 88;
+      legX = 97; legY = 121;
+      footLeftX = 75; footLeftY = 145;
+      footRightX = 100; footRightY = 142;
+      backX = 83; backY = 82;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="76" y="72" width="14" height="26" rx="4" transform="rotate(-15, 83, 85)" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Straps -->
+        <path d="M 80 73 C 76 73, 76 92, 80 92" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Bike wheels and frame -->
+        <circle cx="70" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
+        <circle cx="150" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
+        <polyline points="70,142 110,142 135,108 95,108 70,142" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="110" y1="142" x2="98" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="150" y1="142" x2="138" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="130" y1="88" x2="142" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+
+        <!-- Fatter Cycling Silhouette -->
+        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Arm (filled logic via double stroke) -->
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <!-- Leg (filled logic via double stroke) -->
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    } else if (act.includes('run')) {
+      headX = 112; headY = 40;
+      torsoX = 108; torsoY = 70;
+      handX = 122; handY = 76;
+      legX = 115; legY = 107;
+      footLeftX = 78; footLeftY = 137;
+      footRightX = 138; footRightY = 124;
+      backX = 89; backY = 74;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="82" y="64" width="14" height="26" rx="4" transform="rotate(-10, 89, 77)" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Straps -->
+        <path d="M 86 65 C 82 65, 82 84, 86 84" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Fatter Running Silhouette -->
+        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        
+        <!-- Arms -->
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
+        
+        <!-- Legs -->
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    } else {
+      headX = 100; headY = 42;
+      torsoX = 100; torsoY = 70;
+      handX = 76; handY = 71;
+      legX = 94; legY = 120;
+      footLeftX = 84; footLeftY = 152;
+      footRightX = 112; footRightY = 152;
+      backX = 78; backY = 78;
+      
+      packSvg = `
+        <!-- Backpack shape -->
+        <rect x="71" y="66" width="14" height="28" rx="4" fill="${hasCarry ? 'rgba(46,204,113,0.3)' : 'rgba(255,255,255,0.05)'}" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="2" />
+        <!-- Backpack straps -->
+        <path d="M 71 72 C 67 72, 67 86, 71 86" fill="none" stroke="${hasCarry ? '#2ecc71' : 'rgba(255,255,255,0.2)'}" stroke-width="1.5" />
+      `;
+      
+      actionFigureSvg = `
+        <!-- Hiking poles -->
+        <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+        <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+ 
+        <!-- Fatter Hiker Silhouette -->
+        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        
+        <!-- Arms -->
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        
+        <!-- Legs -->
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    }
+
+    const leftShoe = `<ellipse cx="${footLeftX}" cy="${footLeftY}" rx="6" ry="3" fill="${gear.shoes !== '-' ? '#e74c3c' : 'none'}" stroke="${gear.shoes !== '-' ? '#e74c3c' : 'rgba(255,255,255,0.3)'}" stroke-width="1.5" />`;
+    const rightShoe = `<ellipse cx="${footRightX}" cy="${footRightY}" rx="6" ry="3" fill="${gear.shoes !== '-' ? '#e74c3c' : 'none'}" stroke="${gear.shoes !== '-' ? '#e74c3c' : 'rgba(255,255,255,0.3)'}" stroke-width="1.5" />`;
+    const leftSock = `<line x1="${footLeftX - 1}" y1="${footLeftY - 3}" x2="${footLeftX - 1}" y2="${footLeftY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
+    const rightSock = `<line x1="${footRightX - 1}" y1="${footRightY - 3}" x2="${footRightX - 1}" y2="${footRightY - 8}" stroke="${gear.socks !== '-' ? '#f1c40f' : 'rgba(255,255,255,0.1)'}" stroke-width="2.5" />`;
+
+    let dogSvg = '';
+    if (hasDog && gear.dog && gear.dog !== '-') {
+      dogSvg = `
+        <!-- Separated Dog Frame -->
+        <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
+        <!-- Scaled up Dog Shape -->
+        <g transform="translate(15, 118) scale(1.65)">
+          <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
+          <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
+          <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
+        </g>
+      `;
+    }
+
+    return `
+      <svg width="340" height="340" viewBox="0 0 200 200" style="width:100%; max-width:320px; height:auto;">
+        <line x1="15" y1="158" x2="185" y2="158" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
+        ${packSvg}
+        ${actionFigureSvg}
+        ${leftSock}
+        ${rightSock}
+        ${leftShoe}
+        ${rightShoe}
+        ${dogSvg}
+        
+        <circle cx="${headX}" cy="${headY}" r="6" class="preview-hotspot hs-accessories" data-layer="accessories"/>
+        <circle cx="${torsoX}" cy="${torsoY - 5}" r="6" class="preview-hotspot hs-active" data-layer="active"/>
+        <circle cx="${backX}" cy="${backY}" r="6" class="preview-hotspot hs-static" data-layer="static"/>
+        <circle cx="${torsoX + 6}" cy="${torsoY + 12}" r="6" class="preview-hotspot hs-shell" data-layer="shell"/>
+        <circle cx="${handX}" cy="${handY}" r="6" class="preview-hotspot hs-gloves" data-layer="gloves"/>
+        <circle cx="${legX}" cy="${legY}" r="6" class="preview-hotspot hs-bottom" data-layer="bottom"/>
+        <circle cx="${footLeftX - 1}" cy="${footLeftY - 6}" r="6" class="preview-hotspot hs-socks" data-layer="socks"/>
+        <circle cx="${footRightX}" cy="${footRightY}" r="6" class="preview-hotspot hs-shoes" data-layer="shoes"/>
+        ${(hasDog && gear.dog !== '-') ? `<circle cx="48" cy="142" r="6" class="preview-hotspot hs-dog" data-layer="dog"/>` : ''}
+
+        <text x="${headX}" y="${headY - 16}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="accessories" style="opacity: ${gear.accessories !== '-' ? '1' : '0.22'};">${getGearIcon(gear.accessories, '🧢')}</text>
+        <text x="${torsoX + 22}" y="${torsoY - 5}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="active" style="opacity: ${gear.active !== '-' ? '1' : '0.22'};">${getGearIcon(gear.active, '👕')}</text>
+        <text x="${backX - 22}" y="${backY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="static" style="opacity: ${gear.static !== '-' ? '1' : '0.22'};">${getGearIcon(gear.static, '🧥')}</text>
+        <text x="${torsoX + 28}" y="${torsoY + 12}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shell" style="opacity: ${gear.shell !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shell, '🛡️')}</text>
+        <text x="${handX - 18}" y="${handY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="gloves" style="opacity: ${gear.gloves !== '-' ? '1' : '0.22'};">${getGearIcon(gear.gloves, '🧤')}</text>
+        <text x="${legX + 20}" y="${legY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="bottom" style="opacity: ${gear.bottom !== '-' ? '1' : '0.22'};">${getGearIcon(gear.bottom, '👖')}</text>
+        <text x="${footLeftX - 19}" y="${footLeftY - 6}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="socks" style="opacity: ${gear.socks !== '-' ? '1' : '0.22'};">${getGearIcon(gear.socks, '🧦')}</text>
+        <text x="${footRightX + 18}" y="${footRightY}" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="shoes" style="opacity: ${gear.shoes !== '-' ? '1' : '0.22'};">${getGearIcon(gear.shoes, '👟')}</text>
+        ${(hasDog && gear.dog !== '-') ? `<text x="30" y="142" font-size="14" text-anchor="middle" class="preview-hotspot preview-icon-label" data-layer="dog" style="opacity: 1;">${getGearIcon(gear.dog, '🐕')}</text>` : ''}
+      </svg>
+    `;
+  }
+
+  /**
+   * Main Standalone Reusable Gear Preview Dialog function.
+   * Renders overlay on screen with parameters.
+   */
+
+  window.globalShowGearPreview = function(params) {
+    const {
+      key = "",
+      isSleep = false,
+      activityText = "Trip",
+      tempText = "Unknown Temp",
+      activityStyles = "background:#34495e; color:#fff;",
+      tempStyles = "background:#34495e; color:#fff;",
+      gear = {},
+      onHotspotClick = null,
+      isEditable = false,
+      isNew = false,
+      loadout = "comfort",
+      onSave = null
+    } = params;
+
+    const targetDoc = document;
+
+    const overlay = targetDoc.createElement('div');
+    overlay.id = 'glm-preview-overlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.backgroundColor = 'rgba(5, 7, 16, 0.85)';
+    overlay.style.backdropFilter = 'blur(8px)';
+    overlay.style.zIndex = '99999';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.fontFamily = "'Inter', sans-serif";
+    overlay.style.animation = 'fadeIn 0.25s ease-out';
+    
+    const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
+    const hasDog = (params.hasDog !== undefined ? params.hasDog : (params.dogComing !== undefined ? params.dogComing : (apiResult?.dogComing || false)));
+    
+    const figureSvg = getPreviewSvg(activityText, isSleep, gear, hasDog);
+    
+    const modal = targetDoc.createElement('div');
+    modal.style.background = 'linear-gradient(160deg, #181c2e, #111420)';
+    modal.style.border = '1px solid rgba(255, 255, 255, 0.12)';
+    modal.style.borderRadius = '20px';
+    modal.style.width = '90%';
+    modal.style.maxWidth = '360px';
+    modal.style.display = 'flex';
+    modal.style.flexDirection = 'column';
+    modal.style.boxShadow = '0 24px 50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05)';
+    modal.style.overflow = 'hidden';
+    modal.style.position = 'relative';
+    modal.style.animation = 'scaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    
+    // Inject stylesheet if not exist
+    if (!targetDoc.getElementById('glm-preview-styles')) {
+      const styleSheet = targetDoc.createElement('style');
+      styleSheet.id = 'glm-preview-styles';
+      styleSheet.textContent = `
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleUp { from { transform: scale(0.9) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes pulseActive {
+          0% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+          50% {
+            r: 7.5px;
+            filter: drop-shadow(0 0 6px rgba(46,204,113,0.9));
+          }
+          100% {
+            r: 6px;
+            filter: drop-shadow(0 0 2px rgba(46,204,113,0.6));
+          }
+        }
+        .preview-hotspot {
+          fill: #3498db;
+          stroke: #fff;
+          stroke-width: 1.5px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          filter: drop-shadow(0 0 3px rgba(52,152,219,0.5));
+        }
+        .preview-hotspot.active-hotspot {
+          fill: #2ecc71;
+          filter: drop-shadow(0 0 3px rgba(46,204,113,0.6));
+          animation: pulseActive 2s infinite ease-in-out;
+        }
+        .preview-hotspot:hover {
+          fill: #f1c40f;
+          stroke-width: 2px;
+          r: 8px;
+          filter: drop-shadow(0 0 6px rgba(241,196,15,0.8));
+          animation: none;
+        }
+        .preview-icon-label {
+          cursor: pointer;
+          transition: all 0.2s ease;
+          user-select: none;
+          font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif;
+        }
+        .preview-icon-label:hover {
+          font-size: 19px !important;
+          filter: drop-shadow(0 0 4px rgba(241,196,15,0.8));
+        }
+        .preview-tooltip {
+          position: absolute;
+          background: #0b1021;
+          border: 1px solid rgba(255,255,255,0.15);
+          color: #fff;
+          padding: 4px 8px;
+          border-radius: 6px;
+          font-size: 10px;
+          z-index: 100000;
+          pointer-events: none;
+          box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+          display: none;
+        }
+      `;
+      targetDoc.head.appendChild(styleSheet);
+    }
+    
+    const header = targetDoc.createElement('div');
+    header.style.padding = '12px 20px';
+    header.style.borderBottom = '1px solid rgba(255,255,255,0.08)';
+    header.style.display = 'flex';
+    header.style.alignItems = 'center';
+    header.style.justifyContent = 'space-between';
+    header.style.gap = '12px';
+    header.style.flexWrap = 'nowrap';
+    header.style.whiteSpace = 'nowrap';
+    
+    const titleContainer = targetDoc.createElement('div');
+    titleContainer.style.display = 'flex';
+    titleContainer.style.alignItems = 'center';
+    titleContainer.style.gap = '8px';
+    titleContainer.style.flexWrap = 'nowrap';
+    titleContainer.style.whiteSpace = 'nowrap';
+    
+    const titleText = targetDoc.createElement('h3');
+    titleText.textContent = isSleep ? '🛌 Sleep System' : '👕 Clothing Layout';
+    titleText.style.margin = '0';
+    titleText.style.color = '#fff';
+    titleText.style.fontSize = '13px';
+    titleText.style.fontWeight = '800';
+    titleText.style.textTransform = 'uppercase';
+    titleText.style.letterSpacing = '0.5px';
+    titleText.style.whiteSpace = 'nowrap';
+    titleText.style.flexShrink = '0';
+    
+    const badges = targetDoc.createElement('div');
+    badges.style.display = 'flex';
+    badges.style.gap = '6px';
+    badges.style.flexWrap = 'nowrap';
+    badges.style.whiteSpace = 'nowrap';
+    badges.style.flexShrink = '0';
+
+    badges.innerHTML = `
+      <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+    `;
+    
+    titleContainer.appendChild(titleText);
+  
+    header.appendChild(titleContainer);
+    
+    const body = targetDoc.createElement('div');
+    body.style.flex = '1';
+    body.style.display = 'flex';
+    body.style.justifyContent = 'center';
+    body.style.alignItems = 'center';
+    body.style.padding = '12px';
+    
+    const sceneCol = targetDoc.createElement('div');
+    sceneCol.style.width = '100%';
+    sceneCol.style.display = 'flex';
+    sceneCol.style.alignItems = 'center';
+    sceneCol.style.justifyContent = 'center';
+    sceneCol.style.position = 'relative';
+    sceneCol.style.background = 'radial-gradient(circle, rgba(255,255,255,0.02) 0%, transparent 70%)';
+    sceneCol.innerHTML = figureSvg;
+    
+    body.appendChild(sceneCol);
+    
+    const footer = targetDoc.createElement('div');
+    footer.style.padding = '12px 20px';
+    footer.style.borderTop = '1px solid rgba(255,255,255,0.06)';
+    footer.style.background = 'rgba(0,0,0,0.15)';
+    footer.style.display = 'flex';
+    footer.style.flexDirection = 'column';
+    footer.style.alignItems = 'center';
+    footer.style.gap = '10px';
+ 
+    const tipText = targetDoc.createElement('div');
+    tipText.style.color = 'rgba(255,255,255,0.35)';
+    tipText.style.fontSize = '10px';
+    tipText.style.textAlign = 'center';
+    tipText.textContent = isNew
+      ? 'Configure the activity and temperature range for your new rule.'
+      : (isEditable 
+        ? '💡 Click any hotspot on the figure to select recommended gear.'
+        : '💡 Click any hotspot on the figure to customize its suggested gear.');
+    
+    let controlsRow = null;
+    if (isEditable) {
+      controlsRow = targetDoc.createElement('div');
+      controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
+      
+      const normActVal = (activityText || '').toLowerCase();
+      const isWalk = normActVal.includes('walk');
+      const isHike = normActVal.includes('hik');
+      const isCycle = normActVal.includes('cycl') || normActVal.includes('bike');
+      const isRun = normActVal.includes('run');
+      const isAll = !isWalk && !isHike && !isCycle && !isRun;
+
+
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const cleanTempText = (tempText || '').toLowerCase().replace(/\s+/g, '');
+      let tempVal = 'any';
+      if (cleanTempText) {
+        const matchedTemp = libraryTemps.find(t => {
+          if (t.val === 'any') return false;
+          if (t.val === 'gt18' && (cleanTempText.includes('>18') || cleanTempText.includes('gt18'))) return true;
+          if (t.val === 'lt0' && (cleanTempText.includes('<0') || cleanTempText.includes('lt0'))) return true;
+          const parts = t.val.replace('range', '').split('_');
+          if (parts.length === 2 && cleanTempText.includes(parts[0]) && cleanTempText.includes(parts[1])) return true;
+          return false;
+        });
+        if (matchedTemp) {
+          tempVal = matchedTemp.val;
+        }
+      }
+      const loadoutVal = loadout.toLowerCase();
+      
+      const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const loadoutVal = loadout.toLowerCase();
+
+      let currentFilteredActivities = unifiedActivities;
+      let currentFilteredSleepModes = ['comfort', 'ultralight'];
+
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+        if (isSleep) {
+          currentFilteredSleepModes = ['comfort', 'ultralight'].filter(mode => {
+            const matchingRules = activeRules.filter(r => (r.loadout || '').toLowerCase().trim() === mode);
+            return matchingRules.length < libraryTemps.length;
+          });
+        } else {
+          currentFilteredActivities = unifiedActivities.filter(a => {
+            let dbValue = a.value;
+            if (a.value === 'all') {
+              dbValue = 'All';
+            } else {
+              const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+              if (found) {
+                dbValue = found.planningLabel;
+              }
+            }
+            const matchingRules = activeRules.filter(r => (r.activity || '').toLowerCase().trim() === dbValue.toLowerCase().trim());
+            return matchingRules.length < libraryTemps.length;
+          });
+        }
+      }
+
+      const actSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
+          <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${currentFilteredActivities.map(a => {
+              const isSelected = (a.value === 'all' && isAll) || 
+                                 (a.value === 'walk' && isWalk) ||
+                                 (a.value === 'hike' && isHike) ||
+                                 (a.value === 'cycle' && isCycle) ||
+                                 (a.value === 'run' && isRun) ? 'selected' : '';
+              let dbValue = a.value;
+              if (a.value === 'all') {
+                dbValue = 'All';
+              } else {
+                const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+                if (found) {
+                  dbValue = found.planningLabel;
+                }
+              }
+              return `<option value="${dbValue}" ${isSelected}>${a.label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `;
+
+      let initialUsedTemps = new Set();
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+        
+        let initialActVal = 'All';
+        if (currentFilteredActivities.length > 0) {
+          const firstAct = currentFilteredActivities[0];
+          if (firstAct.value === 'all') {
+            initialActVal = 'All';
+          } else {
+            const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === firstAct.value);
+            initialActVal = found ? found.planningLabel : firstAct.value;
+          }
+        }
+        const initialLoadoutVal = currentFilteredSleepModes.length > 0 ? currentFilteredSleepModes[0] : 'comfort';
+        
+        const matchingRules = activeRules.filter(r => {
+          if (isSleep) {
+            return (r.loadout || '').toLowerCase().trim() === initialLoadoutVal.toLowerCase().trim();
+          } else {
+            return (r.activity || '').toLowerCase().trim() === initialActVal.toLowerCase().trim();
+          }
+        });
+        initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+      }
+
+      const tempSelectHtml = `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
+          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${libraryTemps.filter(t => {
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return !initialUsedTemps.has(dbValue.toLowerCase().trim());
+            }).map(t => {
+              const isSelected = (tempVal === t.val) ? 'selected' : '';
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      `;
+
+      const loadoutSelectHtml = isSleep ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
+          <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            ${currentFilteredSleepModes.map(m => {
+              const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
+              return `<option value="${m}" ${loadoutVal === m ? 'selected' : ''}>${label}</option>`;
+            }).join('')}
+          </select>
+        </div>
+      ` : '';
+
+      const categorySelectHtml = isNew ? `
+        <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
+          <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
+          <select id="glm-preview-edit-category" style="background:#e67e22; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+            <option value="clothing" ${!isSleep ? 'selected' : ''}>👕 Clothing</option>
+            <option value="sleep" ${isSleep ? 'selected' : ''}>🛌 Sleep System</option>
+          </select>
+        </div>
+      ` : '';
+
+      controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
+
+      const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
+      if (categorySelect) {
+        categorySelect.onchange = () => {
+          const newIsSleep = categorySelect.value === 'sleep';
+          closePreview();
+          
+          const newGear = newIsSleep
+            ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+            : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+          
+          window.globalShowGearPreview({
+            ...params,
+            isSleep: newIsSleep,
+            gear: newGear,
+            loadout: newIsSleep ? 'comfort' : 'comfort'
+          });
+        };
+      }
+
+      const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
+      if (actSelect) {
+        actSelect.onchange = () => {
+          const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
+          if (actBadge) actBadge.textContent = actSelect.value;
+          updateSvgAndHotspots();
+        };
+      }
+
+      const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      if (tempSelect) {
+        tempSelect.onchange = () => {
+          const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
+          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          updateSvgAndHotspots();
+        };
+      }
+
+      if (isNew) {
+        const updateAvailableOptions = () => {
+          const currentIsSleep = categorySelect ? categorySelect.value === 'sleep' : isSleep;
+          const activeRules = currentIsSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+          const selectedAct = actSelect ? actSelect.value : 'All';
+          const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+          const selectedLoadout = loadoutSelect ? loadoutSelect.value : 'comfort';
+          
+          const matchingRules = activeRules.filter(r => {
+            if (currentIsSleep) {
+              return (r.loadout || '').toLowerCase().trim() === selectedLoadout.toLowerCase().trim();
+            } else {
+              return (r.activity || '').toLowerCase().trim() === selectedAct.toLowerCase().trim();
+            }
+          });
+
+          const usedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+
+          // Re-populate Temp Select
+          const tempValBefore = tempSelect.value;
+          tempSelect.innerHTML = '';
+          libraryTemps.forEach(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            if (!usedTemps.has(dbValue.toLowerCase().trim())) {
+              const opt = doc.createElement('option');
+              opt.value = dbValue;
+              opt.textContent = `${t.i} ${t.label}`;
+              if (dbValue === tempValBefore) opt.selected = true;
+              tempSelect.appendChild(opt);
+            }
+          });
+
+          const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
+          const hasActOptions = !actSelect || actSelect.options.length > 0;
+          const hasLoadoutOptions = !loadoutSelect || loadoutSelect.options.length > 0;
+          const hasTempOptions = tempSelect && tempSelect.options.length > 0;
+          const hasOptions = (hasActOptions && hasLoadoutOptions && hasTempOptions);
+          
+          if (saveBtn) {
+            saveBtn.disabled = !hasOptions;
+            saveBtn.style.opacity = hasOptions ? '1' : '0.4';
+            saveBtn.style.pointerEvents = hasOptions ? 'auto' : 'none';
+          }
+        };
+
+        if (categorySelect) categorySelect.addEventListener('change', updateAvailableOptions);
+        if (actSelect) actSelect.addEventListener('change', updateAvailableOptions);
+        const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+        if (loadoutSelect) loadoutSelect.addEventListener('change', updateAvailableOptions);
+        
+        setTimeout(updateAvailableOptions, 0);
+      }
+    }
+ 
+    const buttonRow = targetDoc.createElement('div');
+    buttonRow.style.cssText = 'display:flex; gap:10px; width:100%;';
+ 
+    const actionCloseBtn = targetDoc.createElement('button');
+    actionCloseBtn.type = 'button';
+    actionCloseBtn.innerHTML = '❌ Cancel';
+    actionCloseBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+    actionCloseBtn.onclick = (e) => {
+      if (e) e.preventDefault();
+      closePreview();
+    };
+    
+    buttonRow.appendChild(actionCloseBtn);
+ 
+    if (isEditable) {
+      const saveBtn = targetDoc.createElement('button');
+      saveBtn.id = 'glm-preview-save-btn';
+      saveBtn.type = 'button';
+      saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
+      saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
+      
+      saveBtn.onclick = (e) => {
+        if (e) e.preventDefault();
+        const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+        const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
+        const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
+        
+        closePreview();
+        if (onSave) {
+          onSave(gear, actVal, tempVal, loadoutVal, isSleep);
+        }
+      };
+      buttonRow.appendChild(saveBtn);
+    } else {
+      actionCloseBtn.innerHTML = '❌ Close Preview';
+    }
+ 
+    const tooltip = targetDoc.createElement('div');
+    tooltip.className = 'preview-tooltip';
+    targetDoc.body.appendChild(tooltip);
+    
+    function closePreview() {
+      overlay.remove();
+      tooltip.remove();
+      window.removeEventListener('keydown', handleKeyDown);
+    }
+    
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        closePreview();
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown);
+ 
+    actionCloseBtn.onclick = () => { closePreview(); };
+    
+    footer.appendChild(tipText);
+    footer.appendChild(buttonRow);
+    
+    modal.appendChild(header);
+    if (isEditable && controlsRow) {
+      modal.appendChild(controlsRow);
+    }
+    if (!isNew) {
+      modal.appendChild(body);
+    }
+    modal.appendChild(footer);
+ 
+    // Inline picker overlay inside the modal
+    const pickerOverlay = targetDoc.createElement('div');
+    pickerOverlay.style.cssText = 'position:absolute; inset:0; background:rgba(20,24,38,0.98); z-index:100; display:none; flex-direction:column; padding:20px; border-radius:20px; box-sizing:border-box; border:1px solid rgba(255,255,255,0.12);';
+    modal.appendChild(pickerOverlay);
+
+    overlay.appendChild(modal);
+    
+    // Backdrop click close behavior
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        closePreview();
+      }
+    };
+    
+    targetDoc.body.appendChild(overlay);
+    
+    const gearMeta = isSleep ? {
+      tent: { label: 'Shelter', icon: '⛺' },
+      pad: { label: 'Sleeping Pad', icon: '💤' },
+      bag: { label: 'Sleeping Bag', icon: '🛌' },
+      base: { label: 'Base Layer', icon: '👕' },
+      accessories: { label: 'Accessories', icon: '🎒' },
+      ...(hasDog ? { dog: { label: 'Dog Sleep Gear', icon: '🐕' } } : {})
+    } : {
+      accessories: { label: 'Headwear / Accs', icon: '🧢' },
+      active: { label: 'Active Layer', icon: '👕' },
+      static: { label: 'Carry / Insul (Inside Pack)', icon: '🧥' },
+      shell: { label: 'Shell Outer', icon: '🛡️' },
+      gloves: { label: 'Gloves', icon: '🧤' },
+      bottom: { label: 'Bottoms', icon: '👖' },
+      socks: { label: 'Socks', icon: '🧦' },
+      shoes: { label: 'Shoes / Boots', icon: '👟' },
+      ...(hasDog ? { dog: { label: 'Dog Gear', icon: '🐕' } } : {})
+    };
+
+    function showTooltipForHotspot(hsElement, label, val) {
+      const rect = hsElement.getBoundingClientRect();
+      const hasItem = val && val !== '-';
+      tooltip.innerHTML = `
+        <div style="font-weight:900; font-size:9px; color:#5dade2; text-transform:uppercase;">${label}</div>
+        <div style="font-weight:600; font-size:10px; color:${hasItem ? '#fff' : 'rgba(255,255,255,0.45)'}; white-space:nowrap;">${hasItem ? val : 'Tap to add'}</div>
+      `;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (rect.left + window.scrollX + 12) + 'px';
+      tooltip.style.top = (rect.top + window.scrollY - 15) + 'px';
+    }
+    
+    function hideTooltip() {
+      tooltip.style.display = 'none';
+    }
+
+    function showInlinePicker(layerKey) {
+      const cleanLayerName = layerKey === 'dogActive' ? 'dog' : layerKey;
+      const info = gearMeta[cleanLayerName];
+      
+      pickerOverlay.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:12px; font-weight:800; color:#3498db; text-transform:uppercase; display:flex; align-items:center; gap:6px;">${info.icon} Select ${info.label}</span>
+          <span class="picker-close" style="cursor:pointer; font-size:18px; color:#aaa; font-weight:bold;" onclick="this.parentNode.parentNode.style.display='none'">&times;</span>
+        </div>
+        <input type="text" id="glm-picker-search" placeholder="Search closet..." style="width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); padding:10px; border-radius:8px; color:#fff; font-size:12px; margin-bottom:12px; outline:none; box-sizing:border-box;">
+        <div id="glm-picker-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+      `;
+      pickerOverlay.style.display = 'flex';
+      
+      const searchInput = pickerOverlay.querySelector('#glm-picker-search');
+      const listContainer = pickerOverlay.querySelector('#glm-picker-list');
+      
+      const library = window.cachedMasterGearList || [];
+      
+      function renderList(query = '') {
+        listContainer.innerHTML = '';
+        
+        // Add "None" option
+        const noneRow = targetDoc.createElement('div');
+        noneRow.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; color:#e74c3c; font-weight:700;';
+        noneRow.textContent = '❌ - (None)';
+        noneRow.onclick = () => {
+          gear[cleanLayerName] = '-';
+          updateSvgAndHotspots();
+          pickerOverlay.style.display = 'none';
+        };
+        listContainer.appendChild(noneRow);
+
+        // Filter library
+        const filtered = library.filter(name => {
+          return name.toLowerCase().includes(query.toLowerCase());
+        });
+        
+        filtered.forEach(name => {
+          const row = targetDoc.createElement('div');
+          row.style.cssText = 'padding:10px; background:rgba(255,255,255,0.03); border-radius:6px; font-size:12px; cursor:pointer; transition:background 0.2s;';
+          row.textContent = name;
+          row.onmouseover = () => { row.style.background = 'rgba(52,152,219,0.15)'; };
+          row.onmouseout = () => { row.style.background = 'rgba(255,255,255,0.03)'; };
+          row.onclick = () => {
+            gear[cleanLayerName] = name;
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(row);
+        });
+        
+        if (filtered.length === 0 && query.trim().length > 0) {
+          const addCustomRow = targetDoc.createElement('div');
+          addCustomRow.style.cssText = 'padding:10px; background:rgba(46,204,113,0.1); border:1px dashed rgba(46,204,113,0.3); border-radius:6px; font-size:12px; cursor:pointer; color:#2ecc71; font-weight:700; text-align:center;';
+          addCustomRow.textContent = `➕ Add Custom: "${query.trim()}"`;
+          addCustomRow.onclick = () => {
+            gear[cleanLayerName] = query.trim();
+            updateSvgAndHotspots();
+            pickerOverlay.style.display = 'none';
+          };
+          listContainer.appendChild(addCustomRow);
+        }
+      }
+      
+      searchInput.oninput = (e) => {
+        renderList(e.target.value);
+      };
+      
+      renderList();
+      setTimeout(() => searchInput.focus(), 50);
+    }
+
+    function updateSvgAndHotspots() {
+      const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+      sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear, hasDog);
+      
+      const hotspots = sceneCol.querySelectorAll('.preview-hotspot');
+      hotspots.forEach(hs => {
+        const layerKey = hs.getAttribute('data-layer');
+        const info = gearMeta[layerKey];
+        const val = gear[layerKey];
+        
+        if (val && val !== '-') {
+          hs.classList.add('active-hotspot');
+        }
+        
+        hs.onclick = (e) => {
+          e.stopPropagation();
+          const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
+          if (isEditable) {
+            closePreview(); // Close the preview modal
+            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            if (tunerFn) {
+              const currentItem = gear[layerKey] || '-';
+              const logicSection = isSleep ? 'sleep' : 'clothing';
+              tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
+            } else {
+              console.error("openLogicTunerModal function not found.");
+            }
+          } else {
+            closePreview();
+            if (onHotspotClick) {
+              onHotspotClick(apiLayerKey);
+            } else if (window.globalEditLogicRule) {
+              window.globalEditLogicRule(key, apiLayerKey);
+            }
+          }
+        };
+        
+        hs.onmouseenter = () => {
+          showTooltipForHotspot(hs, info.label, val);
+        };
+        
+        hs.onmouseleave = () => {
+          hideTooltip();
+        };
+      });
+    }
+
+    // Initialize hotspots and binder
+    updateSvgAndHotspots();
+  };
+</script>
+
+<!-- Kept here (not in Dialog.html) so standalone / iframe / bundled dev pages that consume the tuner alone still load globalShowGearPreview. -->
 <script>
   /**
    * Client-side logic for the Gear Logic Tuner.
@@ -177,10 +1126,33 @@
     }
     console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
-    // Use cache if available
     if (cachedLogicHtml) {
       console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
+      
+      // Manually evaluate script tags since innerHTML does not execute scripts.
+      const scripts = container.querySelectorAll('script');
+      scripts.forEach(oldScript => {
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        try {
+          // Parse-only validation: `new Function(src)` throws SyntaxError
+          // without executing the body. Skipping a malformed server-
+          // rendered `<script>` here prevents ONE bad injected block
+          // from halting the rest of the page's post-injection wiring
+          // (otherwise glmHideLoadingOverlay never fires and the
+          // spinner stays stuck even after the RPC succeeds).
+          new Function(src);
+        } catch (parseErr) {
+          console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+          return;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(src));
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      });
+
       window.globalRestoreAllFilters();
       hideGlmOverlayAndSpinner();
       try {
@@ -208,6 +1180,36 @@
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
+        
+        const dataEl = container.querySelector('#glm-rules-data');
+        if (dataEl) {
+          window.cachedLogicRules = JSON.parse(dataEl.getAttribute('data-logic-rules') || '[]');
+          window.cachedSleepRules = JSON.parse(dataEl.getAttribute('data-sleep-rules') || '[]');
+        }
+
+        // Manually evaluate script tags since innerHTML does not execute scripts.
+        const scripts = container.querySelectorAll('script');
+        scripts.forEach(oldScript => {
+          const src = oldScript.innerHTML || oldScript.textContent || '';
+          try {
+            // Parse-only validation: `new Function(src)` throws SyntaxError
+            // without executing the body. Skipping a malformed server-
+            // rendered `<script>` here prevents ONE bad injected block
+            // from halting the rest of the page's post-injection wiring
+            // (otherwise glmHideLoadingOverlay never fires and the
+            // spinner stays stuck even after the RPC succeeds).
+            new Function(src);
+          } catch (parseErr) {
+            console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+            if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+            return;
+          }
+          const newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+          newScript.appendChild(document.createTextNode(src));
+          oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
         hideGlmOverlayAndSpinner();
@@ -662,6 +1664,25 @@
             const rows = doc.querySelectorAll(`[data-key="${key}"]`);
             rows.forEach(r => r.remove());
 
+            // Clean up override in localStorage
+            if (window.globalPreferenceManager) {
+              const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+              delete logicOverrides[key];
+              window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            } else if (window.parent && window.parent.globalPreferenceManager) {
+              const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+              delete logicOverrides[key];
+              window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            } else {
+              try {
+                const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+                delete current[key];
+                localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+              } catch (e) {
+                console.error("Failed to delete from localStorage:", e);
+              }
+            }
+
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
             // Soft refresh parent calculations
             const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
@@ -1067,9 +2088,30 @@
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
+          const checkSleep = (savedIsSleep !== undefined) ? !!savedIsSleep : (newGear.pad !== undefined);
+          const activeRules = checkSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+          
+          const isDuplicate = activeRules.some(r => {
+            const ruleAct = (r.activity || '').toLowerCase().trim();
+            const payloadAct = (newAct || '').toLowerCase().trim();
+            const ruleTemp = (r.temp || '').toLowerCase().trim();
+            const payloadTemp = (newTemp || '').toLowerCase().trim();
+            const ruleLoadout = (r.loadout || '').toLowerCase().trim();
+            const payloadLoadout = (newLoadout || '').toLowerCase().trim();
+            
+            return ruleAct === payloadAct && ruleTemp === payloadTemp && ruleLoadout === payloadLoadout;
+          });
+
+          if (isDuplicate) {
+            alert(`⚠️ A rule for Activity "${newAct}", Temp Range "${newTemp}", and Mode/Loadout "${newLoadout}" already exists.`);
+            return;
+          }
+
           console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
           console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
-          const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
+          const ruleSection = checkSleep ? 'sleep' : 'clothing';
           console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
           console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
@@ -1155,63 +2197,59 @@
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (clsId, value) => {
-      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
-      const els = doc.querySelectorAll('.' + className);
-      els.forEach(el => el.classList.toggle('active-filter', !!value));
-    };
-
     let hasActiveFilter = !!query || !!modifiedOnly;
     let visibleCount = 0;
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
+    if (!activeContainer) return;
+
+    // Check if we are in grouped layout
+    const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') || 
+                      doc.querySelector('#glm-view-layout-btn-grouped')?.classList.contains('active') ||
+                      activeContainer.querySelectorAll('.grouped-activity-section, .grouped-mode-section').length > 0;
+
     if (activeTab === 'clothing') {
-      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-activity-section')
+        : [activeContainer];
 
-      syncClass('filter-activity', actFilter);
-      syncClass('filter-temp', tempFilter);
-      syncClass('filter-active', activeFilter);
-      syncClass('filter-static', staticFilter);
-      syncClass('filter-shell', shellFilter);
-      syncClass('filter-bottom', bottomFilter);
-      syncClass('filter-socks', socksFilter);
-      syncClass('filter-shoes', shoesFilter);
-      syncClass('filter-gloves', glovesFilter);
-      syncClass('filter-acc', accFilterVal);
-      syncClass('filter-dog', dogFilter);
+      sections.forEach(section => {
+        const actFilter = (section.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+        const tempFilter = (section.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+        const modeFilter = (section.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+        const activeFilter = (section.querySelector('.filter-select-active')?.value || '').toLowerCase();
+        const staticFilter = (section.querySelector('.filter-select-static')?.value || '').toLowerCase();
+        const shellFilter = (section.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+        const bottomFilter = (section.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+        const socksFilter = (section.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+        const shoesFilter = (section.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+        const glovesFilter = (section.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+        const accFilterVal = (section.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+        const dogFilter = (section.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
-      if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
-        hasActiveFilter = true;
-      }
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-activity', actFilter);
+        syncSectionClass('filter-temp', tempFilter);
+        syncSectionClass('filter-active', activeFilter);
+        syncSectionClass('filter-static', staticFilter);
+        syncSectionClass('filter-shell', shellFilter);
+        syncSectionClass('filter-bottom', bottomFilter);
+        syncSectionClass('filter-socks', socksFilter);
+        syncSectionClass('filter-shoes', shoesFilter);
+        syncSectionClass('filter-gloves', glovesFilter);
+        syncSectionClass('filter-acc', accFilterVal);
+        syncSectionClass('filter-dog', dogFilter);
 
-      localStorage.setItem('glm-filter-search', query);
-      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-activity', actFilter);
-      localStorage.setItem('glm-filter-temp', tempFilter);
-      localStorage.setItem('glm-filter-mode', modeFilter);
-      localStorage.setItem('glm-filter-active', activeFilter);
-      localStorage.setItem('glm-filter-static', staticFilter);
-      localStorage.setItem('glm-filter-shell', shellFilter);
-      localStorage.setItem('glm-filter-bottom', bottomFilter);
-      localStorage.setItem('glm-filter-socks', socksFilter);
-      localStorage.setItem('glm-filter-shoes', shoesFilter);
-      localStorage.setItem('glm-filter-gloves', glovesFilter);
-      localStorage.setItem('glm-filter-acc', accFilterVal);
-      localStorage.setItem('glm-filter-dog', dogFilter);
+        if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
+          hasActiveFilter = true;
+        }
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -1246,43 +2284,60 @@
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
-    } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+      });
 
-      syncClass('filter-sleep-mode', sleepModeFilter);
-      syncClass('filter-sleep-temp', sleepTempFilter);
-      syncClass('filter-pad', padFilter);
-      syncClass('filter-tent', tentFilter);
-      syncClass('filter-bag', bagFilter);
-      syncClass('filter-base', baseFilter);
-      syncClass('filter-sleep-acc', sleepAccFilterVal);
-      syncClass('filter-sleep-dog', sleepDogFilter);
-
-      if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
-        hasActiveFilter = true;
-      }
-
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
       localStorage.setItem('glm-filter-search', query);
       localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-sleep-mode', sleepModeFilter);
-      localStorage.setItem('glm-filter-sleep-temp', sleepTempFilter);
-      localStorage.setItem('glm-filter-pad', padFilter);
-      localStorage.setItem('glm-filter-tent', tentFilter);
-      localStorage.setItem('glm-filter-bag', bagFilter);
-      localStorage.setItem('glm-filter-base', baseFilter);
-      localStorage.setItem('glm-filter-sleep-acc', sleepAccFilterVal);
-      localStorage.setItem('glm-filter-sleep-dog', sleepDogFilter);
+      localStorage.setItem('glm-filter-activity', mainSection.querySelector('.filter-select-activity')?.value || '');
+      localStorage.setItem('glm-filter-temp', mainSection.querySelector('.filter-select-temp')?.value || '');
+      localStorage.setItem('glm-filter-mode', mainSection.querySelector('.filter-select-mode')?.value || '');
+      localStorage.setItem('glm-filter-active', mainSection.querySelector('.filter-select-active')?.value || '');
+      localStorage.setItem('glm-filter-static', mainSection.querySelector('.filter-select-static')?.value || '');
+      localStorage.setItem('glm-filter-shell', mainSection.querySelector('.filter-select-shell')?.value || '');
+      localStorage.setItem('glm-filter-bottom', mainSection.querySelector('.filter-select-bottom')?.value || '');
+      localStorage.setItem('glm-filter-socks', mainSection.querySelector('.filter-select-socks')?.value || '');
+      localStorage.setItem('glm-filter-shoes', mainSection.querySelector('.filter-select-shoes')?.value || '');
+      localStorage.setItem('glm-filter-gloves', mainSection.querySelector('.filter-select-gloves')?.value || '');
+      localStorage.setItem('glm-filter-acc', mainSection.querySelector('.filter-select-acc')?.value || '');
+      localStorage.setItem('glm-filter-dog', mainSection.querySelector('.filter-select-dog')?.value || '');
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+    } else if (activeTab === 'sleep') {
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-mode-section')
+        : [activeContainer];
+
+      sections.forEach(section => {
+        const sleepModeFilter = (section.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+        const sleepTempFilter = (section.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+        const padFilter = (section.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+        const tentFilter = (section.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+        const bagFilter = (section.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+        const baseFilter = (section.querySelector('.filter-select-base')?.value || '').toLowerCase();
+        const sleepAccFilterVal = (section.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+        const sleepDogFilter = (section.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-sleep-mode', sleepModeFilter);
+        syncSectionClass('filter-sleep-temp', sleepTempFilter);
+        syncSectionClass('filter-pad', padFilter);
+        syncSectionClass('filter-tent', tentFilter);
+        syncSectionClass('filter-bag', bagFilter);
+        syncSectionClass('filter-base', baseFilter);
+        syncSectionClass('filter-sleep-acc', sleepAccFilterVal);
+        syncSectionClass('filter-sleep-dog', sleepDogFilter);
+
+        if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
+          hasActiveFilter = true;
+        }
+
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -1309,7 +2364,26 @@
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
+      });
+
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
+      localStorage.setItem('glm-filter-search', query);
+      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+      localStorage.setItem('glm-filter-sleep-mode', mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
+      localStorage.setItem('glm-filter-sleep-temp', mainSection.querySelector('.filter-select-sleep-temp')?.value || '');
+      localStorage.setItem('glm-filter-pad', mainSection.querySelector('.filter-select-pad')?.value || '');
+      localStorage.setItem('glm-filter-tent', mainSection.querySelector('.filter-select-tent')?.value || '');
+      localStorage.setItem('glm-filter-bag', mainSection.querySelector('.filter-select-bag')?.value || '');
+      localStorage.setItem('glm-filter-base', mainSection.querySelector('.filter-select-base')?.value || '');
+      localStorage.setItem('glm-filter-sleep-acc', mainSection.querySelector('.filter-select-sleep-acc')?.value || '');
+      localStorage.setItem('glm-filter-sleep-dog', mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
+    }
+
+    // Toggle no rules message
+    const noRulesMsg = doc.getElementById('glm-no-rules-message');
+    if (noRulesMsg) {
+      noRulesMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
     }
 
     const clearBtn = doc.getElementById('glm-clear-filters');
@@ -1350,17 +2424,22 @@
     window.globalFilterLogicTable();
   };
 
-  window.globalOnFilterChange = function (filterKey, value) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
+  window.globalOnFilterChange = function (filterKey, value, el) {
+    if (el) {
+      el.value = value;
+      el.classList.toggle('active-filter', value !== '');
+    } else {
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) {
+        doc = iframe.contentDocument;
+      }
+      const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+      selects.forEach(sel => {
+        sel.value = value;
+        sel.classList.toggle('active-filter', value !== '');
+      });
     }
-    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
-    selects.forEach(sel => {
-      sel.value = value;
-      sel.classList.toggle('active-filter', value !== '');
-    });
     window.globalFilterLogicTable();
   };
 
@@ -1431,11 +2510,11 @@
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '15', 10);
       currentSize = Math.max(10, Math.min(20, currentSize + change));
-      table.style.setProperty('--table-font-size', currentSize + 'px');
+      container.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('glm-table-font-size', currentSize.toString());
     }
   };
@@ -1602,10 +2681,10 @@
     }
 
     // Restore table font size
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       const savedSize = localStorage.getItem('glm-table-font-size') || '15';
-      table.style.setProperty('--table-font-size', savedSize + 'px');
+      container.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
     // Restore settings panel open state
@@ -2683,12 +3762,7 @@
       } else {
         barApi.hide('glm-bulk-actions-bar');
       }
-    }        }
-      } else {
-        FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
-      }
-    }
-  };
+    }  };
 
   // Bulk preview selected rules
   window.globalBulkPreviewRules = function () {
@@ -2814,6 +3888,25 @@
           const key = cb.getAttribute('data-key');
           const rows = doc.querySelectorAll(`[data-key="${key}"]`);
           rows.forEach(r => r.remove());
+
+          // Clean up override in localStorage
+          if (window.globalPreferenceManager) {
+            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else if (window.parent && window.parent.globalPreferenceManager) {
+            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else {
+            try {
+              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+              delete current[key];
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            } catch (e) {
+              console.error("Failed to delete from localStorage:", e);
+            }
+          }
         });
 
         // Soft refresh parent calculations
