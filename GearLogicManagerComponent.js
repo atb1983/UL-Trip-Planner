@@ -1834,16 +1834,16 @@ const GearLogicManagerComponent = {
 
         /* Column Specific Tint Colors */
         td.col-activity, td.col-temp {
-          background-color: rgba(255, 255, 255, 0.015) !important;
+          background-color: rgba(230, 126, 34, 0.055) !important;
         }
         td.col-active, td.col-static, td.col-shell {
-          background-color: rgba(52, 152, 219, 0.035) !important;
+          background-color: rgba(52, 152, 219, 0.055) !important;
         }
         td.col-bottom, td.col-socks, td.col-shoes {
-          background-color: rgba(155, 89, 182, 0.035) !important;
+          background-color: rgba(155, 89, 182, 0.055) !important;
         }
         td.col-gloves, td.col-acc, td.col-dog {
-          background-color: rgba(46, 204, 113, 0.035) !important;
+          background-color: rgba(46, 204, 113, 0.05) !important;
         }
 
         /* Column widths */
