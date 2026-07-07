@@ -102,32 +102,28 @@ window.startDashboardCountdown = startDashboardCountdown;
  * Safe to call when the loader is already hidden — the hide step is a
  * no-op and only the view-reveal anim plays (or does nothing if the view
  * is already on screen).
- */
-function globalRevealAfterLoader(viewEl) {
-  if (!viewEl) return;
-  const loader = document.getElementById('loader');
+ */function globalRevealAfterLoader(viewEl) {
+	if (!viewEl) return;
+	const loader = document.getElementById('loader');
 
-  // 1. Reveal the destination view so the browser starts composing it.
-  viewEl.classList.remove('hidden');
-  viewEl.classList.add('view-reveal-anim');
+	// 1. Reveal the destination view so the browser starts composing it.
+	viewEl.classList.remove('hidden');
+	viewEl.classList.add('view-reveal-anim');
 
-  // 2. Strip the anim class after the transition ends. Doing it via a
-  //    timeout is fine because the keyframes run to completion; if the
-  //    user navigates away mid-anim the worst case is the class is
-  //    present for an extra tick, which is invisible to the user.
-  setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
+	// 2. Strip the anim class after the transition ends. Doing it via a
+	//    timeout is fine because the keyframes run to completion; if the
+	//    user navigates away mid-anim the worst case is the class is
+	//    present for an extra tick, which is invisible to the user.
+	setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
 
-  // 3. Wait for the next TWO animation frames. A single rAF runs before
-  //    the browser has composited the view removal; the second rAF
-  //    guarantees the destination is on screen before the loader fade
-  //    starts, eliminating the dark-frame gap between the two layers.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (loader && !loader.classList.contains('hidden')) {
-        loader.classList.add('hidden');
-      }
-    });
-  });
+	// 3. Defer to globalHideLoader() which now guarantees two painted
+	//    frames internally. Centralizes the wait-for-render logic so any
+	//    call site that forgets to wait still gets the safety net.
+	if (typeof globalHideLoader === 'function') {
+		globalHideLoader();
+	} else if (loader && !loader.classList.contains('hidden')) {
+		loader.classList.add('hidden');
+	}
 }
 window.globalRevealAfterLoader = globalRevealAfterLoader;
 

@@ -1510,8 +1510,8 @@ body {
   width: 100%; /* No change here */
   max-width: 700px; 
   margin: 0 auto;
-  /* Deep navy (was #1e1e1e gray) to match the app's outdoor/sky theme. */
-  background: #0e1a35;
+  /* Deeper navy (was #1e1e1e gray, then #0e1a35) to match the app's outdoor/sky theme. */
+  background: #07142a;
   border-radius: 15px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.5);
   padding: 20px;
@@ -5302,30 +5302,45 @@ function globalHideLoader(opts) {
   if (!loaderEl) return;
 
   const options = opts || {};
-  // `skipMinDelay` is reserved for fast paths (errors, top-level navigation).
-  // We hide immediately without any fade so RPC failures aren't perceived as
-  // laggy — the error overlay draws on top within the same frame.
-  if (options.skipMinDelay) {
-    loaderEl.classList.add('hidden');
-    window._globalLoaderState.displayedAt = 0;
-    return;
-  }
 
-  // Anti-flash: enforce the minimum display window so a cache hit doesn't
-  // flicker the overlay on/off faster than the user can perceive it.
-  // `displayedAt` is only stamped on the first `showLoader: true` call per
-  // session; subsequent text updates deliberately don't reset it so the
-  // anti-flash window elapses from the original show moment.
-  const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
-  const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+  // Hardened primitive: always wait two animation frames before any hide
+  // logic so the destination view has been unpainted and composited.
+  // A single rAF runs before the browser has composited; the second rAF
+  // guarantees the destination is on screen before the loader fade starts.
+  // This eliminates the dark-frame gap regardless of which caller (errors,
+  // dashboard render repeat, fast-path nav) drove the hide.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const currentLoader = document.getElementById('loader');
+      if (!currentLoader) return;
 
-  setTimeout(() => {
-    loaderEl.classList.add('loader-fade-out');
-    setTimeout(() => {
-      loaderEl.classList.add('hidden');
-      window._globalLoaderState.displayedAt = 0;
-    }, 400); // matches the existing loader-fade-out transition duration
-  }, waitMs);
+      // `skipMinDelay` is reserved for fast paths (errors, top-level nav).
+      // The double-rAF is honored BEFORE the hide so the error overlay or
+      // destination view draws on top in the same frame instead of racing
+      // the fade-out animation.
+      if (options.skipMinDelay) {
+        currentLoader.classList.add('hidden');
+        window._globalLoaderState.displayedAt = 0;
+        return;
+      }
+
+      // Anti-flash: enforce the minimum display window so a cache hit doesn't
+      // flicker the overlay on/off faster than the user can perceive it.
+      // `displayedAt` is only stamped on the first `showLoader: true` call
+      // per session; subsequent text updates deliberately don't reset it so
+      // the anti-flash window elapses from the original show moment.
+      const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
+      const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+
+      setTimeout(() => {
+        currentLoader.classList.add('loader-fade-out');
+        setTimeout(() => {
+          currentLoader.classList.add('hidden');
+          window._globalLoaderState.displayedAt = 0;
+        }, 400); // matches the existing loader-fade-out transition duration
+      }, waitMs);
+    });
+  });
 }
 window.globalHideLoader = globalHideLoader;
 
@@ -26635,16 +26650,19 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const resultView = document.getElementById('result-view');
     resultView.classList.add('view-blur-transition');
     resultView.classList.remove('hidden');
-    document.getElementById('setup-view').classList.add('hidden');
-
-    
-    if (loader) {
-      loader.classList.add('loader-fade-out');
-      setTimeout(() => {
-        loader.classList.add('hidden');
-        resultView.classList.remove('view-blur-transition');
-      }, 600);
-    }
+    document.getElementById('setup-view').classList.add('hidden');	if (typeof globalHideLoader === 'function') {
+		// globalHideLoader now always waits two animation frames before
+		// beginning its fade — the result-view is fully painted by the time
+		// the loader starts dimming, so the user never sees a blank frame.
+		globalHideLoader();
+		setTimeout(() => resultView.classList.remove('view-blur-transition'), 600);
+	} else if (loader) {
+		loader.classList.add('loader-fade-out');
+		setTimeout(() => {
+			loader.classList.add('hidden');
+			resultView.classList.remove('view-blur-transition');
+		}, 600);
+	}
     
     const miniLoader = document.getElementById('loadout-mini-loader');
     if (miniLoader) miniLoader.classList.add('hidden');
@@ -28615,32 +28633,28 @@ window.startDashboardCountdown = startDashboardCountdown;
  * Safe to call when the loader is already hidden — the hide step is a
  * no-op and only the view-reveal anim plays (or does nothing if the view
  * is already on screen).
- */
-function globalRevealAfterLoader(viewEl) {
-  if (!viewEl) return;
-  const loader = document.getElementById('loader');
+ */function globalRevealAfterLoader(viewEl) {
+	if (!viewEl) return;
+	const loader = document.getElementById('loader');
 
-  // 1. Reveal the destination view so the browser starts composing it.
-  viewEl.classList.remove('hidden');
-  viewEl.classList.add('view-reveal-anim');
+	// 1. Reveal the destination view so the browser starts composing it.
+	viewEl.classList.remove('hidden');
+	viewEl.classList.add('view-reveal-anim');
 
-  // 2. Strip the anim class after the transition ends. Doing it via a
-  //    timeout is fine because the keyframes run to completion; if the
-  //    user navigates away mid-anim the worst case is the class is
-  //    present for an extra tick, which is invisible to the user.
-  setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
+	// 2. Strip the anim class after the transition ends. Doing it via a
+	//    timeout is fine because the keyframes run to completion; if the
+	//    user navigates away mid-anim the worst case is the class is
+	//    present for an extra tick, which is invisible to the user.
+	setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
 
-  // 3. Wait for the next TWO animation frames. A single rAF runs before
-  //    the browser has composited the view removal; the second rAF
-  //    guarantees the destination is on screen before the loader fade
-  //    starts, eliminating the dark-frame gap between the two layers.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (loader && !loader.classList.contains('hidden')) {
-        loader.classList.add('hidden');
-      }
-    });
-  });
+	// 3. Defer to globalHideLoader() which now guarantees two painted
+	//    frames internally. Centralizes the wait-for-render logic so any
+	//    call site that forgets to wait still gets the safety net.
+	if (typeof globalHideLoader === 'function') {
+		globalHideLoader();
+	} else if (loader && !loader.classList.contains('hidden')) {
+		loader.classList.add('hidden');
+	}
 }
 window.globalRevealAfterLoader = globalRevealAfterLoader;
 
