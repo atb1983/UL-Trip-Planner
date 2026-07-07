@@ -77,22 +77,27 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       window.globalInitializeJournalDraft(r);
     }
 
-    // Trigger critical weather advisory browser notifications if enabled and present
-    const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
-    const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { weatherAdvisory: true };
-    if (isPro && notifPrefs.weatherAdvisory && r.briefing && r.briefing.forecastAlerts && typeof window.globalSendBrowserNotification === 'function') {
+    // Trigger critical weather advisory browser notifications if enabled and present.
+    // Delegated to NotificationCenter — same gating (Pro + weatherAdvisory pref) + a
+    // stable dedup key per alert so we don't re-fire on every re-render.
+    if (r.briefing && r.briefing.forecastAlerts && window.NotificationCenter) {
       const criticalAlerts = r.briefing.forecastAlerts.filter(a => a.severity === 2);
       if (criticalAlerts.length > 0) {
         const locName = r.weather?.location || r.cityInput || "your destination";
         criticalAlerts.forEach(alert => {
-          window.globalSendBrowserNotification(`⛈️ Weather Alert: ${alert.title}`, `${alert.text} (${locName})`);
+          window.NotificationCenter.weatherAdvisory(alert, locName);
         });
       }
     }
 
-    // Highlight notable celestial events lining up with Favourite Locations within ±7 days
+    // Highlight notable celestial events lining up with Favourite Locations within ±7 days.
+    // Upstream gate (Pro + celestialNearby pref) avoids firing a wasteful GAS round-trip
+    // when the user has celestial notifications off. The finer-grained Acceptance
+    // checks (idempotency, dedup) still live inside NotificationCenter.celestialEvent.
+    const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+    const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { celestialNearby: true };
     const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
-    if (isCelestialNotifEnabled && r.weather?.coord && typeof window.globalSendBrowserNotification === 'function') {
+    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.google?.script?.run) {
       google.script.run.withSuccessHandler(places => {
         if (!places || !Array.isArray(places)) return;
         const lat1 = r.weather.coord.lat;
@@ -113,11 +118,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
           });
 
           matchedEvents.forEach(ev => {
-            const evDateFormatted = new Date(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-            window.globalSendBrowserNotification(
-              `🔭 Celestial Event: ${ev.name}!`,
-              `Lines up with your Favourite Location (${nearbyFav.name}) on ${evDateFormatted} within ±7 days of your planned trip.`
-            );
+            window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
           });
         }
       }).getFavoritePlaces(null, null, 'title');

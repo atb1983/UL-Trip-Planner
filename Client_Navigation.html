@@ -451,11 +451,33 @@ function globalExecuteMissionReady() {
   // Immediate UI Sync using the shared component
   if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(window.lastApiResult);
 
-  if (typeof window.globalSendBrowserNotification === 'function') {
+  // Trip-ready notification + 24h-reminder registration. The notification
+  // goes through NotificationCenter so it benefits from the same Pro
+  // gating + dedup memo as every other notification. Registering the
+  // trip here means the scheduler (started by Component_NotificationCenter
+  // on DOMContentLoaded) will fire a 24h reminder the next time the
+  // [now, now+24h] window contains missionWindow.start.
+  if (window.NotificationCenter) {
     const r = window.lastApiResult || {};
-    const tripName = r.activity ? `Trip: ${r.activity}` : 'Your Trip';
-    const tripLocation = (r.weather?.location || r.cityInput) ? ` at ${r.weather?.location || r.cityInput}` : '';
-    window.globalSendBrowserNotification("🎒 Trip Ready!", `${tripName}${tripLocation} is locked and ready.`);
+    const tripName = r.activity || '';
+    const tripLocation = (r.weather && r.weather.location) || r.cityInput || '';
+    window.NotificationCenter.tripReady(tripName, tripLocation);
+
+    // Register the trip for the 24h reminder. Latest-deploy-wins: drop
+    // any previous trip entries from the registry first so the localStorage
+    // count stays bounded across many re-deployments with different dates.
+    if (r.missionWindow && typeof r.missionWindow.start === 'number') {
+      const startMs = r.missionWindow.start * 1000;
+      if (isFinite(startMs) && startMs > Date.now()) {
+        window.NotificationCenter.clearAllTrips();
+        window.NotificationCenter.registerTrip({
+          id: 'mw_' + r.missionWindow.start,
+          name: tripName,
+          location: tripLocation,
+          startMs: startMs
+        });
+      }
+    }
   }
 
   if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
