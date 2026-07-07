@@ -1542,9 +1542,19 @@
     // Launch initial celebration sequence! 🥳
     if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
 
-    if (typeof window.globalSendBrowserNotification === 'function') {
-      const tripName = (fullMissionDataForLog && fullMissionDataForLog.activity) ? `Trip: ${fullMissionDataForLog.activity}` : 'Your adventure';
-      window.globalSendBrowserNotification("🏁 Mission Accomplished!", `${tripName} is complete and secured.`);
+    // Mission-complete notification — handled by NotificationCenter so the
+    // dedup memo and Pro gating live in one place. The 7-day TTL on this
+    // type lets a new trip (different activity/location) re-fire after a
+    // long gap, while still blocking duplicate fires inside one archival flow.
+    if (window.NotificationCenter) {
+      const tripName = fullMissionDataForLog ? fullMissionDataForLog.activity || '' : '';
+      window.NotificationCenter.missionComplete(tripName);
+      // The trip is now archived and the future 24h reminder is no longer
+      // relevant — strip any registry entry left behind by the previous
+      // deployment so the scheduler doesn't pick up a stale date.
+      if (fullMissionDataForLog && fullMissionDataForLog.missionWindow && typeof fullMissionDataForLog.missionWindow.start === 'number') {
+        window.NotificationCenter.clearTrip('mw_' + fullMissionDataForLog.missionWindow.start);
+      }
     }
 
     if (typeof window.globalShowToast === 'function') {
