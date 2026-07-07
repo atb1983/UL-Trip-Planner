@@ -2506,6 +2506,24 @@ function getCategoryValuesServer(categoryName) {
 }
 
 async function getUserProfileStats() {
+  // Lightweight mem-cache for the four count tiles, so rapid profile
+  // open/close cycles don't repeatedly hit MongoDB + Sheets + script cache.
+  // 10-second TTL keeps the displayed counts tight enough that the
+  // user-visible latency from a recent add/delete is small without forcing
+  // an explicit invalidation hook on every save path. The counts are cheap
+  // to recompute on miss, so the cost of an extra miss is bounded.
+  const _PROFILE_STATS_CACHE_KEY = 'PROFILE_STATS_v1';
+  const _PROFILE_STATS_TTL_S = 10;
+  try {
+    const cache = CacheService.getScriptCache();
+    const cachedStats = cache.get(_PROFILE_STATS_CACHE_KEY);
+    if (cachedStats) {
+      console.log('> [STATS] Profile stats cache hit; serving without DB round-trip');
+      return JSON.parse(cachedStats);
+    }
+  } catch (e) {
+    // Cache miss is fine; we'll compute fresh below.
+  }
   try {
     const favoritePlaces = await getFavoritePlaces(null, null) || [];
     const tripLogs = await getTripLogs() || [];
@@ -2551,12 +2569,16 @@ async function getUserProfileStats() {
     } catch (e) {
       console.warn("Failed to count engine rules in profile stats:", e.message);
     }
-    return {
+    const stats = {
       tripsCount: tripLogs.length,
       favoritesCount: favoritePlaces.length,
       gearCount: gearItems.length,
       engineRulesCount: engineRulesCount
     };
+    try {
+      CacheService.getScriptCache().put(_PROFILE_STATS_CACHE_KEY, JSON.stringify(stats), _PROFILE_STATS_TTL_S);
+    } catch (e) { /* non-fatal memo write */ }
+    return stats;
   } catch (e) {
     console.error("getUserProfileStats error:", e);
     return { tripsCount: 0, favoritesCount: 0, gearCount: 0, engineRulesCount: 0 };
@@ -2605,13 +2627,25 @@ function showAstroEventsDialog(location = null, mode = null) {
 
 /**
  * Serves the Lunar Phase Forecast dialog HTML.
+ *
+ * Pre-computes the 60-day forecast server-side so the dialog renders
+ * immediately on window.onload and skips a redundant getLunarForecastData()
+ * RPC. LunarPhasePresenter caches the heavy loop in CacheService, so even
+ * cold visits after the first one are sub-millisecond. Errors from the
+ * presenter come back as { error, ... } — we treat that as an empty forecast
+ * and let the client fast-path fall back to the RPC.
  */
 function showLunarPhaseDialog(location = null, mode = null) {
   try {
     const config = LunarPhasePresenter.getDialogConfig(location, mode);
+    const forecastResult = LunarPhasePresenter.getLunarForecastData(location, mode);
+    const forecastArray = (forecastResult && Array.isArray(forecastResult.forecast))
+      ? forecastResult.forecast
+      : [];
     const template = HtmlService.createTemplateFromFile('LunarPhaseDialog');
     template.initialLocation = config.location;
     template.weatherMode = config.weatherMode;
+    template.forecast = forecastArray;
     return template.evaluate().getContent();
   } catch (e) {
     console.error("showLunarPhaseDialog error:", e);

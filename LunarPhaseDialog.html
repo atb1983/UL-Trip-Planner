@@ -574,6 +574,11 @@
 
     const initialLoc = `<?!= initialLocation || "" ?>`;
     const weatherMode = `<?!= weatherMode || "live" ?>`;
+    // Pre-populated server-side by showLunarPhaseDialog() so we can render
+    // immediately on window.onload and skip a redundant getLunarForecastData()
+    // RPC. Falls back to null when the server render produced no forecast
+    // (e.g. presenter error), at which point we hit the RPC below.
+    const initialForecast = <?!= (typeof forecast !== "undefined" && forecast && forecast.length) ? JSON.stringify(forecast) : "null" ?>;
 
     window.onload = function () {
       if (!server) {
@@ -581,6 +586,16 @@
         return;
       }
 
+      // Fast path: forecast already injected via template — render and exit.
+      if (Array.isArray(initialForecast) && initialForecast.length > 0) {
+        document.getElementById('loading').style.display = 'none';
+        allLunarData = initialForecast;
+        if (initialLoc) document.getElementById('location-display').innerText = '📍 ' + initialLoc;
+        renderPhases();
+        return;
+      }
+
+      // Cold path: fetch via RPC.
       server
         .withSuccessHandler(data => {
           try {

@@ -1,5 +1,6 @@
 bug
   if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that? 
+  can we try to iprove the loading times of the astro outlook dialog and lunar phase dialogs?
 
 
 Login, 
@@ -11,19 +12,10 @@ Login,
  
  system options
   take the menu-user-avatar, "menu-user-name", and "menu-user-email  including the pro badge and create a component with this
-
-
   dashboard db-user-avatar´s add the db-pulse-dot to the new component_avatar and use it on the dashboard instead of dashboard db-user-avatar and dashboard db-user-username
   on the preference´s dialog, we have ata-pref-identity, replace it for the new component avatar
   user profile´s avatar component can now use our new component_avatar
   user-info-container can now use our new componet avatar
-
-  dashboard
-   -  we need to check the colors of the dashboard-mgmt-grid I don´t think it matches the rest of tehe dashboard
-   - check the width of the elemetns, the tripcomponent card is wider than other buttons, some other are smallers or narrower, the height of them are different, 
-
-  user profile
-    - we always see "0 Engine Rules" we need to fix this countter
 
 
 Preferences
@@ -33,6 +25,8 @@ Preferences
 
 ⚙️ PACK LIST OPTIMIZER´s    
    - [LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview
+   -  bulk remove the edit overlay option , 
+
 
      - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
   
@@ -76,7 +70,7 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
-- mission tips is just a structure list of tips, can we export the list to a json file so anyone can edit it and the mission tips can be content driven ?
+- advice tips  is just a structure list of tips, can we export the list to a json file so anyone can edit it and the mission tips can be content driven ?
 - the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
 - option to add more activities 
 - for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
