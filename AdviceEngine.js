@@ -639,6 +639,24 @@ const AdviceModules = {
   }
 };
 
+/**
+ * Resolves a dotted-path color key (e.g. "SEMANTIC.HIGHLIGHT", "PALETTE.ORANGE")
+ * into the matching THEME value. Returns THEME.SEMANTIC.HIGHLIGHT if the key is
+ * missing, not a string, or the path doesn't resolve — so the tip always has a
+ * valid color even if advice-content.js adds a new key before this function
+ * learns about it.
+ */
+function resolveColorKey(key) {
+  if (!key || typeof key !== 'string') return THEME.SEMANTIC.HIGHLIGHT;
+  const parts = key.split('.');
+  let v = THEME;
+  for (const p of parts) {
+    if (v && typeof v === 'object' && p in v) v = v[p];
+    else return THEME.SEMANTIC.HIGHLIGHT;
+  }
+  return v;
+}
+
 function getRandomULTip() {
   // Tips live in ADVICE_CONTENT.ul_tips — add/remove/edit without touching this file.
   // The fallback below kicks in only if the dictionary fails to load.
