@@ -293,8 +293,8 @@ const Component_AllGearManager = {
 
             /* ── Create New Gear Item row style matching Add Item button style ── */
             tr.agm-create-gear-row td {
-              background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
-              border: 1px solid rgba(46, 204, 113, 0.4) !important;
+              background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
+              border: 1px solid rgba(30, 132, 73, 0.5) !important;
               color: #ffffff !important;
               font-weight: 700 !important;
               text-align: left !important;
@@ -693,26 +693,42 @@ const Component_AllGearManager = {
       <div style="flex: 1;">
         <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
       </div>
-      <button 
-        type="button" 
-        class="agm-info-close" 
-        onclick="(window.globalDismissAgmInfoBanner || (window.parent && window.parent.globalDismissAgmInfoBanner) || function(b){ const bn=b.closest('.agm-info-banner'); if(bn) bn.style.display='none'; localStorage.setItem('hide_agm_info_banner', 'true'); })(this)" 
+      <button
+        type="button"
+        class="agm-info-close"
+        aria-label="Dismiss banner"
         title="Dismiss forever"
         style="
-          flex: 0 0 24px !important; 
-          width: 24px !important; 
-          height: 24px !important; 
-          max-width: 24px !important;
-          padding: 0 !important; 
-          display: flex !important; 
-          align-items: center !important; 
-          justify-content: center !important; 
-          background: none !important; 
-          border: none !important; 
-          font-size: 22px !important; 
-          line-height: 1 !important; 
+          flex: 0 0 28px !important;
+          width: 28px !important;
+          height: 28px !important;
+          padding: 0 !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          background: none !important;
+          border: none !important;
+          color: #b0c4de !important;
+          font-size: 18px !important;
+          line-height: 1 !important;
           cursor: pointer !important;
-          transform: translateY(-1px); /* Nudges the glyph down to counter font baseline bias */
+          opacity: 0.7 !important;
+          transition: opacity 0.2s ease !important;
+          border-radius: 6px !important;
+          margin-left: auto !important;
+        "
+        onclick="
+          (function(btn){
+            // Always hide the banner directly so the click works regardless of
+            // whether globalDismissAgmInfoBanner has loaded in the current window.
+            var bn = btn.closest ? btn.closest('.agm-info-banner') : null;
+            if (bn) bn.style.display = 'none';
+            try { localStorage.setItem('hide_agm_info_banner', 'true'); } catch (e) {}
+            var fn = (window.globalDismissAgmInfoBanner) ||
+                     (window.parent && window.parent.globalDismissAgmInfoBanner);
+            if (typeof fn === 'function') { try { fn(btn); } catch (e) {} }
+            return false;
+          })(this);
         "
       >
         &times;
@@ -787,7 +803,7 @@ const Component_AllGearManager = {
                   <span class="badge-dot"></span>
                   <span class="badge-label">${items.length} items</span>
                 </div>
-                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalShowAddGearModal()" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); border-color: rgba(46,204,113,0.4);" title="Create New Item">➕ Add Item</button>
+                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalShowAddGearModal()" style="background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%); border-color: rgba(30,132,73,0.5);" title="Create New Item">➕ Add Item</button>
                 <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleAllGearSettingsPanel()" title="Master Settings">⚙️ Settings</button>
                 <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
               </div>
