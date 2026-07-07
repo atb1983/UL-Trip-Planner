@@ -652,30 +652,45 @@ function globalHideLoader(opts) {
   if (!loaderEl) return;
 
   const options = opts || {};
-  // `skipMinDelay` is reserved for fast paths (errors, top-level navigation).
-  // We hide immediately without any fade so RPC failures aren't perceived as
-  // laggy — the error overlay draws on top within the same frame.
-  if (options.skipMinDelay) {
-    loaderEl.classList.add('hidden');
-    window._globalLoaderState.displayedAt = 0;
-    return;
-  }
 
-  // Anti-flash: enforce the minimum display window so a cache hit doesn't
-  // flicker the overlay on/off faster than the user can perceive it.
-  // `displayedAt` is only stamped on the first `showLoader: true` call per
-  // session; subsequent text updates deliberately don't reset it so the
-  // anti-flash window elapses from the original show moment.
-  const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
-  const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+  // Hardened primitive: always wait two animation frames before any hide
+  // logic so the destination view has been unpainted and composited.
+  // A single rAF runs before the browser has composited; the second rAF
+  // guarantees the destination is on screen before the loader fade starts.
+  // This eliminates the dark-frame gap regardless of which caller (errors,
+  // dashboard render repeat, fast-path nav) drove the hide.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const currentLoader = document.getElementById('loader');
+      if (!currentLoader) return;
 
-  setTimeout(() => {
-    loaderEl.classList.add('loader-fade-out');
-    setTimeout(() => {
-      loaderEl.classList.add('hidden');
-      window._globalLoaderState.displayedAt = 0;
-    }, 400); // matches the existing loader-fade-out transition duration
-  }, waitMs);
+      // `skipMinDelay` is reserved for fast paths (errors, top-level nav).
+      // The double-rAF is honored BEFORE the hide so the error overlay or
+      // destination view draws on top in the same frame instead of racing
+      // the fade-out animation.
+      if (options.skipMinDelay) {
+        currentLoader.classList.add('hidden');
+        window._globalLoaderState.displayedAt = 0;
+        return;
+      }
+
+      // Anti-flash: enforce the minimum display window so a cache hit doesn't
+      // flicker the overlay on/off faster than the user can perceive it.
+      // `displayedAt` is only stamped on the first `showLoader: true` call
+      // per session; subsequent text updates deliberately don't reset it so
+      // the anti-flash window elapses from the original show moment.
+      const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
+      const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+
+      setTimeout(() => {
+        currentLoader.classList.add('loader-fade-out');
+        setTimeout(() => {
+          currentLoader.classList.add('hidden');
+          window._globalLoaderState.displayedAt = 0;
+        }, 400); // matches the existing loader-fade-out transition duration
+      }, waitMs);
+    });
+  });
 }
 window.globalHideLoader = globalHideLoader;
 
