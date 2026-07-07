@@ -625,17 +625,37 @@
     }
 
     // --- Weighted Random Selection ---
-      const totalWeight = selectionPool.reduce((sum, item) => sum + (item.weight || 1), 0);
-      let randomWeight = Math.random() * totalWeight;
-      let choice = null;
-      for (const item of selectionPool) {
-        randomWeight -= (item.weight || 1);
-        if (randomWeight <= 0) {
-          choice = item;
-          break;
-        }
+    // Filter out non-TIP items whose place is unusable (null/empty or the
+    // "Current Base" placeholder when the user has no real basecamp yet).
+    // TIP items have no place dependency and are kept unconditionally so
+    // newly-signed-in users still see useful content instead of an empty
+    // card or a fake-location suggestion.
+    function __isUsablePlace(place) {
+      if (!place) return false;
+      const n = String(place.name || '').trim();
+      if (!n) return false;
+      if (n === 'Current Base' || n === 'null' || n === 'undefined') return false;
+      return true;
+    }
+    const filteredPool = selectionPool.filter(item => item.type === 'TIP' || __isUsablePlace(item.place));
+    // If the filter ate every idea (typical for a just-signed-in user with
+    // no basecamp + no favourites), drop a single seed TIP into the pool so
+    // the user still sees something rather than the empty-pool fallback.
+    if (filteredPool.length === 0 && selectionPool.some(i => i.type === 'TIP')) {
+      const tip = selectionPool.find(i => i.type === 'TIP');
+      if (tip) filteredPool.push(tip);
+    }
+    const totalWeight = filteredPool.reduce((sum, item) => sum + (item.weight || 1), 0);
+    let randomWeight = Math.random() * totalWeight;
+    let choice = null;
+    for (const item of filteredPool) {
+      randomWeight -= (item.weight || 1);
+      if (randomWeight <= 0) {
+        choice = item;
+        break;
       }
-      if (!choice && selectionPool.length > 0) choice = selectionPool[0]; // Fallback if calculation error
+    }
+    if (!choice && filteredPool.length > 0) choice = filteredPool[0]; // Fallback if calculation error
 
       if (choice) {
         const travelDist = Math.round(choice.place.distAway || 0);

@@ -57,8 +57,16 @@ const InspirationComponent = {
    */
   render(choice) {
     if (!choice) return "";
-    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
     const isTip = choice.type === 'TIP';
+    // Safety guard: if a non-TIP idea has no usable place (null object,
+    // empty name, or the "Current Base" placeholder when the user has
+    // no real basecamp yet), skip rendering entirely so we don't show a
+    // card with a broken location or a PLAN button that targets nowhere.
+    // TIP items are always rendered because they don't depend on a place.
+    if (!isTip && (!choice.place || !choice.place.name || !String(choice.place.name).trim() || choice.place.name === 'Current Base' || choice.place.name === 'null' || choice.place.name === 'undefined')) {
+      return "";
+    }
+    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
     const placeName = isTip ? '' : choice.place.name;
     // Normalize activity name: remove emojis and trim, as the activity selector likely uses clean values.
     const activityName = isTip ? '' : (choice.activity || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '').trim();
