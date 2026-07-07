@@ -8761,7 +8761,20 @@ function globalGetLocationInputHtml(config = {}) {
   const val = config.value || '';
   const height = config.height || '50px';
   const btnLabel = config.btnLabel || 'VALIDATE';
-  
+
+  // Pro gate: hide the 🗺️ button entirely for free-tier users. The click
+  // is also gated inside globalOpenMapView (centralized gate), but a
+  // visible-but-dead button is misleading UX. The Pro check defaults to
+  // true (so the feature stays usable until a real pro check is wired in)
+  // and the user can force the free view by setting
+  // localStorage.map_force_free = 'true' to test the gate.
+  const isProUser = (typeof window !== 'undefined' && typeof window.globalIsProUser === 'function')
+    ? window.globalIsProUser()
+    : true;
+  const mapBtnHtml = isProUser
+    ? `<span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>`
+    : '';
+
   return `
     <div id="${prefix}-input-wrapper" style="flex: 1; width: 100%; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: ${height}; position: relative; transition: all 0.3s ease;">
       <span id="${prefix}-input-type-icon" class="location-input-icon-style">🔍</span>
@@ -8770,7 +8783,7 @@ function globalGetLocationInputHtml(config = {}) {
       <span id="${prefix}-clear-btn" class="location-input-icon-style" style="color: #555; display: ${val ? 'inline' : 'none'}; cursor: pointer; line-height: 1;">&times;</span>
       <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
       <span id="${prefix}-gps-btn" class="location-input-icon-style" style="font-size: 20px; color: var(--accent); cursor: pointer;" title="Use GPS Location">𖦏</span>
-      <span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>
+      ${mapBtnHtml}
       <button id="${prefix}-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; line-height: 32px; cursor: pointer;">${btnLabel}</button>
     </div>
   `;
@@ -10208,7 +10221,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           📋 PLANNER DATA</div>
         <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
-        <button class="menu-item" onclick="window.globalHandleMapMenuAction && window.globalHandleMapMenuAction()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
+        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
       </div>
 
       <div id="menu-inventory-section">
@@ -27140,7 +27153,7 @@ window.globalSetForecastSource = globalSetForecastSource;
       return;
     }
     if (typeof window.globalToggleGlobalMenu === 'function') {
-      try { window.globalToggleGlobalMenu(); } catch (e) { /* menu may already be closed */ }
+      window.globalToggleGlobalMenu();
     }
     if (typeof window.globalOpenMapView === 'function') {
       window.globalOpenMapView(coords.lat, coords.lon, name);
