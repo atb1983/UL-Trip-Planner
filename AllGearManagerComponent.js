@@ -59,7 +59,7 @@ const Component_AllGearManager = {
               --tier-food:     rgba(241, 196, 15, 0.05);
               --tier-water:    rgba(26, 188, 156, 0.055);
               --tier-safety:   rgba(231, 76, 60, 0.055);
-              --tier-other:    rgba(255, 255, 255, 0.025);
+              --tier-other:    rgba(255, 255, 255, 0.05);
 
               /* Text */
               --text-strong:   #ffffff;
@@ -140,6 +140,50 @@ const Component_AllGearManager = {
             .agm-row { transition: background-color var(--t-base) var(--ease-out), border-color var(--t-base) var(--ease-out); }
             .agm-row:hover { background-color: rgba(52, 152, 219, 0.04) !important; }
             .agm-row:hover td:first-child { box-shadow: inset 3px 0 0 var(--tier-color, var(--border-strong)); }
+
+            /* ── Column padding + weight nowrap (UI polish) ── */
+            .gear-table { border-collapse: separate; border-spacing: 0; }
+            .gear-table th, .gear-table td {
+              padding: 10px 14px;
+              vertical-align: middle;
+            }
+            .gear-table th:first-child, .gear-table td:first-child { padding-left: 18px; }
+            .gear-table th:last-child,  .gear-table td:last-child  { padding-right: 18px; }
+            .col-gear-weight, .col-gear-weight .badge-weight { white-space: nowrap; }
+            .col-gear-name { min-width: 180px; }
+            .col-gear-brand { min-width: 130px; }
+            .col-gear-category { min-width: 150px; }
+            .col-gear-weight { min-width: 110px; }
+            .col-gear-desc { min-width: 200px; }
+            .col-gear-wtype { min-width: 140px; }
+            .col-gear-img { width: 96px; }
+            .col-gear-select { width: 44px; }
+
+            /* ── Grouped view: tier-tinted h3 header per category ── */
+            .agm-category-group-wrapper { transition: border-color var(--t-base) var(--ease-out); }
+            .agm-category-group-wrapper[data-category-tier="wear"]    { background: var(--tier-wear);    border-color: rgba(52, 152, 219, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="shelter"] { background: var(--tier-shelter); border-color: rgba(155, 89, 182, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="tech"]    { background: var(--tier-tech);    border-color: rgba(230, 126, 34, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="food"]    { background: var(--tier-food);    border-color: rgba(241, 196, 15, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="water"]   { background: var(--tier-water);   border-color: rgba(26, 188, 156, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="safety"]  { background: var(--tier-safety);  border-color: rgba(231, 76, 60, 0.25); }
+            .agm-category-group-wrapper[data-category-tier="other"]   { background: var(--tier-other);   border-color: rgba(255, 255, 255, 0.08); }
+            .agm-category-group-wrapper h3 { letter-spacing: 0.6px; }
+            .agm-category-group-wrapper[data-category-tier] h3 { color: var(--text-strong); }
+
+            /* ── Floating top-right total badge (relocated from Type column header) ── */
+            .agm-table-column { position: relative; }
+            .gear-manager-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .agm-stat-badge.total-badge.floating-corner {
+              position: absolute; top: 10px; right: 14px; z-index: 6;
+              background: var(--surface-1); border: 1px solid var(--border-strong);
+              box-shadow: var(--elev-1), var(--elev-top-highlight);
+              border-radius: var(--radius-pill);
+              padding: 6px 12px; font-size: var(--font-sm); font-weight: var(--weight-semi);
+              color: var(--text-soft); display: inline-flex; align-items: center; gap: 6px;
+              backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+              pointer-events: none;
+            }
 
             /* Sort indicator flip animation */
             .sort-indicator { display: inline-block; transition: transform var(--t-slow) var(--ease-out); }
@@ -367,10 +411,7 @@ const Component_AllGearManager = {
               <span>⚙️ Type</span>
               <button id="trigger-filter-wtype" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('wtype', event)" title="Filter Type">🔍</button>
             </div>
-            <div class="agm-stat-badge total-badge" style="margin: 0 !important; font-size: 10px; padding: 2px 6px;">
-              <span class="badge-dot"></span>
-              <span class="badge-label">${count} items</span>
-            </div>
+            <!-- total-badge relocated to top-right corner of the table column (see .floating-corner) -->
             <div id="popover-filter-wtype" class="header-filter-popover hidden" onclick="event.stopPropagation()">
               <select id="header-filter-wtype" class="header-filter-input" onchange="window.globalFilterGearTable(undefined, this)">
                 <option value="">All Types</option>
@@ -552,7 +593,7 @@ const Component_AllGearManager = {
       tableHtml = categoriesSorted.map(cat => {
         const groupRows = groups[cat].map(({ item, idx }) => renderRowHtml(item, idx)).join('');
         return `
-          <div class="agm-category-group-wrapper" style="margin-bottom: 25px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.04); border-radius: 12px; padding: 15px;">
+          <div class="agm-category-group-wrapper" data-category-tier="${getCategoryTier(cat)}" style="margin-bottom: 25px; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.04);">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; gap: 8px;">
               📁 ${cat.toUpperCase()} 
               <span style="font-size: 10px; background: rgba(52, 152, 219, 0.15); color: var(--accent); padding: 2px 6px; border-radius: 4px;">${groups[cat].length}</span>
@@ -710,7 +751,7 @@ const Component_AllGearManager = {
               </div>
               <div class="agm-stats-wrap">
                 <button id="agm-clear-filters" class="agm-clear-btn hidden" onclick="window.globalClearAllGearFilters()" title="Clear all filters">✕ Clear Filters</button>
-                <div class="agm-stat-badge total-badge">
+                <div class="agm-stat-badge total-badge floating-corner" aria-label="Total items in inventory">
                   <span class="badge-dot"></span>
                   <span class="badge-label">${items.length} items</span>
                 </div>
