@@ -1115,4 +1115,350 @@
         .editGearItemServer(originalName, updatedItem);
     }
   };
+
+  /* ─── Quick Edit Modal (1-page variant for typo fixes / fast iterations) ───
+     Complements globalShowEditGearModal (the 3-step wizard).
+     - 5 fields: Name (+ 🪄 wand), Brand, Category, Weight + Counts As, Description
+     - Single Cancel + Save button (no wizard pagination)
+     - Has an "Open Full Editor" affordance to switch up to the wizard
+     - Preserves all advanced fields (URL, Image, Tags, Best-for, etc.) on save */
+  window.globalShowQuickEditGearModal = function (itemData, onSaveCallback) {
+    window._editingGearItemData = itemData;
+    window._onEditGearSaveCallback = onSaveCallback;
+    window._gearFieldsTouched = false;
+
+    const currentBrand = itemData.brand || '';
+    const currentName = itemData.name || '';
+    const currentCategory = itemData.category || '';
+    const currentWeight = parseFloat(itemData.weight) || 0;
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
+    const currentDesc = itemData.desc || '';
+    const currentWeightType = parseInt(itemData.weightType || '0', 10);
+
+    const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || document;
+
+    // Brand + category autocomplete gather (same logic as the wizard)
+    const brandsSet = new Set();
+    const categoriesSet = new Set();
+    if (doc) {
+      const allRows = doc.querySelectorAll('.agm-gear-row');
+      allRows.forEach(r => {
+        const b = r.querySelector('.badge-brand')?.textContent?.trim();
+        const c = r.querySelector('.badge-category')?.textContent?.trim();
+        if (b && b !== '-') brandsSet.add(b);
+        if (c && c !== '-') categoriesSet.add(c);
+      });
+    }
+    const brandDatalistOptions = Array.from(brandsSet).sort().map(b => '<option value="' + b.replace(/"/g, '&quot;') + '">').join('');
+    const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => '<option value="' + c.replace(/"/g, '&quot;') + '">').join('');
+
+    let categoryFound = false;
+    let categoryHtml = '<option value="" ' + (!currentCategory ? 'selected' : '') + '>-- Select Category --</option>' + GEAR_EDIT_CATEGORIES.map(cat => {
+      const isSel = (cat.toLowerCase().trim() === currentCategory.toLowerCase().trim());
+      if (isSel) categoryFound = true;
+      return '<option value="' + cat.replace(/"/g, '&quot;') + '" ' + (isSel ? 'selected' : '') + '>' + cat + '</option>';
+    }).join('');
+    if (!categoryFound && currentCategory) {
+      categoryHtml = '<option value="' + currentCategory.replace(/"/g, '&quot;') + '" selected>' + currentCategory + '</option>' + categoryHtml;
+    }
+
+    const inputStyle = 'background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit; width: 100%;';
+    const focusEvents = "onfocus=\"this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';\" onblur=\"this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35);\"";
+
+    const topDoc = window.parent?.document || document;
+    let overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'gear-quick-edit-modal-overlay';
+    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(8, 12, 24, 0.75); z-index: 99999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(20px); transition: opacity 0.3s ease; opacity: 0; pointer-events: none;';
+
+    overlay.innerHTML = ''
+      + '<div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="qem-title" style="width: 560px; max-width: 95vw; max-height: 90vh;">'
+      +   '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px;">'
+      +     '<h3 id="qem-title" style="margin: 0; font-size: 18px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">'
+      +       '⚡ ' + (itemData.name ? 'Quick Edit' : 'New Gear Item')
+      +     '</h3>'
+      +     '<div style="display: flex; gap: 6px; align-items: center;">'
+      +       '<button type="button" class="emc-wizard-nav-btn primary" id="qem-upgrade-full" title="Open full editor with all fields" style="padding: 6px 12px; font-size: 11px;">⚙️ Full Editor</button>'
+      +       '<button type="button" class="emc-close-chip" aria-label="Close" title="Close (Esc)">&times;</button>'
+      +     '</div>'
+      +   '</div>'
+      +   '<form id="qem-form" style="display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0;">'
+      +     '<datalist id="qem-brand-suggestions">' + brandDatalistOptions + '</datalist>'
+      +     '<datalist id="qem-category-suggestions">' + categoryDatalistOptions + '</datalist>'
+      +     '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +       '<label for="qem-name" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">'
+      +         '🏷️ Item Name <span style="color: #ff7675;">*</span>'
+      +       '</label>'
+      +       '<div style="display: flex; gap: 6px; align-items: center;">'
+      +         '<input type="text" id="qem-name" value="' + currentName.replace(/"/g, '&quot;') + '" required placeholder="e.g. Therm-a-Rest NeoAir XLite" style="' + inputStyle + ' flex: 1;" ' + focusEvents + ' oninput="window._gearFieldsTouched = true; window.globalUpdateQuickEditSaveButton();">'
+      +         '<button type="button" id="qem-wand-btn" title="🪄 Auto-detect category + weight type from name" aria-label="Auto-detect" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.4); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; font-size: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">🪄</button>'
+      +       '</div>'
+      +       '<span id="qem-name-error" class="emc-field-error">Item name is required.</span>'
+      +     '</div>'
+      +     '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-brand" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🏭 Brand</label>'
+      +         '<input type="text" id="qem-brand" list="qem-brand-suggestions" value="' + currentBrand.replace(/"/g, '&quot;') + '" placeholder="e.g. Therm-a-Rest" style="' + inputStyle + '" ' + focusEvents + '>'
+      +       '</div>'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-category" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📁 Category</label>'
+      +         '<select id="qem-category" style="' + inputStyle + ' background-color: #0f1423; cursor: pointer;" onchange="window._gearFieldsTouched = true;">'
+      +           categoryHtml
+      +         '</select>'
+      +       '</div>'
+      +     '</div>'
+      +     '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-weight" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚖️ Weight (' + currentWeightUnit + ')</label>'
+      +         '<input type="number" step="any" id="qem-weight" value="' + displayWeight + '" min="0" style="' + inputStyle + '" ' + focusEvents + '>'
+      +       '</div>'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚙️ Counts As</label>'
+      +         '<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; height: 42px;">'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="0" title="Carried in your pack" style="padding: 6px; font-size: 16px; height: 42px;">🎒</button>'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="1" title="Worn on body" style="padding: 6px; font-size: 16px; height: 42px;">👕</button>'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="2" title="Eaten/burned" style="padding: 6px; font-size: 16px; height: 42px;">🍏</button>'
+      +         '</div>'
+      +         '<input type="hidden" id="qem-weight-type" value="' + currentWeightType + '">'
+      +       '</div>'
+      +     '</div>'
+      +     '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +       '<label for="qem-desc" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📝 Description</label>'
+      +       '<textarea id="qem-desc" placeholder="Optional notes, specs, fit…" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 13px; outline: none; height: 80px; resize: vertical; min-height: 60px; box-sizing: border-box; font-family: inherit;" onfocus="this.style.borderColor=\'#3498db\'; this.style.boxShadow=\'0 0 8px rgba(52,152,219,0.3)\'; this.style.background=\'rgba(0,0,0,0.5)\';" onblur="this.style.borderColor=\'rgba(255,255,255,0.1)\'; this.style.boxShadow=\'none\'; this.style.background=\'rgba(0,0,0,0.35)\';">' + (currentDesc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</textarea>'
+      +     '</div>'
+      +   '</form>'
+      +   '<div class="emc-footer" style="margin-top: 14px;">'
+      +     '<div id="qem-save-err" style="display: none; flex: 1; font-size: 12px; color: #ff7675; align-self: center; line-height: 1.3;"></div>'
+      +     '<div id="qem-save-err-spacer" style="flex: 1;"></div>'
+      +     '<button type="button" class="emc-wizard-nav-btn" id="qem-cancel-btn">Cancel</button>'
+      +     '<button type="submit" id="qem-save-btn" form="qem-form" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); border: none; color: #fff; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; font-family: inherit;">💾 Save</button>'
+      +   '</div>'
+      + '</div>';
+
+    // Wire weight-type segmented control
+    const qwtButtons = overlay.querySelectorAll('.qwt-btn');
+    qwtButtons.forEach(btn => {
+      btn.onclick = function () {
+        const val = parseInt(btn.getAttribute('data-qwt'), 10);
+        qwtButtons.forEach(b => b.classList.toggle('active', parseInt(b.getAttribute('data-qwt'), 10) === val));
+        const hidden = topDoc.getElementById('qem-weight-type');
+        if (hidden) hidden.value = val;
+        window._gearFieldsTouched = true;
+      };
+    });
+    const initialActive = overlay.querySelector('.qwt-btn[data-qwt="' + currentWeightType + '"]');
+    if (initialActive) initialActive.classList.add('active');
+
+    const closeChip = overlay.querySelector('.emc-close-chip');
+    if (closeChip) closeChip.onclick = function () { window.globalCloseQuickEditGearModal(); };
+
+    const cancelBtn = overlay.querySelector('#qem-cancel-btn');
+    if (cancelBtn) cancelBtn.onclick = function () { window.globalCloseQuickEditGearModal(); };
+
+    overlay.onclick = function (e) { if (e.target === overlay) window.globalCloseQuickEditGearModal(); };
+
+    const escHandler = function (e) {
+      if (e.key === 'Escape') {
+        window.globalCloseQuickEditGearModal();
+        topDoc.removeEventListener('keydown', escHandler);
+      }
+    };
+    topDoc.addEventListener('keydown', escHandler);
+
+    const upgradeBtn = overlay.querySelector('#qem-upgrade-full');
+    if (upgradeBtn) upgradeBtn.onclick = function () {
+      // Snapshot the user's Quick-mode edits into _editingGearItemData BEFORE closing
+      // so the wizard opens with the in-progress values rather than the original snapshot.
+      const upgradeWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+      const upgradeWeight = parseFloat(topDoc.getElementById('qem-weight')?.value || 0);
+      window._editingGearItemData = window._editingGearItemData || {};
+      window._editingGearItemData.name = topDoc.getElementById('qem-name')?.value || '';
+      window._editingGearItemData.brand = topDoc.getElementById('qem-brand')?.value || '';
+      window._editingGearItemData.category = topDoc.getElementById('qem-category')?.value || '';
+      window._editingGearItemData.weight = upgradeWeightUnit === 'oz'
+        ? parseFloat((upgradeWeight / 0.035274).toFixed(1))
+        : upgradeWeight;
+      window._editingGearItemData.weightType = parseInt(topDoc.getElementById('qem-weight-type')?.value || '0', 10);
+      window._editingGearItemData.desc = topDoc.getElementById('qem-desc')?.value || '';
+      window.globalCloseQuickEditGearModal();
+      setTimeout(function () {
+        if (typeof window.globalShowEditGearModal === 'function') {
+          window.globalShowEditGearModal(window._editingGearItemData, window._onEditGearSaveCallback);
+        }
+      }, 200);
+    };
+
+    // Wand → auto-detect
+    const wandBtn = overlay.querySelector('#qem-wand-btn');
+    if (wandBtn) wandBtn.onclick = function () { window.globalQuickAutoRecommend(); };
+
+    const form = topDoc.getElementById('qem-form');
+    if (form) {
+      form.addEventListener('submit', function (e) { e.preventDefault(); window.globalSaveQuickGearEdit(); });
+      form.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+          e.preventDefault();
+          window.globalSaveQuickGearEdit();
+        }
+      });
+    }
+
+    topDoc.body.appendChild(overlay);
+    setTimeout(function () {
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      const card = overlay.querySelector('.edit-modal-card');
+      if (card) card.style.transform = 'scale(1)';
+    }, 20);
+    setTimeout(function () {
+      const nameInput = topDoc.getElementById('qem-name');
+      if (nameInput) {
+        nameInput.focus();
+        if (itemData.name) {
+          const len = nameInput.value.length;
+          try { nameInput.setSelectionRange(len, len); } catch (e) {}
+        }
+      }
+    }, 150);
+
+    window.globalUpdateQuickEditSaveButton();
+  };
+
+  /* Wand: suggest category + weight type from Name using the existing detectRecommendations. */
+  window.globalQuickAutoRecommend = function () {
+    const topDoc = window.parent?.document || document;
+    const name = topDoc.getElementById('qem-name')?.value || '';
+    if (!name) return;
+    const rec = (typeof window.detectRecommendations === 'function') ? window.detectRecommendations(name) : null;
+    if (!rec) return;
+    const catSel = topDoc.getElementById('qem-category');
+    if (catSel && rec.category) catSel.value = rec.category;
+    if (rec.weightType !== undefined) {
+      const btn = topDoc.querySelector('.qwt-btn[data-qwt="' + rec.weightType + '"]');
+      if (btn) btn.click();
+    }
+  };
+
+  /* Save-button disabled state mirrors the wizard version. */
+  window.globalUpdateQuickEditSaveButton = function () {
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('qem-name');
+    const saveBtn = topDoc.getElementById('qem-save-btn');
+    if (!nameInput || !saveBtn) return;
+    const empty = !nameInput.value.trim();
+    saveBtn.disabled = empty;
+    saveBtn.style.opacity = empty ? '0.5' : '1';
+    saveBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+
+  /* Saves only the 5 quick fields; preserves all advanced fields from the original itemData. */
+  window.globalSaveQuickGearEdit = function () {
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('qem-name');
+    const nameError = topDoc.getElementById('qem-name-error');
+    const saveBtn = topDoc.getElementById('qem-save-btn');
+    const saveErr = topDoc.getElementById('qem-save-err');
+    const saveErrSpacer = topDoc.getElementById('qem-save-err-spacer');
+
+    if (!nameInput || !nameInput.value.trim()) {
+      if (nameError) nameError.classList.add('visible');
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.style.borderColor = '#ff7675';
+        setTimeout(function () { nameInput.style.borderColor = 'rgba(255,255,255,0.1)'; }, 1500);
+      }
+      return;
+    }
+    if (nameError) nameError.classList.remove('visible');
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.style.opacity = '0.5';
+      saveBtn.style.cursor = 'not-allowed';
+      saveBtn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 6px 0 -2px;vertical-align:middle;"></span>Saving…';
+    }
+    if (saveErr) { saveErr.style.display = 'none'; saveErr.textContent = ''; }
+    if (saveErrSpacer) saveErrSpacer.style.display = 'block';
+
+    const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const markedAsWeightType = parseInt(topDoc.getElementById('qem-weight-type')?.value || '0', 10);
+
+    // Preserve all advanced fields from the original itemData.
+    const updatedItem = {
+      brand: topDoc.getElementById('qem-brand')?.value || '',
+      category: topDoc.getElementById('qem-category')?.value || '',
+      description: topDoc.getElementById('qem-desc')?.value || '',
+      imageUrl: window._editingGearItemData?.imgUrl || '',
+      item: topDoc.getElementById('qem-name')?.value || '',
+      listSubtitle: window._editingGearItemData?.displayName || '',
+      listTitle: window._editingGearItemData?.listTitle || '',
+      markedAsWeightType: markedAsWeightType,
+      price: window._editingGearItemData?.price || '',
+      quantity: parseInt(window._editingGearItemData?.quantity, 10) || 1,
+      unit: window._editingGearItemData?.unit || 'g',
+      url: window._editingGearItemData?.url || '',
+      bestForTemp: window._editingGearItemData?.bestForTemp || 'any',
+      bestForActivity: window._editingGearItemData?.bestForActivity || 'any',
+      weight: currentWeightUnit === 'oz'
+        ? parseFloat((parseFloat(topDoc.getElementById('qem-weight')?.value || 0) / 0.035274).toFixed(1))
+        : parseFloat(topDoc.getElementById('qem-weight')?.value || 0),
+      tags: window._editingGearItemData?.tags || []
+    };
+
+    const restoreBtn = function () {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = '1';
+        saveBtn.style.cursor = 'pointer';
+        saveBtn.innerHTML = '💾 Save';
+      }
+    };
+
+    const handleSuccess = function () {
+      window.globalCloseQuickEditGearModal();
+      if (typeof window._onEditGearSaveCallback === 'function') {
+        window._onEditGearSaveCallback(updatedItem);
+      }
+    };
+
+    const handleFailure = function (err) {
+      restoreBtn();
+      const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      if (saveErr) {
+        saveErr.style.display = 'block';
+        saveErr.style.flex = '1';
+        saveErr.style.fontSize = '12px';
+        saveErr.style.color = '#ff7675';
+        saveErr.style.alignSelf = 'center';
+        saveErr.style.lineHeight = '1.3';
+        saveErr.textContent = '⚠️ ' + msg;
+      }
+      if (saveErrSpacer) saveErrSpacer.style.display = 'none';
+    };
+
+    if (!originalName) {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .addGearItemServer(updatedItem);
+    } else {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .editGearItemServer(originalName, updatedItem);
+    }
+  };
+
+  window.globalCloseQuickEditGearModal = function () {
+    const topDoc = window.parent?.document || document;
+    const overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
+    if (!overlay) return;
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+    setTimeout(function () { overlay.remove(); }, 300);
+  };
 </script>
