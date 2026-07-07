@@ -418,6 +418,39 @@
           <option value="title">🔤 A-Z</option>
           <option value="distance">📍 Nearby</option>
         </select>
+        <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
+             mode, placing a pin on every saved favorite with valid coords
+             and auto-fitting the viewport. Hidden for free users. The map
+             feature itself is also Pro-gated, so this is a discoverability
+             + UX win — free users get no entry point. -->
+        <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)" aria-label="View all favorites on map"
+          onclick="(function(){
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            if (!isProUser) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+              return;
+            }
+            const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
+            const points = items
+              .filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon))
+              .map(p => ({ lat: p.lat, lon: p.lon, name: p.name }));
+            if (points.length === 0) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
+              return;
+            }
+            if (typeof window.parent.globalOpenMapView !== 'function') {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+              return;
+            }
+            window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'My favorites' });
+          })()"
+          style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;">
+          <span style="font-size: 14px;">🗺️</span>
+          <span>View All on Map</span>
+          <span style="font-size: 8px; padding: 1px 5px; border-radius: 3px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3);">PRO</span>
+        </button>
       </div>
 
       <div id="placesGrid" class="places-container"></div>
@@ -465,11 +498,41 @@
          <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
            Set a search center above,<br>then find interesting places nearby.
          </div>
-       </div>
-       
-       <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
+       </div>      <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
+         <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
+              mode with a pin on every discovery result. Hidden for free
+              users. The discovery items are read from the bucket's
+              pendingDiscovery state at click time so the list is always
+              current with the user's last scan. -->
+         <button type="button" id="btnViewAllDiscovery" onclick="(function(){
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            if (!isProUser) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+              return;
+            }
+            const pending = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.pendingDiscovery) || [];
+            const points = pending
+              .filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon))
+              .map(p => ({ lat: p.lat, lon: p.lon, name: p.name }));
+            if (points.length === 0) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('No discovery results with valid coordinates.', 'error');
+              return;
+            }
+            if (typeof window.parent.globalOpenMapView !== 'function') {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+              return;
+            }
+            window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
+         })()"
+         style="display: none; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin: 0 0 10px 0; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer;" title="View all discovery results on a map (Pro)">
+           <span style="font-size: 16px;">🗺️</span>
+           <span>View All on Map</span>
+           <span style="font-size: 8px; padding: 2px 6px; border-radius: 3px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
+         </button>
          <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
-       </div>
+      </div>
     </div>
 
     <div id="loading-overlay" class="hidden">
@@ -612,6 +675,22 @@
         globalInit(newItemName = null, isUpdate = false) {
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
+
+          // Pro-gate the in-app map entry-point buttons (saved view toolbar +
+          // discovery view footer). Defaults to Pro so the feature stays
+          // usable until a real client-side pro check is wired in. Matches
+          // the per-card `inAppMapBtnHtml` pattern used elsewhere in this
+          // file. The buttons default to `display: none` in the static
+          // HTML so a JS failure doesn't leave dead buttons visible.
+          try {
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            const savedBtn = document.getElementById('btnViewAllSaved');
+            if (savedBtn) savedBtn.style.display = isProUser ? 'flex' : 'none';
+            const discBtn = document.getElementById('btnViewAllDiscovery');
+            if (discBtn) discBtn.style.display = isProUser ? 'flex' : 'none';
+          } catch (e) { /* parent or Pro helper unavailable — leave buttons hidden (safe default) */ }
 
           // 1. Load from Local Storage (Primary source per UserProperties Policy)
           this.state.items = this._loadFromStorage();
