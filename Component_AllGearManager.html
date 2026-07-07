@@ -475,7 +475,9 @@
    */
   window.globalApplyPackWizardVisibility = function() {
     const doc = window.globalGetActiveDocument();
-    const pwEnabled = localStorage.getItem('plugin_packwizard') !== 'false';
+    const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+    const userIsPro = tier === 'pro';
+    const pwEnabled = userIsPro && (localStorage.getItem('plugin_packwizard') !== 'false');
 
     // Settings panel sync group
     const pwGroup = doc.getElementById('gear-manager-pw-sync-group');
@@ -1239,9 +1241,25 @@
 
     google.script.run
       .withSuccessHandler(() => {
-        if (row) row.remove();
+        let groupWrapper = null;
+        if (row) {
+          groupWrapper = row.closest('.agm-category-group-wrapper');
+          row.remove();
+        }
         console.log("Deleted " + itemName);
         window.invalidateAllGearCache();
+        
+        if (groupWrapper) {
+          const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+          if (remainingRows.length === 0) {
+            groupWrapper.style.display = 'none';
+          } else {
+            const countSpan = groupWrapper.querySelector('h3 span');
+            if (countSpan) {
+              countSpan.textContent = remainingRows.length;
+            }
+          }
+        }
         
         const doc = window.globalGetActiveDocument();
         window.globalFilterGearTable();
@@ -1492,9 +1510,26 @@
           window.invalidateAllGearCache();
           
           if (action === 'delete') {
+            const affectedGroupWrappers = new Set();
             checkboxes.forEach(cb => {
               const row = cb.closest('.agm-gear-row');
-              if (row) row.remove();
+              if (row) {
+                const groupWrapper = row.closest('.agm-category-group-wrapper');
+                if (groupWrapper) affectedGroupWrappers.add(groupWrapper);
+                row.remove();
+              }
+            });
+            
+            affectedGroupWrappers.forEach(groupWrapper => {
+              const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+              if (remainingRows.length === 0) {
+                groupWrapper.style.display = 'none';
+              } else {
+                const countSpan = groupWrapper.querySelector('h3 span');
+                if (countSpan) {
+                  countSpan.textContent = remainingRows.length;
+                }
+              }
             });
           } else {
             window.loadAllGearManager();
@@ -2524,12 +2559,12 @@
   }
 
   .col-gear-category {
-    width: 11em !important;
+    width: 15em !important;
     white-space: nowrap !important;
   }
 
   .col-gear-weight {
-    width: 9.5em !important;
+    width: 12em !important;
     text-align: right !important;
     white-space: nowrap !important;
   }
