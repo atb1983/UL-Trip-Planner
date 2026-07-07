@@ -32,7 +32,7 @@
           style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           📋 PLANNER DATA</div>
         <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
-        <button class="menu-item" onclick="window.globalHandleMapMenuAction && window.globalHandleMapMenuAction()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
+        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
       </div>
 
       <div id="menu-inventory-section">
