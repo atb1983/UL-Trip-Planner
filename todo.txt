@@ -1,6 +1,5 @@
 bug
   if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that? 
-  can we try to iprove the loading times of the astro outlook dialog and lunar phase dialogs?
 
 
 Login, 
@@ -37,7 +36,8 @@ Preferences
 📦 GEAR INVENTORY
  - "agm-settings-toggle-btn copy the style for the the agm-create-gear-row
  - the create gear row should always be at the bottom , even when we sort A-Z or Z-A
- - agm-info-close doesn´t seem to be placed vertically centered
+ - agm-info-close doesn´t seem to be placed vertically centered and the close button doesn´t work
+ - add sticky headers to those groupped tables
 
 
 

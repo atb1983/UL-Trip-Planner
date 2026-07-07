@@ -1069,8 +1069,11 @@
       return 0;
     });
 
-    // Re-append sorted rows to the DOM
+    // Re-append sorted rows to the DOM. The sort loop above can drag any
+    // `.agm-create-gear-row` to the top because appendChild moves nodes,
+    // so re-pin it at the bottom after the sort.
     rows.forEach(row => tbody.appendChild(row));
+    tbody.querySelectorAll('.agm-create-gear-row').forEach(row => tbody.appendChild(row));
     // Persist sort state (#3-blocker-D) so reopening the dialog restores the order.
     localStorage.setItem('agm-sort-col', sortedKey);
     localStorage.setItem('agm-sort-dir', nextDir);
@@ -2185,6 +2188,15 @@
     margin-left: auto !important;
     opacity: 0.7 !important;
     transition: opacity 0.2s !important;
+    /* Vertically center the close button regardless of banner text wrap (#agm-info-close-center)
+       while keeping the banner's overall align-items: flex-start for the icon/text columns. */
+    align-self: center !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 28px !important;
+    width: 28px !important;
+    border-radius: 6px !important;
   }
 
   .agm-info-close:hover {
@@ -3154,17 +3166,20 @@
     opacity: 0.4 !important;
     cursor: not-allowed !important;
   }
+  /* Mirrors the agm-create-gear-row green-gradient CTA look so Add Item + Settings read as primary actions. */
   .agm-settings-toggle-btn {
-    background: rgba(46, 204, 113, 0.12) !important;
-    border: 1px solid rgba(46, 204, 113, 0.25) !important;
-    color: #2ecc71 !important;
-    padding: 0 12px !important;
-    height: 32px !important;
+    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
+    border: 1px solid rgba(46, 204, 113, 0.4) !important;
+    color: #ffffff !important;
+    padding: 10px 15px !important;
+    height: auto !important;
     margin: 0 0 0 4px !important;
     width: auto !important;
-    border-radius: 8px !important;
+    border-radius: 10px !important;
     font-size: 12px !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
     cursor: pointer !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -3173,9 +3188,9 @@
     box-sizing: border-box !important;
   }
   .agm-settings-toggle-btn:hover {
-    background: rgba(46, 204, 113, 0.2) !important;
-    border-color: rgba(46, 204, 113, 0.4) !important;
-    transform: translateY(-1px) !important;
+    filter: brightness(1.1) !important;
+    border-color: rgba(46, 204, 113, 0.5) !important;
+    transform: none !important;
   }
   .agm-settings-toggle-btn.settings-closed {
     background: rgba(255, 255, 255, 0.05) !important;
