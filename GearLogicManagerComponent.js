@@ -1015,16 +1015,16 @@ const GearLogicManagerComponent = {
     try { window.globalInstallArrowRowNav(); } catch (e) {}
 
     // ── Sticky-bar (#7). CSS-only: .glm-sticky-bar / .glm-toolbar /
-        .glm-tabs always carry position: sticky + backdrop-filter. No JS
-        observer needed — native position: sticky + always-on backdrop
-        gives the same visual result with no observer leak across
-        re-renders. This is the final pass per the reviewer (#rev1). ──
+    //     .glm-tabs always carry position: sticky + backdrop-filter. No JS
+    //     observer needed — native position: sticky + always-on backdrop
+    //     gives the same visual result with no observer leak across
+    //     re-renders. This is the final pass per the reviewer (#rev1). ──
 
     // ── Bulk Edit Overlay stub (#16, #rev-stub). Fattens a multi-row
-         selection into a tuner-batch-edit pass. Until the real batch
-         modal gets scoped, this falls back to the existing preview
-         flow so users still get a working button instead of a console
-         error. ──
+    //      selection into a tuner-batch-edit pass. Until the real batch
+    //      modal gets scoped, this falls back to the existing preview
+    //      flow so users still get a working button instead of a console
+    //      error. ──
     window.globalBulkOpenEditOverlay = function () {
       try {
         var sel = document.querySelectorAll('.glm-row-checkbox:checked');
