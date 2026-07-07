@@ -2356,6 +2356,17 @@ const GearLogicManagerComponent = {
     }
   }
   window.glmShowLoadingOverlay = glmShowLoadingOverlay;
+  // ── Loading overlay hide helper ───────────────────────────────────────
+  // Defining the missing function referenced by the window export below.
+  // The Logic Tuner calls window.glmHideLoadingOverlay() once the
+  // getGearLogicHtml RPC resolves; previously this fired a ReferenceError
+  // because the function declaration was missing. Function declarations
+  // are hoisted, so the assignment that immediately follows resolves
+  // correctly despite the forward reference syntactically.
+  function glmHideLoadingOverlay() {
+    const ov = document.getElementById('glm-op-overlay');
+    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+  }
   window.glmHideLoadingOverlay = glmHideLoadingOverlay;
 
   // ── RPC helper ────────────────────────────────────────────────────────────
