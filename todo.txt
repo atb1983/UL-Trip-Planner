@@ -17,9 +17,7 @@ Login,
   user-info-container can now use our new componet avatar
 
 
-- the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
-can we move those config json files into a config/ folder? 
-
+can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 also 
 
 PAST TRIP LOGs
  - do an audit of UI ux 
@@ -78,6 +76,21 @@ Step 3
     Advanced Mapping: Open map with toggleable layers (Directions, Water sources, and Dog-friendly places).
     Custom Durations: Add support for custom trip duration parameters.
     Security Audit: Run a comprehensive security and vulnerability audit across the entire frontend app, API endpoints, and database configurations.
+    Make sure that plugins wmarked as disabled, that their options are hidden
+
+  Gear inventory 
+  Add a new tab where we can add our base gear 
+     BASE_GEAR: [
+    { name: "🎒 Backpack", weight: 0.85 },
+    { name: "📍 Stakes", weight: 0.08 },
+    { name: "🕸️ Ground Sheet / Net", weight: 0.15 },
+    { name: "🔦 Headlamp", weight: 0.06 },
+    { name: "🩹 First Aid Kit", weight: 0.12 },
+    { name: "💧 Water Filter", weight: 0.09 },
+    { name: "🔋 Powerbank", weight: 0.22 },
+    { name: "🧼 Microfiber Towel", weight: 0.04 },
+    { name: "🪥 Toothbrush & Paste", weight: 0.03 }
+  ],
 
 📋 Internal (For Me)
     Data Anonymization: Sanitize sample CSV files to remove personal names and data.

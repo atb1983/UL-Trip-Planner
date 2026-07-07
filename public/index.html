@@ -8770,6 +8770,7 @@ function globalGetLocationInputHtml(config = {}) {
       <span id="${prefix}-clear-btn" class="location-input-icon-style" style="color: #555; display: ${val ? 'inline' : 'none'}; cursor: pointer; line-height: 1;">&times;</span>
       <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
       <span id="${prefix}-gps-btn" class="location-input-icon-style" style="font-size: 20px; color: var(--accent); cursor: pointer;" title="Use GPS Location">𖦏</span>
+      <span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>
       <button id="${prefix}-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: #333; border: 1px solid #444; color: #888; border-radius: 6px; font-weight: 800; line-height: 32px; cursor: pointer;">${btnLabel}</button>
     </div>
   `;
@@ -8785,7 +8786,8 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
   const validate = document.getElementById(`${prefix}-validate-btn`);
   const gps = document.getElementById(`${prefix}-gps-btn`);
   const clear = document.getElementById(`${prefix}-clear-btn`);
-  
+  const mapBtn = document.getElementById(`${prefix}-map-btn`);
+
   if (!input) return;
 
   // Internal UI Sync for Clear Button
@@ -8805,6 +8807,41 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
       if (input.refreshLocationUI) input.refreshLocationUI();
       if (onClear) onClear();
     });
+  }
+
+  // Map button: opens the in-app map modal once the location is validated.
+  // Shows a friendly toast if the user clicks before validating, so the icon
+  // can stay always-visible without looking broken.
+  const openMapFromInput = () => {
+    const lat = parseFloat(input.dataset.lat);
+    const lon = parseFloat(input.dataset.lon);
+    const name = input.dataset.resolvedName || input.value;
+    if (isNaN(lat) || isNaN(lon)) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+      } else {
+        alert('Validate the location first, then tap 🗺️ to open the map.');
+      }
+      return;
+    }
+    if (typeof window.globalOpenMapView === 'function') {
+      window.globalOpenMapView(lat, lon, name);
+    } else if (typeof globalShowToast === 'function') {
+      globalShowToast('Map feature is loading… please try again in a moment.', 'error');
+    }
+  };
+  if (mapBtn) {
+    mapBtn.addEventListener('click', openMapFromInput);
+    // Visual hint: full opacity when validated, dimmed when not.
+    const refreshMapBtnState = () => {
+      const isValid = input.dataset.validated === 'true' && !isNaN(parseFloat(input.dataset.lat));
+      mapBtn.style.opacity = isValid ? '1' : '0.45';
+      mapBtn.title = isValid ? 'View on map' : 'Validate the location first, then tap 🗺️';
+    };
+    refreshMapBtnState();
+    input.addEventListener('input', refreshMapBtnState);
+    // Also re-evaluate on the next animation frame in case validation flips in a sibling handler.
+    requestAnimationFrame(refreshMapBtnState);
   }
 
   if (typeof globalInitLocationDetection === 'function') {
@@ -10171,6 +10208,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           📋 PLANNER DATA</div>
         <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
+        <button class="menu-item" onclick="window.globalHandleMapMenuAction && window.globalHandleMapMenuAction()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
       </div>
 
       <div id="menu-inventory-section">
@@ -10361,6 +10399,69 @@ const UNIFIED_TEMP_RANGES = [
   { val: 'lt0', label: '<0°C', i: '🏔️' }
 ];
 
+// Map feature configuration (client-side). Mirrors the MAP_CONFIG block in
+// Config.js so the modal has tiles / overlays / routing endpoints in the
+// bundled `window.MAP_CONFIG` global. Server-side code keeps using Config.js
+// because the build pipeline does NOT inline Config.js (it has GAS-only
+// PropertiesService calls). When you change one, mirror the change in the
+// other — there's no single source of truth until we move to JSON config.
+const MAP_CONFIG = {
+  pluginTier: 'pro',
+  defaults: {
+    zoom: 12,
+    minZoom: 2,
+    maxZoom: 19,
+    tileId: 'osm'
+  },
+  tiles: [
+    {
+      id: 'osm',
+      name: 'OpenStreetMap',
+      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    },
+    {
+      id: 'topo',
+      name: 'OpenTopoMap (Hiking)',
+      url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+      attribution: 'Map data: &copy; OpenStreetMap, SRTM | Tiles: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+      maxZoom: 17
+    },
+    {
+      id: 'satellite',
+      name: 'Esri World Imagery',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+      maxZoom: 19
+    }
+  ],
+  overlays: [
+    { id: 'water',        icon: '💧',  label: 'Water sources',         overpass: '[out:json][timeout:25];(node["natural"="spring"]({{bbox}});node["amenity"="drinking_water"]({{bbox}});way["amenity"="drinking_water"]({{bbox}});node["man_made"="water_well"]({{bbox}}););out body 50;', style: { color: '#3498db', fillColor: '#3498db' } },
+    { id: 'dog_friendly', icon: '🐕',  label: 'Dog-friendly areas',    overpass: '[out:json][timeout:25];(node["leisure"="dog_park"]({{bbox}});way["leisure"="dog_park"]({{bbox}});relation["leisure"="dog_park"]({{bbox}});way["leisure"="garden"]["dog"="yes"]({{bbox}}););out body 50;', style: { color: '#e67e22', fillColor: '#e67e22' } },
+    { id: 'campgrounds',   icon: '⛺',  label: 'Campgrounds',           overpass: '[out:json][timeout:25];(node["tourism"="camp_site"]({{bbox}});way["tourism"="camp_site"]({{bbox}});relation["tourism"="camp_site"]({{bbox}}););out body 50;', style: { color: '#2ecc71', fillColor: '#2ecc71' } },
+    { id: 'viewpoints',   icon: '⛰️',  label: 'Viewpoints',            overpass: '[out:json][timeout:25];(node["tourism"="viewpoint"]({{bbox}});way["tourism"="viewpoint"]({{bbox}}););out body 50;', style: { color: '#9b59b6', fillColor: '#9b59b6' } },
+    { id: 'food',         icon: '🍽️',  label: 'Food & cafés',          overpass: '[out:json][timeout:25];(node["amenity"="restaurant"]({{bbox}});way["amenity"="restaurant"]({{bbox}});node["amenity"="cafe"]({{bbox}});way["amenity"="cafe"]({{bbox}});node["amenity"="fast_food"]({{bbox}}););out body 50;', style: { color: '#f1c40f', fillColor: '#f1c40f' } },
+    { id: 'toilets',      icon: '🚻',  label: 'Toilets',               overpass: '[out:json][timeout:25];(node["amenity"="toilets"]({{bbox}}););out body 50;', style: { color: '#95a5a6', fillColor: '#95a5a6' } },
+    { id: 'parking',      icon: '🅿️',  label: 'Parking',               overpass: '[out:json][timeout:25];(node["amenity"="parking"]({{bbox}});way["amenity"="parking"]({{bbox}}););out body 50;', style: { color: '#7f8c8d', fillColor: '#7f8c8d' } },
+    { id: 'emergency',    icon: '🏥',  label: 'Emergency',             overpass: '[out:json][timeout:25];(node["amenity"="hospital"]({{bbox}});way["amenity"="hospital"]({{bbox}});node["amenity"="pharmacy"]({{bbox}});node["amenity"="clinic"]({{bbox}}););out body 50;', style: { color: '#e74c3c', fillColor: '#e74c3c' } },
+    { id: 'natural',      icon: '🏞️',  label: 'Peaks & waterfalls',    overpass: '[out:json][timeout:25];(node["natural"="peak"]({{bbox}});node["waterway"="waterfall"]({{bbox}});way["waterway"="waterfall"]({{bbox}}););out body 50;', style: { color: '#16a085', fillColor: '#16a085' } }
+  ],
+  routing: {
+    provider: 'openrouteservice',
+    profile: 'foot-hiking',
+    endpoint: 'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson',
+    apiKeyStorageKey: 'openrouteservice_api_key'
+  },
+  geocoding: {
+    provider: 'nominatim',
+    endpoint: 'https://nominatim.openstreetmap.org/search',
+    // Note: fetch() in browsers ignores a custom User-Agent header, so this
+    // string is informational only — Nominatim will see the browser's UA.
+    userAgent: 'TripDialed/1.0'
+  }
+};
+
 // Returns style object for a given temperature range value
 function getTempStyles(val) {
   switch (val) {
@@ -10391,6 +10492,7 @@ if (typeof window !== 'undefined') {
   window.UNIFIED_ACTIVITIES_WITH_ALL = UNIFIED_ACTIVITIES_WITH_ALL;
   window.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES;
   window.getTempStyles = getTempStyles;
+  window.MAP_CONFIG = MAP_CONFIG;
 }
   </script>
   
@@ -26369,6 +26471,686 @@ function globalExecuteMissionUnlock() {
 window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;
 window.globalSetForecastSource = globalSetForecastSource;
 </script>
+  <!-- Component_MapView.html -->
+<!-- In-app map modal: Leaflet + OpenStreetMap tiles + Overpass overlays + OpenRouteService routing. -->
+<!-- Leaflet is lazy-loaded on first open to keep the main bundle small. -->
+<!-- Everything is gated by PLUGIN_TIERS.map === 'pro' (see Config.js). -->
+
+<style>
+  #map-view-modal {
+    position: fixed; inset: 0; z-index: 5000;
+    background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  #map-view-modal .map-panel {
+    width: 100%; max-width: 1200px; height: 86vh; max-height: 860px;
+    background: linear-gradient(180deg, rgba(20, 20, 25, 0.97) 0%, rgba(10, 10, 15, 0.97) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+  #map-view-modal .map-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  #map-view-modal .map-header h3 {
+    margin: 0; color: #fff; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+    display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
+  }
+  #map-view-modal .map-header h3 .map-title-sub {
+    color: #888; font-size: 10px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-left: 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #map-view-modal .map-tile-select {
+    background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; padding: 5px 10px; font-size: 10px; font-weight: 800; text-transform: uppercase;
+    cursor: pointer; outline: none;
+  }
+  #map-view-modal .map-close {
+    background: rgba(231, 76, 60, 0.15); color: #ff7675; border: 1px solid rgba(231, 76, 60, 0.4);
+    width: 32px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #map-view-modal .map-close:hover { background: rgba(231, 76, 60, 0.3); }
+
+  #map-view-modal .map-body { flex: 1; display: flex; min-height: 0; }
+  #map-view-modal #map-view-container { flex: 1; min-width: 0; background: #1a1a1a; position: relative; }
+  #map-view-modal .map-loading {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+    background: rgba(20, 20, 25, 0.95); z-index: 500;
+  }
+  #map-view-modal .map-sidebar {
+    width: 300px; min-width: 260px; max-width: 320px;
+    background: rgba(255, 255, 255, 0.02); border-left: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 14px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+  }
+  #map-view-modal .map-sidebar h4 {
+    margin: 0; color: #888; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px;
+  }
+  #map-view-modal .overlay-list { display: flex; flex-direction: column; gap: 6px; }
+  #map-view-modal .overlay-toggle {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);
+    cursor: pointer; transition: all 0.15s ease; user-select: none;
+  }
+  #map-view-modal .overlay-toggle:hover { background: rgba(255, 255, 255, 0.06); }
+  #map-view-modal .overlay-toggle.active {
+    background: rgba(52, 152, 219, 0.12); border-color: rgba(52, 152, 219, 0.5);
+  }
+  #map-view-modal .overlay-toggle .icon { font-size: 16px; }
+  #map-view-modal .overlay-toggle .label { flex: 1; color: #fff; font-size: 11px; font-weight: 700; }
+  #map-view-modal .overlay-toggle .count {
+    color: #888; font-size: 9px; font-weight: 800; background: rgba(0,0,0,0.3);
+    padding: 1px 6px; border-radius: 10px; min-width: 22px; text-align: center;
+  }
+  #map-view-modal .overlay-toggle.active .count { color: #3498db; }
+
+  #map-view-modal .map-directions {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  #map-view-modal .map-directions input {
+    background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px; padding: 8px 10px; font-size: 11px; outline: none; width: 100%;
+  }
+  #map-view-modal .map-directions input:focus { border-color: #3498db; }
+  #map-view-modal .map-directions button {
+    background: #3498db; color: #fff; border: none; border-radius: 6px;
+    padding: 8px 12px; font-size: 10px; font-weight: 900; text-transform: uppercase;
+    letter-spacing: 0.5px; cursor: pointer;
+  }
+  #map-view-modal .map-directions button:hover:not(:disabled) { background: #2980b9; }
+  #map-view-modal .map-directions button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #map-view-modal .map-directions .directions-info {
+    color: #aaa; font-size: 10px; line-height: 1.5; padding-top: 4px; min-height: 14px;
+  }
+  #map-view-modal .map-directions .directions-info.error { color: #ff7675; }
+  #map-view-modal .map-directions .directions-info.success { color: #2ecc71; }
+  #map-view-modal .map-directions .api-key-hint {
+    color: #f1c40f; font-size: 10px; line-height: 1.4; background: rgba(241, 196, 15, 0.08);
+    border: 1px solid rgba(241, 196, 15, 0.3); border-radius: 6px; padding: 8px;
+  }
+  #map-view-modal .map-directions .api-key-hint a { color: #f1c40f; font-weight: 900; }
+
+  /* Leaflet container needs an explicit height to render tiles. */
+  #map-view-modal #map-view-container.leaflet-container { background: #1a1a1a; }
+
+  /* Mobile: collapse sidebar under the map. */
+  @media (max-width: 720px) {
+    #map-view-modal .map-body { flex-direction: column; }
+    #map-view-modal .map-sidebar { width: 100%; max-width: none; max-height: 40%; border-left: none; border-top: 1px solid rgba(255,255,255,0.08); }
+  }
+</style>
+
+<div id="map-view-modal" class="hidden">
+  <div class="map-panel">
+    <div class="map-header">
+      <h3>
+        🗺️ <span id="map-view-title">Map</span>
+        <span class="map-title-sub" id="map-view-subtitle"></span>
+      </h3>
+      <select class="map-tile-select" id="map-tile-select" title="Switch base map">
+        <option value="osm">OpenStreetMap</option>
+        <option value="topo">OpenTopoMap</option>
+        <option value="satellite">Satellite</option>
+      </select>
+      <button class="map-close" id="map-view-close" title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="map-body">
+      <div id="map-view-container">
+        <div class="map-loading" id="map-loading-indicator">Loading map…</div>
+      </div>
+      <div class="map-sidebar">
+        <h4>Overlays</h4>
+        <div class="overlay-list" id="map-overlay-toggles"></div>
+        <h4>Directions</h4>
+        <div class="map-directions">
+          <input type="text" id="map-directions-start" placeholder="Start: city or coordinates">
+          <button id="map-directions-btn" type="button">Get Route</button>
+          <div class="directions-info" id="map-directions-info">Foot-hiking route from start to the selected location.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * MapService — orchestrates the in-app map feature.
+ * Exposed on window as window.MapService. Also exposes window.globalOpenMapView(lat, lon, name)
+ * which is the entry point for any 🗺️ button.
+ *
+ * Dependencies (all free / key-less, except ORS which uses a user-supplied free key):
+ *   • Leaflet (lazy-loaded from unpkg, MIT license, ~40 KB)
+ *   • OpenStreetMap / OpenTopoMap / Esri tiles (no API key)
+ *   • OpenStreetMap via Overpass API (no API key, CORS-enabled)
+ *   • OpenRouteService foot-hiking routing (user-supplies free API key in Preferences)
+ */
+(function () {
+  'use strict';
+
+  // Config is exposed on `window.MAP_CONFIG` by Config_App.js (which is in
+  // the client bundle). Config.js is server-only and is NOT inlined, so the
+  // `getMapConfig()` function isn't available in the browser — the previous
+  // implementation would silently fall through to an empty config and render
+  // a blank map with zero tiles + zero overlays.
+  const config = (typeof window !== 'undefined' && window.MAP_CONFIG)
+    || (typeof getMapConfig === 'function' ? getMapConfig() : null)
+    || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
+
+  // Sanity-check the loaded config. Cheap insurance against the Config.js
+  // <-> Config_App.js MAP_CONFIG duplication drifting: a missing tile layer
+  // or zero overlays would be silent otherwise. Anyone editing one file and
+  // forgetting the other will see a clear console warning.
+  (function sanityCheckMapConfig() {
+    if (typeof console === 'undefined' || !config) return;
+    const tileCount = (config.tiles || []).length;
+    const overlayCount = (config.overlays || []).length;
+    if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config_App.js and Config.js are in sync.');
+    if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config_App.js and Config.js are in sync.');
+    console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
+  })();
+
+  // -------- Internal state (module-scoped) --------
+  let leafletPromise = null;     // Promise resolving once window.L is available
+  let mapInstance = null;        // L.Map after first open
+  let leafletMarker = null;      // The destination marker
+  let leafletRoute = null;       // The current route polyline
+  let viewEpoch = 1;             // Bumped on every moveend/zoomend; guards against stale Overpass data racing a newer pan. Initialised to 1 (not 0) so the `null` toggle-on sentinel never collides with a real epoch.
+  const overlayLayerCache = new Map(); // overlayId -> Leaflet L.LayerGroup
+  const overlayState = new Map();      // overlayId -> { enabled, count, lastBbox }
+  const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
+
+  // -------- Public entry point --------
+  /**
+   * Open the map modal centered on a location.
+   * @param {number} lat
+   * @param {number} lon
+   * @param {string} [name]  Optional display name for the marker + subtitle.
+   */
+  window.globalOpenMapView = async function globalOpenMapView(lat, lon, name) {
+    // Pro gate: the in-app map is marked `pluginTier: 'pro'` in MAP_CONFIG.
+    // We have no clean client-side pro check yet, so globalIsProUser() defaults
+    // to true (feature stays available). Tighten by setting
+    // `localStorage.map_force_free = 'true'` for free-tier users, or replace
+    // globalIsProUser() with a server-driven subscription check.
+    if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+      } else {
+        alert('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.');
+      }
+      return;
+    }
+    if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) {
+      console.warn('[MapView] globalOpenMapView called with invalid coords:', lat, lon);
+      if (typeof globalShowToast === 'function') globalShowToast('Map needs a validated location first.', 'error');
+      return;
+    }
+    document.getElementById('map-view-title').textContent = 'Map';
+    document.getElementById('map-view-subtitle').textContent = name ? `· ${name}` : '';
+    document.getElementById('map-view-modal').classList.remove('hidden');
+    showLoading('Loading map…');
+    try {
+      const L = await ensureLeaflet();
+      ensureMap(L, lat, lon, name);
+      // After the map is ready, also re-evaluate the current overlay toggles
+      // so the visible-layer checkboxes match which layers are actually drawn.
+      renderOverlayToggles();
+      hideLoading();
+    } catch (e) {
+      console.error('[MapView] Failed to initialize map:', e);
+      showLoading('⚠️ Failed to load map. Check your connection and try again.');
+    }
+  };
+
+  // -------- Modal close --------
+  document.getElementById('map-view-close').addEventListener('click', () => {
+    document.getElementById('map-view-modal').classList.add('hidden');
+  });
+  // ESC closes the modal
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('map-view-modal').classList.contains('hidden')) {
+      document.getElementById('map-view-modal').classList.add('hidden');
+    }
+  });
+
+  // -------- Tile provider switch --------
+  const tileSelect = document.getElementById('map-tile-select');
+  tileSelect.addEventListener('change', () => {
+    if (mapInstance) {
+      switchBaseLayer(tileSelect.value);
+      const def = config.defaults || {};
+      localStorage.setItem('mapview_base_tile', tileSelect.value);
+    }
+  });
+
+  // -------- Leaflet lazy loader --------
+  function ensureLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+      // CSS first so the map container looks correct as it paints.
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+      css.crossOrigin = '';
+      document.head.appendChild(css);
+
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+      script.crossOrigin = '';
+      script.onload = () => {
+        if (window.L && window.L.map) resolve(window.L);
+        else reject(new Error('Leaflet script loaded but window.L is not defined.'));
+      };
+      script.onerror = () => reject(new Error('Failed to load Leaflet from unpkg.'));
+      document.head.appendChild(script);
+    });
+    return leafletPromise;
+  }
+
+  // -------- Map init / re-center --------
+  function ensureMap(L, lat, lon, name) {
+    if (!mapInstance) {
+      const container = document.getElementById('map-view-container');
+      // Remove the loading indicator from the container (Leaflet will mount into it).
+      const loading = document.getElementById('map-loading-indicator');
+      if (loading) loading.remove();
+
+      const initialTileId = localStorage.getItem('mapview_base_tile') || (config.defaults && config.defaults.tileId) || 'osm';
+      tileSelect.value = initialTileId;
+
+      mapInstance = L.map(container, {
+        center: [lat, lon],
+        zoom: (config.defaults && config.defaults.zoom) || 12,
+        minZoom: (config.defaults && config.defaults.minZoom) || 2,
+        maxZoom: (config.defaults && config.defaults.maxZoom) || 19,
+        zoomControl: true
+      });
+      mapInstance._baseLayer = createBaseLayer(L, initialTileId);
+      mapInstance._baseLayer.addTo(mapInstance);
+
+      // Hide the loading overlay once the first tiles paint.
+      mapInstance.once('tileload', hideLoading);
+      // Safety net in case tiles never fire (offline / blocked).
+      setTimeout(hideLoading, 4000);
+
+      // Pre-create empty L.LayerGroups for each overlay so toggle-on is instant.
+      (config.overlays || []).forEach((o) => {
+        overlayLayerCache.set(o.id, L.layerGroup());
+        overlayState.set(o.id, { enabled: false, count: 0, lastBbox: null });
+      });
+
+      // Re-fetch overlays when the user finishes panning/zooming.
+      // The `viewEpoch` counter is module-scoped (declared near the top of
+      // the IIFE alongside `mapInstance`) so it can be read by the epoch
+      // race-guard in `fetchAndRenderOverlay`. Every move/zoom bumps it,
+      // and each in-flight fetch captures the value it was started with.
+      // If the captured epoch is no longer current, the result is dropped.
+      let moveTimer = null;
+      mapInstance.on('moveend zoomend', () => {
+        viewEpoch++;
+        clearTimeout(moveTimer);
+        moveTimer = setTimeout(() => { refreshEnabledOverlays(viewEpoch); }, 250);
+      });
+    } else {
+      mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
+    }
+    // Place / move the destination marker.
+    const markerIcon = L.divIcon({
+      className: 'mapview-dest-marker',
+      html: `<div style="background:#e67e22;width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,0.4),0 4px 10px rgba(0,0,0,0.5);"></div>`,
+      iconSize: [18, 18], iconAnchor: [9, 9]
+    });
+    if (leafletMarker) {
+      leafletMarker.setLatLng([lat, lon]);
+      if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+    } else {
+      leafletMarker = L.marker([lat, lon], { icon: markerIcon }).addTo(mapInstance);
+      if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+    }
+    // Force a size invalidation in case the modal was hidden when the map mounted.
+    setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
+  }
+
+  function createBaseLayer(L, tileId) {
+    const tile = (config.tiles || []).find(t => t.id === tileId) || (config.tiles || [])[0];
+    if (!tile) {
+      // Hard fallback: OSM standard tiles. Should never hit in practice.
+      return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+    }
+    return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
+  }
+
+  function switchBaseLayer(tileId) {
+    if (!mapInstance || !window.L) return;
+    if (mapInstance._baseLayer) mapInstance.removeLayer(mapInstance._baseLayer);
+    mapInstance._baseLayer = createBaseLayer(window.L, tileId);
+    mapInstance._baseLayer.addTo(mapInstance);
+    // Re-add overlays on top so they aren't covered by the new base layer.
+    overlayLayerCache.forEach((layer) => { if (mapInstance.hasLayer(layer)) layer.bringToFront(); });
+  }
+
+  // -------- Overlay toggles --------
+  function renderOverlayToggles() {
+    const list = document.getElementById('map-overlay-toggles');
+    if (!list) return;
+    if (list.children.length > 0) return; // idempotent
+    (config.overlays || []).forEach((o) => {
+      const state = overlayState.get(o.id) || { enabled: false, count: 0 };
+      const el = document.createElement('div');
+      el.className = 'overlay-toggle' + (state.enabled ? ' active' : '');
+      el.dataset.overlayId = o.id;
+      el.innerHTML = `
+        <span class="icon">${o.icon || '📍'}</span>
+        <span class="label">${o.label}</span>
+        <span class="count" data-count>${state.count || 0}</span>
+      `;
+      el.addEventListener('click', () => toggleOverlay(o.id, !state.enabled));
+      list.appendChild(el);
+    });
+  }
+
+  async function toggleOverlay(overlayId, enable) {
+    const layer = overlayLayerCache.get(overlayId);
+    const def = (config.overlays || []).find(o => o.id === overlayId);
+    if (!layer || !def || !mapInstance) return;
+    const state = overlayState.get(overlayId) || { enabled: false, count: 0 };
+    state.enabled = enable;
+    overlayState.set(overlayId, state);
+    const el = document.querySelector(`.overlay-toggle[data-overlay-id="${overlayId}"]`);
+    if (el) el.classList.toggle('active', enable);
+    if (enable) {
+      if (!mapInstance.hasLayer(layer)) layer.addTo(mapInstance);
+      // Pass `null` (not -1) for the epoch so the toggle-on path bypasses
+      // the race check entirely. Using `null` instead of a numeric sentinel
+      // means the guard is robust if `viewEpoch`'s initial value ever changes.
+      await fetchAndRenderOverlay(overlayId, def, null);
+    } else {
+      if (mapInstance.hasLayer(layer)) mapInstance.removeLayer(layer);
+    }
+  }
+
+  async function refreshEnabledOverlays(epoch) {
+    for (const [overlayId, state] of overlayState.entries()) {
+      if (state.enabled) {
+        const def = (config.overlays || []).find(o => o.id === overlayId);
+        if (def) await fetchAndRenderOverlay(overlayId, def, epoch);
+      }
+    }
+  }
+
+  async function fetchAndRenderOverlay(overlayId, def, epoch) {
+    if (!mapInstance || !window.L) return;
+    const layer = overlayLayerCache.get(overlayId);
+    if (!layer) return;
+    const b = mapInstance.getBounds();
+    // Overpass expects [south, west, north, east] = ymin,xmin,ymax,xmax.
+    const bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
+    const state = overlayState.get(overlayId);
+    if (state && state.lastBbox === bbox) return; // unchanged viewport → skip
+
+    // Dedupe in-flight requests for the same overlay (overlapping toggles / move events).
+    if (overpassInflight.has(overlayId)) return overpassInflight.get(overlayId);
+
+    const query = (def.overpass || '').replace(/\{\{bbox\}\}/g, bbox);
+    const inflight = (async () => {
+      setOverlayCount(overlayId, '…');
+      try {
+        const resp = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'data=' + encodeURIComponent(query)
+        });
+        if (!resp.ok) throw new Error('Overpass HTTP ' + resp.status);
+        const data = await resp.json();
+        // If a newer pan/zoom has happened since this fetch started, drop
+        // the result — a subsequent fetchAndRenderOverlay (or refreshEnabled
+        // Overlays) will paint the correct viewport. `null` (the toggle-on
+        // sentinel) skips the check, since a toggle is a one-shot user
+        // action, not a viewport race.
+        if (epoch != null && epoch !== _getCurrentEpoch()) return;
+        renderOverpassIntoLayer(overlayId, def, data, layer);
+        if (state) {
+          state.lastBbox = bbox;
+          state.count = (data.elements || []).length;
+        }
+        setOverlayCount(overlayId, state.count);
+      } catch (e) {
+        console.warn('[MapView] Overpass fetch failed for', overlayId, e);
+        setOverlayCount(overlayId, '!');
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(`Could not load ${def.label}. Overpass API may be busy.`, 'error');
+        }
+      } finally {
+        overpassInflight.delete(overlayId);
+      }
+    })();
+    overpassInflight.set(overlayId, inflight);
+    return inflight;
+  }
+
+  // Module-scoped epoch reader (used by the race guard above). Returns
+  // `null` when the module-scoped `viewEpoch` is somehow not yet a number,
+  // which is the same sentinel the toggle-on path uses to bypass the check.
+  function _getCurrentEpoch() { return typeof viewEpoch === 'number' ? viewEpoch : null; }
+
+  function renderOverpassIntoLayer(overlayId, def, data, layer) {
+    layer.clearLayers();
+    const L = window.L;
+    const style = def.style || { color: '#3498db', fillColor: '#3498db' };
+    (data.elements || []).forEach((el) => {
+      if (el.type === 'node' && el.lat != null && el.lon != null) {
+        const icon = L.divIcon({
+          className: 'mapview-overlay-pin',
+          html: `<div style="background:${style.fillColor};width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;font-size:9px;line-height:1;">${def.icon || ''}</div>`,
+          iconSize: [14, 14], iconAnchor: [7, 7]
+        });
+        const name = (el.tags && (el.tags.name || el.tags.operator || el.tags.ref)) || def.label;
+        L.marker([el.lat, el.lon], { icon }).bindTooltip(name, { direction: 'top' }).addTo(layer);
+      } else if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
+        const latlngs = el.geometry.filter(p => p.lat != null).map(p => [p.lat, p.lon]);
+        if (latlngs.length > 1) {
+          L.polyline(latlngs, { color: style.color, weight: 3, opacity: 0.85 }).addTo(layer);
+        }
+      } else if (el.type === 'relation' && el.members) {
+        // For relations, draw a quick centroid pin (full polygon download would be expensive).
+        const centers = el.members.filter(m => m.type === 'node' && m.lat != null);
+        if (centers.length) {
+          const lat = centers.reduce((a, c) => a + c.lat, 0) / centers.length;
+          const lon = centers.reduce((a, c) => a + c.lon, 0) / centers.length;
+          const name = (el.tags && (el.tags.name || el.tags.operator)) || def.label;
+          L.circleMarker([lat, lon], { radius: 8, color: style.color, fillColor: style.fillColor, fillOpacity: 0.5, weight: 2 })
+            .bindTooltip(name, { direction: 'top' }).addTo(layer);
+        }
+      }
+    });
+  }
+
+  function setOverlayCount(overlayId, value) {
+    const el = document.querySelector(`.overlay-toggle[data-overlay-id="${overlayId}"] [data-count]`);
+    if (el) el.textContent = value;
+  }
+
+  // -------- Directions (OpenRouteService foot-hiking) --------
+  const orsKey = () => (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
+  const directionsBtn = document.getElementById('map-directions-btn');
+  const directionsInfo = document.getElementById('map-directions-info');
+  const directionsInput = document.getElementById('map-directions-start');
+
+  // Render the "Add an API key" hint when no ORS key is configured.
+  function refreshDirectionsUI() {
+    if (!directionsBtn) return;
+    if (!orsKey()) {
+      directionsBtn.disabled = true;
+      directionsInfo.className = 'api-key-hint';
+      directionsInfo.innerHTML = `Add a free <a href="https://openrouteservice.org/dev/#/login" target="_blank" rel="noopener">OpenRouteService</a> API key in <b>Preferences → API Keys</b> to enable foot-hiking routes. The free tier is 2,000 requests/day.`;
+    } else {
+      directionsBtn.disabled = false;
+      directionsInfo.className = 'directions-info';
+      directionsInfo.textContent = 'Foot-hiking route from start to the selected location.';
+    }
+  }
+  refreshDirectionsUI();
+
+  directionsBtn.addEventListener('click', async () => {
+    if (!mapInstance || !leafletMarker) {
+      directionsInfo.className = 'directions-info error';
+      directionsInfo.textContent = 'Open a location first.';
+      return;
+    }
+    const key = orsKey();
+    if (!key) { refreshDirectionsUI(); return; }
+    const start = (directionsInput.value || '').trim();
+    if (!start) {
+      directionsInfo.className = 'directions-info error';
+      directionsInfo.textContent = 'Enter a start location or coordinates.';
+      return;
+    }
+    directionsBtn.disabled = true;
+    directionsInfo.className = 'directions-info';
+    directionsInfo.textContent = 'Resolving start…';
+    try {
+      const startCoord = await geocodeStart(start);
+      const endCoord = leafletMarker.getLatLng();
+      directionsInfo.textContent = 'Calculating route…';
+      const route = await fetchRoute(startCoord, endCoord, key);
+      drawRoute(route);
+    } catch (e) {
+      console.warn('[MapView] Directions failed:', e);
+      directionsInfo.className = 'directions-info error';
+      directionsInfo.textContent = e.message || 'Could not calculate route.';
+    } finally {
+      directionsBtn.disabled = !orsKey();
+    }
+  });
+
+  async function geocodeStart(query) {
+    // Try coordinate literal first.
+    const m = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
+    // Fall back to Nominatim. User-Agent is required by their usage policy.
+    const endpoint = (config.geocoding && config.geocoding.endpoint) || 'https://nominatim.openstreetmap.org/search';
+    const url = endpoint + '?q=' + encodeURIComponent(query) + '&format=json&limit=1';
+    const resp = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': (config.geocoding && config.geocoding.userAgent) || 'TripDialed/1.0' } });
+    if (!resp.ok) throw new Error('Geocoding HTTP ' + resp.status);
+    const arr = await resp.json();
+    if (!arr || arr.length === 0) throw new Error(`Could not find "${query}".`);
+    return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon) };
+  }
+
+  async function fetchRoute(start, end, key) {
+    const profile = (config.routing && config.routing.profile) || 'foot-hiking';
+    const endpoint = (config.routing && config.routing.endpoint) || `https://api.openrouteservice.org/v2/directions/${profile}/geojson`;
+    const body = { coordinates: [[start.lon, start.lat], [end.lng || end.lon, end.lat]] };
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Authorization': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      if (resp.status === 401 || resp.status === 403) throw new Error('Invalid ORS API key. Update it in Preferences → API Keys.');
+      throw new Error(`Routing HTTP ${resp.status}${text ? ': ' + text.slice(0, 120) : ''}`);
+    }
+    const data = await resp.json();
+    const feat = data.features && data.features[0];
+    if (!feat) throw new Error('No route returned.');
+    return feat;
+  }
+
+  function drawRoute(feature) {
+    if (!mapInstance || !window.L) return;
+    if (leafletRoute) mapInstance.removeLayer(leafletRoute);
+    const coords = (feature.geometry && feature.geometry.coordinates) || [];
+    const latlngs = coords.map(c => [c[1], c[0]]);
+    if (latlngs.length < 2) return;
+    leafletRoute = L.polyline(latlngs, { color: '#3498db', weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapInstance);
+    mapInstance.fitBounds(leafletRoute.getBounds(), { padding: [40, 40] });
+    const summary = feature.properties && feature.properties.summary;
+    if (summary) {
+      const km = (summary.distance / 1000).toFixed(1);
+      const mins = Math.round(summary.duration / 60);
+      directionsInfo.className = 'directions-info success';
+      directionsInfo.textContent = `Route ready · ${km} km · ~${mins} min (foot-hiking).`;
+    } else {
+      directionsInfo.className = 'directions-info success';
+      directionsInfo.textContent = 'Route ready.';
+    }
+  }
+
+  // -------- Loading indicator helpers --------
+  function showLoading(text) {
+    const el = document.getElementById('map-loading-indicator');
+    if (el) { el.textContent = text; }
+  }
+  function hideLoading() {
+    const el = document.getElementById('map-loading-indicator');
+    if (el) el.remove();
+  }
+
+  // Expose for debugging / future programmatic use.
+  window.MapService = {
+    open: window.globalOpenMapView,
+    close: () => document.getElementById('map-view-modal').classList.add('hidden'),
+    toggleOverlay,
+    refreshEnabledOverlays
+  };
+
+  /**
+   * Pro gate. Defaults to true so the feature stays usable until a real
+   * client-side pro check is wired in. Override the gate by either:
+   *   (a) setting `localStorage.map_force_free = 'true'` to force a non-pro
+   *       view for testing, or
+   *   (b) replacing this function with a server-driven check
+   *       (e.g. a verified subscription claim fetched on app boot).
+   */
+  window.globalIsProUser = function globalIsProUser() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('map_force_free') === 'true') return false;
+    } catch (e) { /* localStorage may be unavailable in some sandboxed contexts */ }
+    return true;
+  };
+
+  /**
+   * System-menu entry point: opens the in-app map centered on the user's
+   * currently selected location (read from localStorage). Closes the
+   * system-options menu after kicking off the map.
+   */
+  window.globalHandleMapMenuAction = function globalHandleMapMenuAction() {
+    let coords = null;
+    let name = 'Current location';
+    try {
+      const raw = localStorage.getItem('user_location_coords');
+      if (raw && raw !== 'null') coords = JSON.parse(raw);
+      const n = localStorage.getItem('user_location_name');
+      if (n && n !== 'null') name = n;
+    } catch (e) { /* fall through to the missing-coords branch */ }
+    if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Set a location first, then open the map from here.', 'error');
+      } else {
+        alert('Set a location first, then open the map from here.');
+      }
+      return;
+    }
+    if (typeof window.globalToggleGlobalMenu === 'function') {
+      try { window.globalToggleGlobalMenu(); } catch (e) { /* menu may already be closed */ }
+    }
+    if (typeof window.globalOpenMapView === 'function') {
+      window.globalOpenMapView(coords.lat, coords.lon, name);
+    } else if (typeof globalShowToast === 'function') {
+      globalShowToast('Map feature is loading… please try again in a moment.', 'error');
+    }
+  };
+})();
+</script>
+
   <script>
 /**
  * Client_Environment_UI.html

@@ -304,9 +304,130 @@ const PLUGIN_TIERS = {
   logicManager: 'pro',
   adventureTeam: 'pro',
   nutrition: 'basic',
-  ultralight: 'basic'
+  ultralight: 'basic',
+  map: 'pro'
+};
+
+/**
+ * Map feature configuration. Drives Component_MapView.html and MapService.
+ * Tile providers are all key-less + free. Routing uses OpenRouteService's
+ * free foot-hiking tier (the user supplies their own free API key in
+ * Preferences → API Keys). Overlays come from OpenStreetMap via Overpass.
+ */
+const MAP_CONFIG = {
+  defaults: {
+    zoom: 12,
+    minZoom: 2,
+    maxZoom: 19,
+    tileId: 'osm'
+  },
+  tiles: [
+    {
+      id: 'osm',
+      name: 'OpenStreetMap',
+      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    },
+    {
+      id: 'topo',
+      name: 'OpenTopoMap (Hiking)',
+      url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+      attribution: 'Map data: &copy; OpenStreetMap, SRTM | Tiles: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+      maxZoom: 17
+    },
+    {
+      id: 'satellite',
+      name: 'Esri World Imagery',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+      maxZoom: 19
+    }
+  ],
+  overlays: [
+    {
+      id: 'water',
+      icon: '💧',
+      label: 'Water sources',
+      // Overpass QL — [bbox] gets replaced at query time with south,west,north,east.
+      // Capped at 50 results so a single bbox never overwhelms the Overpass instance.
+      overpass: '[out:json][timeout:25];(node["natural"="spring"]({{bbox}});node["amenity"="drinking_water"]({{bbox}});way["amenity"="drinking_water"]({{bbox}});node["man_made"="water_well"]({{bbox}}););out body 50;',
+      style: { color: '#3498db', fillColor: '#3498db', icon: '💧' }
+    },
+    {
+      id: 'dog_friendly',
+      icon: '🐕',
+      label: 'Dog-friendly areas',
+      overpass: '[out:json][timeout:25];(node["leisure"="dog_park"]({{bbox}});way["leisure"="dog_park"]({{bbox}});relation["leisure"="dog_park"]({{bbox}});way["leisure"="garden"]["dog"="yes"]({{bbox}}););out body 50;',
+      style: { color: '#e67e22', fillColor: '#e67e22', icon: '🐕' }
+    },
+    {
+      id: 'campgrounds',
+      icon: '⛺',
+      label: 'Campgrounds',
+      overpass: '[out:json][timeout:25];(node["tourism"="camp_site"]({{bbox}});way["tourism"="camp_site"]({{bbox}});relation["tourism"="camp_site"]({{bbox}}););out body 50;',
+      style: { color: '#2ecc71', fillColor: '#2ecc71', icon: '⛺' }
+    },
+    {
+      id: 'viewpoints',
+      icon: '⛰️',
+      label: 'Viewpoints',
+      overpass: '[out:json][timeout:25];(node["tourism"="viewpoint"]({{bbox}});way["tourism"="viewpoint"]({{bbox}}););out body 50;',
+      style: { color: '#9b59b6', fillColor: '#9b59b6', icon: '⛰️' }
+    },
+    {
+      id: 'food',
+      icon: '🍽️',
+      label: 'Food & cafés',
+      overpass: '[out:json][timeout:25];(node["amenity"="restaurant"]({{bbox}});way["amenity"="restaurant"]({{bbox}});node["amenity"="cafe"]({{bbox}});way["amenity"="cafe"]({{bbox}});node["amenity"="fast_food"]({{bbox}}););out body 50;',
+      style: { color: '#f1c40f', fillColor: '#f1c40f', icon: '🍽️' }
+    },
+    {
+      id: 'toilets',
+      icon: '🚻',
+      label: 'Toilets',
+      overpass: '[out:json][timeout:25];(node["amenity"="toilets"]({{bbox}}););out body 50;',
+      style: { color: '#95a5a6', fillColor: '#95a5a6', icon: '🚻' }
+    },
+    {
+      id: 'parking',
+      icon: '🅿️',
+      label: 'Parking',
+      overpass: '[out:json][timeout:25];(node["amenity"="parking"]({{bbox}});way["amenity"="parking"]({{bbox}}););out body 50;',
+      style: { color: '#7f8c8d', fillColor: '#7f8c8d', icon: '🅿️' }
+    },
+    {
+      id: 'emergency',
+      icon: '🏥',
+      label: 'Emergency',
+      overpass: '[out:json][timeout:25];(node["amenity"="hospital"]({{bbox}});way["amenity"="hospital"]({{bbox}});node["amenity"="pharmacy"]({{bbox}});node["amenity"="clinic"]({{bbox}}););out body 50;',
+      style: { color: '#e74c3c', fillColor: '#e74c3c', icon: '🏥' }
+    },
+    {
+      id: 'natural',
+      icon: '🏞️',
+      label: 'Peaks & waterfalls',
+      overpass: '[out:json][timeout:25];(node["natural"="peak"]({{bbox}});node["waterway"="waterfall"]({{bbox}});way["waterway"="waterfall"]({{bbox}}););out body 50;',
+      style: { color: '#16a085', fillColor: '#16a085', icon: '🏞️' }
+    }
+  ],
+  routing: {
+    provider: 'openrouteservice',
+    profile: 'foot-hiking',
+    endpoint: 'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson',
+    apiKeyStorageKey: 'openrouteservice_api_key'
+  },
+  geocoding: {
+    provider: 'nominatim',
+    endpoint: 'https://nominatim.openstreetmap.org/search',
+    userAgent: 'TripDialed/1.0'
+  }
 };
 
 function getPluginTiers() {
   return PLUGIN_TIERS;
+}
+
+function getMapConfig() {
+  return MAP_CONFIG;
 }
