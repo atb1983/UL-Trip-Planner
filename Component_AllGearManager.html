@@ -2521,6 +2521,15 @@
     user-select: none !important;
     transition: background 0.2s ease, color 0.2s ease !important;
     white-space: nowrap !important;
+    /* Sticky column header for grouped tables — pins to top of .gear-manager-container
+       while the user scrolls through each category group. Mirrors the bundled rule
+       already in AllGearManagerComponent.js:217. */
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 5 !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
   }
 
   .gear-table th:hover {
@@ -3145,7 +3154,7 @@
   }
   .settings-import-btn:hover {
     background: rgba(46, 204, 113, 0.25) !important;
-    border-color: rgba(46, 204, 113, 0.5) !important;
+    border-color: rgba(30, 132, 73, 0.7) !important;
   }
   .settings-run-btn {
     background: var(--agm-primary) !important;
@@ -3168,8 +3177,8 @@
   }
   /* Mirrors the agm-create-gear-row green-gradient CTA look so Add Item + Settings read as primary actions. */
   .agm-settings-toggle-btn {
-    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
-    border: 1px solid rgba(46, 204, 113, 0.4) !important;
+    background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
+    border: 1px solid rgba(30, 132, 73, 0.5) !important;
     color: #ffffff !important;
     padding: 10px 15px !important;
     height: auto !important;
@@ -3189,7 +3198,7 @@
   }
   .agm-settings-toggle-btn:hover {
     filter: brightness(1.1) !important;
-    border-color: rgba(46, 204, 113, 0.5) !important;
+    border-color: rgba(30, 132, 73, 0.7) !important;
     transform: none !important;
   }
   .agm-settings-toggle-btn.settings-closed {
@@ -3323,8 +3332,8 @@
 
   /* Create New Gear Item row style matching Add Item style */
   tr.agm-create-gear-row td {
-    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
-    border: 1px solid rgba(46, 204, 113, 0.4) !important;
+    background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
+    border: 1px solid rgba(30, 132, 73, 0.5) !important;
     color: #ffffff !important;
     font-weight: 700 !important;
     text-align: left !important;
