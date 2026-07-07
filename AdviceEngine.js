@@ -349,14 +349,14 @@ const AdviceModules = {
   SleepAdvice: {
     check(ctx) {
       if (ctx.durationHours >= 18 && ctx.sleepMode === SLEEP_MODE_ULTRALIGHT) {
-        ctx.add("Ultralight sleep systems trade comfort and margin for weight. Monitor nighttime lows closely.", "warning", "🛌 SLEEP RISK", THEME.SEMANTIC.WARNING, 1, false);
+        ctx.addFromDictionary("sleep_ultralight_long");
       }
     }
   },
   FootwearAdvice: {
     check(ctx) {
       if (ctx.targetTemp < 10) {
-        ctx.add("Thicker thermal socks can increase foot volume and friction. Monitor hotspots and consider using liners or anti-chafe balm to prevent blisters.", "clothing", "🧦 FOOT CARE", THEME.PALETTE.ORANGE, 1, false);
+        ctx.addFromDictionary("footwear_cold");
       }
     }
   },
@@ -395,7 +395,7 @@ const AdviceModules = {
   IntensityAdvice: {
     check(ctx) {
       if (ctx.isHighIntensity) {
-        ctx.add("High intensity mission detected. Energy and hydration requirements are significantly higher.", "tip", "⚡ EFFORT ALERT", THEME.PALETTE.ORANGE, 1, false);
+        ctx.addFromDictionary("intensity_high");
       }
     }
   },
@@ -630,30 +630,28 @@ const AdviceModules = {
   NutritionAdvice: {
     check(ctx) {
       if (ctx.targetTemp >= 30) { //
-        ctx.add("Heat increases electrolyte loss. Sip consistently rather than gulping, and ensure salt intake matches water volume.", "nutrition", "💧 HYDRATION TACTICS", THEME.SEMANTIC.INFO);
+        ctx.addFromDictionary("nutrition_high_heat", { targetTemp: ctx.targetTemp });
       }
       if (ctx.targetTemp < 5 && ctx.durationHours >= 18) { //
-        ctx.add("Your body burns extra fuel to maintain core temp while sleeping. Eat a high-fat snack right before bed.", "nutrition", "🍎 COLD METABOLISM", THEME.SEMANTIC.INFO);
+        ctx.addFromDictionary("nutrition_extreme_cold_long", { targetTemp: ctx.targetTemp, durationHours: ctx.durationHours });
       }
     }
   }
 };
 
 function getRandomULTip() {
-  const tips = [
-    "Smartwater bottles are the UL standard for weight and durability.",
-    "Ditch heavy dry bags for Ziploc freezer bags or Nylofume liners.",
-    "Cutting your toothbrush handle saves weight and pack space.",
-    "Digitalize your maps and guidebooks to save significant weight.",
-    "Cold soaking food saves the weight of a stove and fuel.",
-    "Use a buff as a pillow case, a towel, or extra neck warmth.",
-    "Wear your 'static' insulation while setting up camp to trap heat early.",
-    "Trail runners dry much faster than waterproof boots after water crossings.",
-    "The 'Big Three' (Pack, Shelter, Sleep) are your best weight-saving targets.",
-    "Shake your quilt before bed to maximize loft and warmth.",
-    "Keep your rain shell in an outside pocket for instant deployment.",
-    "Tape hotspots immediately—don't wait for a blister to form.",
-    "Always tell someone your route and expected return time."
+  // Tips live in ADVICE_CONTENT.ul_tips — add/remove/edit without touching this file.
+  // The fallback below kicks in only if the dictionary fails to load.
+  const tips = (typeof ADVICE_CONTENT !== "undefined" && Array.isArray(ADVICE_CONTENT.ul_tips) && ADVICE_CONTENT.ul_tips.length > 0)
+    ? ADVICE_CONTENT.ul_tips
+    : [
+    ["Always tell someone your route and expected return time."],
   ];
-  return { text: tips[Math.floor(Math.random() * tips.length)], type: 'tip', title: '🚀 RANDOM TIP', color: THEME.SEMANTIC.HIGHLIGHT };
+  const _meta = (typeof ADVICE_CONTENT !== "undefined" && ADVICE_CONTENT.ul_tips_meta) || {};
+  return {
+    text: tips[Math.floor(Math.random() * tips.length)],
+    type: _meta.type || 'tip',
+    title: _meta.title || '🚀 RANDOM TIP',
+    color: _meta.color_key ? resolveColorKey(_meta.color_key) : (_meta.color || THEME.SEMANTIC.HIGHLIGHT)
+  };
 }
