@@ -451,6 +451,13 @@ function globalExecuteMissionReady() {
   // Immediate UI Sync using the shared component
   if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(window.lastApiResult);
 
+  if (typeof window.globalSendBrowserNotification === 'function') {
+    const r = window.lastApiResult || {};
+    const tripName = r.activity ? `Trip: ${r.activity}` : 'Your Trip';
+    const tripLocation = (r.weather?.location || r.cityInput) ? ` at ${r.weather?.location || r.cityInput}` : '';
+    window.globalSendBrowserNotification("🎒 Trip Ready!", `${tripName}${tripLocation} is locked and ready.`);
+  }
+
   if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
   
   setTimeout(() => {
