@@ -144,10 +144,11 @@ const Component_AllGearManager = {
             /* ── Column padding + weight nowrap (UI polish) ── */
             .gear-table { border-collapse: separate; border-spacing: 0; }
             .gear-table th, .gear-table td {
-              padding: 10px 14px;
+              padding: 10px 12px; /* +4px horizontal for extra column separation */
               vertical-align: middle;
+              border-right: 1px solid rgba(255, 255, 255, 0.05);
             }
-            .gear-table th:first-child, .gear-table td:first-child { padding-left: 18px; }
+            .gear-table th:last-child, .gear-table td:last-child { border-right: none; }
             .gear-table th:last-child,  .gear-table td:last-child  { padding-right: 18px; }
             .col-gear-weight, .col-gear-weight .badge-weight { white-space: nowrap; }
             .col-gear-name { min-width: 180px; }
@@ -219,7 +220,7 @@ const Component_AllGearManager = {
               background: var(--surface-1);
               backdrop-filter: blur(6px);
               -webkit-backdrop-filter: blur(6px);
-              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+              box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 6px rgba(0, 0, 0, 0.35);
             }
 
             /* DIRTY-STATE DOT (PR3) — small amber marker for unsaved inline edits. */

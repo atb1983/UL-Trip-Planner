@@ -35,9 +35,6 @@ Preferences
     
 📦 GEAR INVENTORY
  - agm-info-close doesn´t seem to be placed vertically centered and the close button doesn´t work
- - add extra width between columns
-
-
 
 
 👕 Tune Gear Suggestion    
