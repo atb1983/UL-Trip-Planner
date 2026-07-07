@@ -13,7 +13,6 @@ Login,
     - and fix the avatar image . it is not showing
 
 ⚙️ PACK LIST OPTIMIZER´s    
-     - if gropping by activity, the header filter should show teh options only for that group , not the whole dialog
      - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
   
     

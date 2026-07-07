@@ -178,9 +178,9 @@ const GearLogicManagerComponent = {
       return isWorn ? '👕' : '🎒';
     };
 
-    const getUniqueItemsForCol = (key, overrideKey = key) => {
+    const getUniqueItemsForCol = (key, overrideKey = key, rulesList = rules) => {
       const items = new Set();
-      rules.forEach(r => {
+      rulesList.forEach(r => {
         const val = r[key] || '';
         const overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey] : null;
         const activeVal = (overriddenVal || val).replace(/<[^>]*>?/gm, '').trim();
@@ -228,9 +228,9 @@ const GearLogicManagerComponent = {
     const uniqueSleepModes = [...new Set(sortedSleepRules.map(r => r.loadout).filter(Boolean))].sort();
     const uniqueSleepTemps = [...new Set(sortedSleepRules.map(r => r.temp).filter(Boolean))].sort();
 
-    const getUniqueItemsForSleepCol = (key) => {
+    const getUniqueItemsForSleepCol = (key, rulesList = sortedSleepRules) => {
       const items = new Set();
-      sortedSleepRules.forEach(r => {
+      rulesList.forEach(r => {
         const val = r[key] || '';
         const overriddenVal = r.override && r.override[key] ? r.override[key] : null;
         const activeVal = (overriddenVal || val).replace(/<[^>]*>?/gm, '').trim();
@@ -408,8 +408,20 @@ const GearLogicManagerComponent = {
       }
     };
 
-    const renderClothingHeaders = (isGrouped = false) => {
+    const renderClothingHeaders = (isGrouped = false, groupRules = rules) => {
       const suffix = isGrouped ? '-grp' : '';
+      const listActivities = isGrouped ? [...new Set(groupRules.map(r => r.activity))].sort() : uniqueActivities;
+      const listTemps = isGrouped ? [...new Set(groupRules.map(r => r.temp))].sort() : uniqueTemps;
+      const listActive = isGrouped ? getUniqueItemsForCol('active', 'active', groupRules) : uniqueActiveItems;
+      const listStatic = isGrouped ? getUniqueItemsForCol('static', 'static', groupRules) : uniqueStaticItems;
+      const listShell = isGrouped ? getUniqueItemsForCol('shell', 'shell', groupRules) : uniqueShellItems;
+      const listBottom = isGrouped ? getUniqueItemsForCol('bottom', 'bottom', groupRules) : uniqueBottomItems;
+      const listSocks = isGrouped ? getUniqueItemsForCol('socks', 'socks', groupRules) : uniqueSocksItems;
+      const listShoes = isGrouped ? getUniqueItemsForCol('shoes', 'shoes', groupRules) : uniqueShoesItems;
+      const listGloves = isGrouped ? getUniqueItemsForCol('gloves', 'gloves', groupRules) : uniqueGlovesItems;
+      const listAcc = isGrouped ? getUniqueItemsForCol('accessories', 'accessories', groupRules) : uniqueAccItems;
+      const listDog = isGrouped ? getUniqueItemsForCol('dog', 'dogActive', groupRules) : uniqueDogItems;
+
       return `
         <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
           <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
@@ -418,107 +430,116 @@ const GearLogicManagerComponent = {
         <th class="col-activity" onclick="window.globalSortLogicTable('col-activity', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🏷️ Activity <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-activity" id="filter-activity${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('activity', this.value)">
+            <select class="filter-select-activity" id="filter-activity${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('activity', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
+              ${listActivities.map(a => `<option value="${a.toLowerCase()}">${a}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-temp" onclick="window.globalSortLogicTable('col-temp', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🌡️ Temp <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-temp" id="filter-temp${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('temp', this.value)">
+            <select class="filter-select-temp" id="filter-temp${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('temp', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
+              ${listTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-active" onclick="window.globalSortLogicTable('col-active', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🏃 Active <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-active" id="filter-active${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('active', this.value)">
+            <select class="filter-select-active" id="filter-active${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('active', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueActiveItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'active')} ${i}</option>`).join('')}
+              ${listActive.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'active')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-static" onclick="window.globalSortLogicTable('col-static', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>⛺ Carry <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-static" id="filter-static${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('static', this.value)">
+            <select class="filter-select-static" id="filter-static${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('static', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueStaticItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'static')} ${i}</option>`).join('')}
+              ${listStatic.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'static')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-shell" onclick="window.globalSortLogicTable('col-shell', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🛡️ Shell <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-shell" id="filter-shell${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('shell', this.value)">
+            <select class="filter-select-shell" id="filter-shell${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('shell', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueShellItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shell')} ${i}</option>`).join('')}
+              ${listShell.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shell')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-bottom" onclick="window.globalSortLogicTable('col-bottom', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>👖 Bottoms <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-bottom" id="filter-bottom${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('bottom', this.value)">
+            <select class="filter-select-bottom" id="filter-bottom${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('bottom', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueBottomItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bottom')} ${i}</option>`).join('')}
+              ${listBottom.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bottom')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-socks" onclick="window.globalSortLogicTable('col-socks', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🧦 Socks <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-socks" id="filter-socks${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('socks', this.value)">
+            <select class="filter-select-socks" id="filter-socks${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('socks', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueSocksItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'socks')} ${i}</option>`).join('')}
+              ${listSocks.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'socks')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-shoes" onclick="window.globalSortLogicTable('col-shoes', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>👟 Shoes <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-shoes" id="filter-shoes${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('shoes', this.value)">
+            <select class="filter-select-shoes" id="filter-shoes${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('shoes', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueShoesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shoes')} ${i}</option>`).join('')}
+              ${listShoes.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'shoes')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-gloves" onclick="window.globalSortLogicTable('col-gloves', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🧤 Gloves <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-gloves" id="filter-gloves${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('gloves', this.value)">
+            <select class="filter-select-gloves" id="filter-gloves${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('gloves', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueGlovesItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'gloves')} ${i}</option>`).join('')}
+              ${listGloves.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'gloves')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-acc" onclick="window.globalSortLogicTable('col-acc', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🎒 Accessories <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-acc" id="filter-acc${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('acc', this.value)">
+            <select class="filter-select-acc" id="filter-acc${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('acc', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueAccItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
+              ${listAcc.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-dog" onclick="window.globalSortLogicTable('col-dog', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🐕 Dog <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-dog" id="filter-dog${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('dog', this.value)">
+            <select class="filter-select-dog" id="filter-dog${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('dog', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueDogItems.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
+              ${listDog.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
       `;
     };
 
-    const renderSleepHeaders = (isGrouped = false) => {
+    const renderSleepHeaders = (isGrouped = false, groupRules = sortedSleepRules) => {
       const suffix = isGrouped ? '-grp' : '';
+      const listModes = isGrouped ? [...new Set(groupRules.map(r => r.loadout))].sort() : uniqueSleepModes;
+      const listTemps = isGrouped ? [...new Set(groupRules.map(r => r.temp))].sort() : uniqueSleepTemps;
+      const listPads = isGrouped ? getUniqueItemsForSleepCol('pad', groupRules) : uniquePads;
+      const listTents = isGrouped ? getUniqueItemsForSleepCol('tent', groupRules) : uniqueTents;
+      const listBags = isGrouped ? getUniqueItemsForSleepCol('bag', groupRules) : uniqueBags;
+      const listBases = isGrouped ? getUniqueItemsForSleepCol('base', groupRules) : uniqueBases;
+      const listSleepAccs = isGrouped ? getUniqueItemsForSleepCol('accessories', groupRules) : uniqueSleepAccs;
+      const listSleepDogs = isGrouped ? getUniqueItemsForSleepCol('dog', groupRules) : uniqueSleepDogs;
+
       return `
         <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
           <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
@@ -527,72 +548,72 @@ const GearLogicManagerComponent = {
         <th class="col-sleep-mode" onclick="window.globalSortLogicTable('col-sleep-mode', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>⚙️ Mode <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-sleep-mode" id="filter-sleep-mode${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-mode', this.value)">
+            <select class="filter-select-sleep-mode" id="filter-sleep-mode${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-mode', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueSleepModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
+              ${listModes.map(m => `<option value="${m.toLowerCase()}">${m}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-sleep-temp" onclick="window.globalSortLogicTable('col-sleep-temp', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🌡️ Temp <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-sleep-temp" id="filter-sleep-temp${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-temp', this.value)">
+            <select class="filter-select-sleep-temp" id="filter-sleep-temp${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-temp', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueSleepTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
+              ${listTemps.map(t => `<option value="${t.toLowerCase()}">${getTempIconFromLabel(t)} ${t}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-pad" onclick="window.globalSortLogicTable('col-pad', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>💤 Pad <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-pad" id="filter-pad${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('pad', this.value)">
+            <select class="filter-select-pad" id="filter-pad${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('pad', this.value, this)">
               <option value="">🔍</option>
-              ${uniquePads.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'pad')} ${i}</option>`).join('')}
+              ${listPads.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'pad')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-tent" onclick="window.globalSortLogicTable('col-tent', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>⛺ Shelter <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-tent" id="filter-tent${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('tent', this.value)">
+            <select class="filter-select-tent" id="filter-tent${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('tent', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueTents.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'tent')} ${i}</option>`).join('')}
+              ${listTents.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'tent')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-bag" onclick="window.globalSortLogicTable('col-bag', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🛌 Bag <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-bag" id="filter-bag${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('bag', this.value)">
+            <select class="filter-select-bag" id="filter-bag${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('bag', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueBags.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bag')} ${i}</option>`).join('')}
+              ${listBags.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'bag')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-base" onclick="window.globalSortLogicTable('col-base', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>👕 Base <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-base" id="filter-base${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('base', this.value)">
+            <select class="filter-select-base" id="filter-base${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('base', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueBases.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'base')} ${i}</option>`).join('')}
+              ${listBases.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'base')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-sleep-acc" onclick="window.globalSortLogicTable('col-sleep-acc', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🎒 Accessories <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-sleep-acc" id="filter-sleep-acc${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-acc', this.value)">
+            <select class="filter-select-sleep-acc" id="filter-sleep-acc${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-acc', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueSleepAccs.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
+              ${listSleepAccs.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'accessories')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
         <th class="col-sleep-dog" onclick="window.globalSortLogicTable('col-sleep-dog', event)" style="cursor: pointer;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;">
             <span>🐕 Dog <span class="sort-indicator" style="opacity: 0.4; margin-left: 2px;">⇅</span></span>
-            <select class="filter-select-sleep-dog" id="filter-sleep-dog${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-dog', this.value)">
+            <select class="filter-select-sleep-dog" id="filter-sleep-dog${suffix}" onclick="event.stopPropagation()" onchange="window.globalOnFilterChange('sleep-dog', this.value, this)">
               <option value="">🔍</option>
-              ${uniqueSleepDogs.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
+              ${listSleepDogs.map(i => `<option value="${i.toLowerCase()}">${getGearIcon(i, 'dog')} ${i}</option>`).join('')}
             </select>
           </div>
         </th>
@@ -659,7 +680,7 @@ const GearLogicManagerComponent = {
             <table class="logic-table">
                <thead>
                 <tr>
-                  ${renderClothingHeaders(true)}
+                  ${renderClothingHeaders(true, actRules)}
                 </tr>
               </thead>
               <tbody>${actRows}</tbody>
@@ -690,7 +711,7 @@ const GearLogicManagerComponent = {
             <table class="logic-table">
                <thead>
                 <tr>
-                  ${renderSleepHeaders(true)}
+                  ${renderSleepHeaders(true, modeRules)}
                 </tr>
               </thead>
               <tbody>${modeRows}</tbody>
@@ -877,6 +898,10 @@ const GearLogicManagerComponent = {
         </div>
       </div>
       </div>
+      <script>
+        window.cachedLogicRules = ${JSON.stringify(rules)};
+        window.cachedSleepRules = ${JSON.stringify(sleepRules)};
+      </script>
       <script>
   // ── Initialize floating bulk actions bar for Item Pack Optimiser ──────────
   (function initGlmBulkBar() {

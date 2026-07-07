@@ -1075,9 +1075,30 @@
         isNew: true,
         loadout: isSleep ? (initialActivity || 'comfort') : 'comfort',
         onSave: (newGear, newAct, newTemp, newLoadout, savedIsSleep) => {
+          const checkSleep = (savedIsSleep !== undefined) ? !!savedIsSleep : (newGear.pad !== undefined);
+          const activeRules = checkSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+          
+          const isDuplicate = activeRules.some(r => {
+            const ruleAct = (r.activity || '').toLowerCase().trim();
+            const payloadAct = (newAct || '').toLowerCase().trim();
+            const ruleTemp = (r.temp || '').toLowerCase().trim();
+            const payloadTemp = (newTemp || '').toLowerCase().trim();
+            const ruleLoadout = (r.loadout || '').toLowerCase().trim();
+            const payloadLoadout = (newLoadout || '').toLowerCase().trim();
+            
+            return ruleAct === payloadAct && ruleTemp === payloadTemp && ruleLoadout === payloadLoadout;
+          });
+
+          if (isDuplicate) {
+            alert(`⚠️ A rule for Activity "${newAct}", Temp Range "${newTemp}", and Mode/Loadout "${newLoadout}" already exists.`);
+            return;
+          }
+
           console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
           console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
-          const ruleSection = (savedIsSleep !== undefined) ? (savedIsSleep ? 'sleep' : 'clothing') : (newGear.pad !== undefined ? 'sleep' : 'clothing');
+          const ruleSection = checkSleep ? 'sleep' : 'clothing';
           console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
           const spinner = doc.getElementById('glm-loading-spinner');
           console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
@@ -1160,63 +1181,59 @@
       sleepTabContent.classList.toggle('hidden', activeTab !== 'sleep');
     }
 
-    const syncClass = (clsId, value) => {
-      const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
-      const els = doc.querySelectorAll('.' + className);
-      els.forEach(el => el.classList.toggle('active-filter', !!value));
-    };
-
     let hasActiveFilter = !!query || !!modifiedOnly;
     let visibleCount = 0;
     const activeContainer = doc.querySelector(activeTab === 'clothing' ? '.clothing-tab-content' : '.sleep-tab-content');
 
+    if (!activeContainer) return;
+
+    // Check if we are in grouped layout
+    const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') || 
+                      doc.querySelector('#glm-view-layout-btn-grouped')?.classList.contains('active') ||
+                      activeContainer.querySelectorAll('.grouped-activity-section, .grouped-mode-section').length > 0;
+
     if (activeTab === 'clothing') {
-      const actFilter = (doc.querySelector('.filter-select-activity')?.value || '').toLowerCase();
-      const tempFilter = (doc.querySelector('.filter-select-temp')?.value || '').toLowerCase();
-      const modeFilter = (doc.querySelector('.filter-select-mode')?.value || '').toLowerCase();
-      const activeFilter = (doc.querySelector('.filter-select-active')?.value || '').toLowerCase();
-      const staticFilter = (doc.querySelector('.filter-select-static')?.value || '').toLowerCase();
-      const shellFilter = (doc.querySelector('.filter-select-shell')?.value || '').toLowerCase();
-      const bottomFilter = (doc.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
-      const socksFilter = (doc.querySelector('.filter-select-socks')?.value || '').toLowerCase();
-      const shoesFilter = (doc.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
-      const glovesFilter = (doc.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
-      const accFilterVal = (doc.querySelector('.filter-select-acc')?.value || '').toLowerCase();
-      const dogFilter = (doc.querySelector('.filter-select-dog')?.value || '').toLowerCase();
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-activity-section')
+        : [activeContainer];
 
-      syncClass('filter-activity', actFilter);
-      syncClass('filter-temp', tempFilter);
-      syncClass('filter-active', activeFilter);
-      syncClass('filter-static', staticFilter);
-      syncClass('filter-shell', shellFilter);
-      syncClass('filter-bottom', bottomFilter);
-      syncClass('filter-socks', socksFilter);
-      syncClass('filter-shoes', shoesFilter);
-      syncClass('filter-gloves', glovesFilter);
-      syncClass('filter-acc', accFilterVal);
-      syncClass('filter-dog', dogFilter);
+      sections.forEach(section => {
+        const actFilter = (section.querySelector('.filter-select-activity')?.value || '').toLowerCase();
+        const tempFilter = (section.querySelector('.filter-select-temp')?.value || '').toLowerCase();
+        const modeFilter = (section.querySelector('.filter-select-mode')?.value || '').toLowerCase();
+        const activeFilter = (section.querySelector('.filter-select-active')?.value || '').toLowerCase();
+        const staticFilter = (section.querySelector('.filter-select-static')?.value || '').toLowerCase();
+        const shellFilter = (section.querySelector('.filter-select-shell')?.value || '').toLowerCase();
+        const bottomFilter = (section.querySelector('.filter-select-bottom')?.value || '').toLowerCase();
+        const socksFilter = (section.querySelector('.filter-select-socks')?.value || '').toLowerCase();
+        const shoesFilter = (section.querySelector('.filter-select-shoes')?.value || '').toLowerCase();
+        const glovesFilter = (section.querySelector('.filter-select-gloves')?.value || '').toLowerCase();
+        const accFilterVal = (section.querySelector('.filter-select-acc')?.value || '').toLowerCase();
+        const dogFilter = (section.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
-      if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
-        hasActiveFilter = true;
-      }
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-activity', actFilter);
+        syncSectionClass('filter-temp', tempFilter);
+        syncSectionClass('filter-active', activeFilter);
+        syncSectionClass('filter-static', staticFilter);
+        syncSectionClass('filter-shell', shellFilter);
+        syncSectionClass('filter-bottom', bottomFilter);
+        syncSectionClass('filter-socks', socksFilter);
+        syncSectionClass('filter-shoes', shoesFilter);
+        syncSectionClass('filter-gloves', glovesFilter);
+        syncSectionClass('filter-acc', accFilterVal);
+        syncSectionClass('filter-dog', dogFilter);
 
-      localStorage.setItem('glm-filter-search', query);
-      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-activity', actFilter);
-      localStorage.setItem('glm-filter-temp', tempFilter);
-      localStorage.setItem('glm-filter-mode', modeFilter);
-      localStorage.setItem('glm-filter-active', activeFilter);
-      localStorage.setItem('glm-filter-static', staticFilter);
-      localStorage.setItem('glm-filter-shell', shellFilter);
-      localStorage.setItem('glm-filter-bottom', bottomFilter);
-      localStorage.setItem('glm-filter-socks', socksFilter);
-      localStorage.setItem('glm-filter-shoes', shoesFilter);
-      localStorage.setItem('glm-filter-gloves', glovesFilter);
-      localStorage.setItem('glm-filter-acc', accFilterVal);
-      localStorage.setItem('glm-filter-dog', dogFilter);
+        if (actFilter || tempFilter || modeFilter || activeFilter || staticFilter || shellFilter || bottomFilter || socksFilter || shoesFilter || glovesFilter || accFilterVal || dogFilter) {
+          hasActiveFilter = true;
+        }
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -1251,43 +1268,60 @@
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
-    } else if (activeTab === 'sleep') {
-      const sleepModeFilter = (doc.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
-      const sleepTempFilter = (doc.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
-      const padFilter = (doc.querySelector('.filter-select-pad')?.value || '').toLowerCase();
-      const tentFilter = (doc.querySelector('.filter-select-tent')?.value || '').toLowerCase();
-      const bagFilter = (doc.querySelector('.filter-select-bag')?.value || '').toLowerCase();
-      const baseFilter = (doc.querySelector('.filter-select-base')?.value || '').toLowerCase();
-      const sleepAccFilterVal = (doc.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
-      const sleepDogFilter = (doc.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+      });
 
-      syncClass('filter-sleep-mode', sleepModeFilter);
-      syncClass('filter-sleep-temp', sleepTempFilter);
-      syncClass('filter-pad', padFilter);
-      syncClass('filter-tent', tentFilter);
-      syncClass('filter-bag', bagFilter);
-      syncClass('filter-base', baseFilter);
-      syncClass('filter-sleep-acc', sleepAccFilterVal);
-      syncClass('filter-sleep-dog', sleepDogFilter);
-
-      if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
-        hasActiveFilter = true;
-      }
-
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
       localStorage.setItem('glm-filter-search', query);
       localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-sleep-mode', sleepModeFilter);
-      localStorage.setItem('glm-filter-sleep-temp', sleepTempFilter);
-      localStorage.setItem('glm-filter-pad', padFilter);
-      localStorage.setItem('glm-filter-tent', tentFilter);
-      localStorage.setItem('glm-filter-bag', bagFilter);
-      localStorage.setItem('glm-filter-base', baseFilter);
-      localStorage.setItem('glm-filter-sleep-acc', sleepAccFilterVal);
-      localStorage.setItem('glm-filter-sleep-dog', sleepDogFilter);
+      localStorage.setItem('glm-filter-activity', mainSection.querySelector('.filter-select-activity')?.value || '');
+      localStorage.setItem('glm-filter-temp', mainSection.querySelector('.filter-select-temp')?.value || '');
+      localStorage.setItem('glm-filter-mode', mainSection.querySelector('.filter-select-mode')?.value || '');
+      localStorage.setItem('glm-filter-active', mainSection.querySelector('.filter-select-active')?.value || '');
+      localStorage.setItem('glm-filter-static', mainSection.querySelector('.filter-select-static')?.value || '');
+      localStorage.setItem('glm-filter-shell', mainSection.querySelector('.filter-select-shell')?.value || '');
+      localStorage.setItem('glm-filter-bottom', mainSection.querySelector('.filter-select-bottom')?.value || '');
+      localStorage.setItem('glm-filter-socks', mainSection.querySelector('.filter-select-socks')?.value || '');
+      localStorage.setItem('glm-filter-shoes', mainSection.querySelector('.filter-select-shoes')?.value || '');
+      localStorage.setItem('glm-filter-gloves', mainSection.querySelector('.filter-select-gloves')?.value || '');
+      localStorage.setItem('glm-filter-acc', mainSection.querySelector('.filter-select-acc')?.value || '');
+      localStorage.setItem('glm-filter-dog', mainSection.querySelector('.filter-select-dog')?.value || '');
 
-      if (activeContainer) {
-        const rows = activeContainer.querySelectorAll('.logic-row');
+    } else if (activeTab === 'sleep') {
+      const sections = isGrouped 
+        ? activeContainer.querySelectorAll('.grouped-mode-section')
+        : [activeContainer];
+
+      sections.forEach(section => {
+        const sleepModeFilter = (section.querySelector('.filter-select-sleep-mode')?.value || '').toLowerCase();
+        const sleepTempFilter = (section.querySelector('.filter-select-sleep-temp')?.value || '').toLowerCase();
+        const padFilter = (section.querySelector('.filter-select-pad')?.value || '').toLowerCase();
+        const tentFilter = (section.querySelector('.filter-select-tent')?.value || '').toLowerCase();
+        const bagFilter = (section.querySelector('.filter-select-bag')?.value || '').toLowerCase();
+        const baseFilter = (section.querySelector('.filter-select-base')?.value || '').toLowerCase();
+        const sleepAccFilterVal = (section.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
+        const sleepDogFilter = (section.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
+
+        // Style the active filter classes within this section
+        const syncSectionClass = (clsId, value) => {
+          const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
+          const el = section.querySelector('.' + className);
+          if (el) el.classList.toggle('active-filter', !!value);
+        };
+        syncSectionClass('filter-sleep-mode', sleepModeFilter);
+        syncSectionClass('filter-sleep-temp', sleepTempFilter);
+        syncSectionClass('filter-pad', padFilter);
+        syncSectionClass('filter-tent', tentFilter);
+        syncSectionClass('filter-bag', bagFilter);
+        syncSectionClass('filter-base', baseFilter);
+        syncSectionClass('filter-sleep-acc', sleepAccFilterVal);
+        syncSectionClass('filter-sleep-dog', sleepDogFilter);
+
+        if (sleepModeFilter || sleepTempFilter || padFilter || tentFilter || bagFilter || baseFilter || sleepAccFilterVal || sleepDogFilter) {
+          hasActiveFilter = true;
+        }
+
+        const rows = section.querySelectorAll('.logic-row');
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
@@ -1314,7 +1348,26 @@
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
         });
-      }
+      });
+
+      // Save global filters from the first/main section only for simplicity
+      const mainSection = sections[0] || activeContainer;
+      localStorage.setItem('glm-filter-search', query);
+      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
+      localStorage.setItem('glm-filter-sleep-mode', mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
+      localStorage.setItem('glm-filter-sleep-temp', mainSection.querySelector('.filter-select-sleep-temp')?.value || '');
+      localStorage.setItem('glm-filter-pad', mainSection.querySelector('.filter-select-pad')?.value || '');
+      localStorage.setItem('glm-filter-tent', mainSection.querySelector('.filter-select-tent')?.value || '');
+      localStorage.setItem('glm-filter-bag', mainSection.querySelector('.filter-select-bag')?.value || '');
+      localStorage.setItem('glm-filter-base', mainSection.querySelector('.filter-select-base')?.value || '');
+      localStorage.setItem('glm-filter-sleep-acc', mainSection.querySelector('.filter-select-sleep-acc')?.value || '');
+      localStorage.setItem('glm-filter-sleep-dog', mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
+    }
+
+    // Toggle no rules message
+    const noRulesMsg = doc.getElementById('glm-no-rules-message');
+    if (noRulesMsg) {
+      noRulesMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
     }
 
     const clearBtn = doc.getElementById('glm-clear-filters');
@@ -1355,17 +1408,22 @@
     window.globalFilterLogicTable();
   };
 
-  window.globalOnFilterChange = function (filterKey, value) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
+  window.globalOnFilterChange = function (filterKey, value, el) {
+    if (el) {
+      el.value = value;
+      el.classList.toggle('active-filter', value !== '');
+    } else {
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) {
+        doc = iframe.contentDocument;
+      }
+      const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
+      selects.forEach(sel => {
+        sel.value = value;
+        sel.classList.toggle('active-filter', value !== '');
+      });
     }
-    const selects = doc.querySelectorAll(`.filter-select-${filterKey}`);
-    selects.forEach(sel => {
-      sel.value = value;
-      sel.classList.toggle('active-filter', value !== '');
-    });
     window.globalFilterLogicTable();
   };
 
