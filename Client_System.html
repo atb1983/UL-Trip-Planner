@@ -62,6 +62,31 @@ function globalShowToast(message, type = 'info', duration = 3500) {
 }
 window.globalShowToast = globalShowToast;
 
+function globalSendBrowserNotification(title, body) {
+  if (!('Notification' in window)) {
+    console.warn("This browser does not support desktop notifications.");
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body: body });
+    } catch (e) {
+      console.warn("Notification error:", e);
+    }
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        try {
+          new Notification(title, { body: body });
+        } catch (e) {
+          console.warn("Notification error:", e);
+        }
+      }
+    });
+  }
+}
+window.globalSendBrowserNotification = globalSendBrowserNotification;
+
 function globalExecuteFullReset() {
   document.getElementById('loader').classList.remove('hidden');
   localStorage.clear();

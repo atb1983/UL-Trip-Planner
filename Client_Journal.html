@@ -1542,6 +1542,11 @@
     // Launch initial celebration sequence! 🥳
     if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
 
+    if (typeof window.globalSendBrowserNotification === 'function') {
+      const tripName = (fullMissionDataForLog && fullMissionDataForLog.activity) ? `Trip: ${fullMissionDataForLog.activity}` : 'Your adventure';
+      window.globalSendBrowserNotification("🏁 Mission Accomplished!", `${tripName} is complete and secured.`);
+    }
+
     if (typeof window.globalShowToast === 'function') {
       localStorage.setItem('mission_just_completed', 'true');
       window.globalShowToast("🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!", "success", 5000);
