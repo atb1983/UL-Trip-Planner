@@ -9,10 +9,33 @@ Login,
  - do not use the DEV_DEV_to_email
   
  
-- preferences dialog
-    - and fix the avatar image . it is not showing
+ system options
+  take the menu-user-avatar, "menu-user-name", and "menu-user-email  including the pro badge and create a component with this
+
+
+  dashboard db-user-avatar´s add the db-pulse-dot to the new component_avatar and use it on the dashboard instead of dashboard db-user-avatar and dashboard db-user-username
+  on the preference´s dialog, we have ata-pref-identity, replace it for the new component avatar
+  user profile´s avatar component can now use our new component_avatar
+  user-info-container can now use our new componet avatar
+
+  dashboard
+   -  we need to check the colors of the dashboard-mgmt-grid I don´t think it matches the rest of tehe dashboard
+   - check the width of the elemetns, the tripcomponent card is wider than other buttons, some other are smallers or narrower, the height of them are different, 
+
+  user profile
+    - we always see "0 Engine Rules" we need to fix this countter
+
+
+Preferences
+  - correct place of the full screen icon
+  - tint selected group works for 
+
 
 ⚙️ PACK LIST OPTIMIZER´s    
+   - when opening this dialog I see teh glm-loading-spinner all the time
+   - [LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview
+   - 
+
      - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
   
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.

@@ -1,3 +1,4 @@
+<?!= include('Component_GearPreviewOverlay'); ?>
 <script>
   /**
    * Client-side logic for the Gear Logic Tuner.
@@ -1015,6 +1016,7 @@
 
 
   window.globalAddNewLogicRulePrompt = function (section, initialActivity = null) {
+    console.log("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section:", section, "| initialActivity:", initialActivity);
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -1025,8 +1027,11 @@
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    const previewFn = window.globalShowGearPreview || (window.parent && window.parent.globalShowGearPreview);
-    if (previewFn) {
+    const previewFn =
+      (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
+      (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
+      (window.top    && typeof window.top.globalShowGearPreview    === 'function' && window.top.globalShowGearPreview);
+    if (typeof previewFn === 'function') {
       previewFn({
         key: 'new_rule',
         isSleep: isSleep,
@@ -1097,6 +1102,9 @@
             .addLogicRule(ruleSection, rpcPayload);
         }
       });
+    } else {
+      console.error("[LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview.");
+      if (typeof globalShowToast === 'function') globalShowToast("The new-rule preview is unavailable right now. Please reload the app and try again.");
     }
   };
 
