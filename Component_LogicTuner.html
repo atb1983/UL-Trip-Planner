@@ -161,9 +161,23 @@
       // Manually evaluate script tags since innerHTML does not execute scripts.
       const scripts = container.querySelectorAll('script');
       scripts.forEach(oldScript => {
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        try {
+          // Parse-only validation: `new Function(src)` throws SyntaxError
+          // without executing the body. Skipping a malformed server-
+          // rendered `<script>` here prevents ONE bad injected block
+          // from halting the rest of the page's post-injection wiring
+          // (otherwise glmHideLoadingOverlay never fires and the
+          // spinner stays stuck even after the RPC succeeds).
+          new Function(src);
+        } catch (parseErr) {
+          console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+          return;
+        }
         const newScript = document.createElement('script');
         Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-        newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+        newScript.appendChild(document.createTextNode(src));
         oldScript.parentNode.replaceChild(newScript, oldScript);
       });
 
@@ -199,9 +213,23 @@
         // Manually evaluate script tags since innerHTML does not execute scripts.
         const scripts = container.querySelectorAll('script');
         scripts.forEach(oldScript => {
+          const src = oldScript.innerHTML || oldScript.textContent || '';
+          try {
+            // Parse-only validation: `new Function(src)` throws SyntaxError
+            // without executing the body. Skipping a malformed server-
+            // rendered `<script>` here prevents ONE bad injected block
+            // from halting the rest of the page's post-injection wiring
+            // (otherwise glmHideLoadingOverlay never fires and the
+            // spinner stays stuck even after the RPC succeeds).
+            new Function(src);
+          } catch (parseErr) {
+            console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
+            if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+            return;
+          }
           const newScript = document.createElement('script');
           Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-          newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+          newScript.appendChild(document.createTextNode(src));
           oldScript.parentNode.replaceChild(newScript, oldScript);
         });
 
