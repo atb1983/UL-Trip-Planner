@@ -482,12 +482,44 @@
       const loadoutVal = loadout.toLowerCase();
       
       const unifiedActivities = window.parent.UNIFIED_ACTIVITIES_WITH_ALL || window.UNIFIED_ACTIVITIES_WITH_ALL || [];
+      const libraryTemps = window.parent.UNIFIED_TEMP_RANGES || window.UNIFIED_TEMP_RANGES || [];
+      const loadoutVal = loadout.toLowerCase();
+
+      let currentFilteredActivities = unifiedActivities;
+      let currentFilteredSleepModes = ['comfort', 'ultralight'];
+
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+        if (isSleep) {
+          currentFilteredSleepModes = ['comfort', 'ultralight'].filter(mode => {
+            const matchingRules = activeRules.filter(r => (r.loadout || '').toLowerCase().trim() === mode);
+            return matchingRules.length < libraryTemps.length;
+          });
+        } else {
+          currentFilteredActivities = unifiedActivities.filter(a => {
+            let dbValue = a.value;
+            if (a.value === 'all') {
+              dbValue = 'All';
+            } else {
+              const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+              if (found) {
+                dbValue = found.planningLabel;
+              }
+            }
+            const matchingRules = activeRules.filter(r => (r.activity || '').toLowerCase().trim() === dbValue.toLowerCase().trim());
+            return matchingRules.length < libraryTemps.length;
+          });
+        }
+      }
 
       const actSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            ${unifiedActivities.map(a => {
+            ${currentFilteredActivities.map(a => {
               const isSelected = (a.value === 'all' && isAll) || 
                                  (a.value === 'walk' && isWalk) ||
                                  (a.value === 'hike' && isHike) ||
@@ -507,12 +539,43 @@
           </select>
         </div>
       `;
-      
+
+      let initialUsedTemps = new Set();
+      if (isNew) {
+        const activeRules = isSleep
+          ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+          : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+        
+        let initialActVal = 'All';
+        if (currentFilteredActivities.length > 0) {
+          const firstAct = currentFilteredActivities[0];
+          if (firstAct.value === 'all') {
+            initialActVal = 'All';
+          } else {
+            const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === firstAct.value);
+            initialActVal = found ? found.planningLabel : firstAct.value;
+          }
+        }
+        const initialLoadoutVal = currentFilteredSleepModes.length > 0 ? currentFilteredSleepModes[0] : 'comfort';
+        
+        const matchingRules = activeRules.filter(r => {
+          if (isSleep) {
+            return (r.loadout || '').toLowerCase().trim() === initialLoadoutVal.toLowerCase().trim();
+          } else {
+            return (r.activity || '').toLowerCase().trim() === initialActVal.toLowerCase().trim();
+          }
+        });
+        initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+      }
+
       const tempSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
           <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            ${libraryTemps.map(t => {
+            ${libraryTemps.filter(t => {
+              const dbValue = t.val === 'any' ? 'any' : t.label;
+              return !initialUsedTemps.has(dbValue.toLowerCase().trim());
+            }).map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
               const dbValue = t.val === 'any' ? 'any' : t.label;
               return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
@@ -520,17 +583,19 @@
           </select>
         </div>
       `;
- 
+
       const loadoutSelectHtml = isSleep ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
           <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-            <option value="comfort" ${loadoutVal === 'comfort' ? 'selected' : ''}>🛋️ Comfort</option>
-            <option value="ultralight" ${loadoutVal === 'ultralight' ? 'selected' : ''}>⚡ Ultralight</option>
+            ${currentFilteredSleepModes.map(m => {
+              const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
+              return `<option value="${m}" ${loadoutVal === m ? 'selected' : ''}>${label}</option>`;
+            }).join('')}
           </select>
         </div>
       ` : '';
- 
+
       const categorySelectHtml = isNew ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
@@ -540,9 +605,9 @@
           </select>
         </div>
       ` : '';
- 
+
       controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-      
+
       const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
       if (categorySelect) {
         categorySelect.onchange = () => {
@@ -561,7 +626,7 @@
           });
         };
       }
-      
+
       const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
       if (actSelect) {
         actSelect.onchange = () => {
@@ -570,7 +635,7 @@
           updateSvgAndHotspots();
         };
       }
-      
+
       const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
       if (tempSelect) {
         tempSelect.onchange = () => {
@@ -578,6 +643,62 @@
           if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
           updateSvgAndHotspots();
         };
+      }
+
+      if (isNew) {
+        const updateAvailableOptions = () => {
+          const currentIsSleep = categorySelect ? categorySelect.value === 'sleep' : isSleep;
+          const activeRules = currentIsSleep
+            ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+            : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+
+          const selectedAct = actSelect ? actSelect.value : 'All';
+          const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+          const selectedLoadout = loadoutSelect ? loadoutSelect.value : 'comfort';
+          
+          const matchingRules = activeRules.filter(r => {
+            if (currentIsSleep) {
+              return (r.loadout || '').toLowerCase().trim() === selectedLoadout.toLowerCase().trim();
+            } else {
+              return (r.activity || '').toLowerCase().trim() === selectedAct.toLowerCase().trim();
+            }
+          });
+
+          const usedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
+
+          // Re-populate Temp Select
+          const tempValBefore = tempSelect.value;
+          tempSelect.innerHTML = '';
+          libraryTemps.forEach(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            if (!usedTemps.has(dbValue.toLowerCase().trim())) {
+              const opt = doc.createElement('option');
+              opt.value = dbValue;
+              opt.textContent = `${t.i} ${t.label}`;
+              if (dbValue === tempValBefore) opt.selected = true;
+              tempSelect.appendChild(opt);
+            }
+          });
+
+          const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
+          const hasActOptions = !actSelect || actSelect.options.length > 0;
+          const hasLoadoutOptions = !loadoutSelect || loadoutSelect.options.length > 0;
+          const hasTempOptions = tempSelect && tempSelect.options.length > 0;
+          const hasOptions = (hasActOptions && hasLoadoutOptions && hasTempOptions);
+          
+          if (saveBtn) {
+            saveBtn.disabled = !hasOptions;
+            saveBtn.style.opacity = hasOptions ? '1' : '0.4';
+            saveBtn.style.pointerEvents = hasOptions ? 'auto' : 'none';
+          }
+        };
+
+        if (categorySelect) categorySelect.addEventListener('change', updateAvailableOptions);
+        if (actSelect) actSelect.addEventListener('change', updateAvailableOptions);
+        const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
+        if (loadoutSelect) loadoutSelect.addEventListener('change', updateAvailableOptions);
+        
+        setTimeout(updateAvailableOptions, 0);
       }
     }
  
@@ -597,6 +718,7 @@
  
     if (isEditable) {
       const saveBtn = targetDoc.createElement('button');
+      saveBtn.id = 'glm-preview-save-btn';
       saveBtn.type = 'button';
       saveBtn.innerHTML = isNew ? '➕ Create Rule' : '💾 Save Changes';
       saveBtn.style.cssText = 'flex:1; padding:8px 16px; border-radius:8px; border:none; background:#2ecc71; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s ease; display:flex; align-items:center; justify-content:center; gap:6px;';
