@@ -154,10 +154,19 @@
     }
     console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
-    // Use cache if available
     if (cachedLogicHtml) {
       console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
+      
+      // Manually evaluate script tags since innerHTML does not execute scripts.
+      const scripts = container.querySelectorAll('script');
+      scripts.forEach(oldScript => {
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      });
+
       window.globalRestoreAllFilters();
       return;
     }
@@ -180,6 +189,16 @@
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
+        
+        // Manually evaluate script tags since innerHTML does not execute scripts.
+        const scripts = container.querySelectorAll('script');
+        scripts.forEach(oldScript => {
+          const newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+          newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+          oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
         const hideFn = window.glmHideLoadingOverlay || 
@@ -1398,11 +1417,11 @@
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '15', 10);
       currentSize = Math.max(10, Math.min(20, currentSize + change));
-      table.style.setProperty('--table-font-size', currentSize + 'px');
+      container.style.setProperty('--table-font-size', currentSize + 'px');
       localStorage.setItem('glm-table-font-size', currentSize.toString());
     }
   };
@@ -1569,10 +1588,10 @@
     }
 
     // Restore table font size
-    const table = doc.querySelector('.logic-table');
-    if (table) {
+    const container = doc.getElementById('logic-manager-root');
+    if (container) {
       const savedSize = localStorage.getItem('glm-table-font-size') || '15';
-      table.style.setProperty('--table-font-size', savedSize + 'px');
+      container.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
     // Restore settings panel open state
@@ -2631,7 +2650,7 @@
       if (checkedCount > 0) {
         FloatingBulkActionsBar.show(checkedCount, 'glm-bulk-actions-bar');
         // Hide preview button when multiple rows selected
-        const barEl = document.getElementById('glm-bulk-actions-bar');
+        const barEl = ((window.parent && window.parent.document) || document).getElementById('glm-bulk-actions-bar');
         if (barEl) {
           const previewBtn = barEl.querySelector('.bulk-preview');
           if (previewBtn) {

@@ -889,15 +889,15 @@ const GearLogicManagerComponent = {
       id: 'glm-bulk-actions-bar',
       doc: topDoc,
       actions: [
-        { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: '(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkPreviewRules?.()' },
-        { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: '(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDuplicateRules?.()' },
+        { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkPreviewRules?.()" },
+        { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDuplicateRules?.()" },
         // Edit Overlay (#16): fattens a multi-row selection into a
         // tuner-overlay batch-edit pass instead of going row-by-row.
-        { label: '🔧 Edit Overlay', styleClass: 'bulk-edit-overlay glm-edit-overlay-btn', onClick: '(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkOpenEditOverlay?.()' },
-        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: '(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDeleteRules?.()' }
+        { label: '🔧 Edit Overlay', styleClass: 'bulk-edit-overlay glm-edit-overlay-btn', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkOpenEditOverlay?.()" },
+        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDeleteRules?.()" }
       ],
       cancelLabel: 'Cancel',
-      onCancel: '(document.querySelector('#modal-body iframe')?.contentWindow || window).globalClearBulkSelection?.()'
+      onCancel: "(document.querySelector('#modal-body iframe')?.contentWindow || window).FloatingBulkActionsBar?.hide('glm-bulk-actions-bar'); (document.querySelector('#modal-body iframe')?.contentWindow || window).globalClearBulkSelection?.()"
     });
   })();
   </script>
