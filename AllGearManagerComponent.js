@@ -46,6 +46,39 @@ const Component_AllGearManager = {
             .glm-onboarding-overlay button:hover {
               filter: brightness(1.1);
             }
+
+            /* ── Tier-coded category row tint (mirrors GLM column-tier palette) ── */
+            tr.agm-gear-row[data-category-tier="wear"] td.col-gear-category { background: rgba(52, 152, 219, 0.055); }
+            tr.agm-gear-row[data-category-tier="shelter"] td.col-gear-category { background: rgba(155, 89, 182, 0.055); }
+            tr.agm-gear-row[data-category-tier="tech"] td.col-gear-category { background: rgba(230, 126, 34, 0.055); }
+            tr.agm-gear-row[data-category-tier="food"] td.col-gear-category { background: rgba(241, 196, 15, 0.05); }
+            tr.agm-gear-row[data-category-tier="water"] td.col-gear-category { background: rgba(26, 188, 156, 0.055); }
+            tr.agm-gear-row[data-category-tier="safety"] td.col-gear-category { background: rgba(231, 76, 60, 0.055); }
+            tr.agm-gear-row[data-category-tier="other"] td.col-gear-category { background: rgba(255, 255, 255, 0.025); }
+
+            /* ── Tier micro-dot (4px dot at start of item-name cell, keyed by category-tier) ── */
+            tr.agm-gear-row[data-category-tier] td.col-gear-name::before {
+              content: '';
+              display: inline-block;
+              width: 5px; height: 5px; border-radius: 50%;
+              margin-right: 6px; vertical-align: middle; opacity: 0.9;
+              flex-shrink: 0;
+            }
+            tr.agm-gear-row[data-category-tier="wear"] td.col-gear-name::before { background: rgba(52, 152, 219, 0.95); }
+            tr.agm-gear-row[data-category-tier="shelter"] td.col-gear-name::before { background: rgba(155, 89, 182, 0.95); }
+            tr.agm-gear-row[data-category-tier="tech"] td.col-gear-name::before { background: rgba(230, 126, 34, 0.95); }
+            tr.agm-gear-row[data-category-tier="food"] td.col-gear-name::before { background: rgba(241, 196, 15, 0.95); }
+            tr.agm-gear-row[data-category-tier="water"] td.col-gear-name::before { background: rgba(26, 188, 156, 0.95); }
+            tr.agm-gear-row[data-category-tier="safety"] td.col-gear-name::before { background: rgba(231, 76, 60, 0.95); }
+            tr.agm-gear-row[data-category-tier="other"] td.col-gear-name::before { background: rgba(255, 255, 255, 0.4); }
+            .gear-item-name-wrap { display: inline-flex; align-items: center; }
+
+            /* ── Weight heatmap (5 stops from green→amber→red) ── */
+            td.col-gear-weight[data-weight-class="feather"] { background: rgba(46, 204, 113, 0.08); color: #2ecc71; }
+            td.col-gear-weight[data-weight-class="light"]   { background: rgba(241, 196, 15, 0.07); color: #f1c40f; }
+            td.col-gear-weight[data-weight-class="medium"]  { background: rgba(230, 126, 34, 0.07); color: #e67e22; }
+            td.col-gear-weight[data-weight-class="heavy"]   { background: rgba(231, 76, 60, 0.07);  color: #ff7675; }
+            td.col-gear-weight[data-weight-class="expd"]    { background: rgba(231, 76, 60, 0.18);  color: #e74c3c; font-weight: 700; }
           </style>
         </div>
       `;
@@ -74,6 +107,30 @@ const Component_AllGearManager = {
       }
 
       return `<span class="badge-category" style="background:${bg} !important; border:1px solid ${border} !important; color:${text} !important;">${category}</span>`;
+    };
+
+    // Tier classifier (mirrors GLM column-tier palette for visual harmony).
+    const getCategoryTier = (category) => {
+      const cat = (category || 'other').toLowerCase();
+      if (cat.includes('tent') || cat.includes('tarp') || cat.includes('shelter')) return 'shelter';
+      if (cat.includes('bag') || cat.includes('pad') || cat.includes('pillow') || cat.includes('sleep') || cat.includes('mat')) return 'shelter';
+      if (cat.includes('electronic') || cat.includes('camera') || cat.includes('watch') || cat.includes('speaker') || cat.includes('light') || cat.includes('pump') || cat.includes('computer')) return 'tech';
+      if (cat.includes('food') || cat.includes('cook') || cat.includes('pot') || cat.includes('spork') || cat.includes('kettle') || cat.includes('lunchbox') || cat.includes('container')) return 'food';
+      if (cat.includes('water') || cat.includes('filter') || cat.includes('bladder') || cat.includes('bottle') || cat.includes('pouch')) return 'water';
+      if (cat.includes('first aid') || cat.includes('safety') || cat.includes('tool') || cat.includes('keys') || cat.includes('knife') || cat.includes('lock')) return 'safety';
+      if (cat.includes('shirt') || cat.includes('pant') || cat.includes('short') || cat.includes('sock') || cat.includes('glove') || cat.includes('hat') || cat.includes('layer') || cat.includes('wear') || cat.includes('clothing') || cat.includes('beanie') || cat.includes('cap') || cat.includes('hoodie') || cat.includes('windbreaker') || cat.includes('jacket') || cat.includes('underware') || cat.includes('leggin')) return 'wear';
+      return 'other';
+    };
+
+    // Weight heatmap classifier (5 stops).
+    const getWeightHeatClass = (weightG) => {
+      const w = Number(weightG) || 0;
+      if (w <= 0)    return '';
+      if (w < 100)   return 'feather'; // <100g
+      if (w < 500)   return 'light';   // 100-499g
+      if (w < 1000)  return 'medium';  // 500-999g
+      if (w < 2000)  return 'heavy';   // 1-1.99kg
+      return 'expd';                    // >=2kg
     };
 
     const escapeHtmlAttr = (str) => {
@@ -208,13 +265,15 @@ const Component_AllGearManager = {
       }
 
       return `
-        <tr class="agm-gear-row" 
+        <tr class="agm-gear-row"
             data-index="${idx}"
             data-name="${escapeHtmlAttr(item.name)}"
             data-display="${escapeHtmlAttr(item.displayName || '')}"
             data-brand="${escapeHtmlAttr(item.brand || '')}"
             data-category="${escapeHtmlAttr(item.category || '')}"
+            data-category-tier="${escapeHtmlAttr(getCategoryTier(item.category))}"
             data-weight="${item.weight || 0}"
+            data-weight-class="${escapeHtmlAttr(getWeightHeatClass(item.weight))}"
             data-desc="${escapeHtmlAttr(item.desc || '')}"
             data-img="${escapeHtmlAttr(item.imgUrl || '')}"
             data-url="${escapeHtmlAttr(item.url || '')}"
@@ -464,37 +523,6 @@ const Component_AllGearManager = {
             </div>
           </div>
 
-          <!-- Group 2: Visible Columns -->
-          <div class="settings-group">
-            <div class="settings-group-title">👁️ Visible Columns</div>
-            <div class="settings-group-content col-visibility-list">
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-img" checked onchange="window.globalToggleColumnVisibility('col-gear-img', this.checked)">
-                <span>📷 Image</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-brand" checked onchange="window.globalToggleColumnVisibility('col-gear-brand', this.checked)">
-                <span>🏷️ Brand</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-category" checked onchange="window.globalToggleColumnVisibility('col-gear-category', this.checked)">
-                <span>📂 Category</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-weight" checked onchange="window.globalToggleColumnVisibility('col-gear-weight', this.checked)">
-                <span>⚖️ Weight</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-desc" checked onchange="window.globalToggleColumnVisibility('col-gear-desc', this.checked)">
-                <span>📝 Description</span>
-              </label>
-              <label class="settings-cb-label">
-                <input type="checkbox" id="checkbox-vis-col-gear-wtype" checked onchange="window.globalToggleColumnVisibility('col-gear-wtype', this.checked)">
-                <span>⚙️ Type</span>
-              </label>
-            </div>
-          </div>
-
           <!-- Group 3: CSV Operations -->
           <div class="settings-group">
             <div class="settings-group-title">📥 CSV Operations</div>
@@ -542,7 +570,9 @@ const Component_AllGearManager = {
                 <button class="agm-segment-btn btn-worn" onclick="window.globalBulkWeightTypeAction(1)" title="Set selected to Worn 👕">👕 Worn</button>
                 <button class="agm-segment-btn btn-cons" onclick="window.globalBulkWeightTypeAction(2)" title="Set selected to Consumable 🍶">🍶 Consumable</button>
               </div>
-              <button class="agm-bulk-btn bulk-delete" onclick="window.globalBulkAction('delete')" title="Delete selected">🗑️ Delete Selected</button>
+              <button class="agm-bulk-btn bulk-duplicate" onclick="var n=document.querySelectorAll('.agm-row-select:checked').length; if(!n){(window.globalShowToast||alert)('Select at least one item first.','warn');return;} (window.globalBulkAction?window.globalBulkAction('duplicate'):(window.globalShowToast||alert)('Duplicate selected: '+n+' items (handler not wired yet).','info'));" title="Duplicate selected items" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;">📋 Duplicate</button>
+              <button class="agm-bulk-btn bulk-favorite" onclick="var n=document.querySelectorAll('.agm-row-select:checked').length; if(!n){(window.globalShowToast||alert)('Select at least one item first.','warn');return;} (window.globalBulkAction?window.globalBulkAction('favorite'):(window.globalShowToast||alert)('Favorited: '+n+' items (handler not wired yet).','success'));" title="Mark selected items as favorite" style="background: rgba(241, 196, 15, 0.15) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important;">⭐ Favorite</button>
+              <button class="agm-bulk-btn bulk-delete" onclick="window.globalBulkAction('delete')" title="Delete selected">🗑️ Delete</button>
             </div>
           </div>
 

@@ -16,9 +16,7 @@ Trip briefing
  - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
  
 ⚙️ PACK LIST OPTIMIZER´s    
-    - import csv -> load default recommended data works but we should dismiss the import dialog and make sure we don´t refresh teh whole app after importing the default data
-   
-    - make sure we persist and load the selected order 
+    - import csv -> load default recommended data works but we should dismiss as soon as we click on load default recommended data button, the import dialog and make sure we don´t refresh teh whole app after importing the default data
     - onboarding-import-card dialog, improve teh UI ux
     - bulk operations the delete button is not working  for that table
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
