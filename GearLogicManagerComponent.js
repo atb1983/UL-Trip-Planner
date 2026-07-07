@@ -849,40 +849,21 @@ const GearLogicManagerComponent = {
               </div>
               <!-- Layout -->
               
-              <div class="settings-row-container">
-  <span class="settings-label-text">Layout</span>
-
-  <div class="layout-toggle-pill" role="radiogroup" aria-label="View layout">
-    <button id="glm-view-layout-btn-table" class="layout-btn" type="button" role="radio" aria-checked="false" onclick="window.globalToggleViewLayout('table')" title="Table View">
-      <span>📋</span>
-      <span class="layout-btn-desc">All in one</span>
-    </button>
-    <button id="glm-view-layout-btn-grouped" class="layout-btn active" type="button" role="radio" aria-checked="true" onclick="window.globalToggleViewLayout('grouped')" title="Grouped by activity">
-      <span>🗂️</span>
-      <span class="layout-btn-desc">Split by activity</span>
-    </button>
-  </div>
-</div>
-
-              <!-- Density selector (#9). Persisted in localStorage.glm-density.
-                   Keyboard-friendly pill, matches the layout pill style. -->
-              <div class="settings-row-container" style="margin-top: 4px;">
-                <span class="settings-label-text">Density</span>
-                <div class="glm-density-pill" role="radiogroup" aria-label="Row density">
-                  <button id="glm-density-comfort" class="glm-density-btn" type="button" role="radio" aria-checked="true" data-density-mode="comfort" title="Comfort — wide rows (default)">Comfort</button>
-                  <button id="glm-density-compact" class="glm-density-btn" type="button" role="radio" aria-checked="false" data-density-mode="compact" title="Compact — narrow columns">Compact</button>
-                  <button id="glm-density-card" class="glm-density-btn" type="button" role="radio" aria-checked="false" data-density-mode="card" title="Card — vertical stacks">Card</button>
+              <div class="settings-row-container" style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
+                <span class="settings-label-text">Layout</span>
+                <div class="layout-toggle-pill" role="radiogroup" aria-label="View layout" style="display: flex; flex-direction: row; flex-wrap: nowrap; width: 100%;">
+                  <button id="glm-view-layout-btn-table" class="layout-btn" type="button" role="radio" aria-checked="false" onclick="window.globalToggleViewLayout('table')" title="Table View" style="flex: 1 1 0;">
+                    <span>📋</span>
+                    <span class="layout-btn-desc">All in one</span>
+                  </button>
+                  <button id="glm-view-layout-btn-grouped" class="layout-btn active" type="button" role="radio" aria-checked="true" onclick="window.globalToggleViewLayout('grouped')" title="Grouped by activity" style="flex: 1 1 0;">
+                    <span>🗂️</span>
+                    <span class="layout-btn-desc">Split by activity</span>
+                  </button>
                 </div>
               </div>
 
 
-            </div>
-          </div>
-
-          <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
-            <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">👁️ Visible Columns</div>
-            <div id="glm-visible-columns-checklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto; padding-right: 4px;">
-              <!-- Dynamically populated -->
             </div>
           </div>
 
@@ -925,48 +906,12 @@ const GearLogicManagerComponent = {
   // Wrapped in a one-shot IIFE so each reload re-runs. All bindings
   // are idempotent (re-attach safely on table re-render).
   (function () {
-    // ── Density setter (#9) ──
-    // Persists to localStorage.glm-density; classes on .glm-main-layout drive
-    // the column min-width overrides in the appended CSS above.
-    window.globalSetLogicDensity = function (mode) {
-      if (['comfort', 'compact', 'card'].indexOf(mode) === -1) mode = 'comfort';
-      const layout = document.querySelector('.glm-main-layout');
-      if (layout) {
-        layout.classList.remove('glm-density-comfort', 'glm-density-compact', 'glm-density-card');
-        layout.classList.add('glm-density-' + mode);
-        // Mirror as a data-attribute so [data-density="compact"]
-        // CSS selectors stay in sync with the class toggle.
-        layout.setAttribute('data-density', mode);
-      }
-      ['comfort', 'compact', 'card'].forEach(m => {
-        var btn = document.getElementById('glm-density-' + m);
-        if (btn) {
-          btn.classList.toggle('active', m === mode);
-          btn.setAttribute('aria-checked', m === mode ? 'true' : 'false');
-        }
-      });
-      try { localStorage.setItem('glm-density', mode); } catch (e) {}
-      return mode;
-    };
-    // Bind density button clicks (#rev2 + #rev3 fix). We DO NOT use
-    // inline onclick= because capture-phase stopPropagation can't cancel
-    // target-phase inline handlers - that was a double-fire bug. Bind
-    // purely via addEventListener so one handler owns the action and
-    // bubbling parents can't trigger any wrapper toggle.
-    window.globalWireDensityButtons = function () {
-      ['comfort', 'compact', 'card'].forEach(function (m) {
-        var btn = document.getElementById('glm-density-' + m);
-        if (!btn || btn._glmDensityBound) return;
-        btn._glmDensityBound = true;
-        btn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          window.globalSetLogicDensity(m);
-        });
-      });
-    };
-    try { window.globalWireDensityButtons(); } catch (e) {}
-    try { window.globalSetLogicDensity(localStorage.getItem('glm-density') || 'comfort'); } catch (e) { window.globalSetLogicDensity('comfort'); }
+    // ── Density handlers removed (#18) ──
+    // Density pill in the settings panel was removed; this code is no
+    // longer reachable. Kept as a no-op alias so legacy callers that
+    // still reference these symbols do not throw.
+    window.globalSetLogicDensity = window.globalSetLogicDensity || function () {};
+    window.globalWireDensityButtons = window.globalWireDensityButtons || function () {};
 
     // ── Keyboard arrow nav (#13) ──
     // ArrowDown/ArrowUp navigate VISIBLE rows in the active tab.
@@ -1675,70 +1620,8 @@ const GearLogicManagerComponent = {
            override rules in component CSS.
            ────────────────────────────────────────────────────────────── */
 
-        /* Density mode overrides (#9, #rev1: !important required).
-           The per-column min-width rules above use !important 130px, so
-           we match specificity AND force a higher cascade via the
-           selector [data-density=...] + !important. Card mode restructures
-           the table into a stacked card layout (one row per card,
-           label/value flex). */
-.glm-main-layout[data-density="comfort"] .col-active,
-        .glm-main-layout[data-density="comfort"] .col-static,
-        .glm-main-layout[data-density="comfort"] .col-shell,
-        .glm-main-layout[data-density="comfort"] .col-bottom,
-        .glm-main-layout[data-density="comfort"] .col-socks,
-        .glm-main-layout[data-density="comfort"] .col-shoes,
-        .glm-main-layout[data-density="comfort"] .col-gloves,
-        .glm-main-layout[data-density="comfort"] .col-acc,
-        .glm-main-layout[data-density="comfort"] .col-dog,
-        .glm-main-layout[data-density="comfort"] .col-pad,
-        .glm-main-layout[data-density="comfort"] .col-tent,
-        .glm-main-layout[data-density="comfort"] .col-bag,
-        .glm-main-layout[data-density="comfort"] .col-base,
-        .glm-main-layout[data-density="comfort"] .col-sleep-acc {
-          min-width: 130px !important;
-        }
-        .glm-main-layout[data-density="compact"] .col-active,
-        .glm-main-layout[data-density="compact"] .col-static,
-        .glm-main-layout[data-density="compact"] .col-shell,
-        .glm-main-layout[data-density="compact"] .col-bottom,
-        .glm-main-layout[data-density="compact"] .col-socks,
-        .glm-main-layout[data-density="compact"] .col-shoes,
-        .glm-main-layout[data-density="compact"] .col-gloves,
-        .glm-main-layout[data-density="compact"] .col-acc,
-        .glm-main-layout[data-density="compact"] .col-dog,
-        .glm-main-layout[data-density="compact"] .col-pad,
-        .glm-main-layout[data-density="compact"] .col-tent,
-        .glm-main-layout[data-density="compact"] .col-bag,
-        .glm-main-layout[data-density="compact"] .col-base,
-        .glm-main-layout[data-density="compact"] .col-sleep-acc {
-          min-width: 80px !important;
-        }
-        .glm-main-layout[data-density="card"] .logic-table,
-        .glm-main-layout[data-density="card"] .logic-table tbody,
-        .glm-main-layout[data-density="card"] .logic-table thead,
-        .glm-main-layout[data-density="card"] .logic-table tr,
-        .glm-main-layout[data-density="card"] .logic-table td {
-          display: block !important;
-          width: 100% !important;
-          box-sizing: border-box !important;
-        }
-        .glm-main-layout[data-density="card"] .logic-table thead { display: none !important; }
-        /* Hide empty-state ghost row in card density (#rev-empty) so the
-           "no matching rules" placeholder doesn't itself become a visible card. */
-        .glm-main-layout[data-density="card"] .logic-empty-state { display: none !important; }
-        /* Strip card-mode ::before label rendering (#rev-label). No
-           data-card-label is emitted today; better to show no label than
-           an empty one. If a future PR emits column labels per <td>,
-           re-enable the [data-density="card"] .logic-table td::before
-           rule with content: attr(data-card-label). */
-        .glm-main-layout[data-density="card"] .logic-table td::before { content: none !important; }
-        .glm-main-layout[data-density="card"] .logic-table tr {
-          border: 1px solid rgba(255,255,255,0.10) !important;
-          border-radius: 10px !important;
-          padding: 8px 10px !important;
-          margin-bottom: 10px !important;
-          background: rgba(255,255,255,0.02) !important;
-        }
+        /* Density CSS removed (#18): density selector options were
+           removed from the settings panel; no live overrides remain. */
         .glm-main-layout[data-density="card"] .logic-table td {
           border-right: none !important;
           padding: 4px 0 !important;
@@ -2322,79 +2205,9 @@ const GearLogicManagerComponent = {
           animation: glm-shimmer 1.4s linear infinite;
         }
 
-        /* Density modes (#9). The table listens to .glm-density-* on
-           the wrapper. Compact squeezes columns; Card collapses rows
-           into vertical card stacks (mobile-grade readability at any
-           width). Comfort = current default. */
-        .glm-density-comfort .col-active,
-        .glm-density-comfort .col-static,
-        .glm-density-comfort .col-shell,
-        .glm-density-comfort .col-bottom,
-        .glm-density-comfort .col-socks,
-        .glm-density-comfort .col-shoes,
-        .glm-density-comfort .col-gloves,
-        .glm-density-comfort .col-acc,
-        .glm-density-comfort .col-dog,
-        .glm-density-comfort .col-pad,
-        .glm-density-comfort .col-tent,
-        .glm-density-comfort .col-bag,
-        .glm-density-comfort .col-base,
-        .glm-density-comfort .col-sleep-acc,
-        .glm-density-comfort .col-sleep-dog { min-width: 130px !important; }
-        .glm-density-compact .col-active,
-        .glm-density-compact .col-static,
-        .glm-density-compact .col-shell,
-        .glm-density-compact .col-bottom,
-        .glm-density-compact .col-socks,
-        .glm-density-compact .col-shoes,
-        .glm-density-compact .col-gloves,
-        .glm-density-compact .col-acc,
-        .glm-density-compact .col-dog,
-        .glm-density-compact .col-pad,
-        .glm-density-compact .col-tent,
-        .glm-density-compact .col-bag,
-        .glm-density-compact .col-base,
-        .glm-density-compact .col-sleep-acc,
-        .glm-density-compact .col-sleep-dog { min-width: 92px !important; }
-        .glm-density-card  .col-active,
-        .glm-density-card  .col-static,
-        .glm-density-card  .col-shell,
-        .glm-density-card  .col-bottom,
-        .glm-density-card  .col-socks,
-        .glm-density-card  .col-shoes,
-        .glm-density-card  .col-gloves,
-        .glm-density-card  .col-acc,
-        .glm-density-card  .col-dog,
-        .glm-density-card  .col-pad,
-        .glm-density-card  .col-tent,
-        .glm-density-card  .col-bag,
-        .glm-density-card  .col-base,
-        .glm-density-card  .col-sleep-acc,
-        .glm-density-card  .col-sleep-dog { min-width: 0 !important; }
-        .glm-density-card .logic-table thead { display: none; }
-        .glm-density-card .logic-row { display: block; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; background: rgba(255,255,255,0.04) !important; }
-        .glm-density-card .logic-row td { display: block; width: 100% !important; border: none !important; padding: 4px 0; white-space: normal; }
-
-        /* Density-mode pill, sits in the toolbar stats area */
-        .glm-density-pill {
-          display: inline-flex; gap: 2px; align-items: center;
-          padding: 2px;
-          background: rgba(0,0,0,0.25);
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 8px;
-          height: 32px;
-        }
-        .glm-density-pill button {
-          background: transparent; border: none;
-          color: rgba(255,255,255,0.55);
-          font-size: 11px; font-weight: 700;
-          padding: 0 8px; border-radius: 6px; cursor: pointer;
-          height: 26px; display: inline-flex; align-items: center;
-          transition: all 0.15s ease;
-          margin: 0;
-        }
-        .glm-density-pill button:hover { background: rgba(255,255,255,0.06); color: #fff; }
-        .glm-density-pill button.active { background: rgba(52,152,219,0.2); color: #5dade2; }
+        /* Density CSS fully stripped (#18): density selector options were
+           removed from the settings panel and the no-op JS handlers were
+           replaced. No live density overrides remain. */
 
         /* Search-match pill (#6): softer + border + padding so it
            reads on dark glass without relying on text-shadow blur. */
@@ -2608,29 +2421,6 @@ const GearLogicManagerComponent = {
     window.globalUpdateSelectAllState();
   };
 
-  // ── Bulk operations ────────────────────────────────────────────────────────
-  window.globalBulkDeleteRules = async function() {
-    var all = document.querySelectorAll('.glm-row-checkbox:checked');
-    var checked = Array.prototype.slice.call(all);
-    if (!checked.length) return;
-    if (!confirm('Delete ' + checked.length + ' selected rule(s)? This cannot be undone.')) return;
-    glmShowLoadingOverlay('Deleting ' + checked.length + ' rule(s)\u2026');
-    for (var i = 0; i < checked.length; i++) {
-      try { await glmRpc('deleteLogicRule', checked[i].dataset.section, checked[i].dataset.key); } catch(e) {}
-    }
-    glmTriggerRefresh();
-  };
-
-  window.globalBulkDuplicateRules = async function() {
-    var all = document.querySelectorAll('.glm-row-checkbox:checked');
-    var checked = Array.prototype.slice.call(all);
-    if (!checked.length) return;
-    glmShowLoadingOverlay('Duplicating ' + checked.length + ' rule(s)\u2026');
-    for (var i = 0; i < checked.length; i++) {
-      try { await glmRpc('duplicateLogicRule', checked[i].dataset.section, checked[i].dataset.key); } catch(e) {}
-    }
-    glmTriggerRefresh();
-  };
 
   // ── Settings panel toggle ──────────────────────────────────────────────────
   window.globalToggleLogicTunerSettingsPanel = function() {
