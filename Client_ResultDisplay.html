@@ -135,19 +135,21 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const loader = document.getElementById('loader');
 
     const resultView = document.getElementById('result-view');
-    resultView.classList.add('view-blur-transition');
+    // Snap result-view to full opacity so it paints cleanly behind the
+    // still-visible loader. Removing the historical `view-blur-transition`
+    // (filter: blur + brightness for 0.6s + 0.8s filter transition) closes
+    // the dark-frame gap the user reported — the loader fade-out is now
+    // the sole visual motion.
     resultView.classList.remove('hidden');
     document.getElementById('setup-view').classList.add('hidden');	if (typeof globalHideLoader === 'function') {
 		// globalHideLoader now always waits two animation frames before
 		// beginning its fade — the result-view is fully painted by the time
 		// the loader starts dimming, so the user never sees a blank frame.
 		globalHideLoader();
-		setTimeout(() => resultView.classList.remove('view-blur-transition'), 600);
 	} else if (loader) {
 		loader.classList.add('loader-fade-out');
 		setTimeout(() => {
 			loader.classList.add('hidden');
-			resultView.classList.remove('view-blur-transition');
 		}, 600);
 	}
     
