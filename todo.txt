@@ -1,8 +1,9 @@
 bug
-  if we are on the daashboard, if the usre clicks on the browser back button the app refreshes 
+  if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that? 
+
 
 Login, 
-
+- login html should also have some kind of home button that goes to the landing
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
@@ -18,16 +19,6 @@ Login,
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
   
-📦 GEAR INVENTORY
-- review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
-- using the bulk bar, changing the element type (carry, worm, consumabled) is not using our soft refresh
- - make sure the columns don´t overlap each other, we need some extra padding it seems, weigth´ contnet should always be in 1 row. if we are grouppuing by category, the header´s bg of that group should match the category´s tint color. agm-stat-badge total-badge move it to the top right corne
- - Font Size option doesn´t seem to work anymore
-    - create new gear item´s stlye should match the +add item´s style
-    - can we improve the inline editing ? 
-  - 🔄 PackWizard Sync should only show if we have the plugin enabled
-
-
 👕 Clothing Layout
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
 
