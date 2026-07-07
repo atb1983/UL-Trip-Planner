@@ -47,6 +47,163 @@ const Component_AllGearManager = {
               filter: brightness(1.1);
             }
 
+            /* ── DESIGN TOKENS (PR1 — Theme 1 + 4) ────────────────────────────────
+               Single source of truth for the AGV. Defined in :root so every
+               descendant can consume them via var(--token-name). Mirrors the
+               Tier palette used in the Pack List Optimizer dialog. */
+            :root {
+              /* Tier hue family (matches the GLM column-tier scheme) */
+              --tier-wear:     rgba(52, 152, 219, 0.055);
+              --tier-shelter:  rgba(155, 89, 182, 0.055);
+              --tier-tech:     rgba(230, 126, 34, 0.055);
+              --tier-food:     rgba(241, 196, 15, 0.05);
+              --tier-water:    rgba(26, 188, 156, 0.055);
+              --tier-safety:   rgba(231, 76, 60, 0.055);
+              --tier-other:    rgba(255, 255, 255, 0.025);
+
+              /* Text */
+              --text-strong:   #ffffff;
+              --text-soft:     #cdd6f4;
+              --text-mute:     rgba(255, 255, 255, 0.55);
+              --text-dim:      rgba(255, 255, 255, 0.4);
+              --text-faint:    rgba(255, 255, 255, 0.25);
+
+              /* Surfaces */
+              --surface-1:     rgba(24, 28, 46, 0.85);
+              --surface-2:     rgba(255, 255, 255, 0.03);
+              --surface-3:     rgba(255, 255, 255, 0.06);
+              --border-soft:   rgba(255, 255, 255, 0.08);
+              --border-strong: rgba(255, 255, 255, 0.14);
+
+              /* Type scale (PR1 — Theme 4) */
+              --font-xs:   10px;
+              --font-sm:   12px;
+              --font-md:   13px;
+              --font-lg:   16px;
+              --font-xl:   20px;
+              --font-2xl:  28px;
+              --weight-regular: 400;
+              --weight-medium:  500;
+              --weight-semi:    600;
+              --weight-bold:    700;
+              --weight-extra:   800;
+              --leading-tight:  1.3;
+              --leading-snug:   1.4;
+              --leading-base:   1.5;
+
+              /* Radii + spacing */
+              --radius-pill:  999px;
+              --radius-card:  12px;
+              --radius-tight: 6px;
+              --space-1: 4px;
+              --space-2: 8px;
+              --space-3: 12px;
+              --space-4: 16px;
+
+              /* ELEVATION (PR2 — Theme 2) */
+              --elev-0: none;
+              --elev-1: 0 2px 8px rgba(0, 0, 0, 0.25);
+              --elev-2: 0 16px 40px rgba(0, 0, 0, 0.55);
+              --elev-top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+              /* EASING (PR2 — Theme 3) — shared cubic-bezier for every micro-interaction. */
+              --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+              --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+              --t-fast:  80ms;
+              --t-base:  120ms;
+              --t-slow:  240ms;
+            }
+
+            /* Type-scale utility classes (PR1) */
+            .font-xs { font-size: var(--font-xs); line-height: var(--leading-snug); }
+            .font-sm { font-size: var(--font-sm); line-height: var(--leading-base); }
+            .font-md { font-size: var(--font-md); line-height: var(--leading-base); }
+            .font-lg { font-size: var(--font-lg); line-height: var(--leading-snug); }
+            .font-xl { font-size: var(--font-xl); line-height: var(--leading-tight); }
+            .font-2xl { font-size: var(--font-2xl); line-height: var(--leading-tight); }
+            .w-regular { font-weight: var(--weight-regular); }
+            .w-medium  { font-weight: var(--weight-medium); }
+            .w-semi    { font-weight: var(--weight-semi); }
+            .w-bold    { font-weight: var(--weight-bold); }
+            .w-extra   { font-weight: var(--weight-extra); }
+
+            /* ELEVATION utility classes (PR2) */
+            .elev-0 { box-shadow: var(--elev-0); }
+            .elev-1 { box-shadow: var(--elev-1), var(--elev-top-highlight); }
+            .elev-2 { box-shadow: var(--elev-2), var(--elev-top-highlight); }
+
+            /* MOTION utility classes (PR2) */
+            .motion-base { transition: all var(--t-base) var(--ease-out); }
+            .motion-fast { transition: all var(--t-fast) var(--ease-out); }
+            .motion-slow { transition: all var(--t-slow) var(--ease-out); }
+            .press-scale:active { transform: scale(0.97); transition: transform var(--t-fast) var(--ease-out); }
+            .agm-row { transition: background-color var(--t-base) var(--ease-out), border-color var(--t-base) var(--ease-out); }
+            .agm-row:hover { background-color: rgba(52, 152, 219, 0.04) !important; }
+            .agm-row:hover td:first-child { box-shadow: inset 3px 0 0 var(--tier-color, var(--border-strong)); }
+
+            /* Sort indicator flip animation */
+            .sort-indicator { display: inline-block; transition: transform var(--t-slow) var(--ease-out); }
+            .agm-th.is-sorted-asc .sort-indicator { transform: rotate(180deg); }
+
+            /* Modal slide-up (used by onboarding import card too) */
+            @keyframes agmModalSlideUp {
+              from { opacity: 0; transform: translateY(20px); }
+              to   { opacity: 1; transform: translateY(0); }
+            }
+            .modal-slide-up { animation: agmModalSlideUp var(--t-slow) var(--ease-out); }
+
+            /* STICKY TABLE HEADER (PR3) — pin thead to top with depth shadow. */
+            .gear-table thead th {
+              position: sticky; top: 0; z-index: 5;
+              background: var(--surface-1);
+              backdrop-filter: blur(6px);
+              -webkit-backdrop-filter: blur(6px);
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            }
+
+            /* DIRTY-STATE DOT (PR3) — small amber marker for unsaved inline edits. */
+            .dirty-dot {
+              display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+              background: var(--tier-tech); margin-left: 6px; vertical-align: middle;
+              box-shadow: 0 0 8px rgba(230, 126, 34, 0.6);
+            }
+            tr.agm-gear-row.has-unsaved td.col-gear-name::after {
+              content: ''; display: inline-block;
+              width: 6px; height: 6px; border-radius: 50%;
+              background: var(--tier-tech); margin-left: 6px; vertical-align: middle;
+              box-shadow: 0 0 8px rgba(230, 126, 34, 0.6);
+            }
+
+            /* SEARCH SHORTCUT HINT (PR3) — keycap visual on search input. */
+            .agm-search-wrap { position: relative; }
+            .agm-search-kbd-hint {
+              position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+              font-size: var(--font-xs); color: var(--text-dim); pointer-events: none;
+              border: 1px solid var(--border-soft); border-radius: 4px;
+              padding: 1px 6px; background: var(--surface-2);
+              font-family: 'SF Mono', 'Monaco', monospace;
+            }
+            .agm-search-input:focus + .agm-search-kbd-hint { opacity: 0; transition: opacity var(--t-fast) var(--ease-out); }
+
+            /* CATEGORY TIER LEGEND (PR3) — hover tooltip on Category column header. */
+            .agm-tier-legend {
+              position: relative; display: inline-block; cursor: help;
+              color: var(--text-dim); font-size: var(--font-xs); margin-left: 4px;
+            }
+            .agm-tier-legend::after {
+              content: attr(data-legend);
+              position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+              margin-top: 8px; padding: 10px 14px;
+              background: var(--surface-1); border: 1px solid var(--border-strong);
+              border-radius: var(--radius-card); box-shadow: var(--elev-2);
+              color: var(--text-soft); font-size: var(--font-xs);
+              font-weight: var(--weight-regular); white-space: pre; text-align: left;
+              opacity: 0; pointer-events: none;
+              transition: opacity var(--t-base) var(--ease-out);
+              z-index: 100;
+            }
+            .agm-tier-legend:hover::after { opacity: 1; }
+
             /* ── Tier-coded category row tint (mirrors GLM column-tier palette) ── */
             tr.agm-gear-row[data-category-tier="wear"] td.col-gear-category { background: rgba(52, 152, 219, 0.055); }
             tr.agm-gear-row[data-category-tier="shelter"] td.col-gear-category { background: rgba(155, 89, 182, 0.055); }
@@ -175,7 +332,7 @@ const Component_AllGearManager = {
         </th>
         <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
           <div class="header-title-wrap">
-            <span>📂 Category <span class="sort-indicator">⇅</span></span>
+            <span>📂 Category <span class="sort-indicator">⇅</span><span class="agm-tier-legend" data-legend="Tier legend:&#10;🔵 wear   (clothing layers)&#10;🟣 shelter (tent, pad, bag)&#10;🟠 tech    (electronics)&#10;🟡 food    (cooking, food)&#10;🟢 water   (hydration)&#10;🔴 safety  (first aid, tools)" aria-label="Tier color legend">?</span></span>
             <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
             <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
               <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
@@ -549,6 +706,7 @@ const Component_AllGearManager = {
                 <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..." 
                        class="agm-search-input"
                        onkeyup="window.globalFilterGearTable(this.value)">
+                <span class="agm-search-kbd-hint" aria-hidden="true">/</span>
               </div>
               <div class="agm-stats-wrap">
                 <button id="agm-clear-filters" class="agm-clear-btn hidden" onclick="window.globalClearAllGearFilters()" title="Clear all filters">✕ Clear Filters</button>
@@ -564,7 +722,7 @@ const Component_AllGearManager = {
 
             <!-- Bulk Action Bar -->
             <div id="agm-bulk-bar" class="agm-bulk-bar hidden">
-              <span id="agm-bulk-count" class="agm-bulk-count">0 items selected</span>
+              <span id="agm-bulk-count" class="agm-bulk-count" data-total="0">0 of 0 selected</span>
               <div class="agm-segment-control bulk-segment-control" style="margin-right: 8px;">
                 <button class="agm-segment-btn btn-carry" onclick="window.globalBulkWeightTypeAction(0)" title="Set selected to Carry">🎒 Carry</button>
                 <button class="agm-segment-btn btn-worn" onclick="window.globalBulkWeightTypeAction(1)" title="Set selected to Worn 👕">👕 Worn</button>
