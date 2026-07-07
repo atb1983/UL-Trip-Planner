@@ -1221,59 +1221,62 @@
 
   window.globalDeleteGearItem = function (itemName, btnEl, event) {
     if (event) event.stopPropagation();
+    
+    const runDelete = () => {
+      const row = btnEl.closest('.agm-gear-row');
+      if (row) {
+        row.style.opacity = '0.4';
+        row.style.pointerEvents = 'none';
+      }
+
+      google.script.run
+        .withSuccessHandler(() => {
+          let groupWrapper = null;
+          if (row) {
+            groupWrapper = row.closest('.agm-category-group-wrapper');
+            row.remove();
+          }
+          console.log("Deleted " + itemName);
+          window.invalidateAllGearCache();
+          
+          if (groupWrapper) {
+            const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+            if (remainingRows.length === 0) {
+              groupWrapper.style.display = 'none';
+            } else {
+              const countSpan = groupWrapper.querySelector('h3 span');
+              if (countSpan) {
+                countSpan.textContent = remainingRows.length;
+              }
+            }
+          }
+          
+          const doc = window.globalGetActiveDocument();
+          window.globalFilterGearTable();
+          window.globalUpdateBulkBarState();
+        })
+        .withFailureHandler(err => {
+          console.error("Failed to delete " + itemName + ": " + err.message);
+          if (row) {
+            row.style.opacity = '1';
+            row.style.pointerEvents = 'auto';
+          }
+          alert("Failed to delete item: " + err.message);
+        })
+        .deleteGearItemServer(itemName);
+    };
+
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      var __deleteConfirmed = false;
       window.globalShowDeleteConfirmModal({
         title: 'Delete this item?',
         message: '"' + itemName + '" will be removed from your gear library. This action cannot be undone.',
         items: [{ name: itemName, emoji: '📦' }],
         confirmLabel: 'Delete',
-        onConfirm: function () { __deleteConfirmed = true; }
+        onConfirm: runDelete
       });
-      if (!__deleteConfirmed) return;
-    } else if (!confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) return;
-    
-    const row = btnEl.closest('.agm-gear-row');
-    if (row) {
-      row.style.opacity = '0.4';
-      row.style.pointerEvents = 'none';
+    } else if (confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) {
+      runDelete();
     }
-
-    google.script.run
-      .withSuccessHandler(() => {
-        let groupWrapper = null;
-        if (row) {
-          groupWrapper = row.closest('.agm-category-group-wrapper');
-          row.remove();
-        }
-        console.log("Deleted " + itemName);
-        window.invalidateAllGearCache();
-        
-        if (groupWrapper) {
-          const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
-          if (remainingRows.length === 0) {
-            groupWrapper.style.display = 'none';
-          } else {
-            const countSpan = groupWrapper.querySelector('h3 span');
-            if (countSpan) {
-              countSpan.textContent = remainingRows.length;
-            }
-          }
-        }
-        
-        const doc = window.globalGetActiveDocument();
-        window.globalFilterGearTable();
-        window.globalUpdateBulkBarState();
-      })
-      .withFailureHandler(err => {
-        console.error("Failed to delete " + itemName + ": " + err.message);
-        if (row) {
-          row.style.opacity = '1';
-          row.style.pointerEvents = 'auto';
-        }
-        alert("Failed to delete item: " + err.message);
-      })
-      .deleteGearItemServer(itemName);
   };
 
   /**

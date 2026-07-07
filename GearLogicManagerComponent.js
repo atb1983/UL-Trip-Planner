@@ -2390,10 +2390,25 @@ const GearLogicManagerComponent = {
     try {
       await glmRpc('deleteLogicRule', section, key);
     } catch(e) {
-      var storeKey = 'glm_overrides_' + section;
-      var overrides = JSON.parse(localStorage.getItem(storeKey) || '{}');
-      delete overrides[key];
-      localStorage.setItem(storeKey, JSON.stringify(overrides));
+      console.warn('[GLM] deleteLogicRule error:', e);
+    }
+    // Clean up override in localStorage
+    if (window.globalPreferenceManager) {
+      const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+      delete logicOverrides[key];
+      window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+    } else if (window.parent && window.parent.globalPreferenceManager) {
+      const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+      delete logicOverrides[key];
+      window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+    } else {
+      try {
+        const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+        delete current[key];
+        localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+      } catch (e) {
+        console.error("Failed to delete from localStorage:", e);
+      }
     }
     glmTriggerRefresh();
   };
@@ -2493,6 +2508,26 @@ const GearLogicManagerComponent = {
                 .deleteLogicRule(section, key);
             } catch (e) { resolve(); }
           });
+          
+          // Clean up override in localStorage
+          if (window.globalPreferenceManager) {
+            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else if (window.parent && window.parent.globalPreferenceManager) {
+            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            delete logicOverrides[key];
+            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+          } else {
+            try {
+              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+              delete current[key];
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            } catch (e) {
+              console.error("Failed to delete from localStorage:", e);
+            }
+          }
+
           const tr = cb.closest && cb.closest('tr'); if (tr) tr.remove();
         }
         _glmToast('Deleted ' + ok + ' rule(s).', 'success');
