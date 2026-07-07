@@ -32,9 +32,9 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s    
-   - when opening this dialog I see teh glm-loading-spinner all the time
    - [LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview
-   - 
+   - bulk bar doesn´t show
+
 
      - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
   
@@ -42,6 +42,13 @@ Preferences
          - add new rule works but can we have a some soft refresh instead of refreshing the whole dialog?
 
     
+📦 GEAR INVENTORY
+ - "agm-settings-toggle-btn copy the style for the the agm-create-gear-row
+ - the create gear row should always be at the bottom , even when we sort A-Z or Z-A
+ - agm-info-close doesn´t seem to be placed vertically centered
+
+
+
 
 👕 Tune Gear Suggestion    
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º

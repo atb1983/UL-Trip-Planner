@@ -704,14 +704,15 @@ const Component_AllGearManager = {
           height: 24px !important; 
           max-width: 24px !important;
           padding: 0 !important; 
-          display: inline-flex !important; 
+          display: flex !important; 
           align-items: center !important; 
           justify-content: center !important; 
           background: none !important; 
           border: none !important; 
-          font-size: 20px !important; 
-          line-height: 20px !important; 
+          font-size: 22px !important; 
+          line-height: 1 !important; 
           cursor: pointer !important;
+          transform: translateY(-1px); /* Nudges the glyph down to counter font baseline bias */
         "
       >
         &times;
@@ -779,7 +780,6 @@ const Component_AllGearManager = {
                 <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..." 
                        class="agm-search-input"
                        onkeyup="window.globalFilterGearTable(this.value)">
-                <span class="agm-search-kbd-hint" aria-hidden="true">/</span>
               </div>
               <div class="agm-stats-wrap">
                 <button id="agm-clear-filters" class="agm-clear-btn hidden" onclick="window.globalClearAllGearFilters()" title="Clear all filters">✕ Clear Filters</button>

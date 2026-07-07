@@ -2469,6 +2469,17 @@ const GearLogicManagerComponent = {
     var countEl = document.getElementById('glm-bulk-count');
     if (bulkBar) bulkBar.style.display = checked.length > 0 ? 'flex' : 'none';
     if (countEl) countEl.textContent = checked.length + ' selected';
+    // Floating bar (#bulk-bar-show): resolve across frames because
+    // Component_BulkActionsBar.html loads in the parent/top window, not the
+    // row iframe. Without this fallback the bar stays hidden whenever a
+    // row checkbox inside the dialog iframe fires globalUpdateSelectAllState.
+    var barApi = (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar)
+               || (window.parent && typeof window.parent.FloatingBulkActionsBar === 'function' && window.parent.FloatingBulkActionsBar)
+               || (window.top && typeof window.top.FloatingBulkActionsBar === 'function' && window.top.FloatingBulkActionsBar);
+    if (barApi) {
+      if (checked.length > 0) barApi.show(checked.length, 'glm-bulk-actions-bar');
+      else barApi.hide('glm-bulk-actions-bar');
+    }
   };
 
   window.globalClearSelection = function() {
