@@ -8,6 +8,7 @@
   #step-0 {
     --db-bg: hsl(210, 10%, 8%);
     --db-card: rgba(15, 22, 36, 0.7);
+    --db-card-glass: rgba(15, 22, 36, 0.55);
     --db-card-solid: hsl(210, 12%, 15%);
     --db-panel: hsl(220, 25%, 11%);
     --db-border: hsla(210, 12%, 35%, 0.55);
@@ -245,6 +246,53 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 
+  /* ── Dashboard management grid ─────────────────────────────────────
+     Override the legacy Wizard `.management-grid` / `.mgmt-card`
+     defaults (1fr 1fr + white-tinted background) so the dashboard
+     tiles share the same width and visual weight as the action
+     buttons above. Cards sit in a single column at the same 480px
+     max-width, pick up a tinted blue-glass fill that echoes the
+     dashboard's --db-card surface, and switch to a horizontal
+     icon+label layout so they match the 58px primary button height.
+     Without these overrides the inner cards read as empty
+     rectangles inside the parent .db-card wrapper. */
+  #dashboard-mgmt-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  #dashboard-mgmt-grid .mgmt-card {
+    background: var(--db-card-glass) !important;
+    border: 1px solid var(--db-border) !important;
+    border-radius: 12px !important;
+    min-height: 64px;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 14px !important;
+    padding: 14px 16px !important;
+    text-align: left !important;
+  }
+  #dashboard-mgmt-grid .mgmt-card:hover {
+    background: rgba(52, 152, 219, 0.12) !important;
+    border-color: var(--db-accent) !important;
+  }
+  #dashboard-mgmt-grid .mgmt-icon {
+    font-size: 22px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  #dashboard-mgmt-grid .mgmt-label {
+    text-align: left !important;
+    font-size: 11px !important;
+    letter-spacing: 0.4px !important;
+  }
+
   /* Honour reduced motion. */
   @media (prefers-reduced-motion: reduce) {
     .db-pulse-dot,
@@ -252,7 +300,9 @@
     .db-btn-secondary,
     .db-card,
     #bmc-corner-btn,
-    .db-user-pill {
+    .db-user-pill,
+    #dashboard-mgmt-grid,
+    #dashboard-mgmt-grid .mgmt-card {
       transition: none !important;
     }
     .db-pulse-dot { animation: none !important; }
@@ -324,7 +374,7 @@
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
       </button>
       <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-secondary has-tooltip"
-        style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 40px; font-size: 11px;">
+        style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 58px; font-size: 12px;">
         <span style="margin-right: 6px;">📜</span> <b>HISTORY</b> <span id="history-count-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg);">0</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
