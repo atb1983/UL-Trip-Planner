@@ -248,9 +248,17 @@
 
     const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
     if (mgmtGrid) {
+      // Dashboard-management grid mirrors the action buttons above:
+      // single column at the parent's max-width so the two tiles
+      // stack vertically and align with `#btn-new-trip` and
+      // `#dashboard-history-btn`. Step_Dashboard.html owns the
+      // canonical sizing, so the gap/padding inline writes below
+      // are intentionally omitted to avoid duplicate knobs — the
+      // gridTemplateColumns/maxWidth pair acts as a pre-paint
+      // safety net so we don't flash the legacy 1fr 1fr layout.
       mgmtGrid.style.display = 'grid';
-      mgmtGrid.style.gridTemplateColumns = locations ? '1fr 1fr' : '1fr';
-      mgmtGrid.style.maxWidth = locations ? '480px' : '240px';
+      mgmtGrid.style.gridTemplateColumns = '1fr';
+      mgmtGrid.style.maxWidth = '480px';
     }
 
     const step1Btn = document.getElementById('step1-saved-locations-btn');

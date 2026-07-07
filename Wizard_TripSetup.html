@@ -1,4 +1,11 @@
 <style>
+  /* Note: `.management-grid` and `.mgmt-card` styles below are the
+     legacy Wizard defaults. They are still emitted here so any other
+     include order that lacks Step_Dashboard.html still gets a usable
+     grid. The dashboard overrides (single column, tinted blue glass,
+     horizontal icon+label layout, 58px min-height) live at the bottom
+     of Step_Dashboard.html so its `!important` rules win regardless of
+     include order. */
   .management-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
