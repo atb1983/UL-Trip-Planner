@@ -1126,6 +1126,9 @@
         const desired = !wasChecked;
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         window.globalSetNotificationPref(key, desired);
+        if (desired && 'Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
+        }
         flashSaved(root);
       });
     });
