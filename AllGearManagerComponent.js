@@ -168,8 +168,25 @@ const Component_AllGearManager = {
             .agm-category-group-wrapper[data-category-tier="water"]   { background: var(--tier-water);   border-color: rgba(26, 188, 156, 0.25); }
             .agm-category-group-wrapper[data-category-tier="safety"]  { background: var(--tier-safety);  border-color: rgba(231, 76, 60, 0.25); }
             .agm-category-group-wrapper[data-category-tier="other"]   { background: var(--tier-other);   border-color: rgba(255, 255, 255, 0.08); }
-            .agm-category-group-wrapper h3 { letter-spacing: 0.6px; }
-            .agm-category-group-wrapper[data-category-tier] h3 { color: var(--text-strong); }
+            .agm-category-group-wrapper h3 {
+              margin: 0 0 12px 0;
+              font-size: 13px;
+              font-weight: 800;
+              letter-spacing: 0.5px;
+              text-transform: uppercase;
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              padding: 10px 14px;
+              border-radius: 8px;
+            }
+            .agm-category-group-wrapper[data-category-tier="wear"] h3    { background: rgba(52, 152, 219, 0.15) !important; color: #5dade2 !important; }
+            .agm-category-group-wrapper[data-category-tier="shelter"] h3 { background: rgba(155, 89, 182, 0.15) !important; color: #bb8fce !important; }
+            .agm-category-group-wrapper[data-category-tier="tech"] h3    { background: rgba(230, 126, 34, 0.15) !important; color: #e67e22 !important; }
+            .agm-category-group-wrapper[data-category-tier="food"] h3    { background: rgba(241, 196, 15, 0.15) !important; color: #f1c40f !important; }
+            .agm-category-group-wrapper[data-category-tier="water"] h3   { background: rgba(26, 188, 156, 0.15) !important; color: #1abc9c !important; }
+            .agm-category-group-wrapper[data-category-tier="safety"] h3  { background: rgba(231, 76, 60, 0.15) !important; color: #ff7675 !important; }
+            .agm-category-group-wrapper[data-category-tier="other"] h3   { background: rgba(255, 255, 255, 0.08) !important; color: #aaa !important; }
 
             /* ── Floating top-right total badge (relocated from Type column header) ── */
             .agm-table-column { position: relative; }
@@ -211,7 +228,7 @@ const Component_AllGearManager = {
               background: var(--tier-tech); margin-left: 6px; vertical-align: middle;
               box-shadow: 0 0 8px rgba(230, 126, 34, 0.6);
             }
-            tr.agm-gear-row.has-unsaved td.col-gear-name::after {
+            tr.agm-gear-row.has-unsaved .gear-item-name-wrap::after {
               content: ''; display: inline-block;
               width: 6px; height: 6px; border-radius: 50%;
               background: var(--tier-tech); margin-left: 6px; vertical-align: middle;
@@ -253,26 +270,41 @@ const Component_AllGearManager = {
             tr.agm-gear-row[data-category-tier="shelter"] td.col-gear-category { background: rgba(155, 89, 182, 0.055); }
             tr.agm-gear-row[data-category-tier="tech"] td.col-gear-category { background: rgba(230, 126, 34, 0.055); }
             tr.agm-gear-row[data-category-tier="food"] td.col-gear-category { background: rgba(241, 196, 15, 0.05); }
-            tr.agm-gear-row[data-category-tier="water"] td.col-gear-category { background: rgba(26, 188, 156, 0.055); }
-            tr.agm-gear-row[data-category-tier="safety"] td.col-gear-category { background: rgba(231, 76, 60, 0.055); }
-            tr.agm-gear-row[data-category-tier="other"] td.col-gear-category { background: rgba(255, 255, 255, 0.025); }
+            tr.agm-gear-row[data-category-tier="water"]   { background: rgba(26, 188, 156, 0.055); }
+            tr.agm-gear-row[data-category-tier="safety"]  { background: rgba(231, 76, 60, 0.055); }
+            tr.agm-gear-row[data-category-tier="other"]   { background: rgba(255, 255, 255, 0.025); }
 
             /* ── Tier micro-dot (4px dot at start of item-name cell, keyed by category-tier) ── */
-            tr.agm-gear-row[data-category-tier] td.col-gear-name::before {
+            tr.agm-gear-row[data-category-tier] .gear-item-name-wrap::before {
               content: '';
               display: inline-block;
               width: 5px; height: 5px; border-radius: 50%;
               margin-right: 6px; vertical-align: middle; opacity: 0.9;
               flex-shrink: 0;
             }
-            tr.agm-gear-row[data-category-tier="wear"] td.col-gear-name::before { background: rgba(52, 152, 219, 0.95); }
-            tr.agm-gear-row[data-category-tier="shelter"] td.col-gear-name::before { background: rgba(155, 89, 182, 0.95); }
-            tr.agm-gear-row[data-category-tier="tech"] td.col-gear-name::before { background: rgba(230, 126, 34, 0.95); }
-            tr.agm-gear-row[data-category-tier="food"] td.col-gear-name::before { background: rgba(241, 196, 15, 0.95); }
-            tr.agm-gear-row[data-category-tier="water"] td.col-gear-name::before { background: rgba(26, 188, 156, 0.95); }
-            tr.agm-gear-row[data-category-tier="safety"] td.col-gear-name::before { background: rgba(231, 76, 60, 0.95); }
-            tr.agm-gear-row[data-category-tier="other"] td.col-gear-name::before { background: rgba(255, 255, 255, 0.4); }
+            tr.agm-gear-row[data-category-tier="wear"] .gear-item-name-wrap::before { background: rgba(52, 152, 219, 0.95); }
+            tr.agm-gear-row[data-category-tier="shelter"] .gear-item-name-wrap::before { background: rgba(155, 89, 182, 0.95); }
+            tr.agm-gear-row[data-category-tier="tech"] .gear-item-name-wrap::before { background: rgba(230, 126, 34, 0.95); }
+            tr.agm-gear-row[data-category-tier="food"] .gear-item-name-wrap::before { background: rgba(241, 196, 15, 0.95); }
+            tr.agm-gear-row[data-category-tier="water"] .gear-item-name-wrap::before { background: rgba(26, 188, 156, 0.95); }
+            tr.agm-gear-row[data-category-tier="safety"] .gear-item-name-wrap::before { background: rgba(231, 76, 60, 0.95); }
+            tr.agm-gear-row[data-category-tier="other"] .gear-item-name-wrap::before { background: rgba(255, 255, 255, 0.4); }
             .gear-item-name-wrap { display: inline-flex; align-items: center; }
+
+            /* ── Create New Gear Item row style matching Add Item button style ── */
+            tr.agm-create-gear-row td {
+              background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
+              border: 1px solid rgba(46, 204, 113, 0.4) !important;
+              color: #ffffff !important;
+              font-weight: 700 !important;
+              text-align: left !important;
+              cursor: pointer !important;
+              transition: all 0.2s ease !important;
+              padding: 10px 15px !important;
+            }
+            tr.agm-create-gear-row:hover td {
+              filter: brightness(1.1) !important;
+            }
 
             /* ── Weight heatmap (5 stops from green→amber→red) ── */
             td.col-gear-weight[data-weight-class="feather"] { background: rgba(46, 204, 113, 0.08); color: #2ecc71; }
@@ -602,8 +634,8 @@ const Component_AllGearManager = {
               <thead>${renderTableHeaderHtml(groups[cat].length)}</thead>
               <tbody>
                 ${groupRows}
-                <tr class="agm-create-gear-row" style="background: #2ecc71 !important; cursor: pointer; transition: background 0.2s;" onclick="window.globalShowAddGearModalWithPrefilledCategory('${escapeHtmlAttr(cat)}')">
-                  <td colspan="8" style="background: #2ecc71 !important; padding: 10px 15px; text-align: left; color: #ffffff !important; font-weight: 700; border-bottom: none !important;">
+                <tr class="agm-create-gear-row" onclick="window.globalShowAddGearModalWithPrefilledCategory('${escapeHtmlAttr(cat)}')">
+                  <td colspan="8">
                     ➕ Create New Gear Item
                   </td>
                 </tr>
