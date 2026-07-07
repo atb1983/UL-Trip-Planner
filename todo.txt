@@ -94,18 +94,6 @@ Step 3
  - Language
 
 
-- Browser Notifications when the user mark the trip as ready and complete
-
-🔔 NOTIFICATIONS PRO
-🔭
-Celestial events
-Highlight when a notable event lines up with a Favourite Location within ±7 days.
-On
-⛈️
-Weather advisories
-Critical advisories for the locations you're actively planning to.
- On
-
 
 
 * **Crowdsourced Parsing Dictionary:** For the feature that predicts "Optimization & Activity" based on item names, use a local dictionary file that maps keywords (e.g., "NeoAir" $\rightarrow$ Sleeping Pad, "Alpha Direct" $\rightarrow$ Active Insulation). As users correct it, the local dictionary gets smarter.

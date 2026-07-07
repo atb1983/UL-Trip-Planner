@@ -77,6 +77,52 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       window.globalInitializeJournalDraft(r);
     }
 
+    // Trigger critical weather advisory browser notifications if enabled and present
+    const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+    const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { weatherAdvisory: true };
+    if (isPro && notifPrefs.weatherAdvisory && r.briefing && r.briefing.forecastAlerts && typeof window.globalSendBrowserNotification === 'function') {
+      const criticalAlerts = r.briefing.forecastAlerts.filter(a => a.severity === 2);
+      if (criticalAlerts.length > 0) {
+        const locName = r.weather?.location || r.cityInput || "your destination";
+        criticalAlerts.forEach(alert => {
+          window.globalSendBrowserNotification(`⛈️ Weather Alert: ${alert.title}`, `${alert.text} (${locName})`);
+        });
+      }
+    }
+
+    // Highlight notable celestial events lining up with Favourite Locations within ±7 days
+    const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
+    if (isCelestialNotifEnabled && r.weather?.coord && typeof window.globalSendBrowserNotification === 'function') {
+      google.script.run.withSuccessHandler(places => {
+        if (!places || !Array.isArray(places)) return;
+        const lat1 = r.weather.coord.lat;
+        const lon1 = r.weather.coord.lon;
+        const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
+
+        const nearbyFav = places.find(place => {
+          if (typeof window.globalCalculateDistance !== 'function') return false;
+          const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
+          return dist <= 50;
+        });
+
+        if (nearbyFav) {
+          const astroEvents = r.weather.astroEvents || [];
+          const matchedEvents = astroEvents.filter(ev => {
+            const evDate = new Date(ev.date);
+            return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+          });
+
+          matchedEvents.forEach(ev => {
+            const evDateFormatted = new Date(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            window.globalSendBrowserNotification(
+              `🔭 Celestial Event: ${ev.name}!`,
+              `Lines up with your Favourite Location (${nearbyFav.name}) on ${evDateFormatted} within ±7 days of your planned trip.`
+            );
+          });
+        }
+      }).getFavoritePlaces(null, null, 'title');
+    }
+
     // Reach the final draw stage so the granular loader message reflects the
     // transition between data processing and UI hydration. The actual overlay
     // hide is handled by the existing fade-out block below to avoid double
