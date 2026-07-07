@@ -88,10 +88,6 @@ Step 3
 * **Interactive Silhouette:** Since you're replacing the stick figure with a more realistic body/companion silhouette, make it an interactive heatmap or zone selector. Clicking the feet could filter the FAVOURITE LOCATIONS to socks/shoes; clicking the torso targets layers.
 * **Skeleton Loaders for the Dashboard:** Instead of a generic loading spinner or progress text, use modern skeleton states that mimic the dashboard blocks. It reduces perceived waiting time significantly while your backend processes server data.
 
-### 2. Streamlining the FAVOURITE LOCATIONS (Grouped vs. Flat)
-
-* **Accordion-Style Categories:** For the new grouped view by category, use a collapsible accordion interface. This keeps the screen clean and allows users with hundreds of items to quickly jump to "Shelter" or "Sleep System" without endless scrolling.
-* **Inline Editing for Quick Tweaks:** For small fixes like correcting a brand name or adjusting grams, opening a full modal can feel heavy. Consider allowing inline double-click editing directly on the table cells for specific fields.
 
 ---
 
