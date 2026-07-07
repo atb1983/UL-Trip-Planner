@@ -17,9 +17,8 @@ Trip briefing
  
 ⚙️ PACK LIST OPTIMIZER´s    
 
-    - import csv -> load default recommended data works but we should dismiss as soon as we click on load default recommended data button, the import dialog and make sure we don´t refresh teh whole app after importing the default data
-    - onboarding-import-card dialog, improve teh UI ux
-    - bulk operations the delete button is not working  for that table
+    - bulk operations the delete, or the edit button, button is not working  for that table
+    
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
   

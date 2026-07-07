@@ -30,34 +30,39 @@
     }
 
     const overlayHTML = `
-      <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(10px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
-        <div id="onboarding-import-card" style="background:linear-gradient(135deg, #161a30 0%, #0d0f1d 100%); border:1px solid rgba(52,152,219,0.3); border-radius:16px; padding:32px 28px; max-width:480px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.8); animation: onboardingSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 90vh; overflow-y: auto;">
+      <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(6,8,20,0.85); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
+        <div id="onboarding-import-card" style="background:radial-gradient(circle at top left, #1e2445 0%, #0d0f1e 100%); border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:36px 32px; max-width:460px; width:90vw; position:relative; box-shadow:0 30px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05); animation: onboardingSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); max-height: 90vh; overflow-y: auto;">
 
-
+          <!-- Close Icon (Top Right) -->
+          <button type="button" onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:20px; right:20px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:rgba(255,255,255,0.6); cursor:pointer; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:all 0.2s;" onmouseover="this.style.color='#fff'; this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.color='rgba(255,255,255,0.6)'; this.style.background='rgba(255,255,255,0.04)'" aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
           
           <div id="onboarding-import-initial-view">
-            <div style="text-align:center; margin-bottom:20px;">
-              <div style="font-size:44px; margin-bottom:12px; filter:drop-shadow(0 0 8px rgba(52,152,219,0.4));">📥</div>
-              <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; letter-spacing:0.3px;">${title}</h3>
-              <p style="margin:0; font-size:12px; color:#7fb3d3; line-height:1.5;">${desc}</p>
+            <div style="text-align:center; margin-bottom:24px;">
+              <div style="font-size:48px; margin-bottom:14px; filter:drop-shadow(0 0 12px rgba(52,152,219,0.5));">📥</div>
+              <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff; letter-spacing:0.3px; background:linear-gradient(to right, #fff, #b2c5e5); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">${title}</h3>
+              <p style="margin:0; font-size:13px; color:#a2b6d5; line-height:1.6; padding:0 10px;">${desc}</p>
             </div>
 
             <!-- Drag and Drop Zone -->
             <div id="onboarding-drag-zone" 
-              style="border: 2px dashed rgba(52, 152, 219, 0.4); border-radius: 12px; padding: 36px 20px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; text-align: center;"
+              style="border: 2px dashed rgba(52, 152, 219, 0.35); border-radius: 16px; padding: 40px 24px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin-bottom: 24px; text-align: center;"
               onclick="document.getElementById('onboarding-file-input').click()">
-              <span id="onboarding-zone-icon" style="transition: transform 0.2s; display:flex; align-items:center; justify-content:center;">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(52,152,219,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span id="onboarding-zone-icon" style="transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); display:flex; align-items:center; justify-content:center; background:rgba(52,152,219,0.1); padding:12px; border-radius:50%;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3498db" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </span>
-              <span id="onboarding-zone-text" style="font-weight: 700; font-size: 13px; color: #fff;">Drag & drop your CSV file here</span>
-              <span style="font-size: 11px; color: rgba(255,255,255,0.4);">or click to browse files</span>
+              <div>
+                <span id="onboarding-zone-text" style="font-weight: 700; font-size: 14px; color: #fff; display:block; margin-bottom:4px;">Drag & drop your CSV file here</span>
+                <span style="font-size: 12px; color: rgba(255,255,255,0.45);">or click to browse local files</span>
+              </div>
             </div>
 
             <input type="file" id="onboarding-file-input" accept=".csv" style="display:none;">
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
-              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(52, 152, 219, 0.2); border:1px solid rgba(52, 152, 219, 0.4); color:#fff; padding:12px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(52, 152, 219, 0.3)'" onmouseout="this.style.background='rgba(52, 152, 219, 0.2)'">
+              <button id="onboarding-default-btn" onclick="window.globalHandleOnboardingDefault()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%); border:1px solid rgba(52, 152, 219, 0.4); color:#fff; padding:14px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.35) 0%, rgba(46, 204, 113, 0.3) 100%)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='linear-gradient(135deg, rgba(52, 152, 219, 0.25) 0%, rgba(46, 204, 113, 0.2) 100%)'; this.style.transform='none';">
                 💡 Load Default recommended Data
               </button>
             </div>
@@ -65,53 +70,52 @@
 
           <!-- Preview & Verification View (Hidden initially) -->
           <div id="onboarding-import-preview-view" style="display:none;">
-            <h3 style="margin:0 0 6px 0; font-size:16px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
-            <p style="margin:0 0 16px 0; font-size:11px; color:#7fb3d3; text-align:center;" id="onboarding-preview-desc"></p>
+            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
+            <p style="margin:0 0 20px 0; font-size:12px; color:#a2b6d5; text-align:center;" id="onboarding-preview-desc"></p>
             
-            <div id="onboarding-preview-summary" style="margin-bottom:16px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; display:flex; flex-direction:column; gap:6px;">
+            <div id="onboarding-preview-summary" style="margin-bottom:20px; padding:16px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; display:flex; flex-direction:column; gap:8px;">
               <!-- Summary rows filled dynamically -->
             </div>
 
             <!-- List Preview -->
-            <div id="onboarding-preview-list" style="max-height:180px; overflow-y:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:20px; background:rgba(0,0,0,0.2);">
+            <div id="onboarding-preview-list" style="max-height:180px; overflow-y:auto; border:1px solid rgba(255,255,255,0.06); border-radius:12px; margin-bottom:24px; background:rgba(0,0,0,0.15);">
               <!-- Items loaded dynamically -->
             </div>
 
             <div style="display:flex; gap:12px;">
-              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:11px; border-radius:8px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+              <button onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
                 &larr; Back
               </button>
-              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'" onmouseout="this.style.background='#3498db'">
+              <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
                 📥 Import Now
               </button>
             </div>
           </div>
 
           <!-- Progress Block (Hidden initially) -->
-          <div id="onboarding-progress-container" style="display:none; margin-top:20px; margin-bottom:20px;">
+          <div id="onboarding-progress-container" style="display:none; margin-top:24px; margin-bottom:24px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span id="onboarding-progress-status" style="font-size:11px; font-weight:600; color:#3498db;">Parsing file...</span>
-              <span id="onboarding-progress-percent" style="font-size:11px; font-weight:700; color:#2ecc71;">0%</span>
+              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">Parsing file...</span>
+              <span id="onboarding-progress-percent" style="font-size:12px; font-weight:700; color:#2ecc71;">0%</span>
             </div>
-            <div style="background:rgba(255,255,255,0.06); border-radius:6px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
+            <div style="background:rgba(255,255,255,0.06); border-radius:8px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
               <div id="onboarding-progress-bar" style="width:0%; height:100%; background:linear-gradient(90deg, #3498db, #2ecc71); transition:width 0.2s ease;"></div>
             </div>
           </div>
 
           <!-- Results View (Hidden initially) -->
-          <div id="onboarding-import-results-view" style="display:none; text-align:center; padding:10px 0;">
-            <div style="font-size:48px; margin-bottom:12px;">✅</div>
-            <h3 style="margin:0 0 8px 0; font-size:18px; font-weight:800; color:#fff;">Import Completed</h3>
-            <p id="onboarding-results-text" style="margin:0 0 20px 0; font-size:12px; color:#7fb3d3; line-height:1.6;"></p>
-            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:11px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'" onmouseout="this.style.background='#2ecc71'">
+          <div id="onboarding-import-results-view" style="display:none; text-align:center; padding:16px 0;">
+            <div style="font-size:54px; margin-bottom:16px; filter:drop-shadow(0 0 12px rgba(46,204,113,0.4));">✅</div>
+            <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff;">Import Completed</h3>
+            <p id="onboarding-results-text" style="margin:0 0 24px 0; font-size:13px; color:#a2b6d5; line-height:1.6;"></p>
+            <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:13px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#2ecc71'; this.style.transform='none';">
               🎉 Done
             </button>
           </div>
 
-          <!-- Persistent Cancel Import button — sits at the bottom of the card so it's reachable on every state. -->
-          <button id="onboarding-import-close-btn" type="button" onclick="window.globalCloseOnboardingImportDialog()" style="margin-top:20px; width:100%; display:flex; align-items:center; justify-content:center; gap:10px; background:linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); border:none; color:#fff; padding:12px; border-radius:10px; font-weight:700; cursor:pointer; font-size:12px; letter-spacing:0.6px; box-shadow:0 4px 15px rgba(231,76,60,0.35); transition:filter 0.2s, transform 0.1s;" onmouseover="this.style.filter='brightness(1.08)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.filter='brightness(1)'; this.style.transform='none';">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            <span>Cancel Import</span>
+          <!-- Secondary Close/Cancel Button sitting nicely at the bottom of the card -->
+          <button id="onboarding-import-close-btn" type="button" onclick="window.globalCloseOnboardingImportDialog()" style="margin-top:20px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); color:#aaa; padding:13px; border-radius:12px; font-weight:600; cursor:pointer; font-size:12px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#fff'; this.style.borderColor='rgba(255,255,255,0.1)';" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.color='#aaa'; this.style.borderColor='rgba(255,255,255,0.06)';">
+            <span>Cancel</span>
           </button>
 
         </div>
@@ -119,8 +123,8 @@
       
       <style>
         @keyframes onboardingSlideUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(24px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
       </style>
     `;
@@ -529,50 +533,68 @@
 
   window.globalHandleOnboardingDefault = async function() {
     const expectedType = activeOptions.expectedType || 'any';
-    if (typeof globalShowToast === 'function') globalShowToast("Loading default data preset...", "info");
+    // Dismiss the dialog immediately as soon as we click the button
+    window.globalCloseOnboardingImportDialog();
+    if (typeof globalShowToast === 'function') globalShowToast("Loading default recommended data in the background...", "info");
     
-    try {
-      if (expectedType === 'gear') {
-        if (typeof window.globalImportDefaultGear === 'function') {
-          await window.globalImportDefaultGear();
-          window.globalCloseOnboardingImportDialog();
-        } else {
-          // Fallback fetch
-          const res = await fetch("atb1983's Pack.csv");
-          const text = await res.text();
-          const parsed2D = parseSimpleCSV(text);
-          await new Promise((resolve, reject) => {
-            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).seedCategoryServer('Master Gear', parsed2D);
-          });
-          if (typeof window.GearDataImporter !== 'undefined') {
-            const parsedData = window.GearDataImporter.parseCSV(text);
-            await window.GearDataImporter.cacheData('Master Gear', parsedData);
+    // Run the rest asynchronously in the background
+    (async () => {
+      try {
+        if (expectedType === 'gear') {
+          if (typeof window.globalImportDefaultGear === 'function') {
+            await window.globalImportDefaultGear();
+          } else {
+            // Fallback fetch
+            const res = await fetch("atb1983's Pack.csv");
+            const text = await res.text();
+            const parsed2D = parseSimpleCSV(text);
+            await new Promise((resolve, reject) => {
+              google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).seedCategoryServer('Master Gear', parsed2D);
+            });
+            if (typeof window.GearDataImporter !== 'undefined') {
+              const parsedData = window.GearDataImporter.parseCSV(text);
+              await window.GearDataImporter.cacheData('Master Gear', parsedData);
+            }
+            if (typeof activeOptions.onComplete === 'function') {
+              activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
+            }
+            if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+              window.globalSoftRefreshAllGearManager();
+            }
           }
-          window.globalCloseOnboardingImportDialog();
-          location.reload();
-        }
-      } else {
-        // Import all defaults via globalImportSampleData
-        if (typeof window.globalImportSampleData === 'function') {
-          await window.globalImportSampleData();
-          // Dismiss the import dialog automatically — in 'gear' case the caller's onComplete
-          // already soft-refreshes; otherwise fall back to a gentle soft-refresh helper
-          // before closing, so we AVOID a full page reload.
-          if (typeof activeOptions.onComplete === 'function') {
-            activeOptions.onComplete({ category: currentCategory, count: 0, source: 'default' });
-          }
-          // Prefer the globalTriggerRefresh (signal: rules regenerated, refresh everything) before the
-          // gentler closet-only soft-refresh, so the GLM iframe re-renders synchronously (#task1-A).
-          if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
-          else if (typeof window.globalSoftRefreshAllGearManager === 'function') window.globalSoftRefreshAllGearManager();
-          window.globalCloseOnboardingImportDialog();
         } else {
-          alert("Import feature not loaded yet. Try uploading a CSV file.");
+          // Import all defaults via globalImportSampleData
+          if (typeof window.globalImportSampleData === 'function') {
+            await window.globalImportSampleData();
+            if (typeof activeOptions.onComplete === 'function') {
+              activeOptions.onComplete({ category: currentCategory, count: 0, source: 'default' });
+            }
+            if (typeof window.globalRefreshMissionData === 'function') {
+              window.globalRefreshMissionData(true);
+            }
+            if (typeof window.globalRefreshLogicManager === 'function') {
+              window.globalRefreshLogicManager();
+            }
+            if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+              window.globalSoftRefreshAllGearManager();
+            }
+            if (typeof window.loadAllGearManager === 'function') {
+              window.loadAllGearManager();
+            }
+            if (typeof window.loadGearLogicManager === 'function') {
+              if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
+              window.loadGearLogicManager();
+            }
+          } else {
+            if (typeof globalShowToast === 'function') globalShowToast("Import feature not loaded yet. Try uploading a CSV file.", "error");
+          }
         }
+        if (typeof globalShowToast === 'function') globalShowToast("Default recommended data loaded successfully!", "success");
+      } catch (e) {
+        console.error(e);
+        if (typeof globalShowToast === 'function') globalShowToast("Failed to load default data: " + e.message, "error");
       }
-    } catch (e) {
-      alert("Failed to load default data: " + e.message);
-    }
+    })();
   };
 
   window.globalProcessOnboardingFile = async function(file, expectedType = 'any') {
