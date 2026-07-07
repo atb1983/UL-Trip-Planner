@@ -6305,6 +6305,44 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     </div>
   </summary>
   <div class="details-content" style="padding-top: 10px;">
+    <!-- Map action row: opens the in-app map with a foot-hiking route from
+         the user's base location (localStorage.user_location_coords) to the
+         trip's destination (lastApiResult.weather.coord). The button is
+         self-contained: it reads coords at click time so the parent render
+         path (globalUpdateTacticalPulseCard) doesn't have to wire anything.
+         The map is Pro-gated via window.globalIsProUser inside the modal,
+         so a free user will see a toast instead of the map. -->
+    <div class="insight-map-action-row" style="display: flex; gap: 8px; margin: 0 0 12px 0;">
+      <button type="button" class="insight-map-btn" title="Show your base and the destination on a map" aria-label="Show on map"
+        onclick="(function(){
+          const r = (typeof window !== 'undefined') ? window.lastApiResult : null;
+          let base = null;
+          try { const raw = localStorage.getItem('user_location_coords'); if (raw && raw !== 'null') base = JSON.parse(raw); } catch (e) {}
+          const baseName = localStorage.getItem('user_location_name') || 'Your base';
+          const dest = (r && r.weather && r.weather.coord) ? r.weather.coord : null;
+          const destName = (r && r.weather && r.weather.location) || (r && r.cityInput) || 'Destination';
+          if (!base || typeof base.lat !== 'number') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first (the search field at the top of the app).', 'error');
+            else alert('Set a base location first.');
+            return;
+          }
+          if (!dest || typeof dest.lat !== 'number') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination to see a route.', 'error');
+            else alert('Validate a trip destination first.');
+            return;
+          }
+          if (typeof window.globalOpenMapView !== 'function') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+            return;
+          }
+          window.globalOpenMapView({ mode: 'route', origin: { lat: base.lat, lon: base.lon, name: baseName }, destination: { lat: dest.lat, lon: dest.lon, name: destName } });
+        })()"
+        style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(46, 204, 113, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 10px; color: #fff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; transition: all 0.2s ease;">
+        <span style="font-size: 16px;">🗺️</span>
+        <span>Base → Destination</span>
+        <span style="font-size: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
+      </button>
+    </div>
     <div class="insight-group timeline-group">
       <h5 class="insight-section-header"><span>📍</span> Timeline</h5>
       <div id="tactical-timeline-injection"></div>
@@ -6577,6 +6615,17 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
       text-decoration: underline;
       text-decoration-style: dotted;
     }
+
+    /* Map action button (Base → Destination) — matches the insight card's
+       left-border colour (e74c3c) with a subtle hover lift. The base
+       gradient is blue (origin) → green (route) to mirror the map's
+       green-base + orange-destination marker palette. */
+    .insight-map-action-row .insight-map-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, rgba(52, 152, 219, 0.28) 0%, rgba(46, 204, 113, 0.2) 100%) !important;
+      box-shadow: 0 4px 12px rgba(52, 152, 219, 0.25);
+    }
+    .insight-map-action-row .insight-map-btn:active { transform: translateY(0); }
 
     /* Row-level Pop-up Animation for Trip Intel */
     .pulse-row:hover {
@@ -10221,7 +10270,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           📋 PLANNER DATA</div>
         <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
-        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; opacity: 0.55; margin-left: 4px; letter-spacing: 0.5px; font-weight: 800;">PRO</span></button>
+        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); margin-left: 6px; letter-spacing: 0.5px; font-weight: 900; vertical-align: middle;">PRO</span></button>
       </div>
 
       <div id="menu-inventory-section">
@@ -26488,6 +26537,7 @@ window.globalSetForecastSource = globalSetForecastSource;
 <!-- In-app map modal: Leaflet + OpenStreetMap tiles + Overpass overlays + OpenRouteService routing. -->
 <!-- Leaflet is lazy-loaded on first open to keep the main bundle small. -->
 <!-- Everything is gated by PLUGIN_TIERS.map === 'pro' (see Config.js). -->
+<!-- Supports 3 modes: 'single' (one point), 'multi' (N points, fit bounds), 'route' (2 points + foot-hiking route). -->
 
 <style>
   #map-view-modal {
@@ -26587,6 +26637,12 @@ window.globalSetForecastSource = globalSetForecastSource;
   }
   #map-view-modal .map-directions .api-key-hint a { color: #f1c40f; font-weight: 900; }
 
+  /* In route mode, hide the input + button — the route is auto-drawn, no user action needed. */
+  #map-view-modal.mode-route .map-directions-input-row { display: none; }
+
+  /* In multi mode, the whole Directions section is irrelevant (no single destination). */
+  #map-view-modal.mode-multi .map-directions-section { display: none; }
+
   /* Leaflet container needs an explicit height to render tiles. */
   #map-view-modal #map-view-container.leaflet-container { background: #1a1a1a; }
 
@@ -26618,11 +26674,15 @@ window.globalSetForecastSource = globalSetForecastSource;
       <div class="map-sidebar">
         <h4>Overlays</h4>
         <div class="overlay-list" id="map-overlay-toggles"></div>
-        <h4>Directions</h4>
-        <div class="map-directions">
-          <input type="text" id="map-directions-start" placeholder="Start: city or coordinates">
-          <button id="map-directions-btn" type="button">Get Route</button>
-          <div class="directions-info" id="map-directions-info">Foot-hiking route from start to the selected location.</div>
+        <div class="map-directions-section">
+          <h4>Directions</h4>
+          <div class="map-directions">
+            <div class="map-directions-input-row" style="display: flex; flex-direction: column; gap: 8px;">
+              <input type="text" id="map-directions-start" placeholder="Start: city or coordinates">
+              <button id="map-directions-btn" type="button">Get Route</button>
+            </div>
+            <div class="directions-info" id="map-directions-info">Foot-hiking route from start to the selected location.</div>
+          </div>
         </div>
       </div>
     </div>
@@ -26632,8 +26692,17 @@ window.globalSetForecastSource = globalSetForecastSource;
 <script>
 /**
  * MapService — orchestrates the in-app map feature.
- * Exposed on window as window.MapService. Also exposes window.globalOpenMapView(lat, lon, name)
+ * Exposed on window as window.MapService. Also exposes window.globalOpenMapView(...)
  * which is the entry point for any 🗺️ button.
+ *
+ * Three modes:
+ *   • single (default): one marker, manual route via the Directions panel.
+ *   • multi: N markers with auto-fitBounds, no route.
+ *   • route: two markers (base + destination) with an auto-drawn foot-hiking
+ *     route (real ORS if API key set, dashed straight-line fallback otherwise).
+ *
+ * Backward compat: the legacy `globalOpenMapView(lat, lon, name)` 3-arg form
+ * is still supported and is treated as a single-mode call.
  *
  * Dependencies (all free / key-less, except ORS which uses a user-supplied free key):
  *   • Leaflet (lazy-loaded from unpkg, MIT license, ~40 KB)
@@ -26669,21 +26738,35 @@ window.globalSetForecastSource = globalSetForecastSource;
   // -------- Internal state (module-scoped) --------
   let leafletPromise = null;     // Promise resolving once window.L is available
   let mapInstance = null;        // L.Map after first open
-  let leafletMarker = null;      // The destination marker
-  let leafletRoute = null;       // The current route polyline
+  let leafletMarker = null;      // single-point or route-destination marker
+  let leafletOriginMarker = null;// route-mode base marker (separate from leafletMarker so the two can be styled differently)
+  let leafletMarkerGroup = null; // multi-point mode L.LayerGroup
+  let leafletRoute = null;       // The current route polyline (any mode)
   let viewEpoch = 1;             // Bumped on every moveend/zoomend; guards against stale Overpass data racing a newer pan. Initialised to 1 (not 0) so the `null` toggle-on sentinel never collides with a real epoch.
   const overlayLayerCache = new Map(); // overlayId -> Leaflet L.LayerGroup
   const overlayState = new Map();      // overlayId -> { enabled, count, lastBbox }
   const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
+  let currentMode = 'single';          // 'single' | 'multi' | 'route'
+  let routeRequestId = 0;              // Bumped on every new route request (auto-fire OR Get Route). Captured at fetch start and checked inside `drawRoute` so a stale in-flight fetch (e.g. user opens → closes → re-opens quickly) can't paint its result on top of the new markers. Mirrors the `viewEpoch` pattern used for Overpass fetches.
 
   // -------- Public entry point --------
   /**
-   * Open the map modal centered on a location.
-   * @param {number} lat
-   * @param {number} lon
-   * @param {string} [name]  Optional display name for the marker + subtitle.
+   * Open the map modal. Two forms are supported:
+   *
+   *   1. Legacy (backward compatible):
+   *      globalOpenMapView(lat, lon, name)        — single point, manual route
+   *
+   *   2. Options object:
+   *      globalOpenMapView({ mode: 'single', lat, lon, name })
+   *      globalOpenMapView({ mode: 'multi',  points: [{lat,lon,name}, ...], title? })
+   *      globalOpenMapView({ mode: 'route',  origin: {lat,lon,name}, destination: {lat,lon,name} })
+   *
+   * In 'route' mode the route is auto-drawn (real ORS if the user has a key in
+   * localStorage, dashed straight-line fallback otherwise) and the manual
+   * directions input is hidden.
+   * In 'multi' mode the entire Directions section is hidden.
    */
-  window.globalOpenMapView = async function globalOpenMapView(lat, lon, name) {
+  window.globalOpenMapView = async function globalOpenMapView(arg1, arg2, arg3) {
     // Pro gate: the in-app map is marked `pluginTier: 'pro'` in MAP_CONFIG.
     // We have no clean client-side pro check yet, so globalIsProUser() defaults
     // to true (feature stays available). Tighten by setting
@@ -26697,20 +26780,71 @@ window.globalSetForecastSource = globalSetForecastSource;
       }
       return;
     }
-    if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) {
-      console.warn('[MapView] globalOpenMapView called with invalid coords:', lat, lon);
-      if (typeof globalShowToast === 'function') globalShowToast('Map needs a validated location first.', 'error');
-      return;
+
+    // Normalize the two forms into a single options object.
+    let opts;
+    if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
+      opts = arg1;
+    } else {
+      opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
     }
-    document.getElementById('map-view-title').textContent = 'Map';
-    document.getElementById('map-view-subtitle').textContent = name ? `· ${name}` : '';
-    document.getElementById('map-view-modal').classList.remove('hidden');
+
+    // Per-mode validation.
+    if (opts.mode === 'multi') {
+      if (!Array.isArray(opts.points) || opts.points.length === 0) {
+        console.warn('[MapView] multi mode called with no points');
+        if (typeof globalShowToast === 'function') globalShowToast('No locations to show on the map.', 'error');
+        return;
+      }
+      const valid = opts.points.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon));
+      if (valid.length === 0) {
+        if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'error');
+        return;
+      }
+      opts.points = valid;
+    } else if (opts.mode === 'route') {
+      if (!opts.origin || !opts.destination ||
+          typeof opts.origin.lat !== 'number' || typeof opts.origin.lon !== 'number' ||
+          typeof opts.destination.lat !== 'number' || typeof opts.destination.lon !== 'number') {
+        console.warn('[MapView] route mode called with missing/invalid origin or destination');
+        if (typeof globalShowToast === 'function') globalShowToast('Both a base and a destination with valid coordinates are needed for a route.', 'error');
+        return;
+      }
+    } else {
+      // single (default)
+      if (typeof opts.lat !== 'number' || typeof opts.lon !== 'number' || isNaN(opts.lat) || isNaN(opts.lon)) {
+        console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
+        if (typeof globalShowToast === 'function') globalShowToast('Map needs a validated location first.', 'error');
+        return;
+      }
+    }
+
+    // Header / title / subtitle per mode.
+    const titleEl = document.getElementById('map-view-title');
+    const subtitleEl = document.getElementById('map-view-subtitle');
+    const modalEl = document.getElementById('map-view-modal');
+    if (opts.mode === 'multi') {
+      titleEl.textContent = opts.points.length + ' ON MAP';
+      subtitleEl.textContent = opts.title ? '· ' + opts.title : '';
+      modalEl.classList.remove('mode-single', 'mode-route');
+      modalEl.classList.add('mode-multi');
+    } else if (opts.mode === 'route') {
+      titleEl.textContent = 'ROUTE';
+      subtitleEl.textContent = opts.destination.name ? '→ ' + opts.destination.name : '';
+      modalEl.classList.remove('mode-single', 'mode-multi');
+      modalEl.classList.add('mode-route');
+    } else {
+      titleEl.textContent = 'Map';
+      subtitleEl.textContent = opts.name ? '· ' + opts.name : '';
+      modalEl.classList.remove('mode-multi', 'mode-route');
+      modalEl.classList.add('mode-single');
+    }
+
+    modalEl.classList.remove('hidden');
     showLoading('Loading map…');
     try {
       const L = await ensureLeaflet();
-      ensureMap(L, lat, lon, name);
-      // After the map is ready, also re-evaluate the current overlay toggles
-      // so the visible-layer checkboxes match which layers are actually drawn.
+      ensureMap(L, opts);
       renderOverlayToggles();
       hideLoading();
     } catch (e) {
@@ -26767,8 +26901,14 @@ window.globalSetForecastSource = globalSetForecastSource;
     return leafletPromise;
   }
 
-  // -------- Map init / re-center --------
-  function ensureMap(L, lat, lon, name) {
+  // -------- Map init / mode dispatch --------
+  function ensureMap(L, opts) {
+    const initialCenter = (opts.mode === 'multi')
+      ? [opts.points[0].lat, opts.points[0].lon]
+      : (opts.mode === 'route')
+        ? [opts.destination.lat, opts.destination.lon]
+        : [opts.lat, opts.lon];
+
     if (!mapInstance) {
       const container = document.getElementById('map-view-container');
       // Remove the loading indicator from the container (Leaflet will mount into it).
@@ -26779,7 +26919,7 @@ window.globalSetForecastSource = globalSetForecastSource;
       tileSelect.value = initialTileId;
 
       mapInstance = L.map(container, {
-        center: [lat, lon],
+        center: initialCenter,
         zoom: (config.defaults && config.defaults.zoom) || 12,
         minZoom: (config.defaults && config.defaults.minZoom) || 2,
         maxZoom: (config.defaults && config.defaults.maxZoom) || 19,
@@ -26812,23 +26952,44 @@ window.globalSetForecastSource = globalSetForecastSource;
         moveTimer = setTimeout(() => { refreshEnabledOverlays(viewEpoch); }, 250);
       });
     } else {
-      mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
+      mapInstance.setView(initialCenter, mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
     }
-    // Place / move the destination marker.
-    const markerIcon = L.divIcon({
-      className: 'mapview-dest-marker',
-      html: `<div style="background:#e67e22;width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,0.4),0 4px 10px rgba(0,0,0,0.5);"></div>`,
-      iconSize: [18, 18], iconAnchor: [9, 9]
-    });
-    if (leafletMarker) {
-      leafletMarker.setLatLng([lat, lon]);
-      if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+
+    // Always reset + re-render markers when mode changes or the modal is
+    // re-opened with new data. The map instance itself is kept (it was
+    // already created on first open), but the markers, origin marker, and
+    // route polyline are torn down and rebuilt for the new mode.
+    currentMode = opts.mode;
+    clearMarkersAndRoute();
+
+    if (opts.mode === 'multi') {
+      renderMultiMarkers(L, opts.points);
+    } else if (opts.mode === 'route') {
+      renderRouteMarkers(L, opts.origin, opts.destination);
+      // Auto-fire the route calculation once the markers are placed. The
+      // helper falls back to a dashed straight line if no ORS key is set,
+      // so the user always sees something useful.
+      maybeAutoFireRoute(opts.origin, opts.destination);
     } else {
-      leafletMarker = L.marker([lat, lon], { icon: markerIcon }).addTo(mapInstance);
-      if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+      renderSingleMarker(L, opts.lat, opts.lon, opts.name);
     }
+
     // Force a size invalidation in case the modal was hidden when the map mounted.
     setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
+  }
+
+  function clearMarkersAndRoute() {
+    if (leafletMarker && mapInstance) { try { mapInstance.removeLayer(leafletMarker); } catch (e) {} leafletMarker = null; }
+    if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }
+    if (leafletMarkerGroup && mapInstance) { try { mapInstance.removeLayer(leafletMarkerGroup); } catch (e) {} leafletMarkerGroup = null; }
+    if (leafletRoute && mapInstance) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
+    // Reset the manual start input so a route-mode origin name (e.g.
+    // "New York" pre-filled by renderRouteMarkers) doesn't bleed into a
+    // later single-mode open. The input is re-populated by renderRouteMarkers
+    // when the user opens in route mode again.
+    if (directionsInput) directionsInput.value = '';
+    // Reset Directions info text to the default (or the API-key hint).
+    refreshDirectionsUI();
   }
 
   function createBaseLayer(L, tileId) {
@@ -26847,6 +27008,68 @@ window.globalSetForecastSource = globalSetForecastSource;
     mapInstance._baseLayer.addTo(mapInstance);
     // Re-add overlays on top so they aren't covered by the new base layer.
     overlayLayerCache.forEach((layer) => { if (mapInstance.hasLayer(layer)) layer.bringToFront(); });
+  }
+
+  // -------- Mode-specific renderers --------
+  function buildMarkerIcon(L, fillColor, size) {
+    const px = size || 18;
+    return L.divIcon({
+      className: 'mapview-dest-marker',
+      html: '<div style="background:' + fillColor + ';width:' + px + 'px;height:' + px + 'px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,0.4),0 4px 10px rgba(0,0,0,0.5);"></div>',
+      iconSize: [px, px], iconAnchor: [px / 2, px / 2]
+    });
+  }
+
+  function buildMultiPinIcon(L) {
+    return L.divIcon({
+      className: 'mapview-multi-pin',
+      html: '<div style="background:#3498db;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.5);"></div>',
+      iconSize: [14, 14], iconAnchor: [7, 7]
+    });
+  }
+
+  function renderSingleMarker(L, lat, lon, name) {
+    leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#e67e22') }).addTo(mapInstance);
+    if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+    mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
+  }
+
+  function renderMultiMarkers(L, points) {
+    leafletMarkerGroup = L.layerGroup();
+    const latlngs = [];
+    points.forEach(p => {
+      const m = L.marker([p.lat, p.lon], { icon: buildMultiPinIcon(L) });
+      if (p.name) m.bindTooltip(p.name, { direction: 'top' });
+      m.addTo(leafletMarkerGroup);
+      latlngs.push([p.lat, p.lon]);
+    });
+    leafletMarkerGroup.addTo(mapInstance);
+    if (latlngs.length === 1) {
+      mapInstance.setView(latlngs[0], 12);
+    } else {
+      const bounds = L.latLngBounds(latlngs);
+      mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+    }
+  }
+
+  function renderRouteMarkers(L, origin, destination) {
+    leafletMarkerGroup = L.layerGroup();
+    leafletOriginMarker = L.marker([origin.lat, origin.lon], { icon: buildMarkerIcon(L, '#2ecc71') })
+      .bindTooltip('📍 Base: ' + (origin.name || 'Base'), { direction: 'top' })
+      .addTo(leafletMarkerGroup);
+    // The destination marker is also stored in `leafletMarker` so the
+    // existing "Get Route" button (in single mode) still works if a user
+    // re-enters single mode and wants a manual route.
+    leafletMarker = L.marker([destination.lat, destination.lon], { icon: buildMarkerIcon(L, '#e67e22') })
+      .bindTooltip('🏔️ ' + (destination.name || 'Destination'), { direction: 'top' })
+      .addTo(leafletMarkerGroup);
+    leafletMarkerGroup.addTo(mapInstance);
+    // Pre-fill the start input with the origin's name so the user can see
+    // what "start" means (and edit it if they want a different start).
+    if (directionsInput) directionsInput.value = origin.name || '';
+    // Fit bounds to both, with extra padding so neither pin is on the edge.
+    const bounds = L.latLngBounds([[origin.lat, origin.lon], [destination.lat, destination.lon]]);
+    mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
   }
 
   // -------- Overlay toggles --------
@@ -27028,14 +27251,20 @@ window.globalSetForecastSource = globalSetForecastSource;
     directionsBtn.disabled = true;
     directionsInfo.className = 'directions-info';
     directionsInfo.textContent = 'Resolving start…';
+    // Bump the routeRequestId so any stale in-flight fetch from a previous
+    // click won't overwrite this request's result. The check happens inside
+    // drawRoute (see below) — same pattern as the auto-fire path.
+    const myRequestId = ++routeRequestId;
     try {
       const startCoord = await geocodeStart(start);
       const endCoord = leafletMarker.getLatLng();
       directionsInfo.textContent = 'Calculating route…';
       const route = await fetchRoute(startCoord, endCoord, key);
+      if (myRequestId !== routeRequestId) return; // a newer click won the race; drop this result
       drawRoute(route);
     } catch (e) {
       console.warn('[MapView] Directions failed:', e);
+      if (myRequestId !== routeRequestId) return;
       directionsInfo.className = 'directions-info error';
       directionsInfo.textContent = e.message || 'Could not calculate route.';
     } finally {
@@ -27097,6 +27326,47 @@ window.globalSetForecastSource = globalSetForecastSource;
     }
   }
 
+  // Dashed straight-line fallback used in route mode when no ORS key is set.
+  function drawStraightLineFallback(origin, destination) {
+    if (!mapInstance || !window.L) return;
+    if (leafletRoute) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
+    leafletRoute = L.polyline(
+      [[origin.lat, origin.lon], [destination.lat, destination.lon]],
+      { color: '#888', weight: 3, opacity: 0.7, dashArray: '6, 8' }
+    ).addTo(mapInstance);
+  }
+
+  // Auto-fire the route in route mode. If an ORS key is set, fetch a real
+  // foot-hiking route; otherwise draw a dashed straight line and tell the
+  // user how to upgrade. The destination marker is the `end` of the route.
+  async function maybeAutoFireRoute(origin, destination) {
+    const key = orsKey();
+    if (!key) {
+      drawStraightLineFallback(origin, destination);
+      directionsInfo.className = 'directions-info';
+      directionsInfo.textContent = 'Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.';
+      return;
+    }
+    // Bump routeRequestId so any stale in-flight fetch (e.g. user opened
+    // the insight map, then closed it, then re-opened before the first
+    // route resolved) can't paint its result on top of the new markers.
+    // Same pattern as the viewEpoch guard on Overpass fetches.
+    const myRequestId = ++routeRequestId;
+    try {
+      directionsInfo.className = 'directions-info';
+      directionsInfo.textContent = 'Calculating foot-hiking route…';
+      const route = await fetchRoute(origin, destination, key);
+      if (myRequestId !== routeRequestId) return; // a newer open won the race
+      drawRoute(route);
+    } catch (e) {
+      console.warn('[MapView] Auto-route failed:', e);
+      if (myRequestId !== routeRequestId) return;
+      drawStraightLineFallback(origin, destination);
+      directionsInfo.className = 'directions-info error';
+      directionsInfo.textContent = `Route error: ${e.message || 'unknown'}. Showing straight line.`;
+    }
+  }
+
   // -------- Loading indicator helpers --------
   function showLoading(text) {
     const el = document.getElementById('map-loading-indicator');
@@ -27112,7 +27382,8 @@ window.globalSetForecastSource = globalSetForecastSource;
     open: window.globalOpenMapView,
     close: () => document.getElementById('map-view-modal').classList.add('hidden'),
     toggleOverlay,
-    refreshEnabledOverlays
+    refreshEnabledOverlays,
+    getMode: () => currentMode
   };
 
   /**

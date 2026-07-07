@@ -8,6 +8,44 @@
     </div>
   </summary>
   <div class="details-content" style="padding-top: 10px;">
+    <!-- Map action row: opens the in-app map with a foot-hiking route from
+         the user's base location (localStorage.user_location_coords) to the
+         trip's destination (lastApiResult.weather.coord). The button is
+         self-contained: it reads coords at click time so the parent render
+         path (globalUpdateTacticalPulseCard) doesn't have to wire anything.
+         The map is Pro-gated via window.globalIsProUser inside the modal,
+         so a free user will see a toast instead of the map. -->
+    <div class="insight-map-action-row" style="display: flex; gap: 8px; margin: 0 0 12px 0;">
+      <button type="button" class="insight-map-btn" title="Show your base and the destination on a map" aria-label="Show on map"
+        onclick="(function(){
+          const r = (typeof window !== 'undefined') ? window.lastApiResult : null;
+          let base = null;
+          try { const raw = localStorage.getItem('user_location_coords'); if (raw && raw !== 'null') base = JSON.parse(raw); } catch (e) {}
+          const baseName = localStorage.getItem('user_location_name') || 'Your base';
+          const dest = (r && r.weather && r.weather.coord) ? r.weather.coord : null;
+          const destName = (r && r.weather && r.weather.location) || (r && r.cityInput) || 'Destination';
+          if (!base || typeof base.lat !== 'number') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first (the search field at the top of the app).', 'error');
+            else alert('Set a base location first.');
+            return;
+          }
+          if (!dest || typeof dest.lat !== 'number') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination to see a route.', 'error');
+            else alert('Validate a trip destination first.');
+            return;
+          }
+          if (typeof window.globalOpenMapView !== 'function') {
+            if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+            return;
+          }
+          window.globalOpenMapView({ mode: 'route', origin: { lat: base.lat, lon: base.lon, name: baseName }, destination: { lat: dest.lat, lon: dest.lon, name: destName } });
+        })()"
+        style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(46, 204, 113, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 10px; color: #fff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; transition: all 0.2s ease;">
+        <span style="font-size: 16px;">🗺️</span>
+        <span>Base → Destination</span>
+        <span style="font-size: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
+      </button>
+    </div>
     <div class="insight-group timeline-group">
       <h5 class="insight-section-header"><span>📍</span> Timeline</h5>
       <div id="tactical-timeline-injection"></div>
@@ -280,6 +318,17 @@
       text-decoration: underline;
       text-decoration-style: dotted;
     }
+
+    /* Map action button (Base → Destination) — matches the insight card's
+       left-border colour (e74c3c) with a subtle hover lift. The base
+       gradient is blue (origin) → green (route) to mirror the map's
+       green-base + orange-destination marker palette. */
+    .insight-map-action-row .insight-map-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, rgba(52, 152, 219, 0.28) 0%, rgba(46, 204, 113, 0.2) 100%) !important;
+      box-shadow: 0 4px 12px rgba(52, 152, 219, 0.25);
+    }
+    .insight-map-action-row .insight-map-btn:active { transform: translateY(0); }
 
     /* Row-level Pop-up Animation for Trip Intel */
     .pulse-row:hover {
