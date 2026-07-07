@@ -47,9 +47,6 @@ Preferences
      📷 Image URL the preview button width shoudl be smaller and
      
 
-Hidratatuion/nutrition
- - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
-    
 
 🎨 UI/UX Refinement & Layouts
 
@@ -65,10 +62,8 @@ Future
 Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
-- advice tips  is just a structure list of tips, can we export the list to a json file so anyone can edit it and the mission tips can be content driven ?
 - the config files config_app and config files, can we have a json structure so it can be change manually outside the app ? and the app just reads from that file and load the content based on that file i.e.  (we only need to expose things that are not critical we need a private and another public config (which things like options, temperatures , activities available etc))
 - option to add more activities 
-- for basic users we can use  very cool, cool, normal, hot, very hot. but they should be compatible with our UNIFIED_TEMP_RANGES. so add that scale to UNIFIED_TEMP_RANGES
 
 
 

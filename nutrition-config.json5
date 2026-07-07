@@ -1,0 +1,127 @@
+//
+// =========================================================================
+//  HYDRATION + NUTRITION ENGINE — CONFIGURATION SPEC
+// =========================================================================
+//
+//  This file is the single source-of-truth for every "magic number" used by
+//  NutritionService.js. Change a value here, re-run `node server/build-html.js`,
+//  reload the page — that's it. No JS editing required.
+//
+//  FORMULAS (each line below maps to one of these primitives):
+//
+//    Given missionWindow.durationHours (H), nutritionTemp (°C), userWeight
+//    (kg) and searchAct (activity name), the engine splits time, picks a
+//    rate profile, then multiplies by heat (envMult) and crew count.
+//
+//    1. activeHrs / restHrs — see `duration` block below for the three
+//       branches (≤ 6h  / 6–18h  / ≥ 18h).
+//
+//    2. intensityType — keyword match in `searchAct`:
+//         "run" or "cycl"  ⇒  aerobic
+//         "hike"           ⇒  standard
+//         otherwise        ⇒  low
+//
+//    3. envMult — first `environment.tiers` row where
+//         tempC >  tier.tempC   (if tier.exclusive === true)
+//         tempC ≥ tier.tempC   (if tier.exclusive === false)
+//       matches; default = 1.0.
+//
+//    4. Human water (litres, per person):
+//         humanWaterPerPerson  =
+//             ( hWR · envMult · userWeight · activeHrs )
+//           + ( human.restWater · envMult · userWeight · restHrs )
+//           ÷ 1000
+//
+//    5. Human calories (kcal, per person):
+//         kcalBase  = ( hCR · userWeight · activeHrs )
+//                   + ( human.restCal · userWeight · restHrs )
+//         humanCalsPerPerson = round( kcalBase · stressBonus )
+//         where stressBonus = envMult > stressCal.thresholdEnvMult
+//                              ? stressCal.bonus : 1.0
+//
+//    6. Dog water + calories: identical formulas with dWR / dCR /
+//       dog.restWater / dog.restCal.
+//
+//    7. Electrolyte tabs per litre of human water:
+//         envMult ≥ electrolyte.intenseHeatEnvMult  ⇒ intenseHeatTabsPerL
+//         otherwise                                 ⇒ normalTabsPerL
+//
+//    8. Checklist weights divide food by consumables.kcalPerKg and multiply
+//       tabs by consumables.electrolyteUnitKg.
+// =========================================================================
+
+{
+
+  // ---- DURATION → active/rest hours distribution -----------------------
+  // The trip-window-length thresholds below steer which formula branch uses
+  // the {overnightActiveHrsPerDay, overnightRestHrsPerDay} values below.
+  //   durationHours ≤ duration.quickWindowMaxHrs        (≤ this)  ⇒ short trip
+  //   durationHours <  duration.dayWindowMaxHrs         (> above, < this) ⇒ day trip
+  //   durationHours ≥ duration.dayWindowMaxHrs         (≥ this)  ⇒ multi-day
+  duration: {
+    quickWindowMaxHrs:          6,    // boundary: short-trip vs. day-trip branch
+    quickWindowActiveOffsetHrs: 1,    // active = max(1, dur − offset)
+    dayWindowMaxHrs:            18,   // boundary: day-trip vs. multi-day branch
+    dayWindowActiveMaxHrs:      10,   // cap on `activeHrs` for a day trip
+    overnightActiveHrsPerDay:   10,   // multi-day: active hours per 24h segment
+    overnightRestHrsPerDay:     14,   // multi-day: rest hours per 24h segment
+  },
+
+  // ---- INTENSITY → rate profile ----------------------------------------
+  // hWR / hCR = per-kg-per-hour water (ml) / calories (kcal) for HUMANS.
+  // dWR / dCR = same units, for DOGS.
+  intensity: {
+    rates: {
+      aerobic:  { hWR: 12,  dWR: 20,  hCR: 12,   dCR: 16   },  // run, cycle
+      standard: { hWR:  9,  dWR: 14,  hCR:  7.5, dCR:  9.5 },  // hike
+      low:      { hWR:  4.5, dWR:  7.5, hCR:  5.5, dCR:  5.5 }, // walk
+    },
+  },
+
+  // ---- ENVIRONMENT → envMult (heat escalation) --------------------------
+  // Tiers are scanned top-down. The first tier whose temperature predicate
+  // (see `exclusive`) succeeds against nutritionTemp wins. Fallback = 1.0.
+  //   exclusive: true   ⇒ match if tempC  > tier.tempC     (strict >)
+  //   exclusive: false  ⇒ match if tempC ≥ tier.tempC     (≥)
+  environment: {
+    tiers: [
+      { tempC: 35, envMult: 1.8, exclusive: false },  // 35°C and above
+      { tempC: 28, envMult: 1.5, exclusive: false },  // 28°C … 34°C
+      { tempC: 25, envMult: 1.2, exclusive: true  },  // (25°C, 28°C) — strict
+      //                                              // else: 1.0  (≤ 25°C)
+    ],
+  },
+
+  // ---- HEAT STRESS → calorie bonus -------------------------------------
+  // When envMult crosses thresholdEnvMult, the body burns more calories at
+  // the same work output (heart works harder to dissipate heat).
+  stressCal: {
+    thresholdEnvMult: 1.3,    // envMult > this ⇒ apply bonus
+    bonus:            1.15,   // +15% calories while heat-stressed
+  },
+
+  // ---- ELECTROLYTE TABLETS (per litre of water) ------------------------
+  electrolyte: {
+    intenseHeatEnvMult: 1.6,        // envMult ≥ this ⇒ intenseHeatTabsPerL
+    intenseHeatTabsPerL: 2,         // 2 tabs / L in very hot conditions
+    normalTabsPerL:     1.5,        // standard UL recommendation
+  },
+
+  // ---- HUMAN — at-rest per-hour baselines ------------------------------
+  human: {
+    restWater: 0.9,   // ml/kg/hr — insensible water loss + minimal activity
+    restCal:   1.0,   // kcal/kg/hr — roughly BMR scale
+  },
+
+  // ---- DOG (canine companion) — at-rest per-hour baselines -------------
+  dog: {
+    restWater: 1.2,   // ml/kg/hr — dogs pant, slightly higher
+    restCal:   1.6,   // kcal/kg/hr
+  },
+
+  // ---- CONSUMABLES — checklist weight conversions ----------------------
+  consumables: {
+    kcalPerKg:          4000,   // kcal per kg of packed food
+    electrolyteUnitKg:  0.005,  // kg per electrolyte tablet
+  },
+}
