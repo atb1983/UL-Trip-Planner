@@ -1510,7 +1510,8 @@ body {
   width: 100%; /* No change here */
   max-width: 700px; 
   margin: 0 auto;
-  background: #1e1e1e;
+  /* Deep navy (was #1e1e1e gray) to match the app's outdoor/sky theme. */
+  background: #0e1a35;
   border-radius: 15px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.5);
   padding: 20px;
@@ -2622,7 +2623,12 @@ body {
     max-width: 360px;
   }
   .trip-log-history-card:has(.mission-card-compact) {
-    max-width: 360px;
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
     margin-left: auto;
     margin-right: auto;
   }
@@ -2688,7 +2694,12 @@ body {
     max-width: 360px;
   }
   .trip-log-history-card:has(.mission-card-compact) {
-    max-width: 360px;
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
     margin-left: auto;
     margin-right: auto;
   }
@@ -3049,6 +3060,13 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
 </style>
   <div id="setup-view" class="hidden">
     <style>
+  /* Note: `.management-grid` and `.mgmt-card` styles below are the
+     legacy Wizard defaults. They are still emitted here so any other
+     include order that lacks Step_Dashboard.html still gets a usable
+     grid. The dashboard overrides (single column, tinted blue glass,
+     horizontal icon+label layout, 58px min-height) live at the bottom
+     of Step_Dashboard.html so its `!important` rules win regardless of
+     include order. */
   .management-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -3611,6 +3629,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
     <div class="modal-header">
       <h3>📜 PAST TRIP LOGS</h3>
+      <button class="past-logs-fullscreen-btn" data-past-logs-fullscreen-btn="1" onclick="globalTogglePastLogsFullscreen()" aria-label="Expand to full screen" title="Expand to full screen" aria-pressed="false">⛶</button>
       <span class="modal-close" onclick="globalClosePastLogs()">&times;</span>
     </div>
     <div class="logs-search-wrapper">
@@ -3629,6 +3648,108 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     <div id="logs-list-container" class="logs-list"></div>
   </div>
 </div>
+<style>
+  /* Fullscreen toggle button — mirrors the data-prefs-fullscreen-btn pattern in
+     Component_Preferences.html. margin-left: auto flex-pushes it (and the
+     trailing .modal-close) to the right edge of the flex .modal-header. */
+  .past-logs-fullscreen-btn {
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+    margin-left: auto;
+    margin-right: 10px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    position: relative;
+    z-index: 10;
+  }
+  .past-logs-fullscreen-btn:hover {
+    background: rgba(255,255,255,0.20);
+    border-color: rgba(255,255,255,0.40);
+  }
+  .past-logs-fullscreen-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* Fullscreen mode: drop the modal padding/shadow and let cards span the
+     full bleed. Pairs with the 700px cap in Styles.html — fullscreen lifts
+     that cap entirely so the gallery card grows to fill the viewport. */
+  #trip-logs-overlay.fullscreen .modal-content {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  #trip-logs-overlay.fullscreen .modal-header {
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+  }
+  #trip-logs-overlay.fullscreen .trip-log-history-card:has(.mission-card-compact),
+  #trip-logs-overlay.fullscreen .trip-log-history-card {
+    max-width: none;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+</style>
+<script>
+/**
+ * PAST TRIP LOGS — fullscreen toggle.
+ *
+ * Mirrors applyPrefsFullscreenStyles + globalTogglePrefsFullscreen from
+ * Component_Preferences.html. Persists preference in localStorage under
+ * 'past_logs_fullscreen' so the chosen layout survives closes + page loads.
+ */
+(function () {
+  const KEY = 'past_logs_fullscreen';
+  const overlay = document.getElementById('trip-logs-overlay');
+  if (!overlay) return;
+  const modalContent = overlay.querySelector('.modal-content');
+  const btn = overlay.querySelector('[data-past-logs-fullscreen-btn]');
+  if (!btn || !modalContent) return;
+
+  function apply(on) {
+    overlay.classList.toggle('fullscreen', !!on);
+    if (on) {
+      modalContent.style.maxWidth = '100%';
+      modalContent.style.width = '100%';
+      modalContent.style.height = '100%';
+      modalContent.style.borderRadius = '0';
+    } else {
+      // Restore the inline defaults declared on the element in this template.
+      modalContent.style.maxWidth = '750px';
+      modalContent.style.width = '';
+      modalContent.style.height = '';
+      modalContent.style.borderRadius = '';
+    }
+    btn.textContent = on ? '⤡' : '⛶';
+    btn.setAttribute('aria-label', on ? 'Restore to normal size' : 'Expand to full screen');
+    btn.setAttribute('title', on ? 'Restore to normal size' : 'Expand to full screen');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  window.globalTogglePastLogsFullscreen = function () {
+    const next = !overlay.classList.contains('fullscreen');
+    apply(next);
+    try { localStorage.setItem(KEY, next ? 'true' : 'false'); } catch (e) { /* storage may be unavailable */ }
+  };
+
+  // Initialize from saved preference. Re-runs on each script-evaluation
+  // because the injection only happens once per page load.
+  try {
+    if (localStorage.getItem(KEY) === 'true') apply(true);
+  } catch (e) { /* storage may be unavailable */ }
+})();
+</script>
 <div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->
   <script>
 /**
@@ -3699,7 +3820,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const pillLabel = (s.status.isLive || s.isLockedState || s.isFinished) ? `<span class="mission-status-pill ${(s.status.isLive && !s.isFinished) ? 'pulse-live' : ''}" style="background: ${pillColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: ${pillGlow};">${pillIcon} ${pillText}</span>` : '';
 
-  const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished && !isCompact) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
+  const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
   
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
   const countdownHtml = `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>`;
@@ -4151,7 +4272,12 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     max-width: 360px;
   }
   .trip-log-history-card:has(.mission-card-compact) {
-    max-width: 360px;
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
     margin-left: auto;
     margin-right: auto;
   }
@@ -12875,8 +13001,11 @@ if (typeof window !== 'undefined') {
       return 0;
     });
 
-    // Re-append sorted rows to the DOM
+    // Re-append sorted rows to the DOM. The sort loop above can drag any
+    // `.agm-create-gear-row` to the top because appendChild moves nodes,
+    // so re-pin it at the bottom after the sort.
     rows.forEach(row => tbody.appendChild(row));
+    tbody.querySelectorAll('.agm-create-gear-row').forEach(row => tbody.appendChild(row));
     // Persist sort state (#3-blocker-D) so reopening the dialog restores the order.
     localStorage.setItem('agm-sort-col', sortedKey);
     localStorage.setItem('agm-sort-dir', nextDir);
@@ -13254,12 +13383,21 @@ if (typeof window !== 'undefined') {
         const bulkBar = topDoc.getElementById('agm-bulk-actions-bar');
         if (bulkBar) {
           const editBtn = bulkBar.querySelector('.bulk-edit');
+          const quickBtn = bulkBar.querySelector('.bulk-quick');
+          const isSingle = checkboxes.length === 1;
           if (editBtn) {
-            const isSingle = checkboxes.length === 1;
             editBtn.style.display = isSingle ? 'inline-flex' : 'none';
             const prev = editBtn.previousElementSibling;
             if (prev && prev.classList.contains('bulk-divider')) {
               prev.style.display = isSingle ? 'inline-block' : 'none';
+            }
+          }
+          if (quickBtn) {
+            // Quick Edit (single-row) mirrors Full Edit's visibility: only when exactly 1 row is selected.
+            quickBtn.style.display = isSingle ? 'inline-flex' : 'none';
+            const prevQuick = quickBtn.previousElementSibling;
+            if (prevQuick && prevQuick.classList.contains('bulk-divider')) {
+              prevQuick.style.display = isSingle ? 'inline-block' : 'none';
             }
           }
         }
@@ -13289,7 +13427,17 @@ if (typeof window !== 'undefined') {
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
     if (checkboxes.length === 0) return;
 
+    if (action === 'quickEdit') {
+      if (checkboxes.length !== 1) return; // Single-row only.
+      const row = checkboxes[0].closest('.agm-gear-row');
+      if (row) {
+        const name = row.getAttribute('data-name');
+        window.globalShowQuickEditGearModalFromRow(name);
+      }
+      return;
+    }
     if (action === 'edit') {
+      if (checkboxes.length !== 1) return; // Single-row only.
       const row = checkboxes[0].closest('.agm-gear-row');
       if (row) {
         const name = row.getAttribute('data-name');
@@ -13509,6 +13657,63 @@ if (typeof window !== 'undefined') {
     window.globalShowEditGearModal(itemData, onSaveCallback);
   };
 
+  /**
+   * Bridge to the single-page Quick Edit modal: pull row data, then route
+   * to globalShowQuickEditGearModal if available; otherwise fall back to
+   * the full 3-step wizard via globalShowEditGearModal.
+   */
+  window.globalShowQuickEditGearModalFromRow = function (originalName, event) {
+    if (event) event.stopPropagation();
+    const doc = window.globalGetActiveDocument();
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    let row = null;
+    for (const r of rows) {
+      if ((r.getAttribute('data-name') || '').toLowerCase() === originalName.toLowerCase()) {
+        row = r;
+        break;
+      }
+    }
+    if (!row) return;
+
+    let parsedTags = [];
+    try { parsedTags = JSON.parse(row.getAttribute('data-tags') || '[]'); } catch (e) {}
+
+    const itemData = {
+      originalName: originalName,
+      brand: row.querySelector('.badge-brand')?.textContent?.trim() || '',
+      name: row.querySelector('.gear-item-name-text')?.textContent?.trim() || '',
+      displayName: row.querySelector('.gear-display-name')?.textContent?.trim() || '',
+      category: row.querySelector('.badge-category')?.textContent?.trim() || '',
+      weight: parseFloat(row.getAttribute('data-weight')) || 0,
+      price: row.querySelector('.badge-price')?.textContent?.trim() || '',
+      desc: row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '',
+      imgUrl: row.querySelector('.gear-thumb')?.getAttribute('src') || '',
+      url: row.getAttribute('data-url') || '',
+      bestForTemp: row.getAttribute('data-best-for-temp') || 'any',
+      bestForActivity: row.getAttribute('data-best-for-activity') || 'any',
+      weightType: parseInt(row.getAttribute('data-weight-type') || '0', 10),
+      listTitle: row.getAttribute('data-title') || '',
+      quantity: parseInt(row.getAttribute('data-quantity'), 10) || 1,
+      unit: row.getAttribute('data-unit') || 'g',
+      tags: parsedTags
+    };
+
+    const onSaveCallback = function () {
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
+    };
+
+    if (typeof window.globalShowQuickEditGearModal === 'function') {
+      window.globalShowQuickEditGearModal(itemData, onSaveCallback);
+    } else if (typeof window.globalShowEditGearModal === 'function') {
+      window.globalShowEditGearModal(itemData, onSaveCallback);
+    }
+  };
+
   // Note: Edit Gear Dialog modal functions (globalSwitchEditGearTab, globalRenderEditGearTags, etc.)
   // have been isolated to Component_GearEditDialog.html
 
@@ -13526,12 +13731,25 @@ if (typeof window !== 'undefined') {
         { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(\'carry\')' },
         { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(\'worn\')' },
         { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(\'consumable\')' },
+        { label: '⚡ Quick Edit', styleClass: 'bulk-quick', onClick: 'window.globalBulkAction(\'quickEdit\')' },
         { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(\'edit\')' },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(\'delete\')' }
       ],
       cancelLabel: 'Cancel',
       onCancel: 'window.globalClearBulkGearSelection()'
     });
+
+    // Visual distinction: style `.bulk-quick` (Quick Edit) green so it doesn't
+    // visually collide with `.bulk-edit` (Full Edit, purple) in the same bar.
+    try {
+      var __bulkQuickHead = (window.parent && window.parent.document && window.parent.document.head) || document.head;
+      if (__bulkQuickHead && !__bulkQuickHead.querySelector('#bulk-quick-styles')) {
+        var __bqStyle = __bulkQuickHead.createElement('style');
+        __bqStyle.id = 'bulk-quick-styles';
+        __bqStyle.textContent = '.bulk-quick { background: rgba(46, 204, 113, 0.15) !important; border: 1px solid rgba(46, 204, 113, 0.35) !important; color: #2ecc71 !important; padding: 6px 12px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 7px !important; cursor: pointer !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; transition: all 0.15s ease !important; } .bulk-quick:hover { background: rgba(46, 204, 113, 0.25) !important; border-color: rgba(46, 204, 113, 0.55) !important; transform: translateY(-1px) !important; }';
+        __bulkQuickHead.appendChild(__bqStyle);
+      }
+    } catch (e) {}
   })();
 
   /**
@@ -13991,6 +14209,15 @@ if (typeof window !== 'undefined') {
     margin-left: auto !important;
     opacity: 0.7 !important;
     transition: opacity 0.2s !important;
+    /* Vertically center the close button regardless of banner text wrap (#agm-info-close-center)
+       while keeping the banner's overall align-items: flex-start for the icon/text columns. */
+    align-self: center !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 28px !important;
+    width: 28px !important;
+    border-radius: 6px !important;
   }
 
   .agm-info-close:hover {
@@ -14310,11 +14537,21 @@ if (typeof window !== 'undefined') {
     font-size: 11px !important;
     letter-spacing: 0.6px !important;
     text-transform: uppercase !important;
-    padding: 14px 8px !important;
+    padding: 14px 12px !important; /* +4px horizontal for extra column separation */
     border-bottom: 2px solid var(--color-border-strong) !important;
     user-select: none !important;
     transition: background 0.2s ease, color 0.2s ease !important;
     white-space: nowrap !important;
+    /* Sticky column header for grouped tables — pins to top of .gear-manager-container
+       while the user scrolls through each category group. Mirrors the bundled rule
+       already in AllGearManagerComponent.js:217. */
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 5 !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    /* Softer shadow (no halo clash with the new column dividers) plus a 1px rim below. */
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
   }
 
   .gear-table th:hover {
@@ -14323,10 +14560,17 @@ if (typeof window !== 'undefined') {
   }
 
   .gear-table td {
-    padding: 12px 8px !important;
+    padding: 12px 12px !important; /* +4px horizontal for extra column separation */
     border-bottom: 1px solid var(--color-border) !important;
     vertical-align: middle !important;
     background: transparent !important; /* Lets the table container's glass show through */
+    /* Subtle column divider on every cell except the last one. The .04 alpha keeps it
+       readable without dominating the row. */
+    border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+  }
+  .gear-table td:last-child,
+  .gear-table th:last-child {
+    border-right: none !important;
   }
 
   .agm-gear-row {
@@ -14939,7 +15183,7 @@ if (typeof window !== 'undefined') {
   }
   .settings-import-btn:hover {
     background: rgba(46, 204, 113, 0.25) !important;
-    border-color: rgba(46, 204, 113, 0.5) !important;
+    border-color: rgba(30, 132, 73, 0.7) !important;
   }
   .settings-run-btn {
     background: var(--agm-primary) !important;
@@ -14960,17 +15204,20 @@ if (typeof window !== 'undefined') {
     opacity: 0.4 !important;
     cursor: not-allowed !important;
   }
+  /* Mirrors the agm-create-gear-row green-gradient CTA look so Add Item + Settings read as primary actions. */
   .agm-settings-toggle-btn {
-    background: rgba(46, 204, 113, 0.12) !important;
-    border: 1px solid rgba(46, 204, 113, 0.25) !important;
-    color: #2ecc71 !important;
-    padding: 0 12px !important;
-    height: 32px !important;
+    background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
+    border: 1px solid rgba(30, 132, 73, 0.5) !important;
+    color: #ffffff !important;
+    padding: 10px 15px !important;
+    height: auto !important;
     margin: 0 0 0 4px !important;
     width: auto !important;
-    border-radius: 8px !important;
+    border-radius: 10px !important;
     font-size: 12px !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
     cursor: pointer !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -14979,9 +15226,9 @@ if (typeof window !== 'undefined') {
     box-sizing: border-box !important;
   }
   .agm-settings-toggle-btn:hover {
-    background: rgba(46, 204, 113, 0.2) !important;
-    border-color: rgba(46, 204, 113, 0.4) !important;
-    transform: translateY(-1px) !important;
+    filter: brightness(1.1) !important;
+    border-color: rgba(30, 132, 73, 0.7) !important;
+    transform: none !important;
   }
   .agm-settings-toggle-btn.settings-closed {
     background: rgba(255, 255, 255, 0.05) !important;
@@ -15114,8 +15361,8 @@ if (typeof window !== 'undefined') {
 
   /* Create New Gear Item row style matching Add Item style */
   tr.agm-create-gear-row td {
-    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%) !important;
-    border: 1px solid rgba(46, 204, 113, 0.4) !important;
+    background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
+    border: 1px solid rgba(30, 132, 73, 0.5) !important;
     color: #ffffff !important;
     font-weight: 700 !important;
     text-align: left !important;
@@ -16421,6 +16668,352 @@ if (typeof window !== 'undefined') {
         .withFailureHandler(handleFailure)
         .editGearItemServer(originalName, updatedItem);
     }
+  };
+
+  /* ─── Quick Edit Modal (1-page variant for typo fixes / fast iterations) ───
+     Complements globalShowEditGearModal (the 3-step wizard).
+     - 5 fields: Name (+ 🪄 wand), Brand, Category, Weight + Counts As, Description
+     - Single Cancel + Save button (no wizard pagination)
+     - Has an "Open Full Editor" affordance to switch up to the wizard
+     - Preserves all advanced fields (URL, Image, Tags, Best-for, etc.) on save */
+  window.globalShowQuickEditGearModal = function (itemData, onSaveCallback) {
+    window._editingGearItemData = itemData;
+    window._onEditGearSaveCallback = onSaveCallback;
+    window._gearFieldsTouched = false;
+
+    const currentBrand = itemData.brand || '';
+    const currentName = itemData.name || '';
+    const currentCategory = itemData.category || '';
+    const currentWeight = parseFloat(itemData.weight) || 0;
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
+    const currentDesc = itemData.desc || '';
+    const currentWeightType = parseInt(itemData.weightType || '0', 10);
+
+    const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || document;
+
+    // Brand + category autocomplete gather (same logic as the wizard)
+    const brandsSet = new Set();
+    const categoriesSet = new Set();
+    if (doc) {
+      const allRows = doc.querySelectorAll('.agm-gear-row');
+      allRows.forEach(r => {
+        const b = r.querySelector('.badge-brand')?.textContent?.trim();
+        const c = r.querySelector('.badge-category')?.textContent?.trim();
+        if (b && b !== '-') brandsSet.add(b);
+        if (c && c !== '-') categoriesSet.add(c);
+      });
+    }
+    const brandDatalistOptions = Array.from(brandsSet).sort().map(b => '<option value="' + b.replace(/"/g, '&quot;') + '">').join('');
+    const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => '<option value="' + c.replace(/"/g, '&quot;') + '">').join('');
+
+    let categoryFound = false;
+    let categoryHtml = '<option value="" ' + (!currentCategory ? 'selected' : '') + '>-- Select Category --</option>' + GEAR_EDIT_CATEGORIES.map(cat => {
+      const isSel = (cat.toLowerCase().trim() === currentCategory.toLowerCase().trim());
+      if (isSel) categoryFound = true;
+      return '<option value="' + cat.replace(/"/g, '&quot;') + '" ' + (isSel ? 'selected' : '') + '>' + cat + '</option>';
+    }).join('');
+    if (!categoryFound && currentCategory) {
+      categoryHtml = '<option value="' + currentCategory.replace(/"/g, '&quot;') + '" selected>' + currentCategory + '</option>' + categoryHtml;
+    }
+
+    const inputStyle = 'background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit; width: 100%;';
+    const focusEvents = "onfocus=\"this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';\" onblur=\"this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35);\"";
+
+    const topDoc = window.parent?.document || document;
+    let overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'gear-quick-edit-modal-overlay';
+    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(8, 12, 24, 0.75); z-index: 99999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(20px); transition: opacity 0.3s ease; opacity: 0; pointer-events: none;';
+
+    overlay.innerHTML = ''
+      + '<div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="qem-title" style="width: 560px; max-width: 95vw; max-height: 90vh;">'
+      +   '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px;">'
+      +     '<h3 id="qem-title" style="margin: 0; font-size: 18px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">'
+      +       '⚡ ' + (itemData.name ? 'Quick Edit' : 'New Gear Item')
+      +     '</h3>'
+      +     '<div style="display: flex; gap: 6px; align-items: center;">'
+      +       '<button type="button" class="emc-wizard-nav-btn primary" id="qem-upgrade-full" title="Open full editor with all fields" style="padding: 6px 12px; font-size: 11px;">⚙️ Full Editor</button>'
+      +       '<button type="button" class="emc-close-chip" aria-label="Close" title="Close (Esc)">&times;</button>'
+      +     '</div>'
+      +   '</div>'
+      +   '<form id="qem-form" style="display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0;">'
+      +     '<datalist id="qem-brand-suggestions">' + brandDatalistOptions + '</datalist>'
+      +     '<datalist id="qem-category-suggestions">' + categoryDatalistOptions + '</datalist>'
+      +     '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +       '<label for="qem-name" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">'
+      +         '🏷️ Item Name <span style="color: #ff7675;">*</span>'
+      +       '</label>'
+      +       '<div style="display: flex; gap: 6px; align-items: center;">'
+      +         '<input type="text" id="qem-name" value="' + currentName.replace(/"/g, '&quot;') + '" required placeholder="e.g. Therm-a-Rest NeoAir XLite" style="' + inputStyle + ' flex: 1;" ' + focusEvents + ' oninput="window._gearFieldsTouched = true; window.globalUpdateQuickEditSaveButton();">'
+      +         '<button type="button" id="qem-wand-btn" title="🪄 Auto-detect category + weight type from name" aria-label="Auto-detect" style="background: rgba(162, 155, 254, 0.15); border: 1px solid rgba(162, 155, 254, 0.4); color: #a29bfe; height: 42px; width: 42px; border-radius: 8px; cursor: pointer; font-size: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">🪄</button>'
+      +       '</div>'
+      +       '<span id="qem-name-error" class="emc-field-error">Item name is required.</span>'
+      +     '</div>'
+      +     '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-brand" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">🏭 Brand</label>'
+      +         '<input type="text" id="qem-brand" list="qem-brand-suggestions" value="' + currentBrand.replace(/"/g, '&quot;') + '" placeholder="e.g. Therm-a-Rest" style="' + inputStyle + '" ' + focusEvents + '>'
+      +       '</div>'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-category" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📁 Category</label>'
+      +         '<select id="qem-category" style="' + inputStyle + ' background-color: #0f1423; cursor: pointer;" onchange="window._gearFieldsTouched = true;">'
+      +           categoryHtml
+      +         '</select>'
+      +       '</div>'
+      +     '</div>'
+      +     '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label for="qem-weight" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚖️ Weight (' + currentWeightUnit + ')</label>'
+      +         '<input type="number" step="any" id="qem-weight" value="' + displayWeight + '" min="0" style="' + inputStyle + '" ' + focusEvents + '>'
+      +       '</div>'
+      +       '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +         '<label style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">⚙️ Counts As</label>'
+      +         '<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; height: 42px;">'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="0" title="Carried in your pack" style="padding: 6px; font-size: 16px; height: 42px;">🎒</button>'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="1" title="Worn on body" style="padding: 6px; font-size: 16px; height: 42px;">👕</button>'
+      +           '<button type="button" class="opt-logic-btn qwt-btn" data-qwt="2" title="Eaten/burned" style="padding: 6px; font-size: 16px; height: 42px;">🍏</button>'
+      +         '</div>'
+      +         '<input type="hidden" id="qem-weight-type" value="' + currentWeightType + '">'
+      +       '</div>'
+      +     '</div>'
+      +     '<div style="display: flex; flex-direction: column; gap: 4px;">'
+      +       '<label for="qem-desc" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px;">📝 Description</label>'
+      +       '<textarea id="qem-desc" placeholder="Optional notes, specs, fit…" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; color: #fff; font-size: 13px; outline: none; height: 80px; resize: vertical; min-height: 60px; box-sizing: border-box; font-family: inherit;" onfocus="this.style.borderColor=\'#3498db\'; this.style.boxShadow=\'0 0 8px rgba(52,152,219,0.3)\'; this.style.background=\'rgba(0,0,0,0.5)\';" onblur="this.style.borderColor=\'rgba(255,255,255,0.1)\'; this.style.boxShadow=\'none\'; this.style.background=\'rgba(0,0,0,0.35)\';">' + (currentDesc || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</textarea>'
+      +     '</div>'
+      +   '</form>'
+      +   '<div class="emc-footer" style="margin-top: 14px;">'
+      +     '<div id="qem-save-err" style="display: none; flex: 1; font-size: 12px; color: #ff7675; align-self: center; line-height: 1.3;"></div>'
+      +     '<div id="qem-save-err-spacer" style="flex: 1;"></div>'
+      +     '<button type="button" class="emc-wizard-nav-btn" id="qem-cancel-btn">Cancel</button>'
+      +     '<button type="submit" id="qem-save-btn" form="qem-form" style="background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); border: none; color: #fff; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; font-family: inherit;">💾 Save</button>'
+      +   '</div>'
+      + '</div>';
+
+    // Wire weight-type segmented control
+    const qwtButtons = overlay.querySelectorAll('.qwt-btn');
+    qwtButtons.forEach(btn => {
+      btn.onclick = function () {
+        const val = parseInt(btn.getAttribute('data-qwt'), 10);
+        qwtButtons.forEach(b => b.classList.toggle('active', parseInt(b.getAttribute('data-qwt'), 10) === val));
+        const hidden = topDoc.getElementById('qem-weight-type');
+        if (hidden) hidden.value = val;
+        window._gearFieldsTouched = true;
+      };
+    });
+    const initialActive = overlay.querySelector('.qwt-btn[data-qwt="' + currentWeightType + '"]');
+    if (initialActive) initialActive.classList.add('active');
+
+    const closeChip = overlay.querySelector('.emc-close-chip');
+    if (closeChip) closeChip.onclick = function () { window.globalCloseQuickEditGearModal(); };
+
+    const cancelBtn = overlay.querySelector('#qem-cancel-btn');
+    if (cancelBtn) cancelBtn.onclick = function () { window.globalCloseQuickEditGearModal(); };
+
+    overlay.onclick = function (e) { if (e.target === overlay) window.globalCloseQuickEditGearModal(); };
+
+    const escHandler = function (e) {
+      if (e.key === 'Escape') {
+        window.globalCloseQuickEditGearModal();
+        topDoc.removeEventListener('keydown', escHandler);
+      }
+    };
+    topDoc.addEventListener('keydown', escHandler);
+
+    const upgradeBtn = overlay.querySelector('#qem-upgrade-full');
+    if (upgradeBtn) upgradeBtn.onclick = function () {
+      // Snapshot the user's Quick-mode edits into _editingGearItemData BEFORE closing
+      // so the wizard opens with the in-progress values rather than the original snapshot.
+      const upgradeWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+      const upgradeWeight = parseFloat(topDoc.getElementById('qem-weight')?.value || 0);
+      window._editingGearItemData = window._editingGearItemData || {};
+      window._editingGearItemData.name = topDoc.getElementById('qem-name')?.value || '';
+      window._editingGearItemData.brand = topDoc.getElementById('qem-brand')?.value || '';
+      window._editingGearItemData.category = topDoc.getElementById('qem-category')?.value || '';
+      window._editingGearItemData.weight = upgradeWeightUnit === 'oz'
+        ? parseFloat((upgradeWeight / 0.035274).toFixed(1))
+        : upgradeWeight;
+      window._editingGearItemData.weightType = parseInt(topDoc.getElementById('qem-weight-type')?.value || '0', 10);
+      window._editingGearItemData.desc = topDoc.getElementById('qem-desc')?.value || '';
+      window.globalCloseQuickEditGearModal();
+      setTimeout(function () {
+        if (typeof window.globalShowEditGearModal === 'function') {
+          window.globalShowEditGearModal(window._editingGearItemData, window._onEditGearSaveCallback);
+        }
+      }, 200);
+    };
+
+    // Wand → auto-detect
+    const wandBtn = overlay.querySelector('#qem-wand-btn');
+    if (wandBtn) wandBtn.onclick = function () { window.globalQuickAutoRecommend(); };
+
+    const form = topDoc.getElementById('qem-form');
+    if (form) {
+      form.addEventListener('submit', function (e) { e.preventDefault(); window.globalSaveQuickGearEdit(); });
+      form.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+          e.preventDefault();
+          window.globalSaveQuickGearEdit();
+        }
+      });
+    }
+
+    topDoc.body.appendChild(overlay);
+    setTimeout(function () {
+      overlay.style.opacity = '1';
+      overlay.style.pointerEvents = 'auto';
+      const card = overlay.querySelector('.edit-modal-card');
+      if (card) card.style.transform = 'scale(1)';
+    }, 20);
+    setTimeout(function () {
+      const nameInput = topDoc.getElementById('qem-name');
+      if (nameInput) {
+        nameInput.focus();
+        if (itemData.name) {
+          const len = nameInput.value.length;
+          try { nameInput.setSelectionRange(len, len); } catch (e) {}
+        }
+      }
+    }, 150);
+
+    window.globalUpdateQuickEditSaveButton();
+  };
+
+  /* Wand: suggest category + weight type from Name using the existing detectRecommendations. */
+  window.globalQuickAutoRecommend = function () {
+    const topDoc = window.parent?.document || document;
+    const name = topDoc.getElementById('qem-name')?.value || '';
+    if (!name) return;
+    const rec = (typeof window.detectRecommendations === 'function') ? window.detectRecommendations(name) : null;
+    if (!rec) return;
+    const catSel = topDoc.getElementById('qem-category');
+    if (catSel && rec.category) catSel.value = rec.category;
+    if (rec.weightType !== undefined) {
+      const btn = topDoc.querySelector('.qwt-btn[data-qwt="' + rec.weightType + '"]');
+      if (btn) btn.click();
+    }
+  };
+
+  /* Save-button disabled state mirrors the wizard version. */
+  window.globalUpdateQuickEditSaveButton = function () {
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('qem-name');
+    const saveBtn = topDoc.getElementById('qem-save-btn');
+    if (!nameInput || !saveBtn) return;
+    const empty = !nameInput.value.trim();
+    saveBtn.disabled = empty;
+    saveBtn.style.opacity = empty ? '0.5' : '1';
+    saveBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+
+  /* Saves only the 5 quick fields; preserves all advanced fields from the original itemData. */
+  window.globalSaveQuickGearEdit = function () {
+    const topDoc = window.parent?.document || document;
+    const nameInput = topDoc.getElementById('qem-name');
+    const nameError = topDoc.getElementById('qem-name-error');
+    const saveBtn = topDoc.getElementById('qem-save-btn');
+    const saveErr = topDoc.getElementById('qem-save-err');
+    const saveErrSpacer = topDoc.getElementById('qem-save-err-spacer');
+
+    if (!nameInput || !nameInput.value.trim()) {
+      if (nameError) nameError.classList.add('visible');
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.style.borderColor = '#ff7675';
+        setTimeout(function () { nameInput.style.borderColor = 'rgba(255,255,255,0.1)'; }, 1500);
+      }
+      return;
+    }
+    if (nameError) nameError.classList.remove('visible');
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.style.opacity = '0.5';
+      saveBtn.style.cursor = 'not-allowed';
+      saveBtn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 6px 0 -2px;vertical-align:middle;"></span>Saving…';
+    }
+    if (saveErr) { saveErr.style.display = 'none'; saveErr.textContent = ''; }
+    if (saveErrSpacer) saveErrSpacer.style.display = 'block';
+
+    const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const markedAsWeightType = parseInt(topDoc.getElementById('qem-weight-type')?.value || '0', 10);
+
+    // Preserve all advanced fields from the original itemData.
+    const updatedItem = {
+      brand: topDoc.getElementById('qem-brand')?.value || '',
+      category: topDoc.getElementById('qem-category')?.value || '',
+      description: topDoc.getElementById('qem-desc')?.value || '',
+      imageUrl: window._editingGearItemData?.imgUrl || '',
+      item: topDoc.getElementById('qem-name')?.value || '',
+      listSubtitle: window._editingGearItemData?.displayName || '',
+      listTitle: window._editingGearItemData?.listTitle || '',
+      markedAsWeightType: markedAsWeightType,
+      price: window._editingGearItemData?.price || '',
+      quantity: parseInt(window._editingGearItemData?.quantity, 10) || 1,
+      unit: window._editingGearItemData?.unit || 'g',
+      url: window._editingGearItemData?.url || '',
+      bestForTemp: window._editingGearItemData?.bestForTemp || 'any',
+      bestForActivity: window._editingGearItemData?.bestForActivity || 'any',
+      weight: currentWeightUnit === 'oz'
+        ? parseFloat((parseFloat(topDoc.getElementById('qem-weight')?.value || 0) / 0.035274).toFixed(1))
+        : parseFloat(topDoc.getElementById('qem-weight')?.value || 0),
+      tags: window._editingGearItemData?.tags || []
+    };
+
+    const restoreBtn = function () {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = '1';
+        saveBtn.style.cursor = 'pointer';
+        saveBtn.innerHTML = '💾 Save';
+      }
+    };
+
+    const handleSuccess = function () {
+      window.globalCloseQuickEditGearModal();
+      if (typeof window._onEditGearSaveCallback === 'function') {
+        window._onEditGearSaveCallback(updatedItem);
+      }
+    };
+
+    const handleFailure = function (err) {
+      restoreBtn();
+      const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      if (saveErr) {
+        saveErr.style.display = 'block';
+        saveErr.style.flex = '1';
+        saveErr.style.fontSize = '12px';
+        saveErr.style.color = '#ff7675';
+        saveErr.style.alignSelf = 'center';
+        saveErr.style.lineHeight = '1.3';
+        saveErr.textContent = '⚠️ ' + msg;
+      }
+      if (saveErrSpacer) saveErrSpacer.style.display = 'none';
+    };
+
+    if (!originalName) {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .addGearItemServer(updatedItem);
+    } else {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleFailure)
+        .editGearItemServer(originalName, updatedItem);
+    }
+  };
+
+  window.globalCloseQuickEditGearModal = function () {
+    const topDoc = window.parent?.document || document;
+    const overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
+    if (!overlay) return;
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+    setTimeout(function () { overlay.remove(); }, 300);
   };
 </script>
 
@@ -18939,9 +19532,17 @@ document.addEventListener('click', (event) => {
 
     const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
     if (mgmtGrid) {
+      // Dashboard-management grid mirrors the action buttons above:
+      // single column at the parent's max-width so the two tiles
+      // stack vertically and align with `#btn-new-trip` and
+      // `#dashboard-history-btn`. Step_Dashboard.html owns the
+      // canonical sizing, so the gap/padding inline writes below
+      // are intentionally omitted to avoid duplicate knobs — the
+      // gridTemplateColumns/maxWidth pair acts as a pre-paint
+      // safety net so we don't flash the legacy 1fr 1fr layout.
       mgmtGrid.style.display = 'grid';
-      mgmtGrid.style.gridTemplateColumns = locations ? '1fr 1fr' : '1fr';
-      mgmtGrid.style.maxWidth = locations ? '480px' : '240px';
+      mgmtGrid.style.gridTemplateColumns = '1fr';
+      mgmtGrid.style.maxWidth = '480px';
     }
 
     const step1Btn = document.getElementById('step1-saved-locations-btn');
@@ -21015,14 +21616,30 @@ document.addEventListener('click', (event) => {
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
-    // Engine Rules counter: cache written by GearLogicManagerComponent.render() each time the user opens
-    // the Pack Optimiser. Reading from localStorage keeps this synchronous + offline-safe; if the user has
-    // never opened Pack Optimiser we show 0 with a tap-to-populate hint (title attribute).
-    const rulesCountRaw = localStorage.getItem('glm_rules_count');
-    const rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+    // Engine Rules counter: prefer the server-provided count (authoritative)
+    // from getUserProfileStats().engineRulesCount. Mirror it back into the
+    // legacy localStorage cache so offline reads + render() paths stay in
+    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
+    // hint when the user has never opened Pack Optimiser.
+    let rulesCount;
+    let rulesSource;
+    if (typeof stats.engineRulesCount === 'number') {
+      rulesCount = stats.engineRulesCount;
+      rulesSource = 'server';
+      try {
+        localStorage.setItem('glm_rules_count', String(rulesCount));
+        localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
+      } catch (e) { /* localStorage unavailable — non-fatal */ }
+    } else {
+      const rulesCountRaw = localStorage.getItem('glm_rules_count');
+      rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+      rulesSource = 'cache';
+    }
     const rulesHint = rulesCount === 0
       ? 'Open Pack Optimiser to populate.'
-      : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`;
+      : (rulesSource === 'server'
+          ? `Updated just now`
+          : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`);
     statsContainer.innerHTML = `
       <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
         <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>

@@ -3,6 +3,7 @@
   <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
     <div class="modal-header">
       <h3>📜 PAST TRIP LOGS</h3>
+      <button class="past-logs-fullscreen-btn" data-past-logs-fullscreen-btn="1" onclick="globalTogglePastLogsFullscreen()" aria-label="Expand to full screen" title="Expand to full screen" aria-pressed="false">⛶</button>
       <span class="modal-close" onclick="globalClosePastLogs()">&times;</span>
     </div>
     <div class="logs-search-wrapper">
@@ -21,4 +22,106 @@
     <div id="logs-list-container" class="logs-list"></div>
   </div>
 </div>
+<style>
+  /* Fullscreen toggle button — mirrors the data-prefs-fullscreen-btn pattern in
+     Component_Preferences.html. margin-left: auto flex-pushes it (and the
+     trailing .modal-close) to the right edge of the flex .modal-header. */
+  .past-logs-fullscreen-btn {
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+    margin-left: auto;
+    margin-right: 10px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    position: relative;
+    z-index: 10;
+  }
+  .past-logs-fullscreen-btn:hover {
+    background: rgba(255,255,255,0.20);
+    border-color: rgba(255,255,255,0.40);
+  }
+  .past-logs-fullscreen-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* Fullscreen mode: drop the modal padding/shadow and let cards span the
+     full bleed. Pairs with the 700px cap in Styles.html — fullscreen lifts
+     that cap entirely so the gallery card grows to fill the viewport. */
+  #trip-logs-overlay.fullscreen .modal-content {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  #trip-logs-overlay.fullscreen .modal-header {
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+  }
+  #trip-logs-overlay.fullscreen .trip-log-history-card:has(.mission-card-compact),
+  #trip-logs-overlay.fullscreen .trip-log-history-card {
+    max-width: none;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+</style>
+<script>
+/**
+ * PAST TRIP LOGS — fullscreen toggle.
+ *
+ * Mirrors applyPrefsFullscreenStyles + globalTogglePrefsFullscreen from
+ * Component_Preferences.html. Persists preference in localStorage under
+ * 'past_logs_fullscreen' so the chosen layout survives closes + page loads.
+ */
+(function () {
+  const KEY = 'past_logs_fullscreen';
+  const overlay = document.getElementById('trip-logs-overlay');
+  if (!overlay) return;
+  const modalContent = overlay.querySelector('.modal-content');
+  const btn = overlay.querySelector('[data-past-logs-fullscreen-btn]');
+  if (!btn || !modalContent) return;
+
+  function apply(on) {
+    overlay.classList.toggle('fullscreen', !!on);
+    if (on) {
+      modalContent.style.maxWidth = '100%';
+      modalContent.style.width = '100%';
+      modalContent.style.height = '100%';
+      modalContent.style.borderRadius = '0';
+    } else {
+      // Restore the inline defaults declared on the element in this template.
+      modalContent.style.maxWidth = '750px';
+      modalContent.style.width = '';
+      modalContent.style.height = '';
+      modalContent.style.borderRadius = '';
+    }
+    btn.textContent = on ? '⤡' : '⛶';
+    btn.setAttribute('aria-label', on ? 'Restore to normal size' : 'Expand to full screen');
+    btn.setAttribute('title', on ? 'Restore to normal size' : 'Expand to full screen');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  window.globalTogglePastLogsFullscreen = function () {
+    const next = !overlay.classList.contains('fullscreen');
+    apply(next);
+    try { localStorage.setItem(KEY, next ? 'true' : 'false'); } catch (e) { /* storage may be unavailable */ }
+  };
+
+  // Initialize from saved preference. Re-runs on each script-evaluation
+  // because the injection only happens once per page load.
+  try {
+    if (localStorage.getItem(KEY) === 'true') apply(true);
+  } catch (e) { /* storage may be unavailable */ }
+})();
+</script>
 <div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->

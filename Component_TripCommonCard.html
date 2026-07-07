@@ -519,7 +519,12 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     max-width: 360px;
   }
   .trip-log-history-card:has(.mission-card-compact) {
-    max-width: 360px;
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
     margin-left: auto;
     margin-right: auto;
   }
