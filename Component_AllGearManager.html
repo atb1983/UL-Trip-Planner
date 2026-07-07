@@ -1451,12 +1451,21 @@
         const bulkBar = topDoc.getElementById('agm-bulk-actions-bar');
         if (bulkBar) {
           const editBtn = bulkBar.querySelector('.bulk-edit');
+          const quickBtn = bulkBar.querySelector('.bulk-quick');
+          const isSingle = checkboxes.length === 1;
           if (editBtn) {
-            const isSingle = checkboxes.length === 1;
             editBtn.style.display = isSingle ? 'inline-flex' : 'none';
             const prev = editBtn.previousElementSibling;
             if (prev && prev.classList.contains('bulk-divider')) {
               prev.style.display = isSingle ? 'inline-block' : 'none';
+            }
+          }
+          if (quickBtn) {
+            // Quick Edit (single-row) mirrors Full Edit's visibility: only when exactly 1 row is selected.
+            quickBtn.style.display = isSingle ? 'inline-flex' : 'none';
+            const prevQuick = quickBtn.previousElementSibling;
+            if (prevQuick && prevQuick.classList.contains('bulk-divider')) {
+              prevQuick.style.display = isSingle ? 'inline-block' : 'none';
             }
           }
         }
@@ -1486,7 +1495,17 @@
     const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
     if (checkboxes.length === 0) return;
 
+    if (action === 'quickEdit') {
+      if (checkboxes.length !== 1) return; // Single-row only.
+      const row = checkboxes[0].closest('.agm-gear-row');
+      if (row) {
+        const name = row.getAttribute('data-name');
+        window.globalShowQuickEditGearModalFromRow(name);
+      }
+      return;
+    }
     if (action === 'edit') {
+      if (checkboxes.length !== 1) return; // Single-row only.
       const row = checkboxes[0].closest('.agm-gear-row');
       if (row) {
         const name = row.getAttribute('data-name');
@@ -1706,6 +1725,63 @@
     window.globalShowEditGearModal(itemData, onSaveCallback);
   };
 
+  /**
+   * Bridge to the single-page Quick Edit modal: pull row data, then route
+   * to globalShowQuickEditGearModal if available; otherwise fall back to
+   * the full 3-step wizard via globalShowEditGearModal.
+   */
+  window.globalShowQuickEditGearModalFromRow = function (originalName, event) {
+    if (event) event.stopPropagation();
+    const doc = window.globalGetActiveDocument();
+    const rows = doc.querySelectorAll('.agm-gear-row');
+    let row = null;
+    for (const r of rows) {
+      if ((r.getAttribute('data-name') || '').toLowerCase() === originalName.toLowerCase()) {
+        row = r;
+        break;
+      }
+    }
+    if (!row) return;
+
+    let parsedTags = [];
+    try { parsedTags = JSON.parse(row.getAttribute('data-tags') || '[]'); } catch (e) {}
+
+    const itemData = {
+      originalName: originalName,
+      brand: row.querySelector('.badge-brand')?.textContent?.trim() || '',
+      name: row.querySelector('.gear-item-name-text')?.textContent?.trim() || '',
+      displayName: row.querySelector('.gear-display-name')?.textContent?.trim() || '',
+      category: row.querySelector('.badge-category')?.textContent?.trim() || '',
+      weight: parseFloat(row.getAttribute('data-weight')) || 0,
+      price: row.querySelector('.badge-price')?.textContent?.trim() || '',
+      desc: row.querySelector('.gear-desc-text')?.getAttribute('title') || row.querySelector('.gear-desc-text')?.textContent?.trim() || '',
+      imgUrl: row.querySelector('.gear-thumb')?.getAttribute('src') || '',
+      url: row.getAttribute('data-url') || '',
+      bestForTemp: row.getAttribute('data-best-for-temp') || 'any',
+      bestForActivity: row.getAttribute('data-best-for-activity') || 'any',
+      weightType: parseInt(row.getAttribute('data-weight-type') || '0', 10),
+      listTitle: row.getAttribute('data-title') || '',
+      quantity: parseInt(row.getAttribute('data-quantity'), 10) || 1,
+      unit: row.getAttribute('data-unit') || 'g',
+      tags: parsedTags
+    };
+
+    const onSaveCallback = function () {
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else {
+        window.invalidateAllGearCache();
+        window.loadAllGearManager();
+      }
+    };
+
+    if (typeof window.globalShowQuickEditGearModal === 'function') {
+      window.globalShowQuickEditGearModal(itemData, onSaveCallback);
+    } else if (typeof window.globalShowEditGearModal === 'function') {
+      window.globalShowEditGearModal(itemData, onSaveCallback);
+    }
+  };
+
   // Note: Edit Gear Dialog modal functions (globalSwitchEditGearTab, globalRenderEditGearTags, etc.)
   // have been isolated to Component_GearEditDialog.html
 
@@ -1723,12 +1799,25 @@
         { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(\'carry\')' },
         { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(\'worn\')' },
         { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(\'consumable\')' },
+        { label: '⚡ Quick Edit', styleClass: 'bulk-quick', onClick: 'window.globalBulkAction(\'quickEdit\')' },
         { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(\'edit\')' },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(\'delete\')' }
       ],
       cancelLabel: 'Cancel',
       onCancel: 'window.globalClearBulkGearSelection()'
     });
+
+    // Visual distinction: style `.bulk-quick` (Quick Edit) green so it doesn't
+    // visually collide with `.bulk-edit` (Full Edit, purple) in the same bar.
+    try {
+      var __bulkQuickHead = (window.parent && window.parent.document && window.parent.document.head) || document.head;
+      if (__bulkQuickHead && !__bulkQuickHead.querySelector('#bulk-quick-styles')) {
+        var __bqStyle = __bulkQuickHead.createElement('style');
+        __bqStyle.id = 'bulk-quick-styles';
+        __bqStyle.textContent = '.bulk-quick { background: rgba(46, 204, 113, 0.15) !important; border: 1px solid rgba(46, 204, 113, 0.35) !important; color: #2ecc71 !important; padding: 6px 12px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 7px !important; cursor: pointer !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; transition: all 0.15s ease !important; } .bulk-quick:hover { background: rgba(46, 204, 113, 0.25) !important; border-color: rgba(46, 204, 113, 0.55) !important; transform: translateY(-1px) !important; }';
+        __bulkQuickHead.appendChild(__bqStyle);
+      }
+    } catch (e) {}
   })();
 
   /**
