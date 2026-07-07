@@ -478,8 +478,11 @@
    * Triggers the file selection dialog.
    */
   window.globalClickSelectFile = function() {
-    if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-      window.globalOpenOnboardingImportDialog({
+    const openFn = window.globalOpenOnboardingImportDialog || 
+                   (window.parent && window.parent.globalOpenOnboardingImportDialog) || 
+                   (window.top && window.top.globalOpenOnboardingImportDialog);
+    if (typeof openFn === 'function') {
+      openFn({
         expectedType: 'gear',
         onComplete: () => {
           if (typeof window.loadAllGearManager === 'function') {
@@ -1149,14 +1152,14 @@
     if (spinner) spinner.classList.remove('hidden');
 
     if (typeof FloatingBulkActionsBar !== 'undefined') {
-      FloatingBulkActionsBar.setDisabled(true);
+      FloatingBulkActionsBar.setDisabled(true, 'agm-bulk-actions-bar');
     }
 
     google.script.run
       .withSuccessHandler(() => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
-          FloatingBulkActionsBar.setDisabled(false);
+          FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
         }
         
         window.invalidateAllGearCache();
@@ -1165,7 +1168,7 @@
       .withFailureHandler(err => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
-          FloatingBulkActionsBar.setDisabled(false);
+          FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
         }
         alert(`Bulk action failed: ${err.message}`);
       })
@@ -1397,7 +1400,7 @@
     const selectAlls = doc.querySelectorAll('#agm-select-all');
     selectAlls.forEach(selectAll => { selectAll.checked = false; });
     if (typeof FloatingBulkActionsBar !== 'undefined') {
-      FloatingBulkActionsBar.hide();
+      FloatingBulkActionsBar.hide('agm-bulk-actions-bar');
     }
   };
 
@@ -1410,7 +1413,7 @@
 
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       if (checkboxes.length > 0) {
-        FloatingBulkActionsBar.show(checkboxes.length);
+        FloatingBulkActionsBar.show(checkboxes.length, 'agm-bulk-actions-bar');
         const topDoc = window.parent?.document || document;
         const bulkBar = topDoc.getElementById('agm-bulk-actions-bar');
         if (bulkBar) {
@@ -1425,7 +1428,7 @@
           }
         }
       } else {
-        FloatingBulkActionsBar.hide();
+        FloatingBulkActionsBar.hide('agm-bulk-actions-bar');
       }
     }
 
@@ -1460,9 +1463,52 @@
     }
 
     const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
+
+    const runBackendAction = () => {
+      const spinner = doc.getElementById('agm-loading-spinner');
+      if (spinner) spinner.classList.remove('hidden');
+
+      // Disable floating bar buttons during bulk action
+      if (typeof FloatingBulkActionsBar !== 'undefined') {
+        FloatingBulkActionsBar.setDisabled(true);
+      }
+
+      google.script.run
+        .withSuccessHandler(() => {
+          if (spinner) spinner.classList.add('hidden');
+          if (typeof FloatingBulkActionsBar !== 'undefined') {
+            FloatingBulkActionsBar.setDisabled(false);
+          }
+          
+          window.invalidateAllGearCache();
+          
+          if (action === 'delete') {
+            checkboxes.forEach(cb => {
+              const row = cb.closest('.agm-gear-row');
+              if (row) row.remove();
+            });
+          } else {
+            window.loadAllGearManager();
+            return;
+          }
+
+          const selectAll = doc.getElementById('agm-select-all');
+          if (selectAll) selectAll.checked = false;
+          window.globalClearBulkGearSelection();
+          window.globalFilterGearTable();
+        })
+        .withFailureHandler(err => {
+          if (spinner) spinner.classList.add('hidden');
+          if (typeof FloatingBulkActionsBar !== 'undefined') {
+            FloatingBulkActionsBar.setDisabled(false);
+          }
+          alert(`Bulk action failed: ${err.message}`);
+        })
+        .bulkModifyGearLibraryCsvServer(itemNames, action);
+    };
+
     if (action === 'delete') {
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        var __bulkDeleteConfirmed = false;
         var __bulkItemsPreview = [];
         // Pull up to 5 selected items from the DOM to show in the modal.
         try {
@@ -1477,52 +1523,18 @@
           message: 'These items will be removed from your gear library. This action cannot be undone.',
           items: __bulkItemsPreview,
           confirmLabel: 'Delete ' + itemNames.length + ' item(s)',
-          onConfirm: function () { __bulkDeleteConfirmed = true; }
+          onConfirm: function () {
+            runBackendAction();
+          }
         });
-        if (!__bulkDeleteConfirmed) return;
-      } else if (!confirm(`Are you sure you want to delete ${itemNames.length} item(s) from the gear library?`)) return;
+      } else {
+        if (confirm(`Are you sure you want to delete ${itemNames.length} item(s) from the gear library?`)) {
+          runBackendAction();
+        }
+      }
+    } else {
+      runBackendAction();
     }
-
-    const spinner = doc.getElementById('agm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-
-    // Disable floating bar buttons during bulk action
-    if (typeof FloatingBulkActionsBar !== 'undefined') {
-      FloatingBulkActionsBar.setDisabled(true);
-    }
-
-    google.script.run
-      .withSuccessHandler(() => {
-        if (spinner) spinner.classList.add('hidden');
-        if (typeof FloatingBulkActionsBar !== 'undefined') {
-          FloatingBulkActionsBar.setDisabled(false);
-        }
-        
-        window.invalidateAllGearCache();
-        
-        if (action === 'delete') {
-          checkboxes.forEach(cb => {
-            const row = cb.closest('.agm-gear-row');
-            if (row) row.remove();
-          });
-        } else {
-          window.loadAllGearManager();
-          return;
-        }
-
-        const selectAll = doc.getElementById('agm-select-all');
-        if (selectAll) selectAll.checked = false;
-        window.globalClearBulkGearSelection();
-        window.globalFilterGearTable();
-      })
-      .withFailureHandler(err => {
-        if (spinner) spinner.classList.add('hidden');
-        if (typeof FloatingBulkActionsBar !== 'undefined') {
-          FloatingBulkActionsBar.setDisabled(false);
-        }
-        alert(`Bulk action failed: ${err.message}`);
-      })
-      .bulkModifyGearLibraryCsvServer(itemNames, action);
   };
 
   /**
@@ -1658,11 +1670,11 @@
       id: 'agm-bulk-actions-bar',
       doc: topDoc,
       actions: [
-        { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(&quot;carry&quot;)' },
-        { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(&quot;worn&quot;)' },
-        { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(&quot;consumable&quot;)' },
-        { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(&quot;edit&quot;)' },
-        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(&quot;delete&quot;)' }
+        { label: '🎒 Carry', styleClass: 'bulk-carry', onClick: 'window.globalBulkAction(\'carry\')' },
+        { label: '👕 Worn', styleClass: 'bulk-worn', onClick: 'window.globalBulkAction(\'worn\')' },
+        { label: '🍏 Consumed', styleClass: 'bulk-cons', onClick: 'window.globalBulkAction(\'consumable\')' },
+        { label: '✏️ Edit', styleClass: 'bulk-edit', dividerBefore: true, onClick: 'window.globalBulkAction(\'edit\')' },
+        { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: 'window.globalBulkAction(\'delete\')' }
       ],
       cancelLabel: 'Cancel',
       onCancel: 'window.globalClearBulkGearSelection()'
@@ -3185,7 +3197,17 @@
    *
    * Returns: { close, confirm } — programmatic control.
    */
-  window.globalShowDeleteConfirmModal = function (opts) {
+  window.globalShowDeleteConfirmModal = function (optsOrTitle, message, onConfirm) {
+    let opts = {};
+    if (typeof optsOrTitle === 'object' && optsOrTitle !== null) {
+      opts = optsOrTitle;
+    } else {
+      opts = {
+        title: optsOrTitle || 'Delete?',
+        message: message || 'This action cannot be undone.',
+        onConfirm: onConfirm
+      };
+    }
     const o = Object.assign({
       title: 'Delete?',
       message: 'This action cannot be undone.',
@@ -3193,7 +3215,7 @@
       confirmLabel: 'Delete',
       onConfirm: null,
       doc: document
-    }, opts || {});
+    }, opts);
 
     const doc = o.doc;
     const existing = doc.getElementById('agm-delete-confirm-modal');

@@ -720,7 +720,9 @@
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
-    const openFn = window.globalOpenOnboardingImportDialog || (window.parent && window.parent.globalOpenOnboardingImportDialog);
+    const openFn = window.globalOpenOnboardingImportDialog || 
+                   (window.parent && window.parent.globalOpenOnboardingImportDialog) || 
+                   (window.top && window.top.globalOpenOnboardingImportDialog);
     if (openFn) {
       openFn({
         expectedType: section, // 'clothing' or 'sleep'
@@ -2627,7 +2629,7 @@
     // Toggle visibility of bulk action bar via reusable component
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       if (checkedCount > 0) {
-        FloatingBulkActionsBar.show(checkedCount);
+        FloatingBulkActionsBar.show(checkedCount, 'glm-bulk-actions-bar');
         // Hide preview button when multiple rows selected
         const barEl = document.getElementById('glm-bulk-actions-bar');
         if (barEl) {
@@ -2637,7 +2639,7 @@
           }
         }
       } else {
-        FloatingBulkActionsBar.hide();
+        FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
       }
     }
   };
@@ -2860,13 +2862,30 @@
     const checkboxes = doc.querySelectorAll('input.glm-row-checkbox, input.glm-select-all-checkbox');
     checkboxes.forEach(cb => cb.checked = false);
     if (typeof FloatingBulkActionsBar !== 'undefined') {
-      FloatingBulkActionsBar.hide();
+      FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
     }
     window.globalUpdateSelectAllState();
   };
 
   // Custom delete confirm modal helper
-  window.globalShowDeleteConfirmModal = function (title, message, onConfirm) {
+  window.globalShowDeleteConfirmModal = function (optsOrTitle, message, onConfirm) {
+    let opts = {};
+    if (typeof optsOrTitle === 'object' && optsOrTitle !== null) {
+      opts = optsOrTitle;
+    } else {
+      opts = {
+        title: optsOrTitle || 'Delete?',
+        message: message || 'This action cannot be undone.',
+        onConfirm: onConfirm
+      };
+    }
+    const o = Object.assign({
+      title: 'Delete?',
+      message: 'This action cannot be undone.',
+      confirmLabel: 'Delete',
+      onConfirm: null
+    }, opts);
+
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {
@@ -2886,11 +2905,11 @@
 
     content.innerHTML = `
       <div style="font-size:40px; margin-bottom:16px;">⚠️</div>
-      <h3 style="color:#fff; font-size:16px; margin:0 0 12px 0; font-weight:700;">${title}</h3>
-      <p style="color:rgba(255,255,255,0.7); font-size:12px; margin:0 0 24px 0; line-height:1.5;">${message}</p>
+      <h3 style="color:#fff; font-size:16px; margin:0 0 12px 0; font-weight:700;">${o.title}</h3>
+      <p style="color:rgba(255,255,255,0.7); font-size:12px; margin:0 0 24px 0; line-height:1.5;">${o.message}</p>
       <div style="display:flex; gap:10px;">
         <button id="glm-del-cancel" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); color:#eee; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s;">Cancel</button>
-        <button id="glm-del-confirm" style="flex:1; padding:10px; border-radius:8px; border:none; background:#e74c3c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; box-shadow:0 4px 15px rgba(231,76,60,0.3);">Delete</button>
+        <button id="glm-del-confirm" style="flex:1; padding:10px; border-radius:8px; border:none; background:#e74c3c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s; box-shadow:0 4px 15px rgba(231,76,60,0.3);">${o.confirmLabel}</button>
       </div>
     `;
 
@@ -2901,7 +2920,7 @@
     content.querySelector('#glm-del-cancel').onclick = close;
     content.querySelector('#glm-del-confirm').onclick = () => {
       close();
-      if (onConfirm) onConfirm();
+      if (typeof o.onConfirm === 'function') o.onConfirm();
     };
   };
 

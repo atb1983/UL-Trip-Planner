@@ -2467,6 +2467,7 @@ const GearLogicManagerComponent = {
   // They delegate to google.script.run with the same calls the legacy handlers use.
   // ────────────────────────────────────────────────────────────────────────────
   (function () {
+    if (typeof window === 'undefined') return;
     function _glmSelectedCbs() {
       return Array.from(document.querySelectorAll('.glm-row-checkbox:checked'));
     }
