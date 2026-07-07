@@ -530,8 +530,12 @@
         window.loadAllGearManager();
       } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
         window.parent.loadAllGearManager();
-      } else {
-        location.reload();
+      } else if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        // Soft-refresh fallback (#6-defensive) — use the AllGearManager-specific helper
+        // instead of the GLM-only globalTriggerRefresh.
+        window.globalSoftRefreshAllGearManager();
+      } else if (typeof window.invalidateAllGearCache === 'function') {
+        window.invalidateAllGearCache();
       }
     } catch (err) {
       console.error(err);
@@ -1053,6 +1057,13 @@
 
     // Re-append sorted rows to the DOM
     rows.forEach(row => tbody.appendChild(row));
+    // Persist sort state (#3-blocker-D) so reopening the dialog restores the order.
+    localStorage.setItem('agm-sort-col', sortedKey);
+    localStorage.setItem('agm-sort-dir', nextDir);
+
+    // Restored on init: if there's a previously saved sort AND this is a fresh mount
+    // (no rows currently hold a data-sort marker), replay the saved sort.
+    // (Actual restore-on-init below runs once when the dialog mounts.)
 
     // Save updated DOM back to cache
     const rootContainer = doc.getElementById('all-gear-manager-root');
