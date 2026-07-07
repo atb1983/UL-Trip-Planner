@@ -1,6 +1,5 @@
-🌌 Core, Loading & API
-    - if the user is not a developer and it has enabled the weather api but no apikey is provided we shouldn´t use the fallback api key, we should inform the user that the api is missing with a dialog and an option to add the api key missing  (we already have that api key dialog on the plugin configuration dialog)
-
+bug
+  if we are on the daashboard, if the usre clicks on the browser back button the app refreshes 
 
 Login, 
 
@@ -16,11 +15,11 @@ Login,
 Trip briefing
  - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
  
-⚙️ PACK LIST OPTIMIZER´s     
+⚙️ PACK LIST OPTIMIZER´s    
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
     - import csv -> load default recommended data works but we should dismiss the import dialog and make sure we don´t refresh teh whole app after importing the default data
     - make sure we persist and load the selected order 
-    
+
     - onboarding-import-card dialog, improve teh UI ux
 
     - bulk operations the delete button is not working  for that table
