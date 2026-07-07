@@ -18,6 +18,11 @@ Trip briefing
  
 ⚙️ PACK LIST OPTIMIZER´s     
     - paint hte activity, temp columns with a different colors than the active, carry, shell.  also. bottoms, socks,  should have a different oclor and gloves and accesories and dog clothing.
+    - import csv -> load default recommended data works but we should dismiss the import dialog and make sure we don´t refresh teh whole app after importing the default data
+    - make sure we persist and load the selected order 
+    
+    - onboarding-import-card dialog, improve teh UI ux
+
     - bulk operations the delete button is not working  for that table
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
