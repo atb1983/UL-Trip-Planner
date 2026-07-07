@@ -190,6 +190,12 @@
         cachedLogicHtml = html;
         container.innerHTML = html;
         
+        const dataEl = container.querySelector('#glm-rules-data');
+        if (dataEl) {
+          window.cachedLogicRules = JSON.parse(dataEl.getAttribute('data-logic-rules') || '[]');
+          window.cachedSleepRules = JSON.parse(dataEl.getAttribute('data-sleep-rules') || '[]');
+        }
+
         // Manually evaluate script tags since innerHTML does not execute scripts.
         const scripts = container.querySelectorAll('script');
         scripts.forEach(oldScript => {

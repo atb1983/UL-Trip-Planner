@@ -8,6 +8,12 @@ const GearLogicManagerComponent = {
    * @returns {string} HTML string for the gear logic manager.
    */
   render(rules, sleepRules = [], dogComing = false) {
+    const escapeForTemplateLiteral = (str) => {
+      return str.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\${/g, '\\${');
+    };
+    const escapedRulesJson = escapeForTemplateLiteral(JSON.stringify(rules || []));
+    const escapedSleepRulesJson = escapeForTemplateLiteral(JSON.stringify(sleepRules || []));
+
     // Persist the rules counter so the User Profile 📊 STATS OVERVIEW can show it.
     // Updated each render so a freshly-imported rule set reflects immediately.
     try {
@@ -898,10 +904,9 @@ const GearLogicManagerComponent = {
         </div>
       </div>
       </div>
-      <script>
-        window.cachedLogicRules = ${JSON.stringify(rules)};
-        window.cachedSleepRules = ${JSON.stringify(sleepRules)};
-      </script>
+      <div id="glm-rules-data" style="display:none;" 
+           data-logic-rules="${escapedRulesJson.replace(/"/g, '&quot;')}"
+           data-sleep-rules="${escapedSleepRulesJson.replace(/"/g, '&quot;')}"></div>
       <script>
   // ── Initialize floating bulk actions bar for Item Pack Optimiser ──────────
   (function initGlmBulkBar() {
