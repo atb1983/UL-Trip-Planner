@@ -2516,7 +2516,7 @@
     font-size: 11px !important;
     letter-spacing: 0.6px !important;
     text-transform: uppercase !important;
-    padding: 14px 8px !important;
+    padding: 14px 12px !important; /* +4px horizontal for extra column separation */
     border-bottom: 2px solid var(--color-border-strong) !important;
     user-select: none !important;
     transition: background 0.2s ease, color 0.2s ease !important;
@@ -2529,7 +2529,8 @@
     z-index: 5 !important;
     backdrop-filter: blur(6px) !important;
     -webkit-backdrop-filter: blur(6px) !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+    /* Softer shadow (no halo clash with the new column dividers) plus a 1px rim below. */
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
   }
 
   .gear-table th:hover {
@@ -2538,10 +2539,17 @@
   }
 
   .gear-table td {
-    padding: 12px 8px !important;
+    padding: 12px 12px !important; /* +4px horizontal for extra column separation */
     border-bottom: 1px solid var(--color-border) !important;
     vertical-align: middle !important;
     background: transparent !important; /* Lets the table container's glass show through */
+    /* Subtle column divider on every cell except the last one. The .04 alpha keeps it
+       readable without dominating the row. */
+    border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+  }
+  .gear-table td:last-child,
+  .gear-table th:last-child {
+    border-right: none !important;
   }
 
   .agm-gear-row {
