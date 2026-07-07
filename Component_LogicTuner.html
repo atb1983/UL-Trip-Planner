@@ -142,6 +142,28 @@
    */
   function loadGearLogicManager() {
     console.log("[LOGIC TUNER] loadGearLogicManager() called");
+
+    // Local helper: hide the GLM loading overlay AND any/all
+    // #glm-loading-spinner nodes inside this dialog. Two elements share the
+    // id (onboarding + toolbar spinners rendered by render()), so use
+    // querySelectorAll. Even if a render path ships the spinner without the
+    // `.hidden` class, we explicitly set both class and inline display so
+    // re-opening the dialog never strands the user on a stuck spinner.
+    const hideGlmOverlayAndSpinner = () => {
+      const fn = (typeof window.glmHideLoadingOverlay === 'function' && window.glmHideLoadingOverlay)
+              || (window.parent && typeof window.parent.glmHideLoadingOverlay === 'function' && window.parent.glmHideLoadingOverlay)
+              || (window.top && typeof window.top.glmHideLoadingOverlay === 'function' && window.top.glmHideLoadingOverlay);
+      if (typeof fn === 'function') fn();
+      // Guard against null `container`: the iframe fallback below may leave it null,
+      // and `null.querySelectorAll` throws TypeError. Fall back to document scope,
+      // which is safe because `#glm-loading-spinner` only exists inside this dialog.
+      const root = container || document;
+      root.querySelectorAll('#glm-loading-spinner').forEach(sp => {
+        sp.classList.add('hidden');
+        sp.style.display = 'none';
+      });
+    };
+
     let container = document.getElementById('logic-manager-root');
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
@@ -184,6 +206,11 @@
       });
 
       window.globalRestoreAllFilters();
+      hideGlmOverlayAndSpinner();
+      try {
+        const spCache = container.querySelector('#glm-loading-spinner');
+        if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
+      } catch (_) { /* defensive — don't block render */ }
       return;
     }
 
@@ -237,10 +264,7 @@
 
         window.globalRestoreAllFilters();
         window.globalSortLogicTableByDefault();
-        const hideFn = window.glmHideLoadingOverlay || 
-                       (window.parent && window.parent.glmHideLoadingOverlay) || 
-                       (window.top && window.top.glmHideLoadingOverlay);
-        if (typeof hideFn === 'function') hideFn();
+        hideGlmOverlayAndSpinner();
 
         if (window.globalUpdateVisibleColumnsChecklist) {
           window.globalUpdateVisibleColumnsChecklist();
@@ -2765,10 +2789,15 @@
       }
     });
 
-    // Toggle visibility of bulk action bar via reusable component
-    if (typeof FloatingBulkActionsBar !== 'undefined') {
+    // Toggle visibility of bulk action bar via reusable component.
+    // Resolve across frames (#bulk-bar-show) because Component_BulkActionsBar.html
+    // loads in the parent/top window, not the row iframe.
+    const barApi = (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar)
+                 || (window.parent && typeof window.parent.FloatingBulkActionsBar === 'function' && window.parent.FloatingBulkActionsBar)
+                 || (window.top && typeof window.top.FloatingBulkActionsBar === 'function' && window.top.FloatingBulkActionsBar);
+    if (barApi) {
       if (checkedCount > 0) {
-        FloatingBulkActionsBar.show(checkedCount, 'glm-bulk-actions-bar');
+        barApi.show(checkedCount, 'glm-bulk-actions-bar');
         // Hide preview button when multiple rows selected
         const barEl = ((window.parent && window.parent.document) || document).getElementById('glm-bulk-actions-bar');
         if (barEl) {
@@ -2778,10 +2807,9 @@
           }
         }
       } else {
-        FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
+        barApi.hide('glm-bulk-actions-bar');
       }
-    }
-  };
+    }  };
 
   // Bulk preview selected rules
   window.globalBulkPreviewRules = function () {
