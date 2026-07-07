@@ -16,11 +16,22 @@ Trip briefing
  - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
  
 ⚙️ PACK LIST OPTIMIZER´s    
+
     - import csv -> load default recommended data works but we should dismiss as soon as we click on load default recommended data button, the import dialog and make sure we don´t refresh teh whole app after importing the default data
     - onboarding-import-card dialog, improve teh UI ux
     - bulk operations the delete button is not working  for that table
     Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
+  
+📦 GEAR INVENTORY
+- review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
+- using the bulk bar, changing the element type (carry, worm, consumabled) is not using our soft refresh
+ - make sure the columns don´t overlap each other, we need some extra padding it seems, weigth´ contnet should always be in 1 row. if we are grouppuing by category, the header´s bg of that group should match the category´s tint color. agm-stat-badge total-badge move it to the top right corne
+ - Font Size option doesn´t seem to work anymore
+    - create new gear item´s stlye should match the +add item´s style
+    - can we improve the inline editing ? 
+  - 🔄 PackWizard Sync should only show if we have the plugin enabled
+
 
 👕 Clothing Layout
   show show the shared activities and temperatures. when we add a new rule it seems to create the rule with a different activity as expected. ie. add new rule selected cyclying. on the Clothing Layout shows cycle instead . we need one source of truth,
@@ -35,11 +46,6 @@ Trip briefing
     🏷️ Tags doesn´t have autocompletion 
      📷 Image URL the preview button width shoudl be smaller and
      
-
-📦 GEAR INVENTORY
-- review this dialog ui ux.  some elements of the rows are not vertically centered  i.e. when we show the input(edit mode), 
-
-  - 🔄 PackWizard Sync should only show if we have the plugin enabled
 
 Hidratatuion/nutrition
  - we should have a config json file that allow me to review the logic of how the app is calculating the hidrattion and nutrition based on the person´s weigth, companion, itensity of the activity etc. so we can manually change the parametres. try to make it easy to read
