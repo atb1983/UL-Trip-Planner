@@ -106,19 +106,25 @@ window.startDashboardCountdown = startDashboardCountdown;
 	if (!viewEl) return;
 	const loader = document.getElementById('loader');
 
-	// 1. Reveal the destination view so the browser starts composing it.
+	// 1. Reveal the destination view at FULL OPACITY so the browser can
+	//    paint it while the loader still covers the screen. The loader
+	//    fade then acts as a clean crossfade — by the time the loader
+	//    starts dimming, the dashboard is already on screen behind it,
+	//    so the user never sees a dark frame between the two layers.
+	//
+	//    Previously this function added a `view-reveal-anim` keyframe
+	//    (opacity 0.4 → 1 over 0.55s) that ran in parallel with the
+	//    loader fade-out. That produced a perceptible "empty page"
+	//    moment: after the loader finished fading (~0.4s) the reveal
+	//    animation was still mid-way (~40% opacity). Removing it lets
+	//    the loader fade be the SOLE motion on the user's retina.
 	viewEl.classList.remove('hidden');
-	viewEl.classList.add('view-reveal-anim');
 
-	// 2. Strip the anim class after the transition ends. Doing it via a
-	//    timeout is fine because the keyframes run to completion; if the
-	//    user navigates away mid-anim the worst case is the class is
-	//    present for an extra tick, which is invisible to the user.
-	setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
-
-	// 3. Defer to globalHideLoader() which now guarantees two painted
-	//    frames internally. Centralizes the wait-for-render logic so any
-	//    call site that forgets to wait still gets the safety net.
+	// 2. Defer to globalHideLoader() which always waits two animation
+	//    frames before starting its fade. Centralizing the wait-for-render
+	//    logic guarantees the destination view is painted before the
+	//    loader begins to dim — even on call sites that were previously
+	//    firing unsafe direct `globalHideLoader({ skipMinDelay: true })`.
 	if (typeof globalHideLoader === 'function') {
 		globalHideLoader();
 	} else if (loader && !loader.classList.contains('hidden')) {

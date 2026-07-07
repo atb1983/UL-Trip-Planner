@@ -2757,10 +2757,6 @@ body {
     border-radius: 20px;
     font-size: 10px;
     font-weight: 800;
-    .view-blur-transition {
-      filter: blur(15px) brightness(0.7);
-      transition: filter 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-    }
 
     /* Main Briefing Card Pulse */
     .advice-card.briefing {
@@ -3212,23 +3208,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
      The class is opt-in (added by the helper, not the destination) and
      auto-stripped after the animation, so future step navigations (which
      use .setup-step's tabFadeIn) are unaffected. The !important on
-     opacity keeps the reveal in control even if the destination has a
-     more specific opacity rule. */
-  .view-reveal-anim {
-    animation: view-reveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  @keyframes view-reveal {
-    0% {
-      opacity: 0.4 !important;
-      filter: blur(8px);
-      transform: scale(0.992);
-    }
-    100% {
-      opacity: 1 !important;
-      filter: blur(0);
-      transform: scale(1);
-    }
-  }
+     before the loader starts to fade. The reveal animation (previously
+     `.view-reveal-anim` + `@keyframes view-reveal` here) was removed:
+     it ran in parallel with the loader fade and produced a perceptible
+     dark-frame gap because the keyframes ended ~150ms after the
+     loader's fade-out. Snapping the destination view to full opacity
+     makes the loader-fade act as a clean reveal underneath it. */
 
   /* Loader panel — full-bleed, no solid colour so the page's animated
      background (set elsewhere) shines through, but blurred to suggest a
@@ -3366,8 +3351,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   @media (prefers-reduced-motion: reduce) {
     .loader-brand::after,
     #loader-message,
-    #main-loader-progress::after,
-    .view-reveal-anim {
+    #main-loader-progress::after {
       animation: none !important;
     }
   }
@@ -26648,19 +26632,21 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const loader = document.getElementById('loader');
 
     const resultView = document.getElementById('result-view');
-    resultView.classList.add('view-blur-transition');
+    // Snap result-view to full opacity so it paints cleanly behind the
+    // still-visible loader. Removing the historical `view-blur-transition`
+    // (filter: blur + brightness for 0.6s + 0.8s filter transition) closes
+    // the dark-frame gap the user reported — the loader fade-out is now
+    // the sole visual motion.
     resultView.classList.remove('hidden');
     document.getElementById('setup-view').classList.add('hidden');	if (typeof globalHideLoader === 'function') {
 		// globalHideLoader now always waits two animation frames before
 		// beginning its fade — the result-view is fully painted by the time
 		// the loader starts dimming, so the user never sees a blank frame.
 		globalHideLoader();
-		setTimeout(() => resultView.classList.remove('view-blur-transition'), 600);
 	} else if (loader) {
 		loader.classList.add('loader-fade-out');
 		setTimeout(() => {
 			loader.classList.add('hidden');
-			resultView.classList.remove('view-blur-transition');
 		}, 600);
 	}
     
@@ -28637,19 +28623,25 @@ window.startDashboardCountdown = startDashboardCountdown;
 	if (!viewEl) return;
 	const loader = document.getElementById('loader');
 
-	// 1. Reveal the destination view so the browser starts composing it.
+	// 1. Reveal the destination view at FULL OPACITY so the browser can
+	//    paint it while the loader still covers the screen. The loader
+	//    fade then acts as a clean crossfade — by the time the loader
+	//    starts dimming, the dashboard is already on screen behind it,
+	//    so the user never sees a dark frame between the two layers.
+	//
+	//    Previously this function added a `view-reveal-anim` keyframe
+	//    (opacity 0.4 → 1 over 0.55s) that ran in parallel with the
+	//    loader fade-out. That produced a perceptible "empty page"
+	//    moment: after the loader finished fading (~0.4s) the reveal
+	//    animation was still mid-way (~40% opacity). Removing it lets
+	//    the loader fade be the SOLE motion on the user's retina.
 	viewEl.classList.remove('hidden');
-	viewEl.classList.add('view-reveal-anim');
 
-	// 2. Strip the anim class after the transition ends. Doing it via a
-	//    timeout is fine because the keyframes run to completion; if the
-	//    user navigates away mid-anim the worst case is the class is
-	//    present for an extra tick, which is invisible to the user.
-	setTimeout(() => viewEl.classList.remove('view-reveal-anim'), 700);
-
-	// 3. Defer to globalHideLoader() which now guarantees two painted
-	//    frames internally. Centralizes the wait-for-render logic so any
-	//    call site that forgets to wait still gets the safety net.
+	// 2. Defer to globalHideLoader() which always waits two animation
+	//    frames before starting its fade. Centralizing the wait-for-render
+	//    logic guarantees the destination view is painted before the
+	//    loader begins to dim — even on call sites that were previously
+	//    firing unsafe direct `globalHideLoader({ skipMinDelay: true })`.
 	if (typeof globalHideLoader === 'function') {
 		globalHideLoader();
 	} else if (loader && !loader.classList.contains('hidden')) {
