@@ -15,6 +15,65 @@ if (!fs.existsSync(PUBLIC_DIR)) {
 }
 
 /**
+ * Inline `/nutrition-config.json5` into the HTML as
+ * `<script>window.NUTRITION_CONFIG = {...};</script>` so the bundle has the
+ * full hydration/nutrition spec sheet at runtime, without a separate fetch.
+ * Strips JSON5-only syntax (// line comments, /* block comments *\/, trailing
+ * commas) before doing a JSON.parse sanity check.
+ */
+function inlineNutritionConfig(content, componentsDir) {
+  const configPath = path.join(componentsDir, 'nutrition-config.json5');
+  const injection = '\n<script>\nwindow.NUTRITION_CONFIG = {};\n</script>\n';
+
+  if (!fs.existsSync(configPath)) {
+    console.warn('  ⚠️  nutrition-config.json5 not found — injecting empty {}. NutritionService will use its built-in fallback.');
+    if (content.includes('</head>'))      return content.replace('</head>', injection + '</head>');
+    if (content.includes('</body>'))      return content.replace('</body>', injection + '</body>');
+    return injection + content;
+  }
+
+  let raw = fs.readFileSync(configPath, 'utf8');
+
+  // Strip JSON5-only syntax that JSON.parse would reject:
+  //   • /* … */ block comments (necessarily non-greedy so we don't span past the first close)
+  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+  //   • // line comments (JSON5 forbids // inside string literals; the spec
+  //     sheet uses none, so a multiline /^…$/gm sweep is safe here).
+  raw = raw.replace(/^\s*\/\/.*$/gm, '');
+  //   • Trailing commas before } or ]
+  raw = raw.replace(/,(\s*[}\]])/g, '$1');
+
+  // Trim everything from the file down to its single top-level { … } expression.
+  // Comments and blank lines before/after collapse away when we slice.
+  const braceStart = raw.indexOf('{');
+  const braceEnd   = raw.lastIndexOf('}');
+  if (braceStart < 0 || braceEnd < 0) {
+    console.error('  ❌ nutrition-config.json5: no top-level { … } object found');
+    return content;
+  }
+  raw = raw.slice(braceStart, braceEnd + 1);
+
+  // Validate the SLICED object via JS-evaluation, not JSON.parse — JSON5 allows
+  // unquoted keys (`quickWindowMaxHrs:`) which strict JSON rejects. Since the
+  // file is local, dev-edited only, and never user-supplied, JS-eval here is
+  // safe in this build script's context.
+  try {
+    // eslint-disable-next-line no-new-func
+    (new Function('return (' + raw + ');'))();
+  } catch (e) {
+    console.error('  ❌ nutrition-config.json5 syntax error after stripping comments:', e.message);
+    return content;
+  }
+
+  const script = `\n<script>\nwindow.NUTRITION_CONFIG = ${raw};\n</script>\n`;
+  console.log('  ✓ Inlined nutrition-config.json5 as window.NUTRITION_CONFIG');
+
+  if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
+  if (content.includes('</body>')) return content.replace('</body>', script + '</body>');
+  return script + content;
+}
+
+/**
  * Resolves include directives in HTML files
  */
 function resolveIncludes(content, baseDir) {
@@ -44,14 +103,21 @@ function resolveIncludes(content, baseDir) {
 /**
  * Process a single HTML file
  */
-function processHtmlFile(inputPath, outputPath) {
+function processHtmlFile(inputPath, outputPath, opts = {}) {
   console.log(`\nProcessing: ${path.basename(inputPath)}`);
-  
+
   let content = fs.readFileSync(inputPath, 'utf8');
-  
-  // Resolve includes
+
+  // Resolve includes first so the nutrition-config script sees the fully-flattened
+  // HTML for its <head>/<body> injection anchors.
   content = resolveIncludes(content, COMPONENTS_DIR);
-  
+
+  // Inline /nutrition-config.json5 as window.NUTRITION_CONFIG unless this
+  // output page doesn't need it (e.g. the Landing/marketing page).
+  if (!opts.skipNutritionConfig) {
+    content = inlineNutritionConfig(content, COMPONENTS_DIR);
+  }
+
   // Write processed file
   fs.writeFileSync(outputPath, content, 'utf8');
   console.log(`  ✓ Output: ${outputPath}`);
@@ -65,19 +131,19 @@ function build() {
   
   const filesToProcess = [
     { input: 'Dialog.html', output: 'index.html' },
-    { input: 'Landing.html', output: 'landing.html' },
+    { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no NutritionService
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
     { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
     { input: 'Component_ImportDialog.html', output: 'import-dialog.html' }
   ];
   
-  filesToProcess.forEach(({ input, output }) => {
+  filesToProcess.forEach(({ input, output, skipNutritionConfig }) => {
     const inputPath = path.join(COMPONENTS_DIR, input);
     const outputPath = path.join(PUBLIC_DIR, output);
-    
+
     if (fs.existsSync(inputPath)) {
-      processHtmlFile(inputPath, outputPath);
+      processHtmlFile(inputPath, outputPath, { skipNutritionConfig });
     } else {
       console.warn(`⚠️  Source file not found: ${input}`);
     }
