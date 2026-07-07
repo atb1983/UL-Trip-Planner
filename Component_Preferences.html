@@ -505,7 +505,16 @@
     // stays on the same section after a tier switch. If the section is
     // hidden for the new tier, wirePreferenceHandlers falls back to the
     // first available section via its existing initialSection fallback.
-    let currentInitialSection = initialSection;
+    // The caller passes the ID (e.g. 'inspiration', 'plugins'), but the
+    // data-section-target uses the full section name (e.g. 'sec-inspiration'),
+    // so we translate the ID to its matching section name. Already-prefixed
+    // values like 'sec-inspiration' pass through unchanged.
+    let currentInitialSection = (() => {
+      if (!initialSection) return null;
+      if (typeof initialSection === 'string' && initialSection.indexOf('sec-') === 0) return initialSection;
+      const nav = PREFERENCES_NAV.find(n => n.id === initialSection);
+      return nav ? nav.section : initialSection;
+    })();
 
     // Fullscreen toggle. Persists across opens via localStorage.pref_fullscreen
     // so re-opening lands the user in the same size they left. Read once
@@ -521,9 +530,25 @@
     // + initial placeholder.
     function __resolveAvatarUrl() {
       try {
+        // 1. The user identity cache (populated by globalUpdateUserInfo in Client_Modals.html)
         if (window.__userIdentity && window.__userIdentity.avatarUrl) {
           return window.__userIdentity.avatarUrl;
         }
+        // 2. Firebase-style auth shape (in case it leaks in from other modules)
+        if (window.currentUser && window.currentUser.photoURL) {
+          return window.currentUser.photoURL;
+        }
+        // 3. Explicit global hook a custom auth provider can populate
+        if (window.__googleProfilePhotoUrl) {
+          return window.__googleProfilePhotoUrl;
+        }
+        // 4. Cached /api/auth/check response (saved by other modules' `insp_cache_user`)
+        try {
+          const cached = JSON.parse(localStorage.getItem('insp_cache_user') || 'null');
+          if (cached && cached.photoURL) return cached.photoURL;
+        } catch (e) { /* localStorage may be unavailable */ }
+        // 5. Roster service — the lead explorer's imgUrl. For new users this
+        //    is often empty until they save a profile photo.
         const svc = window.globalRosterService;
         if (svc && typeof svc.getExplorers === 'function') {
           const exp = svc.getExplorers()[0];
@@ -559,10 +584,11 @@
           title="Open user profile">
           <div style="position: relative; flex-shrink: 0;">
             <div data-pref-identity-avatar
-              style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: ${__hasAvatar ? `url('${__safeAvatarUrl}') center/cover no-repeat, linear-gradient(135deg, #667eea 0%, #764ba2 100%)` : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
-              <span data-pref-identity-initial style="${__hasAvatar ? 'display:none;' : 'display:flex; align-items:center; justify-content:center; width:100%; height:100%;'}">
+              style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
+              <span data-pref-identity-initial style="display:flex; align-items:center; justify-content:center; width:100%; height:100%; position:relative; z-index:1;">
                 ${__identity.initial || 'U'}
               </span>
+              ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:2; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onerror="this.remove();" />` : ''}
             </div>
             ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
           </div>
@@ -847,9 +873,16 @@
       fsBtn.setAttribute('aria-pressed', fullscreenInitial ? 'true' : 'false');
       fsBtn.title = fullscreenInitial ? 'Restore to normal size' : 'Expand to full screen';
       fsBtn.setAttribute('aria-label', fsBtn.title);
-      fsBtn.style.cssText = 'background: transparent; border: none; color: #aaa; width: 32px; height: 32px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, color 0.15s; margin: 0 4px 0 0; flex-shrink: 0;';
-      fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.1)'; this.style.color = '#fff'; };
-      fsBtn.onmouseout = function () { this.style.background = 'transparent'; this.style.color = '#aaa'; };
+      // margin-left:auto is the key: the modal-header is a flex container with
+      // justify-content: space-between, so without auto-margin the button would
+      // be pushed to the CENTER of the header rather than flush right next to
+      // the X. With margin-left:auto only the button + everything to its right
+      // (the close X) get pushed to the right edge — exactly the "top right
+      // corner, just before the X" placement requested.
+      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 34px; height: 34px; padding: 0; border-radius: 8px; cursor: pointer; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 10px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.22)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.45)'; this.style.transform = 'scale(1.05)'; };
+      fsBtn.onmouseout = function () { this.style.background = 'rgba(255,255,255,0.10)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.22)'; this.style.transform = 'scale(1)'; };
+      fsBtn.onmousedown = function () { this.style.transform = 'scale(0.94)'; };
       fsBtn.textContent = fullscreenInitial ? '⤡' : '⛶';
       const closeBtn = modalHeader.querySelector('.modal-close');
       if (closeBtn) modalHeader.insertBefore(fsBtn, closeBtn);
@@ -1138,8 +1171,14 @@
       // Shared gate so BOTH the IO observer AND the defensive scrollspy
       // sit out the initial scrollIntoView('start') driven by initialSection.
       // Without it, the scroll handler can race the default-active logic
-      // and overwrite the seed before the user has scrolled.
+      // and overwrite the seed before the user has scrolled. The gate
+      // clears on a 500ms timeout (rather than on the first observer fire)
+      // so a tall section like PLUGINS that never crosses a threshold during
+      // the initial scroll still gets the gate released — otherwise the
+      // scroll listener would stay frozen if the user opened prefs at the
+      // PLUGINS section and never saw a threshold-crossing event.
       let spyFirstFire = true;
+      setTimeout(() => { spyFirstFire = false; recomputeActive(); }, 500);
       const recomputeActive = () => {
         const containerTop = prefMain.getBoundingClientRect().top;
         let bestId = navItems[0].getAttribute('data-section-target');
@@ -1153,7 +1192,7 @@
         navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
       };
       const observer = new IntersectionObserver(() => {
-        if (spyFirstFire) { spyFirstFire = false; return; }
+        if (spyFirstFire) { return; }
         recomputeActive();
       }, { root: prefMain, threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '0px' });
       navItems.forEach(item => {
