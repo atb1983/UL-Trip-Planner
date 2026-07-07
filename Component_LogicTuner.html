@@ -5,6 +5,35 @@
    * Client-side logic for the Gear Logic Tuner.
    */
 
+  function safeGetPreviewFn() {
+    try {
+      if (typeof window.globalShowGearPreview === 'function') return window.globalShowGearPreview;
+    } catch (_) {}
+    try {
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentWindow && typeof iframe.contentWindow.globalShowGearPreview === 'function') {
+        return iframe.contentWindow.globalShowGearPreview;
+      }
+    } catch (_) {}
+    try {
+      const previewIframe = document.querySelector('#modal-body iframe');
+      if (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function') {
+        return previewIframe.contentWindow.globalShowGearPreview;
+      }
+    } catch (_) {}
+    try {
+      if (window.parent && typeof window.parent.globalShowGearPreview === 'function') {
+        return window.parent.globalShowGearPreview;
+      }
+    } catch (_) {}
+    try {
+      if (window.top && typeof window.top.globalShowGearPreview === 'function') {
+        return window.top.globalShowGearPreview;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   let cachedLogicHtml = null;
   window.cachedMasterGearList = null;
   window.cachedRichGearLibrary = null;
@@ -1124,11 +1153,7 @@
       ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
       : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
 
-    const previewFn =
-      (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
-      (iframe && iframe.contentWindow && typeof iframe.contentWindow.globalShowGearPreview === 'function' && iframe.contentWindow.globalShowGearPreview) ||
-      (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
-      (window.top    && typeof window.top.globalShowGearPreview    === 'function' && window.top.globalShowGearPreview);
+    const previewFn = safeGetPreviewFn();
     if (typeof previewFn === 'function') {
       previewFn({
         key: 'new_rule',
@@ -2548,11 +2573,7 @@
       return '-';
     }
 
-    const previewIframe = document.querySelector('#modal-body iframe');
-    const previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview) ||
-                    (previewIframe && previewIframe.contentWindow && typeof previewIframe.contentWindow.globalShowGearPreview === 'function' && previewIframe.contentWindow.globalShowGearPreview) ||
-                    (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview) ||
-                    (window.top && typeof window.top.globalShowGearPreview === 'function' && window.top.globalShowGearPreview);
+    const previewFn = safeGetPreviewFn();
     if (previewFn) {
       previewFn({
         key: key,
