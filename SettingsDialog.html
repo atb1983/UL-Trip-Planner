@@ -323,6 +323,8 @@
       window.globalResetLogicRule = window.parent.globalResetLogicRule;
       window.globalFilterLogicTable = window.parent.globalFilterLogicTable;
       window.globalToggleModifiedFilter = window.parent.globalToggleModifiedFilter;
+      if (typeof window.parent.globalAddNewLogicRulePrompt === 'function') window.globalAddNewLogicRulePrompt = window.parent.globalAddNewLogicRulePrompt;
+      if (typeof window.parent.globalShowGearPreview === 'function') window.globalShowGearPreview = window.parent.globalShowGearPreview;
     }
 
     // Trigger Logic Manager load if the parent function exists
