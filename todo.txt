@@ -11,15 +11,11 @@ Login,
 - preferences dialog
     - and fix the avatar image . it is not showing
 
- 
-Trip briefing
- - when trying to create a plan we show the preferences api keys, I guess this is because the user is trying to use a plugin but doesn´t have the api key. we should show a warning and gray out the plugin but we need to let the user continue , at least we should be able to see the trip_briefing if we cannot load the weather or something like that, we show a warning on that component but that is 
- 
 ⚙️ PACK LIST OPTIMIZER´s    
-
-    - bulk operations the delete, or the edit button, button is not working  for that table
-    
-    Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
+     - Font Size  feature is not working 
+    - bulk bar is not shown 
+    - bulk operations the delete, or the edit button, button is not working  for that table  
+    -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
     
   
 📦 GEAR INVENTORY
