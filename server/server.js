@@ -415,6 +415,15 @@ function loadScripts() {
     'ApiKeyManager.js',
     'PluginsPresenter.js',
     'UIController.js',
+    // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
+    // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
+    // file MIRRORS the MAP_CONFIG block in Config.js (see its header
+    // comment), so loading both into the server VM context throws
+    // "Identifier 'MAP_CONFIG' has already been declared" at server start.
+    // The server uses Config.js (it has the GAS-only PropertiesService bits
+    // the client doesn't need); the client loads Config_App.js in the
+    // browser. They share a name by design, NOT by collision.
+    'Config_App.js',
     // Browser-only auth page scripts — reference `window`/`document`/
     // `fetch` directly and would crash the VM context. The Login/
     // ForgotPassword/ResetPassword .html files now carry the same
