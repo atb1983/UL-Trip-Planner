@@ -1,0 +1,333 @@
+/**
+ * Unit tests for the `API.rpc` wrapper in `js/api.service.js`.
+ *
+ * The wrapper is the modern async/await replacement for the
+ * `google.script.run` polyfill in `Global_Core.html`. These tests pin down
+ * the contract that the migration phases (Phase 1+, per the per-file
+ * migration plan) will rely on:
+ *
+ *   1. Success     — resolves with `data.result`.
+ *   2. Network failure — rejects with the fetch error.
+ *   3. 200-OK-with-error — rejects with `new Error(data.error)`.
+ *                          (server/server.js RPC catch block uses
+ *                          `res.json({ error })` without a 4xx/5xx
+ *                          status, so the wrapper MUST explicitly
+ *                          reject here — a naive `fetch().then(r =>
+ *                          r.json())` would silently hand callers a
+ *                          `{ error }` object instead of a rejection.)
+ *   4. Iframe context — calls include `credentials: 'same-origin'` so
+ *                       session cookies are sent when the caller is
+ *                       inside a same-origin `<iframe srcdoc>` (e.g.
+ *                       AllGearManager, LogicTuner dialogs).
+ *
+ * Plus a few edge cases that bit us during development: HTTP 404 from
+ * an unknown method, non-JSON response bodies, multi-arg passthrough,
+ * empty method name, and that `data.result` of `null` resolves to
+ * `null` (not `undefined`, not a throw).
+ *
+ * Run with:    node js/api.service.tests.js
+ *              npm test
+ *
+ * Uses an inline `SimpleTester` to match the style of
+ * MissionWindowServiceTests.js — no external test framework dependency.
+ */
+
+'use strict';
+
+const path = require('path');
+const { rpc, API_BASE_URL } = require(path.join(__dirname, 'api.service.js'));
+
+// ─────────────────────────────────────────────────────────────────────────
+// SimpleTester — minimal no-deps test runner. Mirrors the style of
+// MissionWindowServiceTests.js so we don't pull in jest/vitest/node:test
+// just for this. Each test mutates `globalThis.fetch` and restores it.
+// ─────────────────────────────────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() {
+    this.passed = 0;
+    this.failed = 0;
+    this.failures = [];
+  }
+
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed;
+      this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+
+  assert(cond, msg) {
+    if (cond) {
+      this.passed++;
+    } else {
+      this.failed++;
+      this.failures.push(msg);
+      console.log(`  ✗ ${msg}`);
+    }
+  }
+
+  async assertThrows(fn, predicate, msg) {
+    try {
+      await fn();
+    } catch (err) {
+      const ok = predicate(err);
+      if (ok) { this.passed++; return; }
+      this.failed++;
+      this.failures.push(`${msg} (got error "${err && err.message}", did not match predicate)`);
+      console.log(`  ✗ ${msg} (got error "${err && err.message}", did not match predicate)`);
+      return;
+    }
+    this.failed++;
+    this.failures.push(`${msg} (no error thrown)`);
+    console.log(`  ✗ ${msg} (no error thrown)`);
+  }
+
+  async assertResolves(fn, predicate, msg) {
+    try {
+      const value = await fn();
+      const ok = predicate(value);
+      if (ok) { this.passed++; return; }
+      this.failed++;
+      this.failures.push(`${msg} (got ${JSON.stringify(value)})`);
+      console.log(`  ✗ ${msg} (got ${JSON.stringify(value)})`);
+    } catch (err) {
+      this.failed++;
+      this.failures.push(`${msg} (rejected with "${err && err.message}")`);
+      console.log(`  ✗ ${msg} (rejected with "${err && err.message}")`);
+    }
+  }
+
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) {
+      this.failures.forEach(f => console.log(`  - ${f}`));
+      return false;
+    }
+    return true;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Fetch-mock helpers. Restore the original fetch after every test so a
+// failure in one test doesn't poison the rest.
+// ─────────────────────────────────────────────────────────────────────────
+
+const realFetch = globalThis.fetch;
+let lastFetchCall = null; // { url, options } — for assertion in tests
+
+function setMockFetch(impl) {
+  lastFetchCall = null;
+  globalThis.fetch = async (url, options) => {
+    lastFetchCall = { url, options };
+    return impl(url, options);
+  };
+}
+
+function restoreFetch() {
+  globalThis.fetch = realFetch;
+  lastFetchCall = null;
+}
+
+function okJson(body) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => body
+  };
+}
+
+function errorStatus(status, body) {
+  return {
+    ok: false,
+    status,
+    json: async () => body || { error: `HTTP ${status}` }
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Tests
+// ─────────────────────────────────────────────────────────────────────────
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  // 1. Success ───────────────────────────────────────────────────────────
+  await tester.group('API.rpc — success', (t) => {
+    setMockFetch(() => okJson({ result: { userId: 'u_42', displayName: 'Alex' } }));
+
+    return t.assertResolves(
+      () => rpc('getUserProfileStats'),
+      v => v && v.userId === 'u_42' && v.displayName === 'Alex',
+      'resolves with data.result on a 200-OK response'
+    ).then(() => t.assert(
+      lastFetchCall && lastFetchCall.url === '/api/rpc',
+      'POSTs to /api/rpc'
+    )).then(() => {
+      const body = JSON.parse(lastFetchCall.options.body);
+      t.assert(body.method === 'getUserProfileStats', 'request body has the method name');
+      t.assert(Array.isArray(body.args) && body.args.length === 0, 'args is an empty array when called with no args');
+    }).finally(restoreFetch);
+  });
+
+  // 2. Network failure ───────────────────────────────────────────────────
+  await tester.group('API.rpc — network failure', (t) => {
+    const networkError = new TypeError('Failed to fetch');
+    setMockFetch(() => { throw networkError; });
+
+    return t.assertThrows(
+      () => rpc('getGearData'),
+      err => err === networkError,
+      'rejects with the exact fetch error (not a wrapped one)'
+    ).finally(restoreFetch);
+  });
+
+  // 3. 200-OK-with-error ─────────────────────────────────────────────────
+  await tester.group('API.rpc — 200-OK with { error } body', (t) => {
+    setMockFetch(() => okJson({ error: "RPC Method 'fooBar' not found" }));
+
+    return t.assertThrows(
+      () => rpc('fooBar'),
+      err => err instanceof Error && err.message === "RPC Method 'fooBar' not found",
+      'rejects with new Error(data.error) — polyfill parity'
+    ).finally(restoreFetch);
+  });
+
+  // 4. Iframe context — credentials ──────────────────────────────────────
+  await tester.group('API.rpc — iframe context', (t) => {
+    // Simulate the wrapper running inside a same-origin iframe by stubbing
+    // window.parent. The wrapper itself does NOT consult window.parent
+    // (the polyfill does, but the new RPC relies on fetch's
+    // `credentials: 'same-origin'` instead — simpler and the cookie is
+    // sent because the iframe shares the origin with the parent).
+    const realParent = globalThis.window && globalThis.window.parent;
+    if (!globalThis.window) globalThis.window = {};
+    globalThis.window.parent = { marker: 'parent-window-stub' };
+
+    setMockFetch(() => okJson({ result: true }));
+
+    return rpc('setMissionLockState', true)
+      .then(() => {
+        t.assert(
+          lastFetchCall && lastFetchCall.options.credentials === 'same-origin',
+          'fetch is called with credentials: "same-origin" so session cookies are sent from iframes'
+        );
+        t.assert(
+          lastFetchCall && lastFetchCall.url === '/api/rpc',
+          'POSTs to /api/rpc from iframe context (no parent fallback)'
+        );
+        const body = JSON.parse(lastFetchCall.options.body);
+        t.assert(
+          body.method === 'setMissionLockState' && body.args[0] === true,
+          'method + args are forwarded correctly from the iframe caller'
+        );
+      })
+      .catch(err => t.assert(false, `iframe test should not throw, got: ${err.message}`))
+      .finally(() => {
+        if (realParent === undefined) delete globalThis.window.parent;
+        else globalThis.window.parent = realParent;
+        restoreFetch();
+      });
+  });
+
+  // 5. HTTP 404 (unknown method) ─────────────────────────────────────────
+  await tester.group('API.rpc — HTTP 404 (unknown method)', (t) => {
+    setMockFetch(() => errorStatus(404, { error: "RPC Method 'noSuchFn' not found" }));
+
+    return t.assertThrows(
+      () => rpc('noSuchFn'),
+      err => err instanceof Error && /not found/i.test(err.message),
+      'rejects with the server\'s error message on 404'
+    ).finally(restoreFetch);
+  });
+
+  // 6. Non-JSON response ────────────────────────────────────────────────
+  await tester.group('API.rpc — non-JSON response (e.g. proxy HTML error page)', (t) => {
+    setMockFetch(() => ({
+      ok: true,
+      status: 200,
+      json: async () => { throw new SyntaxError('Unexpected token < in JSON at position 0'); }
+    }));
+
+    return t.assertThrows(
+      () => rpc('getSomething'),
+      err => err instanceof SyntaxError,
+      'rejects with the JSON parse error instead of silently returning garbage'
+    ).finally(restoreFetch);
+  });
+
+  // 7. Multi-arg passthrough ────────────────────────────────────────────
+  await tester.group('API.rpc — multi-arg passthrough', (t) => {
+    setMockFetch(() => okJson({ result: 'ok' }));
+
+    return rpc('seedCategoryServer', 'Master Gear', [['Item A', 100], ['Item B', 200]], { flag: true })
+      .then(() => {
+        const body = JSON.parse(lastFetchCall.options.body);
+        t.assert(body.args.length === 3, 'all positional args are forwarded');
+        t.assert(body.args[0] === 'Master Gear', 'first arg forwarded as-is');
+        t.assert(Array.isArray(body.args[1]) && body.args[1][0][0] === 'Item A', 'nested arrays survive JSON roundtrip');
+        t.assert(body.args[2] && body.args[2].flag === true, 'object arg forwarded');
+      })
+      .catch(err => t.assert(false, `multi-arg test should not throw, got: ${err.message}`))
+      .finally(restoreFetch);
+  });
+
+  // 8. Empty / invalid method name ──────────────────────────────────────
+  await tester.group('API.rpc — argument validation', (t) => {
+    setMockFetch(() => okJson({ result: null }));
+    return Promise.all([
+      t.assertThrows(
+        () => rpc(''),
+        err => err instanceof Error && /method/i.test(err.message),
+        'empty method name rejects with a clear error'
+      ),
+      t.assertThrows(
+        () => rpc(null),
+        err => err instanceof Error && /method/i.test(err.message),
+        'null method name rejects with a clear error'
+      ),
+      t.assertThrows(
+        () => rpc(undefined),
+        err => err instanceof Error && /method/i.test(err.message),
+        'undefined method name rejects with a clear error'
+      ),
+      t.assertThrows(
+        () => rpc(123),
+        err => err instanceof Error && /method/i.test(err.message),
+        'non-string method name rejects with a clear error'
+      ),
+    ]).finally(restoreFetch);
+  });
+
+  // 9. Null result is NOT an error ─────────────────────────────────────
+  await tester.group('API.rpc — data.result = null is a valid success', (t) => {
+    setMockFetch(() => okJson({ result: null }));
+
+    return t.assertResolves(
+      () => rpc('clearMissionState'),
+      v => v === null,
+      'resolves with null (not undefined, not a thrown error) when the RPC legitimately returns null'
+    ).finally(restoreFetch);
+  });
+
+  // ─────────────────────────────────────────────────────────────────────
+  return tester.report();
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Entry point
+// ─────────────────────────────────────────────────────────────────────────
+
+runTests()
+  .then(ok => {
+    restoreFetch(); // belt + suspenders
+    process.exit(ok ? 0 : 1);
+  })
+  .catch(err => {
+    restoreFetch();
+    console.error('Test runner crashed:', err);
+    process.exit(2);
+  });

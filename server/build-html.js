@@ -173,7 +173,14 @@ function build() {
       fs.mkdirSync(publicJsDir, { recursive: true });
     }
 
-    const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js'));
+    // Exclude `*.tests.js` from the production bundle — test files are run
+    // directly by `node` (or `npm test`) from the source tree and have no
+    // place in the deployed `public/js/` output. The same pattern is
+    // pre-existing for `MissionWindowServiceTests.js` which sits at the
+    // repo root (not in `js/`) and so accidentally avoided the copy; new
+    // tests added under `js/` would have shipped to users without this
+    // filter.
+    const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js') && !f.endsWith('.tests.js'));
     jsFiles.forEach(file => {
       fs.copyFileSync(
         path.join(jsDir, file),

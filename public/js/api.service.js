@@ -37,6 +37,66 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
 }
 
 /**
+ * Generic RPC client — the modern async/await replacement for the
+ * `google.script.run` polyfill in `Global_Core.html`. Migrated call sites
+ * can `await API.rpc('method', arg1, arg2)` instead of building
+ * `.withSuccessHandler().withFailureHandler()` chains. The polyfill stays
+ * in place until every call site is migrated, so existing code is
+ * unaffected.
+ *
+ * Semantics intentionally match the polyfill so migrated sites can
+ * drop-in replace the old pattern:
+ *   - Resolves with `data.result` on success.
+ *   - Throws `new Error(data.error)` when the server returns a 200-OK
+ *     body of `{ error: "..." }` (the RPC catch block in server/server.js
+ *     uses `res.json({ error: err.message })` without a 4xx/5xx status,
+ *     so a naive `fetch().then(r => r.json())` would silently hand the
+ *     caller a `{ error }` object instead of a rejection).
+ *   - Throws on `!response.ok` (e.g. 404 when the method is not found).
+ *   - Throws on fetch network failures (offline, CORS, etc).
+ *   - Throws on non-JSON responses (HTML error page from a proxy, 502
+ *     without a body, etc).
+ *   - Sends the session cookie via `credentials: 'same-origin'` so
+ *     calls initiated from inside a same-origin iframe (e.g. the
+ *     AllGearManager or LogicTuner dialogs rendered into
+ *     `<iframe srcdoc>` by `globalShowWebAppModal`) still authenticate
+ *     against the express-session middleware.
+ */
+async function rpc(method, ...args) {
+  if (typeof method !== 'string' || method.length === 0) {
+    throw new Error('API.rpc: method name must be a non-empty string');
+  }
+
+  let response;
+  try {
+    response = await fetch('/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ method, args })
+    });
+  } catch (err) {
+    // Network failure (offline, DNS, blocked by browser, etc).
+    // The polyfill routes this through `.withFailureHandler(err)`.
+    console.error(`[API.rpc] network failure for ${method}:`, err);
+    throw err;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch (err) {
+    console.error(`[API.rpc] non-JSON response from ${method} (status ${response.status}):`, err);
+    throw err;
+  }
+
+  if (!response.ok || data.error) {
+    throw new Error(data.error || `API.rpc: ${method} failed with HTTP ${response.status}`);
+  }
+  return data.result;
+}
+
+/**
  * Favorite Places API
  */
 const FavoritePlacesAPI = {
@@ -147,6 +207,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     FavoritePlacesAPI,
     TripLogsAPI,
+    rpc,
     checkHealth,
     API_BASE_URL
   };
@@ -158,6 +219,7 @@ if (typeof window !== 'undefined') {
     FavoritePlacesAPI,
     TripLogsAPI,
     ImportAPI,
+    rpc,
     checkHealth,
     API_BASE_URL
   };
