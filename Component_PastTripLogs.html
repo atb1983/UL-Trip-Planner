@@ -2,21 +2,24 @@
 <div id="trip-logs-overlay" class="modal-overlay hidden" onclick="globalClosePastLogs()">
   <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
     <div class="modal-header">
-      <h3>📜 PAST TRIP LOGS</h3>
+      <h3 id="trip-logs-title" class="trip-logs-header-title">📜 PAST TRIP LOGS</h3>
       <button class="past-logs-fullscreen-btn" data-past-logs-fullscreen-btn="1" onclick="globalTogglePastLogsFullscreen()" aria-label="Expand to full screen" title="Expand to full screen" aria-pressed="false">⛶</button>
-      <span class="modal-close" onclick="globalClosePastLogs()">&times;</span>
+      <span class="modal-close" onclick="globalClosePastLogs()" aria-label="Close past trip logs" role="button" tabindex="0">&times;</span>
     </div>
     <div class="logs-search-wrapper">
-      <span class="logs-search-icon">🔍</span>
-      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="window.globalFilterTripLogs(this.value)">
-      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()">
+      <div class="logs-search-input-wrap">
+        <span class="logs-search-icon" aria-hidden="true">🔍</span>
+        <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+        <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
+      </div>
+      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
         <option value="date">📅 Sort by Date</option>
         <option value="distance">📏 Sort by Distance</option>
-        <option value="score">🛡️ Sort by Safety</option>
+        <option value="score">🛡️ Sort by Safety Score</option>
       </select>
-      <div class="logs-view-toggle">
-        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
-        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📝</button>
+      <div class="logs-view-toggle" role="group" aria-label="View mode">
+        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
+        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
       </div>
     </div>
     <div id="logs-list-container" class="logs-list"></div>
@@ -74,6 +77,200 @@
     margin-left: 0;
     margin-right: 0;
   }
+
+  /* ── Past Trip Logs UX audit additions ──────────────────────────────
+     Header overflow, search input wrap, clear button, mobile responsive
+     stack, timeline group headers, and empty-state CTA. Mobile breakpoint
+     is 540px so iPad portrait (768px) still gets the desktop horizontal
+     toolbar. All rules are scoped to #trip-logs-overlay so they don't
+     leak into unrelated modals that may share class names. */
+
+  /* Header title — ellipsize on narrow viewports so the fullscreen + close
+     buttons never get pushed past the modal's right edge. */
+  #trip-logs-overlay .trip-logs-header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-right: 10px;
+  }
+
+  /* Search input wrap — hosts the leading icon + trailing clear button in a
+     positioned container so they stay anchored to the input as it resizes. */
+  #trip-logs-overlay .logs-search-input-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  #trip-logs-overlay .logs-search-input-wrap .logs-search-icon {
+    left: 12px;
+    top: 50%;
+  }
+  #logs-search-input {
+    padding-right: 40px;
+    width: 100%;
+    min-width: 0;
+  }
+  #trip-logs-overlay .logs-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: #aaa;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+    z-index: 2;
+  }
+  #trip-logs-overlay .logs-search-clear:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+  }
+  #trip-logs-overlay .logs-search-clear:active {
+    transform: translateY(-50%) scale(0.92);
+  }
+
+  /* Mobile: stack search input + sort + view toggle vertically and bump
+     tap targets to ≥44px per WCAG 2.5.5 / iOS HIG. Activates below 540px
+     so small windows and most phones land on this layout. */
+  @media (max-width: 540px) {
+    #trip-logs-overlay .logs-search-wrapper {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    #trip-logs-overlay .logs-search-input-wrap {
+      flex: 1 1 100%;
+      order: 1;
+    }
+    #trip-logs-overlay .logs-sort-select {
+      flex: 1 1 calc(100% - 90px);
+      order: 2;
+      height: 44px !important;
+      line-height: 42px !important;
+      width: auto !important;
+    }
+    #trip-logs-overlay .logs-view-toggle {
+      flex: 0 0 82px;
+      order: 3;
+      margin-left: auto;
+    }
+    #trip-logs-overlay #logs-search-input {
+      height: 44px;
+      line-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+      flex: 1 1 auto;
+    }
+    #trip-logs-overlay .view-mode-btn {
+      width: 44px !important;
+      height: 44px !important;
+      font-size: 18px !important;
+    }
+    #trip-logs-overlay .timeline-group-header {
+      padding: 8px 14px;
+      font-size: 11px;
+    }
+  }
+
+  /* Card view: ellipsize long trip titles so a 60-char title doesn't push
+     the stats bar off the card. (List view already has this rule applied
+     to .row-title in Styles.html.) */
+  #trip-logs-overlay .trip-log-history-card .mission-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* Timeline group header — sticky Year+Month separator between trip
+     batches in list view. Sits at the top of the .logs-list scroll
+     container; holds sticky while the user scrolls through that
+     month's rows, then the next month's header pushes it up. */
+  #trip-logs-overlay .timeline-group-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: rgba(11, 15, 25, 0.92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 9px 14px;
+    margin: 4px 0 6px 0;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+  }
+  #trip-logs-overlay .timeline-group-header:first-of-type {
+    margin-top: 0;
+  }
+  #trip-logs-overlay .timeline-group-icon { font-size: 14px; }
+  #trip-logs-overlay .timeline-group-label { flex: 1; min-width: 0; }
+  #trip-logs-overlay .timeline-group-count {
+    color: #888;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+
+  /* View-mode aria-pressed support — when aria-pressed="true", give the
+     button a subtle accent outline so the active mode is visually
+     distinguishable even without focus on the button. */
+  #trip-logs-overlay .view-mode-btn[aria-pressed="true"] {
+    background: var(--accent) !important;
+    opacity: 1;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  /* Empty state CTA — converts the 🤷 empty list into a proactive
+     starting point. Click triggers globalStartFreshTrip so users landing
+     on an empty history get a one-tap path back to planning. */
+  #trip-logs-overlay .empty-state-cta {
+    background: linear-gradient(135deg, var(--accent), #2980b9);
+    color: #fff;
+    margin: 18px auto 0 auto;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    width: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25);
+  }
+  #trip-logs-overlay .empty-state-cta:hover {
+    filter: brightness(1.1);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+  }
 </style>
 <script>
 /**
@@ -124,4 +321,7 @@
   } catch (e) { /* storage may be unavailable */ }
 })();
 </script>
-<div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->
+<!-- (The `<div id="logs-details-toggle-label">` placeholder was removed in the
+     Past Trip Logs UX audit — it never had any content or styles and the JS
+     that referenced it was dead code. Renderer sync still works via
+     journalRepo + globalRenderTripLogs in Client_Journal.html.) -->

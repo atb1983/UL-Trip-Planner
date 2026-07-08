@@ -1583,21 +1583,21 @@
    */
   function globalRenderTripLogs(query = '') {
     const viewMode = localStorage.getItem('logs_view_mode') || 'card'; // No change here
-    const showDetails = true; // Always show stats
+    const showDetails = true; // Always show stats — the details-toggle UI was
+                              // removed in the Past Trip Logs UX audit; this
+                              // flag is kept so the stats chip stays on by
+                              // default without re-adding the dead checkbox.
 
-    // Sync toggle buttons
+    // Sync toggle buttons (visual + aria-pressed for SR users)
     document.querySelectorAll('.view-mode-btn').forEach(btn => {
       const btnMode = btn.id.replace('logs-view-', '');
-      btn.classList.toggle('active', btnMode === viewMode);
+      const isActive = btnMode === viewMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    // Sync Details Toggle visibility and state
-    const detailsToggle = document.getElementById('logs-show-details-toggle');
-    const detailsToggleLabel = document.getElementById('logs-details-toggle-label');
-    if (detailsToggle) detailsToggle.checked = showDetails;
-    if (detailsToggleLabel) {
-      detailsToggleLabel.style.display = (viewMode === 'list') ? 'flex' : 'none';
-    }
+    // (Old `detailsToggle` + `detailsToggleLabel` lookups removed —
+      // those DOM nodes never existed; the references were dead code.)
 
     const allLogs = journalRepo.getAll();
     // Map entries with their original index to ensure actions (view/delete) target the correct record
@@ -1613,9 +1613,12 @@
       <div class="logs-empty-state">
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
         <p style="font-size: 16px; font-weight: bold;">No Past Missions Logged Yet!</p>
-        <p style="font-size: 12px; color: #888;">Complete a trip to see it appear here.</p>
+        <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Complete a trip to see it appear here.</p>
+        <button type="button" onclick="window.globalStartFreshTrip()" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
       </div>
     `;
+      // Sync the search clear button in case the modal is being re-opened with a stale query.
+      window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
       return;
     }
 
@@ -1639,33 +1642,55 @@
     }
 
     container.innerHTML = '';
-    if (logs.length === 0) container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.5;">No results match your search.</div>';
+    if (logs.length === 0) {
+      const trimmed = (query || '').trim();
+      // Escape HTML-sensitive characters before echoing the user's query
+      // back, so a malicious angle-bracket payload can't break out of the
+      // surrounding markup or run script in the modal context.
+      const escapedQ = trimmed.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      container.innerHTML = `
+        <div class="logs-empty-state">
+          <div style="font-size: 32px; margin-bottom: 10px;">🔍</div>
+          <p style="font-size: 14px; font-weight: bold; margin-bottom: 5px;">No results match your search.</p>
+          ${trimmed ? `<p style="font-size: 12px; color: #888; margin-bottom: 15px;">Query: <b>"${escapedQ}"</b></p>` : '<p style="font-size: 12px; color: #888; margin-bottom: 15px;">Try clearing the search or pick a wider date range.</p>'}
+          <button type="button" onclick="window.globalClearLogSearch()" class="empty-state-cta">CLEAR SEARCH</button>
+        </div>`;
+      window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
+      return;
+    }
 
-    logs.forEach((logEntry, index) => {
-      if (viewMode === 'list') {
-        const dateObj = new Date(logEntry.timestamp);
-        const day = dateObj.toLocaleDateString('en-GB', { day: '2-digit' });
-        const mon = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+    /** ── List-mode row builder ──────────────────────────────────────────
+     * Pulled out so the timeline grouping loop and the (future) per-group
+     * sub-batches stay readable. Builds a single .trip-log-history-card
+     * element ready to append to the timeline group. */
+    function buildListRow(logEntry) {
+      const dateObj = new Date(logEntry.timestamp);
+      const day = dateObj.toLocaleDateString('en-GB', { day: '2-digit' });
+      const mon = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+      // Audit fix #3: include the year so trips from different years don't
+      // look identical. Rendered smaller/dimmer so the day stays dominant.
+      const year = dateObj.toLocaleDateString('en-GB', { year: 'numeric' });
 
-        const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
-        const score = logEntry.missionParams?.briefing?.score?.value || '--';
-        const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71'; // No change here
-        const reflectionEmoji = { 'learning': '🧠', 'success': '✅', 'epic': '🏆' }[logEntry.overallReflection] || '';
-        const intensity = logEntry.actualIntensity || 'moderate';
-        const intensityIcon = { 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[intensity] || '🥾';
+      const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
+      const score = logEntry.missionParams?.briefing?.score?.value || '--';
+      const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71'; // No change here
+      const reflectionEmoji = { 'learning': '🧠', 'success': '✅', 'epic': '🏆' }[logEntry.overallReflection] || '';
+      const intensity = logEntry.actualIntensity || 'moderate';
+      const intensityIcon = { 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[intensity] || '🥾';
 
-        // Gear Stats Calculation (Pack Weight & Item Count)
-        const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
-        // Use measured actual weight if available, otherwise fallback to sum of packable items
-        const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-        const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
+      // Gear Stats Calculation (Pack Weight & Item Count)
+      const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
+      // Use measured actual weight if available, otherwise fallback to sum of packable items
+      const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+      const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
 
-        const row = document.createElement('div');
-        row.className = 'trip-log-history-card';
-        row.setAttribute('data-original-index', logEntry.originalIndex);
-        row.innerHTML = ` <!-- No change here -->
-          <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div> <!-- No change here -->
-        <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div> <!-- No change here -->
+      const row = document.createElement('div');
+      row.className = 'trip-log-history-card';
+      row.setAttribute('data-original-index', logEntry.originalIndex);
+      row.innerHTML = `
+          <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div><div style="font-size:7px; opacity:0.4; margin-top:1px;">${year}</div></div>
+        <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
         <div class="row-info">
           <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'} ${reflectionEmoji}</div>
             <div class="row-meta">${vibe} &bull; ${intensityIcon} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h &bull; ${statsHtml}</div>
@@ -1676,11 +1701,11 @@
           <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
           <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
-        container.appendChild(row);
+      return row;
+    }
 
-        return;
-      }
-
+    /** ── Card-mode row builder ────────────────────────────────────────── */
+    function buildCardRow(logEntry) {
       const missionSummary = logEntry.missionParams;
 
       // Use the full missionParams directly, as it now contains all necessary data
@@ -1718,22 +1743,116 @@
       logCard.className = 'trip-log-history-card';
       logCard.setAttribute('data-original-index', logEntry.originalIndex);
       logCard.innerHTML = cardHtml;
-      container.appendChild(logCard);
-    }); // No change here
+      return logCard;
+    }
+
+    if (viewMode === 'list' && sortVal === 'date') {
+      // ── Timeline grouping (audit fix #4) ──────────────────────────────
+      // Group into Year + Month buckets keyed by `YYYY-MM` (lexical sort
+      // equals chronological). Each group gets a sticky
+      // .timeline-group-header above its rows so the user knows which
+      // month they're scrolling through.
+      //
+      // Only emit month headers under the default "Sort by Date" mode.
+      // Distance / Score sorts reorder rows across months, so headers
+      // would scatter trips like "August → August → July" and stop
+      // making sense. (Code-review finding M2.)
+      const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June',
+                           'July', 'August', 'September', 'October', 'November', 'December'];
+      const groups = new Map();
+      logs.forEach(logEntry => {
+        const d = new Date(logEntry.timestamp);
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+        const label = `${MONTH_LABELS[m]} ${y}`;
+        if (!groups.has(key)) groups.set(key, { label, entries: [] });
+        groups.get(key).entries.push(logEntry);
+      });
+
+      // Sort groups newest-first. Each .entries array is in date order
+      // because we sorted `logs` chronologically above.
+      const sortedGroupKeys = Array.from(groups.keys()).sort((a, b) => b.localeCompare(a));
+      sortedGroupKeys.forEach(key => {
+        const group = groups.get(key);
+        const header = document.createElement('div');
+        header.className = 'timeline-group-header';
+        header.setAttribute('role', 'separator');
+        header.setAttribute('aria-label', group.label);
+        const n = group.entries.length;
+        // Escape "&" first so the order doesn't double-escape later replacements.
+        const safeLabel = group.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        header.innerHTML = `
+          <span class="timeline-group-icon" aria-hidden="true">📅</span>
+          <span class="timeline-group-label">${safeLabel}</span>
+          <span class="timeline-group-count" aria-hidden="true">${n} trip${n === 1 ? '' : 's'}</span>
+        `;
+        container.appendChild(header);
+
+        group.entries.forEach(logEntry => {
+          container.appendChild(buildListRow(logEntry));
+        });
+      });
+    } else if (viewMode === 'list') {
+      // Non-date sort under list view: skip the month headers entirely and
+      // emit rows in the user's chosen sort order. (Code-review finding M2.)
+      logs.forEach(logEntry => {
+        container.appendChild(buildListRow(logEntry));
+      });
+    } else {
+      // Card mode: keep simple — the card already groups by itself visually,
+      // and timeline break-ups read as noise on the gallery layout.
+      logs.forEach(logEntry => {
+        container.appendChild(buildCardRow(logEntry));
+      });
+    }
+
+    // Sync the search clear button so it matches the active query (visible
+    // when query has text, hidden when empty). Called at the end of every
+    // render pass so opening the modal or toggling sort also refreshes the
+    // clear button's visibility without needing a separate input event.
+    window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
   }
   window.globalRenderTripLogs = globalRenderTripLogs;
 
   function globalSetLogsViewMode(mode) {
     localStorage.setItem('logs_view_mode', mode);
+    // Sync the visual + aria-pressed state via globalRenderTripLogs
+    // (which now also updates aria-pressed on each toggle button).
     globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
   }
   window.globalSetLogsViewMode = globalSetLogsViewMode;
 
-  function globalToggleHistoryDetails(checked) {
-    localStorage.setItem('logs_show_details', checked);
-    globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+  /**
+   * Toggles the search input's clear (×) button based on the current query.
+   * Hidden when the query is empty; visible when there's anything to clear.
+   * Called from the inline `oninput` handler on #logs-search-input and from
+   * globalRenderTripLogs so opening / re-rendering the modal refreshes state.
+   */
+  function globalToggleSearchClear(value) {
+    const btn = document.getElementById('logs-search-clear');
+    if (!btn) return;
+    const hasValue = !!(value && String(value).trim());
+    btn.classList.toggle('hidden', !hasValue);
   }
-  window.globalToggleHistoryDetails = globalToggleHistoryDetails;
+  window.globalToggleSearchClear = globalToggleSearchClear;
+
+  /**
+   * Clears the search input value, re-runs the filter (which falls back to
+   * no filter), and returns focus to the input so the user can immediately
+   * type a new query. Called by the ✕ button and by the no-results
+   * empty-state CTA.
+   */
+  function globalClearLogSearch() {
+    const input = document.getElementById('logs-search-input');
+    if (!input) return;
+    input.value = '';
+    // Re-run the filter with an empty query so the full list re-renders.
+    window.globalFilterTripLogs('');
+    window.globalToggleSearchClear('');
+    input.focus();
+  }
+  window.globalClearLogSearch = globalClearLogSearch;
 
   function globalSortTripLogs() {
     globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
