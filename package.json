@@ -11,7 +11,7 @@
     "check:html-scripts": "node scripts/check-inline-scripts.mjs",
     "check:all": "npm run lint && npm run check:html-scripts",
     "check:install-precommit": "bash scripts/install-precommit.sh",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node js/api.service.tests.js",
     "assets:generate": "python3 scripts/generate-brand-assets.py",
     "assets:update-sources": "python3 scripts/update-favicons.py sources",
     "assets:update-static": "python3 scripts/update-favicons.py static",
