@@ -9,12 +9,17 @@
   <!-- Inlined via GAS include() (NOT external <script src="/...">) so Firefox
        DevTools does not try to resolve a source-map URL on a script that
        resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
-       See also: includes of Config_App.js below — same wrapping pattern. -->
+       See also: includes of Config_App.js below — same wrapping pattern.
+       The explicit `.js` extension here is REQUIRED: GAS's HtmlService
+       include() helper falls back to `<name>.html` when no extension is
+       supplied, but only `ApiKeyManager.js` / `PluginsPresenter.js` exist
+       in the project (no .html wrappers). Omitting the extension triggers
+       `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script>
-  <?!= include('ApiKeyManager'); ?>
+  <?!= include('ApiKeyManager.js'); ?>
   </script>
   <script>
-  <?!= include('PluginsPresenter'); ?>
+  <?!= include('PluginsPresenter.js'); ?>
   </script>
 </head>
 
