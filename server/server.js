@@ -96,7 +96,12 @@ const context = vm.createContext({
           if (key === "MONGODB_API_KEY") {
             return process.env.MONGO_URI;
           }
-          // Prioritize user-specific API keys if they exist in the current context
+          // Prioritize user-specific API keys if they exist in the current context.
+          // (OPENROUTE_KEY is intentionally NOT in this dispatcher — there's no
+          // per-user schema field for openrouteservice today, and adding the
+          // entry would leak `process.env.OPEN_ROUTE_KEY` to GAS-side readers
+          // running under non-dev sessions. OPEN_ROUTE_KEY is delivered only
+          // via the dev-only `devEnvKeys` slot on GET /api/auth/api-keys.)
           const userKeyMap = { 'OPENWEATHER_KEY': 'openweather', 'NASA_API_KEY': 'nasa', 'IPGEOLOCATION_KEY': 'ipgeolocation' };
           if (context.currentUser && !context.currentUser.isDeveloper && context.currentUser.apiKeys && context.currentUser.apiKeys[userKeyMap[key]]) {
             return context.currentUser.apiKeys[userKeyMap[key]];
@@ -888,7 +893,33 @@ function setupAuthentication() {
         return res.status(404).json({ error: 'User not found' });
       }
       // No need to select apiKeys as it's not default false in the schema
-      res.json({ apiKeys: user.apiKeys || {}, isDeveloper: user.isDeveloper });
+      //
+      // devEnvKeys: opt-in developer-only override sourced from the server
+      // environment (currently `OPEN_ROUTE_KEY` → `openrouteservice`). The
+      // client in-app map reads `data.devEnvKeys.openrouteservice` on boot
+      // (cache: `window.__developerEnvApiKeys`) and uses it as a fallback
+      // for the OpenRouteService API key when no localStorage key is set
+      // for the dev session. We deliberately leave this empty for
+      // non-developers — a non-dev user shouldn't be able to sniff whether
+      // the server has an `OPEN_ROUTE_KEY` configured at all.
+      //
+      // The env-var pull mirrors the `getProperty` normalization just above
+      // (trim → strip trailing `;` → unquote matched-wrapped `"` or `'`).
+      // Failing to normalize here would mean the client sees a key like
+      // `"abc123"` with literal quote characters while GAS-side readers of
+      // the same env var would see `abc123`. Both consumers should agree on
+      // the unquoted value.
+      const devEnvKeys = (() => {
+        if (!user.isDeveloper) return {};
+        let val = process.env.OPEN_ROUTE_KEY || '';
+        val = val.trim();
+        if (val.endsWith(';')) val = val.slice(0, -1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        return { openrouteservice: val };
+      })();
+      res.json({ apiKeys: user.apiKeys || {}, isDeveloper: user.isDeveloper, devEnvKeys });
     } catch (err) {
       console.error('Get API keys error:', err);
       res.status(500).json({ error: 'Failed to retrieve API keys.' });

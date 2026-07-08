@@ -314,8 +314,77 @@
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
+  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
+  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
+  // the in-app map's ORS foot-hiking routing can fall back to the
+  // developer's shared env value when no localStorage key is set.
+  //
+  // Idempotent / promise-cached: only one /api/auth/api-keys request is
+  // ever in flight, regardless of how many callers race against boot
+  // (module load, user-info refresh, opportunistic re-fetch). The
+  // promise resolves once; later callers receive the same cached value.
+  //
+  // Fired at module load (further down in this file) so the cache is
+  // warm before any user can click 🗺️. If unauthenticated at boot the
+  // request 302-redirects to /login.html and the catch populates the
+  // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
+  // success handler below then refills it.
+  function globalFetchDeveloperEnvApiKeys() {
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    // Coalesce concurrent in-flight calls so a module-load fire + a
+    // same-tick post-login fire share one network round-trip. Once
+    // the promise settles we NULL the cached promise so subsequent
+    // calls fire fresh — but we ALSO track `isDeveloper` at
+    // resolve-time so globalUpdateUserInfo's re-fire can skip the
+    // round-trip when the dev flag hasn't changed (e.g. menu-open
+    // pings from globalApplyPlugins that ask "is user still dev?").
+    if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
+      return window.__developerEnvApiKeysPromise;
+    }
+    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
+      .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
+      .then(d => {
+        const isDev = !!(d && d.isDeveloper);
+        const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        window.__developerEnvApiKeys = devKeys;
+        // Track the dev flag alongside the cache so the calling code
+        // can compare and skip a re-fire when nothing relevant has
+        // changed. We deliberately don't include `user.id` in this
+        // comparison — /api/auth/api-keys doesn't return the user
+        // document, and the flag flip covers the dev→non-dev and
+        // non-dev→dev transitions we're protecting against.
+        //
+        // Source-domain-only race note: the flag transitions through
+        // `undefined (pre-resolve) → false (unauth catch settled) →
+        // true (authed response)`. globalUpdateUserInfo reads the
+        // current value with `!!window.__developerEnvApiKeysIsDev`,
+        // so any undefined→false or false→true flip in the cache is
+        // a guaranteed re-fire (since the gate compares against the
+        // current user.devFlag). Coalescing on the in-flight Promise
+        // keeps concurrent calls to one round-trip.
+        window.__developerEnvApiKeysIsDev = isDev;
+        window.__developerEnvApiKeysPromise = null;
+        return devKeys;
+      })
+      .catch(() => {
+        window.__developerEnvApiKeys = {};
+        window.__developerEnvApiKeysIsDev = false;
+        window.__developerEnvApiKeysPromise = null;
+        return {};
+      });
+    return window.__developerEnvApiKeysPromise;
+  }
+  window.globalFetchDeveloperEnvApiKeys = globalFetchDeveloperEnvApiKeys;
+  // Kick off at script-load time so the dev fallback is ready before
+  // any user interaction. The helper itself short-circuits when fetch
+  // isn't a function, so no defensive wrapper is needed here.
+  globalFetchDeveloperEnvApiKeys();
+
   function globalUpdateUserInfo() {
     // Fetch user info from server
+    // (`devEnvKeys` cache is also repopulated in the success handler
+    // below via globalFetchDeveloperEnvApiKeys — that call is the
+    // idem-potent helper that fires once at module load time too.)
     fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
@@ -388,6 +457,19 @@
           window.globalUpdateUserAvatar();
 
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
+
+          // Repopulate the developer-only env API keys cache now that we
+          // know the user is authenticated and what their developer flag
+          // is. Use the cache's `isDeveloper` snapshot to skip the
+          // round-trip when the dev flag hasn't changed (e.g. menu-open
+          // pings). Only the dev→non-dev boundary forces a refresh —
+          // important because a stale dev cache otherwise leaks across
+          // logout/login.
+          const devFlagNow = !!user.isDeveloper;
+          const devFlagCached = !!window.__developerEnvApiKeysIsDev;
+          if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+            window.globalFetchDeveloperEnvApiKeys();
+          }
         }
       })
       .catch(err => console.error('Failed to fetch user info:', err));
