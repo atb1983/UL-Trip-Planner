@@ -28,12 +28,6 @@ saved locations dialog
  - discovery tab shows teh view all on map button shows at the bottom of the table. we need to match the favourite tab , we show that button next to the search/(filter)
  - discovery view element on map doesn´t work
 
-
- - Source map error: Error: URL constructor:  is not a valid URL.
-Stack in the worker:resolveSourceMapURL@resource://devtools/client/shared/source-map-loader/utils/fetchSourceMap.js:56:22
-getOriginalURLs@resource://devtools/client/shared/source-map-loader/source-map.js:75:24
-workerHandler/</<@resource://devtools/client/shared/worker-utils.js:115:52
-workerHandler/<@resource://devtools/client/shared/worker-utils.js:113:13
  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
 
 
@@ -52,20 +46,18 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
- - option to enable or disable the sticky header
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
          - add new rule works but can we have a some soft refresh instead of refreshing the whole dialog?
 
-- import CSV or export CSV put them under a plugin
+- import CSV or export CSV put them under a plugin, add it to the plugin manager option
 
  ✏️ Edit Gear Item
    - add the quick edit toggle so we can switch between those dialog
 
 📦 GEAR INVENTORY
-- can we have the tour option here too ?
- - on the settings panel, show a table header sticky  enable or disable option
  - agm-info-close doesn´t seem to be placed vertically centered and the close button doesn´t work
- use the  the following style bstyle="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for Cycling 🚴</button> style
+- import CSV or export CSV put them under a plugin, add it to the plugin manager option
+
 
 👕 Tune Gear Suggestion
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
@@ -127,14 +119,7 @@ Step 3
 
 ## 🎨 UI/UX & Layout Enhancements
 
-### 1. The "Sticky Figure" & Visual Loading States
-
-* **Interactive Silhouette:** Since you're replacing the stick figure with a more realistic body/companion silhouette, make it an interactive heatmap or zone selector. Clicking the feet could filter the FAVOURITE LOCATIONS to socks/shoes; clicking the torso targets layers.
 * **Skeleton Loaders for the Dashboard:** Instead of a generic loading spinner or progress text, use modern skeleton states that mimic the dashboard blocks. It reduces perceived waiting time significantly while your backend processes server data.
-
-
----
-
 
 ---
 

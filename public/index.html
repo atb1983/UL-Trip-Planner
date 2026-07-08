@@ -11175,15 +11175,8 @@ if (typeof window !== 'undefined') {
           ${(hasDog && gear.dog !== '-') ? `
             <!-- Separated Dog Frame -->
             <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-            <!-- Scaled up Dog Shape -->
-            <g transform="translate(138, 120) scale(1.65)">
-              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-            </g>
+            <!-- Realistic Dog Silhouette -->
+            <path d="M 147 158 C 145 158 143 152 143 146 C 143 137 150 131 153 127 C 155 124 156 120 159 120 C 160 120 162 123 162 126 C 164 126 165 125 167 125 C 168 125 170 128 170 129 C 173 132 175 135 175 138 C 175 142 172 146 174 149 C 175 152 180 155 180 158 C 177 161 171 161 168 158 C 165 155 162 152 160 152 C 158 152 156 155 155 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
           ` : ''}
 
           <circle cx="100" cy="65" r="6" class="preview-hotspot hs-tent" data-layer="tent"/>
@@ -11241,15 +11234,15 @@ if (typeof window !== 'undefined') {
         <line x1="130" y1="88" x2="142" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
         <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
 
-        <!-- Fatter Cycling Silhouette -->
-        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Realistic Cycling Silhouette -->
+        <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arm (filled logic via double stroke) -->
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Leg (filled logic via double stroke) -->
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else if (act.includes('run')) {
       headX = 112; headY = 40;
@@ -11268,23 +11261,19 @@ if (typeof window !== 'undefined') {
       `;
 
       actionFigureSvg = `
-        <!-- Fatter Running Silhouette -->
-        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Running Silhouette -->
+        <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
-
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else {
       headX = 100; headY = 42;
@@ -11307,23 +11296,19 @@ if (typeof window !== 'undefined') {
         <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
         <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
 
-        <!-- Fatter Hiker Silhouette -->
-        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Hiker Silhouette -->
+        <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     }
 
@@ -11337,15 +11322,8 @@ if (typeof window !== 'undefined') {
       dogSvg = `
         <!-- Separated Dog Frame -->
         <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-        <!-- Scaled up Dog Shape -->
-        <g transform="translate(15, 118) scale(1.65)">
-          <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-          <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-        </g>
+        <!-- Realistic Dog Silhouette -->
+        <path d="M 22 158 C 20 158 18 152 18 146 C 18 137 25 131 28 127 C 30 124 31 120 34 120 C 35 120 37 123 37 126 C 39 126 40 125 42 125 C 43 125 45 128 45 129 C 48 132 50 135 50 138 C 50 142 47 146 49 149 C 50 152 55 155 55 158 C 52 161 46 161 43 158 C 40 155 37 152 35 152 C 33 152 31 155 30 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
       `;
     }
 
@@ -12168,15 +12146,8 @@ if (typeof window !== 'undefined') {
           ${(hasDog && gear.dog !== '-') ? `
             <!-- Separated Dog Frame -->
             <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-            <!-- Scaled up Dog Shape -->
-            <g transform="translate(138, 120) scale(1.65)">
-              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-            </g>
+            <!-- Realistic Dog Silhouette -->
+            <path d="M 147 158 C 145 158 143 152 143 146 C 143 137 150 131 153 127 C 155 124 156 120 159 120 C 160 120 162 123 162 126 C 164 126 165 125 167 125 C 168 125 170 128 170 129 C 173 132 175 135 175 138 C 175 142 172 146 174 149 C 175 152 180 155 180 158 C 177 161 171 161 168 158 C 165 155 162 152 160 152 C 158 152 156 155 155 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
           ` : ''}
 
           <circle cx="100" cy="65" r="6" class="preview-hotspot hs-tent" data-layer="tent"/>
@@ -12234,15 +12205,15 @@ if (typeof window !== 'undefined') {
         <line x1="130" y1="88" x2="142" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
         <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
 
-        <!-- Fatter Cycling Silhouette -->
-        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Realistic Cycling Silhouette -->
+        <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arm (filled logic via double stroke) -->
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Leg (filled logic via double stroke) -->
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else if (act.includes('run')) {
       headX = 112; headY = 40;
@@ -12261,23 +12232,19 @@ if (typeof window !== 'undefined') {
       `;
 
       actionFigureSvg = `
-        <!-- Fatter Running Silhouette -->
-        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Running Silhouette -->
+        <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
-
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else {
       headX = 100; headY = 42;
@@ -12300,23 +12267,19 @@ if (typeof window !== 'undefined') {
         <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
         <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
 
-        <!-- Fatter Hiker Silhouette -->
-        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Hiker Silhouette -->
+        <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     }
 
@@ -12330,15 +12293,8 @@ if (typeof window !== 'undefined') {
       dogSvg = `
         <!-- Separated Dog Frame -->
         <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-        <!-- Scaled up Dog Shape -->
-        <g transform="translate(15, 118) scale(1.65)">
-          <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-          <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-        </g>
+        <!-- Realistic Dog Silhouette -->
+        <path d="M 22 158 C 20 158 18 152 18 146 C 18 137 25 131 28 127 C 30 124 31 120 34 120 C 35 120 37 123 37 126 C 39 126 40 125 42 125 C 43 125 45 128 45 129 C 48 132 50 135 50 138 C 50 142 47 146 49 149 C 50 152 55 155 55 158 C 52 161 46 161 43 158 C 40 155 37 152 35 152 C 33 152 31 155 30 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
       `;
     }
 
@@ -16336,7 +16292,9 @@ if (typeof window !== 'undefined') {
     if (banner) {
       banner.style.display = 'none';
     }
-    localStorage.setItem('hide_agm_info_banner', 'true');
+    try {
+      localStorage.setItem('hide_agm_info_banner', 'true');
+    } catch (e) {}
   };
 
   /**
@@ -16354,6 +16312,82 @@ if (typeof window !== 'undefined') {
     }
   };
 
+  window.globalToggleAgmStickyHeaders = function (sticky) {
+    try {
+      localStorage.setItem('agm-non-sticky-headers', sticky ? 'false' : 'true');
+      window.globalApplyAgmStickyHeadersState();
+    } catch (e) { }
+  };
+
+  window.globalApplyAgmStickyHeadersState = function () {
+    try {
+      var isNonSticky = localStorage.getItem('agm-non-sticky-headers') === 'true';
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+      const tables = doc.querySelectorAll('.gear-table');
+      tables.forEach(table => {
+        table.classList.toggle('non-sticky', isNonSticky);
+      });
+      const toggle = doc.getElementById('agm-sticky-headers-toggle');
+      if (toggle) {
+        toggle.checked = !isNonSticky;
+      }
+    } catch (e) { }
+  };
+
+  window.globalRestartAgmTour = function () {
+    try {
+      localStorage.removeItem('agm_tour_v2');
+      localStorage.removeItem('agm_tour_step_v2');
+      window.wireAgmOnboardTour();
+    } catch (e) { }
+  };
+
+  window.wireAgmOnboardTour = function () {
+    try {
+      var KEY = 'agm_tour_v2';
+      if (localStorage.getItem(KEY) === 'done') return;
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+      var steps = [
+        { sel: '.agm-search-wrap', text: 'Search gear name, brand or desc' }
+      ];
+      function dismiss() {
+        try {
+          localStorage.setItem(KEY, 'done');
+        } catch (e) { }
+        steps.forEach(function (s) {
+          var el = doc.querySelectorAll(s.sel);
+          el.forEach(function (node) { node.classList.remove('agm-onboard-tour'); });
+        });
+      }
+      function show() {
+        steps.forEach(function (s) {
+          var el = doc.querySelectorAll(s.sel);
+          el.forEach(function (node) { node.classList.remove('agm-onboard-tour'); });
+        });
+        var step = steps[0];
+        var el = doc.querySelector(step.sel);
+        if (!el) return;
+        el.classList.add('agm-onboard-tour', 'is-active');
+        var tag = el.querySelector('.agm-onboard-step');
+        if (!tag) {
+          tag = doc.createElement('div');
+          tag.className = 'agm-onboard-step';
+          el.appendChild(tag);
+        }
+        tag.innerHTML = step.text + '<button type="button">Got it</button>';
+        tag.querySelector('button').onclick = function (e) {
+          e.stopPropagation();
+          dismiss();
+        };
+      }
+      setTimeout(show, 600);
+    } catch (e) { }
+  };
+
   /**
    * Loads the Master Gear Library content from the server or cache.
    */
@@ -16369,6 +16403,8 @@ if (typeof window !== 'undefined') {
       container.innerHTML = cachedAllGearHtml;
       window.globalSyncIframeContext(container);
       window.globalRestoreGearFilters();
+      try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
+      try { window.wireAgmOnboardTour(); } catch (e) { }
       return;
     }
 
@@ -16393,6 +16429,8 @@ if (typeof window !== 'undefined') {
           const banner = container.querySelector('#agm-info-banner');
           if (banner) banner.style.display = 'none';
         }
+        try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
+        try { window.wireAgmOnboardTour(); } catch (e) { }
       })
       .withFailureHandler(err => {
         container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
@@ -16422,6 +16460,8 @@ if (typeof window !== 'undefined') {
         const banner = container.querySelector('#agm-info-banner');
         if (banner) banner.style.display = 'none';
       }
+      try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
+      try { window.wireAgmOnboardTour(); } catch (e) { }
     }
 
     // Phase 2: silently invalidate cache and fetch fresh data from server
@@ -16442,6 +16482,8 @@ if (typeof window !== 'undefined') {
             const banner = curContainer.querySelector('#agm-info-banner');
             if (banner) banner.style.display = 'none';
           }
+          try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
+          try { window.wireAgmOnboardTour(); } catch (e) { }
         }
       })
       .withFailureHandler(err => {
@@ -16584,10 +16626,10 @@ if (typeof window !== 'undefined') {
       const matchName = !nameVal || rowName.includes(nameVal);
       const matchCategory = !categoryVal || rowCategory.includes(categoryVal);
       const matchWeight = (weightMinVal === null || rowWeight >= weightMinVal) &&
-                          (weightMaxVal === null || rowWeight <= weightMaxVal);
+        (weightMaxVal === null || rowWeight <= weightMaxVal);
       const matchDesc = !descVal || rowDesc.includes(descVal);
       const matchPrice = (priceMinVal === null || rowPrice >= priceMinVal) &&
-                         (priceMaxVal === null || rowPrice <= priceMaxVal);
+        (priceMaxVal === null || rowPrice <= priceMaxVal);
       const matchWtype = !wtypeVal || rowWtype === wtypeVal;
 
       const isVisible = matchSearch && matchBrand && matchName && matchCategory && matchWeight && matchDesc && matchPrice && matchWtype;
@@ -16727,7 +16769,7 @@ if (typeof window !== 'undefined') {
   /**
    * Toggles the visibility of the settings panel.
    */
-  window.globalToggleAllGearSettingsPanel = function() {
+  window.globalToggleAllGearSettingsPanel = function () {
     const doc = window.globalGetActiveDocument();
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
@@ -16743,7 +16785,7 @@ if (typeof window !== 'undefined') {
   /**
    * Toggles a column's visibility by class name.
    */
-  window.globalToggleColumnVisibility = function(colClass, show) {
+  window.globalToggleColumnVisibility = function (colClass, show) {
     const doc = window.globalGetActiveDocument();
     const elements = doc.querySelectorAll(`.${colClass}`);
     elements.forEach(el => {
@@ -16760,7 +16802,7 @@ if (typeof window !== 'undefined') {
     if (checkbox) checkbox.checked = show;
   };
 
-  window.globalApplySavedColumnVisibilities = function() {
+  window.globalApplySavedColumnVisibilities = function () {
     const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-desc', 'col-gear-wtype'];
     cols.forEach(col => {
       const saved = localStorage.getItem(`agm-col-visible-${col}`);
@@ -16773,7 +16815,7 @@ if (typeof window !== 'undefined') {
   /**
    * Shows or hides all PackWizard-related UI based on the plugin_packwizard localStorage flag.
    */
-  window.globalApplyPackWizardVisibility = function() {
+  window.globalApplyPackWizardVisibility = function () {
     const doc = window.globalGetActiveDocument();
     const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
     const userIsPro = tier === 'pro';
@@ -16791,10 +16833,10 @@ if (typeof window !== 'undefined') {
   /**
    * Triggers the file selection dialog.
    */
-  window.globalClickSelectFile = function() {
+  window.globalClickSelectFile = function () {
     const openFn = window.globalOpenOnboardingImportDialog ||
-                   (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
-                   (window.top && window.top.globalOpenOnboardingImportDialog);
+      (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
+      (window.top && window.top.globalOpenOnboardingImportDialog);
     if (typeof openFn === 'function') {
       openFn({
         expectedType: 'gear',
@@ -16820,7 +16862,7 @@ if (typeof window !== 'undefined') {
   /**
    * Imports the default gear list (atb1983's Pack.csv) into MongoDB and IndexedDB.
    */
-  window.globalImportDefaultGear = async function() {
+  window.globalImportDefaultGear = async function () {
     try {
       if (typeof globalShowToast === 'function') globalShowToast("Fetching sample gear library...", "info");
       const res = await fetch("atb1983's Pack.csv");
@@ -16863,7 +16905,7 @@ if (typeof window !== 'undefined') {
   /**
    * Handles selecting a file for PackWizard sync.
    */
-  window.globalHandlePackWizardFile = function(input) {
+  window.globalHandlePackWizardFile = function (input) {
     const file = input.files[0];
     if (!file) return;
     window._pwFileName = file.name;
@@ -16883,7 +16925,7 @@ if (typeof window !== 'undefined') {
     }
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = function (e) {
       const text = e.target.result;
       if (isCSV) {
         try {
@@ -17006,13 +17048,13 @@ if (typeof window !== 'undefined') {
   /**
    * RFC 4180 compliant CSV parser.
    */
-  window.globalParseCSV = function(text) {
+  window.globalParseCSV = function (text) {
     const lines = [];
     let row = [""];
     let inQuotes = false;
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
-      const next = text[i+1];
+      const next = text[i + 1];
       if (c === '"') {
         if (inQuotes && next === '"') {
           row[row.length - 1] += '"';
@@ -17041,7 +17083,7 @@ if (typeof window !== 'undefined') {
   /**
    * Opens the import dialog when triggered manually (e.g. from settings sync button).
    */
-  window.globalRunPackWizardSync = function() {
+  window.globalRunPackWizardSync = function () {
     if (window._isCSVMode) {
       const rows = window._parsedCSVRows;
       if (!rows || rows.length === 0) return alert("Please select a valid CSV file first.");
@@ -17063,7 +17105,7 @@ if (typeof window !== 'undefined') {
   /**
    * Premium modal for importing gear data.
    */
-  window.globalShowImportDialog = function(fileName, count, isCSVMode, dbDupCount = 0, fileDupCount = 0) {
+  window.globalShowImportDialog = function (fileName, count, isCSVMode, dbDupCount = 0, fileDupCount = 0) {
     const topDoc = window.parent?.document || document;
     let overlay = topDoc.getElementById('gear-import-modal-overlay');
     if (overlay) overlay.remove();
@@ -17156,7 +17198,7 @@ if (typeof window !== 'undefined') {
     }, 20);
   };
 
-  window.globalCloseImportDialog = function() {
+  window.globalCloseImportDialog = function () {
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-import-modal-overlay');
     if (overlay) {
@@ -17165,13 +17207,13 @@ if (typeof window !== 'undefined') {
     }
   };
 
-  window.globalCloseImportDialogAndReload = function() {
+  window.globalCloseImportDialogAndReload = function () {
     window.globalCloseImportDialog();
     if (typeof window.invalidateAllGearCache === 'function') window.invalidateAllGearCache();
     if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
   };
 
-  window.globalTriggerSyncFromModal = function() {
+  window.globalTriggerSyncFromModal = function () {
     const topDoc = window.parent?.document || document;
     const readyState = topDoc.getElementById('agm-import-ready-state');
     const syncingState = topDoc.getElementById('agm-import-syncing-state');
@@ -17275,7 +17317,7 @@ if (typeof window !== 'undefined') {
         progressStatus.innerText = `Syncing JSON data...`;
       }
 
-      const handleSuccess = function(msg) {
+      const handleSuccess = function (msg) {
         if (progressBar) progressBar.style.width = `100%`;
         if (progressPercent) progressPercent.innerText = `100%`;
 
@@ -17294,7 +17336,7 @@ if (typeof window !== 'undefined') {
         }, 300);
       };
 
-      const handleFailure = function(err) {
+      const handleFailure = function (err) {
         alert(`Sync failed: ${err.message}`);
         window.globalCloseImportDialog();
       };
@@ -17960,7 +18002,7 @@ if (typeof window !== 'undefined') {
     }
 
     // Dismiss overlay on background click
-    overlay.onclick = function(e) {
+    overlay.onclick = function (e) {
       if (e.target === overlay) {
         overlay.style.opacity = '0';
         overlay.style.pointerEvents = 'none';
@@ -17991,7 +18033,7 @@ if (typeof window !== 'undefined') {
     let parsedTags = [];
     try {
       parsedTags = JSON.parse(row.getAttribute('data-tags') || '[]');
-    } catch(e) {}
+    } catch (e) { }
 
     const itemData = {
       originalName: originalName,
@@ -18044,7 +18086,7 @@ if (typeof window !== 'undefined') {
     if (!row) return;
 
     let parsedTags = [];
-    try { parsedTags = JSON.parse(row.getAttribute('data-tags') || '[]'); } catch (e) {}
+    try { parsedTags = JSON.parse(row.getAttribute('data-tags') || '[]'); } catch (e) { }
 
     const itemData = {
       originalName: originalName,
@@ -18117,7 +18159,15 @@ if (typeof window !== 'undefined') {
         __bqStyle.textContent = '.bulk-quick { background: rgba(46, 204, 113, 0.15) !important; border: 1px solid rgba(46, 204, 113, 0.35) !important; color: #2ecc71 !important; padding: 6px 12px !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 7px !important; cursor: pointer !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; transition: all 0.15s ease !important; } .bulk-quick:hover { background: rgba(46, 204, 113, 0.25) !important; border-color: rgba(46, 204, 113, 0.55) !important; transform: translateY(-1px) !important; }';
         __bulkQuickHead.appendChild(__bqStyle);
       }
-    } catch (e) {}
+    } catch (e) { }
+  })();
+
+  (function initAgmOnboardTour() {
+    if (typeof window.wireAgmOnboardTour === 'function') {
+      window.wireAgmOnboardTour();
+    } else {
+      setTimeout(initAgmOnboardTour, 250);
+    }
   })();
 
   /**
@@ -18426,9 +18476,11 @@ if (typeof window !== 'undefined') {
     cursor: pointer !important;
     transition: background 0.2s ease !important;
   }
+
   .agm-editable-cell:hover {
     background: rgba(255, 255, 255, 0.05) !important;
   }
+
   .agm-editable-cell .cell-pencil {
     opacity: 0 !important;
     transition: opacity 0.2s ease !important;
@@ -18438,27 +18490,34 @@ if (typeof window !== 'undefined') {
     pointer-events: none !important;
     vertical-align: middle !important;
   }
+
   .agm-editable-cell:hover .cell-pencil {
     opacity: 1 !important;
   }
+
   .agm-editable-cell .edit-mode {
     display: none !important;
   }
+
   .agm-editable-cell.agm-editing-cell .view-mode {
     display: none !important;
   }
+
   .agm-editable-cell.agm-editing-cell .edit-mode {
     display: flex !important;
     align-items: center !important;
   }
+
   .agm-editable-cell.agm-editing-cell {
     background: rgba(52, 152, 219, 0.06) !important;
     box-shadow: inset 0 0 0 2px var(--agm-primary) !important;
     border-radius: 6px !important;
     cursor: default !important;
     vertical-align: middle !important;
-    padding: 6px 10px !important; /* Reduced padding when editing to keep row height stable */
+    padding: 6px 10px !important;
+    /* Reduced padding when editing to keep row height stable */
   }
+
   .agm-editable-cell .view-mode {
     display: flex !important;
     align-items: center !important;
@@ -18466,22 +18525,26 @@ if (typeof window !== 'undefined') {
     width: 100% !important;
     gap: 6px !important;
   }
-  .agm-editable-cell .view-mode > *:first-child {
+
+  .agm-editable-cell .view-mode>*:first-child {
     flex: 1 !important;
     min-width: 0 !important;
   }
+
   .cell-edit-wrapper {
     display: flex !important;
     align-items: center !important;
     gap: 4px !important;
     width: 100% !important;
   }
+
   .cell-actions {
     display: flex !important;
     align-items: center !important;
     gap: 2px !important;
     flex-shrink: 0 !important;
   }
+
   .cell-action-btn {
     cursor: pointer !important;
     font-size: 12px !important;
@@ -18492,14 +18555,16 @@ if (typeof window !== 'undefined') {
     align-items: center !important;
     justify-content: center !important;
   }
+
   .cell-action-btn:hover {
     opacity: 1 !important;
   }
+
   .agm-save-spinner {
     display: inline-block !important;
     width: 12px !important;
     height: 12px !important;
-    border: 2px solid rgba(255,255,255,0.12) !important;
+    border: 2px solid rgba(255, 255, 255, 0.12) !important;
     border-top: 2px solid var(--agm-primary) !important;
     border-radius: 50% !important;
     animation: agm-spin 0.7s linear infinite !important;
@@ -18507,7 +18572,9 @@ if (typeof window !== 'undefined') {
     vertical-align: middle !important;
     opacity: 1 !important;
   }
-  .agm-inline-input, .agm-inline-textarea {
+
+  .agm-inline-input,
+  .agm-inline-textarea {
     background: rgba(0, 0, 0, 0.45) !important;
     border: 1px solid rgba(255, 255, 255, 0.15) !important;
     border-radius: 6px !important;
@@ -18521,21 +18588,26 @@ if (typeof window !== 'undefined') {
     font-family: 'Inter', sans-serif !important;
     width: 100% !important;
   }
-  .agm-inline-input:focus, .agm-inline-textarea:focus {
+
+  .agm-inline-input:focus,
+  .agm-inline-textarea:focus {
     border-color: var(--agm-primary) !important;
     background: rgba(0, 0, 0, 0.6) !important;
     box-shadow: 0 0 6px rgba(52, 152, 219, 0.4) !important;
   }
+
   .inline-edit-inputs {
     display: flex !important;
     flex-direction: column !important;
     gap: 4px !important;
   }
+
   .agm-weight-edit-container {
     display: flex !important;
     align-items: center !important;
     gap: 4px !important;
   }
+
   .agm-weight-edit-container input {
     flex: 1 !important;
     min-width: 40px !important;
@@ -18594,6 +18666,8 @@ if (typeof window !== 'undefined') {
   }
 
   .agm-toolbar {
+    position: relative !important;
+    z-index: 10 !important;
     background: var(--color-card-bg) !important;
     border: 1px solid var(--color-border) !important;
     border-radius: 14px !important;
@@ -18676,7 +18750,8 @@ if (typeof window !== 'undefined') {
     align-items: center !important;
     gap: 8px !important;
     flex-shrink: 0 !important;
-    margin-right: 110px !important; /* Leave space for the floating total badge */
+    margin-right: 110px !important;
+    /* Leave space for the floating total badge */
   }
 
   .agm-clear-btn {
@@ -18789,8 +18864,13 @@ if (typeof window !== 'undefined') {
   }
 
   @keyframes agm-spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+      transform: rotate(0deg);
+    }
+
+    100% {
+      transform: rotate(360deg);
+    }
   }
 
 
@@ -18798,9 +18878,12 @@ if (typeof window !== 'undefined') {
   .gear-manager-container {
     border: 1px solid var(--color-border) !important;
     border-radius: 14px !important;
-    max-height: calc(100vh - 240px) !important; /* Fixed viewport height */
-    overflow-y: auto !important; /* Scroll body vertically */
-    overflow-x: auto !important; /* Support horizontal overflow if resizing */
+    max-height: calc(100vh - 240px) !important;
+    /* Fixed viewport height */
+    overflow-y: auto !important;
+    /* Scroll body vertically */
+    overflow-x: auto !important;
+    /* Support horizontal overflow if resizing */
     background: rgba(15, 22, 36, 0.55) !important;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
     backdrop-filter: blur(10px) !important;
@@ -18810,13 +18893,15 @@ if (typeof window !== 'undefined') {
 
   .gear-table {
     width: 100% !important;
-    min-width: 1000px !important; /* Prevent columns from shrinking too much and overlapping */
+    min-width: 1000px !important;
+    /* Prevent columns from shrinking too much and overlapping */
     border-collapse: collapse !important;
     text-align: left !important;
     font-family: var(--font-body) !important;
     font-size: var(--table-font-size, 12px) !important;
     color: var(--color-text) !important;
-    table-layout: fixed !important; /* Strictly lock columns */
+    table-layout: fixed !important;
+    /* Strictly lock columns */
   }
 
   /* Header Cell Filters Styling */
@@ -18829,6 +18914,7 @@ if (typeof window !== 'undefined') {
     white-space: nowrap !important;
     gap: 4px !important;
   }
+
   .header-filter-trigger {
     background: transparent !important;
     border: none !important;
@@ -18849,14 +18935,17 @@ if (typeof window !== 'undefined') {
     vertical-align: middle !important;
     flex-shrink: 0 !important;
   }
+
   .header-filter-trigger:hover {
     background: rgba(255, 255, 255, 0.1) !important;
     color: #fff !important;
   }
+
   .header-filter-trigger.active-filter {
     background: rgba(52, 152, 219, 0.25) !important;
     color: var(--agm-primary) !important;
   }
+
   .header-filter-popover {
     position: absolute !important;
     top: 100% !important;
@@ -18874,9 +18963,11 @@ if (typeof window !== 'undefined') {
     backdrop-filter: blur(12px) !important;
     -webkit-backdrop-filter: blur(12px) !important;
   }
+
   .header-filter-popover.hidden {
     display: none !important;
   }
+
   .header-filter-select {
     width: 100% !important;
     height: 26px !important;
@@ -18892,20 +18983,23 @@ if (typeof window !== 'undefined') {
     font-weight: normal !important;
     font-family: 'Inter', sans-serif !important;
   }
+
   .header-filter-select:focus {
     border-color: var(--agm-primary) !important;
     background: rgba(0, 0, 0, 0.6) !important;
   }
 
   .gear-table th {
-    background: var(--color-panel-bg) !important; /* Solid background matching dark theme */
+    background: var(--color-panel-bg) !important;
+    /* Solid background matching dark theme */
     color: var(--color-text-secondary) !important;
     font-family: var(--font-display) !important;
     font-weight: 700 !important;
     font-size: 11px !important;
     letter-spacing: 0.6px !important;
     text-transform: uppercase !important;
-    padding: 14px 12px !important; /* +4px horizontal for extra column separation */
+    padding: 14px 12px !important;
+    /* +4px horizontal for extra column separation */
     border-bottom: 2px solid var(--color-border-strong) !important;
     user-select: none !important;
     transition: background 0.2s ease, color 0.2s ease !important;
@@ -18922,20 +19016,72 @@ if (typeof window !== 'undefined') {
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
   }
 
+  .gear-table.non-sticky th {
+    position: static !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Onboard tour coach marks */
+  .agm-onboard-tour {
+    position: relative !important;
+  }
+
+  .agm-onboard-tour.is-active {
+    z-index: 10005 !important;
+  }
+
+  .agm-onboard-step {
+    display: none !important;
+    position: absolute !important;
+    z-index: 10002 !important;
+    background: linear-gradient(135deg, rgba(46, 204, 113, 0.95), rgba(39, 174, 96, 0.95)) !important;
+    color: #08210e !important;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    max-width: 260px !important;
+    box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4) !important;
+    pointer-events: auto !important;
+    top: 100%;
+    left: 0;
+    margin-top: 6px;
+  }
+
+  .agm-onboard-tour.is-active .agm-onboard-step {
+    display: block !important;
+  }
+
+  .agm-onboard-step button {
+    background: transparent !important;
+    border: none !important;
+    color: inherit !important;
+    font-weight: 800 !important;
+    cursor: pointer !important;
+    text-decoration: underline !important;
+    padding: 0 !important;
+    margin-left: 6px !important;
+  }
+
   .gear-table th:hover {
     background: rgba(255, 255, 255, 0.04) !important;
     color: var(--color-text) !important;
   }
 
   .gear-table td {
-    padding: 12px 12px !important; /* +4px horizontal for extra column separation */
+    padding: 12px 12px !important;
+    /* +4px horizontal for extra column separation */
     border-bottom: 1px solid var(--color-border) !important;
     vertical-align: middle !important;
-    background: transparent !important; /* Lets the table container's glass show through */
+    background: transparent !important;
+    /* Lets the table container's glass show through */
     /* Subtle column divider on every cell except the last one. The .04 alpha keeps it
        readable without dominating the row. */
     border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
   }
+
   .gear-table td:last-child,
   .gear-table th:last-child {
     border-right: none !important;
@@ -18943,7 +19089,8 @@ if (typeof window !== 'undefined') {
 
   .agm-gear-row {
     transition: background 0.2s ease, transform 0.2s ease !important;
-    display: table-row; /* Force correct table layout */
+    display: table-row;
+    /* Force correct table layout */
   }
 
   .agm-gear-row:hover td {
@@ -18989,9 +19136,11 @@ if (typeof window !== 'undefined') {
     text-align: right !important;
     white-space: nowrap !important;
   }
+
   .col-gear-weight .view-mode {
     justify-content: flex-end !important;
   }
+
   .col-gear-weight .agm-inline-input {
     text-align: right !important;
   }
@@ -19001,15 +19150,18 @@ if (typeof window !== 'undefined') {
     text-align: right !important;
     white-space: nowrap !important;
   }
+
   .col-gear-price .view-mode {
     justify-content: flex-end !important;
   }
+
   .col-gear-price .agm-inline-input {
     text-align: right !important;
   }
 
   .col-gear-desc {
-    width: auto !important; /* description takes the remaining space */
+    width: auto !important;
+    /* description takes the remaining space */
   }
 
   .col-gear-wtype {
@@ -19106,7 +19258,7 @@ if (typeof window !== 'undefined') {
     overflow: hidden !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     cursor: zoom-in !important;
-    background: rgba(0,0,0,0.3) !important;
+    background: rgba(0, 0, 0, 0.3) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -19135,11 +19287,12 @@ if (typeof window !== 'undefined') {
     width: 22px !important;
     height: 22px !important;
     border-radius: 4px !important;
-    background: rgba(255,255,255,0.04) !important;
-    border: 1px solid rgba(255,255,255,0.08) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     transition: all 0.2s ease !important;
     flex-shrink: 0 !important;
   }
+
   .gear-url-link:hover {
     background: rgba(52, 152, 219, 0.2) !important;
     border-color: var(--agm-primary) !important;
@@ -19259,15 +19412,20 @@ if (typeof window !== 'undefined') {
   .spinner-ring {
     width: 28px;
     height: 28px;
-    border: 3px solid rgba(255,255,255,0.05);
+    border: 3px solid rgba(255, 255, 255, 0.05);
     border-top: 3px solid transparent;
     border-radius: 50%;
     animation: agm-spin 0.8s linear infinite;
   }
 
   @keyframes agm-spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+      transform: rotate(0deg);
+    }
+
+    100% {
+      transform: rotate(360deg);
+    }
   }
 
   /* Unit Selector Toggle Styling */
@@ -19282,6 +19440,7 @@ if (typeof window !== 'undefined') {
     margin: 0 !important;
     padding: 0 !important;
   }
+
   .agm-unit-btn {
     background: rgba(255, 255, 255, 0.03) !important;
     border: none !important;
@@ -19300,10 +19459,12 @@ if (typeof window !== 'undefined') {
     box-sizing: border-box !important;
     text-transform: lowercase !important;
   }
+
   .agm-unit-btn:hover {
     background: rgba(255, 255, 255, 0.08) !important;
     color: #fff !important;
   }
+
   .agm-unit-btn.active-unit {
     background: var(--agm-primary) !important;
     color: #fff !important;
@@ -19338,10 +19499,12 @@ if (typeof window !== 'undefined') {
     transition: all 0.2s ease !important;
     outline: none !important;
   }
+
   .agm-segment-btn:hover {
     opacity: 0.8 !important;
     background: rgba(255, 255, 255, 0.05) !important;
   }
+
   .agm-segment-btn.active {
     font-weight: bold !important;
     opacity: 1 !important;
@@ -19350,9 +19513,11 @@ if (typeof window !== 'undefined') {
   .agm-segment-btn.btn-carry.active {
     background: rgba(255, 255, 255, 0.12) !important;
   }
+
   .agm-segment-btn.btn-worn.active {
     background: rgba(52, 152, 219, 0.2) !important;
   }
+
   .agm-segment-btn.btn-cons.active {
     background: rgba(230, 126, 34, 0.2) !important;
   }
@@ -19360,10 +19525,12 @@ if (typeof window !== 'undefined') {
   .bulk-segment-control {
     height: 24px !important;
   }
+
   .bulk-segment-control .agm-segment-btn {
     font-size: 11px !important;
     padding: 0 8px !important;
   }
+
   .inline-segment-control .agm-segment-btn {
     font-size: 14px !important;
     opacity: 0.65 !important;
@@ -19372,6 +19539,7 @@ if (typeof window !== 'undefined') {
     align-items: center !important;
     justify-content: center !important;
   }
+
   .inline-segment-control .agm-segment-btn.active {
     opacity: 1 !important;
     font-weight: bold !important;
@@ -19381,13 +19549,16 @@ if (typeof window !== 'undefined') {
     height: 28px !important;
     width: 100% !important;
   }
+
   .edit-segment-control .agm-segment-btn {
     flex: 1 !important;
     font-size: 11px !important;
     font-weight: 500 !important;
   }
 
-  .agm-weight-type-select option, .agm-bulk-select option, #edit-gear-weight-type option {
+  .agm-weight-type-select option,
+  .agm-bulk-select option,
+  #edit-gear-weight-type option {
     background-color: #0b1021 !important;
     color: #fff !important;
   }
@@ -19406,10 +19577,12 @@ if (typeof window !== 'undefined') {
     font-family: 'Inter', sans-serif !important;
     font-weight: normal !important;
   }
+
   .header-filter-input:focus {
     border-color: var(--agm-primary) !important;
     background: rgba(0, 0, 0, 0.6) !important;
   }
+
   .header-filter-input-small {
     width: 55px !important;
     height: 26px !important;
@@ -19424,10 +19597,12 @@ if (typeof window !== 'undefined') {
     font-family: 'Inter', sans-serif !important;
     font-weight: normal !important;
   }
+
   .header-filter-input-small:focus {
     border-color: var(--agm-primary) !important;
     background: rgba(0, 0, 0, 0.6) !important;
   }
+
   .range-filter-row {
     display: flex !important;
     align-items: center !important;
@@ -19435,11 +19610,15 @@ if (typeof window !== 'undefined') {
     gap: 4px !important;
     width: 100% !important;
   }
+
   .range-filter-row span {
     color: #94a3b8 !important;
     font-size: 11px !important;
   }
-  .agm-weight-type-select option, .agm-bulk-select option, #edit-gear-weight-type option {
+
+  .agm-weight-type-select option,
+  .agm-bulk-select option,
+  #edit-gear-weight-type option {
     background-color: #0b1021 !important;
     color: #fff !important;
   }
@@ -19448,6 +19627,7 @@ if (typeof window !== 'undefined') {
   .hidden-column {
     display: none !important;
   }
+
   .agm-main-layout {
     display: flex !important;
     flex-direction: row-reverse !important;
@@ -19456,6 +19636,7 @@ if (typeof window !== 'undefined') {
     width: 100% !important;
     box-sizing: border-box !important;
   }
+
   .agm-settings-column {
     width: 250px !important;
     flex-shrink: 0 !important;
@@ -19468,21 +19649,26 @@ if (typeof window !== 'undefined') {
     gap: 20px !important;
     box-sizing: border-box !important;
   }
+
   .agm-settings-column.agm-settings-hidden {
     display: none !important;
   }
+
   .agm-table-column {
     flex: 1 !important;
     min-width: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    position: relative !important; /* Added relative positioning for total badge anchoring */
+    position: relative !important;
+    /* Added relative positioning for total badge anchoring */
   }
+
   .settings-group {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
   }
+
   .settings-group-title {
     font-size: 11px !important;
     font-weight: 700 !important;
@@ -19492,11 +19678,13 @@ if (typeof window !== 'undefined') {
     border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     padding-bottom: 6px !important;
   }
+
   .settings-group-content {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
   }
+
   .settings-row {
     display: flex !important;
     align-items: center !important;
@@ -19504,14 +19692,17 @@ if (typeof window !== 'undefined') {
     font-size: 11px !important;
     color: #e0e0e0 !important;
   }
+
   .settings-label {
     font-weight: 500 !important;
   }
+
   .col-visibility-list {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px 6px !important;
   }
+
   .settings-cb-label {
     display: flex !important;
     align-items: center !important;
@@ -19524,6 +19715,7 @@ if (typeof window !== 'undefined') {
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
   }
+
   .settings-cb-label input {
     cursor: pointer !important;
     width: 14px !important;
@@ -19532,11 +19724,13 @@ if (typeof window !== 'undefined') {
     flex-shrink: 0 !important;
     accent-color: var(--agm-primary) !important;
   }
+
   .settings-import-wrap {
     display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
   }
+
   .settings-import-btn {
     background: rgba(46, 204, 113, 0.15) !important;
     border: 1px solid rgba(46, 204, 113, 0.3) !important;
@@ -19549,10 +19743,12 @@ if (typeof window !== 'undefined') {
     transition: all 0.2s ease !important;
     text-align: center !important;
   }
+
   .settings-import-btn:hover {
     background: rgba(46, 204, 113, 0.25) !important;
     border-color: rgba(30, 132, 73, 0.7) !important;
   }
+
   .settings-run-btn {
     background: var(--agm-primary) !important;
     border: none !important;
@@ -19565,13 +19761,16 @@ if (typeof window !== 'undefined') {
     transition: all 0.2s ease !important;
     text-align: center !important;
   }
+
   .settings-run-btn:hover {
     opacity: 0.9 !important;
   }
+
   .settings-run-btn:disabled {
     opacity: 0.4 !important;
     cursor: not-allowed !important;
   }
+
   /* Mirrors the agm-create-gear-row green-gradient CTA look so Add Item + Settings read as primary actions. */
   .agm-settings-toggle-btn {
     background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
@@ -19593,16 +19792,19 @@ if (typeof window !== 'undefined') {
     transition: all 0.2s ease !important;
     box-sizing: border-box !important;
   }
+
   .agm-settings-toggle-btn:hover {
     filter: brightness(1.1) !important;
     border-color: rgba(30, 132, 73, 0.7) !important;
     transform: none !important;
   }
+
   .agm-settings-toggle-btn.settings-closed {
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
     color: #aaa !important;
   }
+
   .agm-weight-type-select-inline {
     display: inline-block !important;
     vertical-align: middle !important;
@@ -19626,10 +19828,12 @@ if (typeof window !== 'undefined') {
     appearance: none !important;
     line-height: 26px !important;
   }
+
   .agm-weight-type-select-inline:focus {
     border-color: var(--agm-primary) !important;
     background-color: rgba(0, 0, 0, 0.6) !important;
   }
+
   .agm-weight-type-select-inline option {
     background-color: #0b1021 !important;
     color: #fff !important;
@@ -19643,6 +19847,7 @@ if (typeof window !== 'undefined') {
     border: 1px solid rgba(255, 255, 255, 0.04) !important;
     transition: border-color 0.2s ease !important;
   }
+
   .agm-category-group-wrapper h3 {
     margin: 0 0 12px 0 !important;
     font-size: 13px !important;
@@ -19655,21 +19860,76 @@ if (typeof window !== 'undefined') {
     padding: 10px 14px !important;
     border-radius: 8px !important;
   }
-  .agm-category-group-wrapper[data-category-tier="wear"]    { background: rgba(52, 152, 219, 0.05) !important; border-color: rgba(52, 152, 219, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="shelter"] { background: rgba(155, 89, 182, 0.05) !important; border-color: rgba(155, 89, 182, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="tech"]    { background: rgba(230, 126, 34, 0.05) !important; border-color: rgba(230, 126, 34, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="food"]    { background: rgba(241, 196, 15, 0.05) !important; border-color: rgba(241, 196, 15, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="water"]   { background: rgba(26, 188, 156, 0.05) !important; border-color: rgba(26, 188, 156, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="safety"]  { background: rgba(231, 76, 60, 0.05) !important; border-color: rgba(231, 76, 60, 0.2) !important; }
-  .agm-category-group-wrapper[data-category-tier="other"]   { background: rgba(255, 255, 255, 0.03) !important; border-color: rgba(255, 255, 255, 0.08) !important; }
 
-  .agm-category-group-wrapper[data-category-tier="wear"] h3    { background: rgba(52, 152, 219, 0.15) !important; color: #5dade2 !important; }
-  .agm-category-group-wrapper[data-category-tier="shelter"] h3 { background: rgba(155, 89, 182, 0.15) !important; color: #bb8fce !important; }
-  .agm-category-group-wrapper[data-category-tier="tech"] h3    { background: rgba(230, 126, 34, 0.15) !important; color: #e67e22 !important; }
-  .agm-category-group-wrapper[data-category-tier="food"] h3    { background: rgba(241, 196, 15, 0.15) !important; color: #f1c40f !important; }
-  .agm-category-group-wrapper[data-category-tier="water"] h3   { background: rgba(26, 188, 156, 0.15) !important; color: #1abc9c !important; }
-  .agm-category-group-wrapper[data-category-tier="safety"] h3  { background: rgba(231, 76, 60, 0.15) !important; color: #ff7675 !important; }
-  .agm-category-group-wrapper[data-category-tier="other"] h3   { background: rgba(255, 255, 255, 0.08) !important; color: #aaa !important; }
+  .agm-category-group-wrapper[data-category-tier="wear"] {
+    background: rgba(52, 152, 219, 0.05) !important;
+    border-color: rgba(52, 152, 219, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="shelter"] {
+    background: rgba(155, 89, 182, 0.05) !important;
+    border-color: rgba(155, 89, 182, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="tech"] {
+    background: rgba(230, 126, 34, 0.05) !important;
+    border-color: rgba(230, 126, 34, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="food"] {
+    background: rgba(241, 196, 15, 0.05) !important;
+    border-color: rgba(241, 196, 15, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="water"] {
+    background: rgba(26, 188, 156, 0.05) !important;
+    border-color: rgba(26, 188, 156, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="safety"] {
+    background: rgba(231, 76, 60, 0.05) !important;
+    border-color: rgba(231, 76, 60, 0.2) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="other"] {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="wear"] h3 {
+    background: rgba(52, 152, 219, 0.15) !important;
+    color: #5dade2 !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="shelter"] h3 {
+    background: rgba(155, 89, 182, 0.15) !important;
+    color: #bb8fce !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="tech"] h3 {
+    background: rgba(230, 126, 34, 0.15) !important;
+    color: #e67e22 !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="food"] h3 {
+    background: rgba(241, 196, 15, 0.15) !important;
+    color: #f1c40f !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="water"] h3 {
+    background: rgba(26, 188, 156, 0.15) !important;
+    color: #1abc9c !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="safety"] h3 {
+    background: rgba(231, 76, 60, 0.15) !important;
+    color: #ff7675 !important;
+  }
+
+  .agm-category-group-wrapper[data-category-tier="other"] h3 {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #aaa !important;
+  }
 
   /* Floating top-right total badge */
   .agm-stat-badge.total-badge.floating-corner {
@@ -19705,14 +19965,39 @@ if (typeof window !== 'undefined') {
     opacity: 0.9 !important;
     flex-shrink: 0 !important;
   }
-  tr.agm-gear-row[data-category-tier="wear"] .gear-item-name-wrap::before { background: rgba(52, 152, 219, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="shelter"] .gear-item-name-wrap::before { background: rgba(155, 89, 182, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="tech"] .gear-item-name-wrap::before { background: rgba(230, 126, 34, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="food"] .gear-item-name-wrap::before { background: rgba(241, 196, 15, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="water"] .gear-item-name-wrap::before { background: rgba(26, 188, 156, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="safety"] .gear-item-name-wrap::before { background: rgba(231, 76, 60, 0.95) !important; }
-  tr.agm-gear-row[data-category-tier="other"] .gear-item-name-wrap::before { background: rgba(255, 255, 255, 0.4) !important; }
-  .gear-item-name-wrap { display: inline-flex !important; align-items: center !important; }
+
+  tr.agm-gear-row[data-category-tier="wear"] .gear-item-name-wrap::before {
+    background: rgba(52, 152, 219, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="shelter"] .gear-item-name-wrap::before {
+    background: rgba(155, 89, 182, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="tech"] .gear-item-name-wrap::before {
+    background: rgba(230, 126, 34, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="food"] .gear-item-name-wrap::before {
+    background: rgba(241, 196, 15, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="water"] .gear-item-name-wrap::before {
+    background: rgba(26, 188, 156, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="safety"] .gear-item-name-wrap::before {
+    background: rgba(231, 76, 60, 0.95) !important;
+  }
+
+  tr.agm-gear-row[data-category-tier="other"] .gear-item-name-wrap::before {
+    background: rgba(255, 255, 255, 0.4) !important;
+  }
+
+  .gear-item-name-wrap {
+    display: inline-flex !important;
+    align-items: center !important;
+  }
 
   /* Unsaved dirty dot inside name wrap */
   tr.agm-gear-row.has-unsaved .gear-item-name-wrap::after {
@@ -19738,6 +20023,7 @@ if (typeof window !== 'undefined') {
     transition: all 0.2s ease !important;
     padding: 10px 15px !important;
   }
+
   tr.agm-create-gear-row:hover td {
     filter: brightness(1.1) !important;
   }
@@ -19746,83 +20032,168 @@ if (typeof window !== 'undefined') {
 <style>
   /* ── Custom Delete Confirm Modal (replaces native confirm()) ── */
   .delete-confirm-overlay {
-    position: fixed; inset: 0; z-index: 20000;
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
     background: rgba(0, 0, 0, 0.78);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     animation: deleteConfirmFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     padding: 16px;
   }
-  @keyframes deleteConfirmFadeIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes deleteConfirmSlideUp { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  @keyframes deleteConfirmFadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes deleteConfirmSlideUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 
   .delete-confirm-card {
     background: linear-gradient(135deg, rgba(22, 26, 48, 0.97) 0%, rgba(13, 15, 29, 0.97) 100%);
     border: 1px solid rgba(231, 76, 60, 0.45);
     border-radius: 14px;
     padding: 28px 26px 22px;
-    max-width: 440px; width: 100%;
+    max-width: 440px;
+    width: 100%;
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(231, 76, 60, 0.15);
     animation: deleteConfirmSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
     color: #fff;
     box-sizing: border-box;
   }
+
   .delete-confirm-icon {
-    width: 56px; height: 56px; border-radius: 50%;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
     background: rgba(231, 76, 60, 0.15);
     border: 1px solid rgba(231, 76, 60, 0.4);
-    color: #ff7675; font-size: 26px;
-    display: flex; align-items: center; justify-content: center;
+    color: #ff7675;
+    font-size: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     margin: 0 auto 16px;
   }
+
   .delete-confirm-title {
-    margin: 0 0 8px 0; text-align: center;
-    font-size: 17px; font-weight: 800; letter-spacing: 0.2px;
+    margin: 0 0 8px 0;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
     color: #fff;
   }
+
   .delete-confirm-message {
-    margin: 0 0 14px 0; text-align: center;
-    font-size: 12px; line-height: 1.55; color: #cdd6f4;
+    margin: 0 0 14px 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #cdd6f4;
   }
+
   .delete-confirm-items {
-    margin: 0 0 18px 0; max-height: 130px; overflow-y: auto;
+    margin: 0 0 18px 0;
+    max-height: 130px;
+    overflow-y: auto;
     background: rgba(0, 0, 0, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px; padding: 8px 10px;
+    border-radius: 8px;
+    padding: 8px 10px;
   }
+
   .delete-confirm-item {
-    font-size: 12px; color: #fff; padding: 4px 0;
+    font-size: 12px;
+    color: #fff;
+    padding: 4px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-    display: flex; align-items: center; gap: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .delete-confirm-item:last-child { border-bottom: none; }
+
+  .delete-confirm-item:last-child {
+    border-bottom: none;
+  }
+
   .delete-confirm-item-more {
-    font-size: 11px; color: #aaa; padding: 6px 0 0; font-style: italic; text-align: center;
+    font-size: 11px;
+    color: #aaa;
+    padding: 6px 0 0;
+    font-style: italic;
+    text-align: center;
   }
+
   .delete-confirm-actions {
-    display: flex; gap: 10px; margin-top: 8px;
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
   }
-  .delete-confirm-cancel, .delete-confirm-confirm {
-    flex: 1; padding: 11px 14px; border-radius: 8px;
-    font-size: 13px; font-weight: 700; cursor: pointer;
+
+  .delete-confirm-cancel,
+  .delete-confirm-confirm {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
     transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
-    border: none; outline: none;
+    border: none;
+    outline: none;
     font-family: inherit;
   }
+
   .delete-confirm-cancel {
-    background: rgba(255, 255, 255, 0.06); color: #ccc;
+    background: rgba(255, 255, 255, 0.06);
+    color: #ccc;
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .delete-confirm-cancel:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
-  .delete-confirm-cancel:active { transform: scale(0.97); }
+
+  .delete-confirm-cancel:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+
+  .delete-confirm-cancel:active {
+    transform: scale(0.97);
+  }
+
   .delete-confirm-confirm {
     background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
     color: #fff;
     box-shadow: 0 4px 14px rgba(231, 76, 60, 0.4);
   }
-  .delete-confirm-confirm:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(231, 76, 60, 0.55); }
-  .delete-confirm-confirm:active { transform: scale(0.97); }
+
+  .delete-confirm-confirm:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(231, 76, 60, 0.55);
+  }
+
+  .delete-confirm-confirm:active {
+    transform: scale(0.97);
+  }
 </style>
 
 <script>
@@ -19874,7 +20245,7 @@ if (typeof window !== 'undefined') {
       itemsHtml = '<div class="delete-confirm-items">' +
         shown.map(function (it) { return '<div class="delete-confirm-item">' + esc(it.emoji || '📦') + ' ' + esc(it.name || '') + '</div>'; }).join('') +
         (more > 0 ? '<div class="delete-confirm-item-more">+ ' + more + ' more item(s)</div>' : '') +
-      '</div>';
+        '</div>';
     }
 
     const overlay = doc.createElement('div');
@@ -19882,14 +20253,14 @@ if (typeof window !== 'undefined') {
     overlay.className = 'delete-confirm-overlay';
     overlay.innerHTML = '' +
       '<div class="delete-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="agm-del-title" aria-describedby="agm-del-msg">' +
-        '<div class="delete-confirm-icon" aria-hidden="true">⚠️</div>' +
-        '<h3 class="delete-confirm-title" id="agm-del-title">' + String(o.title).replace(/</g, '&lt;') + '</h3>' +
-        '<p class="delete-confirm-message" id="agm-del-msg">' + String(o.message).replace(/</g, '&lt;') + '</p>' +
-        itemsHtml +
-        '<div class="delete-confirm-actions">' +
-          '<button type="button" class="delete-confirm-cancel" id="agm-del-cancel">Cancel</button>' +
-          '<button type="button" class="delete-confirm-confirm" id="agm-del-confirm">' + String(o.confirmLabel).replace(/</g, '&lt;') + '</button>' +
-        '</div>' +
+      '<div class="delete-confirm-icon" aria-hidden="true">⚠️</div>' +
+      '<h3 class="delete-confirm-title" id="agm-del-title">' + String(o.title).replace(/</g, '&lt;') + '</h3>' +
+      '<p class="delete-confirm-message" id="agm-del-msg">' + String(o.message).replace(/</g, '&lt;') + '</p>' +
+      itemsHtml +
+      '<div class="delete-confirm-actions">' +
+      '<button type="button" class="delete-confirm-cancel" id="agm-del-cancel">Cancel</button>' +
+      '<button type="button" class="delete-confirm-confirm" id="agm-del-confirm">' + String(o.confirmLabel).replace(/</g, '&lt;') + '</button>' +
+      '</div>' +
       '</div>';
     doc.body.appendChild(overlay);
 
@@ -19914,12 +20285,11 @@ if (typeof window !== 'undefined') {
       if ((e.key === 'Enter' || e.keyCode === 13) && doc.activeElement === confirmBtn) { e.preventDefault(); fireConfirm(); }
     });
     overlay.tabIndex = -1;
-    setTimeout(function () { try { cancelBtn.focus({ preventScroll: true }); } catch (e) {} }, 30);
+    setTimeout(function () { try { cancelBtn.focus({ preventScroll: true }); } catch (e) { } }, 30);
 
     return { close: close, confirm: fireConfirm };
   };
 </script>
-
   <style>
   /* Scoped styles for the Edit Gear Item dialog.
      All selectors are prefixed with .edit-modal-card to prevent global leakage. */
