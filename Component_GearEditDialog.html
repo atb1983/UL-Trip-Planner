@@ -1104,15 +1104,13 @@
     };
 
     if (!originalName) {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .addGearItemServer(updatedItem);
+      window.API.rpc('addGearItemServer', updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     } else {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .editGearItemServer(originalName, updatedItem);
+      window.API.rpc('editGearItemServer', originalName, updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 
@@ -1441,15 +1439,13 @@
     };
 
     if (!originalName) {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .addGearItemServer(updatedItem);
+      window.API.rpc('addGearItemServer', updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     } else {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .editGearItemServer(originalName, updatedItem);
+      window.API.rpc('editGearItemServer', originalName, updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 

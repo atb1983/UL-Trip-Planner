@@ -28,35 +28,33 @@
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
         globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-        google.script.run
-          .withSuccessHandler(html => {
+        window.API.rpc('showAstroEventsDialog')
+          .then(html => {
             if (html) {
               globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK");
             } else {
               globalCloseWebAppModal();
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Failed to show astro events:", err);
             globalCloseWebAppModal();
-          })
-          .showAstroEventsDialog();
+          });
         break;
       case 'lunar':
         globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-        google.script.run
-          .withSuccessHandler(html => {
+        window.API.rpc('showLunarPhaseDialog')
+          .then(html => {
             if (html) {
               globalShowWebAppModal(html, "🌙 LUNAR FORECAST");
             } else {
               globalCloseWebAppModal();
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Failed to show lunar forecast:", err);
             globalCloseWebAppModal();
-          })
-          .showLunarPhaseDialog();
+          });
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
@@ -76,9 +74,11 @@
 
   function globalOpenBucketListModal() {
     globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving Favourite Locations...");
-    google.script.run.withSuccessHandler(html => {
-      if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
-    }).globalOpenBucketListModal();
+    window.API.rpc('globalOpenBucketListModal')
+      .then(html => {
+        if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
+      })
+      .catch(err => console.error('Bucket list modal failed:', err));
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
@@ -687,21 +687,20 @@
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
     // Asynchronously fetch stats in the background without blocking the modal
-    google.script.run
-      .withSuccessHandler(stats => {
+    window.API.rpc('getUserProfileStats')
+      .then(stats => {
         window._cachedProfileStats = stats;
         const statsContainer = document.getElementById('stats-container');
         if (statsContainer) {
           window._renderProfileStats(stats);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         const statsContainer = document.getElementById('stats-container');
         if (statsContainer) {
           statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
         }
-      })
-      .getUserProfileStats();
+      });
   }
   window.globalOpenProfileModal = globalOpenProfileModal;
 

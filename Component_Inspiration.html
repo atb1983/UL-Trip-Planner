@@ -666,7 +666,12 @@
         choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
 
         choice.isCached = isCached;
-        google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
+        window.API.rpc('globalRenderInspirationCard', choice)
+          .then(html => { inspSlot.innerHTML = html; })
+          .catch(err => {
+            console.error('[Inspiration] globalRenderInspirationCard failed:', err);
+            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
+          });
       } else {
         // Safety fallback: if no idea was selected (empty pool), show a message
         inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
@@ -726,32 +731,34 @@
       }, 15000);
 
       // Make a single RPC call to fetch only the necessary data
-      google.script.run.withSuccessHandler(data => {
-        clearTimeout(loadTimeout);
-        // Store fresh data in client-side cache
-        if (data.favoritePlaces) {
-          localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
-          localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
-        }
-        if (data.astroEventsData) {
-          localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
-          localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
-        }
-        if (data.discoveryPlaces) {
-          localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
-          localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
-          localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
-        }
+      window.API.rpc('getInspirationData', userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby)
+        .then(data => {
+          clearTimeout(loadTimeout);
+          // Store fresh data in client-side cache
+          if (data.favoritePlaces) {
+            localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
+            localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+          }
+          if (data.astroEventsData) {
+            localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
+            localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
+          }
+          if (data.discoveryPlaces) {
+            localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
+            localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
+            localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+          }
 
-        const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
-        const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
-        const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
+          const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
+          const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
+          const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
 
-        handleAllData(favs, nearby, astro, false);
-      }).withFailureHandler(() => {
-        clearTimeout(loadTimeout);
-        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
-      }).getInspirationData(userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby);
+          handleAllData(favs, nearby, astro, false);
+        })
+        .catch(() => {
+          clearTimeout(loadTimeout);
+          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+        });
     }
   };
 

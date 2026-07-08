@@ -100,19 +100,18 @@ window.globalJumpToForecastTime = globalJumpToForecastTable;
 function globalOpenLunarForecast(event, el, location) {
   if (event) event.stopPropagation();
   globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-  google.script.run
-    .withSuccessHandler(html => {
+  window.API.rpc('showLunarPhaseDialog', location)
+    .then(html => {
       if (html) {
         globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
       } else {
         globalCloseWebAppModal();
       }
     })
-    .withFailureHandler(err => {
+    .catch(err => {
       console.error("Failed to load lunar forecast:", err);
       globalCloseWebAppModal();
-    })
-    .showLunarPhaseDialog(location);
+    });
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
@@ -178,9 +177,13 @@ function globalHandleAstroModal(el, type, loc) {
   };
 
   if (type === 'astro') {
-    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showAstroEventsDialog();
+    window.API.rpc('showAstroEventsDialog')
+      .then(successHandler)
+      .catch(failureHandler);
   } else {
-    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showLunarPhaseDialog(loc);
+    window.API.rpc('showLunarPhaseDialog', loc)
+      .then(successHandler)
+      .catch(failureHandler);
   }
 }
 window.globalHandleAstroModal = globalHandleAstroModal;

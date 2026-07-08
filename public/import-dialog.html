@@ -324,16 +324,15 @@ window.NUTRITION_CONFIG = {
         document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
         document.getElementById('onboarding-preview-list').innerHTML = '';
 
-        google.script.run
-          .withSuccessHandler((dbRows) => {
+        window.API.rpc('getCategoryValuesServer', category)
+          .then((dbRows) => {
             currentDbRows = dbRows || [];
             verifyAndRenderPreview(currentDbRows);
           })
-          .withFailureHandler((err) => {
+          .catch((err) => {
             console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
             verifyAndRenderPreview([]);
-          })
-          .getCategoryValuesServer(category);
+          });
 
       } catch (err) {
         alert("Failed to read file: " + err.message);
@@ -529,12 +528,7 @@ window.NUTRITION_CONFIG = {
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
       // Send to server
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer(currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
-      });
+      await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
 
       // Local storage cache updates
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
@@ -624,9 +618,7 @@ window.NUTRITION_CONFIG = {
             const res = await fetch("atb1983's Pack.csv");
             const text = await res.text();
             const parsed2D = parseSimpleCSV(text);
-            await new Promise((resolve, reject) => {
-              google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).seedCategoryServer('Master Gear', parsed2D);
-            });
+            await window.API.rpc('seedCategoryServer', 'Master Gear', parsed2D);
             if (typeof window.GearDataImporter !== 'undefined') {
               const parsedData = window.GearDataImporter.parseCSV(text);
               await window.GearDataImporter.cacheData('Master Gear', parsedData);

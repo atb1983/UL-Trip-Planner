@@ -4651,7 +4651,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
         choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
 
         choice.isCached = isCached;
-        google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
+        window.API.rpc('globalRenderInspirationCard', choice)
+          .then(html => { inspSlot.innerHTML = html; })
+          .catch(err => {
+            console.error('[Inspiration] globalRenderInspirationCard failed:', err);
+            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
+          });
       } else {
         // Safety fallback: if no idea was selected (empty pool), show a message
         inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
@@ -4711,32 +4716,34 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       }, 15000);
 
       // Make a single RPC call to fetch only the necessary data
-      google.script.run.withSuccessHandler(data => {
-        clearTimeout(loadTimeout);
-        // Store fresh data in client-side cache
-        if (data.favoritePlaces) {
-          localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
-          localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
-        }
-        if (data.astroEventsData) {
-          localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
-          localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
-        }
-        if (data.discoveryPlaces) {
-          localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
-          localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
-          localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
-        }
+      window.API.rpc('getInspirationData', userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby)
+        .then(data => {
+          clearTimeout(loadTimeout);
+          // Store fresh data in client-side cache
+          if (data.favoritePlaces) {
+            localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
+            localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
+          }
+          if (data.astroEventsData) {
+            localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
+            localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
+          }
+          if (data.discoveryPlaces) {
+            localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
+            localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
+            localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');
+          }
 
-        const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
-        const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
-        const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
+          const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
+          const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
+          const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
 
-        handleAllData(favs, nearby, astro, false);
-      }).withFailureHandler(() => {
-        clearTimeout(loadTimeout);
-        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
-      }).getInspirationData(userLocName, userCoords?.lat, userCoords?.lon, 'live', force, fetchAstro, fetchNearby);
+          handleAllData(favs, nearby, astro, false);
+        })
+        .catch(() => {
+          clearTimeout(loadTimeout);
+          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+        });
     }
   };
 
@@ -9504,10 +9511,10 @@ function globalRenderRecentLocationsComponent(containerId) {
   container.classList.remove('hidden');
 
   // Performance: Defer history hydration to free up the thread for immediate input field display.
-  setTimeout(() => {
+  setTimeout(async () => {
     if (container.classList.contains('hidden')) return;
-    google.script.run
-    .withSuccessHandler(enrichedLocations => {
+    try {
+      const enrichedLocations = await window.API.rpc('getEnrichedRecentLocations', coords.lat, coords.lon);
       if (enrichedLocations && enrichedLocations.length > 0) {
         // Filter out the current input value to hide it from the "Recent" list if it's already "in use"
         const currentInputVal = document.getElementById('loc-in')?.value.toLowerCase().trim();
@@ -9556,8 +9563,10 @@ function globalRenderRecentLocationsComponent(containerId) {
       } else {
         container.classList.add('hidden');
       }
-    })
-    .getEnrichedRecentLocations(coords.lat, coords.lon);
+    } catch (err) {
+      console.error('[RecentLocations] getEnrichedRecentLocations failed:', err);
+      container.classList.add('hidden');
+    }
   }, 350);
 }
 
@@ -9611,14 +9620,14 @@ function globalDeleteRecentLocation(e, name) {
   }
 
   // 3. Server-side update
-  google.script.run
-    .withSuccessHandler(res => {
+  window.API.rpc('deleteRecentLocation', name)
+    .then(res => {
       if (res && res.success) {
         if (chip) chip.remove();
         if (window.globalShowToast) window.globalShowToast("History Updated");
       }
     })
-    .deleteRecentLocation(name);
+    .catch(err => console.warn('[RecentLocations] deleteRecentLocation failed:', err));
 }
 window.globalDeleteRecentLocation = globalDeleteRecentLocation;
 window.globalRenderRecentLocationsComponent = globalRenderRecentLocationsComponent;
@@ -21905,15 +21914,13 @@ if (typeof window !== 'undefined') {
     };
 
     if (!originalName) {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .addGearItemServer(updatedItem);
+      window.API.rpc('addGearItemServer', updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     } else {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .editGearItemServer(originalName, updatedItem);
+      window.API.rpc('editGearItemServer', originalName, updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 
@@ -22242,15 +22249,13 @@ if (typeof window !== 'undefined') {
     };
 
     if (!originalName) {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .addGearItemServer(updatedItem);
+      window.API.rpc('addGearItemServer', updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     } else {
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .editGearItemServer(originalName, updatedItem);
+      window.API.rpc('editGearItemServer', originalName, updatedItem)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 
@@ -25980,13 +25985,12 @@ document.addEventListener('click', (event) => {
   function fetchPluginTiers() {
     return new Promise(resolve => {
       try {
-        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        if (typeof window.API === 'undefined' || typeof window.API.rpc !== 'function') {
           return resolve({});
         }
-        google.script.run
-          .withSuccessHandler(res => resolve(res || {}))
-          .withFailureHandler(() => resolve({}))
-          .getPluginTiers();
+        window.API.rpc('getPluginTiers')
+          .then(res => resolve(res || {}))
+          .catch(() => resolve({}));
       } catch (e) {
         resolve({});
       }
@@ -26922,35 +26926,33 @@ document.addEventListener('click', (event) => {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
         globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-        google.script.run
-          .withSuccessHandler(html => {
+        window.API.rpc('showAstroEventsDialog')
+          .then(html => {
             if (html) {
               globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK");
             } else {
               globalCloseWebAppModal();
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Failed to show astro events:", err);
             globalCloseWebAppModal();
-          })
-          .showAstroEventsDialog();
+          });
         break;
       case 'lunar':
         globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-        google.script.run
-          .withSuccessHandler(html => {
+        window.API.rpc('showLunarPhaseDialog')
+          .then(html => {
             if (html) {
               globalShowWebAppModal(html, "🌙 LUNAR FORECAST");
             } else {
               globalCloseWebAppModal();
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Failed to show lunar forecast:", err);
             globalCloseWebAppModal();
-          })
-          .showLunarPhaseDialog();
+          });
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
@@ -26970,9 +26972,11 @@ document.addEventListener('click', (event) => {
 
   function globalOpenBucketListModal() {
     globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving Favourite Locations...");
-    google.script.run.withSuccessHandler(html => {
-      if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
-    }).globalOpenBucketListModal();
+    window.API.rpc('globalOpenBucketListModal')
+      .then(html => {
+        if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
+      })
+      .catch(err => console.error('Bucket list modal failed:', err));
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
@@ -27581,21 +27585,20 @@ document.addEventListener('click', (event) => {
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
     // Asynchronously fetch stats in the background without blocking the modal
-    google.script.run
-      .withSuccessHandler(stats => {
+    window.API.rpc('getUserProfileStats')
+      .then(stats => {
         window._cachedProfileStats = stats;
         const statsContainer = document.getElementById('stats-container');
         if (statsContainer) {
           window._renderProfileStats(stats);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         const statsContainer = document.getElementById('stats-container');
         if (statsContainer) {
           statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
         }
-      })
-      .getUserProfileStats();
+      });
   }
   window.globalOpenProfileModal = globalOpenProfileModal;
 
@@ -29617,19 +29620,18 @@ window.globalJumpToForecastTime = globalJumpToForecastTable;
 function globalOpenLunarForecast(event, el, location) {
   if (event) event.stopPropagation();
   globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-  google.script.run
-    .withSuccessHandler(html => {
+  window.API.rpc('showLunarPhaseDialog', location)
+    .then(html => {
       if (html) {
         globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
       } else {
         globalCloseWebAppModal();
       }
     })
-    .withFailureHandler(err => {
+    .catch(err => {
       console.error("Failed to load lunar forecast:", err);
       globalCloseWebAppModal();
-    })
-    .showLunarPhaseDialog(location);
+    });
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
@@ -29695,9 +29697,13 @@ function globalHandleAstroModal(el, type, loc) {
   };
 
   if (type === 'astro') {
-    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showAstroEventsDialog();
+    window.API.rpc('showAstroEventsDialog')
+      .then(successHandler)
+      .catch(failureHandler);
   } else {
-    google.script.run.withSuccessHandler(successHandler).withFailureHandler(failureHandler).showLunarPhaseDialog(loc);
+    window.API.rpc('showLunarPhaseDialog', loc)
+      .then(successHandler)
+      .catch(failureHandler);
   }
 }
 window.globalHandleAstroModal = globalHandleAstroModal;
@@ -31549,35 +31555,40 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
   /**
    * Automated Image Recon: Searches Unsplash for a high-quality photo of the location.
    */
-  window.globalSearchUnsplashForTrip = function () {
+  window.globalSearchUnsplashForTrip = async function () {
     const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "mountain";
     globalShowToast(`📡 Searching Unsplash for "${loc}"...`);
 
-    google.script.run
-      .withSuccessHandler(url => {
-        if (url) {
-          document.getElementById('trip-photo-url').value = url;
-          document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
-          globalUpdateJournalPhotoPreview();
-          globalDebouncedSaveJournalDraft();
-          globalShowToast("📸 Photo updated from Unsplash!");
-        } else {
-          globalShowToast("⚠️ No matching photos found.", "error");
-        }
-      })
-      .searchUnsplash(loc);
+    try {
+      const url = await window.API.rpc('searchUnsplash', loc);
+      if (url) {
+        document.getElementById('trip-photo-url').value = url;
+        document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
+        globalUpdateJournalPhotoPreview();
+        globalDebouncedSaveJournalDraft();
+        globalShowToast("📸 Photo updated from Unsplash!");
+      } else {
+        globalShowToast("⚠️ No matching photos found.", "error");
+      }
+    } catch (err) {
+      console.error('[Journal] searchUnsplash failed:', err);
+      globalShowToast("⚠️ Unsplash search failed.", "error");
+    }
   };
 
   /**
    * Sharing Handlers: Fixes Uncaught TypeError by providing global definitions.
    */
-  function globalShareAdventureNarrative() {
+  async function globalShareAdventureNarrative() {
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     if (!lastApiResult) return globalShowToast("No trip data available to share.");
 
-    google.script.run
-      .withSuccessHandler(text => { if (text) copyToClipboard(text, "Social summary copied! 📋"); })
-      .getShortAdventureNarrative(draft, lastApiResult);
+    try {
+      const text = await window.API.rpc('getShortAdventureNarrative', draft, lastApiResult);
+      if (text) copyToClipboard(text, "Social summary copied! 📋");
+    } catch (err) {
+      console.error('[Journal] getShortAdventureNarrative failed:', err);
+    }
   }
   window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 
@@ -31600,22 +31611,21 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('generateSocialShareHtml', draft, lastApiResult)
+      .then(html => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
         if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
         globalHandleGlobalError(err);
-      })
-      .generateSocialShareHtml(draft, lastApiResult);
+      });
   }
   window.globalShareAdventure = globalShareAdventure;
 
@@ -32324,8 +32334,8 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
-    google.script.run
-      .withSuccessHandler(narrative => {
+    window.API.rpc('getAdventureNarrative', draft, lastApiResult)
+      .then(narrative => {
         if (!narrative) {
           section.classList.add('hidden');
           return;
@@ -32339,7 +32349,7 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
           if (content) content.style.maxHeight = content.scrollHeight + 'px';
         }
       })
-      .getAdventureNarrative(draft, lastApiResult);
+      .catch(err => console.warn('[Journal] getAdventureNarrative failed:', err));
   };
 
   /**
@@ -33764,31 +33774,33 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
     const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { celestialNearby: true };
     const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
-    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.google?.script?.run) {
-      google.script.run.withSuccessHandler(places => {
-        if (!places || !Array.isArray(places)) return;
-        const lat1 = r.weather.coord.lat;
-        const lon1 = r.weather.coord.lon;
-        const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
+    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.API?.rpc) {
+      window.API.rpc('getFavoritePlaces', null, null, 'title')
+        .then(places => {
+          if (!places || !Array.isArray(places)) return;
+          const lat1 = r.weather.coord.lat;
+          const lon1 = r.weather.coord.lon;
+          const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
 
-        const nearbyFav = places.find(place => {
-          if (typeof window.globalCalculateDistance !== 'function') return false;
-          const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
-          return dist <= 50;
-        });
-
-        if (nearbyFav) {
-          const astroEvents = r.weather.astroEvents || [];
-          const matchedEvents = astroEvents.filter(ev => {
-            const evDate = new Date(ev.date);
-            return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+          const nearbyFav = places.find(place => {
+            if (typeof window.globalCalculateDistance !== 'function') return false;
+            const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
+            return dist <= 50;
           });
 
-          matchedEvents.forEach(ev => {
-            window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
-          });
-        }
-      }).getFavoritePlaces(null, null, 'title');
+          if (nearbyFav) {
+            const astroEvents = r.weather.astroEvents || [];
+            const matchedEvents = astroEvents.filter(ev => {
+              const evDate = new Date(ev.date);
+              return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+            });
+
+            matchedEvents.forEach(ev => {
+              window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
+            });
+          }
+        })
+        .catch(err => console.warn('[ResultDisplay] getFavoritePlaces for celestial notify failed:', err));
     }
 
     // Reach the final draw stage so the granular loader message reflects the
@@ -34686,9 +34698,9 @@ function globalDownloadJournalOnlyPdf(event) {
   const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
   cleanResult.journal = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportJournalOnlyPdf', cleanResult)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
         btn.innerText = originalText;
@@ -34702,8 +34714,7 @@ function globalDownloadJournalOnlyPdf(event) {
       btn.innerText = originalText;
       btn.disabled = false;
     })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
-    .exportJournalOnlyPdf(cleanResult);
+    .catch(err => { alert("PDF Export failed: " + (err && err.message || err)); btn.innerText = originalText; btn.disabled = false; });
 }
 window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
 
@@ -34729,9 +34740,9 @@ function globalDownloadTripSummary(event) {
   cleanResult.journal = draft;
   cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportMissionPdf', cleanResult)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
         if (btn) { btn.innerText = originalText; btn.disabled = false; }
@@ -34743,11 +34754,10 @@ function globalDownloadTripSummary(event) {
       _downloadPdfFromBase64(base64, `Trip_Report_${actName}_${dateStr}.pdf`);
       if (btn) { btn.innerText = originalText; btn.disabled = false; }
     })
-    .withFailureHandler(err => {
-      alert("PDF Export failed: " + (err.message || err));
+    .catch(err => {
+      alert("PDF Export failed: " + (err && err.message || err));
       if (btn) { btn.innerText = originalText; btn.disabled = false; }
-    })
-    .exportMissionPdf(cleanResult);
+    });
 }
 window.globalDownloadTripSummary = globalDownloadTripSummary;
 
@@ -34773,9 +34783,9 @@ function globalDownloadHistoryLogPdf(index, event) {
     btn.disabled = true;
   }
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportJournalOnlyPdf', logEntry)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
       } else {
@@ -34787,11 +34797,10 @@ function globalDownloadHistoryLogPdf(index, event) {
         btn.disabled = false;
       }
     })
-    .withFailureHandler(err => {
-      alert("PDF Export failed: " + (err.message || err));
+    .catch(err => {
+      alert("PDF Export failed: " + (err && err.message || err));
       if (btn) { btn.innerHTML = originalContent; btn.disabled = false; }
-    })
-    .exportJournalOnlyPdf(logEntry);
+    });
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 </script>
@@ -35143,14 +35152,9 @@ async function handleFirstRun() {
     globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…');
   }
   let hasServerData = false;
-  if (typeof google !== 'undefined' && google.script && google.script.run) {
+  if (typeof window.API !== 'undefined' && window.API.rpc) {
     try {
-      hasServerData = await new Promise((resolve) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(() => resolve(false))
-          .hasUserGearData();
-      });
+      hasServerData = await window.API.rpc('hasUserGearData').catch(() => false);
     } catch (e) {
       console.warn("Error checking server for gear data:", e);
     }
@@ -36023,12 +36027,7 @@ async function globalImportSampleData(onProgress) {
 
   reportProgress(30, "Caching Clothing systems...");
   await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Clothing & Activities', clothing2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Clothing & Activities', clothing2D);
   await new Promise(r => setTimeout(r, 400));
 
   // --- 2. SLEEP SYSTEM ---
@@ -36044,12 +36043,7 @@ async function globalImportSampleData(onProgress) {
 
   reportProgress(80, "Caching Sleep systems...");
   await window.GearDataImporter.cacheData('Sleep System', sleepData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Sleep System', sleep2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Sleep System', sleep2D);
   await new Promise(r => setTimeout(r, 400));
 
   // Master gear (atb1983's Pack) is intentionally NOT imported here. The
@@ -36101,12 +36095,7 @@ async function globalImportMasterGearSample(onProgress) {
 
   reportProgress(60, "Caching Master Gear Pack...");
   await window.GearDataImporter.cacheData('Master Gear', masterData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Master Gear', master2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
   await new Promise(r => setTimeout(r, 400));
 
   reportProgress(100, "Master Gear Pack ready!");
@@ -36357,8 +36346,8 @@ window.addEventListener('load', function() {
 
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
-  google.script.run
-    .withSuccessHandler(function(state) {
+  window.API.rpc('getLastMissionState')
+    .then(function(state) {
       const showDashboard = true;
       clearInterval(tipCycle);
       clearInterval(bootInterval);
@@ -36559,12 +36548,11 @@ window.addEventListener('load', function() {
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
-    .withFailureHandler(function(err) {
+    .catch(function(err) {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
       globalHandleGlobalError(err);
-    })
-    .getLastMissionState();
+    });
 });
 
 /**
@@ -36675,8 +36663,8 @@ window.globalConfirmDeleteActiveTrip = function() {
   if (window.globalGenerateInspiration) window.globalGenerateInspiration(false);
 
   // 3. Inform server (silent)
-  if (typeof google !== 'undefined' && google.script) {
-    google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  if (typeof window.API !== 'undefined' && window.API.rpc) {
+    window.API.rpc('setMissionLockState', false).catch(() => {});
   }
 
   globalShowToast("🗑️ Active trip deleted.");
@@ -36734,7 +36722,7 @@ window.globalConfirmStartFreshTrip = function() {
   });
 
   // Silent background cleanup - suppress timeout errors for user convenience
-  google.script.run.setMissionLockState(false);
+  window.API.rpc('setMissionLockState', false).catch(() => {});
 
   // Optimistic UI transition: ensure setup screens are visible and jump to step 1
   document.getElementById('result-view').classList.add('hidden');
@@ -36881,8 +36869,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // ── API Key Check: prevent using fallback key for non-developer users ──
   const doRpcCall = () => {
   try {
-    google.script.run // No change here
-      .withSuccessHandler(r => {
+    window.API.rpc('getGearData', { activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours })
+      .then(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
         // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
@@ -36891,12 +36879,12 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 
         console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
         globalDraw(r, targetTab); // No change here
-        if (callback) callback(); })
-      .withFailureHandler(err => {
+        if (callback) callback();
+      })
+      .catch(err => {
         if (progressInterval) clearInterval(progressInterval);
         console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
-      })
-      .getGearData({ activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours });
+      });
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
     globalHandleGlobalError(e);
@@ -37392,16 +37380,15 @@ window.process = process;
         document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
         document.getElementById('onboarding-preview-list').innerHTML = '';
 
-        google.script.run
-          .withSuccessHandler((dbRows) => {
+        window.API.rpc('getCategoryValuesServer', category)
+          .then((dbRows) => {
             currentDbRows = dbRows || [];
             verifyAndRenderPreview(currentDbRows);
           })
-          .withFailureHandler((err) => {
+          .catch((err) => {
             console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
             verifyAndRenderPreview([]);
-          })
-          .getCategoryValuesServer(category);
+          });
 
       } catch (err) {
         alert("Failed to read file: " + err.message);
@@ -37597,12 +37584,7 @@ window.process = process;
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
       // Send to server
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer(currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
-      });
+      await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
 
       // Local storage cache updates
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
@@ -37692,9 +37674,7 @@ window.process = process;
             const res = await fetch("atb1983's Pack.csv");
             const text = await res.text();
             const parsed2D = parseSimpleCSV(text);
-            await new Promise((resolve, reject) => {
-              google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).seedCategoryServer('Master Gear', parsed2D);
-            });
+            await window.API.rpc('seedCategoryServer', 'Master Gear', parsed2D);
             if (typeof window.GearDataImporter !== 'undefined') {
               const parsedData = window.GearDataImporter.parseCSV(text);
               await window.GearDataImporter.cacheData('Master Gear', parsedData);
@@ -37822,8 +37802,8 @@ window.process = process;
         window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
       }
 
-      google.script.run
-        .withSuccessHandler(res => {
+      window.API.rpc('getGearData', rpcParams)
+        .then(res => {
           // Server-side errors come back as a 200-OK with a formatted error
           // object (ErrorHandler.format wraps the thrown Error). Detect that
           // shape here and route to the same error overlay that the failure
@@ -37866,11 +37846,10 @@ window.process = process;
             }
           }
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
-          else alert("Trip Refresh Failed: " + err.message);
-        })
-        .getGearData(rpcParams);
+          else alert("Trip Refresh Failed: " + (err && err.message ? err.message : err));
+        });
     }
 
     /**
@@ -37883,8 +37862,8 @@ window.process = process;
         displayEl.innerHTML = '<span style="opacity: 0.5;">Checking Sync...</span>';
       }
 
-      google.script.run
-        .withSuccessHandler(function (status) {
+      window.API.rpc('getExcelSyncStatus')
+        .then(function (status) {
           if (!displayEl) return;
           if (status.exists) {
             displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
@@ -37894,11 +37873,10 @@ window.process = process;
             displayEl.innerHTML = "❌ Fallback file not found";
           }
         })
-        .withFailureHandler(function (err) {
+        .catch(function (err) {
           console.error("Excel Status RPC Failed:", err);
           if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
-        })
-        .getExcelSyncStatus();
+        });
     }
 
     // Explicitly attach to window per project guidelines
@@ -37918,20 +37896,19 @@ window.process = process;
       closeBtn.classList.add('hidden');
 
       // Trigger server-side import
-      google.script.run
-        .withSuccessHandler(res => {
+      window.API.rpc('importFromExcelFallback')
+        .then(res => {
           console.log('Import started on server:', res);
         })
-        .withFailureHandler(err => {
-          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${err.message}</span>`;
+        .catch(err => {
+          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${(err && err.message) || err}</span>`;
           closeBtn.classList.remove('hidden');
-        })
-        .importFromExcelFallback();
+        });
 
       // Start polling progress
       let intervalId = setInterval(() => {
-        google.script.run
-          .withSuccessHandler(status => {
+        window.API.rpc('getImportProgress')
+          .then(status => {
             if (!status) return;
             if (status.percent !== undefined) {
               bar.style.width = status.percent + '%';
@@ -37952,10 +37929,9 @@ window.process = process;
               }
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error('Progress polling failed:', err);
-          })
-          .getImportProgress();
+          });
       }, 600);
     }
     window.globalStartImportFlow = globalStartImportFlow;

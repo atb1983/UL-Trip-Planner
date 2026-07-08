@@ -97,31 +97,33 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
     const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { celestialNearby: true };
     const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
-    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.google?.script?.run) {
-      google.script.run.withSuccessHandler(places => {
-        if (!places || !Array.isArray(places)) return;
-        const lat1 = r.weather.coord.lat;
-        const lon1 = r.weather.coord.lon;
-        const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
+    if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.API?.rpc) {
+      window.API.rpc('getFavoritePlaces', null, null, 'title')
+        .then(places => {
+          if (!places || !Array.isArray(places)) return;
+          const lat1 = r.weather.coord.lat;
+          const lon1 = r.weather.coord.lon;
+          const tripStartMs = r.missionWindow ? (r.missionWindow.start * 1000) : Date.now();
 
-        const nearbyFav = places.find(place => {
-          if (typeof window.globalCalculateDistance !== 'function') return false;
-          const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
-          return dist <= 50;
-        });
-
-        if (nearbyFav) {
-          const astroEvents = r.weather.astroEvents || [];
-          const matchedEvents = astroEvents.filter(ev => {
-            const evDate = new Date(ev.date);
-            return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+          const nearbyFav = places.find(place => {
+            if (typeof window.globalCalculateDistance !== 'function') return false;
+            const dist = window.globalCalculateDistance(lat1, lon1, place.lat, place.lon);
+            return dist <= 50;
           });
 
-          matchedEvents.forEach(ev => {
-            window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
-          });
-        }
-      }).getFavoritePlaces(null, null, 'title');
+          if (nearbyFav) {
+            const astroEvents = r.weather.astroEvents || [];
+            const matchedEvents = astroEvents.filter(ev => {
+              const evDate = new Date(ev.date);
+              return !isNaN(evDate.getTime()) && Math.abs(evDate.getTime() - tripStartMs) <= 7 * 24 * 60 * 60 * 1000;
+            });
+
+            matchedEvents.forEach(ev => {
+              window.NotificationCenter.celestialEvent(ev, { name: nearbyFav.name }, ev.date);
+            });
+          }
+        })
+        .catch(err => console.warn('[ResultDisplay] getFavoritePlaces for celestial notify failed:', err));
     }
 
     // Reach the final draw stage so the granular loader message reflects the

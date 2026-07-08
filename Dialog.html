@@ -301,8 +301,8 @@
         window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
       }
 
-      google.script.run
-        .withSuccessHandler(res => {
+      window.API.rpc('getGearData', rpcParams)
+        .then(res => {
           // Server-side errors come back as a 200-OK with a formatted error
           // object (ErrorHandler.format wraps the thrown Error). Detect that
           // shape here and route to the same error overlay that the failure
@@ -345,11 +345,10 @@
             }
           }
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
-          else alert("Trip Refresh Failed: " + err.message);
-        })
-        .getGearData(rpcParams);
+          else alert("Trip Refresh Failed: " + (err && err.message ? err.message : err));
+        });
     }
 
     /**
@@ -362,8 +361,8 @@
         displayEl.innerHTML = '<span style="opacity: 0.5;">Checking Sync...</span>';
       }
 
-      google.script.run
-        .withSuccessHandler(function (status) {
+      window.API.rpc('getExcelSyncStatus')
+        .then(function (status) {
           if (!displayEl) return;
           if (status.exists) {
             displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
@@ -373,11 +372,10 @@
             displayEl.innerHTML = "❌ Fallback file not found";
           }
         })
-        .withFailureHandler(function (err) {
+        .catch(function (err) {
           console.error("Excel Status RPC Failed:", err);
           if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
-        })
-        .getExcelSyncStatus();
+        });
     }
 
     // Explicitly attach to window per project guidelines
@@ -397,20 +395,19 @@
       closeBtn.classList.add('hidden');
 
       // Trigger server-side import
-      google.script.run
-        .withSuccessHandler(res => {
+      window.API.rpc('importFromExcelFallback')
+        .then(res => {
           console.log('Import started on server:', res);
         })
-        .withFailureHandler(err => {
-          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${err.message}</span>`;
+        .catch(err => {
+          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${(err && err.message) || err}</span>`;
           closeBtn.classList.remove('hidden');
-        })
-        .importFromExcelFallback();
+        });
 
       // Start polling progress
       let intervalId = setInterval(() => {
-        google.script.run
-          .withSuccessHandler(status => {
+        window.API.rpc('getImportProgress')
+          .then(status => {
             if (!status) return;
             if (status.percent !== undefined) {
               bar.style.width = status.percent + '%';
@@ -431,10 +428,9 @@
               }
             }
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error('Progress polling failed:', err);
-          })
-          .getImportProgress();
+          });
       }, 600);
     }
     window.globalStartImportFlow = globalStartImportFlow;
