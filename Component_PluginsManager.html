@@ -44,6 +44,11 @@
       keyName: 'ipgeolocation',
       displayName: 'IP Geolocation API Key',
       signUpUrl: 'https://ipgeolocation.io'
+    },
+    map: {
+      keyName: 'openrouteservice',
+      displayName: 'OpenRouteService API Key',
+      signUpUrl: 'https://openrouteservice.org/dev/#/signup'
     }
   };
 
@@ -61,6 +66,7 @@
     { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
     { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
     { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'map', label: 'In-App Map', icon: '🗺️', desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.', isCard: true, tier: 'pro', location: 'plugin', category: 'Location Services' },
     { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
@@ -181,6 +187,16 @@
 
       const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
       if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
+
+      // Map menu-item visibility driven by the plugin_map preference toggle.
+      // Mirrors the logicManager / allGearManager pattern: hide when the
+      // user has toggled the In-App Map plugin off. Pro gate is enforced
+      // inside globalOpenMapView() (per Component_MapView.html); this
+      // entry only handles the explicit user-opt-out case so the menu
+      // reflects the same on/off state the prefs dialog shows.
+      const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+      const mapBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('globalHandleMapMenuAction'));
+      if (mapBtn) mapBtn.style.display = mapEnabled ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');

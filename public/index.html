@@ -10270,7 +10270,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           style="font-size: 9px; font-weight: 800; color: #3498db; padding: 10px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
           📋 PLANNER DATA</div>
         <button class="menu-item" onclick="globalHandleMenuAction('bucketList')"><span class="menu-icon">🌟</span> Favourite Locations</button>
-        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Open Map <span style="font-size: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); margin-left: 6px; letter-spacing: 0.5px; font-weight: 900; vertical-align: middle;">PRO</span></button>
+        <button class="menu-item" onclick="(function(){ if (typeof window.globalHandleMapMenuAction === 'function') { window.globalHandleMapMenuAction(); } else if (typeof globalShowToast === 'function') { globalShowToast('Map feature unavailable. Please reload the page.', 'error'); } })()"><span class="menu-icon">🗺️</span> Map</button>
       </div>
 
       <div id="menu-inventory-section">
@@ -23309,6 +23309,11 @@ document.addEventListener('click', (event) => {
       keyName: 'ipgeolocation',
       displayName: 'IP Geolocation API Key',
       signUpUrl: 'https://ipgeolocation.io'
+    },
+    map: {
+      keyName: 'openrouteservice',
+      displayName: 'OpenRouteService API Key',
+      signUpUrl: 'https://openrouteservice.org/dev/#/signup'
     }
   };
 
@@ -23326,6 +23331,7 @@ document.addEventListener('click', (event) => {
     { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
     { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
     { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'map', label: 'In-App Map', icon: '🗺️', desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.', isCard: true, tier: 'pro', location: 'plugin', category: 'Location Services' },
     { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
@@ -23446,6 +23452,16 @@ document.addEventListener('click', (event) => {
 
       const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
       if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
+
+      // Map menu-item visibility driven by the plugin_map preference toggle.
+      // Mirrors the logicManager / allGearManager pattern: hide when the
+      // user has toggled the In-App Map plugin off. Pro gate is enforced
+      // inside globalOpenMapView() (per Component_MapView.html); this
+      // entry only handles the explicit user-opt-out case so the menu
+      // reflects the same on/off state the prefs dialog shows.
+      const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+      const mapBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('globalHandleMapMenuAction'));
+      if (mapBtn) mapBtn.style.display = mapEnabled ? 'flex' : 'none';
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
@@ -23657,7 +23673,9 @@ document.addEventListener('click', (event) => {
     { keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
       validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' } },
     { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } }
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
+    { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '16+ alphanumeric characters (free tier: 2,000 requests/day)' } }
   ];
 
   /**
@@ -24081,6 +24099,41 @@ document.addEventListener('click', (event) => {
     `;
   }
 
+  // ── Support panel (Buy Me a Coffee) ─────────────────────────────────────────
+  // Sits directly below the inspiration section per user request: a single
+  // self-contained CTA card with a Coffee emoji, the support blurb, and a
+  // single 'Buy Me a Coffee' button that opens the external donation page
+  // in a new tab. Renders identically for Basic and Pro users — backing
+  // the project is a free action. No side-nav entry is created so the
+  // support surface never feels like a feature to enable/disable.
+  // The inner tile reuses the shared renderPrefTile helper so the icon /
+  // title / desc layout matches every other Preferences tile; only the
+  // CTA button styling is bespoke (yellow gradient + lift on hover).
+  function renderSupportPanel() {
+    return `
+      <div class="pref-section" id="sec-support" data-section="support" style="background: rgba(255,221,0,0.06); border: 1px solid rgba(255,221,0,0.18); border-left: 3px solid #ffdd00; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #ffdd00; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">☕ SUPPORT THE PROJECT</h3>
+        </header>
+        <div class="pref-card-grid pref-card-grid--2col">
+          ${renderPrefTile({
+            icon: '☕',
+            title: 'Buy Me a Coffee',
+            desc: 'If Trip Dialed helps you plan better adventures, consider fueling the next update.',
+            control: `<button type="button" data-buymecoffee-btn
+              style="margin-top: 6px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%); color: #1a1a1a; border: none; padding: 11px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(241,196,15,0.25); margin-bottom: 0; align-self: stretch;"
+              onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(241,196,15,0.4)'; this.style.filter='brightness(1.05)';"
+              onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(241,196,15,0.25)'; this.style.filter='none';"
+              onmousedown="this.style.transform='scale(0.97)';"
+              onmouseup="this.style.transform='translateY(-1px)';">
+              ☕ Buy Me a Coffee
+            </button>`
+          })}
+        </div>
+      </div>
+    `;
+  }
+
   function renderSectionPanels(tiers, userApiKeys) {
     // Match the order declared in PREFERENCES_NAV so the scroll view reads
     // in the same sequence the side-nav promises. Otherwise users land on
@@ -24093,7 +24146,8 @@ document.addEventListener('click', (event) => {
       + (proLocked ? '' : renderPluginsPanel(tiers || {}, userApiKeys || {}))
       + renderApiKeysPanel(userApiKeys || {})
       + (proLocked ? '' : renderNotificationsPanel())
-      + (proLocked ? '' : renderInspirationPanel());
+      + (proLocked ? '' : renderInspirationPanel())
+      + renderSupportPanel();
   }
 
   function renderSideNav() {
@@ -24256,9 +24310,30 @@ document.addEventListener('click', (event) => {
           <div class="pref-shell">
             ${renderSideNav()}
             <main class="pref-main" data-pref-main>
-              <div style="text-align: center; padding: 60px 20px; color: #888;">
-                <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
-                <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+              <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 4px; padding-bottom: 12px; margin: -20px -24px 12px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+                <div style="position: relative;">
+                  <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #888; font-size: 14px; pointer-events: none;">🔍</span>
+                  <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
+                    aria-label="Search preferences"
+                    style="width: 100%; padding: 10px 38px 10px 34px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
+                    onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
+                    onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
+                  <button type="button" data-pref-search-clear aria-label="Clear search"
+                    style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 26px; height: 26px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.12)';"
+                    onmouseout="this.style.background='rgba(255,255,255,0.06)';">
+                    ✕
+                  </button>
+                </div>
+                <div data-pref-search-empty style="display: none; text-align: center; padding: 24px 16px; color: #888; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 14px;">
+                  No matches found.
+                </div>
+              </div>
+              <div data-pref-content>
+                <div style="text-align: center; padding: 60px 20px; color: #888;">
+                  <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+                  <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+                </div>
               </div>
             </main>
           </div>
@@ -24460,13 +24535,21 @@ document.addEventListener('click', (event) => {
     // (which are siblings of the main area, not children). Scroll resets
     // to 0 on every render so wirePreferenceHandlers' scrollIntoView on
     // currentInitialSection lands the user at the top of the new section.
+    //
+    // Targets [data-pref-content] specifically — NOT [data-pref-main] —
+    // so the sticky search bar (a sibling of [data-pref-content] inside
+    // pref-main) is preserved across every content re-render. Writing to
+    // .pref-main.innerHTML directly would wipe the search bar and crash
+    // wirePreferenceHandlers when it later tried to attach event
+    // listeners to the now-missing data-pref-search-input.
     function loadContent() {
       Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
-        const main = document.querySelector('[data-pref-main]');
+        const content = document.querySelector('[data-pref-content]');
         const root = document.querySelector('[data-pref-root]');
-        if (main && root) {
-          main.innerHTML = renderSectionPanels(tiers, userApiKeys);
-          main.scrollTop = 0;
+        if (content && root) {
+          content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+          const main = document.querySelector('[data-pref-main]');
+          if (main) main.scrollTop = 0;
           requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
         }
       });
@@ -24578,6 +24661,92 @@ document.addEventListener('click', (event) => {
         const nav = link.closest('.pref-sidenav');
         if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
         link.classList.add('active');
+      });
+    });
+
+    // Search/filter + clear. Operates on visible content only:
+    //   - Each section header stays visible when ANY of its descendants
+    //     match the query (so the user can still see *which* section a
+    //     matched tile belongs to).
+    //   - The whole section hides when nothing inside it matches.
+    // Case-insensitive, matches tile title + tile description + vendor name
+    // + section title. Cleared via the ✕ button or by emptying the input.
+    // We deliberately do NOT persist the search query across reopens — a
+    // stale filter stranded from a previous session would hide every
+    // section on next open and confuse the user.
+    //
+    // searchInput may legitimately be null on this wire-up pass if the
+    // search-bar wrapper ever degrades — the subsequent `if (searchInput)`
+    // guards make this a no-op rather than a crash. The clear-button and
+    // empty-state siblings are handled the same way (no-op when missing).
+    const searchInput = root.querySelector('[data-pref-search-input]');
+    const searchClear = root.querySelector('[data-pref-search-clear]');
+    const searchEmpty = root.querySelector('[data-pref-search-empty]');
+    const prefMain = root.querySelector('[data-pref-main]');
+    const applySearch = (rawQuery) => {
+      if (!prefMain) return;
+      const q = (rawQuery || '').trim().toLowerCase();
+      const hasQuery = q.length > 0;
+      if (searchClear) searchClear.style.display = hasQuery ? 'inline-flex' : 'none';
+      const sections = Array.from(prefMain.querySelectorAll('.pref-section'));
+      let totalMatches = 0;
+      sections.forEach(sec => {
+        // Anything inside a section that could potentially match: tiles,
+        // API key cards, footer descriptions. We collect their text +
+        // section title + section data-section name and check once.
+        const secText = (sec.querySelector('h3') ? sec.querySelector('h3').textContent : '') +
+                        ' ' + (sec.getAttribute('data-section') || '');
+        const secMatches = secText.toLowerCase().indexOf(q) !== -1;
+        let visibleChildren = 0;
+        const candidates = Array.from(sec.querySelectorAll('.pref-tile, .pref-card'));
+        candidates.forEach(node => {
+          const text = ((node.querySelector('.pref-tile-name, .pref-card-title') || {}).textContent || '') +
+                       ' ' + ((node.querySelector('.pref-tile-desc, .pref-card-desc') || {}).textContent || '');
+          const match = !hasQuery || secMatches || text.toLowerCase().indexOf(q) !== -1;
+          if (match) {
+            node.style.display = '';
+            visibleChildren++;
+          } else {
+            node.style.display = 'none';
+          }
+        });
+        // Also handle unsupported primitives: if the section has no .pref-tile / .pref-card
+        // children (e.g. a renderer with bespoke markup), fall back to matching
+        // against the section text + any header hints so the section can
+        // surface its own internal matches via a minimum visibility rule:
+        // show the section when no children required filtering OR when the
+        // section header itself matches the query.
+        const hasTokenChildren = candidates.length > 0;
+        const showSection = !hasQuery
+          ? true
+          : (secMatches || visibleChildren > 0 || !hasTokenChildren);
+        sec.style.display = showSection ? '' : 'none';
+        if (showSection) totalMatches += visibleChildren;
+      });
+      if (searchEmpty) searchEmpty.style.display = (hasQuery && totalMatches === 0) ? 'block' : 'none';
+    };
+    if (searchInput) {
+      searchInput.addEventListener('input', () => applySearch(searchInput.value));
+    }
+    if (searchClear) {
+      searchClear.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        applySearch('');
+        if (searchInput) searchInput.focus();
+      });
+    }
+
+    // Buy Me a Coffee CTA — sideways-mirror the System Options menu's
+    // bmc action so the user can support the project from inside the
+    // Preferences dialog without opening the hamburger menu.
+    root.querySelectorAll('[data-buymecoffee-btn]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        // Same URL + window.open(..., '_blank', 'noopener') pattern as
+        // Client_Modals.html's globalHandleMenuAction('bmc') so the
+        // donation target lives in one place. Returns null if the popup
+        // is blocked — non-fatal, the user can still click again.
+        window.open('https://www.buymeacoffee.com/atb1983', '_blank', 'noopener');
       });
     });
 
@@ -24789,7 +24958,6 @@ document.addEventListener('click', (event) => {
     // recompute the trigger-line winner; the very first observer fire is
     // suppressed so the initialSection-driven default active at the end of
     // wirePreferenceHandlers stays the seed until the user scrolls.
-    const prefMain = document.querySelector('.pref-main[data-pref-main]') || document.querySelector('[data-pref-main]');
     const sideNav = root.querySelector('.pref-sidenav');
     const navItems = Array.from(root.querySelectorAll('[data-section-target]'));
     if (prefMain && sideNav && navItems.length && typeof IntersectionObserver !== 'undefined') {
@@ -32992,6 +33160,7 @@ const applySelectedPreset = () => {
       plugin_geolocation: 'true',
       plugin_gearInventory: isPro ? 'true' : 'false',
       plugin_ultralight: 'true',
+      plugin_map: isPro ? 'true' : 'false',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
@@ -33144,6 +33313,7 @@ function showImportSampleDataDialog() {
       plugin_geolocation: 'true',
       plugin_gearInventory: isPro ? 'true' : 'false',
       plugin_ultralight: 'true',
+      plugin_map: isPro ? 'true' : 'false',
       activity_Walk: 'true',
       activity_Hike: 'true',
       activity_Cycle: 'true',
