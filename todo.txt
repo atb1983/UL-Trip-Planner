@@ -5,13 +5,6 @@
 
 dashboard´s tooltips sometimes they are shown behind other elements on the UI
 
-audit the landing pages. mame sure we add the most improtant features and feel free to add or remove stuff
-
-and the sign out should have a better confirmation dialog
-
-Login,
-
-- login html should also have some kind of home button that goes to the landing or / page
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
@@ -29,7 +22,6 @@ saved locations dialog
 
  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
 
-ma
 
 dashboard
  - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course

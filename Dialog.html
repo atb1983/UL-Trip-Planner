@@ -262,6 +262,21 @@
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
 
+      // Guard: never fire a blind RPC. getGearData() requires at least a
+      // cityInput or lat/lon — without it the server's InputValidator throws
+      // "Please enter a destination to fetch the forecast." and the response
+      // comes back as a 200-OK with { error: "..." } that the success path
+      // must then route to the error overlay. Skipping the call entirely when
+      // there's no mission to refresh is cleaner and matches the user mental
+      // model: "refresh" implies something to refresh.
+      if (!p || !p.cityInput) {
+        console.warn("> [REFRESH] No mission params in localStorage; skipping getGearData() RPC.");
+        if (typeof window.globalHideLoader === 'function') {
+          window.globalHideLoader({ skipMinDelay: true });
+        }
+        return;
+      }
+
       // Consolidate parameters into a single object to avoid positional argument bugs
       const rpcParams = {
         ...p,
@@ -288,7 +303,47 @@
 
       google.script.run
         .withSuccessHandler(res => {
-          if (typeof window.globalHandleMissionResult === 'function') window.globalHandleMissionResult(res);
+          // Server-side errors come back as a 200-OK with a formatted error
+          // object (ErrorHandler.format wraps the thrown Error). Detect that
+          // shape here and route to the same error overlay that the failure
+          // handler would, so the loader doesn't get stuck on "Refreshing
+          // context" forever when the server rejects the params.
+          if (res && res.error) {
+            if (typeof window.globalHandleGlobalError === 'function') {
+              window.globalHandleGlobalError(res);
+            } else {
+              alert("Refresh Error: " + res.error);
+            }
+            return;
+          }
+
+          // Render via globalDraw (the same renderer used by process() and the
+          // window.load restore path). The previous call site referenced
+          // `globalHandleMissionResult`, which is not defined anywhere in the
+          // codebase — that left the loader stuck on every refresh, regardless
+          // of whether the result was an error or valid data.
+          //
+          // If the user is on the dashboard (step 0), avoid yanking them to
+          // the briefing tab — just refresh the cached result and the summary
+          // card so the dashboard countdowns and metrics update in place.
+          // The loader is hidden here because `updateActiveMissionSummaryCard`
+          // and `globalRefreshDashboardExtras` don't tear it down on their
+          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
+          // anti-flash minimum is bypassed since the user already saw the
+          // "Refreshing context" overlay for the duration of the RPC.
+          const step0 = document.getElementById('step-0');
+          const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
+          if (isOnDashboard) {
+            lastApiResult = res;
+            if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(res);
+            if (typeof window.globalRefreshDashboardExtras === 'function') window.globalRefreshDashboardExtras();
+            if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
+          } else {
+            const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
+            if (typeof window.globalDraw === 'function') {
+              window.globalDraw(res, activeTab);
+            }
+          }
         })
         .withFailureHandler(err => {
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);

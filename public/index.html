@@ -35321,11 +35321,13 @@ function showWelcomeBackDialog() {
     applySelectedPreset();
     overlay.remove();
     localStorage.setItem('has_seen_welcome_message', 'true');
+    // No mission to refresh yet; window.load restores any cached state.
     if (typeof window.globalChangeStep === 'function') {
       window.globalChangeStep(0);
     }
-    if (typeof window.globalRefreshMissionData === 'function') {
-      window.globalRefreshMissionData(true);
+    // Re-fire in case the window.load RPC hasn't resolved yet.
+    if (typeof window.globalUpdateUserInfo === 'function') {
+      window.globalUpdateUserInfo();
     }
   });
 }
@@ -35377,6 +35379,39 @@ function showImportSampleDataDialog() {
     </div>
 
     <div id="first-run-step-3" class="hidden">
+      <div style="font-size: 48px; margin-bottom: 15px;">🎒</div>
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Fill Your Gear Closet</h2>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 18px;">
+        Your core rules are set! Now choose how to populate your gear repository.
+      </p>
+
+      <div id="gear-options-container" style="display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 8px;">
+        <div class="preset-card" onclick="window.globalHandleGearClosetChoice('sample')" style="background: rgba(52,152,219,0.05); border: 2px solid #3498db; border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
+          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+            <span>📥 Use Sample Data</span>
+            <span style="background: #2ecc71; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: auto; font-weight: 700; letter-spacing: 0.5px;">RECOMMENDED</span>
+          </div>
+          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
+        </div>
+        <div class="preset-card" onclick="window.globalHandleGearClosetChoice('import')" style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
+          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;">📄 Import from Pack Wizard / CSV</div>
+          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
+        </div>
+        <div class="preset-card" onclick="window.globalHandleGearClosetChoice('empty')" style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
+          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;">✨ Start Empty</div>
+          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;">Begin with an empty closet. You can add items manually or import later.</div>
+        </div>
+      </div>
+
+      <div id="gear-progress-container" class="hidden" style="margin-top: 18px;">
+        <p id="gear-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 13px; margin-bottom: 8px;">Loading gear…</p>
+        <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
+          <div id="gear-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="first-run-step-4" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;">🎉</div>
       <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;">Setup Complete!</h2>
       <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
@@ -35436,7 +35471,67 @@ function showImportSampleDataDialog() {
     document.getElementById('first-run-step-1').classList.add('hidden');
     document.getElementById('first-run-step-2').classList.add('hidden');
     document.getElementById('first-run-step-3').classList.add('hidden');
+    document.getElementById('first-run-step-4').classList.add('hidden');
     document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+  };
+
+  // Builds the success step's body for the current state. Master gear is
+  // omitted from the count when the user opted for "Start Empty" or
+  // "Import from Pack Wizard / CSV" so the summary reflects what was
+  // actually loaded.
+  const buildFirstRunSuccessMessage = (clothingCount, sleepCount, masterCount, opts) => {
+    const lines = ['Successfully configured workspace and imported:'];
+    if (clothingCount) lines.push(`• <b>${clothingCount}</b> Clothing & Activities rules`);
+    if (sleepCount) lines.push(`• <b>${sleepCount}</b> Sleep System recommendations`);
+    if (masterCount) lines.push(`• <b>${masterCount}</b> Gear Inventory items`);
+    let html = lines.join('<br>');
+    if (opts && opts.hint) html += `<br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">${opts.hint}</span>`;
+    return html;
+  };
+
+  window.globalHandleGearClosetChoice = async function(choice) {
+    const optionsContainer = document.getElementById('gear-options-container');
+    const progressContainer = document.getElementById('gear-progress-container');
+    const progressMsg = document.getElementById('gear-progress-msg');
+    const progressBar = document.getElementById('gear-progress-bar');
+    const step4 = document.getElementById('first-run-step-4');
+    const clothingCount = parseInt((step4 && step4.dataset.clothingCount) || '0', 10);
+    const sleepCount = parseInt((step4 && step4.dataset.sleepCount) || '0', 10);
+
+    // Lock the cards: disable hover/click so a double-tap doesn't fire two
+    // import RPCs. We don't `disabled` the divs (no such attribute on divs)
+    // so we just hide the container.
+    if (optionsContainer) optionsContainer.classList.add('hidden');
+
+    let masterCount = 0;
+    let hint = null;
+
+    if (choice === 'sample') {
+      if (progressContainer) progressContainer.classList.remove('hidden');
+      try {
+        masterCount = await window.globalImportMasterGearSample((percent, msg) => {
+          if (progressBar) progressBar.style.width = percent + '%';
+          if (progressMsg) progressMsg.innerText = msg;
+        });
+      } catch (e) {
+        console.error('> [FIRST_RUN] Master gear import failed:', e);
+        masterCount = 0;
+        hint = 'Sample gear import failed. You can try again from Settings → All Gear Manager.';
+      }
+      if (progressContainer) progressContainer.classList.add('hidden');
+    } else if (choice === 'import') {
+      // Defer the actual import to the existing onboarding import dialog.
+      // The "OK, Let's Go!" handler picks this up and opens the dialog
+      // after the welcome overlay is removed, so no extra hint is needed
+      // on the success step (the dialog speaks for itself).
+      window._firstRunOpenImportDialog = true;
+    } else if (choice === 'empty') {
+      // No import, no hint. The success step just lists the two rule systems.
+    }
+
+    const successMsg = document.getElementById('first-run-success-msg');
+    if (successMsg) successMsg.innerHTML = buildFirstRunSuccessMessage(clothingCount, sleepCount, masterCount, { hint });
+    showStep(4);
   };
 
   const handleStartImport = async () => {
@@ -35453,13 +35548,20 @@ function showImportSampleDataDialog() {
         progressMsg.innerText = msg;
       });
 
+      // Stash the rule-system counts on step-4's dataset so the gear-closet
+      // handler can include them in the final success message after the
+      // user picks a closet option.
+      const step4 = document.getElementById('first-run-step-4');
+      if (step4) {
+        step4.dataset.clothingCount = stats.clothingCount;
+        step4.dataset.sleepCount = stats.sleepCount;
+      }
+
+      // Land on the new Gear Closet step (was step-3 before, but the old
+      // step-3 success screen is now step-4). The user picks how to handle
+      // the master gear library; the success summary is built by
+      // globalHandleGearClosetChoice.
       showStep(3);
-      document.getElementById('first-run-success-msg').innerHTML = `
-        Successfully configured workspace and imported:<br>
-        • <b>${stats.clothingCount}</b> Clothing & Activities rules<br>
-        • <b>${stats.sleepCount}</b> Sleep System recommendations<br>
-        • <b>${stats.masterCount}</b> Gear Inventory items
-      `;
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
       showStep(1);
@@ -35492,7 +35594,7 @@ function showImportSampleDataDialog() {
         optionsContainer.innerHTML = `
           <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">The basic workspace will be configured and sample gear library will be automatically imported.</p>
           <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-            Configure & Import Automatically
+            Continue
           </button>
         `;
         document.getElementById('begin-setup-btn').addEventListener('click', () => {
@@ -35503,7 +35605,7 @@ function showImportSampleDataDialog() {
           <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">Choose how you want to initialize your gear repository for the Pro workspace preset:</p>
           <div style="display: flex; flex-direction: column; gap: 10px;">
             <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-              📥 Import Recommended Sample Data
+              📥 Import Recommended Data
             </button>
             <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s;">
               ✨ Start with a Blank Database
@@ -35518,11 +35620,13 @@ function showImportSampleDataDialog() {
           applySelectedPreset();
           overlay.remove();
           localStorage.setItem('has_seen_welcome_message', 'true');
+          // No mission to refresh yet; window.load restores any cached state.
           if (typeof window.globalChangeStep === 'function') {
             window.globalChangeStep(0);
           }
-          if (typeof window.globalRefreshMissionData === 'function') {
-            window.globalRefreshMissionData(true);
+          // Re-fire in case the window.load RPC hasn't resolved yet.
+          if (typeof window.globalUpdateUserInfo === 'function') {
+            window.globalUpdateUserInfo();
           }
         });
       }
@@ -35535,12 +35639,23 @@ function showImportSampleDataDialog() {
   document.getElementById('first-run-ok-btn').addEventListener('click', () => {
     overlay.remove();
     localStorage.setItem('has_seen_welcome_message', 'true');
+    // No mission to refresh yet; window.load restores any cached state.
     if (typeof window.globalChangeStep === 'function') {
       window.globalChangeStep(0);
     }
-    // Refresh the view if needed
-    if (typeof window.globalRefreshMissionData === 'function') {
-      window.globalRefreshMissionData(true);
+    // Re-fire in case the window.load RPC hasn't resolved yet.
+    if (typeof window.globalUpdateUserInfo === 'function') {
+      window.globalUpdateUserInfo();
+    }
+    // If the user picked "Import from Pack Wizard / CSV" on the gear
+    // closet step, open the onboarding import dialog so they can
+    // immediately drop in their CSV. The dialog is best-effort — if the
+    // helper isn't loaded (older static copies) we silently skip.
+    if (window._firstRunOpenImportDialog) {
+      window._firstRunOpenImportDialog = false;
+      if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+        window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+      }
     }
   });
 }
@@ -35597,7 +35712,7 @@ async function globalImportSampleData(onProgress) {
   const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
   const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
 
-  reportProgress(65, "Caching Sleep systems...");
+  reportProgress(80, "Caching Sleep systems...");
   await window.GearDataImporter.cacheData('Sleep System', sleepData);
   await new Promise((resolve, reject) => {
     google.script.run
@@ -35607,8 +35722,44 @@ async function globalImportSampleData(onProgress) {
   });
   await new Promise(r => setTimeout(r, 400));
 
-  // --- 3. MASTER GEAR (ATB1983'S PACK) ---
-  reportProgress(75, "Loading atb1983's Master Gear Pack...");
+  // Master gear (atb1983's Pack) is intentionally NOT imported here. The
+  // welcome flow shows a dedicated "Gear Closet" step (#first-run-step-3)
+  // that lets the user opt in to the curated pack, import from Pack Wizard /
+  // CSV, or start with an empty closet. Other callers that need the legacy
+  // "all three" behavior should chain globalImportMasterGearSample().
+  reportProgress(100, "Core rules ready!");
+  localStorage.setItem('sampleDataImported', 'true');
+
+  return {
+    clothingCount: clothingData.length,
+    sleepCount: sleepData.length
+  };
+}
+window.globalImportSampleData = globalImportSampleData;
+
+/**
+ * Imports the curated atb1983's Pack.csv as the user's "Master Gear" library.
+ * Split out of globalImportSampleData so the welcome dialog can defer the
+ * master-gear step behind an explicit user choice on the new "Gear Closet"
+ * step. Mirrors the same fetch → parse → cacheData → seedCategoryServer
+ * pattern used for the clothing and sleep imports so the result is
+ * indistinguishable from a single combined import.
+ */
+async function globalImportMasterGearSample(onProgress) {
+  if (typeof window.GearDataImporter === 'undefined') {
+    throw new Error("GearDataImporter not loaded on client");
+  }
+  const reportProgress = (percent, msg) => {
+    if (typeof globalUpdateLoader === 'function') {
+      const outerPercent = Math.round(45 + percent * 0.4);
+      globalUpdateLoader(outerPercent, 'Importing default systems', msg);
+    }
+    if (typeof onProgress === 'function') {
+      onProgress(percent, msg);
+    }
+  };
+
+  reportProgress(10, "Loading atb1983's Master Gear Pack...");
   await new Promise(r => setTimeout(r, 400));
 
   const masterCsvText = await fetch("atb1983's Pack.csv").then(res => {
@@ -35618,7 +35769,7 @@ async function globalImportSampleData(onProgress) {
   const masterData = window.GearDataImporter.parseCSV(masterCsvText);
   const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
 
-  reportProgress(90, "Caching Master Gear Pack...");
+  reportProgress(60, "Caching Master Gear Pack...");
   await window.GearDataImporter.cacheData('Master Gear', masterData);
   await new Promise((resolve, reject) => {
     google.script.run
@@ -35628,16 +35779,10 @@ async function globalImportSampleData(onProgress) {
   });
   await new Promise(r => setTimeout(r, 400));
 
-  reportProgress(100, "Import complete!");
-  localStorage.setItem('sampleDataImported', 'true');
-
-  return {
-    clothingCount: clothingData.length,
-    sleepCount: sleepData.length,
-    masterCount: masterData.length
-  };
+  reportProgress(100, "Master Gear Pack ready!");
+  return masterData.length;
 }
-window.globalImportSampleData = globalImportSampleData;
+window.globalImportMasterGearSample = globalImportMasterGearSample;
 
 /**
  * Shows a success message.
@@ -37308,6 +37453,21 @@ window.process = process;
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
 
+      // Guard: never fire a blind RPC. getGearData() requires at least a
+      // cityInput or lat/lon — without it the server's InputValidator throws
+      // "Please enter a destination to fetch the forecast." and the response
+      // comes back as a 200-OK with { error: "..." } that the success path
+      // must then route to the error overlay. Skipping the call entirely when
+      // there's no mission to refresh is cleaner and matches the user mental
+      // model: "refresh" implies something to refresh.
+      if (!p || !p.cityInput) {
+        console.warn("> [REFRESH] No mission params in localStorage; skipping getGearData() RPC.");
+        if (typeof window.globalHideLoader === 'function') {
+          window.globalHideLoader({ skipMinDelay: true });
+        }
+        return;
+      }
+
       // Consolidate parameters into a single object to avoid positional argument bugs
       const rpcParams = {
         ...p,
@@ -37334,7 +37494,47 @@ window.process = process;
 
       google.script.run
         .withSuccessHandler(res => {
-          if (typeof window.globalHandleMissionResult === 'function') window.globalHandleMissionResult(res);
+          // Server-side errors come back as a 200-OK with a formatted error
+          // object (ErrorHandler.format wraps the thrown Error). Detect that
+          // shape here and route to the same error overlay that the failure
+          // handler would, so the loader doesn't get stuck on "Refreshing
+          // context" forever when the server rejects the params.
+          if (res && res.error) {
+            if (typeof window.globalHandleGlobalError === 'function') {
+              window.globalHandleGlobalError(res);
+            } else {
+              alert("Refresh Error: " + res.error);
+            }
+            return;
+          }
+
+          // Render via globalDraw (the same renderer used by process() and the
+          // window.load restore path). The previous call site referenced
+          // `globalHandleMissionResult`, which is not defined anywhere in the
+          // codebase — that left the loader stuck on every refresh, regardless
+          // of whether the result was an error or valid data.
+          //
+          // If the user is on the dashboard (step 0), avoid yanking them to
+          // the briefing tab — just refresh the cached result and the summary
+          // card so the dashboard countdowns and metrics update in place.
+          // The loader is hidden here because `updateActiveMissionSummaryCard`
+          // and `globalRefreshDashboardExtras` don't tear it down on their
+          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
+          // anti-flash minimum is bypassed since the user already saw the
+          // "Refreshing context" overlay for the duration of the RPC.
+          const step0 = document.getElementById('step-0');
+          const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
+          if (isOnDashboard) {
+            lastApiResult = res;
+            if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(res);
+            if (typeof window.globalRefreshDashboardExtras === 'function') window.globalRefreshDashboardExtras();
+            if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
+          } else {
+            const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
+            if (typeof window.globalDraw === 'function') {
+              window.globalDraw(res, activeTab);
+            }
+          }
         })
         .withFailureHandler(err => {
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
