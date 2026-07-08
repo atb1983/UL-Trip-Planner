@@ -153,6 +153,18 @@ async function globalOpenProfileModal() {
 
   globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
+  // Re-apply the PRO pill after the modal is shown. globalUpdateUserAvatar()
+  // (in Client_Modals.html) may have replaced #profile-user-avatar's innerHTML
+  // during the modal render and wiped the conditional pill we just added.
+  // globalApplyProBadgeToAvatars is a safe, targeted re-injection that only
+  // touches the .user-avatar-pro-pill child without disturbing the avatar
+  // image or icon. A short setTimeout covers the case where
+  // globalUpdateUserAvatar runs on a microtask after this line.
+  if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+    window.globalApplyProBadgeToAvatars();
+    setTimeout(() => { if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars(); }, 50);
+  }
+
   // Asynchronously fetch stats in the background without blocking the modal
   try {
     const statsRes = await fetch('/api/user/profile-stats');
