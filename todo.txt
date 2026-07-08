@@ -24,10 +24,11 @@ Login,
 can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
 saved locations dialog
- - favourite element , open location on map doesn´t work
+ - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
  - discovery view element on map doesn´t work
  - the full screen button is too big, it should be smaller and next ot the X button
  - component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
+ - bulk selection only works shows for discovery items
 
 
  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?

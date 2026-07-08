@@ -1762,7 +1762,7 @@
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
                   <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${item.lat}', '${item.lon}')" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${item.lat}', '${item.lon}')" title="View on Map">📍</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${item.lat}', '${item.lon}', ${safeNameJs})" title="View on Map">📍</div>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -2134,7 +2134,7 @@
               </div>
               <div class="card-actions">
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${p.lat}', '${p.lon}')" title="Copy Coordinates">📋</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${p.lat}', '${p.lon}')" title="View on Google Maps">📍</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${p.lat}', '${p.lon}', ${safeNameJs})" title="View on Map">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove(${safeNameJs}, this)" title="Delete Spot">🗑️</div>
@@ -2363,8 +2363,34 @@
         }
       },
 
-      globalOpenMap(lat, lon) {
-        if (lat && lon) window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank');
+      globalOpenMap(lat, lon, name) {
+        if (!lat || !lon) return;
+        // Prefer the in-app map on the parent. The map modal
+        // (#map-view-modal) is a separate overlay from the saved
+        // dialog (#webapp-modal-overlay), so opening it and then
+        // closing the dialog synchronously is race-free — unlike
+        // the previous setTimeout-based implementation, which
+        // deferred the map-open onto the next macrotask. By the
+        // time that callback fired, the iframe's DOM had been
+        // torn down and modern browsers would drop the deferred
+        // call, leaving the user staring at nothing. A direct
+        // synchronous call matches the proven per-card 🗺️ button
+        // pattern (Component_MapView.html expects this same call).
+        if (window.parent && typeof window.parent.globalOpenMapView === 'function') {
+          window.parent.globalOpenMapView(lat, lon, name);
+          // Close the saved dialog so the map modal isn't masked
+          // by the dialog's overlay chrome. The map modal stays
+          // open because it lives on its own #map-view-modal overlay.
+          if (typeof window.parent.globalCloseWebAppModal === 'function') {
+            window.parent.globalCloseWebAppModal();
+          }
+        } else {
+          // Fallback when the in-app map component isn't loaded
+          // (e.g. server build missing Component_MapView.html).
+          // encodeURIComponent keeps any special chars in the name
+          // from breaking the URL syntax.
+          window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lon), '_blank');
+        }
       },
 
       globalToggleNotes(idx, btn) {
