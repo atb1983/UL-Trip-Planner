@@ -6,6 +6,8 @@ singout takes us to landing.html which it fails. can you fix it ?
 
 appglobals is a god file. I wonder if we can apply solid principles there
 
+dashboard´s tooltips
+
 Login,
 - login html should also have some kind of home button that goes to the landing
  - verify domain (resend)
