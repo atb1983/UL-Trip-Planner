@@ -109,15 +109,21 @@ async function discoverHtmlFiles(root) {
 // raw source we read does, and `vm.Script` would reject them as a syntax
 // error.
 //
-// We replace each `<?!= ... ?>` with a string literal, preserving the
-// match's newline count so the line numbers reported by V8 still map back
-// to the same lines in the original HTML.
+// We replace each `<?!= ... ?>` with the expression `String()`. This is a
+// context-independent value: it parses as a valid JS expression in ANY
+// position (inside a string concatenation, an array literal, a function
+// call, etc.) and produces a string at runtime. Using `""` here breaks
+// string literals like `'<?!= x ?>'` (the substitution would unbalance
+// the quotes). `String()` does not.
+//
+// We also preserve the match's newline count so the line numbers reported
+// by V8 still map back to the same lines in the original HTML.
 // ---------------------------------------------------------------------------
 const GAS_TEMPLATE_RE = /<\?!=[\s\S]*?\?>/g;
 function stripGasTemplates(body) {
   return body.replace(GAS_TEMPLATE_RE, (match) => {
     const newlines = (match.match(/\n/g) || []).length;
-    return '""' + '\n'.repeat(newlines);
+    return 'String()' + '\n'.repeat(newlines);
   });
 }
 
