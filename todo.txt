@@ -45,29 +45,27 @@ dashboard
 PAST TRIP LOGs
  - do an audit of UI ux
 
-system options, remove teh pro badge on the open map, and rename it to just map, add teh buy me a coffee to the preferences dialog, put it below the inspiration section. and add teh map as part of the pro plugin list (and it need an api key . on the prefernce dialog add a seearch /filter and clear filter
-
 Preferences
   - correct place of the full screen icon
   - tint selected group works for
-  - create a table row view and allow the user to toggle betweem them  (put this segemneted control aside of the search input  component)
-
+  - create a segmented control that allow us to switch betweeen a table row view and allow the user to toggle betweem them  (put this segemneted control aside of the search input  component)
 
 
 ⚙️ PACK LIST OPTIMIZER´s
-   - [LOGIC TUNER] globalShowGearPreview is not loaded. Cannot open the new-rule preview
-   -  bulk remove the edit overlay option ,
-
-
-     - when adding new rules, don´t allow duplicates, when tapping on add new rule and we show the 👕 Clothing Layout, remove the already used activites and Temperature Ranges, and don´t allow to click on create rule if dropbox down selection is empty
-
+ - option to enable or disable the sticky header
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
          - add new rule works but can we have a some soft refresh instead of refreshing the whole dialog?
 
+- import CSV or export CSV put them under a plugin
+
+ ✏️ Edit Gear Item
+   - add the quick edit toggle so we can switch between those dialog
 
 📦 GEAR INVENTORY
+- can we have the tour option here too ?
+ - on the settings panel, show a table header sticky  enable or disable option
  - agm-info-close doesn´t seem to be placed vertically centered and the close button doesn´t work
-
+ use the  the following style bstyle="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for Cycling 🚴</button> style
 
 👕 Tune Gear Suggestion
     on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º

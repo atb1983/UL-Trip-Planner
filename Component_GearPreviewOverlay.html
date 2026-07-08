@@ -267,6 +267,25 @@
 
     const targetDoc = document;
 
+    const getStylesForTemp = (temp) => {
+      const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
+      const normLabel = (temp || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+      const match = tempRanges.find(tr => {
+        if (normLabel.includes('any')) return tr.val === 'any';
+        if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+        if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+        const normalizedTrLabel = (tr.label || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+        return normalizedTrLabel === normLabel;
+      });
+      const val = match ? match.val : 'any';
+      const getStylesFn = window.getTempStyles || window.parent?.getTempStyles;
+      const styles = getStylesFn ? getStylesFn(val) : { bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.2)', text: '#eee' };
+      return styles;
+    };
+
+    const resolvedTempStylesObj = getStylesForTemp(tempText);
+    const finalTempStyles = `background:${resolvedTempStylesObj.bg}; border:1px solid ${resolvedTempStylesObj.border}; color:${resolvedTempStylesObj.text};`;
+
     const overlay = targetDoc.createElement('div');
     overlay.id = 'glm-preview-overlay';
     overlay.style.position = 'fixed';
@@ -406,7 +425,7 @@
 
     badges.innerHTML = `
       <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${finalTempStyles} display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
     `;
 
     titleContainer.appendChild(titleText);
@@ -567,17 +586,22 @@
         initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
       }
 
+      const initialSelectTempStyles = getStylesForTemp(tempVal);
+      const initialSelectStyleStr = `background:${initialSelectTempStyles.bg}; border:1px solid ${initialSelectTempStyles.border}; color:${initialSelectTempStyles.text};`;
+
       const tempSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
-          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+          <select id="glm-preview-edit-temp" style="${initialSelectStyleStr} padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${libraryTemps.filter(t => {
               const dbValue = t.val === 'any' ? 'any' : t.label;
               return !initialUsedTemps.has(dbValue.toLowerCase().trim());
             }).map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
               const dbValue = t.val === 'any' ? 'any' : t.label;
-              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
+              const optStyles = getStylesForTemp(t.val);
+              const optStyleStr = `background-color:#181c2e; color:${optStyles.text};`;
+              return `<option value="${dbValue}" ${isSelected} style="${optStyleStr}">${t.i} ${t.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -636,12 +660,28 @@
       }
 
       const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      let updateTempSelectStyle = () => {};
       if (tempSelect) {
+        updateTempSelectStyle = () => {
+          const selectedVal = tempSelect.value;
+          const styles = getStylesForTemp(selectedVal);
+          tempSelect.style.background = styles.bg;
+          tempSelect.style.borderColor = styles.border;
+          tempSelect.style.color = styles.text;
+        };
+
         tempSelect.onchange = () => {
           const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
-          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          if (tempBadge) {
+            const selectedText = tempSelect.options[tempSelect.selectedIndex].text;
+            tempBadge.textContent = selectedText;
+            const resolvedStyles = getStylesForTemp(tempSelect.value);
+            tempBadge.style.cssText = `background:${resolvedStyles.bg}; border:1px solid ${resolvedStyles.border}; color:${resolvedStyles.text}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;`;
+          }
+          updateTempSelectStyle();
           updateSvgAndHotspots();
         };
+        updateTempSelectStyle();
       }
 
       if (isNew) {
@@ -671,13 +711,18 @@
           libraryTemps.forEach(t => {
             const dbValue = t.val === 'any' ? 'any' : t.label;
             if (!usedTemps.has(dbValue.toLowerCase().trim())) {
-              const opt = doc.createElement('option');
+              const opt = targetDoc.createElement('option');
               opt.value = dbValue;
               opt.textContent = `${t.i} ${t.label}`;
+              const optStyles = getStylesForTemp(t.val);
+              opt.style.backgroundColor = '#181c2e';
+              opt.style.color = optStyles.text;
               if (dbValue === tempValBefore) opt.selected = true;
               tempSelect.appendChild(opt);
             }
           });
+
+          updateTempSelectStyle();
 
           const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
           const hasActOptions = !actSelect || actSelect.options.length > 0;

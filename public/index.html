@@ -2901,14 +2901,17 @@ body {
     }
 .live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n</style>
 
-  <!-- Inlined ApiKeyManager.js (was <script src="/ApiKeyManager.js">).
-     See Dialog.html for the rationale; Firefox DevTools attempts to
-     resolve a source-map URL on external scripts that failed to
-     resolve inside the iframe, and the resulting empty-string URL
-     triggers URL constructor errors that flood the worker.
-     Inlining removes the external request entirely. -->
-<script>
-/**
+  <!-- Inlined via GAS include() (NOT external <script src="/...">) so Firefox
+       DevTools does not try to resolve a source-map URL on a script that
+       resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
+       See also: includes of Config_App.js below — same wrapping pattern.
+       The explicit `.js` extension here is REQUIRED: GAS's HtmlService
+       include() helper falls back to `<name>.html` when no extension is
+       supplied, but only `ApiKeyManager.js` / `PluginsPresenter.js` exist
+       in the project (no .html wrappers). Omitting the extension triggers
+       `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
+  <script>
+  /**
  * ApiKeyManager — minimal backward-compat shim.
  *
  * The full standalone API-key modal that used to live here is gone — API
@@ -2972,11 +2975,9 @@ const ApiKeyManager = {
 };
 window.ApiKeyManager = ApiKeyManager;
 
-</script>
-  <!-- Inlined PluginsPresenter.js (was <script src="/PluginsPresenter.js">).
-     Same rationale as ApiKeyManager.js above. -->
-<script>
-/**
+  </script>
+  <script>
+  /**
  * PluginsPresenter: Renders the Plugins UI and manages API key status.
  */
 const PluginsPresenter = {
@@ -3133,7 +3134,8 @@ const PluginsPresenter = {
 };
 
 window.PluginsPresenter = PluginsPresenter;
-</script>
+
+  </script>
 
 <script>
 window.NUTRITION_CONFIG = {
@@ -3259,6 +3261,7 @@ window.NUTRITION_CONFIG = {
   </div>
 </div>
 
+
   <!-- Email Verification Banner -->
   <div id="email-verification-banner" class="hidden"
     style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
@@ -3361,6 +3364,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     background: rgba(255,255,255,0.05) !important;
   }
 </style>
+
   <div id="setup-view" class="hidden">
     <style>
   /* Note: `.management-grid` and `.mgmt-card` styles below are the
@@ -3560,6 +3564,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     margin-left: 8px;
   }
 </style>
+
 <div id="setup-stepper"></div>
 
 <style>
@@ -4762,6 +4767,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   }
 })();
 </script>
+
       <div id="inspiration-slot"></div>
     </div>
 
@@ -4993,6 +4999,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     <button onclick="globalValidateAndGoToProfile()" id="btn-next-profile" style="background: var(--accent);">Next: Profile →</button>
   </div>
 </div>
+
 <div id="step-2" class="setup-step hidden">
   <div id="setup-step2-mission-card" style="margin-bottom: 25px;"></div>
 
@@ -5041,6 +5048,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     <button onclick="globalChangeStep(3)" id="btn-next-duration" style="background: var(--accent);">Next: Duration →</button>
   </div>
 </div>
+
 <div id="step-3" class="setup-step hidden">
   <h3 style="margin-top:0;">3. Duration 🕒</h3>
   <label>Trip Start Date</label>
@@ -5056,6 +5064,8 @@ if (!window.__componentApiKeyWarningLoaded) {
     <button onclick="window.globalStartPlanning()" id="btn-start-planning" style="background: #27ae60;">🚀 START PLANNING</button>
   </div>
 </div>
+
+
   </div>
 
   <style>
@@ -5505,6 +5515,7 @@ if (!window.__componentApiKeyWarningLoaded) {
   }
   .journal-group.collapsed .journal-group-content { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 </style>
+
   <!-- Component_PastTripLogs.html -->
 <div id="trip-logs-overlay" class="modal-overlay hidden" onclick="globalClosePastLogs()">
   <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
@@ -5632,6 +5643,7 @@ if (!window.__componentApiKeyWarningLoaded) {
 })();
 </script>
 <div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->
+
   <script>
 /**
  * Component_TripCommonCard.html
@@ -6165,6 +6177,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 </style>
 
 
+
   <div id="loadout-mini-loader" class="mini-spinner hidden"
     style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
   <div id="result-view" class="hidden">
@@ -6280,6 +6293,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   }
 </style>
 
+
 <div id="main-content-wrapper">
   <!-- Infrastructure -->
   <div class="mission-stepper" id="mission-progress-bar">
@@ -6309,6 +6323,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   </div>
 </div>
 
+
   <!-- Tab Contents -->
   <div id="view-briefing-tab" class="result-tab-content">
   <div id="out-status"></div>
@@ -6330,6 +6345,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     🎒 CHECK YOUR GEAR →
   </button>
 </div>
+
   <div id="view-gear-tab" class="result-tab-content hidden" style="position: relative;">
   <div id="gear-tab-ready-status" style="margin-bottom: 15px;"></div>
   <div onclick="globalShowGearConfigModal()" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 14px; z-index: 5;" title="Config Gear Weights">⚙️</div>
@@ -6480,7 +6496,9 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     </div>
   </div>
 </div>
+
 </div>
+
   <div id="view-summary-tab" class="result-tab-content hidden">
   <div class="card" id="ready-mission-summary-card" style="position: relative; text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); background-image: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80');">
      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
@@ -6504,12 +6522,14 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
      </div>
   </div>
 </div>
+
   <div id="view-journal-tab" class="result-tab-content hidden" style="position: relative;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 5px;">
     <h3 style="margin: 0; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px;">📓 TRIP JOURNAL</h3>
   </div>
   <div id="trip-notes-panel"></div>
 </div>
+
   <div id="view-completed-tab" class="result-tab-content hidden">
   <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
      <div style="margin-bottom: 20px; animation: pulse-success 2s infinite;">
@@ -6523,6 +6543,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
      </div>
   </div>
 </div>
+
 
   <!-- Hidden Component Storage (Shared across SIT-REP tabs) -->
   <div id="hidden-component-container" class="hidden">
@@ -6874,6 +6895,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     }
   </style>
 </details>
+
     <details class="sit-rep-details" id="weather-card-id">
   <summary>
     <div class="summary-wrapper">
@@ -6973,6 +6995,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     #weather-card-id[open] .summary-snapshot { margin-left: auto; }
   </style>
 </details>
+
     <details class="sit-rep-details" id="trends-card-id">
   <summary>
     <div class="summary-wrapper">
@@ -7108,6 +7131,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     }
   </style>
 </details>
+
     <details class="sit-rep-details" id="pitch-assistant-card-id">
   <summary>
       <div class="summary-wrapper">
@@ -7199,6 +7223,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     #pitch-assistant-card-id[open] .summary-status { margin-left: 8px; }
   </style>
 </details>
+
     <details class="sit-rep-details" id="sky-timeline-card-id">
   <summary>
     <div onclick="event.stopPropagation(); window.globalToggleSkyTimelineFullScreen()" class="sky-fullscreen-btn" title="Full Screen View">
@@ -7325,6 +7350,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     }
   </style>
 </details>
+
     <details class="sit-rep-details" id="advice-tips-card-id">
   <summary>
     <div class="summary-wrapper">
@@ -7442,6 +7468,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     #advice-tips-card-id[open] .summary-status { margin-left: 2px; }
   </style>
 </details>
+
   </div>
 
   <!-- Backdrop for mobile slide-in panel -->
@@ -7701,6 +7728,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 <script src="js/app.init.js"></script>
 
     <!-- Global Footer: Applies to all states -->
+
   </div>
   <script>
 /**
@@ -7782,6 +7810,7 @@ const globalPreferenceManager = {
 };
 window.globalPreferenceManager = globalPreferenceManager;
 </script>
+
   <script>
 // Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
 if (typeof google === 'undefined') {
@@ -8523,6 +8552,7 @@ function fallbackCopyToClipboard(text, msg) {
 }
 window.globalCopyToClipboard = globalCopyToClipboard;
 </script>
+
   <script>
 /**
  * Global_Roster_Service.html
@@ -8610,6 +8640,7 @@ const globalRosterService = {
 };
 window.globalRosterService = globalRosterService;
 </script>
+
   <script>
 /**
  * Component_StartDateSelection.html
@@ -8944,6 +8975,7 @@ window.globalSaveCustomWindowSettings = globalSaveCustomWindowSettings;
     50% { opacity: 0.8; }
   }
 </style>
+
   <script>
 /**
  * Component_DurationSelection.html
@@ -9025,6 +9057,7 @@ function globalRenderDurationOptions() {
 }
 window.globalRenderDurationOptions = globalRenderDurationOptions;
 </script>
+
   <!-- Component_LocationInput.html -->
 <!-- Reusable UI and logic for geocoded location input fields. -->
 <script>
@@ -9127,7 +9160,7 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
     // sandboxed HtmlService iframe by Dialog_SavedLocation.html, where
     // Component_MapView.html lives on the parent window (not on this
     // iframe's `window`). In that context `typeof window.globalOpenMapView`
-    // is reliably false -> "Map feature is loading" toast every click,
+    // is reliably false → "Map feature is loading" toast every click,
     // even after the parent is fully loaded. The local-window fallback
     // keeps the standalone bundled `public/index.html` build working,
     // where the map and this component share a single window.
@@ -9218,6 +9251,7 @@ function globalRestoreLocationFromStorage(prefix, fallbackParams = null) {
 }
 window.globalRestoreLocationFromStorage = globalRestoreLocationFromStorage;
 </script>
+
   <script>
 /**
  * Component_RecentLocations.html
@@ -9376,6 +9410,7 @@ function globalDeleteRecentLocation(e, name) {
 window.globalDeleteRecentLocation = globalDeleteRecentLocation;
 window.globalRenderRecentLocationsComponent = globalRenderRecentLocationsComponent;
 </script>
+
   <script>
 /**
  * Global_UI_Renderers.html
@@ -10281,6 +10316,7 @@ function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
 window.globalRenderCrewTooltipHtml = globalRenderCrewTooltipHtml;
 
 </script>
+
   <script>
 /**
  * Global_Journal_Utils.html
@@ -10315,6 +10351,7 @@ class LocalJournalRepository {
 
 window.journalRepo = new LocalJournalRepository();
 </script>
+
   <script>
 /**
  * Global_Animation_Effects.html
@@ -10483,6 +10520,7 @@ function globalFireCompletionSequence() {
 window.globalFireCompletionSequence = globalFireCompletionSequence;
 
 </script>
+
 
   <div id="global-menu-overlay" class="modal-overlay hidden" onclick="globalToggleGlobalMenu()">
   <div class="modal-content" style="max-width: 320px;" onclick="event.stopPropagation()">
@@ -10804,6 +10842,7 @@ if (typeof window !== 'undefined') {
   window.getTempStyles = getTempStyles;
   window.MAP_CONFIG = MAP_CONFIG;
 }
+
   </script>
 
   <style>
@@ -11044,6 +11083,11 @@ if (typeof window !== 'undefined') {
       inst.visible = true;
       if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
       inst.barEl.classList.remove('hidden');
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
     }
 
     /** Hide the bar. */
@@ -11059,6 +11103,11 @@ if (typeof window !== 'undefined') {
       const inst = _getInstance(id);
       if (!inst || !inst.visible) return;
       if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
     }
 
     /** Remove the bar from DOM and internal state. */
@@ -11357,6 +11406,25 @@ if (typeof window !== 'undefined') {
 
     const targetDoc = document;
 
+    const getStylesForTemp = (temp) => {
+      const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
+      const normLabel = (temp || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+      const match = tempRanges.find(tr => {
+        if (normLabel.includes('any')) return tr.val === 'any';
+        if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+        if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+        const normalizedTrLabel = (tr.label || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+        return normalizedTrLabel === normLabel;
+      });
+      const val = match ? match.val : 'any';
+      const getStylesFn = window.getTempStyles || window.parent?.getTempStyles;
+      const styles = getStylesFn ? getStylesFn(val) : { bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.2)', text: '#eee' };
+      return styles;
+    };
+
+    const resolvedTempStylesObj = getStylesForTemp(tempText);
+    const finalTempStyles = `background:${resolvedTempStylesObj.bg}; border:1px solid ${resolvedTempStylesObj.border}; color:${resolvedTempStylesObj.text};`;
+
     const overlay = targetDoc.createElement('div');
     overlay.id = 'glm-preview-overlay';
     overlay.style.position = 'fixed';
@@ -11496,7 +11564,7 @@ if (typeof window !== 'undefined') {
 
     badges.innerHTML = `
       <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${finalTempStyles} display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
     `;
 
     titleContainer.appendChild(titleText);
@@ -11657,17 +11725,22 @@ if (typeof window !== 'undefined') {
         initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
       }
 
+      const initialSelectTempStyles = getStylesForTemp(tempVal);
+      const initialSelectStyleStr = `background:${initialSelectTempStyles.bg}; border:1px solid ${initialSelectTempStyles.border}; color:${initialSelectTempStyles.text};`;
+
       const tempSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
-          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+          <select id="glm-preview-edit-temp" style="${initialSelectStyleStr} padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${libraryTemps.filter(t => {
               const dbValue = t.val === 'any' ? 'any' : t.label;
               return !initialUsedTemps.has(dbValue.toLowerCase().trim());
             }).map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
               const dbValue = t.val === 'any' ? 'any' : t.label;
-              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
+              const optStyles = getStylesForTemp(t.val);
+              const optStyleStr = `background-color:#181c2e; color:${optStyles.text};`;
+              return `<option value="${dbValue}" ${isSelected} style="${optStyleStr}">${t.i} ${t.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -11726,12 +11799,28 @@ if (typeof window !== 'undefined') {
       }
 
       const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      let updateTempSelectStyle = () => {};
       if (tempSelect) {
+        updateTempSelectStyle = () => {
+          const selectedVal = tempSelect.value;
+          const styles = getStylesForTemp(selectedVal);
+          tempSelect.style.background = styles.bg;
+          tempSelect.style.borderColor = styles.border;
+          tempSelect.style.color = styles.text;
+        };
+
         tempSelect.onchange = () => {
           const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
-          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          if (tempBadge) {
+            const selectedText = tempSelect.options[tempSelect.selectedIndex].text;
+            tempBadge.textContent = selectedText;
+            const resolvedStyles = getStylesForTemp(tempSelect.value);
+            tempBadge.style.cssText = `background:${resolvedStyles.bg}; border:1px solid ${resolvedStyles.border}; color:${resolvedStyles.text}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;`;
+          }
+          updateTempSelectStyle();
           updateSvgAndHotspots();
         };
+        updateTempSelectStyle();
       }
 
       if (isNew) {
@@ -11761,13 +11850,18 @@ if (typeof window !== 'undefined') {
           libraryTemps.forEach(t => {
             const dbValue = t.val === 'any' ? 'any' : t.label;
             if (!usedTemps.has(dbValue.toLowerCase().trim())) {
-              const opt = doc.createElement('option');
+              const opt = targetDoc.createElement('option');
               opt.value = dbValue;
               opt.textContent = `${t.i} ${t.label}`;
+              const optStyles = getStylesForTemp(t.val);
+              opt.style.backgroundColor = '#181c2e';
+              opt.style.color = optStyles.text;
               if (dbValue === tempValBefore) opt.selected = true;
               tempSelect.appendChild(opt);
             }
           });
+
+          updateTempSelectStyle();
 
           const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
           const hasActOptions = !actSelect || actSelect.options.length > 0;
@@ -12305,6 +12399,25 @@ if (typeof window !== 'undefined') {
 
     const targetDoc = document;
 
+    const getStylesForTemp = (temp) => {
+      const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
+      const normLabel = (temp || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+      const match = tempRanges.find(tr => {
+        if (normLabel.includes('any')) return tr.val === 'any';
+        if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+        if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+        const normalizedTrLabel = (tr.label || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
+        return normalizedTrLabel === normLabel;
+      });
+      const val = match ? match.val : 'any';
+      const getStylesFn = window.getTempStyles || window.parent?.getTempStyles;
+      const styles = getStylesFn ? getStylesFn(val) : { bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.2)', text: '#eee' };
+      return styles;
+    };
+
+    const resolvedTempStylesObj = getStylesForTemp(tempText);
+    const finalTempStyles = `background:${resolvedTempStylesObj.bg}; border:1px solid ${resolvedTempStylesObj.border}; color:${resolvedTempStylesObj.text};`;
+
     const overlay = targetDoc.createElement('div');
     overlay.id = 'glm-preview-overlay';
     overlay.style.position = 'fixed';
@@ -12444,7 +12557,7 @@ if (typeof window !== 'undefined') {
 
     badges.innerHTML = `
       <span id="glm-preview-hdr-act-badge" style="${activityStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${activityText}</span>
-      <span id="glm-preview-hdr-temp-badge" style="${tempStyles}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
+      <span id="glm-preview-hdr-temp-badge" style="${finalTempStyles} display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;">${tempText}</span>
     `;
 
     titleContainer.appendChild(titleText);
@@ -12605,17 +12718,22 @@ if (typeof window !== 'undefined') {
         initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
       }
 
+      const initialSelectTempStyles = getStylesForTemp(tempVal);
+      const initialSelectStyleStr = `background:${initialSelectTempStyles.bg}; border:1px solid ${initialSelectTempStyles.border}; color:${initialSelectTempStyles.text};`;
+
       const tempSelectHtml = `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
-          <select id="glm-preview-edit-temp" style="background:#2ecc71; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
+          <select id="glm-preview-edit-temp" style="${initialSelectStyleStr} padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
             ${libraryTemps.filter(t => {
               const dbValue = t.val === 'any' ? 'any' : t.label;
               return !initialUsedTemps.has(dbValue.toLowerCase().trim());
             }).map(t => {
               const isSelected = (tempVal === t.val) ? 'selected' : '';
               const dbValue = t.val === 'any' ? 'any' : t.label;
-              return `<option value="${dbValue}" ${isSelected}>${t.i} ${t.label}</option>`;
+              const optStyles = getStylesForTemp(t.val);
+              const optStyleStr = `background-color:#181c2e; color:${optStyles.text};`;
+              return `<option value="${dbValue}" ${isSelected} style="${optStyleStr}">${t.i} ${t.label}</option>`;
             }).join('')}
           </select>
         </div>
@@ -12674,12 +12792,28 @@ if (typeof window !== 'undefined') {
       }
 
       const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
+      let updateTempSelectStyle = () => {};
       if (tempSelect) {
+        updateTempSelectStyle = () => {
+          const selectedVal = tempSelect.value;
+          const styles = getStylesForTemp(selectedVal);
+          tempSelect.style.background = styles.bg;
+          tempSelect.style.borderColor = styles.border;
+          tempSelect.style.color = styles.text;
+        };
+
         tempSelect.onchange = () => {
           const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
-          if (tempBadge) tempBadge.textContent = tempSelect.options[tempSelect.selectedIndex].text;
+          if (tempBadge) {
+            const selectedText = tempSelect.options[tempSelect.selectedIndex].text;
+            tempBadge.textContent = selectedText;
+            const resolvedStyles = getStylesForTemp(tempSelect.value);
+            tempBadge.style.cssText = `background:${resolvedStyles.bg}; border:1px solid ${resolvedStyles.border}; color:${resolvedStyles.text}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;`;
+          }
+          updateTempSelectStyle();
           updateSvgAndHotspots();
         };
+        updateTempSelectStyle();
       }
 
       if (isNew) {
@@ -12709,13 +12843,18 @@ if (typeof window !== 'undefined') {
           libraryTemps.forEach(t => {
             const dbValue = t.val === 'any' ? 'any' : t.label;
             if (!usedTemps.has(dbValue.toLowerCase().trim())) {
-              const opt = doc.createElement('option');
+              const opt = targetDoc.createElement('option');
               opt.value = dbValue;
               opt.textContent = `${t.i} ${t.label}`;
+              const optStyles = getStylesForTemp(t.val);
+              opt.style.backgroundColor = '#181c2e';
+              opt.style.color = optStyles.text;
               if (dbValue === tempValBefore) opt.selected = true;
               tempSelect.appendChild(opt);
             }
           });
+
+          updateTempSelectStyle();
 
           const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
           const hasActOptions = !actSelect || actSelect.options.length > 0;
@@ -15669,18 +15808,22 @@ if (typeof window !== 'undefined') {
 
   window.globalUpdateVisibleColumnsChecklist = function () {
     let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
+    let container = doc.getElementById('glm-visible-columns-checklist');
+    if (!container) {
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) {
+        doc = iframe.contentDocument;
+        container = doc.getElementById('glm-visible-columns-checklist');
+      }
     }
-    const container = doc.getElementById('glm-visible-columns-checklist');
     if (!container) return;
 
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
 
-    // Get table headers from the active section's first visible table
-    const table = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content:not(.hidden) table`);
+    const activeTabContent = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content`);
+    if (!activeTabContent) return;
+    const table = activeTabContent.querySelector('table');
     if (!table) return;
 
     const headers = Array.from(table.querySelectorAll('thead th'));
@@ -15689,8 +15832,7 @@ if (typeof window !== 'undefined') {
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      // Extract clean column label from the <span> inside <div>, not from the <select> filter
-      const labelSpan = th.querySelector('div > span');
+      const labelSpan = th.querySelector('span');
       let label;
       if (labelSpan) {
         const clone = labelSpan.cloneNode(true);
@@ -15702,7 +15844,6 @@ if (typeof window !== 'undefined') {
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
-      // Apply initial style
       doc.querySelectorAll(`.${className}`).forEach(cell => {
         cell.style.display = isHidden ? 'none' : '';
       });
@@ -15717,7 +15858,6 @@ if (typeof window !== 'undefined') {
 
     container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
 
-    // Attach event listeners to checkboxes
     container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
       cb.addEventListener('change', function () {
         const colClass = this.getAttribute('data-col');
@@ -16157,6 +16297,7 @@ if (typeof window !== 'undefined') {
   };
 
 </script>
+
   <script>
   /**
    * Client-side interactive logic for Component_AllGearManager.
@@ -22511,6 +22652,7 @@ if (typeof window !== 'undefined') {
     transform: none !important;
   }
 </style>
+
   <script>
 /**
  * Component_CrewQuickEditor.html
@@ -23394,6 +23536,7 @@ window._toggleCrewIconPicker = function(event) {
   }
 };
 </script>
+
   <script>
 /**
  * Client_Tooltips.html
@@ -23509,6 +23652,7 @@ document.addEventListener('click', (event) => {
   if (activeFloatingTooltip && !event.target.closest('.has-tooltip') && !event.target.closest('.mission-score-badge') && !event.target.closest('.floating-tooltip')) globalCloseAllTooltips();
 });
 </script>
+
   <script>
   /**
    * Component_PluginsManager.html
@@ -26432,6 +26576,7 @@ document.addEventListener('click', (event) => {
 
 
 </script>
+
   <script>
 /**
  * Client_Navigation.html
@@ -26955,6 +27100,7 @@ function globalExecuteMissionUnlock() {
 window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;
 window.globalSetForecastSource = globalSetForecastSource;
 </script>
+
   <!-- Component_MapView.html -->
 <!-- In-app map modal: Leaflet + OpenStreetMap tiles + Overpass overlays + OpenRouteService routing. -->
 <!-- Leaflet is lazy-loaded on first open to keep the main bundle small. -->
@@ -27822,6 +27968,7 @@ window.globalSetForecastSource = globalSetForecastSource;
     } catch (e) { /* localStorage may be unavailable in some sandboxed contexts */ }
     return true;
   };
+
   /**
    * Map plugin enablement. Distinct from `globalIsProUser()` so that the
    * In-App Map can be toggled independently of other Pro-tier features
@@ -27846,7 +27993,6 @@ window.globalSetForecastSource = globalSetForecastSource;
     } catch (e) { /* sandboxed localStorage — fall through to default-true */ }
     return true;
   };
-
 
   /**
    * System-menu entry point: opens the in-app map centered on the user's
@@ -28067,6 +28213,7 @@ function globalSwitchTrendTab(btn, type) {
 }
 window.globalSwitchTrendTab = globalSwitchTrendTab;
 </script>
+
   <script>
 /**
  * Client_QuickEditors.html
@@ -28208,6 +28355,7 @@ function globalSetSoloTeam(val) {
   window.process(true);
 }
 </script>
+
   <script>
 /**
  * Client_System.html
@@ -28398,6 +28546,7 @@ function globalCreateConfetti() {
 }
 window.globalCreateConfetti = globalCreateConfetti;
 </script>
+
   <script>
 /**
  * Component_NotificationCenter.html
@@ -29484,6 +29633,7 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
 }
 window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
 </script>
+
   <script>
   /**
    * JOURNAL COMPONENT: Handles Trip Logging, Drafts, and History.
@@ -31826,6 +31976,7 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
     transition-duration: 0.1s;
   }
 </style>
+
   <script>
 /**
  * Client_ResultDisplay.html
@@ -32806,6 +32957,7 @@ function globalRenderChecklist(list, gearCategories = {}) { // Global function
   // Handled by main Orchestrator draw()
 }
 </script>
+
   <script>
 /**
  * Global_PDF_Utils.html
@@ -32955,6 +33107,7 @@ function globalDownloadHistoryLogPdf(index, event) {
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 </script>
+
   <script>
 /**
  * GearDataImporter.js / GearDataImporter.html
@@ -34825,6 +34978,7 @@ window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 // Explicitly expose to global window object
 window.process = process;
 </script>
+
   <script>
 /**
  * Component_ImportDialog.html
@@ -35431,6 +35585,7 @@ window.process = process;
 
 })();
 </script>
+
 
   <script>
       // This logic runs after all includes are loaded.
