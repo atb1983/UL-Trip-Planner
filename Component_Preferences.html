@@ -38,7 +38,15 @@
     { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
       validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
     { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '16+ alphanumeric characters (free tier: 2,000 requests/day)' } }
+      // ORS keys are 64-character alphanumeric strings; base64-derived
+      // keys (e.g. self-hosted or rotated credentials) can also include
+      // `=` as base64 padding, so we accept that character at any
+      // position. The character set is permissive: a malformed key
+      // still triggers a 401 from ORS, which the map surfaces as
+      // 'Invalid ORS API key' toast — so over-permissive validation
+      // here is cheap, but over-strict validation (rejecting `=`) would
+      // silently lock out valid pasted keys.
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } }
   ];
 
   /**

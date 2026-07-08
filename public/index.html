@@ -6176,7 +6176,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   }
 </style>
 
-
+  
 
   <div id="loadout-mini-loader" class="mini-spinner hidden"
     style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
@@ -10844,7 +10844,7 @@ if (typeof window !== 'undefined') {
 }
 
   </script>
-
+  
   <style>
   /* ── Floating Bulk Actions Bar ──
      Reusable component. Injects into the active document body. */
@@ -24437,7 +24437,15 @@ document.addEventListener('click', (event) => {
     { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
       validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
     { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '16+ alphanumeric characters (free tier: 2,000 requests/day)' } }
+      // ORS keys are 64-character alphanumeric strings; base64-derived
+      // keys (e.g. self-hosted or rotated credentials) can also include
+      // `=` as base64 padding, so we accept that character at any
+      // position. The character set is permissive: a malformed key
+      // still triggers a 401 from ORS, which the map surfaces as
+      // 'Invalid ORS API key' toast — so over-permissive validation
+      // here is cheap, but over-strict validation (rejecting `=`) would
+      // silently lock out valid pasted keys.
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } }
   ];
 
   /**
@@ -26436,8 +26444,77 @@ document.addEventListener('click', (event) => {
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
+  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
+  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
+  // the in-app map's ORS foot-hiking routing can fall back to the
+  // developer's shared env value when no localStorage key is set.
+  //
+  // Idempotent / promise-cached: only one /api/auth/api-keys request is
+  // ever in flight, regardless of how many callers race against boot
+  // (module load, user-info refresh, opportunistic re-fetch). The
+  // promise resolves once; later callers receive the same cached value.
+  //
+  // Fired at module load (further down in this file) so the cache is
+  // warm before any user can click 🗺️. If unauthenticated at boot the
+  // request 302-redirects to /login.html and the catch populates the
+  // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
+  // success handler below then refills it.
+  function globalFetchDeveloperEnvApiKeys() {
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    // Coalesce concurrent in-flight calls so a module-load fire + a
+    // same-tick post-login fire share one network round-trip. Once
+    // the promise settles we NULL the cached promise so subsequent
+    // calls fire fresh — but we ALSO track `isDeveloper` at
+    // resolve-time so globalUpdateUserInfo's re-fire can skip the
+    // round-trip when the dev flag hasn't changed (e.g. menu-open
+    // pings from globalApplyPlugins that ask "is user still dev?").
+    if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
+      return window.__developerEnvApiKeysPromise;
+    }
+    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
+      .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
+      .then(d => {
+        const isDev = !!(d && d.isDeveloper);
+        const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        window.__developerEnvApiKeys = devKeys;
+        // Track the dev flag alongside the cache so the calling code
+        // can compare and skip a re-fire when nothing relevant has
+        // changed. We deliberately don't include `user.id` in this
+        // comparison — /api/auth/api-keys doesn't return the user
+        // document, and the flag flip covers the dev→non-dev and
+        // non-dev→dev transitions we're protecting against.
+        //
+        // Source-domain-only race note: the flag transitions through
+        // `undefined (pre-resolve) → false (unauth catch settled) →
+        // true (authed response)`. globalUpdateUserInfo reads the
+        // current value with `!!window.__developerEnvApiKeysIsDev`,
+        // so any undefined→false or false→true flip in the cache is
+        // a guaranteed re-fire (since the gate compares against the
+        // current user.devFlag). Coalescing on the in-flight Promise
+        // keeps concurrent calls to one round-trip.
+        window.__developerEnvApiKeysIsDev = isDev;
+        window.__developerEnvApiKeysPromise = null;
+        return devKeys;
+      })
+      .catch(() => {
+        window.__developerEnvApiKeys = {};
+        window.__developerEnvApiKeysIsDev = false;
+        window.__developerEnvApiKeysPromise = null;
+        return {};
+      });
+    return window.__developerEnvApiKeysPromise;
+  }
+  window.globalFetchDeveloperEnvApiKeys = globalFetchDeveloperEnvApiKeys;
+  // Kick off at script-load time so the dev fallback is ready before
+  // any user interaction. The helper itself short-circuits when fetch
+  // isn't a function, so no defensive wrapper is needed here.
+  globalFetchDeveloperEnvApiKeys();
+
   function globalUpdateUserInfo() {
     // Fetch user info from server
+    // (`devEnvKeys` cache is also repopulated in the success handler
+    // below via globalFetchDeveloperEnvApiKeys — that call is the
+    // idem-potent helper that fires once at module load time too.)
     fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
@@ -26510,6 +26587,19 @@ document.addEventListener('click', (event) => {
           window.globalUpdateUserAvatar();
 
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
+
+          // Repopulate the developer-only env API keys cache now that we
+          // know the user is authenticated and what their developer flag
+          // is. Use the cache's `isDeveloper` snapshot to skip the
+          // round-trip when the dev flag hasn't changed (e.g. menu-open
+          // pings). Only the dev→non-dev boundary forces a refresh —
+          // important because a stale dev cache otherwise leaks across
+          // logout/login.
+          const devFlagNow = !!user.isDeveloper;
+          const devFlagCached = !!window.__developerEnvApiKeysIsDev;
+          if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+            window.globalFetchDeveloperEnvApiKeys();
+          }
         }
       })
       .catch(err => console.error('Failed to fetch user info:', err));
@@ -27490,11 +27580,15 @@ window.globalSetForecastSource = globalSetForecastSource;
     border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px;
     display: flex; flex-direction: column; overflow: hidden;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  }
-  #map-view-modal .map-header {
+  }  #map-view-modal .map-header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.02);
+    padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.02);
+    /* Wrap the toolbar below the title on narrow viewports so the
+       close button doesn't clip when the title can't truncate short
+       enough (`min-width:0; flex:1` on h3 lets the title shrink but
+       the segmented tile group has a fixed footprint). */
+    flex-wrap: wrap;
   }
   #map-view-modal .map-header h3 {
     margin: 0; color: #fff; font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
@@ -27504,10 +27598,81 @@ window.globalSetForecastSource = globalSetForecastSource;
     color: #888; font-size: 10px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-left: 6px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  #map-view-modal .map-tile-select {
-    background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 8px; padding: 5px 10px; font-size: 10px; font-weight: 800; text-transform: uppercase;
-    cursor: pointer; outline: none;
+  /* Map toolbar (replaces the legacy `<select class="map-tile-select">`
+     dropdown with a compact segmented button group + a separate
+     "center on my location" button. Same hover/active palette as the
+     rest of the modal; animated states on the locate button pulse
+     while fetching and flash green when a position locks in. */
+  #map-view-modal .map-toolbar {
+    display: flex; align-items: center; gap: 8px;
+  }
+  #map-view-modal .map-tile-group {
+    display: flex; align-items: center;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 2px;
+  }
+  #map-view-modal .map-tile-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: transparent; color: #ccc;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 9px;
+    height: 30px;
+    font-size: 10px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    line-height: 1; white-space: nowrap;
+    margin: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  #map-view-modal .map-tile-btn:hover {
+    background: rgba(255,255,255,0.08); color: #fff;
+  }
+  #map-view-modal .map-tile-btn[aria-pressed="true"] {
+    background: rgba(52, 152, 219, 0.18);
+    border-color: rgba(52, 152, 219, 0.55);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
+  }
+  #map-view-modal .map-tile-icon { font-size: 13px; line-height: 1; }
+  #map-view-modal .map-tile-label { line-height: 1; }
+  #map-view-modal .map-tool-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.06); color: #fff;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    width: 32px; height: 32px;
+    padding: 0;
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1;
+    position: relative;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  #map-view-modal .map-tool-btn:hover {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.25);
+  }
+  /* Pulse + accent border while the browser geolocation request is
+     in flight (handles the 0.5–3s wait between click and result). */
+  #map-view-modal .map-tool-btn.is-locating {
+    border-color: rgba(52, 152, 219, 0.7);
+    background: rgba(52, 152, 219, 0.18);
+    animation: map-tool-pulse 1.4s ease-in-out infinite;
+  }
+  /* Brief green confirmation flash once the position is locked in.
+     Auto-clears after ~2s so the button returns to its neutral state
+     and is ready for the next click. */
+  #map-view-modal .map-tool-btn.is-located {
+    border-color: rgba(46, 204, 113, 0.7);
+    background: rgba(46, 204, 113, 0.18);
+    color: #2ecc71;
+  }
+  @keyframes map-tool-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 152, 219, 0.35); }
+    50% { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(52, 152, 219, 0); }
   }
   #map-view-modal .map-close {
     background: rgba(231, 76, 60, 0.15); color: #ff7675; border: 1px solid rgba(231, 76, 60, 0.4);
@@ -27599,11 +27764,25 @@ window.globalSetForecastSource = globalSetForecastSource;
         🗺️ <span id="map-view-title">Map</span>
         <span class="map-title-sub" id="map-view-subtitle"></span>
       </h3>
-      <select class="map-tile-select" id="map-tile-select" title="Switch base map">
-        <option value="osm">OpenStreetMap</option>
-        <option value="topo">OpenTopoMap</option>
-        <option value="satellite">Satellite</option>
-      </select>
+      <div class="map-toolbar" role="toolbar" aria-label="Map tools">
+        <div class="map-tile-group" id="map-tile-group" role="group" aria-label="Base map">
+          <button type="button" class="map-tile-btn" data-tile-id="osm" aria-pressed="true" title="OpenStreetMap">
+            <span class="map-tile-icon" aria-hidden="true">🗺️</span>
+            <span class="map-tile-label">OSM</span>
+          </button>
+          <button type="button" class="map-tile-btn" data-tile-id="topo" aria-pressed="false" title="OpenTopoMap">
+            <span class="map-tile-icon" aria-hidden="true">⛰️</span>
+            <span class="map-tile-label">Topo</span>
+          </button>
+          <button type="button" class="map-tile-btn" data-tile-id="satellite" aria-pressed="false" title="Satellite">
+            <span class="map-tile-icon" aria-hidden="true">🛰️</span>
+            <span class="map-tile-label">Sat</span>
+          </button>
+        </div>
+        <button type="button" class="map-tool-btn" id="map-locate-btn" title="Center on my location" aria-label="Center on my location">
+          <span class="map-tool-icon" aria-hidden="true">📍</span>
+        </button>
+      </div>
       <button class="map-close" id="map-view-close" title="Close" aria-label="Close">✕</button>
     </div>
     <div class="map-body">
@@ -27681,6 +27860,8 @@ window.globalSetForecastSource = globalSetForecastSource;
   let leafletOriginMarker = null;// route-mode base marker (separate from leafletMarker so the two can be styled differently)
   let leafletMarkerGroup = null; // multi-point mode L.LayerGroup
   let leafletRoute = null;       // The current route polyline (any mode)
+  let userLocationMarker = null; // "You are here" pin dropped by the locate-me button (lifecycle: cleared on every new click)
+  let userLocationCircle = null; // Accuracy radius around the user-location pin (skipped when accuracy is missing or <= 0)
   let viewEpoch = 1;             // Bumped on every moveend/zoomend; guards against stale Overpass data racing a newer pan. Initialised to 1 (not 0) so the `null` toggle-on sentinel never collides with a real epoch.
   const overlayLayerCache = new Map(); // overlayId -> Leaflet L.LayerGroup
   const overlayState = new Map();      // overlayId -> { enabled, count, lastBbox }
@@ -27821,14 +28002,30 @@ window.globalSetForecastSource = globalSetForecastSource;
     }
   });
 
-  // -------- Tile provider switch --------
-  const tileSelect = document.getElementById('map-tile-select');
-  tileSelect.addEventListener('change', () => {
-    if (mapInstance) {
-      switchBaseLayer(tileSelect.value);
-      const def = config.defaults || {};
-      localStorage.setItem('mapview_base_tile', tileSelect.value);
-    }
+  // -------- Tile provider toolbar (button group + locate button) --------
+  // Replaces the legacy `<select>` dropdown with a compact segmented
+  // button group + a "center on my location" geolocation button. Same
+  // localStorage key (`mapview_base_tile`) so users who had a tile
+  // selected before the refactor keep it; new users default to the
+  // config default. Initial active state is set declaratively on the
+  // markup (the first button ships with aria-pressed="true" and the
+  // ensureMap path calls setActiveTileButton() to flip it if the user
+  // has a different saved preference).
+  const tileGroup = document.getElementById('map-tile-group');
+  const tileBtns = tileGroup ? Array.from(tileGroup.querySelectorAll('.map-tile-btn')) : [];
+  function setActiveTileButton(tileId) {
+    tileBtns.forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-tile-id') === tileId));
+    });
+  }
+  tileBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tileId = btn.getAttribute('data-tile-id');
+      if (!tileId || !mapInstance) return;
+      switchBaseLayer(tileId);
+      localStorage.setItem('mapview_base_tile', tileId);
+      setActiveTileButton(tileId);
+    });
   });
 
   // -------- Leaflet lazy loader --------
@@ -27873,7 +28070,7 @@ window.globalSetForecastSource = globalSetForecastSource;
       if (loading) loading.remove();
 
       const initialTileId = localStorage.getItem('mapview_base_tile') || (config.defaults && config.defaults.tileId) || 'osm';
-      tileSelect.value = initialTileId;
+      setActiveTileButton(initialTileId);
 
       mapInstance = L.map(container, {
         center: initialCenter,
@@ -28171,7 +28368,25 @@ window.globalSetForecastSource = globalSetForecastSource;
   }
 
   // -------- Directions (OpenRouteService foot-hiking) --------
-  const orsKey = () => (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
+  // Source priority for the ORS API key:
+  //   1. localStorage entry (per-device, user-supplied via Preferences)
+  //   2. window.__developerEnvApiKeys.openrouteservice (server-injected
+  //      OPEN_ROUTE_KEY from .env, only populated when the logged-in user
+  //      is flagged isDeveloper === true; see Client_Modals.html's
+  //      globalFetchDeveloperEnvApiKeys bootstrap, and the matching
+  //      server endpoint at GET /api/auth/api-keys which returns a
+  //      `devEnvKeys` field for developers only).
+  // The dev fallback lets a developer run `npm start` with `OPEN_ROUTE_KEY`
+  // in their local .env and have the in-app map's foot-hiking routes
+  // work end-to-end without manually pasting a key into Preferences.
+  const orsKey = () => {
+    const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
+    if (local) return local;
+    if (typeof window !== 'undefined' && window.__developerEnvApiKeys && window.__developerEnvApiKeys.openrouteservice) {
+      return String(window.__developerEnvApiKeys.openrouteservice).trim();
+    }
+    return '';
+  };
   const directionsBtn = document.getElementById('map-directions-btn');
   const directionsInfo = document.getElementById('map-directions-info');
   const directionsInput = document.getElementById('map-directions-start');
@@ -28334,13 +28549,85 @@ window.globalSetForecastSource = globalSetForecastSource;
     if (el) el.remove();
   }
 
+  // -------- Locate me (browser geolocation) --------
+  // Wraps navigator.geolocation.getCurrentPosition with the project's
+  // standard error/UX handling. Drops any previous user-location marker
+  // + accuracy circle so a second click moves the pin rather than
+  // stacking duplicates. Recenter at >= zoom 14 so the dot lands
+  // meaningfully over a recognizable landmark rather than a wide-area
+  // map. Surfaces a toast on failure with the standard geolocation
+  // error code → message mapping.
+  //
+  // Note on L-availability: `globalOpenMapView` already awaits
+  // ensureLeaflet() before mounting the modal, so by the time the user
+  // clicks the locate button `L` is reliably in window scope. No
+  // defensive re-entrance branch is needed.
+  function locateUser() {
+    if (!mapInstance) {
+      if (typeof globalShowToast === 'function') globalShowToast('Open a location first.', 'error');
+      return;
+    }
+    if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Geolocation is not supported in this browser.', 'error');
+      }
+      return;
+    }
+    const btn = document.getElementById('map-locate-btn');
+    if (btn) btn.classList.add('is-locating');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const accuracy = (typeof pos.coords.accuracy === 'number' && pos.coords.accuracy > 0) ? pos.coords.accuracy : null;
+        // Drop any previous user-location marker/circle before placing
+        // a new one so a second click doesn't stack pins.
+        if (userLocationMarker && mapInstance) { try { mapInstance.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
+        if (userLocationCircle && mapInstance) { try { mapInstance.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
+        userLocationMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#3498db') })
+          .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
+          .addTo(mapInstance);
+        if (accuracy) {
+          // Clamp the displayed radius so a coarse fix (e.g. 30 km
+          // Wi-Fi-only indoors) doesn't draw a continent-sized polygon
+          // that tanks pan/zoom performance and looks visually
+          // misleading. 5 km keeps it readable across all zoom levels
+          // the map can reach.
+          const displayRadius = Math.min(accuracy, 5000);
+          userLocationCircle = L.circle([lat, lon], { radius: displayRadius, color: '#3498db', fillColor: '#3498db', fillOpacity: 0.12, weight: 1 })
+            .addTo(mapInstance);
+        }
+        const currentZoom = (typeof mapInstance.getZoom === 'function') ? mapInstance.getZoom() : 10;
+        if (typeof mapInstance.setView === 'function') mapInstance.setView([lat, lon], Math.max(currentZoom, 14));
+        if (btn) {
+          btn.classList.remove('is-locating');
+          btn.classList.add('is-located');
+          setTimeout(() => btn.classList.remove('is-located'), 2200);
+        }
+        if (typeof globalShowToast === 'function') globalShowToast('Centered on your location.', 'success');
+      },
+      (err) => {
+        if (btn) btn.classList.remove('is-locating');
+        let msg = "Couldn't get your location.";
+        if (err && err.code === 1) msg = 'Location permission denied. Enable it in your browser settings.';
+        else if (err && err.code === 2) msg = 'Location unavailable. Try again outdoors or near a window.';
+        else if (err && err.code === 3) msg = 'Location request timed out. Try again.';
+        if (typeof globalShowToast === 'function') globalShowToast(msg, 'error');
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+  const locateBtn = document.getElementById('map-locate-btn');
+  if (locateBtn) locateBtn.addEventListener('click', locateUser);
+
   // Expose for debugging / future programmatic use.
   window.MapService = {
     open: window.globalOpenMapView,
     close: () => document.getElementById('map-view-modal').classList.add('hidden'),
     toggleOverlay,
     refreshEnabledOverlays,
-    getMode: () => currentMode
+    getMode: () => currentMode,
+    locateUser
   };
 
   /**
