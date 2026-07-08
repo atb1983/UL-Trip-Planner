@@ -292,19 +292,15 @@ const Component_AllGearManager = {
             tr.agm-gear-row[data-category-tier="other"] .gear-item-name-wrap::before { background: rgba(255, 255, 255, 0.4); }
             .gear-item-name-wrap { display: inline-flex; align-items: center; }
 
-            /* ── Create New Gear Item row style matching Add Item button style ── */
             tr.agm-create-gear-row td {
-              background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%) !important;
-              border: 1px solid rgba(30, 132, 73, 0.5) !important;
-              color: #ffffff !important;
-              font-weight: 700 !important;
               text-align: left !important;
               cursor: pointer !important;
-              transition: all 0.2s ease !important;
-              padding: 10px 15px !important;
+              padding: 8px 12px !important;
+              background: rgba(255,255,255,0.02) !important;
+              border-bottom: 1px solid var(--color-border) !important;
             }
-            tr.agm-create-gear-row:hover td {
-              filter: brightness(1.1) !important;
+            tr.agm-create-gear-row:hover button {
+              transform: translateY(-1px);
             }
 
             /* ── Weight heatmap (5 stops from green→amber→red) ── */
@@ -359,11 +355,11 @@ const Component_AllGearManager = {
     // Weight heatmap classifier (5 stops).
     const getWeightHeatClass = (weightG) => {
       const w = Number(weightG) || 0;
-      if (w <= 0)    return '';
-      if (w < 100)   return 'feather'; // <100g
-      if (w < 500)   return 'light';   // 100-499g
-      if (w < 1000)  return 'medium';  // 500-999g
-      if (w < 2000)  return 'heavy';   // 1-1.99kg
+      if (w <= 0) return '';
+      if (w < 100) return 'feather'; // <100g
+      if (w < 500) return 'light';   // 100-499g
+      if (w < 1000) return 'medium';  // 500-999g
+      if (w < 2000) return 'heavy';   // 1-1.99kg
       return 'expd';                    // >=2kg
     };
 
@@ -636,8 +632,8 @@ const Component_AllGearManager = {
               <tbody>
                 ${groupRows}
                 <tr class="agm-create-gear-row" onclick="window.globalShowAddGearModalWithPrefilledCategory('${escapeHtmlAttr(cat)}')">
-                  <td colspan="8">
-                    ➕ Create New Gear Item
+                  <td colspan="8" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02); border: none;">
+                    <button style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s ease;">➕ Create New Gear Item</button>
                   </td>
                 </tr>
               </tbody>
@@ -710,18 +706,15 @@ const Component_AllGearManager = {
           background: none !important;
           border: none !important;
           color: #b0c4de !important;
-          font-size: 18px !important;
-          line-height: 1 !important;
           cursor: pointer !important;
           opacity: 0.7 !important;
           transition: opacity 0.2s ease !important;
           border-radius: 6px !important;
           margin-left: auto !important;
+          align-self: center !important;
         "
         onclick="
           (function(btn){
-            // Always hide the banner directly so the click works regardless of
-            // whether globalDismissAgmInfoBanner has loaded in the current window.
             var bn = btn.closest ? btn.closest('.agm-info-banner') : null;
             if (bn) bn.style.display = 'none';
             try { localStorage.setItem('hide_agm_info_banner', 'true'); } catch (e) {}
@@ -732,7 +725,7 @@ const Component_AllGearManager = {
           })(this);
         "
       >
-        &times;
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; width: 12px; height: 12px;"><path d="M1 1L11 11M11 1L1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
 
@@ -767,6 +760,11 @@ const Component_AllGearManager = {
                   <button class="agm-font-btn font-dec" onclick="window.globalAdjustGearTableFont(-1)" title="Decrease font size">A−</button>
                   <button class="agm-font-btn font-inc" onclick="window.globalAdjustGearTableFont(1)" title="Increase font size">A+</button>
                 </div>
+              </div>
+              <!-- Sticky Headers Toggle -->
+              <div class="settings-row">
+                <span class="settings-label">Sticky Headers</span>
+                <input type="checkbox" id="agm-sticky-headers-toggle" onclick="window.globalToggleAgmStickyHeaders(this.checked)" style="cursor: pointer; margin: 0;" checked>
               </div>
             </div>
           </div>

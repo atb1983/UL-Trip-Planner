@@ -36,15 +36,8 @@
           ${(hasDog && gear.dog !== '-') ? `
             <!-- Separated Dog Frame -->
             <rect x="135" y="125" width="58" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-            <!-- Scaled up Dog Shape -->
-            <g transform="translate(138, 120) scale(1.65)">
-              <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-              <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-              <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-            </g>
+            <!-- Realistic Dog Silhouette -->
+            <path d="M 147 158 C 145 158 143 152 143 146 C 143 137 150 131 153 127 C 155 124 156 120 159 120 C 160 120 162 123 162 126 C 164 126 165 125 167 125 C 168 125 170 128 170 129 C 173 132 175 135 175 138 C 175 142 172 146 174 149 C 175 152 180 155 180 158 C 177 161 171 161 168 158 C 165 155 162 152 160 152 C 158 152 156 155 155 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
           ` : ''}
 
           <circle cx="100" cy="65" r="6" class="preview-hotspot hs-tent" data-layer="tent"/>
@@ -102,15 +95,15 @@
         <line x1="130" y1="88" x2="142" y2="88" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
         <line x1="90" y1="92" x2="105" y2="92" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
 
-        <!-- Fatter Cycling Silhouette -->
-        <circle cx="106" cy="52" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 88 62 L 124 58 Q 118 84, 104 104 L 76 100 Q 78 82, 88 62 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Realistic Cycling Silhouette -->
+        <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arm (filled logic via double stroke) -->
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 96 66 Q 124 72, 134 86" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Leg (filled logic via double stroke) -->
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 86 102 L 94 122 L 102 138" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else if (act.includes('run')) {
       headX = 112; headY = 40;
@@ -129,23 +122,19 @@
       `;
 
       actionFigureSvg = `
-        <!-- Fatter Running Silhouette -->
-        <circle cx="112" cy="40" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 94 54 L 130 54 Q 128 78, 120 100 L 84 96 Q 88 76, 94 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Running Silhouette -->
+        <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 102 58 Q 122 66, 114 84" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
-        <path d="M 102 58 Q 88 66, 94 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
-
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
+        <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="6" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 94 98 L 120 120 L 138 122" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 106 98 L 84 116 L 78 136" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 94 94 Q 114 112, 134 118" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 106 94 Q 90 108, 80 126" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     } else {
       headX = 100; headY = 42;
@@ -168,23 +157,19 @@
         <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
         <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
 
-        <!-- Fatter Hiker Silhouette -->
-        <circle cx="100" cy="42" r="12" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
-        <path d="M 82 54 L 118 54 Q 123 78, 118 100 L 82 100 Q 77 78, 82 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-
+        <!-- Realistic Hiker Silhouette -->
+        <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
+        <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
         <!-- Arms -->
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 82 72, 72 70" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
-        <path d="M 100 58 Q 118 72, 126 72" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
-
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
+        <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
         <!-- Legs -->
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 90 100 L 86 124 L 86 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
-
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M 110 100 L 114 124 L 114 148" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 88 94 Q 82 118, 86 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 112 94 Q 118 118, 114 144" fill="none" stroke="${gear.bottom !== '-' ? 'rgba(52,152,219,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
       `;
     }
 
@@ -198,15 +183,8 @@
       dogSvg = `
         <!-- Separated Dog Frame -->
         <rect x="10" y="125" width="60" height="42" rx="6" fill="rgba(243,156,18,0.03)" stroke="rgba(243,156,18,0.15)" stroke-width="1" stroke-dasharray="3,3" />
-        <!-- Scaled up Dog Shape -->
-        <g transform="translate(15, 118) scale(1.65)">
-          <ellipse cx="20" cy="22" rx="12" ry="7" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5"/>
-          <circle cx="28" cy="12" r="5" fill="rgba(243,156,18,0.15)" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="12" y1="28" x2="10" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="16" y1="28" x2="16" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <line x1="24" y1="28" x2="24" y2="34" stroke="#f39c12" stroke-width="1.5"/>
-          <path d="M 8 22 Q 4 16, 2 20" fill="none" stroke="#f39c12" stroke-width="1"/>
-        </g>
+        <!-- Realistic Dog Silhouette -->
+        <path d="M 22 158 C 20 158 18 152 18 146 C 18 137 25 131 28 127 C 30 124 31 120 34 120 C 35 120 37 123 37 126 C 39 126 40 125 42 125 C 43 125 45 128 45 129 C 48 132 50 135 50 138 C 50 142 47 146 49 149 C 50 152 55 155 55 158 C 52 161 46 161 43 158 C 40 155 37 152 35 152 C 33 152 31 155 30 158 Z" fill="rgba(243,156,18,0.1)" stroke="#f39c12" stroke-width="1.5" />
       `;
     }
 
