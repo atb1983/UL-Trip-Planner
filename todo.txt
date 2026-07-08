@@ -24,14 +24,10 @@ Login,
 can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
 saved locations 
- - hide the import /export 
- - 🎯 ADD NEW LOCATION clear input button
- - list of favourite always shows empty
- - Uncaught ReferenceError: p is not defined
-    globalRender about:srcdoc:2273
-    globalInit about:srcdoc:1814
-    <anonymous> about:srcdoc:2593
- - when trying to save a location
+ - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
+ - make  full screen button  and it should be small, to the top right of the dialog next to the X button  
+
+ 
  - when click on search area (discovery items) we get    [BUCKET-V2] Landmarks: Received 15 candidates. srcdoc:1911:21
 OSM scan found 15 landmarks. , 🔴 Server-Side Failure: Landmarks Scan srcdoc:1946:19 Message: item is not defined . it seems we load the data but we can´t display it ?
 

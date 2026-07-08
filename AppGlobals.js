@@ -1668,8 +1668,14 @@ async function getFavoritePlaces(lat = null, lon = null, sortBy = 'title') {
     return favorites;
   } catch (e) {
     console.error(`> [BUCKET] Failed to fetch favorites: ${e.message}`);
-    // Return empty array on error to prevent client-side crash
-    return [];
+    // Return null (NOT an empty array) on error so the client can
+    // distinguish "user genuinely has no favourites" ([]) from
+    // "server error, keep the local cache" (null). Returning [] here was
+    // a real bug: a transient MongoDB blip would clobber the user's
+    // localStorage cache with an empty array, making the list appear
+    // empty every time they reopened the dialog. The client now
+    // branches on null vs [] to handle each case correctly.
+    return null;
   }
 }
 

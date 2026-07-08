@@ -268,6 +268,31 @@
       }
       .btn-add:hover { filter: brightness(1.1); transform: translateY(-1px); }
       .btn-select:hover { transform: scale(1.05); filter: brightness(1.1); box-shadow: 0 0 15px rgba(52, 152, 219, 0.3); }
+
+      /* Clear (✕) button on the ADD NEW LOCATION input. Hidden by
+         default; shown by _syncAddFavClearBtn() when the input has
+         content. Kept in the <style> block to match the project's
+         convention of NOT inlining hover/focus styles. */
+      .btn-clear {
+        display: none;
+        background: transparent;
+        border: none;
+        color: #888;
+        font-size: 16px;
+        cursor: pointer;
+        border-radius: 6px;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        transition: color 0.15s, background 0.15s;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+      }
+      .btn-clear.visible { display: inline-flex; }
+      .btn-clear:hover { color: #ff7675; background: rgba(231, 76, 60, 0.08); }
+      .btn-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
       
       /* Validation Flash Effect */
       @keyframes validationFlash {
@@ -558,7 +583,8 @@
       <div class="add-section" style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
         <label class="input-label" style="display: block; margin-bottom: 8px; color: #888;">🎯 ADD NEW LOCATION</label>
         <div class="input-group">
-          <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..." aria-label="Add new favorite location">
+          <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..." aria-label="Add new favorite location" oninput="window.globalBucketActions._syncAddFavClearBtn()">
+          <button type="button" class="btn-clear" id="add-fav-clear" onclick="window.globalBucketActions._clearAddFavInput()" title="Clear input" aria-label="Clear input">✕</button>
           <button class="btn-add" id="btn-add-fav" onclick="window.globalBucketActions.globalAdd()">ADD</button>
         </div>
       </div>
@@ -580,14 +606,6 @@
           <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
           <span>All</span>
         </label>
-        <button type="button" class="bucket-io-btn" title="Import favourites from CSV or JSON" aria-label="Import favourites" onclick="window.globalBucketActions.globalOpenImportDialog()" style="height: 43px; padding: 0 12px; border-radius: 12px; background: rgba(46, 204, 113, 0.10); border: 1px solid rgba(46, 204, 113, 0.30); color: #2ecc71; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-          <span style="font-size: 14px;">⬆️</span>
-          <span>Import</span>
-        </button>
-        <button type="button" class="bucket-io-btn" title="Export favourites" aria-label="Export favourites" onclick="window.globalBucketActions.globalOpenExportMenu(event)" style="height: 43px; padding: 0 12px; border-radius: 12px; background: rgba(52, 152, 219, 0.10); border: 1px solid rgba(52, 152, 219, 0.30); color: var(--accent); font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-          <span style="font-size: 14px;">⬇️</span>
-          <span>Export</span>
-        </button>
         <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
              mode, placing a pin on every saved favorite with valid coords
              and auto-fitting the viewport. Hidden for free users. The map
@@ -719,6 +737,25 @@
       /**
        * BUCKET LIST V2 ARCHITECTURE
        */
+
+      /**
+       * Build the HTML for the per-card "View in app map" button. Hoisted
+       * out of `globalRender` / `globalShowDiscoveryPicker` so the static
+       * template string isn't reconstructed on every card (200+ cards would
+       * otherwise build the identical onclick handler prefix 200 times per
+       * render). Pure: no side effects, no closure state.
+       *
+       * @param {number} lat
+       * @param {number} lon
+       * @param {string} name - will be JSON-stringified into a JS-safe literal
+       * @param {boolean} isProUser - when false, returns '' (button hidden)
+       * @returns {string} the button HTML, or '' if the user isn't Pro
+       */
+      function _renderInAppMapBtn(lat, lon, name, isProUser) {
+        if (!isProUser) return '';
+        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${JSON.stringify(name)})" title="View in app map (Pro)">🗺️</div>`;
+      }
+
       window.globalBucketActions = {
         state: {
           items: [], query: '', coords: null, sortBy: 'title', isBusy: false,
@@ -744,10 +781,28 @@
 
         _loadFromStorage() {
           const data = localStorage.getItem('saved_favorite_places');
-          return data ? JSON.parse(data) : [];
+          if (!data) return [];
+          try {
+            const parsed = JSON.parse(data);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            // Corrupt cache (e.g. half-written during a prior crash) — drop it
+            // and start fresh so the user isn't stuck on a permanent empty
+            // state.
+            console.warn('> [BUCKET] Discarding corrupt saved_favorite_places cache:', e.message);
+            try { localStorage.removeItem('saved_favorite_places'); } catch (e2) {}
+            return [];
+          }
         },
 
         _saveToStorage(items) {
+          // Guard against clobbering the cache with a bad write — only
+          // persist when the input is a real array. An accidental `null`
+          // or `undefined` here would otherwise nuke the user's data.
+          if (!Array.isArray(items)) {
+            console.warn('> [BUCKET] Refusing to persist non-array to saved_favorite_places');
+            return;
+          }
           localStorage.setItem('saved_favorite_places', JSON.stringify(items));
           localStorage.removeItem('insp_cache_favorites_timestamp');
         },
@@ -898,17 +953,41 @@
 
           // 1. Load from Local Storage (Primary source per UserProperties Policy)
           this.state.items = this._loadFromStorage();
-          
+
           if (this.server) {
             this.server.withSuccessHandler(places => {
-              if (places && Array.isArray(places)) {
+              // The server RPC `getFavoritePlaces` returns `[]` on BOTH
+              // "user has no favourites" AND on catch (so the client never
+              // crashes on a transient DB error). We can only distinguish
+              // the two by checking the local cache: if localStorage has
+              // items but the server returned [] (or worse, `null` / a
+              // non-array), treat it as a server error and KEEP the
+              // cached items. Otherwise the list would mysteriously empty
+              // itself out every time the user reopens the dialog with a
+              // flaky connection.
+              // Server is authoritative. Two cases:
+              //   1. Array (any length, including 0) → use it. A legitimate
+              //      empty response (user has no favourites) and a successful
+              //      refresh both flow through here.
+              //   2. Anything else (null = caught error, or an unexpected
+              //      shape from a transport hiccup) → keep the cache so the
+              //      user's list doesn't disappear on a transient blip.
+              if (Array.isArray(places)) {
                 this.state.items = places;
                 this._saveToStorage(places);
                 this.globalRender(newItemName);
+              } else {
+                console.warn('> [BUCKET] Server returned non-array for getFavoritePlaces, keeping cached items:', places);
               }
+            // Without this, a transport failure (network down, server
+            // 500) leaves the dialog silently showing stale localStorage
+            // data with no console trace. Logging keeps the failure mode
+            // visible to anyone debugging in DevTools.
+            }).withFailureHandler(err => {
+              console.warn('> [BUCKET] getFavoritePlaces RPC failed, keeping cached items:', err?.message || err);
             }).getFavoritePlaces(null, null, this.state.sortBy || 'title');
           }
-          
+
           if (!isUpdate) {
             this.renderSkeletons('placesGrid');
           }
@@ -1152,12 +1231,13 @@
           const filterRow = document.getElementById('modalFilterContainer');
 
           // Pro gate for the in-app map action (same pattern as globalRender).
+          // The per-card button HTML is computed INSIDE the .map() callback
+          // below where `item` is in scope. A previous version declared the
+          // template at this top-level scope, which threw a `ReferenceError:
+          // item is not defined` and crashed the discovery picker render.
           const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
             ? window.parent.globalIsProUser()
             : true;
-          const inAppMapBtnHtml = isProUser
-            ? `<div class="btn-icon" onclick="event.stopPropagation(); window.globalOpenMapView(${item.lat}, ${item.lon}, ${JSON.stringify(item.name)})" title="View in app map (Pro)">🗺️</div>`
-            : '';
 
           if (!container) return;
 
@@ -1201,6 +1281,12 @@
               </div>            
             </div>
           ` + candidates.map((item, idx) => {
+            // Per-item Pro-gated in-app map button. Computed HERE so the
+            // template literal can reference `item`, which only exists at
+            // this scope. The `isProUser` const from the outer function is
+            // captured via closure. Moved from the function top after a
+            // ReferenceError crashed the entire discovery picker render.
+            const inAppMapBtnHtml = _renderInAppMapBtn(item.lat, item.lon, item.name, isProUser);
             const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
 const distHtml = (dVal !== null)
   ? `<span class="dist-badge">📍 ${dVal}km</span>`
@@ -1415,12 +1501,19 @@ const distHtml = (dVal !== null)
           // like HtmlService context, so reach the parent's globalIsProUser
           // via window.parent. Defaults to true so the feature stays usable
           // until a real pro check is wired in.
-          const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
-            ? window.parent.globalIsProUser()
-            : true;
-          const inAppMapBtnHtml = isProUser
-            ? `<div class="btn-icon" onclick="event.stopPropagation(); window.globalOpenMapView(${p.lat}, ${p.lon}, ${JSON.stringify(p.name)})" title="View in app map (Pro)">🗺️</div>`
-            : '';
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+        // like HtmlService context, so reach the parent's globalIsProUser
+        // via window.parent. Defaults to true so the feature stays usable
+        // until a real pro check is wired in. The per-card button HTML
+        // (inAppMapBtnHtml) is computed INSIDE the for loop below, after
+        // `const p = filtered[i]`, because the template literal needs
+        // access to that loop variable. A previous version declared the
+        // template at this top-level scope, which threw a `ReferenceError:
+        // p is not defined` and crashed globalRender — which is exactly
+        // what made the saved list appear empty.
+        const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+          ? window.parent.globalIsProUser()
+          : true;
 
           const q = this.state.query.toLowerCase();
           this.globalSortItems();
@@ -1477,6 +1570,12 @@ const distHtml = (dVal !== null)
             const card = document.createElement('div');
             card.className = 'place-card';
             card.style.animationDelay = (i * 0.03) + 's';
+
+            // Per-card Pro-gated in-app map button. Computed HERE (inside
+            // the for loop) so the template literal can reference `p`,
+            // which only exists at this scope. Moved from the function
+            // top after a ReferenceError crashed the entire render.
+            const inAppMapBtnHtml = _renderInAppMapBtn(p.lat, p.lon, p.name, isProUser);
 
             // Real-time Search Highlighting — only emit text if every char in
             // `q` survives escapeRegExp; otherwise the highlight is dropped
@@ -1581,7 +1680,7 @@ const distHtml = (dVal !== null)
           const btn = document.getElementById('btn-add-fav');
           const val = input.value.trim();
           if (!val) return;
-          
+
           if (btn.disabled) return;
 
           btn.disabled = true;
@@ -1591,11 +1690,11 @@ const distHtml = (dVal !== null)
           this.server.withSuccessHandler(res => {
             if (!res || !res.success) {
               this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
-              
+
               // Visual cue for error
               input.style.borderColor = '#ff7675';
               input.classList.add('validation-shake');
-              
+
               setTimeout(() => {
                 input.style.borderColor = '';
                 input.classList.remove('validation-shake');
@@ -1606,15 +1705,22 @@ const distHtml = (dVal !== null)
               return;
             }
 
+            // Clear the input + hide the clear (✕) button on success. We
+            // intentionally do NOT re-focus the input here: a user who
+            // just saved a location usually wants to look at the new
+            // card, scroll the list, or change the sort — not start
+            // typing immediately. Re-focusing would steal focus from
+            // whichever element the user is about to click next.
             input.value = '';
+            this._syncAddFavClearBtn();
             this.globalShowToast(`✅ Saved: ${res.name}`);
-            
+
             // Optimistic rendering: push to state and render without a server round-trip
             this.state.items.unshift(res.place);
             this._saveToStorage(this.state.items);
             this.globalResetRenderedCount();
             this.globalRender(res.name);
-            
+
             btn.disabled = false;
             btn.innerText = originalLabel;
           }).withFailureHandler(err => {
@@ -1622,6 +1728,28 @@ const distHtml = (dVal !== null)
             btn.disabled = false;
             btn.innerText = originalLabel;
           }).addFavoritePlaceEnriched(val);
+        },
+
+        // Show or hide the clear (✕) button on the ADD NEW LOCATION input
+        // based on whether the user has typed anything. Cheap to call —
+        // the visibility toggle is a single `style.display` write.
+        _syncAddFavClearBtn() {
+          const input = document.getElementById('add-fav-input');
+          const btn = document.getElementById('add-fav-clear');
+          if (!input || !btn) return;
+          btn.classList.toggle('visible', !!input.value);
+        },
+
+        // Wipe the ADD NEW LOCATION input and hide the clear button.
+        // Wired to the ✕ button's onclick; also called by globalAdd on
+        // success so the field resets after a save.
+        _clearAddFavInput() {
+          const input = document.getElementById('add-fav-input');
+          if (input) {
+            input.value = '';
+            input.focus();
+          }
+          this._syncAddFavClearBtn();
         },
 
         globalCopy(text, msg = "Copied to clipboard!") {
