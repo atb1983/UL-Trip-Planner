@@ -2271,10 +2271,23 @@ window.NUTRITION_CONFIG = {
               //    and the innerHTML flash. ──
               const isSleepRule = savedIsSleep !== undefined ? !!savedIsSleep : (newGear.pad !== undefined);
               newGear.key = newGear.key || (typeof window.globalBuildRuleKey === 'function' ? window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort') : (newGear.key || null));
-              if (typeof window.globalSoftInsertRuleRow === 'function') {
-                window.globalSoftInsertRuleRow(newGear, isSleepRule);
+              // Soft refresh: try the in-place insert. If the helper is missing
+              // OR it returns falsy (e.g. renderSingleRow not yet exposed on
+              // GearLogicManagerComponent, or the target tbody wasn't found),
+              // degrade to a full reload so the user always sees the new row.
+              let softInsertSuccess = false;
+              try {
+                if (typeof window.globalSoftInsertRuleRow === 'function') {
+                  softInsertSuccess = window.globalSoftInsertRuleRow(newGear, isSleepRule);
+                }
+              } catch (e) {
+                console.error("[LOGIC TUNER] soft-insert threw — falling back to full reload:", e);
+                softInsertSuccess = false;
+              }
+              if (softInsertSuccess) {
+                if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
               } else if (typeof loadGearLogicManager === 'function') {
-                console.warn("[LOGIC TUNER] soft-insert helper missing — falling back to full reload");
+                console.warn("[LOGIC TUNER] soft-insert missing or returned falsy — falling back to full reload");
                 loadGearLogicManager();
               } else {
                 console.warn("[LOGIC TUNER] No refresh path available after addLogicRule");
