@@ -24902,6 +24902,16 @@ document.addEventListener('click', (event) => {
   window.globalGetPluginKeysMap = function () {
     return pluginKeysMap;
   };
+
+  /**
+   * Full catalog exposure — same as globalGetPluginCatalog but includes
+   * `location: 'settings'` entries (Ultralight / History). Read by the
+   * welcome dialog's preset-info popover so the user can see the
+   * always-on plugins alongside the tier-gated ones.
+   */
+  window.globalGetAllPlugins = function () {
+    return pluginList.slice();
+  };
 </script>
 
   <script>
@@ -27817,7 +27827,7 @@ document.addEventListener('click', (event) => {
    * `globalShowDeleteConfirmModal` (which is destructive-styled with a red
    * button) because sign-out is a standard action, not a data-deletion event.
    *
-   * Usage: `window.globalShowSignOutConfirmModal(() => { /* logout work */ })`
+   * Usage: pass an `onConfirm` callback that runs when the user clicks "Sign Out".
    *
    * Dismissed by: Cancel button, Sign Out button (calls onConfirm), backdrop
    * click, or Escape key.
@@ -35238,6 +35248,288 @@ window.globalSetPresetMode = function(mode) {
   }
 };
 
+// ---------------------------------------------------------------------------
+// Preset info popover
+// Data-driven list of every plugin in the catalog, grouped by category and
+// split into "Enabled" / "Pro only" sections. The list reads from
+// window.globalGetAllPlugins() (defined in Component_PluginsManager.html)
+// so adding a plugin to the catalog automatically surfaces it here without
+// any change to the welcome dialog.
+// ---------------------------------------------------------------------------
+
+const PRESET_INFO_POPOVER_STYLES = {
+  popover: 'position: absolute; z-index: 10001; background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
+  // position: relative on the header anchors the absolutely-positioned
+  // close button to the top-right corner of the popover. Extra
+  // padding-right reserves space so the long title never under-runs the X.
+  header: 'position: relative; padding: 12px 36px 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;',
+  // white-space: nowrap + overflow: hidden + text-overflow: ellipsis keeps
+  // the title on a single row even when the popover is narrow. `min-width: 0`
+  // overrides the flex child's default `min-width: auto` so the ellipsis
+  // can actually trigger instead of letting the title overflow the popover.
+  title: 'font-weight: 900; font-size: 14px; color: var(--color-accent, #3498db); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+  subtitle: 'font-size: 11px; color: #888; margin-top: 2px;',
+  // Absolute top-right placement so the X lives in the popover's corner
+  // regardless of how many lines the title or subtitle take.
+  closeBtn: 'position: absolute; top: 6px; right: 8px; background: transparent; border: 0; color: #888; font-size: 20px; cursor: pointer; padding: 0 6px; line-height: 1; font-weight: 400; z-index: 2;',
+  body: 'overflow-y: auto; padding: 10px 8px; flex: 1;',
+  sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; padding: 0 8px; display: flex; align-items: center; gap: 4px;',
+  groupTitle: 'font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px; padding: 0 8px;',
+  item: 'display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); margin-bottom: 2px;',
+  itemIcon: 'font-size: 16px; line-height: 1; flex-shrink: 0; margin-top: 1px;',
+  itemBody: 'flex: 1; min-width: 0;',
+  itemName: 'font-size: 12px; font-weight: 700; color: var(--color-text, #fff);',
+  itemDesc: 'font-size: 11px; color: #888; line-height: 1.3; margin-top: 2px;'
+};
+
+// @keyframes for the popover's fade-in animation. Injected into <head>
+// once on first open so the animation works on first render and we never
+// accumulate stale <style> blocks.
+let _presetInfoStyleInjected = false;
+const _ensurePresetInfoStyles = () => {
+  if (_presetInfoStyleInjected) return;
+  _presetInfoStyleInjected = true;
+  const style = document.createElement('style');
+  style.id = 'preset-info-keyframes';
+  style.textContent = '@keyframes presetInfoFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }';
+  document.head.appendChild(style);
+};
+
+// Namespaced to avoid colliding with `_presetInfoEscapeHtml` already declared as a
+// function in Component_ApiKeyWarning.html. Two declarations of the same
+// name at script scope in the same HTML page throw "redeclaration of
+// non-configurable global property" because the `function` declaration
+// already created a non-deletable property on `window`.
+const _presetInfoEscapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+const _groupPluginsByCategory = (plugins) => {
+  const groups = {};
+  plugins.forEach(p => {
+    const cat = p.category || 'Other';
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(p);
+  });
+  return Object.keys(groups).sort().map(cat => ({ name: cat, items: groups[cat] }));
+};
+
+const _renderPresetInfoItem = (p, dim) => `
+  <div style="${PRESET_INFO_POPOVER_STYLES.item}${dim ? ' opacity: 0.45;' : ''}">
+    <span style="${PRESET_INFO_POPOVER_STYLES.itemIcon}">${_presetInfoEscapeHtml(p.icon || '•')}</span>
+    <div style="${PRESET_INFO_POPOVER_STYLES.itemBody}">
+      <div style="${PRESET_INFO_POPOVER_STYLES.itemName}">${_presetInfoEscapeHtml(p.label || p.id)}</div>
+      <div style="${PRESET_INFO_POPOVER_STYLES.itemDesc}">${_presetInfoEscapeHtml(p.desc || '')}</div>
+    </div>
+  </div>
+`;
+
+const _renderPresetInfoGroup = (group, dim) => `
+  <div style="margin-bottom: 6px;">
+    <div style="${PRESET_INFO_POPOVER_STYLES.groupTitle}">${_presetInfoEscapeHtml(group.name)}</div>
+    ${group.items.map(p => _renderPresetInfoItem(p, dim)).join('')}
+  </div>
+`;
+
+const _buildPresetInfoPanelHTML = (mode) => {
+  const isPro = mode === 'pro';
+  const allPlugins = (typeof window.globalGetAllPlugins === 'function')
+    ? window.globalGetAllPlugins()
+    : null;
+
+  if (!allPlugins || allPlugins.length === 0) {
+    return `<div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}top: 50%; left: 50%; transform: translate(-50%, -50%);">
+      <div style="${PRESET_INFO_POPOVER_STYLES.header}">
+        <div>
+          <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}">Plugin catalog unavailable</div>
+          <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}">Try reloading the page.</div>
+        </div>
+        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeBtn}" aria-label="Close" title="Close">×</button>
+      </div>
+    </div>`;
+  }
+
+  // Split by enabled vs Pro-only. `location: 'settings'` and
+  // `tier: 'basic'` are always enabled. `tier: 'pro'` is only enabled in
+  // Pro mode. (We mirror the catalog, NOT the welcome dialog's preference
+  // writes — the catalog is the source of truth.)
+  const enabled = [];
+  const proOnly = [];
+  allPlugins.forEach(p => {
+    if (p.location === 'settings' || p.tier === 'basic') {
+      enabled.push(p);
+    } else if (p.tier === 'pro') {
+      if (isPro) enabled.push(p);
+      else proOnly.push(p);
+    }
+  });
+
+  const enabledGroups = _groupPluginsByCategory(enabled);
+  const proOnlyGroups = _groupPluginsByCategory(proOnly);
+
+  const title = isPro ? '🚀 Pro Workspace' : '🟢 Basic Workspace';
+  const subtitle = isPro
+    ? `${enabled.length} plugins enabled`
+    : `${enabled.length} enabled • ${proOnly.length} Pro-only`;
+
+  return `
+    <div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}">
+      <div style="${PRESET_INFO_POPOVER_STYLES.header}">
+        <div>
+          <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}">${title}</div>
+          <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}">${subtitle}</div>
+        </div>
+        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeBtn}" aria-label="Close" title="Close">×</button>
+      </div>
+      <div style="${PRESET_INFO_POPOVER_STYLES.body}">
+        <div style="margin-bottom: 12px;">
+          <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #2ecc71;">
+            <span>✓</span> Enabled
+          </div>
+          ${enabledGroups.map(g => _renderPresetInfoGroup(g, false)).join('')}
+        </div>
+        ${proOnly.length > 0 ? `
+          <div>
+            <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #f1c40f;">
+              <span>🔒</span> Pro Only — upgrade to unlock
+            </div>
+            ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+};
+
+window.globalBuildPresetInfoPanel = function (mode) {
+  return _buildPresetInfoPanelHTML(mode);
+};
+
+const _presetInfoOutsideClick = (e) => {
+  const popover = document.getElementById('preset-info-popover');
+  // Ignore clicks on the "?" buttons themselves (they call globalShowPresetInfo,
+  // which will close-then-reopen for the new card).
+  if (e.target.closest && e.target.closest('.preset-info-btn')) return;
+  if (popover && !popover.contains(e.target)) {
+    window.globalClosePresetInfo();
+  }
+};
+
+const _presetInfoEscHandler = (e) => {
+  if (e.key === 'Escape') window.globalClosePresetInfo();
+};
+
+// Stashed between open and close so we can return focus to the trigger
+// button on close. Reset to null on every open so a stale reference never
+// survives across popover lifecycles.
+let _presetInfoTrigger = null;
+let _presetInfoScrollHandler = null;
+
+window.globalShowPresetInfo = function (event, mode) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  // Close any existing popover so re-clicking re-centers on the new button
+  // instead of leaving the old one in place.
+  if (typeof window.globalClosePresetInfo === 'function') {
+    window.globalClosePresetInfo();
+  }
+
+  // Make sure the fade-in keyframes are present in <head> on first open.
+  _ensurePresetInfoStyles();
+
+  const wrapper = document.createElement('div');
+  wrapper.id = 'preset-info-popover-wrapper';
+  wrapper.innerHTML = _buildPresetInfoPanelHTML(mode);
+  document.body.appendChild(wrapper);
+
+  const inner = wrapper.firstElementChild;
+  // Force layout so offsetHeight/offsetWidth reflect the rendered size.
+  inner.getBoundingClientRect();
+
+  if (event && event.currentTarget) {
+    const btn = event.currentTarget;
+    _presetInfoTrigger = btn;
+    const rect = btn.getBoundingClientRect();
+    const popH = inner.offsetHeight;
+    const popW = inner.offsetWidth;
+    const margin = 8;
+
+    // Default: below the button, right-aligned so it points at the card.
+    let top = rect.bottom + margin;
+    let left = rect.right - popW;
+
+    // Flip above the button if there isn't room below.
+    if (top + popH > window.innerHeight - margin) {
+      top = rect.top - popH - margin;
+    }
+    // Clamp to the viewport.
+    if (left < margin) left = margin;
+    if (left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
+    if (top < margin) top = margin;
+
+    inner.style.top = top + 'px';
+    inner.style.left = left + 'px';
+  } else {
+    _presetInfoTrigger = null;
+    inner.style.top = '50%';
+    inner.style.left = '50%';
+    inner.style.transform = 'translate(-50%, -50%)';
+  }
+
+  // Defer the outside-click listener so the click that opened the popover
+  // doesn't immediately close it.
+  setTimeout(() => {
+    document.addEventListener('click', _presetInfoOutsideClick);
+    document.addEventListener('keydown', _presetInfoEscHandler);
+    // Close on scroll — re-positioning the popover mid-scroll is jittery
+    // and the dialog is a short-lived surface anyway.
+    _presetInfoScrollHandler = () => window.globalClosePresetInfo();
+    window.addEventListener('scroll', _presetInfoScrollHandler, { once: true, passive: true, capture: true });
+  }, 0);
+
+  // Move focus to the close button so keyboard users land inside the
+  // popover. The close button is the only focusable element by design;
+  // we don't implement a full focus trap because the popover is read-only
+  // info (no inputs to land on).
+  const closeBtn = inner.querySelector('#preset-info-close-btn');
+  if (closeBtn) {
+    try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); }
+  }
+};
+
+window.globalClosePresetInfo = function () {
+  const wrapper = document.getElementById('preset-info-popover-wrapper');
+  if (wrapper) wrapper.remove();
+  document.removeEventListener('click', _presetInfoOutsideClick);
+  document.removeEventListener('keydown', _presetInfoEscHandler);
+  if (_presetInfoScrollHandler) {
+    window.removeEventListener('scroll', _presetInfoScrollHandler, { capture: true });
+    _presetInfoScrollHandler = null;
+  }
+  // Return focus to the trigger button so keyboard users don't lose their
+  // place in the dialog. Skip if the trigger was unmounted (e.g. user
+  // clicked OK on the welcome dialog while the popover was open).
+  const trigger = _presetInfoTrigger;
+  _presetInfoTrigger = null;
+  if (trigger && document.body.contains(trigger)) {
+    try { trigger.focus({ preventScroll: true }); } catch (e) { trigger.focus(); }
+  }
+};
+
+// Inline "?" button HTML injected into each preset card. Centralised so the
+// styling, label, and handler stay consistent across both welcome dialogs.
+// Hover/focus state is inline (no <style> block) — onmouseenter / onmouseleave
+// toggle the visual affordance directly. Focus styles are the same as hover
+// so keyboard users see the same affordance as mouse users.
+const _renderPresetInfoButton = (mode) => {
+  const baseStyle = 'position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; padding: 0; line-height: 1; z-index: 2; font-family: inherit;';
+  const hoverStyle = "this.style.background='rgba(52,152,219,0.3)';this.style.borderColor='#3498db';this.style.color='#fff';this.style.transform='scale(1.1)';";
+  const restStyle = "this.style.background='rgba(255,255,255,0.08)';this.style.borderColor='rgba(255,255,255,0.18)';this.style.color='#fff';this.style.transform='scale(1)';";
+  return `<button type="button" class="preset-info-btn" onclick="window.globalShowPresetInfo(event, '${mode}')" onmouseenter="${hoverStyle}" onmouseleave="${restStyle}" onfocus="${hoverStyle}" onblur="${restStyle}" title="See all plugins in this preset" aria-label="See all plugins in this preset" style="${baseStyle}">?</button>`;
+};
+
 const applySelectedPreset = () => {
   const isPro = selectedPreset === 'pro';
     const preferences = {
@@ -35296,13 +35588,15 @@ function showWelcomeBackDialog() {
 
     <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
       <!-- Basic Option Card -->
-      <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
-        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px;">🟢 Basic Version</div>
+      <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        ${_renderPresetInfoButton('basic')}
+        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🟢 Basic Version</div>
         <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
       </div>
       <!-- Pro Option Card -->
-      <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
-        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px;">🚀 Pro Version</div>
+      <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        ${_renderPresetInfoButton('pro')}
+        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🚀 Pro Version</div>
         <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
       </div>
     </div>
@@ -35349,19 +35643,21 @@ function showImportSampleDataDialog() {
   dialog.innerHTML = `
     <div id="first-run-step-1">
       <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
-      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to Trip Dialed App!</h2>
       <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and initialize your libraries.</p>
 
       <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
       <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
         <!-- Basic Option Card -->
-        <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
-          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px;">🟢 Basic Version</div>
+        <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+          ${_renderPresetInfoButton('basic')}
+          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🟢 Basic Version</div>
           <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
         </div>
         <!-- Pro Option Card -->
-        <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
-          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px;">🚀 Pro Version</div>
+        <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+          ${_renderPresetInfoButton('pro')}
+          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🚀 Pro Version</div>
           <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
         </div>
       </div>
@@ -35624,10 +35920,10 @@ function showImportSampleDataDialog() {
           if (typeof window.globalChangeStep === 'function') {
             window.globalChangeStep(0);
           }
-          // Re-fire in case the window.load RPC hasn't resolved yet.
-          if (typeof window.globalUpdateUserInfo === 'function') {
-            window.globalUpdateUserInfo();
-          }
+          // Keep the dashboard avatar / system-options pill visible — the
+          // user wants account access even on a blank workspace. The pill
+          // was already populated by window.load's globalUpdateUserInfo(),
+          // so just navigating to the dashboard is enough to reveal it.
         });
       }
     }

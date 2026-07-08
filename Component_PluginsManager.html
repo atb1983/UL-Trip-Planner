@@ -371,4 +371,14 @@
   window.globalGetPluginKeysMap = function () {
     return pluginKeysMap;
   };
+
+  /**
+   * Full catalog exposure — same as globalGetPluginCatalog but includes
+   * `location: 'settings'` entries (Ultralight / History). Read by the
+   * welcome dialog's preset-info popover so the user can see the
+   * always-on plugins alongside the tier-gated ones.
+   */
+  window.globalGetAllPlugins = function () {
+    return pluginList.slice();
+  };
 </script>

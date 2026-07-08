@@ -1012,7 +1012,7 @@ window.NUTRITION_CONFIG = {
    * `globalShowDeleteConfirmModal` (which is destructive-styled with a red
    * button) because sign-out is a standard action, not a data-deletion event.
    *
-   * Usage: `window.globalShowSignOutConfirmModal(() => { /* logout work */ })`
+   * Usage: pass an `onConfirm` callback that runs when the user clicks "Sign Out".
    *
    * Dismissed by: Cancel button, Sign Out button (calls onConfirm), backdrop
    * click, or Escape key.
