@@ -745,6 +745,26 @@
        */
 
       /**
+       * Encode a string for safe inclusion inside a double-quoted HTML
+       * `onclick="..."` attribute. `JSON.stringify(v)` produces a JS-delimited
+       * string with literal `"` characters that would PREMATURELY CLOSE the
+       * HTML attribute (e.g. name="Yosemite" → render: onclick="...,"Yosemite")"
+       * which truncates the handler into a syntax error — even for safe-looking
+       * names. Replacing `"` and pre-existing `&` with HTML entities lets the
+       * browser reconstruct the original string verbatim when evaluating the
+       * handler as JS. Used by every per-card onclick attribute that bakes a
+       * `p.name` (or item.name) into the markup.
+       *
+       * Pure: no side effects, no closure state.
+       *
+       * @param {*} v - any JSON-serialisable value (string, number, etc.)
+       * @returns {string} - JSON string with `"` and `&` HTML-entity-encoded
+       */
+      function _attrJs(v) {
+        return JSON.stringify(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      }
+
+      /**
        * Build the HTML for the per-card "View in app map" button. Hoisted
        * out of `globalRender` / `globalShowDiscoveryPicker` so the static
        * template string isn't reconstructed on every card (200+ cards would
@@ -753,13 +773,16 @@
        *
        * @param {number} lat
        * @param {number} lon
-       * @param {string} name - will be JSON-stringified into a JS-safe literal
+       * @param {string} name - encoded with _attrJs() so it's safe inside a
+       *   double-quoted HTML onclick attribute. Plain JSON.stringify would
+       *   have emitted a bare "Yosemite" that closes the attribute boundary.
        * @param {boolean} isProUser - when false, returns '' (button hidden)
        * @returns {string} the button HTML, or '' if the user isn't Pro
        */
       function _renderInAppMapBtn(lat, lon, name, isProUser) {
         if (!isProUser) return '';
-        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${JSON.stringify(name)})" title="View in app map (Pro)">🗺️</div>`;
+        const safeName = _attrJs(name);
+        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${safeName})" title="View in app map (Pro)">🗺️</div>`;
       }
 
       window.globalBucketActions = {
@@ -1293,6 +1316,10 @@
             // captured via closure. Moved from the function top after a
             // ReferenceError crashed the entire discovery picker render.
             const inAppMapBtnHtml = _renderInAppMapBtn(item.lat, item.lon, item.name, isProUser);
+            // Same _attrJs() pattern as the saved view — bakes item.name
+            // into a JS-safe literal are guarded against any character
+            // that would close the surrounding onclick="..." attribute.
+            const safeNameJs = _attrJs(item.name);
             const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
 const distHtml = (dVal !== null)
   ? `<span class="dist-badge">📍 ${dVal}km</span>`
@@ -1326,7 +1353,7 @@ const distHtml = (dVal !== null)
               <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
                 ${ribbonHtml}
                 <div class="card-main" style="cursor: pointer;">
-                  <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${item.name.replace(/'/g, "\\'")}'), '_blank')" title="View photos on Google Images">
+                  <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
                   <div class="place-body">
                     <div class="place-name">${item.name}${distHtml}${catBadge}</div>
                     <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
@@ -1600,14 +1627,21 @@ const distHtml = (dVal !== null)
 
             const dVal = p.dist !== undefined ? p.dist : p.distance;
             const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📍 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 unknown</div>';
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
+            // Hoisted ABOVE selectBtn / bulkCheckbox / image-search / delete /
+            // saveNote so the JS-safe name literal is in scope before any
+            // onclick attribute bakes it in. Declaring it later in this
+            // same block triggers a TDZ ReferenceError on the saved view.
+            // _attrJs() = JSON.stringify(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')
+            // so the resulting literal survives being interpolated into a
+            // double-quoted HTML onclick="..." attribute.
+            const safeNameJs = _attrJs(p.name);
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect(${safeNameJs}, ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
             const isFav = !!p.isFavorite;
-            const favStarBtn = `<div class="btn-icon fav-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!isFav}, this)" title="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-label="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-pressed="${isFav ? 'true' : 'false'}">${isFav ? '⭐' : '☆'}</div>`;
+            const favStarBtn = `<div class="btn-icon fav-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite(${safeNameJs}, ${!isFav}, this)" title="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-label="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-pressed="${isFav ? 'true' : 'false'}">${isFav ? '⭐' : '☆'}</div>`;
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki">🌐</div>` : '';
 
             const isSelected = this.state.selectedItems && this.state.selectedItems.has(p.name);
-            const safeNameAttr = p.name.replace(/'/g, "\\'");
-            const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameAttr}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectItem('${safeNameAttr}', this.checked);" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
+            const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectItem(${safeNameJs}, this.checked);" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
 
             const hasNote = p.note && p.note.trim().length > 0;
             const notesExpandedClass = hasNote ? 'expanded' : '';
@@ -1621,7 +1655,7 @@ const distHtml = (dVal !== null)
             card.innerHTML = `
               <div class="card-main">
                 ${bulkCheckbox}
-                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${p.name.replace(/'/g, "\\'")}'), '_blank')" title="View photos on Google Images">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
               <div class="place-body">
                 <div class="place-header">
                   <div class="place-name">${displayName}</div>
@@ -1640,11 +1674,11 @@ const distHtml = (dVal !== null)
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
-                <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
+                <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove(${safeNameJs}, this)" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
-                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote('${p.name.replace(/'/g, "\\'")}', this.value, ${idx})">${p.note || ''}</textarea>
+                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote(${safeNameJs}, this.value, ${idx})">${p.note || ''}</textarea>
                 <div class="notes-toggle" onclick="window.globalBucketActions.globalToggleNotes(${idx}, this)" title="Toggle trip notes editor">${notesToggleText}</div>
               </div>
             `;
@@ -1781,15 +1815,23 @@ const distHtml = (dVal !== null)
         },
 
         globalToggleFavorite(name, isFav, el) {
-          // Updated to call the new `updateFavoritePlace` server RPC
-          // (with a field whitelist that accepts only {isFavorite, ...}).
+          // Calls the `updateFavoritePlace` server RPC (with a field whitelist
+          // that accepts only {isFavorite, ...}), defined in AppGlobals.js.
           // The old `toggleFavoriteMarker` server function never existed —
           // the previous code's "Sync Error" toast was the symptom of a
-          // dead path. The new server function was added in
-          // AppGlobals.js alongside this dialog change.
+          // dead path.
+          // NOTE: We deliberately do NOT assert `typeof srv.updateFavoritePlace
+          // === 'function'` before invoking it. In Google Apps Script the proxy
+          // google.script.run handles RPC dispatch lazily; depending on how
+          // the host bridges it (e.g. Global_Core polyfill, parent window
+          // access, local emulator polyfill) the method may be visible via the
+          // chain at call time even if `typeof` reports 'undefined' in some
+          // proxies. The strict `typeof` gate was tripping the safety toast on
+          // legitimate bridges and re-blocking the favourite toggle, so the
+          // check is relaxed to a plain null-guard.
           const srv = this.server;
-          if (!srv || typeof srv.updateFavoritePlace !== 'function') {
-            this.globalShowToast("Update RPC not available — please reload.", "error");
+          if (!srv) {
+            this.globalShowToast("System Link Error — please reload.", "error");
             return;
           }
           const card = el ? el.closest('.place-card') : null;

@@ -23,7 +23,7 @@ Login,
 
 can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
-saved locations
+saved locations dialog
  - favourite element , open location on map doesn´t work
  - we have the discoverty  ✅ SELECT ALL SPOTS  and x unique travel spots identified , integrated on the table or scroll view,  replicate the n the favourite table  and remove the deprecated ALL checkbox
  - discovery tab shows teh view all on map button shows at the bottom of the table. we need to match the favourite tab , we show that button next to the search/(filter)
