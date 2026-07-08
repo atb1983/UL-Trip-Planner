@@ -17,11 +17,16 @@ Login,
   user-info-container can now use our new componet avatar
 
 
-can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 also 
+can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
+
+
+dashboard
+ - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
 
 PAST TRIP LOGs
  - do an audit of UI ux 
 
+system options, remove teh pro badge on the open map, and rename it to just map, add teh buy me a coffee to the preferences dialog, put it below the inspiration section. and add teh map as part of the pro plugin list (and it need an api key . on the prefernce dialog add a seearch /filter and clear filter
 
 Preferences
   - correct place of the full screen icon
