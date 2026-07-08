@@ -1,6 +1,10 @@
+- Add app favicon across the app
+
 bug
   if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that? 
 singout takes us to landing.html which it fails. can you fix it ?
+
+appglobals is a god file. I wonder if we can apply solid principles there
 
 Login, 
 - login html should also have some kind of home button that goes to the landing
@@ -19,6 +23,26 @@ Login,
 
 can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
+saved locations 
+ - hide the import /export 
+ - 🎯 ADD NEW LOCATION clear input button
+ - list of favourite always shows empty
+ - Uncaught ReferenceError: p is not defined
+    globalRender about:srcdoc:2273
+    globalInit about:srcdoc:1814
+    <anonymous> about:srcdoc:2593
+ - when trying to save a location
+ - when click on search area (discovery items) we get    [BUCKET-V2] Landmarks: Received 15 candidates. srcdoc:1911:21
+OSM scan found 15 landmarks. , 🔴 Server-Side Failure: Landmarks Scan srcdoc:1946:19 Message: item is not defined . it seems we load the data but we can´t display it ?
+
+ - Source map error: Error: URL constructor:  is not a valid URL.
+Stack in the worker:resolveSourceMapURL@resource://devtools/client/shared/source-map-loader/utils/fetchSourceMap.js:56:22
+getOriginalURLs@resource://devtools/client/shared/source-map-loader/source-map.js:75:24
+workerHandler/</<@resource://devtools/client/shared/worker-utils.js:115:52
+workerHandler/<@resource://devtools/client/shared/worker-utils.js:113:13
+
+Resource URL: about:srcdoc
+Source Map URL: 
 
 dashboard
  - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
