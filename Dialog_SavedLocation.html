@@ -522,10 +522,11 @@
         <!-- Bulk select-all: ticks every visible saved card. The
         indeterminate state is set by globalSyncSelectAllStateSaved
         when at least one (but not all) cards are checked. -->
-   <label class="bulk-select-all" title="Select all favourites" style="display: inline-flex; align-items: center; gap: 6px; height: 43px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); cursor: pointer; user-select: none; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #aaa;">
-     <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
-     <span>All</span>
-   </label>
+   <!-- "All" toolbar checkbox removed in v2: the master select-all now lives
+        in the indigo "SELECT ALL FAVOURITES" header card rendered at the top
+        of #placesGrid (see globalRender). The toolbar pill was duplicative
+        and split user attention. The same #saved-select-all id is reused
+        there so globalSyncSelectAllStateSaved keeps working unchanged. -->
    
         <div class="search-container">
           <label class="search-icon" for="searchInput">🔍</label>
@@ -610,18 +611,14 @@
              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
                   oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 40px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
          </div>
-       </div>
-
-       <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
-         <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
-           Set a search center above,<br>then find interesting places nearby.
-         </div>
-       </div>      <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
-         <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
-              mode with a pin on every discovery result. Hidden for free
-              users. The discovery items are read from the bucket's
-              pendingDiscovery state at click time so the list is always
-              current with the user's last scan. -->
+         <!-- "View All on Map" (Pro) — moved here in v2 from the bottom
+              footer so it sits next to the search/filter (mirrors the
+              favourites-tab btnViewAllSaved placement). Opens the in-app
+              map in multi-point mode with a pin on every discovery result.
+              Hidden for free users (gated by globalIsMapPluginEnabled in
+              globalInit). Click handler identical to the previous footer
+              version; ID preserved so #btnViewAllDiscovery is still found
+              by the display-flip in globalInit. -->
          <button type="button" id="btnViewAllDiscovery" onclick="(function(){
             const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
               ? window.parent.globalIsMapPluginEnabled()
@@ -644,11 +641,23 @@
             }
             window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
          })()"
-         style="display: none; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin: 0 0 10px 0; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer;" title="View all discovery results on a map (Pro)">
-           <span style="font-size: 16px;">🗺️</span>
+         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;" title="View all discovery results on a map">
+           <span style="font-size: 14px;">🗺️</span>
            <span>View All on Map</span>
-           <span style="font-size: 8px; padding: 2px 6px; border-radius: 3px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
          </button>
+       </div>
+
+       <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
+         <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
+           Set a search center above,<br>then find interesting places nearby.
+         </div>
+       </div>      <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
+         <!-- "View All on Map" button moved UP into the discovery toolbar in v2
+              (next to the results filter input, see #modalFilterContainer) so
+              users see it BEFORE scrolling to the bottom. The footer is now
+              reserved for the list-end action ("Add Selected to Favorites").
+              Click handler + styles live in the toolbar location; js side
+              still flips display via getElementById('btnViewAllDiscovery'). -->
          <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
       </div>
     </div>
@@ -1272,7 +1281,9 @@ const distHtml = (dVal !== null)
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
                   <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
+                  <!-- See favourites per-card 📍 fix above — use native <a target="_blank"> to bypass
+                       the sandboxed-iframe popup blocker that silently no-ops window.open(). -->
+                  <a class="btn-icon" href="https://www.google.com/maps/search/?api=1&amp;query=${item.lat},${item.lon}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" title="View on Map">📍</a>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -1574,7 +1585,12 @@ const distHtml = (dVal !== null)
               </div>
               <div class="card-actions">
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
+                <!-- Native <a target="_blank"> instead of window.open() inside an onclick:
+                     this dialog iframe (sandboxed HtmlService) blocks window.open() popup requests
+                     unless the user explicitly clicks "allow" each time. A real <a target="_blank">
+                     navigates the browser natively and is not popup-blocked. rel="noopener noreferrer"
+                     also stops the new tab from getting window.opener access (security best practice). -->
+                <a class="btn-icon" href="https://www.google.com/maps/search/?api=1&amp;query=${p.lat},${p.lon}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" title="View on Google Maps">📍</a>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
@@ -1588,6 +1604,25 @@ const distHtml = (dVal !== null)
             frag.appendChild(card);
           }
           container.innerHTML = '';
+          // v2: prepend the SELECT ALL FAVOURITES header card (mirrors the
+          // discovery-picker "✅ SELECT ALL SPOTS" pattern). Master checkbox
+          // keeps the #saved-select-all id so existing toggle/sync
+          // functions still work. Hidden when filtered.length === 0 so
+          // the empty-state placeholder stays uncluttered.
+          if (filtered.length > 0) {
+            const headerHtml = `
+              <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; min-height: 60px; background: rgba(52, 152, 219, 0.1); border-color: rgba(52, 152, 219, 0.3);">
+                <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
+                  <div>
+                    <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL FAVOURITES</div>
+                    <div class="place-desc" style="padding-bottom: 8px;">${filtered.length} unique ${filtered.length === 1 ? 'favourite' : 'favourites'} identified</div>
+                  </div>
+                </div>
+              </div>
+            `;
+            container.insertAdjacentHTML('beforeend', headerHtml);
+          }
           container.appendChild(frag);
 
           // Append the "Load more" sentinel if there are more items. Uses
@@ -2323,7 +2358,7 @@ const distHtml = (dVal !== null)
           this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as CSV.`);
         },
 
-        
+    };
     </script>
   </body>
 </html>
