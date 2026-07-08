@@ -1,4 +1,5 @@
 - Add app favicon across the app
+- check if it´s possible to remove the gogole script proxies and anything related with that safetly
 
 bug
   if we are on the daashboard, if the usre clicks on the browser back button the app refreshes, can we block that?
@@ -51,7 +52,6 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
-remove teh duplicate button from the pack optimizer options, we don´t need it anymore
  when Setting pnale is shown can we change the state of the glm-toggle-settings-btn (green) or the normal one when the panel is not shown
  glm-stat-badge total-badge update when we delete or create a new rule, also update the 👕 Clothing Layout with the available temp and activities
  when bulk deleting it takes a while, can we improve it? or at least inform the user of how many are left?

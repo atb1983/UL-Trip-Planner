@@ -785,6 +785,13 @@ const GearLogicManagerComponent = {
 
 
 
+    // Expose renderSingleRow (and the local helpers it closes over — getStylesForTemp,
+    // renderCell, getActivityStyles, logisticsColor, etc.) on the component object
+    // so the soft-insert / soft-delete utilities in Component_LogicTuner.html can
+    // build fresh rows without rebuilding the entire modal. The closure keeps all
+    // local state alive even after render() returns.
+    GearLogicManagerComponent.renderSingleRow = renderSingleRow;
+
     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
       <div class="glm-info-banner" id="glm-info-banner" style="display: none;">
