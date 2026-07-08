@@ -40,7 +40,7 @@ async function run() {
     if (userId) {
       filter.userId = userId;
     }
-    
+
     if (action === 'findOne') {
       const doc = await collection.findOne(filter);
       console.log(JSON.stringify(doc ? { rows: doc.rows, updatedAt: doc.updatedAt } : null));

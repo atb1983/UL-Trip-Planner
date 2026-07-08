@@ -14,18 +14,18 @@ const Component_AllGearManager = {
     if (itemsList.length === 0) {
       return `
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-        <div class="glm-onboarding-overlay" 
+        <div class="glm-onboarding-overlay"
           style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 450px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; margin: 20px; box-sizing: border-box;"
-          ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';" 
-          ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';" 
+          ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';"
+          ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';"
           ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'gear'); }">
-          
+
           <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🎒</div>
           <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Gear Closet is Empty</h2>
           <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
             Drag and drop your CSV pack list or closet inventory here, or choose one of the options below to populate your database.
           </p>
-          
+
           <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
             <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📥 Load Recommended Gear
@@ -517,7 +517,7 @@ const Component_AllGearManager = {
             <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
           </td>
           <td class="col-gear-img">${imgCell}</td>
-          
+
           <td class="col-gear-name agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
               <div class="gear-item-name-wrap">
@@ -536,7 +536,7 @@ const Component_AllGearManager = {
               </div>
             </div>
           </td>
-          
+
           <td class="col-gear-brand agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
               <span>${item.brand || '-'}</span>
@@ -552,7 +552,7 @@ const Component_AllGearManager = {
               </div>
             </div>
           </td>
-          
+
           <td class="col-gear-category agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
               ${getCategoryBadge(item.category || 'Other')}
@@ -568,7 +568,7 @@ const Component_AllGearManager = {
               </div>
             </div>
           </td>
-          
+
           <td class="col-gear-weight agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
             <div class="view-mode">
               <span class="badge-weight">${weightDisplay}</span>
@@ -600,7 +600,7 @@ const Component_AllGearManager = {
               </div>
             </div>
           </td>
-          
+
           <td class="col-gear-wtype">
             <div style="display: flex; align-items: center; justify-content: center; width: 100%;">
               <select class="agm-weight-type-select-inline" data-original-val="${item.markedAsWeightType || 0}" onchange="window.globalSetGearWeightTypeInline('${cleanName}', this, event)">
@@ -628,7 +628,7 @@ const Component_AllGearManager = {
         return `
           <div class="agm-category-group-wrapper" data-category-tier="${getCategoryTier(cat)}" style="margin-bottom: 25px; border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.04);">
             <h3 style="margin: 0 0 12px 0; font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; gap: 8px;">
-              📁 ${cat.toUpperCase()} 
+              📁 ${cat.toUpperCase()}
               <span style="font-size: 10px; background: rgba(52, 152, 219, 0.15); color: var(--accent); padding: 2px 6px; border-radius: 4px;">${groups[cat].length}</span>
             </h3>
             <table class="gear-table" style="margin-bottom: 0;">
@@ -654,18 +654,18 @@ const Component_AllGearManager = {
             ${allRows}
             <tr class="gear-empty-state" style="display:none;">
               <td colspan="8" style="padding: 20px 0; border: none; background: transparent;">
-                <div class="glm-onboarding-overlay" 
+                <div class="glm-onboarding-overlay"
                   style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; box-sizing: border-box;"
-                  ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';" 
-                  ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';" 
+                  ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';"
+                  ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';"
                   ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'gear'); }">
-                  
+
                   <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🎒</div>
                   <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Gear Closet is Empty</h2>
                   <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
                     Drag and drop your CSV pack list or closet inventory here, or choose one of the options below to populate your database.
                   </p>
-                  
+
                   <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
                     <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                       📥 Load Recommended Gear
@@ -794,7 +794,7 @@ const Component_AllGearManager = {
             <div class="agm-toolbar-row agm-top-row">
               <div class="agm-search-wrap">
                 <span class="agm-search-icon">🔍</span>
-                <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..." 
+                <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..."
                        class="agm-search-input"
                        onkeyup="window.globalFilterGearTable(this.value)">
               </div>

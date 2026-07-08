@@ -219,10 +219,10 @@ function globalInitSkyTimelineDrag() {
       scrollLeft = track.scrollLeft;
     });
 
-    const stop = (e) => { 
-      if (!isDown) return; 
-      isDown = false; 
-      track.classList.remove('dragging'); 
+    const stop = (e) => {
+      if (!isDown) return;
+      isDown = false;
+      track.classList.remove('dragging');
       if (e.pointerId) track.releasePointerCapture(e.pointerId);
       if (rafId) cancelAnimationFrame(rafId);
     };

@@ -1,5 +1,5 @@
 /**
- * WarningService: Centralized source of truth for all mission alerts, 
+ * WarningService: Centralized source of truth for all mission alerts,
  * severity levels, and safety score calculation.
  */
 const WarningService = {
@@ -11,7 +11,7 @@ const WarningService = {
 
   getTripInsights(p) {
     let alerts = [];
-    
+
     /**
      * Unified alert adder
      * @param {number} severity - 0: Info, 1: Advisory, 2: Critical
@@ -140,7 +140,7 @@ const WarningService = {
   calculateSafetyScore(alerts, p) {
     let scoreValue = 100;
     let explanation = "Base: 100\n";
-    
+
     // Aligned penalties: Only forecast-based hazards impact the safety score.
     // General alerts (Night, Sleep Mode, Dogs, etc.) are informative but don't subtract points.
     alerts.forEach(a => {
@@ -186,7 +186,7 @@ const AdviceModules = {
 
       // SINGLE SOURCE OF TRUTH: Analyze slots, not full days.
       const slots = ctx.weatherObj?.missionSlots || [];
-      
+
       // Group extremes by date to avoid redundant alerts
       const dailyExtremes = {};
       slots.forEach(s => {
@@ -223,7 +223,7 @@ const AdviceModules = {
     check(ctx) {
       const T = APP_CONSTANTS.SCORE_THRESHOLDS;
       const slots = ctx.weatherObj?.missionSlots || [];
-      
+
       const dailyMaxWind = {};
       slots.forEach(s => {
         const date = new Date(s.dt * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' });
@@ -284,11 +284,11 @@ const AdviceModules = {
   DogRunningAdvice: {
     check(ctx) {
       if (!ctx.dogComing || !(ctx.activity || "").toLowerCase().includes("run")) return;
-      
+
       const slots = ctx.weatherObj?.missionSlots || [];
       const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
-      
+
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
 
       if (f < 16) {
@@ -310,7 +310,7 @@ const AdviceModules = {
       const slots = ctx.weatherObj?.missionSlots || [];
       const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
-      
+
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
 
       if (f < 16) {
@@ -408,7 +408,7 @@ const AdviceModules = {
       if (ctx.targetTemp < 5) {
         ctx.add("Cold night: Keep electronics and water filters inside your quilt/sleeping bag to prevent battery drain or freezing damage.", "tip", "🔋 COLD PROTECTION", THEME.SEMANTIC.INFO, 0, true);
       }
-      if (ctx.recentRain && ctx.durationHours >= 18) { 
+      if (ctx.recentRain && ctx.durationHours >= 18) {
         ctx.add("Recent rain increases ground saturation. Expect soft ground, reduced stake holding power, and potential for pooling.", "warning", "💦 GROUND SATURATION", THEME.SEMANTIC.WARNING, 1, true);
       }
     }
@@ -562,7 +562,7 @@ const AdviceModules = {
 
       const date = new Date((ctx.dt || Date.now() / 1000) * 1000); // No change here
       const month = date.getMonth();
-      
+
       // Flash flood risk (Autumn/Spring storms)
       const isFloodMonth = [2, 3, 4, 8, 9, 10].includes(month);
       const hasRain = (ctx.maxRain || 0) >= 40 || (ctx.weatherObj && ctx.weatherObj.recentRain); // Changed threshold to 40% for flood risk
@@ -572,7 +572,7 @@ const AdviceModules = {
         ctx.add("Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an escape route planned if camping near water.", "warning", "🚨 FLOOD ALERT", THEME.SEMANTIC.CRITICAL, 2, true);
       }
       if (!isFloodMonth || !hasRain) return;
-      
+
       const pool = [
         { text: "Flash flood risk: Avoid camping in dry riverbeds or ravines. Storms upstream can cause sudden water surges.", type: "warning", title: "🌊 WATER LEVEL ALERT", color: THEME.SEMANTIC.CRITICAL },
         { text: "Monitor local flood alerts and weather warnings, especially during heavy rainfall. Have an an escape route planned if camping near water.", type: "warning", title: "🚨 FLOOD ALERT", color: THEME.SEMANTIC.CRITICAL }

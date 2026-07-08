@@ -31,7 +31,7 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
    ```bash
    cp .env.example .env
    ```
-   
+
    Edit `.env` with your configuration:
    - Set `MONGODB_URI` to your MongoDB connection string
    - Add API keys for external services (OpenWeather, etc.)
@@ -40,7 +40,7 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
    ```bash
    # Development mode (with auto-reload)
    npm run dev
-   
+
    # Production mode
    npm start
    ```

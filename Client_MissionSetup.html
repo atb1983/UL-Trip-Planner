@@ -61,20 +61,20 @@ function startDashboardCountdown(r) {
     const d0 = w.days[0];
     const now = Math.floor(Date.now() / 1000);
     const isNight = now < d0.sunriseRaw || now > d0.sunsetRaw;
-    
+
     let targetTs = d0.sunsetRaw;
     let label = "DAYLIGHT";
-    
+
     if (isNight) {
       label = "NIGHTLIGHT";
       targetTs = d0.sunriseRaw;
       if (now > d0.sunsetRaw) targetTs += 86400;
     }
-    
+
     const diff = Math.max(0, targetTs - now);
     const h = Math.floor(diff / 3600);
     const m = Math.floor((diff % 3600) / 60);
-    
+
     countdownEl.innerHTML = `⌛ ${label}: ${h}h ${m}m<div class="custom-tooltip" style="width: 200px;">Real-time countdown to next solar transition.</div>`;
   };
 
@@ -140,7 +140,7 @@ window.addEventListener('load', function() {
     console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
     // localStorage.removeItem('lastApiResult'); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
     localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
-    
+
     if (typeof globalShowToast === 'function') {
       globalShowToast("NEW UPDATE AVAILABLE: Synchronizing latest optimizations...", "ready", 5000);
     }
@@ -153,7 +153,7 @@ window.addEventListener('load', function() {
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
   document.getElementById('setup-view').classList.add('hidden');
-  
+
   let bootProgress = 10;
   if (typeof globalUpdateLoader === 'function') {
     globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', true);
@@ -165,7 +165,7 @@ window.addEventListener('load', function() {
     if (bootProgress < 95) {
       bootProgress += 5 + Math.floor(Math.random() * 5);
       if (bootProgress > 95) bootProgress = 95;
-      
+
       let msg = 'Loading';
       let sub = 'Please wait…';
       if (bootProgress >= 85) {
@@ -181,7 +181,7 @@ window.addEventListener('load', function() {
         msg = "Connecting to Server";
         sub = "Establishing secure handshake…";
       }
-      
+
       if (typeof globalUpdateLoader === 'function') {
         globalUpdateLoader(bootProgress, msg, sub);
       }
@@ -230,13 +230,13 @@ window.addEventListener('load', function() {
       const locSlot = document.getElementById('main-loc-input-slot');
       if (locSlot && typeof globalGetLocationInputHtml === 'function') {
         locSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'loc' });
-        globalInitLocationComponent('loc', 
-          (res) => { 
+        globalInitLocationComponent('loc',
+          (res) => {
             if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
             if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
           },
-          () => { 
-            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1); 
+          () => {
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
             if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
           }
         );
@@ -309,7 +309,7 @@ window.addEventListener('load', function() {
           if (actIn && typeof globalValidateWizardStep === 'function') {
             actIn.addEventListener('change', () => globalValidateWizardStep(2));
           }
-          
+
           // Step 3: Duration validation
           const startDateIn = document.getElementById('start-date-in');
           const durationIn = document.getElementById('duration-in');
@@ -343,11 +343,11 @@ window.addEventListener('load', function() {
           globalSetDogComing(p.dogComing === undefined ? false : p.dogComing); // Default to solo (no dog) if no persistence
           document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
         }
-        
+
         if (r) {
           const ageMs = Date.now() - (r.timestamp || 0);
           lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
-          
+
           if (window.isMissionLocked) {
             // Determine the target tab based on persisted state or defaults
             let initialTargetTab = localStorage.getItem('last_active_tab');
@@ -361,7 +361,7 @@ window.addEventListener('load', function() {
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
             if (window.isMissionCompleted) {
               globalRevealAfterLoader(document.getElementById('setup-view'));
-              updateActiveMissionSummaryCard(lastApiResult); 
+              updateActiveMissionSummaryCard(lastApiResult);
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
@@ -370,7 +370,7 @@ window.addEventListener('load', function() {
             } else {
               globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
-          } 
+          }
           else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
             // If not showing dashboard and result is old/incomplete, re-process
             let initialTargetTab = localStorage.getItem('last_active_tab');
@@ -399,7 +399,7 @@ window.addEventListener('load', function() {
         } else {
           globalRevealAfterLoader(document.getElementById('setup-view'));
           if (showDashboard) globalChangeStep(0);
-          else globalChangeStep(1); 
+          else globalChangeStep(1);
           globalDisplayMissionCompletedStatus();
           globalInitializeDashboardStickyState();
           updateActiveMissionSummaryCard(null);
@@ -412,7 +412,7 @@ window.addEventListener('load', function() {
 
       // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
       if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
-      
+
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
@@ -503,31 +503,31 @@ window.globalDeleteActiveTrip = function(event) {
 
 window.globalConfirmDeleteActiveTrip = function() {
   console.log("> [SYSTEM] Deleting active trip from dashboard...");
-  
+
   // 1. Clear all session/mission state
   window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
-  
+
   localStorage.removeItem('lastApiResult');
   localStorage.removeItem('mission_deployed_at');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state');
   localStorage.removeItem('active_mission_photo_url');
-  
+
   // Clear persistent journal section states
   Object.keys(localStorage).forEach(key => {
     if (key.startsWith('journal-section-')) localStorage.removeItem(key);
   });
 
   lastApiResult = null;
-  
+
   // 2. Update UI
   updateActiveMissionSummaryCard(null);
   _updateDashboardDynamicGreeting();
   globalUpdateActiveMissionBadgeVisibility();
-  
+
   // Refresh inspiration card since we are now idle
   if (window.globalGenerateInspiration) window.globalGenerateInspiration(false);
 
@@ -535,7 +535,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   if (typeof google !== 'undefined' && google.script) {
     google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
   }
-  
+
   globalShowToast("🗑️ Active trip deleted.");
 };
 
@@ -561,7 +561,7 @@ window.globalConfirmStartFreshTrip = function() {
   // Capture completion state before resetting globals
   const wasCompleted = window.isMissionCompleted;
 
-  window.isMissionLocked = false; 
+  window.isMissionLocked = false;
   localStorage.removeItem('is_mission_locked');
 
   window.isMissionCompleted = false;
@@ -582,7 +582,7 @@ window.globalConfirmStartFreshTrip = function() {
 
   localStorage.removeItem('lastApiResult');
   lastApiResult = null;
-  
+
   // Clear persistent journal section states for a fresh trip more efficiently.
   // JOURNAL_SECTIONS_CONFIG is defined in Client_Journal.html and accessible here.
   JOURNAL_SECTIONS_CONFIG.forEach(section => {
@@ -610,7 +610,7 @@ window.gearRecalculationTriggered = false; // Reset on fresh trip
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
   console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
-  
+
   let progressInterval;
   if (isProcessing) return;
 
@@ -621,7 +621,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     isProcessing = true;
     const setupView = document.getElementById('setup-view');
     const resultView = document.getElementById('result-view');
-    
+
     // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
     if (typeof window.globalStowSitRepCards === 'function') {
       window.globalStowSitRepCards();
@@ -630,7 +630,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     // Immediate transition to shell
     setupView.classList.add('hidden');
     resultView.classList.remove('hidden');
-    
+
     // Locally draw skeletons while RPC is in flight
     if (typeof window.globalDrawSkeletonShell === 'function') {
       window.globalDrawSkeletonShell();
@@ -663,7 +663,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
         // visually tracks the calculation but never claims completion.
         const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
-        
+
         let msg = null;
         let sub = null;
         if (mapped >= 92) {
@@ -679,7 +679,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
           msg = "Retrieving Climate Metrics";
           sub = "Downloading regional wind maps…";
         }
-        
+
         globalUpdateLoader(mapped, msg, sub);
       } else if (progressBar) {
         progressBar.style.width = Math.min(95, p) + '%';
@@ -854,7 +854,7 @@ function updateActiveMissionSummaryCard(r) {
     const now = Date.now();
     const ageMs = now - (r.timestamp || 0);
     const ageHours = ageMs / (1000 * 60 * 60);
-    
+
     // Show if data is > 2h old and mission is a draft (unlocked)
     if (ageHours >= 2 && !window.isMissionLocked && !window.isMissionCompleted) {
       dbNotice.classList.remove('hidden');
@@ -874,7 +874,7 @@ function updateActiveMissionSummaryCard(r) {
     photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
     localStorage.setItem('active_mission_photo_url', photoUrl);
   }
-  
+
   container.innerHTML = window.globalGenerateMissionCardHtml(r, {
     isDashboard: true,
     isCompact: true, // Dashboard: narrower, information-dense card
@@ -916,7 +916,7 @@ function globalRefreshDashboardExtras() {
   const logs = journalRepo.getAll();
   const totalMissions = logs.length;
   const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
-  const avgScore = totalMissions > 0 
+  const avgScore = totalMissions > 0
     ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
     : 0;
 
@@ -926,7 +926,7 @@ function globalRefreshDashboardExtras() {
   const streakText = recentTrips > 0 ? ` • ${recentTrips} this month 🔥` : '';
 
   statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips${streakText}`;
-  
+
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   if (statsTooltip) {
     statsTooltip.innerHTML = `<b>LIFETIME PERFORMANCE</b><br>Average Safety Score: <b>${avgScore}/100</b><br>Total Missions: <b>${totalMissions}</b><br>Cumulative Distance: <b>${totalKm.toFixed(1)}km</b>`;
@@ -951,7 +951,7 @@ function globalRefreshDashboardExtras() {
   featuredContainer.classList.remove('hidden');
   featuredContainer.innerHTML = '<div id="last-adventure-slot"></div>';
   featuredContainer.style.marginBottom = "20px";
-  
+
   if (logs.length > 0) {
     featuredContainer.classList.remove('hidden');
     const last = logs[0];

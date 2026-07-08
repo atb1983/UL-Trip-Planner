@@ -22,15 +22,15 @@ function globalRenderDurationOptions() {
     sub: (isToday && opt.todaySub) ? opt.todaySub : opt.sub
   })).filter(opt => {
     if (!isToday) return true;
-    if (opt.value === 'day') return currentHour < 20; 
+    if (opt.value === 'day') return currentHour < 20;
     if (opt.value === 'overnight') return currentHour < 22;
     return true;
   });
 
   const render = (options) => {
     optsContainer.innerHTML = options.map(opt => `
-      <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}" 
-           data-value="${opt.value}" 
+      <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}"
+           data-value="${opt.value}"
            onclick="globalSetDuration('${opt.value}')">
         <span>${opt.icon}</span>${opt.label}
         ${opt.sub ? `<small>${opt.sub}</small>` : ''}
@@ -40,7 +40,7 @@ function globalRenderDurationOptions() {
     selectContainer.innerHTML = options.map(opt => `
       <option value="${opt.value}" ${opt.value === currentValue ? 'selected' : ''}>${opt.value}</option>
     `).join('');
-    
+
     if (options.some(o => o.value === currentValue)) {
        selectContainer.value = currentValue;
     }
@@ -61,7 +61,7 @@ function globalRenderDurationOptions() {
     const startStr = d.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     const endD = new Date((window.customStartTs + (duration * 3600)) * 1000);
     const endStr = endD.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    
+
     if (summaryEl) {
       summaryEl.innerHTML = `<div style="width: 100%;"><div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; opacity: 0.8;">MANUAL WINDOW PROFILE</div>` +
                         `<div style="font-size: 13px; color: #fff; font-weight: 800; font-family: 'Consolas', monospace;">${startStr} &rarr; ${endStr} (${duration}h)</div></div>`;

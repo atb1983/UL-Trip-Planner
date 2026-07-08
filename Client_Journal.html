@@ -568,7 +568,7 @@
         tags: draft.tags
       }) : '<div style="padding:20px;">Error: Summary Utility Not Found</div>'}
         </div>
-        
+
         <div class="journal-toolkit-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);">
            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
               <div style="font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Journal Rating</div>
@@ -591,7 +591,7 @@
         <!-- Wizard Stepper -->
         <div id="journal-wizard-stepper" class="journal-stepper-container"></div>
 
-  
+
         <div id="journal-fields-container" style="padding: 0 20px;">
           <div class="journal-section sec-blue" id="journal-entry-title-section" data-section-id="journal-entry-title-section">
             <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
@@ -680,10 +680,10 @@
                        placeholder="Paste an image URL (Unsplash, Imgur, etc.)" value="${draft.photoUrl || ''}" // No change here
                        oninput="this.classList.remove('sparkle-prefill'); globalDebouncedSaveJournalDraft(); globalUpdateJournalPhotoPreview();">
                 <img id="journal-photo-preview" src="${draft.photoUrl || ''}" // No change here
-                     class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}" 
+                     class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}"
                      style="width: 100%; border-radius: 8px; margin-top: 10px;"
                      onerror="this.classList.add('hidden')">
-              </div> 
+              </div>
               <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0; max-width: 350px;">
                 <label>🔗 Activity Link (e.g., Strava)</label>
                 <input type="text" id="activity-link" class="log-textarea" style="padding: 12px; min-height: auto;"
@@ -783,7 +783,7 @@
       ], draft.packPerformanceRating)}
             </div>
           </div>
-          
+
           ${isOvernight ? `
             <div class="journal-section sec-violet" id="overnight-experience-section" data-section-id="overnight-experience-section">
               <span class="journal-section-title" onclick="globalToggleJournalSection(this)">
@@ -866,7 +866,7 @@
         { val: 'brutal', icon: '🧗', label: 'Brutal' }
       ], draft.terrainRating)}
             <div class="journal-section-content">
-              
+
               ${window.globalRenderIconSelector('gear-perf', '🎒 Gear Performance', [
         { val: 'fail', icon: '❌', label: 'Fail' },
         { val: 'good', icon: '🛠️', label: 'Okay' },
@@ -957,7 +957,7 @@
            </div>
         </div>
 
-    
+
     <!-- Wizard Navigation Footer -->
 <div class="journal-wizard-footer">
   <button id="btn-journal-prev" onclick="window.globalChangeJournalPhase(-1)" class="btn-wizard secondary" title="Previous Phase">&larr; PREV</button>

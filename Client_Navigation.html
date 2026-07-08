@@ -25,8 +25,8 @@ function globalSwitchMainTab(tabId) {
   }
 
   if (tabId === 'gear' && previousTab === 'briefing') {
-    window.globalGoToGearMessage();    
-  } 
+    window.globalGoToGearMessage();
+  }
 
   localStorage.setItem('last_active_tab', tabId);
   if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
@@ -79,15 +79,15 @@ function _syncStepperUI(tabId) {
     const el = document.getElementById('mstep-' + step);
     if (!el) return;
     el.classList.remove('active', 'completed', 'disabled', 'locked-tab');
-    
-    const isLocked = (!window.isMissionLocked && !window.isMissionCompleted && idx > 1) || 
+
+    const isLocked = (!window.isMissionLocked && !window.isMissionCompleted && idx > 1) ||
                      (window.isMissionLocked && idx < 2 && !window.isMissionCompleted) ||
                      (window.isMissionCompleted && idx < 4);
     if (isLocked) el.classList.add('disabled', 'locked-tab');
-    
+
     if (idx < currentIdx || (window.isMissionLocked && idx < 2)) el.classList.add('completed');
     else if (idx === currentIdx) el.classList.add('active');
-    
+
     const isCompleted = el.classList.contains('completed');
 
     const line = document.getElementById('mline-' + idx);
@@ -216,7 +216,7 @@ function globalChangeStep(stepNumber) {
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
   const target = document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
-  
+
   const setupHeader = document.getElementById('setup-header');
   if (setupHeader) setupHeader.classList.toggle('hidden', stepNumber === 0);
 
@@ -262,7 +262,7 @@ function globalRenderActivityOptions() {
 
   // Preserve existing selection or default to first enabled activity
   let currentValue = input.value || 'Walk 🚶';
-  
+
   const options = activities.map(act => ({
     value: act.planningLabel,
     icon: act.icon,
@@ -276,8 +276,8 @@ function globalRenderActivityOptions() {
   }
 
   container.innerHTML = options.map(opt => `
-    <div class="option-opt has-tooltip ${opt.value === currentValue ? 'active' : ''}" 
-         data-value="${opt.value}" 
+    <div class="option-opt has-tooltip ${opt.value === currentValue ? 'active' : ''}"
+         data-value="${opt.value}"
          onclick="globalSetActivity('${opt.value.replace(/'/g, "\\'")}'); globalToggleCustomTooltip(event, this)">
       <span>${opt.icon}</span>${opt.label}
       <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal;">
@@ -294,9 +294,9 @@ function globalRenderActivityOptions() {
 }
 window.globalRenderActivityOptions = globalRenderActivityOptions;
 
-function globalSetActivity(val) { 
-  _updateSelection('#activity-opts', val, 'act-in'); 
-  
+function globalSetActivity(val) {
+  _updateSelection('#activity-opts', val, 'act-in');
+
   // Reactive Refresh: Sync the Step 2 Mission Card immediately if it exists
   if (lastApiResult) {
     lastApiResult.activity = val;
@@ -305,8 +305,8 @@ function globalSetActivity(val) {
 }
 window.globalSetActivity = globalSetActivity;
 
-function globalSetStartDate(val) { 
-  _updateSelection('#start-date-opts', val, 'start-date-in'); 
+function globalSetStartDate(val) {
+  _updateSelection('#start-date-opts', val, 'start-date-in');
   if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
   if (typeof _updateStartDateSummary === 'function') _updateStartDateSummary();
 }
@@ -317,7 +317,7 @@ function globalSetDuration(val) { _updateSelection('#duration-opts', val, 'durat
 window.globalSetDuration = globalSetDuration;
 
 function globalSetSleepMode(val, triggerRefresh = false) {
-  _updateSelection('#loadout-system-opts', val, 'sleep-mode-in'); 
+  _updateSelection('#loadout-system-opts', val, 'sleep-mode-in');
   localStorage.setItem('preferred_sleep_mode', val);
   if (triggerRefresh) window.process(false, true, 'gear');
 }
@@ -377,14 +377,14 @@ function globalSetDogComing(val) {
   // Reactive Refresh: Update parameters and mission card draft
   if (lastApiResult) {
     lastApiResult.dogComing = val;
-    
+
     // Sync weights so the card reflects the combined crew weight
     const totals = service.getTotals();
     const totalUserW = totals.userWeight;
     const totalPartnerW = totals.partnerWeight;
     lastApiResult.userWeight = totalUserW;
     lastApiResult.dogWeight = totalPartnerW;
-    
+
     if (typeof globalRenderSetupStep2MissionCard === 'function') globalRenderSetupStep2MissionCard();
   }
 
@@ -421,7 +421,7 @@ window.globalSetDogComing = globalSetDogComing;
 function globalEnterMissionReadyMode() {
   const stats = window.globalUpdateProgressBar ? window.globalUpdateProgressBar(true) : { counts: { totalPackable: 0, packed: 0 } };
   const leftCount = stats.counts.totalPackable - stats.counts.packed;
-  
+
   if (leftCount > 0) {
     globalShowConfirmDialog(
       "ITEMS REMAINING",
@@ -439,15 +439,15 @@ window.globalEnterMissionReadyMode = globalEnterMissionReadyMode;
 function globalExecuteMissionReady() {
   window.isMissionLocked = true;
   localStorage.setItem('is_mission_locked', 'true');
-  
+
   const now = new Date();
   const datePart = now.toLocaleDateString('en-GB');
   const timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const timestamp = `${datePart} ${timePart}`;
   localStorage.setItem('mission_deployed_at', timestamp);
-  
+
   if (window.lastApiResult) window.lastApiResult.deployedAt = timestamp;
-  
+
   // Immediate UI Sync using the shared component
   if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(window.lastApiResult);
 
@@ -481,7 +481,7 @@ function globalExecuteMissionReady() {
   }
 
   if (window.globalFireMissionCommitSequence) globalFireMissionCommitSequence();
-  
+
   setTimeout(() => {
     globalSwitchMainTab('summary');
     if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();

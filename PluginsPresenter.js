@@ -80,7 +80,7 @@ const PluginsPresenter = {
     }, {});
 
     let html = '<div class="plugins-container">';
-    
+
     // Add "Select All" checkbox
     html += `
       <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
@@ -117,7 +117,7 @@ const PluginsPresenter = {
       : (plugin.isConfigured
         ? `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`
         : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`));
-    
+
     // If in dev mode and key is required, show as verified
     if (isDevVerified && plugin.keyRequired) {
       statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`;

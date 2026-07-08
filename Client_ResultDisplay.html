@@ -42,7 +42,7 @@ window.globalApplyWeatherStyles = globalApplyWeatherStyles;
  */
 function globalDraw(r, targetTab = 'briefing') { // Global function
   console.log(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
-  
+
   // Enhanced Client-Side Debug Logs for Mission Window
   if (r && r.missionWindow) {
     console.group('%c📡 CLIENT: MISSION TELEMETRY RECEIVED', 'color: #3498db; font-weight: bold; font-size: 10px;');
@@ -152,7 +152,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 			loader.classList.add('hidden');
 		}, 600);
 	}
-    
+
     const miniLoader = document.getElementById('loadout-mini-loader');
     if (miniLoader) miniLoader.classList.add('hidden');
 
@@ -184,7 +184,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       const now = Date.now();
       const ageMs = now - (r.timestamp || 0);
       const ageHours = ageMs / (1000 * 60 * 60);
-      
+
       // Threshold: 2 hours. Only show if mission is UNLOCKED (planning mode) and not completed.
       if (ageHours >= 2 && !window.isMissionLocked) {
         noticeEl.classList.remove('hidden');
@@ -198,11 +198,11 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
 
     // Update backgrounds for Ready and Completed tabs to match current trip photo (using globalShuffleAdventurePhoto)
     const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-    
-    // Logic: Use user-provided photo if they edited the journal. 
+
+    // Logic: Use user-provided photo if they edited the journal.
     // Otherwise, keep the aesthetic nature photo for the Ready/Completed tabs.
     let photoUrl = (journalDraft.photoUrl && !journalDraft.isPreFilled) ? journalDraft.photoUrl : localStorage.getItem('active_mission_photo_url');
-    
+
     // Ensure we always have a nature background for a rich UI
     if (!photoUrl || photoUrl === "null" || photoUrl === "" || photoUrl === "undefined") {
       photoUrl = window.ADVENTURE_IMAGES[Math.floor(Math.random() * window.ADVENTURE_IMAGES.length)];
@@ -212,7 +212,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     if (photoUrl) {
       const readyCard = document.getElementById('ready-mission-summary-card');
       if (readyCard) readyCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
-      
+
       const tripReadyIndicator = document.getElementById('trip-ready-indicator');
       if (tripReadyIndicator) {
         tripReadyIndicator.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${photoUrl}')`;
@@ -242,7 +242,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       const completedCard = document.querySelector('#view-completed-tab .card');
       if (completedCard) completedCard.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('${photoUrl}')`;
     }
-    
+
     globalUpdateGearSections(r);
     globalUpdateNutrition(r);
 
@@ -266,17 +266,17 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       try {
         console.log("> [JOURNAL-UI] draw() - Invoking window.globalRenderTripNotesPanel.");
         window.globalRenderTripNotesPanel(r);
-      } catch (je) { 
+      } catch (je) {
         console.error("> [JOURNAL-UI] draw() - Error during globalRenderTripNotesPanel invocation:", je);
-        console.warn("Journal population failed:", je); 
+        console.warn("Journal population failed:", je);
       }
     } else {
       console.warn("> [JOURNAL-UI] draw() - window.globalRenderTripNotesPanel is NOT defined. Journal UI will not be rich.");
     }
-    
+
     globalUpdateActiveMissionBadgeVisibility();
     if (typeof window.globalUpdateProgressBar === 'function') window.globalUpdateProgressBar(true);
-    
+
     globalInitializePackAllIcons(); // Initialize the state of Pack All icons
     console.log("> [DRAW] Rendering complete.");
   } catch (err) {
@@ -286,8 +286,8 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     if (ld) ld.classList.add('hidden');
 
     console.error("> [DRAW] Critical crash during render:", err);
-    globalShowErrorOverlay({ 
-      error: "Client Rendering Crash", 
+    globalShowErrorOverlay({
+      error: "Client Rendering Crash",
       stack: err.stack || err.message || err,
       snippet: "Crash occurred inside Client_ResultDisplay.html -> draw()"
     });
@@ -303,7 +303,7 @@ function globalStowSitRepCards() {
   const grid = document.getElementById('out-briefing-grid');
   const hiddenContainer = document.getElementById('hidden-component-container');
   if (!grid || !hiddenContainer) return;
-  
+
   // Target only the actual component elements by class
   const cards = grid.querySelectorAll('.sit-rep-details');
   cards.forEach(card => hiddenContainer.appendChild(card));
@@ -313,7 +313,7 @@ window.globalStowSitRepCards = globalStowSitRepCards;
 
 function _updateBasicUI(r) { // Global function
   if (!r) return;
-  
+
   // Step 1: Cleanup - move existing cards back to storage before re-rendering grid placeholders
   globalStowSitRepCards();
   const grid = document.getElementById('out-briefing-grid');
@@ -326,17 +326,17 @@ function _updateBasicUI(r) { // Global function
 
   // Synchronize Deployment Timestamps (One Source of Truth)
   if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(r);
- 
+
   const repTemp = r.briefing?.representativeWeather?.temp;
   const briefingContainer = document.getElementById('out-briefing');
   const journalDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, { 
+  briefingContainer.innerHTML = window.globalGenerateMissionCardHtml(r, {
     isDashboard: false,
     photoUrl: r.environmentalTrendsBg,
     title: journalDraft.title,
     tags: journalDraft.tags
   });
- 
+
   const outHead = document.getElementById('out-head');
   if (outHead) {
     const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
@@ -350,7 +350,7 @@ function _updateBasicUI(r) { // Global function
       outHead.innerHTML = `${locationHtml}<span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">${weatherIconHtml}${tempText}</span>`;
     }
   }
- 
+
   if (hasW && w.current) {
     globalApplyWeatherStyles('out-location-weather', 'temp', w.current.temp);
   }
@@ -364,7 +364,7 @@ function _updateBasicUI(r) { // Global function
  */
 function globalHydrateBriefingGrid(r) {
   if (!r) return;
-  
+
   const placeholder = document.getElementById('weather-card-placeholder');
   const weatherCard = document.getElementById('weather-card-id');
   if (placeholder && weatherCard) {
@@ -443,7 +443,7 @@ function globalUpdateWeatherCard(r) {
   if (!weatherCardElement) {
     const storage = document.getElementById('hidden-component-container');
     const inStorage = storage ? !!storage.querySelector('#weather-card-id') : 'No Storage';
-    console.error(`> [CLIENT] globalUpdateWeatherCard: #weather-card-id not found in active grid. ` + 
+    console.error(`> [CLIENT] globalUpdateWeatherCard: #weather-card-id not found in active grid. ` +
                   `[In Storage: ${inStorage}] [Grid Exists: ${!!document.getElementById('out-briefing-grid')}]`);
     return;
   }
@@ -567,7 +567,7 @@ function globalUpdateTacticalPulseCard(r) {
     const isOptimal = r.briefing?.score?.color === '#2ecc71';
     const isCritical = r.briefing?.severityColor === 'severe' && !isOptimal;
     const hasHazards = (r.briefing?.currentWeather?.warningCount > 0);
-    
+
     hazardIcon.innerText = isOptimal ? '✅' : (isCritical ? '🚨' : '⚠️');
     hazardIcon.className = (hasHazards || isOptimal) ? 'vis-alert-pulse' : '';
     hazardIcon.style.opacity = (hasHazards || isOptimal) ? '1' : '0.5';
@@ -591,7 +591,7 @@ function globalUpdateTacticalPulseCard(r) {
   } else if (astroIn) {
     astroIn.innerHTML = ''; // Clear if no event
   }
-  
+
   const visibilityIn = document.getElementById('tactical-visibility-full-injection');
   if (visibilityIn) visibilityIn.innerHTML = r.visibilityContentHtml; // r.visibilityContentHtml will be empty string if no content
   const gearLogicIn = document.getElementById('tactical-gear-logic-injection');
@@ -757,7 +757,7 @@ function _getVisibleMissionItems(r) {
   if (!r || !r.totalList) return [];
   const gearConfig = _getGearSectionsConfig(r);
   const visibleNormNames = new Set();
-  
+
   gearConfig.forEach(sec => {
     if (!sec.visible) return;
     globalGetStatsValuesFromSection(sec).forEach(val => {
@@ -770,7 +770,7 @@ function _getVisibleMissionItems(r) {
       });
     });
   });
-  
+
   // Combine gear library items with dynamic essentials (like Nutrition Verification)
   const libraryItems = r.totalList.filter(item => visibleNormNames.has(window.globalGearUtils.normalize(item.name)));
   const dynamicItems = (r.essentialsList || []).filter(item => {
@@ -786,10 +786,10 @@ function _getVisibleMissionItems(r) {
  */
 function _renderValueAsPackable(val, sectionKey = 'other', containerId = '') {
   if (!val || val === "-" || val === "None" || val === "Standard layers") return val;
-  
+
   const savedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
   const parts = val.toString().split(" + ");
-  
+
   // Map the UI section to a technical data category for styling
   const catMapping = { 'clothing': 'Clothing', 'dog': 'Pet Gear', 'sleep': 'Sleep System', 'nutrition': 'nutrition', 'essentials': 'base' };
   const category = catMapping[sectionKey] || 'other';
@@ -797,10 +797,10 @@ function _renderValueAsPackable(val, sectionKey = 'other', containerId = '') {
   return parts.map(part => {
     const cleanName = part.replace(/<[^>]*>?/gm, '').trim();
     const normSearch = window.globalGearUtils.normalize(cleanName);
-    
+
     // Lookup rich metadata from the mission library
     const item = lastApiResult.totalList.find(i => window.globalGearUtils.normalize(i.name) === normSearch);
-    
+
     const officialName = item ? item.name : cleanName;
     const weight = item ? item.weight : 0;
     const icon = item ? item.icon : "";
@@ -808,7 +808,7 @@ function _renderValueAsPackable(val, sectionKey = 'other', containerId = '') {
     const isWorn = item ? !!item.isWorn : (['clothing', 'dog'].includes(sectionKey));
     const isCons = item ? !!item.isConsumable : (sectionKey === 'nutrition');
     const isRec = item ? !!item.isRecommended : false;
-    
+
     return window.globalRenderClientPackableItem(officialName, isPacked, weight, icon, category, isCons, isWorn, isRec, "", item?.imgUrl, item?.desc, "", item?.tempRange, containerId);
   }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
 }
@@ -840,7 +840,7 @@ function globalUpdateGearSections(r) { // Global function
     });
 
     htmlContent += window.globalRenderCustomItemsForSection(sec.key);
-    
+
     // Pass the container ID to the footer renderer
     el.innerHTML = htmlContent + `<div id="footer-wrapper-${sec.key}">${window.globalRenderCategoryFooter(`#${sec.id}`, sec.key)}</div>`;
   });
@@ -862,9 +862,9 @@ function globalUpdateNutrition(r) { // Global function
       const matchesDog = n.includes('dog');
       return matchesKws && (isDogSearch ? matchesDog : !matchesDog);
     });
-    
-    if (!item) return window.globalCreateGearRow(label, rateText); 
-    
+
+    if (!item) return window.globalCreateGearRow(label, rateText);
+
     const isChecked = savedState[item.name] === true; // No change here
     // Match category card style: use 'Nutrition' (capitalized) to bypass checklist-specific
     // styling (extra padding/border) while keeping the correct category in tooltips.
@@ -875,7 +875,7 @@ function globalUpdateNutrition(r) { // Global function
   let html = renderNutRow("💧 Water (Human)", ["water"], `${m.hWaterRate.toFixed(2)}L / hr (active)`);
   html += renderNutRow("🍎 Food (Human)", ["food"], `${m.hCalsRate} kcal / hr (active)`);
   html += renderNutRow("⚡ Electrolytes", ["electrolyte"], `${m.tabsPerLiter} tabs / L`);
-  
+
   if (r.dogComing) {
     html += renderNutRow("🐾 Water (Pet)", ["water", "dog"], `${m.dWaterRate.toFixed(2)}L / hr (active)`);
     html += renderNutRow("🦴 Food (Pet)", ["food", "dog"], `${m.dCalsRate} kcal / hr (active)`);
@@ -894,7 +894,7 @@ let globalCurrentEssentialsFilter = 'all';
 function globalFilterEssentials(category, btn) {
   window.globalFilterEssentials = globalFilterEssentials; // Expose globally
   if (category) globalCurrentEssentialsFilter = category;
-  
+
   document.querySelectorAll('.filter-btn').forEach(b => {
     b.classList.toggle('active', b.getAttribute('data-filter') === globalCurrentEssentialsFilter);
   });
@@ -925,7 +925,7 @@ function globalRenderChecklist(list, gearCategories = {}) { // Global function
     }
   }
   const categories = ['safety', 'base', 'other'];
-  
+
   const grouped = {};
   list.forEach(item => {
     const cat = item.categoryType || 'other';
@@ -965,9 +965,9 @@ function globalRenderChecklist(list, gearCategories = {}) { // Global function
   html += window.globalRenderCustomItemsForSection('essentials');
 
   cont.innerHTML = html;
-  
+
   globalFilterEssentials(); // Apply current filter after full list is rendered
-  
+
   // Add footer to Essentials
   const footerDiv = document.createElement('div');
   footerDiv.id = 'footer-wrapper-essentials';

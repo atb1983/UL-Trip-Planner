@@ -66,7 +66,7 @@
       case 'map': window.globalOpenMap(); break;
       case 'importCsv': window.globalStartImportFlow(); break;
       case 'logout': window.globalLogout(); break;
-      case 'reset': 
+      case 'reset':
         globalClearCache();
         window.globalLogout();
         break;
@@ -144,7 +144,7 @@
       window._isNestedEditMode = false;
       const overlay = document.getElementById('webapp-modal-overlay');
       if (overlay) overlay.style.zIndex = '';
-      
+
       // Reload Gear Logic Manager in the background
       if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
       if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
@@ -236,7 +236,7 @@
 
   function globalLogout() {
     if (!confirm("Are you sure you want to sign out?")) return;
-    
+
     // Clear all local storage and IndexedDB
     localStorage.clear();
     try {
@@ -244,7 +244,7 @@
     } catch (e) {
       console.warn("Failed to delete IndexedDB:", e);
     }
-    
+
     // Call server logout endpoint
     fetch('/api/auth/logout', { method: 'POST' })
       .then(() => {
@@ -277,12 +277,12 @@
         ];
         const defaultImg = explorerImages[0];
         const imgUrl = mainMember.imgUrl || defaultImg;
-        
+
         el.style.backgroundImage = `url('${imgUrl}')`;
         el.style.backgroundSize = 'cover';
         el.style.backgroundPosition = 'center';
         el.style.position = 'relative';
-        
+
         if (el.id === 'profile-user-avatar') {
           el.innerHTML = proPillHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
         } else {
@@ -335,25 +335,25 @@
             tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
             isDeveloper: !!user.isDeveloper
           };
-          
+
           // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {
             const userName = user.displayName || user.username || 'Explorer 1';
             const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
             localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
           }
-          
+
           // Update dashboard user info
           const userInfoDisplay = document.getElementById('user-info-display');
           const userAvatar = document.getElementById('user-avatar');
           const userName = document.getElementById('user-name');
-          
+
           if (userInfoDisplay) {
             userInfoDisplay.style.display = 'flex';
             if (userAvatar) userAvatar.textContent = initial;
             if (userName) userName.textContent = user.displayName || user.username || 'User';
           }
-          
+
           // Update header user info (both setup and main headers)
           document.querySelectorAll('.header-user-info-container').forEach(container => {
             container.style.display = 'flex';
@@ -366,13 +366,13 @@
           if (setupGear) setupGear.style.display = 'none';
           const mainGear = document.getElementById('main-header-gear');
           if (mainGear) mainGear.style.display = 'none';
-          
+
           // Update system options menu user info
           const menuUserInfo = document.getElementById('menu-user-info');
           const menuUserAvatar = document.getElementById('menu-user-avatar');
           const menuUserName = document.getElementById('menu-user-name');
           const menuUserEmail = document.getElementById('menu-user-email');
-          
+
           if (menuUserInfo) {
             menuUserInfo.style.display = 'block';
             if (menuUserAvatar) menuUserAvatar.textContent = initial;
@@ -383,10 +383,10 @@
           if (adminSec) {
             adminSec.style.display = user.isDeveloper ? 'block' : 'none';
           }
-          
+
           // Apply avatar settings
           window.globalUpdateUserAvatar();
-          
+
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
         }
       })
@@ -402,7 +402,7 @@
       const isHidden = statsContainer.style.display === 'none';
       statsContainer.style.display = isHidden ? 'grid' : 'none';
       toggleBtn.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
-      
+
       if (isHidden && window._cachedProfileStats) {
         window._renderProfileStats(window._cachedProfileStats);
       }
@@ -458,10 +458,10 @@
 
   async function globalOpenProfileModal() {
     globalToggleGlobalMenu();
-    
+
     const userName = document.getElementById('menu-user-name')?.textContent || 'User';
     const userEmail = document.getElementById('menu-user-email')?.textContent || '';
-    
+
     // Fetch verification status from /api/auth/check
     let isEmailVerified = true;
     let isGoogleUser = false;
@@ -494,7 +494,7 @@
 
     const profileHtml = `
   <div style="padding: 20px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
-    
+
     <!-- User Identity Header -->
     <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
@@ -538,7 +538,7 @@
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); margin-top: 0px;">
-  
+
   <button onclick="window.globalOpenAccountDialog('password')" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
     <span style="font-size: 15px; flex-shrink:0;">🔒</span>
     <span style="flex:1;">Change Password</span>

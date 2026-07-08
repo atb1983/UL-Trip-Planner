@@ -21,7 +21,7 @@ const WeatherCoordinator = {
     const key = PropertiesService.getScriptProperties().getProperty("IPGEOLOCATION_KEY");
     if (!key) return null;
     try {
-      const response = UrlFetchApp.fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${key}`, { 
+      const response = UrlFetchApp.fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${key}`, {
         muteHttpExceptions: true,
         timeout: 5000 // Ensure we don't hang the entire app if the API is slow
       });

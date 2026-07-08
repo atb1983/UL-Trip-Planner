@@ -29,7 +29,7 @@
 
 function globalFireMissionCommitSequence() {
   console.log("🛰️ [SYSTEM] Trip Syncing...");
-  
+
   // 1. Confetti Side-Bursts (Gold and Blue)
   if (typeof confetti === 'function') {
     confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
@@ -38,7 +38,7 @@ function globalFireMissionCommitSequence() {
 
   if (window.missionReadyToastFired) return;
   window.missionReadyToastFired = true;
-  
+
   const modalTitle = document.getElementById('modal-title');
   const modalBody = document.getElementById('modal-body');
   if (!modalTitle || !modalBody) return;
@@ -54,7 +54,7 @@ function globalFireMissionCommitSequence() {
   `;
   const overlay = document.getElementById('webapp-modal-overlay');
   if (overlay) overlay.classList.remove('hidden');
-  
+
   // 3. UI "Lock" Behavior: Shake and Pulse
   const resultView = document.getElementById('result-view');
   if (resultView) {
@@ -62,7 +62,7 @@ function globalFireMissionCommitSequence() {
     resultView.style.transition = 'none';
     const shakeIntensity = 4;
     let startTime = null;
-    
+
     const shake = (timestamp) => {
       if (!startTime) startTime = timestamp;
       const progress = timestamp - startTime;
@@ -90,7 +90,7 @@ window.globalFireMissionCommitSequence = globalFireMissionCommitSequence;
  */
 function globalFireSuccessSequence(customMsg) {
   console.log("🚀 [SUCCESS] Mission Committed!");
-  
+
   // 1. Confetti Burst (if canvas-confetti is available)
   if (typeof confetti === 'function') {
     const duration = 3 * 1000;
@@ -123,7 +123,7 @@ function globalFireSuccessSequence(customMsg) {
     const msg = customMsg || "⚡ TRIP READY: You are ready to start the adventure at anytime.";
     showToast(msg, "ready");
   }
-  
+
   // 3. UI Haptic-like Flash
   const resultView = document.getElementById('result-view');
   if (resultView) {
@@ -140,7 +140,7 @@ window.globalFireSuccessSequence = globalFireSuccessSequence;
  */
 function globalFireCompletionSequence() {
   console.log("🏆 [SUCCESS] Adventure Archived!");
-  
+
   // 1. High-Fidelity Confetti (using canvas-confetti if available)
   if (typeof confetti === 'function') {
     const duration = 2000;

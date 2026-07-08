@@ -14,10 +14,10 @@
   window.globalOpenOnboardingImportDialog = function(options = {}) {
     activeOptions = options;
     const expectedType = options.expectedType || 'any'; // 'clothing', 'sleep', 'gear', or 'any'
-    
+
     let title = "📦 Import Data Library";
     let desc = "Drag and drop your CSV file here to import it into your workspace.";
-    
+
     if (expectedType === 'clothing') {
       title = "👕 Import Clothing & Activities Rules";
       desc = "Upload your custom Clothing & Activities CSV file to configure the recommendation engine.";
@@ -37,7 +37,7 @@
           <button type="button" onclick="window.globalCloseOnboardingImportDialog()" style="position:absolute; top:20px; right:20px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:rgba(255,255,255,0.6); cursor:pointer; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:all 0.2s;" onmouseover="this.style.color='#fff'; this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.color='rgba(255,255,255,0.6)'; this.style.background='rgba(255,255,255,0.04)'" aria-label="Close">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
-          
+
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:24px;">
               <div style="font-size:48px; margin-bottom:14px; filter:drop-shadow(0 0 12px rgba(52,152,219,0.5));">📥</div>
@@ -46,7 +46,7 @@
             </div>
 
             <!-- Drag and Drop Zone -->
-            <div id="onboarding-drag-zone" 
+            <div id="onboarding-drag-zone"
               style="border: 2px dashed rgba(52, 152, 219, 0.35); border-radius: 16px; padding: 40px 24px; background: rgba(52, 152, 219, 0.02); cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin-bottom: 24px; text-align: center;"
               onclick="document.getElementById('onboarding-file-input').click()">
               <span id="onboarding-zone-icon" style="transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); display:flex; align-items:center; justify-content:center; background:rgba(52,152,219,0.1); padding:12px; border-radius:50%;">
@@ -72,7 +72,7 @@
           <div id="onboarding-import-preview-view" style="display:none;">
             <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
             <p style="margin:0 0 20px 0; font-size:12px; color:#a2b6d5; text-align:center;" id="onboarding-preview-desc"></p>
-            
+
             <div id="onboarding-preview-summary" style="margin-bottom:20px; padding:16px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; display:flex; flex-direction:column; gap:8px;">
               <!-- Summary rows filled dynamically -->
             </div>
@@ -120,7 +120,7 @@
 
         </div>
       </div>
-      
+
       <style>
         @keyframes onboardingSlideUp {
           from { opacity: 0; transform: translateY(24px) scale(0.98); }
@@ -187,7 +187,7 @@
       zone.style.borderColor = 'rgba(52, 152, 219, 0.4)';
       zone.style.background = 'rgba(52, 152, 219, 0.02)';
       document.getElementById('onboarding-zone-icon').style.transform = 'scale(1)';
-      
+
       const file = e.dataTransfer.files[0];
       if (file) handleFileImport(file);
     });
@@ -210,7 +210,7 @@
       try {
         const text = e.target.result;
         if (!text || !text.trim()) throw new Error("CSV file is empty.");
-        
+
         const parsed2D = window.globalParseCSV ? window.globalParseCSV(text) : parseSimpleCSV(text);
         if (parsed2D.length === 0 || parsed2D[0].length === 0) {
           throw new Error("Could not parse columns from CSV.");
@@ -269,7 +269,7 @@
   function verifyAndRenderPreview(dbRows) {
     const rawRows = currentParsed2D.slice(1);
     const headers = currentParsed2D[0].map(h => h.trim().toLowerCase());
-    
+
     // Find index of unique identifier
     let nameIdx = 0;
     if (currentCategory === 'Clothing & Activities') {
@@ -408,7 +408,7 @@
     const progressStatus = document.getElementById('onboarding-progress-status');
     const progressPercent = document.getElementById('onboarding-progress-percent');
     const progressBar = document.getElementById('onboarding-progress-bar');
-    
+
     // Hide preview view controls
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
     if (progressContainer) progressContainer.style.display = 'block';
@@ -431,11 +431,11 @@
       if (currentDbRows && currentDbRows.length > 1) {
         const dbHeaders = currentDbRows[0];
         const existingRows = currentDbRows.slice(1);
-        
+
         // Re-map new rows to match the database's column order to ensure data integrity.
         const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
         const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
-        
+
         const reorderedNewRows = uniqueNewRows.map(row => {
           const newRow = new Array(lowerDbHeaders.length).fill('');
           lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
@@ -468,14 +468,14 @@
           r.onload = (e) => resolve(e.target.result);
           r.readAsText(currentFile);
         }) : '');
-        
+
         // Filter parsedData duplicates if possible, or just overwrite with the full data
         await window.GearDataImporter.cacheData('Master Gear', parsedData);
       }
 
       updateProgress(100, "Import completed!");
       localStorage.setItem('has_seen_welcome_message', 'true');
-      
+
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';
         document.getElementById('onboarding-import-results-view').style.display = 'block';
@@ -536,7 +536,7 @@
     // Dismiss the dialog immediately as soon as we click the button
     window.globalCloseOnboardingImportDialog();
     if (typeof globalShowToast === 'function') globalShowToast("Loading default recommended data in the background...", "info");
-    
+
     // Run the rest asynchronously in the background
     (async () => {
       try {

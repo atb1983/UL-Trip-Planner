@@ -4,7 +4,7 @@
 const JournalService = {
   // Lazy-loaded repository instance
   _tripLogsRepo: null,
-  
+
   _getTripLogsRepository() {
     if (!this._tripLogsRepo) {
       this._tripLogsRepo = new TripLogsRepository();
@@ -28,7 +28,7 @@ const JournalService = {
       return { success: false, error: e.message };
     }
   },
-  
+
   async getLogs(lastOnly = false) {
     try {
       const repo = new TripLogsRepository(globalThis.db);
@@ -47,20 +47,20 @@ const JournalService = {
       return [];
     }
   },
-  
+
   async deleteLog(index) {
     try {
       const repo = this._getTripLogsRepository();
       const logs = await repo.getAll();
-      
+
       if (index < 0 || index >= logs.length) {
         console.warn(`> [JOURNAL] Invalid log index: ${index}`);
         return false;
       }
-      
+
       const logToDelete = logs[index];
       const success = await repo.deleteById(logToDelete._id || logToDelete.id);
-      
+
       if (success) {
         console.log(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
       } else {
@@ -78,10 +78,10 @@ const JournalService = {
    */
   generateAdventureNarrative(j, r, isLivePreview = false) {
     if (!j || Object.keys(j).length < 2) return isLivePreview ? "Start logging to see your narrative..." : "";
-    
+
     const parts = [];
     const rData = r || {};
-    
+
     // 1. Vibe & Experience (Phase 2 entry)
     const vibeMap = {
       'meh': 'was a challenging day of grit 😞',
@@ -95,11 +95,11 @@ const JournalService = {
     if (j.fcst === 'spoton') cond.push("the forecast was exceptionally accurate ✅");
     else if (j.fcst === 'close') cond.push("conditions stayed mostly true to the plan 🌤️");
     else if (j.fcst === 'wrong') cond.push("the elements were more unpredictable than expected ❌");
-    
+
     if (j.comfort === 'perfect') cond.push("maintaining a perfect temperature 🌡️");
     else if (j.comfort === 'cold') cond.push("pushing through some significant cold 🥶");
     else if (j.comfort === 'hot') cond.push("managing through high-heat exposure 🥵");
-    
+
     if (cond.length > 0) parts.push(`Atmospherically, ${cond.join(' and ')} 🌬️.`);
 
     // 3. Technical Performance (Phase 2 entry)
@@ -149,7 +149,7 @@ const JournalService = {
       };
       parts.push(`The camp phase featured ${shelterMap[j.shelterPerf] || 'a standard setup'} and ${sleepMap[j.sleepQuality] || 'adequate'} rest 🏕️.`);
     }
-    
+
     // 6. Movement & Statistics
     if (j.dist || j.dur) {
       parts.push(`Final metrics logged ${j.dist || '--'}km 📏 in approximately ${j.dur || '--'} hours ⏱️.`);
@@ -224,7 +224,7 @@ const JournalService = {
     // Overall Win
     if (j.overallReflection === 'epic') emojis.push('🏆');
     else if (j.overallReflection === 'learning') emojis.push('🧠');
-    
+
     // Add tags to the narrative if available
     if (j.tags && j.tags.length > 0) {
       emojis.push(...j.tags.map(tag => tag.replace('#', ''))); // Remove '#' for emoji representation

@@ -7,7 +7,7 @@ function runMissionWindowTests() {
 
   tester.group("MissionWindowService - Start Times", () => {
     const nowTs = Math.floor(Date.now() / 1000);
-    
+
     // Scenario 1: NOW
     const startNow = MissionWindowService.getStartTime(0);
     tester.assert(Math.abs(startNow - nowTs) < 5, "Start NOW should be current timestamp (with small buffer)");
@@ -37,12 +37,12 @@ function runMissionWindowTests() {
   tester.group("MissionWindowService - Relative Durations (idx = 0)", () => {
     // NOW starts are relative to current clock
     tester.assert(MissionWindowService.getDurationHours(0, 'quick') === 4, "NOW QUICK should always be 4h");
-    
+
     const now = new Date();
     const durDay = MissionWindowService.getDurationHours(0, 'day');
     // If it's early in the day, duration will be large. If late, it will be small.
     tester.assert(durDay >= 1 && durDay <= 24, "NOW DAY duration should correctly span until midnight");
-    
+
     const durOvernight = MissionWindowService.getDurationHours(0, 'overnight');
     // Overnight from now includes the rest of today plus all of tomorrow
     tester.assert(durOvernight > 24 && durOvernight <= 48, "NOW OVERNIGHT duration should be between 24 and 48 hours");
@@ -50,7 +50,7 @@ function runMissionWindowTests() {
 
   tester.group("MissionWindowService - Centralized Object", () => {
     const win = MissionWindowService.create(1, 'overnight');
-    
+
     tester.assert(win.type === 'overnight', "Window type matches");
     tester.assert(win.startIdx === 1, "Window startIdx matches");
     tester.assert(win.label === "TOMORROW", "Window label matches");

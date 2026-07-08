@@ -162,7 +162,7 @@ function globalRenderRating(id, label, icon, currentVal) { return `
     <label>${label}</label>
     <div class="rating-container" id="${id}-rating-box" data-value="${currentVal || 0}">
       ${[1,2,3,4,5].map(v => `
-        <span class="rating-icon ${v <= (currentVal || 0) ? 'active' : ''}" 
+        <span class="rating-icon ${v <= (currentVal || 0) ? 'active' : ''}"
               onclick="if(window.globalSetRating) window.globalSetRating('${id}', ${v})">${icon}</span>
       `).join('')}
     </div>
@@ -176,10 +176,10 @@ window.globalRenderRating = globalRenderRating;
  */
 function globalSyncDeploymentUI(r) {
   if (!r) return;
-  
+
   const deployedTimestampWrapperEl = document.getElementById('deployed-timestamp-wrapper');
   const headerUpdateInfoEl = document.getElementById('out-update-info');
-  
+
   const s = window.globalTripStateResolver.resolve(r);
   const daylightInfo = r.briefing?.currentWeather?.daylightRemaining || '';
   const deployedAt = r.deployedAt || localStorage.getItem('mission_deployed_at');
@@ -267,7 +267,7 @@ function globalUpdateManualWindowSummary() {
     const startStr = d.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     const endD = new Date((window.customStartTs + (duration * 3600)) * 1000);
     const endStr = endD.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    
+
     if (summaryEl) {
       summaryEl.innerHTML = `<div style="width: 100%;"><div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; opacity: 0.8;">MANUAL WINDOW PROFILE</div>` +
                         `<div style="font-size: 13px; color: #fff; font-weight: 800; font-family: 'Consolas', monospace;">${startStr} &rarr; ${endStr} (${duration}h)</div></div>`;
@@ -289,8 +289,8 @@ function globalRenderIconSelector(id, label, options, currentVal) { return `
     <label>${label}</label>
     <div class="icon-selector" id="sel-${id}">
       ${options.map(opt => `
-        <div class="icon-option ${currentVal === opt.val ? 'active' : ''}" 
-             data-val="${opt.val}" 
+        <div class="icon-option ${currentVal === opt.val ? 'active' : ''}"
+             data-val="${opt.val}"
              onclick="if(window.globalSetJournalOption) window.globalSetJournalOption('${id}', '${opt.val}')">
           <span>${opt.icon}</span><small>${opt.label}</small>
         </div>`).join('')}
@@ -306,7 +306,7 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   if (!name || name === "-") return name;
   const activeClass = isPacked ? 'active' : '';
   const packedClass = isPacked ? 'packed' : '';
-  
+
   // Extract clean name for the click handler to avoid HTML breakage
   const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').replace(/&amp;/g, '&').trim();
   const escapedName = cleanNameForJs.replace(/'/g, "\\'");
@@ -318,19 +318,19 @@ function globalRenderClientPackableItem(name, isPacked = false, weight = 0, icon
   const categoryBg = categoryData
     ? `rgba(${globalHexToRgb(categoryData.color)}, ${categoryData.alpha})`
     : 'transparent'; // Default to transparent if category data is missing
-  
+
   const recommendedStyle = isRecommended ? 'color: #e67e22; font-weight: 800;' : ''; // This style applies to the text, not the tag itself
   const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`;
-  
+
   // Tooltip for the recommended tag
   const recommendedTooltipText = isRecommended ? "Recommended for current mission conditions." : "";
   const recommendedTag = isRecommended ? `<span class="has-tooltip" onclick="event.stopPropagation();" style="color:#e67e22; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️<div class="custom-tooltip" style="width:180px;">${recommendedTooltipText}</div></span>` : `<span style="margin-left:4px; font-size:12px; visibility:hidden;">🛡️</span>`;
-  
+
   const contextAttr = `data-name="${cleanNameForJs}" data-display-name="${(displayName || '').replace(/"/g, '&quot;')}" data-weight="${weight}" data-category="${category}" data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-img="${imgUrl}" data-desc="${desc}" data-custom-id="${customId}" data-temp="${tempRange}"`;
 
   const normName = window.globalGearUtils.normalize(cleanNameForJs);
   const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
-  
+
   // Tooltip for the main packable element
   let mainItemTooltipContent = `<b>${displayText}</b>`;
   if (desc) mainItemTooltipContent += `<br>${desc}`;
@@ -362,7 +362,7 @@ window.globalRenderClientPackableItem = globalRenderClientPackableItem;
  */
 function globalRenderDetailedChecklist(items) {
   if (!items || items.length === 0) return "";
-  
+
   const grouped = {};
   items.forEach(item => {
     const cat = item.categoryType || 'other';
@@ -407,7 +407,7 @@ window.globalRenderDetailedChecklist = globalRenderDetailedChecklist;
 function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false) {
   const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
   const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
-  
+
   let overlay = '';
   if (isCountdown) {
     overlay = `<span style="position: absolute; top: -15%; right: -25%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">📅</span>`;
@@ -453,7 +453,7 @@ window.globalGetCustomTooltipHtml = globalGetCustomTooltipHtml;
 function globalGetCategoryStats(containerSelector) {
   if (!lastApiResult) return { packed: 0, total: 0, weight: 0, packedWeight: 0, leftWeight: 0, leftItems: [] };
   const saved = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  
+
   // Resilient selector: handle both IDs and classes/complex selectors
   const selector = (containerSelector.startsWith('#') || containerSelector.startsWith('.')) ? containerSelector : `#${containerSelector}`;
   const container = document.querySelector(selector);
@@ -483,13 +483,13 @@ function globalGetCategoryStats(containerSelector) {
 
     // Display name for tooltip
     const displayText = el.querySelector('.strike-label')?.innerText.replace(/🛡️/g, '').trim() || name;
-      
+
     const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
       const entry = `<div style="display:flex; justify-content:space-between; width:100%; gap:15px; margin-bottom:2px;">` +
                       `<span>${displayText}</span>` +
                       `<b style="opacity:0.5; font-family:monospace;">${wStr}</b>` +
                     `</div>`;
-      
+
       if (isPacked) {
         packedCount++;
         packedWeight += weight;
@@ -528,14 +528,14 @@ function globalRenderCustomItemsForSection(sectionKey) {
   const customItems = JSON.parse(localStorage.getItem('custom_gear_items') || '[]');
   const sectionCustoms = customItems.filter(ci => ci.section === sectionKey);
   const savedPacked = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}');
-  
+
   if (sectionCustoms.length === 0) return "";
 
   let html = "";
   sectionCustoms.forEach(item => {
     const isPacked = savedPacked[item.name] === true;
     const activeIcon = item.icon || (item.isWorn ? "👕" : (item.isConsumable ? "🍶" : "📦"));
-    
+
     // Mapping from section key to actual container ID for custom items
     const sectionToContainerIdMap = {
       'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep',
@@ -623,7 +623,7 @@ window.globalRenderSkeleton = globalRenderSkeleton;
  */
 function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist, link) {
   const escapedName = name.replace(/'/g, "\\'");
-  
+
   let metadata = {};
   if (typeof typeOrMetadata === 'object' && typeOrMetadata !== null) {
     metadata = typeOrMetadata;
@@ -632,9 +632,9 @@ function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist
   }
 
   const metaStr = JSON.stringify(metadata).replace(/"/g, '&quot;');
-  
+
   return `
-    <button class="add-cal-btn has-tooltip" 
+    <button class="add-cal-btn has-tooltip"
             onclick="window.parent.globalExecuteCalendarAdd(this, '${escapedName}', '${dateStr}', ${metaStr})">
       📅<div class="custom-tooltip">Add to Calendar</div>
     </button>`;
@@ -647,9 +647,9 @@ function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist
  */
 function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
   // Force daytime emoji for the base to allow the overlay (Moon or Stopwatch) to be distinct
-  const emoji = globalGetWeatherEmoji(condition, false, temp); 
+  const emoji = globalGetWeatherEmoji(condition, false, temp);
   let iconHtml = globalRenderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
-  
+
   if (tooltipHtml) {
     // Separate animation classes (pulse/blink) from utility/positioning classes (tooltip-bottom)
     // This ensures only the icon pulses, while the tooltip remains stable and readable.
@@ -664,7 +664,7 @@ function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null,
   } else {
     iconHtml = `<div class="${extraClasses}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>`;
   }
-  
+
   if (daylightRemaining) {
     return iconHtml + globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown);
   }
@@ -717,7 +717,7 @@ function globalUpdateWeatherSnapshot(r, tempElId, iconElId) {
 
   const tempEl = document.getElementById(tempElId);
   const iconEl = document.getElementById(iconElId);
-  
+
   if (tempEl) {
     tempEl.innerText = Math.round(rep.temp) + '°C';
     window.globalApplyWeatherStyles(tempElId, 'temp', rep.temp);
@@ -741,11 +741,11 @@ function globalRenderWeatherIconForPlan(weatherData, startDate = '0', size = '36
 
   const isNight = (w.isNight !== undefined) ? w.isNight : (window.globalIsNight ? window.globalIsNight(w) : false);
   const isCountdown = (parseInt(startDate) || 0) > 0;
-  
+
   const startIdx = parseInt(startDate) || 0;
   const day = w.days?.[startIdx];
-  
-  // Contextual Weather: Use 'current' for today (index 0), otherwise use the summary data 
+
+  // Contextual Weather: Use 'current' for today (index 0), otherwise use the summary data
   // for the specific day in the forecast to ensure icons match the day in list views.
   const condition = (startIdx === 0 && w.current) ? w.current.condition : (day?.peak?.condition || "Clear");
   const temp = (startIdx === 0 && w.current) ? w.current.temp : (day?.peak?.temp || null);
@@ -764,11 +764,11 @@ window.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
  */
 function globalRenderTimeWindowStatus(daylightRemaining, isNight, isCountdown = false) {
   if (!daylightRemaining) return "";
-  
+
   const label = isCountdown ? "STARTING SOON" : "MISSION WINDOW";
   const icon = isCountdown ? "📅" : "⏱️";
   const color = isNight ? "#a29bfe" : "#3498db";
-  
+
   return `
     <div class="pulse-row mission-time-status" style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
       <div style="display: flex; flex-direction: column;">
@@ -791,13 +791,13 @@ function globalRenderLocationDetailsHtml(locationInfo) {
 
   // 1. Resolve basic identity
   const name = locationInfo.name || locationInfo.cityInput || (locationInfo.weather?.location) || "";
-  
+
   // 2. Perform Lookup in Local Storage Caches
   let locDetails = locationInfo.briefing?.locationDetails || null;
-  
+
   if (!locDetails && name) {
     const searchKey = name.toLowerCase().trim();
-    
+
     // Check Discovery Cache
     const discCache = JSON.parse(localStorage.getItem('nearby_discovery_cache') || '[]');
     locDetails = discCache.find(d => (d.name || "").toLowerCase().trim() === searchKey);
@@ -831,7 +831,7 @@ window.globalRenderLocationDetailsHtml = globalRenderLocationDetailsHtml;
 function globalRenderLocationComponentHtml(locationInfo, options = {}) {
   const name = locationInfo.name || locationInfo.cityInput || (locationInfo.weather?.location) || "Unknown Location";
   const details = window.globalRenderLocationDetailsHtml(locationInfo);
-  
+
   const {
     id = "",
     showIcon = true,
@@ -879,7 +879,7 @@ function globalRenderCrewTooltipHtml(explorers, partners, dogComing, isLocked) {
     const statusColor = isActive ? '#2ecc71' : '#555';
     const grayscale = isActive ? '0' : '1';
     const opacity = isActive ? '1' : '0.4';
-    
+
     return `
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-align: left; opacity: ${opacity}; filter: grayscale(${grayscale});">
         <div style="width: 32px; height: 32px; border-radius: 50%; background-image: url('${avatarUrl}'); background-size: cover; border: 1px solid ${border}; flex-shrink:0; position: relative;">

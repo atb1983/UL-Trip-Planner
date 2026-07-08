@@ -44,7 +44,7 @@ function globalRenderRecentLocationsComponent(containerId) {
       if (enrichedLocations && enrichedLocations.length > 0) {
         // Filter out the current input value to hide it from the "Recent" list if it's already "in use"
         const currentInputVal = document.getElementById('loc-in')?.value.toLowerCase().trim();
-        const filteredLocations = enrichedLocations.filter(loc => 
+        const filteredLocations = enrichedLocations.filter(loc =>
           (loc.name || "").toLowerCase().trim() !== currentInputVal
         );
 
@@ -63,8 +63,8 @@ function globalRenderRecentLocationsComponent(containerId) {
           return `
             <div class="recent-loc-chip has-tooltip" onclick="${onclickAttr}">
               <span>📍 ${loc.name}</span>
-              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history" 
-                    style="margin-left: 6px; opacity: 0.3; transition: all 0.2s; font-size: 14px; padding: 0 4px;">&times;</span>              
+              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history"
+                    style="margin-left: 6px; opacity: 0.3; transition: all 0.2s; font-size: 14px; padding: 0 4px;">&times;</span>
               <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal; font-weight: normal;">
                 <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
                 <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">LAT: ${lat} • LON: ${lon}</div>
@@ -83,7 +83,7 @@ function globalRenderRecentLocationsComponent(containerId) {
             .recent-loc-chip:hover { border-color: var(--accent); }
           </style>
         `;
-        
+
         // Attach a real-time monitor to hide chips if the user manually types a matching location
         globalAttachRecentLocationMonitor();
       } else {
@@ -130,7 +130,7 @@ function globalAttachRecentLocationMonitor() {
  */
 function globalDeleteRecentLocation(e, name) {
   if (e) e.stopPropagation();
-  
+
   // 1. Update localStorage history
   let history = JSON.parse(localStorage.getItem('location_history') || '[]');
   history = history.filter(n => n.toLowerCase() !== name.toLowerCase());

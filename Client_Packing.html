@@ -75,7 +75,7 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
 
     if (collection.length === 0) return;
 
-    // Determine target state. If the trigger button itself is already "active" (blue), 
+    // Determine target state. If the trigger button itself is already "active" (blue),
     // it means the user intends to UNPACK. Otherwise, we PACK what is remaining.
     if (triggerEl && triggerEl.classList.contains('active')) {
       targetPackedState = false;
@@ -91,9 +91,9 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
       // Check if there's a nested icon span (like in the dashboard footer)
       const iconSpan = triggerEl.querySelector('#ft-pack-all-icon') || triggerEl;
       if (iconSpan) iconSpan.innerText = targetPackedState ? '✅' : '🎒';
-      
+
       const textSpan = triggerEl.querySelector('#ft-pack-all-text');
-      if (textSpan) textSpan.innerText = targetPackedState ? 'UNPACK' : 'PACK'; 
+      if (textSpan) textSpan.innerText = targetPackedState ? 'UNPACK' : 'PACK';
     }
   }
 
@@ -297,7 +297,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const legendEl = document.getElementById('ft-legend');
   if (legendEl) {
     legendEl.style.color = statusColor;
-    legendEl.innerHTML = `● STATUS: ${statusText} (${baseWeight.toFixed(2)}kg)` + 
+    legendEl.innerHTML = `● STATUS: ${statusText} (${baseWeight.toFixed(2)}kg)` +
                          `<div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Your gear is classified as ${statusText}. The calculation evaluates your base weight against your ${ulTarget}kg target.</div>`;
   }
 
@@ -311,7 +311,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
   const currentWeightSpan = document.getElementById('ft-current-weight');
   if (currentWeightSpan) {
     currentWeightSpan.innerText = `${totalVerifiedSkinOut.toFixed(2)}kg`;
-    if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = ''; 
+    if (currentWeightSpan.parentElement) currentWeightSpan.parentElement.style.color = '';
   }
 
   updateEl('gear-progress-pct', percentPacked + '%');
@@ -321,9 +321,9 @@ function globalUpdateProgressBar(skipCelebration = false) {
   if (dbPackBtn) {
     const allPackIcons = document.querySelectorAll('.pack-icon[data-name]:not(.pack-all)');
     const isFullyPacked = allPackIcons.length > 0 && Array.from(allPackIcons).every(icon => icon.classList.contains('active'));
-    
+
     dbPackBtn.classList.toggle('active', isFullyPacked);
-    
+
     const iconSpan = document.getElementById('ft-pack-all-icon');
     if (iconSpan) iconSpan.innerText = isFullyPacked ? '✅' : '🎒';
 
@@ -336,11 +336,11 @@ function globalUpdateProgressBar(skipCelebration = false) {
   document.querySelectorAll('.pack-icon.pack-all').forEach(icon => {
     const sectionId = icon.getAttribute('data-section-id');
     if (!sectionId) return;
-    
+
     const mapping = { 'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 'nutrition': 'out-nutrition', 'essentials': 'checklist-container' };
     const containerId = mapping[sectionId] || sectionId;
     const container = document.getElementById(containerId);
-    
+
     if (container) {
       const items = container.querySelectorAll('.pack-icon[data-name]:not(.pack-all)');
       const allActive = items.length > 0 && Array.from(items).every(i => i.classList.contains('active'));
@@ -381,9 +381,9 @@ function globalUpdateProgressBar(skipCelebration = false) {
   }
 
   // NEW: Synchronize category-specific footers now that the DOM is stable
-  const mapping = { 
-    'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep', 
-    'nutrition': 'out-nutrition', 'essentials': 'checklist-container' 
+  const mapping = {
+    'clothing': 'out-cloth', 'dog': 'out-dog', 'sleep': 'out-sleep',
+    'nutrition': 'out-nutrition', 'essentials': 'checklist-container'
   };
   Object.entries(mapping).forEach(([key, containerId]) => {
     const footerWrapper = document.getElementById(`footer-wrapper-${key}`);
@@ -451,7 +451,7 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
   if (!modalTitle || !modalBody) return;
 
   modalTitle.innerText = isPackedMode ? "🔍 VERIFIED GEAR" : "🔍 GEAR CHECKLIST";
-  
+
   let content = `
     <div style="padding: 20px;">
       <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
@@ -487,17 +487,17 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
     };
 
     content += `<div style="max-height: 450px; overflow-y: auto; padding-right: 5px; margin-top: 10px;">`;
-    
+
     // Extract and sort unique categories found in the target items
     const showNutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const categories = Object.keys(displayItemsGrouped)
       .filter(cat => showNutrition || (cat.toLowerCase() !== 'nutrition'))
       .sort();
-    
+
     categories.forEach(cat => {
       const items = displayItemsGrouped[cat];
       if (!items || items.length === 0) return;
-      
+
       const meta = categoryMeta[cat] || { i: '📦', l: cat.toUpperCase() };
 
       content += `

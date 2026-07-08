@@ -13,19 +13,19 @@ const GearDataImporter = {
    */
   async importGearDataFromCSV(filePath, dataType) {
     console.log(`> [IMPORTER] Starting import for ${dataType} from ${filePath}`);
-    
+
     try {
       const response = await fetch(filePath);
       if (!response.ok) {
         throw new Error(`Failed to fetch ${filePath}: ${response.statusText}`);
       }
-      
+
       const csvData = await response.text();
       console.log(`> [IMPORTER] Successfully fetched ${dataType} data.`);
-      
+
       const parsedData = this.parseCSV(csvData);
       console.log(`> [IMPORTER] Successfully parsed ${dataType} data. Found ${parsedData.length} records.`);
-      
+
       return parsedData;
     } catch (error) {
       console.error(`> [IMPORTER] Error importing ${dataType} data:`, error);
@@ -44,12 +44,12 @@ const GearDataImporter = {
     let currentRow = [];
     let currentField = '';
     let inQuotes = false;
-    
+
     let i = 0;
     while (i < csvData.length) {
       const char = csvData[i];
       const nextChar = csvData[i + 1];
-      
+
       if (char === '"') {
         if (inQuotes && nextChar === '"') {
           currentField += '"';
@@ -123,12 +123,12 @@ const GearDataImporter = {
     let currentRow = [];
     let currentField = '';
     let inQuotes = false;
-    
+
     let i = 0;
     while (i < csvData.length) {
       const char = csvData[i];
       const nextChar = csvData[i + 1];
-      
+
       if (char === '"') {
         if (inQuotes && nextChar === '"') {
           currentField += '"';
@@ -193,19 +193,19 @@ const GearDataImporter = {
    */
   async loadGearData(dataType, csvFilePath) {
     console.log(`> [IMPORTER] Attempting to load ${dataType} data.`);
-    
+
     try {
       const cachedData = await this.getCachedData(dataType);
       if (cachedData) {
         console.log(`> [IMPORTER] Loaded ${dataType} data from IndexedDB.`);
         return cachedData;
       }
-      
+
       if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
         console.log(`> [IMPORTER] Welcome dialog not completed yet. Skipping auto-import of CSV for ${dataType}.`);
         return [];
       }
-      
+
       console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB. Skipping CSV import fallback.`);
       return [];
     } catch (error) {
@@ -283,18 +283,18 @@ const GearDataImporter = {
   openIndexedDB() {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('GearDataDB', 1);
-      
+
       request.onupgradeneeded = (event) => {
         const db = event.target.result;
         if (!db.objectStoreNames.contains('gearData')) {
           db.createObjectStore('gearData');
         }
       };
-      
+
       request.onsuccess = (event) => {
         resolve(event.target.result);
       };
-      
+
       request.onerror = (event) => {
         reject(event.target.error);
       };

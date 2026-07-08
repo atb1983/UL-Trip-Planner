@@ -22,11 +22,11 @@ const GearLogicService = {
     const repo = ServiceRegistry.getGearRepository();
     const sheetValues = repo.getClothingValues();
     if (!sheetValues || sheetValues.length < 2) return [];
-    
+
     const overrides = clientOverrides || {};
     const headers = sheetValues[0].map(h => h.toString().toLowerCase().trim());
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
-    
+
     const idx = {
       act: findIdx(["activity"]),
       temp: findIdx(["temp", "min expected"]),
@@ -54,7 +54,7 @@ const GearLogicService = {
       const temp = (idx.temp !== -1 ? row[idx.temp] : row[1]) || "";
       const loadout = (idx.loadout !== -1 ? (row[idx.loadout] || SLEEP_MODE_COMFORT) : (row[2] || SLEEP_MODE_COMFORT)) || SLEEP_MODE_COMFORT;
       const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
-      
+
       return {
         activity,
         temp,
@@ -162,7 +162,7 @@ const GearLogicService = {
 
       if (section === 'sleep') {
         tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min temp"));
-        
+
         let targetTerm = gearCategoryKey.toLowerCase();
         if (targetTerm === 'base') targetTerm = 'top';
         else if (targetTerm === 'accessories') targetTerm = 'acces';
@@ -175,7 +175,7 @@ const GearLogicService = {
       } else {
         activityColIdx = header.findIndex(h => h.toLowerCase().includes("activity"));
         tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min expected temp"));
-        
+
         let targetTerm = gearCategoryKey.toLowerCase();
         if (targetTerm === 'dogactive' || targetTerm === 'dog') targetTerm = 'dog';
         else if (targetTerm === 'static') targetTerm = 'carry';
@@ -201,19 +201,19 @@ const GearLogicService = {
           if (itemsInCell) {
             itemsInCell.split(" + ").forEach(itemStr => {
               const cleanName = itemStr.replace(/<[^>]*>?/gm, '').trim();
-              let typeIcon = '🎒'; 
+              let typeIcon = '🎒';
               if (section === 'clothing' || (section === 'dog' && gearCategoryKey === 'active')) {
                 typeIcon = '👕';
               } else if (section === 'sleep') {
                 typeIcon = '🛌';
               }
-              
+
               if (cleanName && !alternatives.has(cleanName)) {
                 // Look up estimated weight to allow for comparative tuning in the UI
                 const planner = ServiceRegistry.getMissionPlanner({});
                 const est = planner._getEstimatedWeight(cleanName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, {});
-                
-                alternatives.set(cleanName, { 
+
+                alternatives.set(cleanName, {
                   name: cleanName, category: gearCategoryKey, tempRange: tempRange, icon: typeIcon,
                   weight: est.weight
                 });

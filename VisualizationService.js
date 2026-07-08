@@ -69,7 +69,7 @@ const VisualizationService = {
     } else { // Handle flat temperature line
       tempLabels.push(minTemp + 2);
     }
-    
+
     const tempLabelsSvg = [...new Set(tempLabels)].sort((a, b) => a - b).map(t => {
       const y = height - padding - ((t - minTemp) / tempRange) * (height - 2 * padding);
       return `<text x="${padding - 5}" y="${y + 3}" font-size="8" fill="#777" text-anchor="end">${t}°C</text>`;
