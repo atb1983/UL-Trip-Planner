@@ -943,13 +943,6 @@ const GearLogicManagerComponent = {
                 </div>
               </div>
 
-              <!-- Columns Visibility -->
-              <div class="settings-row-container" style="display: flex; flex-direction: column; gap: 6px; width: 100%; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
-                <span class="settings-label-text">Visible Columns</span>
-                <div id="glm-visible-columns-checklist" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding: 4px; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; background: rgba(0,0,0,0.15);">
-                  <!-- Populated dynamically via globalUpdateVisibleColumnsChecklist -->
-                </div>
-              </div>
 
 
             </div>

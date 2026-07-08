@@ -235,11 +235,17 @@
       });
 
       window.globalRestoreAllFilters();
+      window.globalSortLogicTableByDefault();
       hideGlmOverlayAndSpinner();
       try {
         const spCache = container.querySelector('#glm-loading-spinner');
         if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
       } catch (_) { /* defensive — don't block render */ }
+      // ── Cached re-opens must mirror the server-fetch branch's tail so
+      //    gear-closet links stay in sync without a fresh RPC. ──
+      if (window.globalUpdateGearClosetLinks) {
+        window.globalUpdateGearClosetLinks();
+      }
       return;
     }
 
@@ -295,9 +301,6 @@
         window.globalSortLogicTableByDefault();
         hideGlmOverlayAndSpinner();
 
-        if (window.globalUpdateVisibleColumnsChecklist) {
-          window.globalUpdateVisibleColumnsChecklist();
-        }
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
         }
@@ -858,7 +861,13 @@
             window.invalidateLogicCache();
             loadGearLogicManager();
           } else {
-            location.reload();
+            // (skip full reload) — soft-insert each cloned row below.
+        if (typeof window.globalSoftCloneRuleRow === 'function') {
+          results.forEach(function (r) { if (r && r.success) window.globalSoftCloneRuleRow(r.key, r.key); });
+        } else {
+          // Fallback: degrade to a hard refresh if the helper never loaded.
+          window.location.reload();
+        };
           }
         }
       });
@@ -1202,13 +1211,24 @@
               console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
-              console.log("[LOGIC TUNER] cachedLogicHtml invalidated. loadGearLogicManager exists?", typeof loadGearLogicManager === 'function');
-              if (typeof loadGearLogicManager === 'function') {
-                console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
+              // ── Soft refresh: insert the new row in place instead of
+              //    rebuilding the whole modal. Avoids scroll-position loss
+              //    and the innerHTML flash. ──
+              const isSleepRule = savedIsSleep !== undefined ? !!savedIsSleep : (newGear.pad !== undefined);
+              newGear.key = newGear.key || window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort');
+              if (typeof window.globalSoftInsertRuleRow === 'function') {
+                window.globalSoftInsertRuleRow(newGear, isSleepRule);
+              } else if (typeof loadGearLogicManager === 'function') {
+                console.warn("[LOGIC TUNER] soft-insert helper missing — falling back to full reload");
                 loadGearLogicManager();
               } else {
-                console.warn("[LOGIC TUNER] loadGearLogicManager function not found!");
+                console.warn("[LOGIC TUNER] No refresh path available after addLogicRule");
               }
+              // Append to in-memory cache so subsequent edits/sorts see it
+              const targetCacheAdd = isSleepRule
+                ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+                : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+              if (Array.isArray(targetCacheAdd)) targetCacheAdd.push(newGear);
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
 
               // Soft refresh calculations
@@ -1828,9 +1848,6 @@
     localStorage.setItem('glm-active-tab', tabName);
     window.globalFilterLogicTable();
 
-    if (window.globalUpdateVisibleColumnsChecklist) {
-      window.globalUpdateVisibleColumnsChecklist();
-    }
   };
 
   function highlightSearchQuery(container, query) {
@@ -2677,74 +2694,8 @@
       sleepGrouped.classList.toggle('hidden', !isGrouped);
     }
 
-    if (window.globalUpdateVisibleColumnsChecklist) {
-      window.globalUpdateVisibleColumnsChecklist();
-    }
   };
 
-  window.globalUpdateVisibleColumnsChecklist = function () {
-    let doc = document;
-    let container = doc.getElementById('glm-visible-columns-checklist');
-    if (!container) {
-      const iframe = document.querySelector('#modal-body iframe');
-      if (iframe && iframe.contentDocument) {
-        doc = iframe.contentDocument;
-        container = doc.getElementById('glm-visible-columns-checklist');
-      }
-    }
-    if (!container) return;
-
-    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
-    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-
-    const activeTabContent = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content`);
-    if (!activeTabContent) return;
-    const table = activeTabContent.querySelector('table');
-    if (!table) return;
-
-    const headers = Array.from(table.querySelectorAll('thead th'));
-
-    const listHtml = headers.map(th => {
-      const className = Array.from(th.classList).find(c => c.startsWith('col-'));
-      if (!className || className === 'col-select' || className === 'col-preview') return '';
-
-      const labelSpan = th.querySelector('span');
-      let label;
-      if (labelSpan) {
-        const clone = labelSpan.cloneNode(true);
-        const indicator = clone.querySelector('.sort-indicator');
-        if (indicator) indicator.remove();
-        label = clone.textContent.trim();
-      }
-      if (!label) label = className.replace('col-', '').replace(/-/g, ' ');
-      const storageKey = `glm-hide-col-${className}`;
-      const isHidden = localStorage.getItem(storageKey) === 'true';
-
-      doc.querySelectorAll(`.${className}`).forEach(cell => {
-        cell.style.display = isHidden ? 'none' : '';
-      });
-
-      return `
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none; text-align: left; justify-content: flex-start; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0; flex-shrink: 0;">
-          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${label}">${label}</span>
-        </label>
-      `;
-    }).filter(Boolean).join('');
-
-    container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
-
-    container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
-      cb.addEventListener('change', function () {
-        const colClass = this.getAttribute('data-col');
-        const show = this.checked;
-        localStorage.setItem(`glm-hide-col-${colClass}`, show ? 'false' : 'true');
-        doc.querySelectorAll(`.${colClass}`).forEach(cell => {
-          cell.style.display = show ? '' : 'none';
-        });
-      });
-    });
-  };
 
 
   // Toggle select group rows in the active group table
@@ -2997,12 +2948,11 @@
           loadingOverlay.remove();
         }
 
-        // Soft refresh the logic manager view
-        const refreshFn = window.globalRefreshLogicManager || (window.parent && window.parent.globalRefreshLogicManager);
-        if (refreshFn) {
-          refreshFn();
-        } else {
-          location.reload();
+        // Skip the slow full refresh — soft DOM removal is already done inline.
+        // The helper below syncs tab counts + selection state + cache for any
+        // rows the inline loop did not already account for.
+        if (typeof window.globalSoftDeleteBulk === 'function') {
+          try { window.globalSoftDeleteBulk(selectedCbs, activeSection); } catch (e) { console.warn('[GLM] bulk delete soft-update failed:', e); }
         }
       }
     );
