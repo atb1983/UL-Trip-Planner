@@ -41,7 +41,8 @@ dashboard
  - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
 
 PAST TRIP LOGs
- - do an audit of UI ux
+ - full screen button alignment
+ -
 
 Preferences
   - correct place of the full screen icon
@@ -50,6 +51,7 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
+ - Visible Columns doesn´t show the checkbox or the text of each of those column names
     -  Bulk Operations Refresh: Fix the slow soft-refresh behavior when deleting/duplicating multiple rows. Replace it with a bulk operation loading indicator or trigger a full screen refresh.
          - add new rule works but can we have a some soft refresh instead of refreshing the whole dialog?
 

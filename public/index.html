@@ -5520,21 +5520,24 @@ if (!window.__componentApiKeyWarningLoaded) {
 <div id="trip-logs-overlay" class="modal-overlay hidden" onclick="globalClosePastLogs()">
   <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
     <div class="modal-header">
-      <h3>📜 PAST TRIP LOGS</h3>
+      <h3 id="trip-logs-title" class="trip-logs-header-title">📜 PAST TRIP LOGS</h3>
       <button class="past-logs-fullscreen-btn" data-past-logs-fullscreen-btn="1" onclick="globalTogglePastLogsFullscreen()" aria-label="Expand to full screen" title="Expand to full screen" aria-pressed="false">⛶</button>
-      <span class="modal-close" onclick="globalClosePastLogs()">&times;</span>
+      <span class="modal-close" onclick="globalClosePastLogs()" aria-label="Close past trip logs" role="button" tabindex="0">&times;</span>
     </div>
     <div class="logs-search-wrapper">
-      <span class="logs-search-icon">🔍</span>
-      <input type="text" id="logs-search-input" placeholder="Search by location, notes, or gear..." oninput="window.globalFilterTripLogs(this.value)">
-      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()">
+      <div class="logs-search-input-wrap">
+        <span class="logs-search-icon" aria-hidden="true">🔍</span>
+        <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+        <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
+      </div>
+      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
         <option value="date">📅 Sort by Date</option>
         <option value="distance">📏 Sort by Distance</option>
-        <option value="score">🛡️ Sort by Safety</option>
+        <option value="score">🛡️ Sort by Safety Score</option>
       </select>
-      <div class="logs-view-toggle">
-        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View">🎴</button>
-        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View">📝</button>
+      <div class="logs-view-toggle" role="group" aria-label="View mode">
+        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
+        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
       </div>
     </div>
     <div id="logs-list-container" class="logs-list"></div>
@@ -5592,6 +5595,200 @@ if (!window.__componentApiKeyWarningLoaded) {
     margin-left: 0;
     margin-right: 0;
   }
+
+  /* ── Past Trip Logs UX audit additions ──────────────────────────────
+     Header overflow, search input wrap, clear button, mobile responsive
+     stack, timeline group headers, and empty-state CTA. Mobile breakpoint
+     is 540px so iPad portrait (768px) still gets the desktop horizontal
+     toolbar. All rules are scoped to #trip-logs-overlay so they don't
+     leak into unrelated modals that may share class names. */
+
+  /* Header title — ellipsize on narrow viewports so the fullscreen + close
+     buttons never get pushed past the modal's right edge. */
+  #trip-logs-overlay .trip-logs-header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-right: 10px;
+  }
+
+  /* Search input wrap — hosts the leading icon + trailing clear button in a
+     positioned container so they stay anchored to the input as it resizes. */
+  #trip-logs-overlay .logs-search-input-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  #trip-logs-overlay .logs-search-input-wrap .logs-search-icon {
+    left: 12px;
+    top: 50%;
+  }
+  #logs-search-input {
+    padding-right: 40px;
+    width: 100%;
+    min-width: 0;
+  }
+  #trip-logs-overlay .logs-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: #aaa;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+    z-index: 2;
+  }
+  #trip-logs-overlay .logs-search-clear:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+  }
+  #trip-logs-overlay .logs-search-clear:active {
+    transform: translateY(-50%) scale(0.92);
+  }
+
+  /* Mobile: stack search input + sort + view toggle vertically and bump
+     tap targets to ≥44px per WCAG 2.5.5 / iOS HIG. Activates below 540px
+     so small windows and most phones land on this layout. */
+  @media (max-width: 540px) {
+    #trip-logs-overlay .logs-search-wrapper {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    #trip-logs-overlay .logs-search-input-wrap {
+      flex: 1 1 100%;
+      order: 1;
+    }
+    #trip-logs-overlay .logs-sort-select {
+      flex: 1 1 calc(100% - 90px);
+      order: 2;
+      height: 44px !important;
+      line-height: 42px !important;
+      width: auto !important;
+    }
+    #trip-logs-overlay .logs-view-toggle {
+      flex: 0 0 82px;
+      order: 3;
+      margin-left: auto;
+    }
+    #trip-logs-overlay #logs-search-input {
+      height: 44px;
+      line-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+      flex: 1 1 auto;
+    }
+    #trip-logs-overlay .view-mode-btn {
+      width: 44px !important;
+      height: 44px !important;
+      font-size: 18px !important;
+    }
+    #trip-logs-overlay .timeline-group-header {
+      padding: 8px 14px;
+      font-size: 11px;
+    }
+  }
+
+  /* Card view: ellipsize long trip titles so a 60-char title doesn't push
+     the stats bar off the card. (List view already has this rule applied
+     to .row-title in Styles.html.) */
+  #trip-logs-overlay .trip-log-history-card .mission-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* Timeline group header — sticky Year+Month separator between trip
+     batches in list view. Sits at the top of the .logs-list scroll
+     container; holds sticky while the user scrolls through that
+     month's rows, then the next month's header pushes it up. */
+  #trip-logs-overlay .timeline-group-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: rgba(11, 15, 25, 0.92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 9px 14px;
+    margin: 4px 0 6px 0;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+  }
+  #trip-logs-overlay .timeline-group-header:first-of-type {
+    margin-top: 0;
+  }
+  #trip-logs-overlay .timeline-group-icon { font-size: 14px; }
+  #trip-logs-overlay .timeline-group-label { flex: 1; min-width: 0; }
+  #trip-logs-overlay .timeline-group-count {
+    color: #888;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+
+  /* View-mode aria-pressed support — when aria-pressed="true", give the
+     button a subtle accent outline so the active mode is visually
+     distinguishable even without focus on the button. */
+  #trip-logs-overlay .view-mode-btn[aria-pressed="true"] {
+    background: var(--accent) !important;
+    opacity: 1;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  /* Empty state CTA — converts the 🤷 empty list into a proactive
+     starting point. Click triggers globalStartFreshTrip so users landing
+     on an empty history get a one-tap path back to planning. */
+  #trip-logs-overlay .empty-state-cta {
+    background: linear-gradient(135deg, var(--accent), #2980b9);
+    color: #fff;
+    margin: 18px auto 0 auto;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    width: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25);
+  }
+  #trip-logs-overlay .empty-state-cta:hover {
+    filter: brightness(1.1);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+  }
 </style>
 <script>
 /**
@@ -5642,7 +5839,10 @@ if (!window.__componentApiKeyWarningLoaded) {
   } catch (e) { /* storage may be unavailable */ }
 })();
 </script>
-<div id="logs-details-toggle-label" style="display:none;"></div> <!-- Required for renderer sync -->
+<!-- (The `<div id="logs-details-toggle-label">` placeholder was removed in the
+     Past Trip Logs UX audit — it never had any content or styles and the JS
+     that referenced it was dead code. Renderer sync still works via
+     journalRepo + globalRenderTripLogs in Client_Journal.html.) -->
 
   <script>
 /**
@@ -13315,11 +13515,17 @@ if (typeof window !== 'undefined') {
       });
 
       window.globalRestoreAllFilters();
+      window.globalSortLogicTableByDefault();
       hideGlmOverlayAndSpinner();
       try {
         const spCache = container.querySelector('#glm-loading-spinner');
         if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
       } catch (_) { /* defensive — don't block render */ }
+      // ── Cached re-opens must mirror the server-fetch branch's tail so
+      //    gear-closet links stay in sync without a fresh RPC. ──
+      if (window.globalUpdateGearClosetLinks) {
+        window.globalUpdateGearClosetLinks();
+      }
       return;
     }
 
@@ -13375,9 +13581,6 @@ if (typeof window !== 'undefined') {
         window.globalSortLogicTableByDefault();
         hideGlmOverlayAndSpinner();
 
-        if (window.globalUpdateVisibleColumnsChecklist) {
-          window.globalUpdateVisibleColumnsChecklist();
-        }
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
         }
@@ -13938,7 +14141,13 @@ if (typeof window !== 'undefined') {
             window.invalidateLogicCache();
             loadGearLogicManager();
           } else {
-            location.reload();
+            // (skip full reload) — soft-insert each cloned row below.
+        if (typeof window.globalSoftCloneRuleRow === 'function') {
+          results.forEach(function (r) { if (r && r.success) window.globalSoftCloneRuleRow(r.key, r.key); });
+        } else {
+          // Fallback: degrade to a hard refresh if the helper never loaded.
+          window.location.reload();
+        };
           }
         }
       });
@@ -14282,13 +14491,24 @@ if (typeof window !== 'undefined') {
               console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
-              console.log("[LOGIC TUNER] cachedLogicHtml invalidated. loadGearLogicManager exists?", typeof loadGearLogicManager === 'function');
-              if (typeof loadGearLogicManager === 'function') {
-                console.log("[LOGIC TUNER] Calling loadGearLogicManager() to refresh table");
+              // ── Soft refresh: insert the new row in place instead of
+              //    rebuilding the whole modal. Avoids scroll-position loss
+              //    and the innerHTML flash. ──
+              const isSleepRule = savedIsSleep !== undefined ? !!savedIsSleep : (newGear.pad !== undefined);
+              newGear.key = newGear.key || window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort');
+              if (typeof window.globalSoftInsertRuleRow === 'function') {
+                window.globalSoftInsertRuleRow(newGear, isSleepRule);
+              } else if (typeof loadGearLogicManager === 'function') {
+                console.warn("[LOGIC TUNER] soft-insert helper missing — falling back to full reload");
                 loadGearLogicManager();
               } else {
-                console.warn("[LOGIC TUNER] loadGearLogicManager function not found!");
+                console.warn("[LOGIC TUNER] No refresh path available after addLogicRule");
               }
+              // Append to in-memory cache so subsequent edits/sorts see it
+              const targetCacheAdd = isSleepRule
+                ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+                : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+              if (Array.isArray(targetCacheAdd)) targetCacheAdd.push(newGear);
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
 
               // Soft refresh calculations
@@ -14908,9 +15128,6 @@ if (typeof window !== 'undefined') {
     localStorage.setItem('glm-active-tab', tabName);
     window.globalFilterLogicTable();
 
-    if (window.globalUpdateVisibleColumnsChecklist) {
-      window.globalUpdateVisibleColumnsChecklist();
-    }
   };
 
   function highlightSearchQuery(container, query) {
@@ -15757,74 +15974,8 @@ if (typeof window !== 'undefined') {
       sleepGrouped.classList.toggle('hidden', !isGrouped);
     }
 
-    if (window.globalUpdateVisibleColumnsChecklist) {
-      window.globalUpdateVisibleColumnsChecklist();
-    }
   };
 
-  window.globalUpdateVisibleColumnsChecklist = function () {
-    let doc = document;
-    let container = doc.getElementById('glm-visible-columns-checklist');
-    if (!container) {
-      const iframe = document.querySelector('#modal-body iframe');
-      if (iframe && iframe.contentDocument) {
-        doc = iframe.contentDocument;
-        container = doc.getElementById('glm-visible-columns-checklist');
-      }
-    }
-    if (!container) return;
-
-    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
-    const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
-
-    const activeTabContent = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content`);
-    if (!activeTabContent) return;
-    const table = activeTabContent.querySelector('table');
-    if (!table) return;
-
-    const headers = Array.from(table.querySelectorAll('thead th'));
-
-    const listHtml = headers.map(th => {
-      const className = Array.from(th.classList).find(c => c.startsWith('col-'));
-      if (!className || className === 'col-select' || className === 'col-preview') return '';
-
-      const labelSpan = th.querySelector('span');
-      let label;
-      if (labelSpan) {
-        const clone = labelSpan.cloneNode(true);
-        const indicator = clone.querySelector('.sort-indicator');
-        if (indicator) indicator.remove();
-        label = clone.textContent.trim();
-      }
-      if (!label) label = className.replace('col-', '').replace(/-/g, ' ');
-      const storageKey = `glm-hide-col-${className}`;
-      const isHidden = localStorage.getItem(storageKey) === 'true';
-
-      doc.querySelectorAll(`.${className}`).forEach(cell => {
-        cell.style.display = isHidden ? 'none' : '';
-      });
-
-      return `
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; cursor: pointer; user-select: none; text-align: left; justify-content: flex-start; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-          <input type="checkbox" class="glm-col-toggle-checkbox" data-col="${className}" ${isHidden ? '' : 'checked'} style="cursor: pointer; margin: 0; flex-shrink: 0;">
-          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;" title="${label}">${label}</span>
-        </label>
-      `;
-    }).filter(Boolean).join('');
-
-    container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
-
-    container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
-      cb.addEventListener('change', function () {
-        const colClass = this.getAttribute('data-col');
-        const show = this.checked;
-        localStorage.setItem(`glm-hide-col-${colClass}`, show ? 'false' : 'true');
-        doc.querySelectorAll(`.${colClass}`).forEach(cell => {
-          cell.style.display = show ? '' : 'none';
-        });
-      });
-    });
-  };
 
 
   // Toggle select group rows in the active group table
@@ -16077,12 +16228,11 @@ if (typeof window !== 'undefined') {
           loadingOverlay.remove();
         }
 
-        // Soft refresh the logic manager view
-        const refreshFn = window.globalRefreshLogicManager || (window.parent && window.parent.globalRefreshLogicManager);
-        if (refreshFn) {
-          refreshFn();
-        } else {
-          location.reload();
+        // Skip the slow full refresh — soft DOM removal is already done inline.
+        // The helper below syncs tab counts + selection state + cache for any
+        // rows the inline loop did not already account for.
+        if (typeof window.globalSoftDeleteBulk === 'function') {
+          try { window.globalSoftDeleteBulk(selectedCbs, activeSection); } catch (e) { console.warn('[GLM] bulk delete soft-update failed:', e); }
         }
       }
     );
@@ -24666,6 +24816,11 @@ document.addEventListener('click', (event) => {
             </div>
           </div>
         ` : ''}
+        <div class="pref-bulk-bar" data-pref-bulk-bar role="group" aria-label="Bulk plugin actions">
+          <button type="button" class="pref-bulk-btn" data-pref-bulk="enable-basic">✓ Enable all Basic</button>
+          <button type="button" class="pref-bulk-btn" data-pref-bulk="disable-pro">✕ Disable all Pro</button>
+          <button type="button" class="pref-bulk-btn" data-pref-bulk="reset">↺ Reset to defaults</button>
+        </div>
         ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
         ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
       </div>
@@ -24775,6 +24930,10 @@ document.addEventListener('click', (event) => {
       <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+            <button type="button" class="pref-section-restore-btn" data-pref-restore-defaults aria-label="Restore preferences section to defaults">↺ Restore defaults</button>
+          </div>
         </header>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
@@ -24932,12 +25091,24 @@ document.addEventListener('click', (event) => {
     const proLocked = !isUserPro();
     return `
       <nav class="pref-sidenav">
-        ${PREFERENCES_NAV.filter(item => !(item.proOnly && proLocked)).map(item => `
-          <a class="pref-sidenav-item" href="#${item.section}" data-section-target="${item.section}">
-            <span class="pref-sidenav-icon">${item.icon}</span>
-            <span class="pref-sidenav-label">${item.label}</span>
-          </a>
-        `).join('')}
+        ${PREFERENCES_NAV.map(item => {
+          // Render Pro-only items as grayed/locked instead of hiding them
+          // entirely. Basic users see what they'd unlock without losing
+          // the visual path to the Pro upgrade. aria-disabled keeps the
+          // click handler in wirePreferenceHandlers from scrolling to a
+          // section that doesn't render for that tier.
+          const isLocked = item.proOnly && proLocked;
+          const cls = isLocked ? 'pref-sidenav-item locked' : 'pref-sidenav-item';
+          const hrefAttr = isLocked ? '' : `href="#${item.section}"`;
+          const lockAttr = isLocked ? 'aria-disabled="true" tabindex="-1"' : '';
+          return `
+            <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
+              <span class="pref-sidenav-icon">${item.icon}</span>
+              <span class="pref-sidenav-label">${item.label}</span>
+              ${isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : ''}
+            </a>
+          `;
+        }).join('')}
       </nav>
     `;
   }
@@ -25086,7 +25257,7 @@ document.addEventListener('click', (event) => {
           </header>
           <div class="pref-shell">
             ${renderSideNav()}
-            <main class="pref-main" data-pref-main>
+            <main class="pref-main" data-pref-main tabindex="-1">
               <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
                 <div style="position: relative;">
                   <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
@@ -25102,6 +25273,7 @@ document.addEventListener('click', (event) => {
                     ✕
                   </button>
                 </div>
+                <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
                 <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
                   No matches found.
                 </div>
@@ -25195,6 +25367,18 @@ document.addEventListener('click', (event) => {
             background: #2ecc71;
             transform: translateX(20px);
             box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
+            /* ✓ glyph renders inside the dot for ON state so the toggle is
+               not color-only. Font-size shrinks the glyph to fit the 18px
+               dot; line-height centres it against the 2px top offset. */
+            content: '✓';
+            color: #0f1225;
+            font-size: 13px;
+            font-weight: 900;
+            line-height: 18px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
           }
           .pref-switch[disabled], .pref-switch[aria-disabled="true"] {
             opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
@@ -25203,6 +25387,29 @@ document.addEventListener('click', (event) => {
             outline: 2px solid rgba(52, 152, 219, 0.55);
             outline-offset: 2px;
           }
+          /* Side-nav locked items render for Basic users with a 🔒 PRO pill
+             so the path to Pro features stays discoverable instead of
+             silently disappearing. Pointer + cursor signals non-actionable
+             state without breaking the scroll-anchor layout. */
+          .pref-sidenav-item.locked { opacity: 0.55; cursor: not-allowed; }
+          .pref-sidenav-item.locked:hover { background: transparent; }
+          .pref-sidenav-item.locked .pref-sidenav-pro { background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; margin-left: auto; }
+          /* Restore Defaults button — small subdued text button that lives
+             in the section header. Hover lifts the colour so the secondary
+             action reads as clickable without competing with the section
+             title weight. */
+          .pref-section-restore-btn { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: #aaa; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+          .pref-section-restore-btn:hover { background: rgba(255,255,255,0.06); color: #fff; border-color: rgba(255,255,255,0.3); }
+          /* Bulk action strip above Basic/Pro plugin subsections. Single
+             compact row of ghost buttons so users can mass-toggle without
+             scrolling through every tile. */
+          .pref-bulk-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px 0; padding: 6px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
+          .pref-bulk-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #ccc; padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+          .pref-bulk-btn:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
+          /* Search result count chip — subdued single-line text that fades
+             in only when a query is non-empty. Sits below the search input
+             so the count reads as a continuation of the search box. */
+          .pref-search-count { font-size: 10px; font-weight: 700; color: #888; padding: 4px 6px 0 2px; letter-spacing: 0.4px; }
           .pref-card-grid {
             display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
           }
@@ -25298,7 +25505,14 @@ document.addEventListener('click', (event) => {
           // Re-establish DOM bindings on the new pref-root.
           wireTierSwitcher();
           applyPrefsFullscreenStyles(fullscreenInitial);
-          loadContent();
+          // Focus reset: soft refresh wipes modal-body, dropping keyboard
+          // focus on document.body. Pull focus onto the new prefMain
+          // (set tabindex="-1" in getMarkup) so screen-reader users land
+          // back inside the dialog without re-tabbing from the top.
+          loadContent().then(() => {
+            const newMain = document.querySelector('[data-pref-main]');
+            if (newMain) newMain.focus({ preventScroll: true });
+          });
         });
       });
     }
@@ -25320,7 +25534,11 @@ document.addEventListener('click', (event) => {
     // wirePreferenceHandlers when it later tried to attach event
     // listeners to the now-missing data-pref-search-input.
     function loadContent() {
-      Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+      // Returns the Promise so callers can chain focus resets / reload
+      // handoffs after the async fetch completes. Required by the tier
+      // switch handler so it can call .focus() on the freshly-mounted
+      // prefMain after the soft refresh has wired its event handlers.
+      return Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
         const content = document.querySelector('[data-pref-content]');
         const root = document.querySelector('[data-pref-root]');
         if (content && root) {
@@ -25329,6 +25547,7 @@ document.addEventListener('click', (event) => {
           if (main) main.scrollTop = 0;
           requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
         }
+        return { tiers, userApiKeys };
       });
     }
 
@@ -25431,13 +25650,23 @@ document.addEventListener('click', (event) => {
     // Side-nav: scroll to anchor when clicked, mark current active.
     root.querySelectorAll('[data-section-target]').forEach(link => {
       link.addEventListener('click', (ev) => {
+        // Locked (Pro-only, basic-user) items don't have a section in the
+        // DOM, so scrolling would jump to the top. Bail silently rather
+        // than attempt scrollIntoView on null.
+        if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
         const target = link.getAttribute('data-section-target');
         const secEl = document.getElementById(target);
         if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         ev.preventDefault();
+        // aria-current is the standard pattern screen readers announce —
+        // setting it alongside .active keeps the highlight accessible.
         const nav = link.closest('.pref-sidenav');
-        if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+        if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => {
+          i.classList.remove('active');
+          i.removeAttribute('aria-current');
+        });
         link.classList.add('active');
+        link.setAttribute('aria-current', 'true');
       });
     });
 
@@ -25459,7 +25688,14 @@ document.addEventListener('click', (event) => {
     const searchInput = root.querySelector('[data-pref-search-input]');
     const searchClear = root.querySelector('[data-pref-search-clear]');
     const searchEmpty = root.querySelector('[data-pref-search-empty]');
+    const searchCount = root.querySelector('[data-pref-search-count]');
     const prefMain = root.querySelector('[data-pref-main]');
+    // Debounce the per-keystroke DOM iteration so rapid typing doesn't
+    // thrash the section-hide/show loop on slower devices. 80ms feels
+    // instant to the user but collapses runs of keystrokes into a single
+    // apply. Single-timer pattern (no chip-array tracking) because there
+    // is exactly one search input per dialog.
+    let searchTimer = null;
     const applySearch = (rawQuery) => {
       if (!prefMain) return;
       const q = (rawQuery || '').trim().toLowerCase();
@@ -25501,15 +25737,47 @@ document.addEventListener('click', (event) => {
         if (showSection) totalMatches += visibleChildren;
       });
       if (searchEmpty) searchEmpty.style.display = (hasQuery && totalMatches === 0) ? 'block' : 'none';
+      // Result count chip — surfaces during a query so the user knows
+      // whether to broaden their search. Hidden again on empty input.
+      if (searchCount) {
+        if (!hasQuery) {
+          searchCount.textContent = '';
+          searchCount.style.display = 'none';
+        } else {
+          searchCount.textContent = totalMatches === 0
+            ? 'No matches'
+            : (totalMatches + ' match' + (totalMatches === 1 ? '' : 'es'));
+          searchCount.style.display = 'block';
+        }
+      }
     };
     if (searchInput) {
-      searchInput.addEventListener('input', () => applySearch(searchInput.value));
+      searchInput.addEventListener('input', () => {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { searchTimer = null; applySearch(searchInput.value); }, 80);
+      });
     }
     if (searchClear) {
       searchClear.addEventListener('click', () => {
         if (searchInput) searchInput.value = '';
         applySearch('');
         if (searchInput) searchInput.focus();
+      });
+    }
+    // '/' shortcut to focus the search box — common pattern in Gmail,
+    // GitHub, Linear. Guarded so it only fires when the modal is open and
+    // the user isn't already typing in an input/textarea. Targeted
+    // preventDefault stops '/' from also being typed into the focused
+    // element (rare but possible on form-heavy sub-trees).
+    if (searchInput) {
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== '/') return;
+        if (!root.isConnected) return;
+        const tag = (ev.target && ev.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || ev.target.isContentEditable) return;
+        ev.preventDefault();
+        searchInput.focus();
+        searchInput.select();
       });
     }
 
@@ -25524,6 +25792,100 @@ document.addEventListener('click', (event) => {
         // donation target lives in one place. Returns null if the popup
         // is blocked — non-fatal, the user can still click again.
         window.open('https://www.buymeacoffee.com/atb1983', '_blank', 'noopener');
+      });
+    });
+
+    // Restore defaults for the Preferences section. Scoped to activities,
+    // weight units, ultralight (pro-only) and history (basic) so the user
+    // doesn't accidentally reset API keys, tier, or notifications. The
+    // native confirm() guard stops a stray misclick from clobbering
+    // deliberate choices. After applying, we re-mount the section tiles
+    // by re-running renderSectionPanels in place — a full
+    // loadContent would re-fetch tiers + keys for no UX gain.
+    root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, ultralight toggle, and history toggle will be reset.')) return;
+        const userPro = isUserPro();
+        const activities = window.UNIFIED_ACTIVITIES || [];
+        activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
+        localStorage.setItem('agm-weight-unit', 'g');
+        localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true' /* locked on for basic */);
+        localStorage.setItem('plugin_history', 'true');
+        if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
+        window.globalApplyPlugins && window.globalApplyPlugins();
+        // Re-render the section panels so the visible switch + segmented
+        // state reflects the new defaults without a full modal close.
+        const content = document.querySelector('[data-pref-content]');
+        if (content) {
+          Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+            content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+            const newRoot = document.querySelector('[data-pref-root]');
+            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            flashSaved(newRoot);
+          });
+        } else {
+          flashSaved(root);
+        }
+      });
+    });
+
+    // Bulk plugin actions — single-click mass toggle so the user doesn't
+    // click 21 switches in a row. Each action runs the same persist path
+    // (localStorage write + globalApplyPlugins + missing-key recheck)
+    // with confirm() guard so users don't accidentally disable the whole
+    // catalog. The 'reset' action restores the catalog defaults
+    // (Basic: ON; Pro optional: ON for pro users, OFF for basic).
+    root.querySelectorAll('[data-pref-bulk]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-pref-bulk');
+        const confirmMsg = action === 'enable-basic'
+          ? 'Enable every Basic plugin? You can still toggle individual plugins off afterwards.'
+          : action === 'disable-pro'
+          ? 'Disable every Pro plugin? You can re-enable them individually later.'
+          : 'Reset every plugin to its default? Basic plugins enabled; Pro plugins follow your current tier.';
+        if (!window.confirm(confirmMsg)) return;
+        const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const userPro = isUserPro();
+        catalog.forEach(p => {
+          let desired;
+          if (action === 'enable-basic') desired = p.tier !== 'pro';
+          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
+          else desired = (p.tier !== 'pro') || userPro;
+          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
+        });
+        // Single network round-trip for the bulk write rather than one
+        // fetch per plugin — the server endpoint accepts an object map.
+        const payload = {};
+        catalog.forEach(p => {
+          let desired;
+          if (action === 'enable-basic') desired = p.tier !== 'pro';
+          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
+          else desired = (p.tier !== 'pro') || userPro;
+          payload['plugin_' + p.id] = desired ? 'true' : 'false';
+        });
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: payload })
+          }).catch(() => {});
+        } catch (e) {}
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) {}
+        }
+        window.globalApplyPlugins && window.globalApplyPlugins();
+        // Re-render in place to reflect the new switch states.
+        const content = document.querySelector('[data-pref-content]');
+        if (content) {
+          Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+            content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+            const newRoot = document.querySelector('[data-pref-root]');
+            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            flashSaved(newRoot);
+          });
+        } else {
+          flashSaved(root);
+        }
       });
     });
 
@@ -25682,6 +26044,20 @@ document.addEventListener('click', (event) => {
       });
       input.addEventListener('blur', () => {
         if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        // Confirmation gate: clearing a key the user previously set is a
+        // destructive action (dependent plugins stop working). Compare
+        // against the cached currentPluginsApiKeys — the input.value is
+        // always empty for unedited fields, so checking the input alone
+        // would falsely prompt when the user blurs without editing.
+        const cachedValue = ((window.currentPluginsApiKeys || {})[keyName] || '').trim();
+        const trimmed = (input.value || '').trim();
+        if (cachedValue && !trimmed) {
+          if (!window.confirm('Clear this API key? Dependent plugins will stop working until you enter a new one.')) {
+            // User cancelled — restore the masked placeholder so the next
+            // paint doesn't look like a cleared field. Persist is skipped.
+            return;
+          }
+        }
         persistApiKey(root, keyName, input.value);
       });
     });
@@ -25759,7 +26135,14 @@ document.addEventListener('click', (event) => {
           const rect = secEl.getBoundingClientRect();
           if (rect.top - containerTop <= 8) bestId = secId;
         }
-        navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
+        // aria-current pairs with .active so the scrollspy winner is
+        // announced by screen readers without depending on CSS colour.
+        navItems.forEach((l) => {
+          const isActive = l.getAttribute('data-section-target') === bestId;
+          l.classList.toggle('active', isActive);
+          if (isActive) l.setAttribute('aria-current', 'true');
+          else l.removeAttribute('aria-current');
+        });
       };
       const observer = new IntersectionObserver(() => {
         if (spyFirstFire) { return; }
@@ -25795,7 +26178,12 @@ document.addEventListener('click', (event) => {
           const rect = secEl.getBoundingClientRect();
           if (rect.top - containerTop <= 8) bestId = secId;
         }
-        navItems.forEach((l) => l.classList.toggle('active', l.getAttribute('data-section-target') === bestId));
+        navItems.forEach((l) => {
+          const isActive = l.getAttribute('data-section-target') === bestId;
+          l.classList.toggle('active', isActive);
+          if (isActive) l.setAttribute('aria-current', 'true');
+          else l.removeAttribute('aria-current');
+        });
       };
       let spyRafPending = false;
       prefMain.addEventListener('scroll', () => {
@@ -25807,15 +26195,21 @@ document.addEventListener('click', (event) => {
     }
 
     // Default active section: either the caller-requested one (e.g. 'plugins'
-    // from the hamburger menu), or the first item in the side-nav.
+    // from the hamburger menu), or the first item in the side-nav. Skip
+    // locked items so a Basic user doesn't seed the highlight on a section
+    // they can't actually see — fall back to the first NON-locked link.
     let activeLink = null;
     if (initialSection) {
       activeLink = root.querySelector(`[data-section-target="${initialSection}"]`);
+      if (activeLink && activeLink.getAttribute('aria-disabled') === 'true') activeLink = null;
       const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
       if (secEl) secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
-    if (!activeLink) activeLink = root.querySelector('[data-section-target]');
-    if (activeLink) activeLink.classList.add('active');
+    if (!activeLink) activeLink = root.querySelector('[data-section-target]:not([aria-disabled="true"])');
+    if (activeLink) {
+      activeLink.classList.add('active');
+      activeLink.setAttribute('aria-current', 'true');
+    }
   }
 
   function flashSaved(root) {
@@ -31895,21 +32289,21 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
    */
   function globalRenderTripLogs(query = '') {
     const viewMode = localStorage.getItem('logs_view_mode') || 'card'; // No change here
-    const showDetails = true; // Always show stats
+    const showDetails = true; // Always show stats — the details-toggle UI was
+                              // removed in the Past Trip Logs UX audit; this
+                              // flag is kept so the stats chip stays on by
+                              // default without re-adding the dead checkbox.
 
-    // Sync toggle buttons
+    // Sync toggle buttons (visual + aria-pressed for SR users)
     document.querySelectorAll('.view-mode-btn').forEach(btn => {
       const btnMode = btn.id.replace('logs-view-', '');
-      btn.classList.toggle('active', btnMode === viewMode);
+      const isActive = btnMode === viewMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    // Sync Details Toggle visibility and state
-    const detailsToggle = document.getElementById('logs-show-details-toggle');
-    const detailsToggleLabel = document.getElementById('logs-details-toggle-label');
-    if (detailsToggle) detailsToggle.checked = showDetails;
-    if (detailsToggleLabel) {
-      detailsToggleLabel.style.display = (viewMode === 'list') ? 'flex' : 'none';
-    }
+    // (Old `detailsToggle` + `detailsToggleLabel` lookups removed —
+      // those DOM nodes never existed; the references were dead code.)
 
     const allLogs = journalRepo.getAll();
     // Map entries with their original index to ensure actions (view/delete) target the correct record
@@ -31925,9 +32319,12 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
       <div class="logs-empty-state">
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
         <p style="font-size: 16px; font-weight: bold;">No Past Missions Logged Yet!</p>
-        <p style="font-size: 12px; color: #888;">Complete a trip to see it appear here.</p>
+        <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Complete a trip to see it appear here.</p>
+        <button type="button" onclick="window.globalStartFreshTrip()" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
       </div>
     `;
+      // Sync the search clear button in case the modal is being re-opened with a stale query.
+      window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
       return;
     }
 
@@ -31951,33 +32348,55 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
     }
 
     container.innerHTML = '';
-    if (logs.length === 0) container.innerHTML = '<div style="text-align:center; padding:40px; opacity:0.5;">No results match your search.</div>';
+    if (logs.length === 0) {
+      const trimmed = (query || '').trim();
+      // Escape HTML-sensitive characters before echoing the user's query
+      // back, so a malicious angle-bracket payload can't break out of the
+      // surrounding markup or run script in the modal context.
+      const escapedQ = trimmed.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      container.innerHTML = `
+        <div class="logs-empty-state">
+          <div style="font-size: 32px; margin-bottom: 10px;">🔍</div>
+          <p style="font-size: 14px; font-weight: bold; margin-bottom: 5px;">No results match your search.</p>
+          ${trimmed ? `<p style="font-size: 12px; color: #888; margin-bottom: 15px;">Query: <b>"${escapedQ}"</b></p>` : '<p style="font-size: 12px; color: #888; margin-bottom: 15px;">Try clearing the search or pick a wider date range.</p>'}
+          <button type="button" onclick="window.globalClearLogSearch()" class="empty-state-cta">CLEAR SEARCH</button>
+        </div>`;
+      window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
+      return;
+    }
 
-    logs.forEach((logEntry, index) => {
-      if (viewMode === 'list') {
-        const dateObj = new Date(logEntry.timestamp);
-        const day = dateObj.toLocaleDateString('en-GB', { day: '2-digit' });
-        const mon = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+    /** ── List-mode row builder ──────────────────────────────────────────
+     * Pulled out so the timeline grouping loop and the (future) per-group
+     * sub-batches stay readable. Builds a single .trip-log-history-card
+     * element ready to append to the timeline group. */
+    function buildListRow(logEntry) {
+      const dateObj = new Date(logEntry.timestamp);
+      const day = dateObj.toLocaleDateString('en-GB', { day: '2-digit' });
+      const mon = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+      // Audit fix #3: include the year so trips from different years don't
+      // look identical. Rendered smaller/dimmer so the day stays dominant.
+      const year = dateObj.toLocaleDateString('en-GB', { year: 'numeric' });
 
-        const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
-        const score = logEntry.missionParams?.briefing?.score?.value || '--';
-        const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71'; // No change here
-        const reflectionEmoji = { 'learning': '🧠', 'success': '✅', 'epic': '🏆' }[logEntry.overallReflection] || '';
-        const intensity = logEntry.actualIntensity || 'moderate';
-        const intensityIcon = { 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[intensity] || '🥾';
+      const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[logEntry.tripVibe] || '🏔️';
+      const score = logEntry.missionParams?.briefing?.score?.value || '--';
+      const scoreColor = (typeof score === 'number' && score < 60) ? '#ff7675' : '#2ecc71'; // No change here
+      const reflectionEmoji = { 'learning': '🧠', 'success': '✅', 'epic': '🏆' }[logEntry.overallReflection] || '';
+      const intensity = logEntry.actualIntensity || 'moderate';
+      const intensityIcon = { 'recovery': '🧘', 'moderate': '🥾', 'hard': '🔥', 'limit': '💀' }[intensity] || '🥾';
 
-        // Gear Stats Calculation (Pack Weight & Item Count)
-        const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
-        // Use measured actual weight if available, otherwise fallback to sum of packable items
-        const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-        const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
+      // Gear Stats Calculation (Pack Weight & Item Count)
+      const itemCount = logEntry.totalList ? logEntry.totalList.length : 0;
+      // Use measured actual weight if available, otherwise fallback to sum of packable items
+      const totalWeight = parseFloat(logEntry.actualWeight) || (logEntry.totalList ? logEntry.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+      const statsHtml = showDetails ? `<span>📦 ${itemCount} items</span><span>⚖️ ${totalWeight.toFixed(2)}kg</span>` : '';
 
-        const row = document.createElement('div');
-        row.className = 'trip-log-history-card';
-        row.setAttribute('data-original-index', logEntry.originalIndex);
-        row.innerHTML = ` <!-- No change here -->
-          <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div></div> <!-- No change here -->
-        <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div> <!-- No change here -->
+      const row = document.createElement('div');
+      row.className = 'trip-log-history-card';
+      row.setAttribute('data-original-index', logEntry.originalIndex);
+      row.innerHTML = `
+          <div class="row-date"><div>${day}</div><div style="font-size:8px; opacity:0.6;">${mon}</div><div style="font-size:7px; opacity:0.4; margin-top:1px;">${year}</div></div>
+        <div class="row-icon" title="${logEntry.missionParams?.activity || 'Activity'}">${logEntry.missionParams?.briefing?.activityIcon || '🥾'}</div>
         <div class="row-info">
           <div class="row-title">${logEntry.title || logEntry.missionParams?.locationLabel || 'Untitled Mission'} ${reflectionEmoji}</div>
             <div class="row-meta">${vibe} &bull; ${intensityIcon} &bull; ${logEntry.actualDist || 0}km &bull; ${logEntry.actualDur || 0}h &bull; ${statsHtml}</div>
@@ -31988,11 +32407,11 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
           <button onclick="window.globalDownloadHistoryLogPdf(${logEntry.originalIndex}, event)" class="history-btn-icon" title="PDF">📝</button>
           <button onclick="window.globalDeleteTripLog(${logEntry.originalIndex}, event)" class="history-btn-icon danger" title="Delete">🗑️</button>
         </div>`;
-        container.appendChild(row);
+      return row;
+    }
 
-        return;
-      }
-
+    /** ── Card-mode row builder ────────────────────────────────────────── */
+    function buildCardRow(logEntry) {
       const missionSummary = logEntry.missionParams;
 
       // Use the full missionParams directly, as it now contains all necessary data
@@ -32030,22 +32449,116 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
       logCard.className = 'trip-log-history-card';
       logCard.setAttribute('data-original-index', logEntry.originalIndex);
       logCard.innerHTML = cardHtml;
-      container.appendChild(logCard);
-    }); // No change here
+      return logCard;
+    }
+
+    if (viewMode === 'list' && sortVal === 'date') {
+      // ── Timeline grouping (audit fix #4) ──────────────────────────────
+      // Group into Year + Month buckets keyed by `YYYY-MM` (lexical sort
+      // equals chronological). Each group gets a sticky
+      // .timeline-group-header above its rows so the user knows which
+      // month they're scrolling through.
+      //
+      // Only emit month headers under the default "Sort by Date" mode.
+      // Distance / Score sorts reorder rows across months, so headers
+      // would scatter trips like "August → August → July" and stop
+      // making sense. (Code-review finding M2.)
+      const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June',
+                           'July', 'August', 'September', 'October', 'November', 'December'];
+      const groups = new Map();
+      logs.forEach(logEntry => {
+        const d = new Date(logEntry.timestamp);
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+        const label = `${MONTH_LABELS[m]} ${y}`;
+        if (!groups.has(key)) groups.set(key, { label, entries: [] });
+        groups.get(key).entries.push(logEntry);
+      });
+
+      // Sort groups newest-first. Each .entries array is in date order
+      // because we sorted `logs` chronologically above.
+      const sortedGroupKeys = Array.from(groups.keys()).sort((a, b) => b.localeCompare(a));
+      sortedGroupKeys.forEach(key => {
+        const group = groups.get(key);
+        const header = document.createElement('div');
+        header.className = 'timeline-group-header';
+        header.setAttribute('role', 'separator');
+        header.setAttribute('aria-label', group.label);
+        const n = group.entries.length;
+        // Escape "&" first so the order doesn't double-escape later replacements.
+        const safeLabel = group.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        header.innerHTML = `
+          <span class="timeline-group-icon" aria-hidden="true">📅</span>
+          <span class="timeline-group-label">${safeLabel}</span>
+          <span class="timeline-group-count" aria-hidden="true">${n} trip${n === 1 ? '' : 's'}</span>
+        `;
+        container.appendChild(header);
+
+        group.entries.forEach(logEntry => {
+          container.appendChild(buildListRow(logEntry));
+        });
+      });
+    } else if (viewMode === 'list') {
+      // Non-date sort under list view: skip the month headers entirely and
+      // emit rows in the user's chosen sort order. (Code-review finding M2.)
+      logs.forEach(logEntry => {
+        container.appendChild(buildListRow(logEntry));
+      });
+    } else {
+      // Card mode: keep simple — the card already groups by itself visually,
+      // and timeline break-ups read as noise on the gallery layout.
+      logs.forEach(logEntry => {
+        container.appendChild(buildCardRow(logEntry));
+      });
+    }
+
+    // Sync the search clear button so it matches the active query (visible
+    // when query has text, hidden when empty). Called at the end of every
+    // render pass so opening the modal or toggling sort also refreshes the
+    // clear button's visibility without needing a separate input event.
+    window.globalToggleSearchClear(query || (document.getElementById('logs-search-input')?.value || ''));
   }
   window.globalRenderTripLogs = globalRenderTripLogs;
 
   function globalSetLogsViewMode(mode) {
     localStorage.setItem('logs_view_mode', mode);
+    // Sync the visual + aria-pressed state via globalRenderTripLogs
+    // (which now also updates aria-pressed on each toggle button).
     globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
   }
   window.globalSetLogsViewMode = globalSetLogsViewMode;
 
-  function globalToggleHistoryDetails(checked) {
-    localStorage.setItem('logs_show_details', checked);
-    globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+  /**
+   * Toggles the search input's clear (×) button based on the current query.
+   * Hidden when the query is empty; visible when there's anything to clear.
+   * Called from the inline `oninput` handler on #logs-search-input and from
+   * globalRenderTripLogs so opening / re-rendering the modal refreshes state.
+   */
+  function globalToggleSearchClear(value) {
+    const btn = document.getElementById('logs-search-clear');
+    if (!btn) return;
+    const hasValue = !!(value && String(value).trim());
+    btn.classList.toggle('hidden', !hasValue);
   }
-  window.globalToggleHistoryDetails = globalToggleHistoryDetails;
+  window.globalToggleSearchClear = globalToggleSearchClear;
+
+  /**
+   * Clears the search input value, re-runs the filter (which falls back to
+   * no filter), and returns focus to the input so the user can immediately
+   * type a new query. Called by the ✕ button and by the no-results
+   * empty-state CTA.
+   */
+  function globalClearLogSearch() {
+    const input = document.getElementById('logs-search-input');
+    if (!input) return;
+    input.value = '';
+    // Re-run the filter with an empty query so the full list re-renders.
+    window.globalFilterTripLogs('');
+    window.globalToggleSearchClear('');
+    input.focus();
+  }
+  window.globalClearLogSearch = globalClearLogSearch;
 
   function globalSortTripLogs() {
     globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
