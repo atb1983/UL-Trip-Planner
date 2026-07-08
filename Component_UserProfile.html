@@ -339,7 +339,9 @@ function globalHandleDeleteAccount() {
       if (btn) btn.disabled = false;
       if (status === 200) {
         if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
-        setTimeout(() => { window.location.href = '/landing.html'; }, 1500);
+        // Redirect to login (post-logout destination). /landing.html is the
+        // marketing page and is not served on the GAS deployment.
+        setTimeout(() => { window.location.href = '/login.html'; }, 1500);
       } else {
         if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
       }

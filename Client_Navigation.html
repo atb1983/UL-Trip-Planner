@@ -4,6 +4,31 @@
  * Tab management, setup wizard transitions, and basic parameter setters.
  */
 
+// --- History guard: block browser back button from reloading the app ---------
+// When the user is on the dashboard, the browser back button would otherwise
+// navigate to the previous URL in history (login redirect, etc.) and cause a
+// full page reload — losing all in-app state. This guard pushes a synthetic
+// state on load and re-pushes it on popstate, so back becomes a no-op while
+// the user is in the app. Skipped on auth/marketing pages so legitimate
+// navigation still works there.
+(function globalSetupHistoryGuard() {
+  try {
+    var path = String(window.location.pathname || '').toLowerCase();
+    if (path.indexOf('login') !== -1 || path.indexOf('landing') !== -1 ||
+        path.indexOf('forgot') !== -1 || path.indexOf('reset') !== -1) {
+      return;
+    }
+    // Only push once per page load (avoid clobbering legitimate in-app state).
+    if (!window.history.state || !window.history.state.__ulAppGuard) {
+      window.history.pushState({ __ulAppGuard: true, ts: Date.now() }, '', window.location.href);
+    }
+    window.addEventListener('popstate', function () {
+      // Re-push the guard state so the back navigation is neutralised.
+      window.history.pushState({ __ulAppGuard: true, ts: Date.now() }, '', window.location.href);
+    });
+  } catch (e) { /* history API not available — silently skip */ }
+})();
+
 function globalSwitchMainTab(tabId) {
   const previousTab = localStorage.getItem('last_active_tab');
 
