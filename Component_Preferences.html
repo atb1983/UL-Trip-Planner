@@ -22,7 +22,8 @@
     { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' }
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' },
+    { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -472,25 +473,33 @@
   // title / desc layout matches every other Preferences tile; only the
   // CTA button styling is bespoke (yellow gradient + lift on hover).
   function renderSupportPanel() {
+    // Single-tile layout (no `pref-card-grid--2col` so the tile shrinks to
+    // fit its content, not constrained to ~50% of the main column width).
+    // The flex container with `flex-wrap: wrap` lets the row stack on
+    // narrow viewports instead of overflowing horizontally. The button
+    // is `flex: 0 0 auto` so its width follows the label rather than
+    // the surrounding 50% column, and `white-space: nowrap` keeps the
+    // emoji + label on one line. On narrow viewports the row wraps so
+    // the button drops below the body.
     return `
       <div class="pref-section" id="sec-support" data-section="support" style="background: rgba(255,221,0,0.06); border: 1px solid rgba(255,221,0,0.18); border-left: 3px solid #ffdd00; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
           <h3 style="margin: 0; color: #ffdd00; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">☕ SUPPORT THE PROJECT</h3>
         </header>
-        <div class="pref-card-grid pref-card-grid--2col">
-          ${renderPrefTile({
-            icon: '☕',
-            title: 'Buy Me a Coffee',
-            desc: 'If Trip Dialed helps you plan better adventures, consider fueling the next update.',
-            control: `<button type="button" data-buymecoffee-btn
-              style="margin-top: 6px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%); color: #1a1a1a; border: none; padding: 11px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(241,196,15,0.25); margin-bottom: 0; align-self: stretch;"
-              onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(241,196,15,0.4)'; this.style.filter='brightness(1.05)';"
-              onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(241,196,15,0.25)'; this.style.filter='none';"
-              onmousedown="this.style.transform='scale(0.97)';"
-              onmouseup="this.style.transform='translateY(-1px)';">
-              ☕ Buy Me a Coffee
-            </button>`
-          })}
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 6px 0 2px 0;">
+          <div style="font-size: 24px; flex-shrink: 0;">☕</div>
+          <div style="flex: 1 1 220px; min-width: 200px;">
+            <div style="font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 2px;">Buy Me a Coffee</div>
+            <div style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
+          </div>
+          <button type="button" data-buymecoffee-btn
+            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(241,196,15,0.25); white-space: nowrap;"
+            onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(241,196,15,0.4)'; this.style.filter='brightness(1.05)';"
+            onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(241,196,15,0.25)'; this.style.filter='none';"
+            onmousedown="this.style.transform='scale(0.97)';"
+            onmouseup="this.style.transform='translateY(-1px)';">
+            ☕ Buy Me a Coffee
+          </button>
         </div>
       </div>
     `;
@@ -616,24 +625,23 @@
       const identityHtml = `
         <div data-pref-identity-header
           onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
-          style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 10px; border-radius: 8px; transition: background 0.15s; min-width: 0;"
+          style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.15s; min-width: 0;"
           onmouseover="this.style.background='rgba(255,255,255,0.05)'"
           onmouseout="this.style.background='transparent'"
           title="Open user profile">
           <div style="position: relative; flex-shrink: 0;">
             <div data-pref-identity-avatar
-              style="position: relative; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: white;">
+              style="position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: white;">
               <span data-pref-identity-initial style="display:flex; align-items:center; justify-content:center; width:100%; height:100%; position:relative; z-index:1;">
                 ${__identity.initial || 'U'}
               </span>
               ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:2; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onerror="this.remove();" />` : ''}
             </div>
             ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
-          </div>
-          <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
-            <div style="font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.displayName || 'User'}</div>
-            <div style="font-size: 10px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">${__identity.email || ''}</div>
-          </div>
+          </div>            <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
+              <div style="font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.displayName || 'User'}</div>
+              <div style="font-size: 9px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.email || ''}</div>
+            </div>
         </div>
       `;
       // Right: BASIC | PRO segmented tier switcher. Click persists the tier
@@ -647,11 +655,11 @@
     <div data-tier-segmented
       style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
       <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
-        style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+        style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
         👤 Basic
       </button>
       <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
-        style="padding: 5px 11px; font-size: 11px; font-weight: 800; border-radius: 6px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+        style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
         ⭐ Pro
       </button>
     </div>
@@ -662,9 +670,9 @@
       // even while tiers + API keys are still in flight.
       return `
         <div class="pref-root" data-pref-root>
-          <header style="display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 12px;">
+          <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
             ${identityHtml}
-            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
               ${tierSegHtml}
               <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
             </div>
@@ -672,22 +680,22 @@
           <div class="pref-shell">
             ${renderSideNav()}
             <main class="pref-main" data-pref-main>
-              <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 4px; padding-bottom: 12px; margin: -20px -24px 12px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+              <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
                 <div style="position: relative;">
-                  <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #888; font-size: 14px; pointer-events: none;">🔍</span>
+                  <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
                   <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
                     aria-label="Search preferences"
-                    style="width: 100%; padding: 10px 38px 10px 34px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
+                    style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
                     onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
                     onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
                   <button type="button" data-pref-search-clear aria-label="Clear search"
-                    style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 26px; height: 26px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
+                    style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
                     onmouseover="this.style.background='rgba(255,255,255,0.12)';"
                     onmouseout="this.style.background='rgba(255,255,255,0.06)';">
                     ✕
                   </button>
                 </div>
-                <div data-pref-search-empty style="display: none; text-align: center; padding: 24px 16px; color: #888; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 14px;">
+                <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
                   No matches found.
                 </div>
               </div>
