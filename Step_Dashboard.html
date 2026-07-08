@@ -151,8 +151,11 @@
      pulse-dot but tuned a little slower for the dashboard context. */
   .db-pulse-dot {
     position: absolute;
-    bottom: -2px;
-    right: -2px;
+    /* Moved from bottom-right to top-left to avoid overlapping with the
+       user-icon span that globalUpdateUserAvatar appends at bottom-right
+       (and the pro pill at top-right). Online indicator stays visible. */
+    top: -2px;
+    left: -2px;
     width: 10px;
     height: 10px;
     background: #2ecc71;
@@ -311,8 +314,8 @@
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
     <div id="user-info-display" class="db-user-pill has-tooltip"
       onclick="globalToggleGlobalMenu(event)" title="Account & System Status">
-      <div class="db-user-avatar">
-        <span id="user-avatar-letter">U</span>
+      <div style="position: relative; width: 28px; height: 28px; flex-shrink: 0;">
+        <div id="user-avatar" class="db-user-avatar" style="width: 100%; height: 100%; margin: 0;">U</div>
         <span class="db-pulse-dot"></span>
       </div>
       <span id="user-name"
