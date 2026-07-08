@@ -100,6 +100,26 @@ async function discoverHtmlFiles(root) {
 }
 
 // ---------------------------------------------------------------------------
+// Pre-process: strip HTML comments
+//
+// HTML files can mention `<script>` inside a comment (e.g. "the inline
+// <script> with the key from your..."). The script-tag regex would match that
+// fake `<script>`, treat the rest of the comment + the real external script
+// tag's closing as a "body", and V8 then chokes on the English prose. We
+// strip `<!-- ... -->` blocks with newline-preservation so the script-tag
+// regex never sees them, and so the line numbers in error reports stay
+// accurate (each comment is replaced with the same number of newlines it
+// contained, leaving the line count unchanged).
+// ---------------------------------------------------------------------------
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+function stripHtmlComments(html) {
+  return html.replace(HTML_COMMENT_RE, (match) => {
+    const newlines = (match.match(/\n/g) || []).length;
+    return '\n'.repeat(newlines);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Pre-process: strip Google Apps Script server-side template tags
 //
 // The project's HTML files contain `<?!= expr ?>` blocks (GAS HtmlService
@@ -135,10 +155,15 @@ function stripGasTemplates(body) {
 // for line-number translation: body-relative line N → HTML line bodyStartLine + N - 1.
 // ---------------------------------------------------------------------------
 function extractInlineScripts(html) {
+  // Strip HTML comments first so `<script>` mentioned inside a comment (e.g.
+  // "the inline <script> with the key from your...") doesn't get matched as
+  // a real script tag. The strip preserves line counts, so the line numbers
+  // we compute below still map back to the same lines in the original file.
+  const cleanHtml = stripHtmlComments(html);
   const scripts = [];
   SCRIPT_TAG_RE.lastIndex = 0;
   let m;
-  while ((m = SCRIPT_TAG_RE.exec(html)) !== null) {
+  while ((m = SCRIPT_TAG_RE.exec(cleanHtml)) !== null) {
     const attrs = m[1] || '';
     const body  = m[2]  || '';
     // External <script src="..."> — skip
@@ -158,7 +183,7 @@ function extractInlineScripts(html) {
     // tag's length is m[0].length - body.length - '</script>'.length.
     const openTagLength = m[0].length - body.length - CLOSING_TAG.length;
     const bodyStartInHtml = m.index + openTagLength;
-    const bodyStartLine = html.slice(0, bodyStartInHtml).split('\n').length;
+    const bodyStartLine = cleanHtml.slice(0, bodyStartInHtml).split('\n').length;
     // Pre-process GAS server-side template tags so vm.Script can parse the body.
     scripts.push({ index: scripts.length + 1, bodyStartLine, body: stripGasTemplates(body) });
   }
