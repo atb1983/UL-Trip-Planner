@@ -638,8 +638,8 @@
             }
             const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
             const points = items
-              .filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon))
-              .map(p => ({ lat: p.lat, lon: p.lon, name: p.name }));
+              .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
+              .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
             if (points.length === 0) {
               if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
               return;
@@ -696,15 +696,14 @@
             Mirrors the saved-view toolbar pattern at the top of the list
             so the Pro map button no longer sits at the bottom of the
             table. Hidden until scan results arrive. -->
-       <div id="modalFilterContainer" class="hidden toolbar discovery-toolbar" style="padding: 0 15px 15px 15px; margin-bottom: 5px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid rgba(155, 89, 182, 0.25);">
-         <div style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px; height: 38px;">
-           <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
-             <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
-                  oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
-         </div>
-         <span id="discoverySpotsCount" class="discovery-count-badge" title="Spots in current scan" style="font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; color: #9b59b6; padding: 0 12px; height: 38px; display: inline-flex; align-items: center; border-radius: 10px; background: rgba(155, 89, 182, 0.12); border: 1px solid rgba(155, 89, 182, 0.3); white-space: nowrap;">0 spots</span>
-         <button type="button" id="btnViewAllDiscovery" onclick="window.globalBucketActions.globalViewAllDiscoveryOnMap()" style="height: 38px; padding: 0 14px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; background: linear-gradient(135deg, #f1c40f 0%, #e67e22 100%); color: #1a1a1a; border: none; border-radius: 10px; box-shadow: 0 2px 8px rgba(241, 196, 15, 0.35); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;" title="View all discovered spots on the in-app map (Pro)">🗺️ View All on Map</button>
-       </div>
+        <div id="modalFilterContainer" class="hidden toolbar discovery-toolbar" style="padding: 0 15px 15px 15px; margin-bottom: 5px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid rgba(155, 89, 182, 0.25);">
+          <div style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px; height: 38px;">
+            <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
+              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
+                   oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
+          </div>
+          <button type="button" id="btnViewAllDiscovery" onclick="window.globalBucketActions.globalViewAllDiscoveryOnMap()" style="height: 38px; padding: 0 14px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.22) 0%, rgba(142, 68, 173, 0.14) 100%); color: #fff; border: 1px solid rgba(155, 89, 182, 0.4); border-radius: 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;" title="View all discovered spots on the in-app map (Pro)">🗺️ View All on Map</button>
+        </div>
 
        <!-- Result list container. The JS populates this with skeleton
             placeholders while scanning, then with per-spot cards once
@@ -772,7 +771,7 @@
       function _renderInAppMapBtn(lat, lon, name, isProUser) {
         if (!isProUser) return '';
         const safeName = _attrJs(name);
-        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${safeName})" title="View in app map (Pro)">🗺️</div>`;
+        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView('${lat}', '${lon}', ${safeName})" title="View in app map (Pro)">🗺️</div>`;
       }
 
       window.globalBucketActions = {
@@ -879,6 +878,8 @@
               }
             }
           }
+
+          this._renderBulkBar();
         },
 
 
@@ -1238,11 +1239,13 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
           const someChecked = checkboxes.some(cb => cb.checked);
           master.checked = allChecked;
           master.indeterminate = someChecked && !allChecked;
+          this._renderBulkBar();
         },
 
         globalToggleSelectAllDiscovery(isChecked) {
           const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]');
           checkboxes.forEach(cb => cb.checked = isChecked);
+          this._renderBulkBar();
         },
 
         globalShowDiscoveryPicker(candidates, isPreFiltered = false) {
@@ -1356,8 +1359,8 @@ const distHtml = (dVal !== null)
                 </div>
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${item.lat}', '${item.lon}')" title="Quick Copy Coordinates">📋</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${item.lat}', '${item.lon}')" title="View on Map">📍</div>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -1386,9 +1389,11 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
 
           if (selected.length === 0) return this.globalShowToast("Select at least one spot.");
 
-          const btn = document.getElementById('btnDiscoveryAdd');
-          btn.disabled = true;
-          btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
+          const btn = document.getElementById('bucket-bulk-add') || document.getElementById('btnDiscoveryAdd');
+          if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
+          }
 
           this.server.withSuccessHandler(() => {
             this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
@@ -1399,8 +1404,10 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
             this.globalInit(); // Refresh the list
           }).withFailureHandler(err => {
             this.globalShowToast("Batch save failed.");
-            btn.disabled = false;
-            btn.innerText = "Add Selected";
+            if (btn) {
+              btn.disabled = false;
+              btn.innerText = "Add Selected";
+            }
           }).saveMultipleFavoritePlaces(selected);
         },
 
@@ -1427,8 +1434,8 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
           }
           const pending = (this.state && this.state.pendingDiscovery) || [];
           const points = pending
-            .filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon))
-            .map(p => ({ lat: p.lat, lon: p.lon, name: p.name }));
+            .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
+            .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
           if (points.length === 0) {
             if (typeof window.globalShowToast === 'function') window.globalShowToast('No discovery results with valid coordinates.', 'error');
             return;
@@ -1692,7 +1699,7 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
             // so the resulting literal survives being interpolated into a
             // double-quoted HTML onclick="..." attribute.
             const safeNameJs = _attrJs(p.name);
-            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect(${safeNameJs}, ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect(${safeNameJs}, '${p.lat}', '${p.lon}')" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
             const isFav = !!p.isFavorite;
             const favStarBtn = `<div class="btn-icon fav-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite(${safeNameJs}, ${!isFav}, this)" title="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-label="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-pressed="${isFav ? 'true' : 'false'}">${isFav ? '⭐' : '☆'}</div>`;
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki">🌐</div>` : '';
@@ -1727,8 +1734,8 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
               </div>
               <div class="card-actions">
                 ${favStarBtn}
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${p.lat}', '${p.lon}')" title="Copy Coordinates">📋</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${p.lat}', '${p.lon}')" title="View on Google Maps">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove(${safeNameJs}, this)" title="Delete Spot">🗑️</div>
@@ -2132,42 +2139,72 @@ document.getElementById('discovery-actions-footer').classList.add('hidden');
         // select EVERY favourite (not just the visible chunk) before
         // bulk-deleting.
         _renderBulkBar() {
-          const grid = document.getElementById('placesGrid');
+          const isActiveTabSaved = (this.state.activeTab === 'saved');
+          const gridId = isActiveTabSaved ? 'placesGrid' : 'discovery-picker-list';
+          const grid = document.getElementById(gridId);
           if (!grid) return;
-          // Remove any pre-existing bar before re-rendering.
+
+          // Remove any pre-existing bar in the parent container before re-rendering.
           const existing = grid.parentElement && grid.parentElement.querySelector('.bucket-bulk-bar');
           if (existing) existing.remove();
-          const count = this.state.selectedItems ? this.state.selectedItems.size : 0;
+
+          // Count selected items
+          let count = 0;
+          if (isActiveTabSaved) {
+            count = this.state.selectedItems ? this.state.selectedItems.size : 0;
+          } else {
+            // Count checked discovery checkboxes (excluding the "select all" one)
+            count = Array.from(document.querySelectorAll('#discovery-picker-list .discovery-checkbox[data-idx]'))
+              .filter(cb => cb.checked).length;
+          }
+
           if (count === 0) return;
-          const totalCount = this.state.items.length;
-          const visibleCount = this.state.renderedCount || 50;
-          // "Select every favourite" only surfaces when more items are
-          // off-screen than selected. That way a user who picked 5/200
-          // gets a clear "expand to all 200" button.
-          const showSelectAll = totalCount > visibleCount;
+
           const bar = document.createElement('div');
           bar.className = 'bucket-bulk-bar';
-          bar.innerHTML = `
-            <span class="bulk-count">${count} selected${showSelectAll ? ` of ${totalCount} total` : ''}</span>
-            ${showSelectAll ? '<button type="button" class="bulk-btn ghost" id="bucket-select-all-total">Select all ${totalCount}</button>' : ''}
-            <button type="button" class="bulk-btn ghost" id="bucket-clear-selection">Clear</button>
-            <button type="button" class="bulk-btn danger" id="bucket-bulk-delete">🗑️ Delete ${count}</button>
-          `;
-          // Insert AFTER #placesGrid so the sticky positioning anchors
-          // the bar at the bottom of the visible area (parent is the
-          // <div id="view-saved"> flex column).
-          grid.insertAdjacentElement('afterend', bar);
-          const clearBtn = document.getElementById('bucket-clear-selection');
-          if (clearBtn) clearBtn.onclick = () => this.globalClearSelection();
-          const deleteBtn = document.getElementById('bucket-bulk-delete');
-          if (deleteBtn) deleteBtn.onclick = () => this.globalBulkDelete();
-          const selectAllBtn = document.getElementById('bucket-select-all-total');
-          if (selectAllBtn) selectAllBtn.onclick = () => {
-            if (!this.state.selectedItems) this.state.selectedItems = new Set();
-            this.state.items.forEach(p => this.state.selectedItems.add(p.name));
-            this._renderBulkBar();
-            this.globalSyncSelectAllStateSaved();
-          };
+
+          if (isActiveTabSaved) {
+            const totalCount = this.state.items.length;
+            const visibleCount = this.state.renderedCount || 50;
+            const showSelectAll = totalCount > visibleCount;
+            bar.innerHTML = `
+              <span class="bulk-count">${count} selected${showSelectAll ? ` of ${totalCount} total` : ''}</span>
+              ${showSelectAll ? `<button type="button" class="bulk-btn ghost" id="bucket-select-all-total">Select all ${totalCount}</button>` : ''}
+              <button type="button" class="bulk-btn ghost" id="bucket-clear-selection">Clear</button>
+              <button type="button" class="bulk-btn danger" id="bucket-bulk-delete">🗑️ Delete ${count}</button>
+            `;
+            grid.insertAdjacentElement('afterend', bar);
+
+            const clearBtn = document.getElementById('bucket-clear-selection');
+            if (clearBtn) clearBtn.onclick = () => this.globalClearSelection();
+            const deleteBtn = document.getElementById('bucket-bulk-delete');
+            if (deleteBtn) deleteBtn.onclick = () => this.globalBulkDelete();
+            const selectAllBtn = document.getElementById('bucket-select-all-total');
+            if (selectAllBtn) selectAllBtn.onclick = () => {
+              if (!this.state.selectedItems) this.state.selectedItems = new Set();
+              this.state.items.forEach(p => this.state.selectedItems.add(p.name));
+              this._renderBulkBar();
+              this.globalSyncSelectAllStateSaved();
+            };
+          } else {
+            // Discovery Tab Bulk Bar: "Add {count} to Favorites" and "Clear"
+            bar.innerHTML = `
+              <span class="bulk-count">${count} selected</span>
+              <button type="button" class="bulk-btn ghost" id="bucket-clear-selection">Clear</button>
+              <button type="button" class="bulk-btn" id="bucket-bulk-add" style="background: #3498db; color: #fff; border: none; font-weight: 800; border-radius: 10px;">⭐ Add ${count} to Favorites</button>
+            `;
+            grid.insertAdjacentElement('afterend', bar);
+
+            const clearBtn = document.getElementById('bucket-clear-selection');
+            if (clearBtn) clearBtn.onclick = () => {
+              const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]');
+              checkboxes.forEach(cb => cb.checked = false);
+              this._renderBulkBar();
+              this.globalSyncSelectAllState();
+            };
+            const addBtn = document.getElementById('bucket-bulk-add');
+            if (addBtn) addBtn.onclick = () => this.globalSaveSelectedDiscovery();
+          }
         },
 
         globalClearSelection() {

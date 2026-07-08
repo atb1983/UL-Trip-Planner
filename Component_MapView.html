@@ -249,9 +249,21 @@
     // Normalize the two forms into a single options object.
     let opts;
     if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
-      opts = arg1;
+      opts = JSON.parse(JSON.stringify(arg1)); // deep copy to allow mutations
     } else {
       opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
+    }
+
+    // Coerce coordinates to numbers where appropriate
+    if (opts.lat !== undefined && opts.lat !== null) opts.lat = parseFloat(opts.lat);
+    if (opts.lon !== undefined && opts.lon !== null) opts.lon = parseFloat(opts.lon);
+    if (opts.origin) {
+      if (opts.origin.lat !== undefined && opts.origin.lat !== null) opts.origin.lat = parseFloat(opts.origin.lat);
+      if (opts.origin.lon !== undefined && opts.origin.lon !== null) opts.origin.lon = parseFloat(opts.origin.lon);
+    }
+    if (opts.destination) {
+      if (opts.destination.lat !== undefined && opts.destination.lat !== null) opts.destination.lat = parseFloat(opts.destination.lat);
+      if (opts.destination.lon !== undefined && opts.destination.lon !== null) opts.destination.lon = parseFloat(opts.destination.lon);
     }
 
     // Per-mode validation.
@@ -261,7 +273,12 @@
         if (typeof globalShowToast === 'function') globalShowToast('No locations to show on the map.', 'error');
         return;
       }
-      const valid = opts.points.filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon));
+      const valid = opts.points.map(p => {
+        if (!p) return null;
+        const latVal = parseFloat(p.lat);
+        const lonVal = parseFloat(p.lon);
+        return { ...p, lat: latVal, lon: lonVal };
+      }).filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
       if (valid.length === 0) {
         if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'error');
         return;
@@ -269,15 +286,16 @@
       opts.points = valid;
     } else if (opts.mode === 'route') {
       if (!opts.origin || !opts.destination ||
-          typeof opts.origin.lat !== 'number' || typeof opts.origin.lon !== 'number' ||
-          typeof opts.destination.lat !== 'number' || typeof opts.destination.lon !== 'number') {
+          isNaN(opts.origin.lat) || isNaN(opts.origin.lon) ||
+          isNaN(opts.destination.lat) || isNaN(opts.destination.lon)) {
         console.warn('[MapView] route mode called with missing/invalid origin or destination');
         if (typeof globalShowToast === 'function') globalShowToast('Both a base and a destination with valid coordinates are needed for a route.', 'error');
         return;
       }
     } else {
       // single (default)
-      if (typeof opts.lat !== 'number' || typeof opts.lon !== 'number' || isNaN(opts.lat) || isNaN(opts.lon)) {
+      if (opts.lat === undefined || opts.lat === null || isNaN(opts.lat) ||
+          opts.lon === undefined || opts.lon === null || isNaN(opts.lon)) {
         console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
         if (typeof globalShowToast === 'function') globalShowToast('Map needs a validated location first.', 'error');
         return;
