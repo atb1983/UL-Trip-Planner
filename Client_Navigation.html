@@ -512,7 +512,10 @@ function globalExecuteMissionReady() {
     if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
   }, 500);
 
-  google.script.run.withFailureHandler(()=>{}).setMissionLockState(true);
+  // Phase 1 migration: fire-and-forget via API.rpc. The original used an
+  // empty withFailureHandler to swallow any RPC error — we preserve that
+  // semantic with `.catch(() => {})` so the deploy UX is unchanged.
+  window.API.rpc('setMissionLockState', true).catch(() => {});
 }
 window.globalExecuteMissionReady = globalExecuteMissionReady;
 
@@ -540,7 +543,8 @@ function globalExecuteMissionUnlock() {
 
   globalSwitchMainTab('gear');
   if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
-  google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  // Phase 1 migration: see sibling call in globalExecuteMissionReady.
+  window.API.rpc('setMissionLockState', false).catch(() => {});
   if (window.globalShowToast) globalShowToast("Mission Unlocked");
 }
 window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;

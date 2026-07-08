@@ -46,23 +46,25 @@
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 
-  function globalAddAstroEventToCalendar(el, name, iso) {
+  async function globalAddAstroEventToCalendar(el, name, iso) {
     const original = el.innerHTML;
     el.style.pointerEvents = 'none';
     el.innerHTML = '⏳';
 
-    google.script.run
-      .withSuccessHandler(() => {
-        el.innerHTML = '✅';
-        globalShowToast('Success: ' + name + ' added to calendar.');
-        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-      })
-      .withFailureHandler((err) => {
-        el.innerHTML = '❌';
-        globalShowToast('Error: ' + err.message, 'error');
-        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-      })
-      .addAstroEventToCalendar(name, iso);
+    // Phase 1 migration: await API.rpc instead of the chained
+    // withSuccessHandler / withFailureHandler pattern. The polyfill in
+    // Global_Core.html stays in place for the ~40 unmigrated call sites
+    // but this one now uses the modern async/await path.
+    try {
+      await window.API.rpc('addAstroEventToCalendar', name, iso);
+      el.innerHTML = '✅';
+      globalShowToast('Success: ' + name + ' added to calendar.');
+    } catch (err) {
+      el.innerHTML = '❌';
+      globalShowToast('Error: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+    }
   }
   window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
 

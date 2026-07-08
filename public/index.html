@@ -7706,23 +7706,25 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   }
   window.globalOpenGoogleCalendarEvent = globalOpenGoogleCalendarEvent;
 
-  function globalAddAstroEventToCalendar(el, name, iso) {
+  async function globalAddAstroEventToCalendar(el, name, iso) {
     const original = el.innerHTML;
     el.style.pointerEvents = 'none';
     el.innerHTML = '⏳';
 
-    google.script.run
-      .withSuccessHandler(() => {
-        el.innerHTML = '✅';
-        globalShowToast('Success: ' + name + ' added to calendar.');
-        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-      })
-      .withFailureHandler((err) => {
-        el.innerHTML = '❌';
-        globalShowToast('Error: ' + err.message, 'error');
-        setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
-      })
-      .addAstroEventToCalendar(name, iso);
+    // Phase 1 migration: await API.rpc instead of the chained
+    // withSuccessHandler / withFailureHandler pattern. The polyfill in
+    // Global_Core.html stays in place for the ~40 unmigrated call sites
+    // but this one now uses the modern async/await path.
+    try {
+      await window.API.rpc('addAstroEventToCalendar', name, iso);
+      el.innerHTML = '✅';
+      globalShowToast('Success: ' + name + ' added to calendar.');
+    } catch (err) {
+      el.innerHTML = '❌';
+      globalShowToast('Error: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      setTimeout(() => { el.innerHTML = original; el.style.pointerEvents = 'auto'; }, 2000);
+    }
   }
   window.globalAddAstroEventToCalendar = globalAddAstroEventToCalendar;
 
@@ -8021,7 +8023,8 @@ const globalPreferenceManager = {
 window.globalPreferenceManager = globalPreferenceManager;
 </script>
 
-  <script>
+  <script src="js/api.service.js"></script>
+<script>
 // Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
 if (typeof google === 'undefined') {
   function createRunner(successHandler, failureHandler, userObject) {
@@ -28407,7 +28410,10 @@ function globalExecuteMissionReady() {
     if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
   }, 500);
 
-  google.script.run.withFailureHandler(()=>{}).setMissionLockState(true);
+  // Phase 1 migration: fire-and-forget via API.rpc. The original used an
+  // empty withFailureHandler to swallow any RPC error — we preserve that
+  // semantic with `.catch(() => {})` so the deploy UX is unchanged.
+  window.API.rpc('setMissionLockState', true).catch(() => {});
 }
 window.globalExecuteMissionReady = globalExecuteMissionReady;
 
@@ -28435,7 +28441,8 @@ function globalExecuteMissionUnlock() {
 
   globalSwitchMainTab('gear');
   if (window.globalUpdateActiveMissionBadgeVisibility) globalUpdateActiveMissionBadgeVisibility();
-  google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  // Phase 1 migration: see sibling call in globalExecuteMissionReady.
+  window.API.rpc('setMissionLockState', false).catch(() => {});
   if (window.globalShowToast) globalShowToast("Mission Unlocked");
 }
 window.globalExecuteMissionUnlock = globalExecuteMissionUnlock;
@@ -29918,14 +29925,18 @@ function globalSetSoloTeam(val) {
  * Application lifecycle, error handling, storage, and external syncs.
  */
 
-function globalOpenGearSheet() {
-  google.script.run
-    .withSuccessHandler(url => {
-      if (url) window.open(url, '_blank');
-      else globalShowToast("Could not open gear sheet.", "error");
-    })
-    .withFailureHandler(globalHandleGlobalError)
-    .getSheetUrl();
+async function globalOpenGearSheet() {
+  // Phase 1 migration: await API.rpc instead of the chained
+  // withSuccessHandler / withFailureHandler pattern. globalHandleGlobalError
+  // is preserved as the catch-side handler so the existing
+  // error-overlay / loader-hide UX is unchanged.
+  try {
+    const url = await window.API.rpc('getSheetUrl');
+    if (url) window.open(url, '_blank');
+    else globalShowToast("Could not open gear sheet.", "error");
+  } catch (err) {
+    globalHandleGlobalError(err);
+  }
 }
 window.globalOpenGearSheet = globalOpenGearSheet;
 
@@ -30788,10 +30799,12 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
   // Refresh Dashboard Metrics and all relevant footers
   if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
 
-  // Persist to Server in a single batch call
-  google.script.run
-    .withFailureHandler(err => console.error("Batch Packing Sync Failed:", err))
-    .toggleMultipleItemsPacked(itemsToToggleNames, targetPackedState);
+  // Persist to Server in a single batch call (Phase 1 migration: fire-and-
+  // forget via the API.rpc Promise. globalProcessPackingAction is sync,
+  // so we can't `await` here — `.catch()` preserves the original
+  // console.error side-effect without making the function async).
+  window.API.rpc('toggleMultipleItemsPacked', itemsToToggleNames, targetPackedState)
+    .catch(err => console.error("Batch Packing Sync Failed:", err));
 }
 
 /**
