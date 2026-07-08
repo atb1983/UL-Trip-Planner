@@ -394,6 +394,82 @@
       .spinner { width: 40px; height: 40px; border: 3px solid rgba(52, 152, 219, 0.1); border-top: 3px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
       @keyframes spin { 100% { transform: rotate(360deg); } }
 
+      /* ===== BUCKET FULLSCREEN MODE =====
+         Mirrors the data-prefs-fullscreen-btn pattern. The parent overlay
+         picks up a `.bucket-fullscreen` class so this stylesheet (which
+         only loads inside the dialog iframe) can target it via
+         #webapp-modal-overlay.bucket-fullscreen. */
+      #webapp-modal-overlay.bucket-fullscreen .modal-content {
+        border: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0 !important;
+      }
+      #webapp-modal-overlay.bucket-fullscreen .modal-body,
+      #webapp-modal-overlay.bucket-fullscreen #modal-body {
+        max-height: calc(100vh - 55px) !important;
+        height: calc(100vh - 55px) !important;
+      }
+      #webapp-modal-overlay.bucket-fullscreen #modal-body iframe {
+        height: 100% !important;
+      }
+      /* Inside the iframe: pin header + tab nav, scroll the list, anchor
+         the bottom action bar. Eliminates the double-scrollbar that an
+         un-refactored iframe would otherwise produce. */
+      #webapp-modal-overlay.bucket-fullscreen .search-center-header { flex: 0 0 auto; }
+      #webapp-modal-overlay.bucket-fullscreen .tab-navigation { flex: 0 0 auto; }
+      #webapp-modal-overlay.bucket-fullscreen #placesGrid,
+      #webapp-modal-overlay.bucket-fullscreen #discovery-picker-list {
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+      #webapp-modal-overlay.bucket-fullscreen #discovery-actions-footer { flex: 0 0 auto; }
+      #webapp-modal-overlay.bucket-fullscreen body { overflow: hidden; }
+
+      /* The fullscreen toggle button is INJECTED into the parent's
+         .modal-header, so it lives outside the iframe's stylesheet. Define
+         its look here as a global rule that walks up to the overlay.
+         Sized small (24x24) so it sits unobtrusively to the LEFT of the
+         trailing .modal-close X button — matching the compact icon-button
+         aesthetic of the rest of the dialog's toolbar buttons. */
+      [data-bucket-fullscreen-btn] {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #fff;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+        margin-left: auto;
+        margin-right: 6px;
+        flex-shrink: 0;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+        position: relative;
+        z-index: 10;
+        font-family: inherit;
+        opacity: 0.85;
+      }
+      [data-bucket-fullscreen-btn]:hover {
+        background: rgba(255, 255, 255, 0.22);
+        border-color: rgba(255, 255, 255, 0.45);
+        opacity: 1;
+      }
+      [data-bucket-fullscreen-btn]:active { transform: scale(0.95); }
+      @media (prefers-reduced-motion: reduce) {
+        [data-bucket-fullscreen-btn] { transition: none; }
+        [data-bucket-fullscreen-btn]:active { transform: none; }
+      }
 
       /* ===== BULK SELECT + ACTIONS BAR =====
          Sticky bottom bar that appears whenever the user has ticked at
@@ -496,19 +572,9 @@
         <div style="font-size: 52px; margin-bottom: 25px; filter: drop-shadow(0 0 15px rgba(52, 152, 219, 0.4));">🧭</div>
         <h3 style="color: #fff; font-weight: 900; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;">Set Your Adventure Base</h3>
         <p style="color: #777; font-size: 13px; line-height: 1.6; max-width: 320px; margin: 0 auto;">
-            Enter a location and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
+            Enter a location above and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
             This creates the anchor point for your saved favorites and discovery scans.
         </p>
-        <!-- Inline location input so the user can validate the base right from
-             this empty state without scrolling up to the header. Uses a
-             different prefix (`emptyRef`) than the header input (`modalRef`)
-             to avoid duplicate DOM ids; both inputs write to the same
-             `user_location_coords` / `user_location_name` localStorage keys
-             so they stay in sync across validations. Rendered (but hidden)
-             by globalInit regardless of whether the empty state is showing,
-             so the user can always validate from whichever surface is
-             currently visible. -->
-        <div id="empty-state-loc-input-slot" style="margin: 24px auto 0; max-width: 400px;"></div>
     </div>
 
     <!-- Main Tab Navigation -->
@@ -532,11 +598,10 @@
         <!-- Bulk select-all: ticks every visible saved card. The
         indeterminate state is set by globalSyncSelectAllStateSaved
         when at least one (but not all) cards are checked. -->
-   <!-- "All" toolbar checkbox removed in v2: the master select-all now lives
-        in the indigo "SELECT ALL FAVOURITES" header card rendered at the top
-        of #placesGrid (see globalRender). The toolbar pill was duplicative
-        and split user attention. The same #saved-select-all id is reused
-        there so globalSyncSelectAllStateSaved keeps working unchanged. -->
+   <label class="bulk-select-all" title="Select all favourites" style="display: inline-flex; align-items: center; gap: 6px; height: 43px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); cursor: pointer; user-select: none; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #aaa;">
+     <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
+     <span>All</span>
+   </label>
 
         <div class="search-container">
           <label class="search-icon" for="searchInput">🔍</label>
@@ -553,13 +618,13 @@
              and auto-fitting the viewport. Hidden for free users. The map
              feature itself is also Pro-gated, so this is a discoverability
              + UX win — free users get no entry point. -->
-        <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map" aria-label="View all favorites on map"
+        <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)" aria-label="View all favorites on map"
           onclick="(function(){
-            const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
-              ? window.parent.globalIsMapPluginEnabled()
-              : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
-            if (!isMapPluginEnabled) {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is disabled. Toggle it on in Preferences → Plugins.', 'error');
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            if (!isProUser) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
               return;
             }
             const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
@@ -621,20 +686,24 @@
              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
                   oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 40px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
          </div>
-         <!-- "View All on Map" (Pro) — moved here in v2 from the bottom
-              footer so it sits next to the search/filter (mirrors the
-              favourites-tab btnViewAllSaved placement). Opens the in-app
-              map in multi-point mode with a pin on every discovery result.
-              Hidden for free users (gated by globalIsMapPluginEnabled in
-              globalInit). Click handler identical to the previous footer
-              version; ID preserved so #btnViewAllDiscovery is still found
-              by the display-flip in globalInit. -->
+       </div>
+
+       <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
+         <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
+           Set a search center above,<br>then find interesting places nearby.
+         </div>
+       </div>      <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
+         <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
+              mode with a pin on every discovery result. Hidden for free
+              users. The discovery items are read from the bucket's
+              pendingDiscovery state at click time so the list is always
+              current with the user's last scan. -->
          <button type="button" id="btnViewAllDiscovery" onclick="(function(){
-            const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
-              ? window.parent.globalIsMapPluginEnabled()
-              : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
-            if (!isMapPluginEnabled) {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is disabled. Toggle it on in Preferences → Plugins.', 'error');
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            if (!isProUser) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
               return;
             }
             const pending = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.pendingDiscovery) || [];
@@ -651,23 +720,11 @@
             }
             window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
          })()"
-         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;" title="View all discovery results on a map">
-           <span style="font-size: 14px;">🗺️</span>
+         style="display: none; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; margin: 0 0 10px 0; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer;" title="View all discovery results on a map (Pro)">
+           <span style="font-size: 16px;">🗺️</span>
            <span>View All on Map</span>
+           <span style="font-size: 8px; padding: 2px 6px; border-radius: 3px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
          </button>
-       </div>
-
-       <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
-         <div id="picker-initial-msg" style="padding: 80px 40px; text-align: center; color: #666; font-size: 13px; font-weight: 600; line-height: 1.6;">
-           Set a search center above,<br>then find interesting places nearby.
-         </div>
-       </div>      <div id="discovery-actions-footer" class="hidden" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #333;">
-         <!-- "View All on Map" button moved UP into the discovery toolbar in v2
-              (next to the results filter input, see #modalFilterContainer) so
-              users see it BEFORE scrolling to the bottom. The footer is now
-              reserved for the list-end action ("Add Selected to Favorites").
-              Click handler + styles live in the toolbar location; js side
-              still flips display via getElementById('btnViewAllDiscovery'). -->
          <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
       </div>
     </div>
@@ -696,23 +753,13 @@
        *
        * @param {number} lat
        * @param {number} lon
-       * @param {string} name - JSON-stringified then HTML-encoded so the
-       *   surrounding double-quoted `onclick` attribute stays valid even
-       *   for names containing commas, apostrophes, or other reserved chars
-       *   (e.g. "Alicante, Valencian Community, ES")
-       * @param {boolean} isMapPluginEnabled - when false, returns '' (button hidden)
-       * @returns {string} the button HTML, or '' if the map plugin is disabled
+       * @param {string} name - will be JSON-stringified into a JS-safe literal
+       * @param {boolean} isProUser - when false, returns '' (button hidden)
+       * @returns {string} the button HTML, or '' if the user isn't Pro
        */
-      function _renderInAppMapBtn(lat, lon, name, isMapPluginEnabled) {
-        if (!isMapPluginEnabled) return '';
-        // Encode the JSON-stringified name's inner double quotes as
-        // `&quot;`. Browsers decode HTML entities inside attribute values,
-        // so JS receives `"..."` at runtime — the surrounding `onclick=""`
-        // attribute stays structurally intact. Without this, any name with
-        // a comma or quote (very common for geocoded places) truncates
-        // the onclick handler early and the button silently breaks.
-        const safeName = JSON.stringify(name).replace(/"/g, '&quot;');
-        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${safeName})" title="View in app map">🗺️</div>`;
+      function _renderInAppMapBtn(lat, lon, name, isProUser) {
+        if (!isProUser) return '';
+        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${JSON.stringify(name)})" title="View in app map (Pro)">🗺️</div>`;
       }
 
       window.globalBucketActions = {
@@ -849,18 +896,9 @@
          * Invalidate the cached discovery scan whenever the basecamp changes
          * — otherwise a stale scan from another trip can linger and show
          * results anchored at the wrong coordinates.
-         *
-         * @param {string} val - the typed value (from the input event)
-         * @param {HTMLInputElement} input - REQUIRED: the input element the
-         *   event came from. Passed by `_initLocationInput` so the RIGHT
-         *   input's `dataset.validated` flag flips when cleared. The
-         *   previous version hard-coded `modalRef-in` here, which silently
-         *   flipped the wrong input's flag when the listener fired from
-         *   the shared empty-state input. Required (not optional) so a
-         *   future caller that forgets to pass it fails loudly at the
-         *   call site rather than reintroducing that asymmetry.
          */
-        globalHandleCenterChange(val, input) {
+        globalHandleCenterChange(val) {
+          const input = document.getElementById('modalRef-in');
           if (!val) {
             if (input) input.dataset.validated = 'false';
             this.globalHideTabs();
@@ -903,23 +941,21 @@
           console.log("> [PLACES] Establishing Data Link...");
           if (this.state.isBusy) return;
 
-          // Map-plugin enablement for the in-app map entry-point buttons
-          // (saved view toolbar + discovery view footer). Defaults to
-          // enabled so the feature stays usable until a real source-of-truth
-          // subscription gate is wired in. Honors the user's `plugin_map`
-          // toggle in Preferences AND the developer-test `map_force_free`
-          // override (both default-enabled). Buttons default to `display:
-          // none` in the static HTML so a JS failure doesn't leave dead
-          // buttons visible.
+          // Pro-gate the in-app map entry-point buttons (saved view toolbar +
+          // discovery view footer). Defaults to Pro so the feature stays
+          // usable until a real client-side pro check is wired in. Matches
+          // the per-card `inAppMapBtnHtml` pattern used elsewhere in this
+          // file. The buttons default to `display: none` in the static
+          // HTML so a JS failure doesn't leave dead buttons visible.
           try {
-            const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
-              ? window.parent.globalIsMapPluginEnabled()
-              : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
             const savedBtn = document.getElementById('btnViewAllSaved');
-            if (savedBtn) savedBtn.style.display = isMapPluginEnabled ? 'flex' : 'none';
+            if (savedBtn) savedBtn.style.display = isProUser ? 'flex' : 'none';
             const discBtn = document.getElementById('btnViewAllDiscovery');
-            if (discBtn) discBtn.style.display = isMapPluginEnabled ? 'flex' : 'none';
-          } catch (e) { /* parent or helper unavailable — leave buttons hidden (safe default) */ }
+            if (discBtn) discBtn.style.display = isProUser ? 'flex' : 'none';
+          } catch (e) { /* parent or Pro helper unavailable — leave buttons hidden (safe default) */ }
 
           // 1. Load from Local Storage (Primary source per UserProperties Policy)
           this.state.items = this._loadFromStorage();
@@ -962,46 +998,32 @@
             this.renderSkeletons('placesGrid');
           }
 
-          // 2. Reference Point Component — header input (always visible) +
-          //    empty-state input (visible only in "Set Your Adventure Base"
-          //    state). Both share the same localStorage keys, so validating
-          //    from either updates the other on the next render. The helper
-          //    also wires up the `globalHandleCenterChange` listener so
-          //    typing a new base invalidates any cached discovery scan.
-          // Helper call: header input (always visible). Its restore, if
-          // any, drives the dialog's init-time transition into the tabbed
-          // view (sets state.coords + render + showTabs).
-          this._initLocationInput('main-loc-input-slot', 'modalRef', (res) => {
-            this.state.coords = { lat: res.lat, lon: res.lon };
-            this.globalRender();
-            this.globalShowTabs();
-          });
+          // 2. Reference Point Component Injection & Initialization
+          const locSlot = document.getElementById('main-loc-input-slot');
 
-          // Helper call: empty-state input (visible only when the cached
-          // base is missing). Shares storage with the header, so its
-          // cold-init restore would otherwise re-run the same render +
-          // showTabs the header just did. Skip the restore callback so
-          // the dialog transitions once, not twice. The input itself is
-          // still wired (so user-driven validation via globalSave
-          // LocationToStorage + detection.onResolve still fires this
-          // callback below); validation in either direction keeps both
-          // inputs in sync because both flow through the same localStorage.
-          this._initLocationInput('empty-state-loc-input-slot', 'emptyRef', (res) => {
-            this.state.coords = { lat: res.lat, lon: res.lon };
-            // Component_LocationInput's onResolve pipeline calls
-            // `globalSaveLocationToStorage('emptyRef')` right before this
-            // callback, which writes the validated base into the SHARED
-            // `user_location_coords` / `user_location_name` localStorage
-            // keys. Re-reading from those keys via `globalRestoreLocation
-            // FromStorage` updates the header input's value + dataset via
-            // the SAME code path used on cold init (hand-writing
-            // `input.value` / `input.dataset.*` fields here would drift
-            // the moment the LocationInput contract gains a new dataset
-            // key, e.g. country/region).
-            globalRestoreLocationFromStorage('modalRef');
-            this.globalRender();
-            this.globalShowTabs();
-          }, { skipRestoreCallback: true });
+          if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
+             locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
+
+             globalInitLocationComponent('modalRef', (res) => {
+                this.state.coords = { lat: res.lat, lon: res.lon };
+                this.globalRender();
+                this.globalShowTabs();
+             });
+
+             const restored = globalRestoreLocationFromStorage('modalRef');
+
+             if (restored) {
+               this.state.coords = restored.coords;
+               this.globalShowTabs();
+               this.globalRender(); // Re-render with calculated distances
+             }
+
+             const input = document.getElementById('modalRef-in');
+             if (input) {
+               input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
+               if (input.value) this.globalHandleCenterChange(input.value);
+             }
+          }
 
           // 3. Initial Render
           this.globalRender(newItemName);
@@ -1013,103 +1035,6 @@
           }
 
           document.getElementById('loading-overlay').classList.add('hidden');
-        },
-
-        /**
-         * Wire up a Component_LocationInput instance in the given slot.
-         * Shared between the header input (`modalRef`, always visible) and
-         * the empty-state input (`emptyRef`, visible only in the "Set Your
-         * Adventure Base" state). Both inputs share the same
-         * `user_location_coords` / `user_location_name` localStorage keys
-         * via `globalSaveLocationToStorage`, so they stay in sync across
-         * validations.
-         *
-         * @param {string} slotId - DOM id of the wrapper div to inject into
-         * @param {string} prefix - per-instance id prefix the component
-         *   uses to namespace its DOM ids (e.g. `${prefix}-in`,
-         *   `${prefix}-validate-btn`)
-         * @param {(res: {name: string, lat: number, lon: number}) => void} onResolve
-         *   - fired on validation success (and on cold-init restore unless
-         *   `skipRestoreCallback` is set). Responsible for setting
-         *   `state.coords`, calling `globalRender()` and `globalShowTabs()`.
-         * @param {Object} [options]
-         * @param {boolean} [options.skipRestoreCallback=false] - when true,
-         *   the input is still wired up and its value is still restored
-         *   from localStorage, but the cold-init restore does NOT fire
-         *   `onResolve`. Used by the empty-state input (which shares
-         *   storage with the header input) so the dialog's init-time
-         *   transition runs once via the header instead of twice.
-         *
-         * Steps:
-         *   1. Resolve `globalGetLocationInputHtml` / `globalInitLocation
-         *      Component` / `globalRestoreLocationFromStorage` with the
-         *      `window.parent → window` fallback Component_LocationInput
-         *      uses for its own helpers. Bail out if any of the three is
-         *      unavailable (e.g. dialog opened outside both the GAS
-         *      parent context AND without Component_LocationInput
-         *      included).
-         *   2. Inject the LocationInput HTML into the slot.
-         *   3. Bind the component's resolve pipeline to the caller's
-         *      `onResolve`.
-         *   4. Restore any stored location. Fire `onResolve` only if not
-         *      suppressed — keeps init-time restore and runtime
-         *      validation symmetric.
-         *   5. Wire up `globalHandleCenterChange` to the `input` event so
-         *      typing a new base invalidates any cached discovery scan.
-         *      Skip the initial synchronous fire when the input's value
-         *      was just restored (`dataset.validated === 'true'`); the
-         *      restore step already considered the discovery cache (which
-         *      is null at init) and re-firing would be a no-op.
-         */
-        _initLocationInput(slotId, prefix, onResolve, options = {}) {
-          const slot = document.getElementById(slotId);
-          if (!slot) return;
-
-          // Component_LocationInput attaches its functions to this dialog's
-          // own `window`, not the parent window. In a GAS HtmlService iframe
-          // `window.parent` is the GAS host page (which doesn't have these
-          // helpers), so the original hard-coded
-          // `window.parent.globalGetLocationInputHtml` check returned early
-          // and the slot stayed empty — leaving the user on the empty state
-          // even when the local cache had a valid base. Match the same
-          // parent → local fallback pattern that Component_LocationInput
-          // itself uses for `globalIsMapPluginEnabled` and
-          // `globalOpenMapView`. Apply uniformly to all three helpers so
-          // the wiring is robust in any context the dialog is loaded into.
-          const resolveOnWindow = (key) => (window.parent && typeof window.parent[key] === 'function')
-            ? window.parent[key]
-            : (typeof window[key] === 'function' ? window[key] : null);
-          const getHtmlFn = resolveOnWindow('globalGetLocationInputHtml');
-          const initFn = resolveOnWindow('globalInitLocationComponent');
-          const restoreFn = resolveOnWindow('globalRestoreLocationFromStorage');
-
-          if (typeof getHtmlFn !== 'function' || typeof initFn !== 'function' || typeof restoreFn !== 'function') return;
-
-          slot.innerHTML = getHtmlFn({ prefix, height: '48px' });
-          initFn(prefix, onResolve);
-
-          const restored = restoreFn(prefix);
-          if (restored && !options.skipRestoreCallback) {
-            onResolve({ name: restored.name, lat: restored.coords.lat, lon: restored.coords.lon });
-          }
-
-          const input = document.getElementById(`${prefix}-in`);
-          if (input) {
-            // Pass the actual input element as the second arg so the
-            // handler flips the RIGHT input's `dataset.validated` flag
-            // when the user clears the field (the helper attaches this
-            // listener to both `modalRef` and `emptyRef` inputs and the
-            // handler used to be hard-coded to `modalRef-in`).
-            input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value, e.target));
-            // Skip the initial fire when the value was just restored —
-            // `dataset.validated === 'true'` proves the discovery-cache
-            // check already considered this value at restore time, so
-            // re-running it is a no-op that costs one extra handler call
-            // per input on every dialog open.
-            if (input.value && input.dataset.validated !== 'true') {
-              this.globalHandleCenterChange(input.value, input);
-            }
-          }
         },
 
         /**
@@ -1311,14 +1236,14 @@
           const btnAdd = document.getElementById('btnDiscoveryAdd');
           const filterRow = document.getElementById('modalFilterContainer');
 
-          // Map-plugin enablement (same pattern as globalRender). The per-card
-          // button HTML is computed INSIDE the .map() callback below where
-          // `item` is in scope. A previous version declared the template at
-          // this top-level scope, which threw a `ReferenceError: item is not
-          // defined` and crashed the discovery picker render.
-          const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
-            ? window.parent.globalIsMapPluginEnabled()
-            : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
+          // Pro gate for the in-app map action (same pattern as globalRender).
+          // The per-card button HTML is computed INSIDE the .map() callback
+          // below where `item` is in scope. A previous version declared the
+          // template at this top-level scope, which threw a `ReferenceError:
+          // item is not defined` and crashed the discovery picker render.
+          const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+            ? window.parent.globalIsProUser()
+            : true;
 
           if (!container) return;
 
@@ -1362,13 +1287,12 @@
               </div>
             </div>
           ` + candidates.map((item, idx) => {
-            // Per-item plugin-gated in-app map button. Computed HERE so the
+            // Per-item Pro-gated in-app map button. Computed HERE so the
             // template literal can reference `item`, which only exists at
-            // this scope. The `isMapPluginEnabled` const from the outer
-            // function is captured via closure. Moved from the function top
-            // after a ReferenceError crashed the entire discovery picker
-            // render.
-            const inAppMapBtnHtml = _renderInAppMapBtn(item.lat, item.lon, item.name, isMapPluginEnabled);
+            // this scope. The `isProUser` const from the outer function is
+            // captured via closure. Moved from the function top after a
+            // ReferenceError crashed the entire discovery picker render.
+            const inAppMapBtnHtml = _renderInAppMapBtn(item.lat, item.lon, item.name, isProUser);
             const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
 const distHtml = (dVal !== null)
   ? `<span class="dist-badge">📍 ${dVal}km</span>`
@@ -1411,9 +1335,7 @@ const distHtml = (dVal !== null)
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
                   <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
-                  <!-- See favourites per-card 📍 fix above — use native <a target="_blank"> to bypass
-                       the sandboxed-iframe popup blocker that silently no-ops window.open(). -->
-                  <a class="btn-icon" href="https://www.google.com/maps/search/?api=1&amp;query=${item.lat},${item.lon}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" title="View on Map">📍</a>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -1581,20 +1503,23 @@ const distHtml = (dVal !== null)
           const countEl = document.getElementById('archive-count');
           const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
 
-          // Map-plugin enablement for the per-card "View in app map" button.
-          // The dialog runs in an iframe-like HtmlService context, so reach
-          // the parent's `globalIsMapPluginEnabled` via window.parent first
-          // with a local-window fallback for the standalone bundle. The
-          // per-card button HTML (inAppMapBtnHtml) is computed INSIDE the
-          // for loop below, after `const p = filtered[i]`, because the
-          // template literal needs access to that loop variable. A previous
-          // version declared the template at this top-level scope, which
-          // threw a `ReferenceError: p is not defined` and crashed
-          // globalRender — which is exactly what made the saved list appear
-          // empty.
-          const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
-            ? window.parent.globalIsMapPluginEnabled()
-            : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+          // like HtmlService context, so reach the parent's globalIsProUser
+          // via window.parent. Defaults to true so the feature stays usable
+          // until a real pro check is wired in.
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+        // like HtmlService context, so reach the parent's globalIsProUser
+        // via window.parent. Defaults to true so the feature stays usable
+        // until a real pro check is wired in. The per-card button HTML
+        // (inAppMapBtnHtml) is computed INSIDE the for loop below, after
+        // `const p = filtered[i]`, because the template literal needs
+        // access to that loop variable. A previous version declared the
+        // template at this top-level scope, which threw a `ReferenceError:
+        // p is not defined` and crashed globalRender — which is exactly
+        // what made the saved list appear empty.
+        const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+          ? window.parent.globalIsProUser()
+          : true;
 
           const q = this.state.query.toLowerCase();
           this.globalSortItems();
@@ -1652,11 +1577,11 @@ const distHtml = (dVal !== null)
             card.className = 'place-card';
             card.style.animationDelay = (i * 0.03) + 's';
 
-            // Per-card plugin-gated in-app map button. Computed HERE
-            // (inside the for loop) so the template literal can reference
-            // `p`, which only exists at this scope. Moved from the function
+            // Per-card Pro-gated in-app map button. Computed HERE (inside
+            // the for loop) so the template literal can reference `p`,
+            // which only exists at this scope. Moved from the function
             // top after a ReferenceError crashed the entire render.
-            const inAppMapBtnHtml = _renderInAppMapBtn(p.lat, p.lon, p.name, isMapPluginEnabled);
+            const inAppMapBtnHtml = _renderInAppMapBtn(p.lat, p.lon, p.name, isProUser);
 
             // Real-time Search Highlighting — only emit text if every char in
             // `q` survives escapeRegExp; otherwise the highlight is dropped
@@ -1676,12 +1601,8 @@ const distHtml = (dVal !== null)
             const dVal = p.dist !== undefined ? p.dist : p.distance;
             const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📍 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 unknown</div>';
             const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect('${p.name.replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
-            // Star-toggle (favStarBtn) removed — the In-App Map plugin is the
-            // only "favorite" mechanism now that the map feature is gated
-            // explicitly via the user's plugin toggle. The corresponding
-            // `globalToggleFavorite` method and `srv.updateFavoritePlace`
-            // server RPC are kept (server is part of the public API).
             const isFav = !!p.isFavorite;
+            const favStarBtn = `<div class="btn-icon fav-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite('${p.name.replace(/'/g, "\\'")}', ${!isFav}, this)" title="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-label="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-pressed="${isFav ? 'true' : 'false'}">${isFav ? '⭐' : '☆'}</div>`;
             const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki">🌐</div>` : '';
 
             const isSelected = this.state.selectedItems && this.state.selectedItems.has(p.name);
@@ -1714,13 +1635,9 @@ const distHtml = (dVal !== null)
               </div>
               </div>
               <div class="card-actions">
+                ${favStarBtn}
                 <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
-                <!-- Native <a target="_blank"> instead of window.open() inside an onclick:
-                     this dialog iframe (sandboxed HtmlService) blocks window.open() popup requests
-                     unless the user explicitly clicks "allow" each time. A real <a target="_blank">
-                     navigates the browser natively and is not popup-blocked. rel="noopener noreferrer"
-                     also stops the new tab from getting window.opener access (security best practice). -->
-                <a class="btn-icon" href="https://www.google.com/maps/search/?api=1&amp;query=${p.lat},${p.lon}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation();" title="View on Google Maps">📍</a>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
                 <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove('${p.name.replace(/'/g, "\\'")}', this)" title="Delete Spot">🗑️</div>
@@ -1734,25 +1651,6 @@ const distHtml = (dVal !== null)
             frag.appendChild(card);
           }
           container.innerHTML = '';
-          // v2: prepend the SELECT ALL FAVOURITES header card (mirrors the
-          // discovery-picker "✅ SELECT ALL SPOTS" pattern). Master checkbox
-          // keeps the #saved-select-all id so existing toggle/sync
-          // functions still work. Hidden when filtered.length === 0 so
-          // the empty-state placeholder stays uncluttered.
-          if (filtered.length > 0) {
-            const headerHtml = `
-              <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; min-height: 60px; background: rgba(52, 152, 219, 0.1); border-color: rgba(52, 152, 219, 0.3);">
-                <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
-                  <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
-                  <div>
-                    <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL FAVOURITES</div>
-                    <div class="place-desc" style="padding-bottom: 8px;">${filtered.length} unique ${filtered.length === 1 ? 'favourite' : 'favourites'} identified</div>
-                  </div>
-                </div>
-              </div>
-            `;
-            container.insertAdjacentHTML('beforeend', headerHtml);
-          }
           container.appendChild(frag);
 
           // Append the "Load more" sentinel if there are more items. Uses
@@ -1880,6 +1778,46 @@ const distHtml = (dVal !== null)
 
         globalCopyCoords(lat, lon) {
           this.globalCopy(`${lat}, ${lon}`, "Coordinates copied!");
+        },
+
+        globalToggleFavorite(name, isFav, el) {
+          // Updated to call the new `updateFavoritePlace` server RPC
+          // (with a field whitelist that accepts only {isFavorite, ...}).
+          // The old `toggleFavoriteMarker` server function never existed —
+          // the previous code's "Sync Error" toast was the symptom of a
+          // dead path. The new server function was added in
+          // AppGlobals.js alongside this dialog change.
+          const srv = this.server;
+          if (!srv || typeof srv.updateFavoritePlace !== 'function') {
+            this.globalShowToast("Update RPC not available — please reload.", "error");
+            return;
+          }
+          const card = el ? el.closest('.place-card') : null;
+          if (card) card.classList.add('save-pulse');
+          // Immediate visual swap so the user gets instant feedback even
+          // before the server round-trip lands.
+          if (el) el.textContent = isFav ? '⭐' : '☆';
+
+          srv.withSuccessHandler(success => {
+            if (!success) {
+              if (card) card.classList.remove('save-pulse');
+              this.globalShowToast("Sync Error: Persistence failed.", "error");
+              return;
+            }
+            const item = this.state.items.find(i => i.name === name);
+            if (item) item.isFavorite = isFav;
+            this._saveToStorage(this.state.items);
+            this.globalSortItems();
+            // Re-render with a small delay so the save-pulse animation
+            // can finish first. Skipping the delay would just snap-rerender
+            // and the user wouldn't see the highlight ripple.
+            setTimeout(() => this.globalRender(), 600);
+            this.globalShowToast(isFav ? "⭐ Starred" : "☆ Unstarred");
+          }).withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Star Toggle");
+            if (card) card.classList.remove('save-pulse');
+            if (el) el.textContent = isFav ? '☆' : '⭐';
+          }).updateFavoritePlace(name, { isFavorite: isFav });
         },
 
         globalSaveNote(name, note, idx) {
@@ -2488,7 +2426,132 @@ const distHtml = (dVal !== null)
           this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as CSV.`);
         },
 
-    };
+        /** Trigger a browser download for a string payload. */
+        _downloadBlob(content, mime, filename) {
+          try {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {}
+            }, 200);
+          } catch (e) {
+            this.globalShowToast(`Download failed: ${e.message || e}`, 'error');
+          }
+        },
+
+        // ====================================================================
+        //  FULLSCREEN BUTTON (Preferences pattern)
+        // ====================================================================
+        /**
+         * Inject a fullscreen toggle button into the parent dialog's
+         * .modal-header. The button is a child of the PARENT, not the
+         * iframe, so its click events don't have to escape the iframe
+         * boundary. The toggle class is set on the parent overlay so
+         * the iframe-internal stylesheet (this file's <style> block) can
+         * restyle the iframe to fill the viewport.
+         *
+         * Persistence: localStorage.bucket_fullscreen. Re-applied on
+         * every fresh dialog open so the user's chosen layout survives
+         * closes + page loads (mirrors how past trip logs work).
+         *
+         * Cleanup: the parent's `globalCloseWebAppModal` already strips
+         * the injected button (it removes every non-title, non-close
+         * child of the .modal-header). The bucket-fullscreen class on
+         * the parent overlay is stripped by the pagehide hook below so
+         * the NEXT dialog doesn't open fullscreen-bleed.
+         */
+        globalInjectFullscreenButton() {
+          if (!window.parent || !window.parent.document) return;
+          let parentHeader = null;
+          try { parentHeader = window.parent.document.querySelector('#webapp-modal-overlay .modal-header'); } catch (e) { return; }
+          if (!parentHeader) return;
+          // Defensive cleanup of any stale button from a previous open
+          // of this same dialog (shouldn't happen in practice because
+          // the parent strips children on close, but it's a one-liner
+          // safety net for direct embed scenarios).
+          const stale = parentHeader.querySelector('[data-bucket-fullscreen-btn]');
+          if (stale) stale.remove();
+          // Re-apply persisted state before we measure "is it on now".
+          let isOn = false;
+          try { isOn = localStorage.getItem('bucket_fullscreen') === 'true'; } catch (e) {}
+          const btn = window.parent.document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-bucket-fullscreen-btn', '1');
+          btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+          btn.title = isOn ? 'Restore to normal size' : 'Expand to full screen';
+          btn.setAttribute('aria-label', btn.title);
+          btn.textContent = isOn ? '⤡' : '⛶';
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
+            this.globalToggleBucketFullscreen();
+          };
+          // Insert BEFORE the close button (which is the rightmost child
+          // of .modal-header). Falling back to appendChild if the close
+          // button is missing (defensive — it shouldn't be).
+          const closeBtn = parentHeader.querySelector('.modal-close');
+          if (closeBtn) parentHeader.insertBefore(btn, closeBtn);
+          else parentHeader.appendChild(btn);
+          // Re-apply on open so the saved size matches the previous session.
+          if (isOn) this._applyBucketFullscreen(true);
+        },
+
+        globalToggleBucketFullscreen() {
+          let isOn = false;
+          try {
+            const overlay = window.parent.document.getElementById('webapp-modal-overlay');
+            isOn = overlay && overlay.classList.contains('bucket-fullscreen');
+          } catch (e) {}
+          const next = !isOn;
+          this._applyBucketFullscreen(next);
+          try { localStorage.setItem('bucket_fullscreen', next ? 'true' : 'false'); } catch (e) {}
+        },
+
+        _applyBucketFullscreen(on) {
+          if (!window.parent || !window.parent.document) return;
+          try {
+            const overlay = window.parent.document.getElementById('webapp-modal-overlay');
+            const btn = window.parent.document.querySelector('[data-bucket-fullscreen-btn]');
+            if (overlay) overlay.classList.toggle('bucket-fullscreen', !!on);
+            if (btn) {
+              btn.textContent = on ? '⤡' : '⛶';
+              btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+              const t = on ? 'Restore to normal size' : 'Expand to full screen';
+              btn.title = t;
+              btn.setAttribute('aria-label', t);
+            }
+          } catch (e) { /* parent may be gone */ }
+        }
+      };
+
+
+      // Fire the fullscreen-button injection as soon as the dialog
+      // loads. Runs once per iframe lifetime; the parent's
+      // globalCloseWebAppModal strips the button when the user closes
+      // the dialog. The pagehide hook below strips the overlay's
+      // bucket-fullscreen class so the NEXT dialog doesn't open
+      // fullscreen-bleed if the user happened to be in fullscreen at
+      // close time.
+      document.addEventListener('DOMContentLoaded', () => {
+        window.globalBucketActions.globalInit();
+        // Defer one frame so the parent's modal-header is in the DOM
+        // (globalInit's server roundtrip briefly empties modal-body,
+        // and the header is part of the static modal template).
+        setTimeout(() => {
+          try { window.globalBucketActions.globalInjectFullscreenButton(); } catch (e) { console.warn('Bucket fullscreen injection failed:', e); }
+        }, 60);
+      });
+      window.addEventListener('pagehide', () => {
+        try {
+          const overlay = window.parent && window.parent.document && window.parent.document.getElementById('webapp-modal-overlay');
+          if (overlay) overlay.classList.remove('bucket-fullscreen');
+        } catch (e) { /* parent may be tearing down; no-op */ }
+      });
     </script>
   </body>
 </html>
