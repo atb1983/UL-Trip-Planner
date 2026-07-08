@@ -2901,8 +2901,239 @@ body {
     }
 .live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n</style>
 
-  <script src="/ApiKeyManager.js"></script>
-  <script src="/PluginsPresenter.js"></script>
+  <!-- Inlined ApiKeyManager.js (was <script src="/ApiKeyManager.js">).
+     See Dialog.html for the rationale; Firefox DevTools attempts to
+     resolve a source-map URL on external scripts that failed to
+     resolve inside the iframe, and the resulting empty-string URL
+     triggers URL constructor errors that flood the worker.
+     Inlining removes the external request entirely. -->
+<script>
+/**
+ * ApiKeyManager — minimal backward-compat shim.
+ *
+ * The full standalone API-key modal that used to live here is gone — API
+ * key entry has been folded into the Preferences hub's "API Keys" section
+ * (Component_Preferences.html, renderApiKeyCard).
+ *
+ * This file remains so the dozens of inline
+ *   onclick="...window.ApiKeyManager.showModal()..."
+ * handlers across the codebase keep working without rewriting each one.
+ *
+ * showModal() closes any open modal, opens Preferences at the "API Keys"
+ * section, and returns a Promise that resolves `true` once the user
+ * actually saves a key (so legacy callers can auto-retry their pending
+ * request) and `false` if they cancel/timeout (so the caller doesn't loop).
+ */
+const ApiKeyManager = {
+  showModal: function () {
+    // Snapshot the OpenWeather key truth-source so we can detect when it
+    // transitions from empty (locked) → configured (unlocked) while the
+    // user is editing inside Preferences.
+    const extractOpenWeather = () => {
+      try {
+        const fromGlobal = (window.currentPluginsApiKeys && window.currentPluginsApiKeys.openweather) || '';
+        if (fromGlobal && fromGlobal.trim().length) return fromGlobal;
+      } catch (_) {}
+      try {
+        return (window.globalGetUserApiKeys && window.globalGetUserApiKeys()) || '';
+      } catch (_) {}
+      return '';
+    };
+    const hadKeyOnEntry = (extractOpenWeather() || '').trim().length > 0;
+
+    if (typeof window.globalCloseWebAppModal === 'function') {
+      window.globalCloseWebAppModal();
+    }
+    setTimeout(() => {
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      }
+    }, 60);
+
+    return new Promise((resolve) => {
+      const startedAt = Date.now();
+      const ms = setInterval(() => {
+        const nowHasKey = (extractOpenWeather() || '').trim().length > 0;
+        if (nowHasKey && !hadKeyOnEntry) {
+          clearInterval(ms);
+          resolve(true);
+          return;
+        }
+        // Five-minute ceiling so we don't leak an interval if the user
+        // abandons the dialog without entering a key. The polling lives
+        // behind a settime(60) close → 800ms poll, so the cost is small.
+        if (Date.now() - startedAt > 5 * 60 * 1000) {
+          clearInterval(ms);
+          resolve(false);
+        }
+      }, 800);
+    });
+  }
+};
+window.ApiKeyManager = ApiKeyManager;
+
+</script>
+  <!-- Inlined PluginsPresenter.js (was <script src="/PluginsPresenter.js">).
+     Same rationale as ApiKeyManager.js above. -->
+<script>
+/**
+ * PluginsPresenter: Renders the Plugins UI and manages API key status.
+ */
+const PluginsPresenter = {
+  _plugins: [
+    {
+      id: 'openweather',
+      name: 'Live Weather & Forecasts',
+      description: 'Provides real-time weather data, multi-day forecasts, and atmospheric analysis from OpenWeatherMap.',
+      category: 'Meteorology',
+      keyRequired: 'openweather',
+      url: 'https://openweathermap.org/appid'
+    },
+    {
+      id: 'ipgeolocation',
+      name: 'Automatic Geolocation',
+      description: 'Auto-detects your current location based on your IP address to quickly initialize mission planning.',
+      category: 'Location Services',
+      keyRequired: 'ipgeolocation',
+      url: 'https://ipgeolocation.io/'
+    },
+    {
+      id: 'nasa',
+      name: 'Celestial Event Outlook',
+      description: 'Fetches data on meteor showers, eclipses, and near-earth objects from NASA APIs.',
+      category: 'Astronomy',
+      keyRequired: 'nasa',
+      url: 'https://api.nasa.gov/'
+    },
+    {
+      id: 'core',
+      name: 'Core Planning Engine',
+      description: 'The fundamental trip planning logic for gear, nutrition, and safety scoring. Always enabled.',
+      category: 'System',
+      keyRequired: null
+    }
+  ],
+
+  /**
+   * Fetches plugin data and their current API key status.
+   * @returns {Promise<Array<Object>>} A promise that resolves to the list of plugins with their status.
+   */
+  async getPluginsWithStatus() {
+    try {
+      const res = await fetch('/api/auth/api-keys');
+      const data = await res.json();
+      const userKeys = data.apiKeys || {};
+      const isDeveloper = data.isDeveloper || false;
+
+      return this._plugins.map(plugin => ({
+        ...plugin,
+        isEnabled: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
+        isConfigured: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
+        isDeveloper: isDeveloper
+      })).sort((a, b) => {
+        if (a.category < b.category) return -1;
+        if (a.category > b.category) return 1;
+        return a.name.localeCompare(b.name);
+      });
+    } catch (error) {
+      console.error('Failed to get plugin status:', error);
+      return this._plugins.map(p => ({ ...p, isEnabled: false, isConfigured: false, isDeveloper: false })).sort((a, b) => {
+        if (a.category < b.category) return -1; // No changes here
+        if (a.category > b.category) return 1;
+        return a.name.localeCompare(b.name);
+      });
+    }
+  },
+
+  /**
+   * Renders the complete HTML for the plugins section.
+   * @param {Array<Object>} plugins - The list of plugins with their status.
+   * @returns {string} The complete HTML string for the plugins UI.
+   */
+  render(plugins) {
+    const grouped = plugins.reduce((acc, p) => {
+      if (!acc[p.category]) acc[p.category] = [];
+      acc[p.category].push(p);
+      return acc;
+    }, {});
+
+    let html = '<div class="plugins-container">';
+    
+    // Add "Select All" checkbox
+    html += `
+      <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+        <input type="checkbox" id="select-all-plugins" onchange="window.PluginsPresenter.toggleSelectAll(this.checked)">
+        <label for="select-all-plugins" style="font-weight: bold; color: #eee;">Select All Plugins</label>
+      </div>`;
+    const sortedCategories = Object.keys(grouped).sort();
+
+    for (const category of sortedCategories) {
+      html += `<h3 class="plugins-category-title">${category}</h3>`;
+      html += grouped[category].map(p => this.renderPluginCard(p)).join('');
+    }
+    html += '</div>';
+    return html;
+  },
+
+  /**
+   * Renders a single plugin card.
+   * @param {Object} plugin - The plugin data object.
+   * @returns {string} HTML for a single plugin card.
+   */
+  renderPluginCard(plugin) {
+    const isSystemCore = !plugin.keyRequired;
+    const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
+    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
+    const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
+
+    // Add individual checkbox for each plugin
+    const selectionCheckbox = `<input type="checkbox" class="plugin-select-checkbox" data-plugin-id="${plugin.id}" ${isSystemCore || isDevVerified ? 'disabled' : ''}>`;
+
+    const statusIndicator = isSystemCore
+      ? `<div class="plugin-status" style="background-color: #2ecc71;">SYSTEM</div>`
+      : (isDevVerified ? `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`
+      : (plugin.isConfigured
+        ? `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`
+        : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`));
+    
+    // If in dev mode and key is required, show as verified
+    if (isDevVerified && plugin.keyRequired) {
+      statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`;
+    }
+
+    const ctaButton = isSystemCore
+      ? ''
+      : `<button class="plugin-cta-btn" ${actionHandler}>
+           ${plugin.isConfigured ? '✏️ Manage Keys' : '🔑 Add API Key'}
+         </button>`;
+
+    return `
+      <div class="plugin-card ${statusClass}">
+        <div class="plugin-card-header">
+          ${selectionCheckbox}
+          <span class="plugin-icon">🧩</span>
+          <h4 class="plugin-name">${plugin.name}</h4>
+          ${statusIndicator}
+        </div>
+        <p class="plugin-description">${plugin.description}</p>
+        <div class="plugin-card-footer">
+          <a href="${plugin.url || '#'}" target="_blank" class="plugin-link" style="${!plugin.url ? 'display:none;' : ''}">Learn More 🔗</a>
+          ${ctaButton}
+        </div>
+      </div>
+    `;
+  }
+  ,
+  /**
+   * Toggles the checked state of all individual plugin checkboxes.
+   */
+  toggleSelectAll(checked) {
+    document.querySelectorAll('.plugin-select-checkbox:not([disabled])').forEach(cb => cb.checked = checked);
+  }
+};
+
+window.PluginsPresenter = PluginsPresenter;
+</script>
 
 <script>
 window.NUTRITION_CONFIG = {
@@ -8811,16 +9042,22 @@ function globalGetLocationInputHtml(config = {}) {
   const height = config.height || '50px';
   const btnLabel = config.btnLabel || 'VALIDATE';
 
-  // Pro gate: hide the 🗺️ button entirely for free-tier users. The click
-  // is also gated inside globalOpenMapView (centralized gate), but a
-  // visible-but-dead button is misleading UX. The Pro check defaults to
-  // true (so the feature stays usable until a real pro check is wired in)
-  // and the user can force the free view by setting
-  // localStorage.map_force_free = 'true' to test the gate.
-  const isProUser = (typeof window !== 'undefined' && typeof window.globalIsProUser === 'function')
-    ? window.globalIsProUser()
-    : true;
-  const mapBtnHtml = isProUser
+  // Map plugin enablement: hide the 🗺️ button entirely when the user has
+  // toggled the In-App Map plugin off (or in the developer-test
+  // `localStorage.map_force_free = 'true'` override). The click is also
+  // gated inside globalOpenMapView (centralized gate), but a visible-but-
+  // dead button is misleading UX.
+  //
+  // Walk up to window.parent first. This component is loaded into a
+  // sandboxed HtmlService iframe by Dialog_SavedLocation.html, where
+  // Component_MapView.html (which defines `globalIsMapPluginEnabled`)
+  // lives on the parent window — not on this iframe's `window`. In the
+  // standalone bundled `public/index.html` build the helper is inlined
+  // into the same window, so the local-window fallback keeps it working.
+  const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
+    ? window.parent.globalIsMapPluginEnabled()
+    : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
+  const mapBtnHtml = isMapPluginEnabled
     ? `<span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>`
     : '';
 
@@ -8886,8 +9123,19 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
       }
       return;
     }
-    if (typeof window.globalOpenMapView === 'function') {
-      window.globalOpenMapView(lat, lon, name);
+    // Walk up to `window.parent` first. This component is loaded into a
+    // sandboxed HtmlService iframe by Dialog_SavedLocation.html, where
+    // Component_MapView.html lives on the parent window (not on this
+    // iframe's `window`). In that context `typeof window.globalOpenMapView`
+    // is reliably false -> "Map feature is loading" toast every click,
+    // even after the parent is fully loaded. The local-window fallback
+    // keeps the standalone bundled `public/index.html` build working,
+    // where the map and this component share a single window.
+    const mapFn = (window.parent && typeof window.parent.globalOpenMapView === 'function')
+      ? window.parent.globalOpenMapView
+      : (typeof window.globalOpenMapView === 'function' ? window.globalOpenMapView : null);
+    if (mapFn) {
+      mapFn(lat, lon, name);
     } else if (typeof globalShowToast === 'function') {
       globalShowToast('Map feature is loading… please try again in a moment.', 'error');
     }
@@ -27574,6 +27822,31 @@ window.globalSetForecastSource = globalSetForecastSource;
     } catch (e) { /* localStorage may be unavailable in some sandboxed contexts */ }
     return true;
   };
+  /**
+   * Map plugin enablement. Distinct from `globalIsProUser()` so that the
+   * In-App Map can be toggled independently of other Pro-tier features
+   * via the Preferences dialog (writes `localStorage.plugin_map`). Also
+   * still honours the developer-test `map_force_free` override. Both
+   * default to ENABLED so the feature stays usable until a real
+   * source-of-truth subscription gate is wired in.
+   *   • Hide via UI: Preferences → toggle "In-App Map" off
+   *     (plugin_map = 'false').
+   *   • Force-off for testing: localStorage.map_force_free = 'true'.
+   * Call sites that live inside an HtmlService iframe (e.g.
+   * Dialog_SavedLocation.html, Component_LocationInput.html) should
+   * prefer `window.parent.globalIsMapPluginEnabled()` over the local
+   * scope because this file is `include`'d only by the parent shell.
+   */
+  window.globalIsMapPluginEnabled = function globalIsMapPluginEnabled() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (localStorage.getItem('plugin_map') === 'false') return false;
+        if (localStorage.getItem('map_force_free') === 'true') return false;
+      }
+    } catch (e) { /* sandboxed localStorage — fall through to default-true */ }
+    return true;
+  };
+
 
   /**
    * System-menu entry point: opens the in-app map centered on the user's

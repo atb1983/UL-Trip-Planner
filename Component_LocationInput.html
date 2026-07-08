@@ -15,16 +15,22 @@ function globalGetLocationInputHtml(config = {}) {
   const height = config.height || '50px';
   const btnLabel = config.btnLabel || 'VALIDATE';
 
-  // Pro gate: hide the 🗺️ button entirely for free-tier users. The click
-  // is also gated inside globalOpenMapView (centralized gate), but a
-  // visible-but-dead button is misleading UX. The Pro check defaults to
-  // true (so the feature stays usable until a real pro check is wired in)
-  // and the user can force the free view by setting
-  // localStorage.map_force_free = 'true' to test the gate.
-  const isProUser = (typeof window !== 'undefined' && typeof window.globalIsProUser === 'function')
-    ? window.globalIsProUser()
-    : true;
-  const mapBtnHtml = isProUser
+  // Map plugin enablement: hide the 🗺️ button entirely when the user has
+  // toggled the In-App Map plugin off (or in the developer-test
+  // `localStorage.map_force_free = 'true'` override). The click is also
+  // gated inside globalOpenMapView (centralized gate), but a visible-but-
+  // dead button is misleading UX.
+  //
+  // Walk up to window.parent first. This component is loaded into a
+  // sandboxed HtmlService iframe by Dialog_SavedLocation.html, where
+  // Component_MapView.html (which defines `globalIsMapPluginEnabled`)
+  // lives on the parent window — not on this iframe's `window`. In the
+  // standalone bundled `public/index.html` build the helper is inlined
+  // into the same window, so the local-window fallback keeps it working.
+  const isMapPluginEnabled = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
+    ? window.parent.globalIsMapPluginEnabled()
+    : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
+  const mapBtnHtml = isMapPluginEnabled
     ? `<span id="${prefix}-map-btn" class="location-input-icon-style" style="font-size: 18px; color: var(--accent); cursor: pointer; opacity: 0.45;" title="View on map (validate the location first)">🗺️</span>`
     : '';
 
@@ -90,8 +96,19 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
       }
       return;
     }
-    if (typeof window.globalOpenMapView === 'function') {
-      window.globalOpenMapView(lat, lon, name);
+    // Walk up to `window.parent` first. This component is loaded into a
+    // sandboxed HtmlService iframe by Dialog_SavedLocation.html, where
+    // Component_MapView.html lives on the parent window (not on this
+    // iframe's `window`). In that context `typeof window.globalOpenMapView`
+    // is reliably false → "Map feature is loading" toast every click,
+    // even after the parent is fully loaded. The local-window fallback
+    // keeps the standalone bundled `public/index.html` build working,
+    // where the map and this component share a single window.
+    const mapFn = (window.parent && typeof window.parent.globalOpenMapView === 'function')
+      ? window.parent.globalOpenMapView
+      : (typeof window.globalOpenMapView === 'function' ? window.globalOpenMapView : null);
+    if (mapFn) {
+      mapFn(lat, lon, name);
     } else if (typeof globalShowToast === 'function') {
       globalShowToast('Map feature is loading… please try again in a moment.', 'error');
     }

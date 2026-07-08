@@ -867,6 +867,31 @@
   };
 
   /**
+   * Map plugin enablement. Distinct from `globalIsProUser()` so that the
+   * In-App Map can be toggled independently of other Pro-tier features
+   * via the Preferences dialog (writes `localStorage.plugin_map`). Also
+   * still honours the developer-test `map_force_free` override. Both
+   * default to ENABLED so the feature stays usable until a real
+   * source-of-truth subscription gate is wired in.
+   *   • Hide via UI: Preferences → toggle "In-App Map" off
+   *     (plugin_map = 'false').
+   *   • Force-off for testing: localStorage.map_force_free = 'true'.
+   * Call sites that live inside an HtmlService iframe (e.g.
+   * Dialog_SavedLocation.html, Component_LocationInput.html) should
+   * prefer `window.parent.globalIsMapPluginEnabled()` over the local
+   * scope because this file is `include`'d only by the parent shell.
+   */
+  window.globalIsMapPluginEnabled = function globalIsMapPluginEnabled() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (localStorage.getItem('plugin_map') === 'false') return false;
+        if (localStorage.getItem('map_force_free') === 'true') return false;
+      }
+    } catch (e) { /* sandboxed localStorage — fall through to default-true */ }
+    return true;
+  };
+
+  /**
    * System-menu entry point: opens the in-app map centered on the user's
    * currently selected location (read from localStorage). Closes the
    * system-options menu after kicking off the map.

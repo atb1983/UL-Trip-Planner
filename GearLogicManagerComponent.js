@@ -94,7 +94,17 @@ const GearLogicManagerComponent = {
 
     function getTempValueFromLabel(label) {
       const normLabel = normalizeTempLabel(label);
-      const match = UNIFIED_TEMP_RANGES.find(tr => {
+      // `globalThis.UNIFIED_TEMP_RANGES` is set on the CLIENT by Config_App.js
+      // (line 122: `window.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES`). On the
+      // SERVER (where AppGlobals.getGearLogicHtml invokes render()), Config.js
+      // does NOT expose a UNIFIED_TEMP_RANGES binding, so the previous bare
+      // `UNIFIED_TEMP_RANGES.find(...)` reference threw ReferenceError → the
+      // catch in getGearLogicHtml swallowed it as "Failed to generate logic
+      // view.". The defensive `|| []` here lets the sort/icon lookup silently
+      // return sane defaults server-side — identical defensive pattern used in
+      // AllGearManagerComponent.js:488.
+      const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+      const match = tempRanges.find(tr => {
         if (normLabel.includes('any')) return tr.val === 'any';
         if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
         if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
@@ -105,7 +115,8 @@ const GearLogicManagerComponent = {
 
     function getTempIconFromLabel(label) {
       const normLabel = normalizeTempLabel(label);
-      const match = UNIFIED_TEMP_RANGES.find(tr => {
+      const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+      const match = tempRanges.find(tr => {
         if (normLabel.includes('any')) return tr.val === 'any';
         if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
         if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
