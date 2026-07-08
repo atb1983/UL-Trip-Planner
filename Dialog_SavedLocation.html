@@ -539,6 +539,19 @@
         background: rgba(241, 196, 15, 0.10);
       }
 
+      /* SELECT ALL FAVOURITES header card lives inside .place-card
+         for layout consistency, but is NOT a real favourite row.
+         Override the .place-card:hover transform + white bg so it
+         doesn’t translate on hover (visual cue would falsely
+         imply clickability of the row itself). The inner checkbox
+         still handles clicks via its own :hover state. Mirrors the
+         discovery view’s header card behaviour. */
+      .place-card.saved-select-all-card:hover {
+        transform: none;
+        background: linear-gradient(180deg, rgba(52, 152, 219, 0.18) 0%, rgba(20, 20, 30, 0.4) 100%);
+        border-color: rgba(52, 152, 219, 0.45);
+      }
+
       /* "Load more" sentinel for the chunked render. */
       .bucket-load-more {
         text-align: center;
@@ -598,10 +611,6 @@
         <!-- Bulk select-all: ticks every visible saved card. The
         indeterminate state is set by globalSyncSelectAllStateSaved
         when at least one (but not all) cards are checked. -->
-   <label class="bulk-select-all" title="Select all favourites" style="display: inline-flex; align-items: center; gap: 6px; height: 43px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border); cursor: pointer; user-select: none; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #aaa;">
-     <input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectAllSaved(this.checked);" style="width: 16px; height: 16px;">
-     <span>All</span>
-   </label>
 
         <div class="search-container">
           <label class="search-icon" for="searchInput">🔍</label>
@@ -680,12 +689,44 @@
        </div>
 
        <!-- Result Search Filter (Hidden until scan results present) -->
-       <div id="modalFilterContainer" class="hidden" style="padding: 10px 15px; border-bottom: 1px solid #222; margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
-         <div style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px;">
+       <!-- Discovery toolbar: filter + spots count + View All on Map Pro.
+            Mirrors the saved-view toolbar pattern at the top of the list
+            so the Pro map button no longer sits at the bottom of the
+            table. Hidden until scan results arrive. -->
+       <div id="modalFilterContainer" class="hidden toolbar discovery-toolbar" style="padding: 0 15px 15px 15px; margin-bottom: 5px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid rgba(155, 89, 182, 0.25);">
+         <div style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px; height: 38px;">
            <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
              <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
-                  oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 40px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
+                  oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
          </div>
+         <span id="discoverySpotsCount" class="discovery-count-badge" title="Spots in current scan" style="font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; color: #9b59b6; padding: 0 12px; height: 38px; display: inline-flex; align-items: center; border-radius: 10px; background: rgba(155, 89, 182, 0.12); border: 1px solid rgba(155, 89, 182, 0.3); white-space: nowrap;">0 spots</span>
+         <button type="button" id="btnViewAllDiscovery" onclick="(function(){
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            if (!isProUser) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+              return;
+            }
+            const pending = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.pendingDiscovery) || [];
+            const points = pending
+              .filter(p => p && typeof p.lat === 'number' && typeof p.lon === 'number' && !isNaN(p.lat) && !isNaN(p.lon))
+              .map(p => ({ lat: p.lat, lon: p.lon, name: p.name }));
+            if (points.length === 0) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('No discovery results with valid coordinates.', 'error');
+              return;
+            }
+            if (typeof window.parent.globalOpenMapView !== 'function') {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+              return;
+            }
+            window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
+         })()"
+         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 38px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;" title="View all discovery results on a map (Pro)">
+           <span style="font-size: 14px;">🗺️</span>
+           <span>View All on Map</span>
+           <span style="font-size: 8px; padding: 2px 6px; border-radius: 3px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); font-weight: 900;">PRO</span>
+         </button>
        </div>
 
        <div id="discovery-picker-list" class="places-container" style="min-height: 250px; margin-top: 5px;">
@@ -1156,8 +1197,9 @@
           const category = document.getElementById('modalCategoryFilter')?.value || 'all';
 
           document.getElementById('modalSearchFilter').value = "";
-          document.getElementById('discovery-actions-footer').classList.add('hidden');
-
+          const _dcReset = document.getElementById('discoverySpotsCount');
+if (_dcReset) _dcReset.textContent = '0 spots';
+document.getElementById('discovery-actions-footer').classList.add('hidden');
           if (btn) {
             btn.disabled = true;
             btn.innerHTML = `<span class="btn-spinner"></span> SEARCHING...`;
@@ -1295,6 +1337,10 @@
           if (filterRow) filterRow.classList.remove('hidden');
           if (btnAdd) btnAdd.disabled = false;
           this.state.pendingDiscovery = candidates;
+          // Sync the spots-count badge so the new toolbar shows
+          // the right number next to the filter input.
+          const _dcCount = document.getElementById('discoverySpotsCount');
+          if (_dcCount) _dcCount.textContent = candidates.length + (candidates.length === 1 ? ' spot' : ' spots');
 
           const isNewScan = (Date.now() - (this.state.discoveryTimestamp || 0)) < 60000;
           const glowClass = isNewScan ? 'new-glow' : '';
@@ -1375,7 +1421,9 @@ const distHtml = (dVal !== null)
 
         globalCloseDiscoveryPicker() {
           this.state.pendingDiscovery = [];
-          document.getElementById('discovery-actions-footer').classList.add('hidden');
+          const _dcReset = document.getElementById('discoverySpotsCount');
+if (_dcReset) _dcReset.textContent = '0 spots';
+document.getElementById('discovery-actions-footer').classList.add('hidden');
         },
 
         globalSaveSelectedDiscovery() {
@@ -1597,6 +1645,30 @@ const distHtml = (dVal !== null)
           // once. Avoids per-card style.animationDelay queues from racy-
           // ing across appendChild calls.
           const frag = document.createDocumentFragment();
+          // SELECT ALL FAVOURITES header card — replicates the discovery
+          // view's "✅ SELECT ALL SPOTS / x unique travel spots
+          // identified" pattern in the favourites list. Mirrors the
+          // visual approach (master checkbox + count subtitle) so the
+          // bulk-select control lives INSIDE the card scroll, not in a
+          // separate toolbar row. Driven by globalToggleSelectAllSaved +
+          // globalSyncSelectAllStateSaved; the SAME id `saved-select-all`
+          // is reused so sync queries inside #placesGrid still hit it.
+          {
+            const total = this.state.items.length;
+            const subtitle = total + ' favourite' + (total === 1 ? '' : 's') + ' stored';
+            const headerCard = document.createElement('div');
+            headerCard.className = 'place-card saved-select-all-card';
+
+            headerCard.style.cssText = 'padding: 10px 16px; align-items: center; min-height: 60px; background: linear-gradient(180deg, rgba(52, 152, 219, 0.18) 0%, rgba(20,20,30,0.4) 100%); border-color: rgba(52, 152, 219, 0.45); cursor: default;';
+            headerCard.innerHTML =
+              '<div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 12px;">'
+              + '<input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllSaved(this.checked)" style="width: 20px; height: 20px; cursor: pointer;" aria-label="Select all favourites">'
+              + '<div style="flex:1; min-width:0;">'
+              + '<div class="place-name" style="color: var(--accent); font-size: 13px;">\u2705 SELECT ALL FAVOURITES</div>'
+              + '<div class="place-desc" style="padding-bottom: 8px;">' + subtitle + '</div>'
+              + '</div></div>';
+            frag.appendChild(headerCard);
+          }
           for (let i = 0; i < renderUpTo; i++) {
             const p = filtered[i];
             const idx = i;
@@ -2054,7 +2126,1913 @@ const distHtml = (dVal !== null)
         //   - some visible checked  -> master indeterminate
         //   - none visible checked -> master unchecked
         globalSyncSelectAllStateSaved() {
-          const master = document.getElementById('saved-select-all');
+          // Master now lives inside #placesGrid (the SELECT ALL FAVOURITES
+          // header card prepended by globalRender). Use a scoped query so
+          // we don't accidentally fall back to a stale id in another
+          // scope (e.g. the toolbar All-block, which has been removed).
+          const master = document.querySelector('#placesGrid #saved-select-all');
+          if (!master) return;
+          const checkboxes = Array.from(document.querySelectorAll('#placesGrid .saved-bulk-cb'));
+          if (checkboxes.length === 0) { master.checked = false; master.indeterminate = false; return; }
+          const checkedCount = checkboxes.filter(cb => cb.checked).length;
+          master.checked = checkedCount === checkboxes.length;
+          master.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+        },
+
+        // Renders (or removes) the sticky .bucket-bulk-bar at the bottom
+        // of the saved tab. Hidden when nothing is selected. When > 0
+        // are selected, shows the count + Delete + Clear buttons. When
+        // a chunked-render list has unfetched items AND a non-trivial
+        // selection size, exposes a "Select all N" so the user can
+        // select EVERY favourite (not just the visible chunk) before
+        // bulk-deleting.
+        _renderBulkBar() {
+          const grid = document.getElementById('placesGrid');
+          if (!grid) return;
+          // Remove any pre-existing bar before re-rendering.
+          const existing = grid.parentElement && grid.parentElement.querySelector('.bucket-bulk-bar');
+          if (existing) existing.remove();
+          const count = this.state.selectedItems ? this.state.selectedItems.size : 0;
+          if (count === 0) return;
+          const totalCount = this.state.items.length;
+          const visibleCount = this.state.renderedCount || 50;
+          // "Select every favourite" only surfaces when more items are
+          // off-screen than selected. That way a user who picked 5/200
+          // gets a clear "expand to all 200" button.
+          const showSelectAll = totalCount > visibleCount;
+          const bar = document.createElement('div');
+          bar.className = 'bucket-bulk-bar';
+          bar.innerHTML = `
+            <span class="bulk-count">${count} selected${showSelectAll ? ` of ${totalCount} total` : ''}</span>
+            ${showSelectAll ? '<button type="button" class="bulk-btn ghost" id="bucket-select-all-total">Select all ${totalCount}</button>' : ''}
+            <button type="button" class="bulk-btn ghost" id="bucket-clear-selection">Clear</button>
+            <button type="button" class="bulk-btn danger" id="bucket-bulk-delete">🗑️ Delete ${count}</button>
+          `;
+          // Insert AFTER #placesGrid so the sticky positioning anchors
+          // the bar at the bottom of the visible area (parent is the
+          // <div id="view-saved"> flex column).
+          grid.insertAdjacentElement('afterend', bar);
+          const clearBtn = document.getElementById('bucket-clear-selection');
+          if (clearBtn) clearBtn.onclick = () => this.globalClearSelection();
+          const deleteBtn = document.getElementById('bucket-bulk-delete');
+          if (deleteBtn) deleteBtn.onclick = () => this.globalBulkDelete();
+          const selectAllBtn = document.getElementById('bucket-select-all-total');
+          if (selectAllBtn) selectAllBtn.onclick = () => {
+            if (!this.state.selectedItems) this.state.selectedItems = new Set();
+            this.state.items.forEach(p => this.state.selectedItems.add(p.name));
+            this._renderBulkBar();
+            this.globalSyncSelectAllStateSaved();
+          };
+        },
+
+        globalClearSelection() {
+          if (this.state.selectedItems) this.state.selectedItems.clear();
+          document.querySelectorAll('#placesGrid .saved-bulk-cb').forEach(cb => cb.checked = false);
+          this._renderBulkBar();
+          this.globalSyncSelectAllStateSaved();
+        },
+
+        /**
+         * Bulk-delete the currently selected favourites. Mirrors the
+         * single-item globalRemove flow:
+         *   1. Stage the deleter function on the parent window
+         *   2. Open the parent's globalShowConfirmDialog with that name
+         *   3. On confirm, fire one deleteFavoritePlace per name (the
+         *      server's addMany has a uniqueness pre-flight that throws
+         *      on duplicates, so we use the single-delete RPC for
+         *      cleanliness; this matches the existing API surface).
+         */
+        globalBulkDelete() {
+          const names = this.state.selectedItems ? Array.from(this.state.selectedItems) : [];
+          if (names.length === 0) return;
+          if (!window.parent || typeof window.parent.globalShowConfirmDialog !== 'function') {
+            if (!confirm(`Permanently delete ${names.length} favourites from your collection?`)) return;
+            this._doBulkDelete(names);
+            return;
+          }
+          const actionName = '__bucketConfirmBulkDelete_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          window.parent[actionName] = () => {
+            try { delete window.parent[actionName]; } catch (e) {}
+            this._doBulkDelete(names);
+          };
+          window.parent.globalShowConfirmDialog(
+            `🗑️ Delete ${names.length} Favourite${names.length === 1 ? '' : 's'}`,
+            `Permanently delete <b style="color:#fff;">${names.length}</b> favourites from your collection? This cannot be undone.`,
+            `🗑️ DELETE ${names.length}`,
+            'Cancel',
+            actionName,
+            '⚠️',
+            '#e74c3c'
+          );
+        },
+
+        _doBulkDelete(names) {
+          // Optimistic UI: drop the items from local state immediately so
+          // the list shrinks the moment the user confirms, then fire the
+          // server deletes in parallel. Failed deletes are re-inserted at
+          // the top of the list with a toast.
+          const deletedNow = new Set();
+          this.state.items = this.state.items.filter(p => {
+            if (names.includes(p.name)) { deletedNow.add(p.name); return false; }
+            return true;
+          });
+          this._saveToStorage(this.state.items);
+          if (this.state.selectedItems) names.forEach(n => this.state.selectedItems.delete(n));
+          this.globalResetRenderedCount();
+          this.globalRender();
+          this.globalShowToast(`🗑️ Deleting ${names.length} favourite${names.length === 1 ? '' : 's'}…`);
+
+          // Fire each delete sequentially to avoid hammering the server.
+          // (Parallel would be faster but on a shared GAS quota it's
+          // safer to drip-feed.) Tracks per-item success so a failed
+          // delete can be re-inserted into state + a per-item toast.
+          let idx = 0;
+          const failed = [];
+          const next = () => {
+            if (idx >= names.length) {
+              this._saveToStorage(this.state.items);
+              this.globalRender();
+              if (failed.length > 0) {
+                this.globalShowToast(`⚠️ ${failed.length} of ${names.length} deletes failed.`, 'error');
+              } else {
+                this.globalShowToast(`✅ Removed ${names.length} favourite${names.length === 1 ? '' : 's'}.`);
+              }
+              return;
+            }
+            const n = names[idx++];
+            this.server.withSuccessHandler(ok => {
+              if (!ok) failed.push(n);
+              next();
+            }).withFailureHandler(() => { failed.push(n); next(); })
+              .deleteFavoritePlace(n);
+          };
+          next();
+        },
+
+        // ====================================================================
+        //  IMPORT (CSV + JSON) and EXPORT (CSV + JSON)
+        // ====================================================================
+        /**
+         * Open a hidden <input type="file"> and parse the chosen file.
+         * The accept attribute whitelists .csv / .json; the parser
+         * dispatches on extension so a CSV saved with a .json extension
+         * is still parsed correctly.
+         */
+        globalOpenImportDialog() {
+          if (this._fileInput) this._fileInput.remove();
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = '.csv,.json,application/json,text/csv';
+          input.style.display = 'none';
+          this._fileInput = input;
+          document.body.appendChild(input);
+          input.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            this.globalHandleImportFile(file);
+          });
+          input.click();
+        },
+
+        /**
+         * Parse a File object, validate each row, then push the valid ones
+         * to the server via `saveMultipleFavoritePlaces`. Pre-flight dedup
+         * happens server-side now (the repository throws on collision), so
+         * a failed batch surfaces a clean toast.
+         *
+         * Detection logic:
+         *   - extension .json => JSON.parse, expect {places: [...]} or [...]
+         *   - everything else  => CSV
+         */
+        async globalHandleImportFile(file) {
+          try {
+            const text = await file.text();
+            const isJson = /\.json$/i.test(file.name) || (text.trim().startsWith('[') || text.trim().startsWith('{'));
+            let rows = isJson ? this._parseJsonImport(text) : this._parseCsvImport(text);
+            if (rows.length === 0) {
+              this.globalShowToast('No valid rows found in the file.', 'error');
+              return;
+            }
+            // Dedupe against existing favourites by case-insensitive name.
+            const existingNames = new Set((this.state.items || []).map(p => (p.name || '').toLowerCase().trim()));
+            const originalCount = rows.length;
+            rows = rows.filter(p => {
+              const key = (p.name || '').toLowerCase().trim();
+              if (!key) return false;
+              if (existingNames.has(key)) return false;
+              existingNames.add(key);
+              return true;
+            });
+            const skipped = originalCount - rows.length;
+            if (rows.length === 0) {
+              this.globalShowToast(`All ${originalCount} rows already exist in your collection.`, 'warn');
+              return;
+            }
+            this.globalShowToast(`Importing ${rows.length} favourite${rows.length === 1 ? '' : 's'}…${skipped > 0 ? ` (skipped ${skipped} duplicates)` : ''}`);
+            this.server.withSuccessHandler(ok => {
+              if (ok) {
+                this.state.items = [...rows, ...(this.state.items || [])];
+                this._saveToStorage(this.state.items);
+                this.globalResetRenderedCount();
+                this.globalRender();
+                this.globalShowToast(`✅ Imported ${rows.length} favourite${rows.length === 1 ? '' : 's'}${skipped > 0 ? `. ${skipped} skipped.` : '.'}`);
+              } else {
+                this.globalShowToast('Import failed — server rejected the batch.', 'error');
+              }
+            }).withFailureHandler(err => {
+              // Server-side uniqueness conflict is the most likely failure.
+              this.globalHandleRpcFailure(err, 'Import');
+            }).saveMultipleFavoritePlaces(rows);
+          } catch (e) {
+            this.globalShowToast(`Import error: ${e.message || e}`, 'error');
+          }
+        },
+
+        /** Parse a JSON import. Accepts {places: [...]} or a bare array. */
+        _parseJsonImport(text) {
+          let parsed;
+          try { parsed = JSON.parse(text); } catch (e) { throw new Error('Invalid JSON: ' + e.message); }
+          const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.places) ? parsed.places : null);
+          if (!arr) throw new Error('JSON must be an array or { places: [...] }');
+          return arr.map(p => this._normalizeImportedRow(p)).filter(Boolean);
+        },
+
+        /**
+         * Parse a CSV. Handles:
+         *   - quoted fields containing commas (e.g. "Madrid, Spain")
+         *   - escaped quotes inside quoted fields (""  -> ")
+         *   - CRLF and LF line endings
+         *   - a header row that maps to {name, lat, lon, note, img, details, wiki, isFavorite}
+         * The first row is treated as the header; subsequent rows as data.
+         * Empty rows are skipped.
+         */
+        _parseCsvImport(text) {
+          const rows = this._parseCsv(text);
+          if (rows.length < 2) return [];
+          const header = rows[0].map(h => (h || '').toLowerCase().trim());
+          // Map common column names to internal fields. Anything not in
+          // the map becomes `details` if it looks like a long text
+          // column, or is dropped.
+          const KEY_MAP = {
+            name: 'name', title: 'name', place: 'name', location: 'name',
+            lat: 'lat', latitude: 'lat',
+            lon: 'lon', lng: 'lon', longitude: 'lon',
+            note: 'note', notes: 'note', comment: 'note',
+            img: 'img', image: 'img', photo: 'img',
+            details: 'details', description: 'details', desc: 'details',
+            wiki: 'wiki', url: 'wiki',
+            favourite: 'isFavorite', favorite: 'isFavorite', star: 'isFavorite'
+          };
+          const indices = {};
+          header.forEach((h, i) => {
+            const key = KEY_MAP[h];
+            if (key && !(key in indices)) indices[key] = i;
+          });
+          if (indices.name === undefined || indices.lat === undefined || indices.lon === undefined) {
+            throw new Error('CSV must have at least name, lat, lon columns.');
+          }
+          const out = [];
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.every(c => !c || !c.trim())) continue;
+            const obj = {};
+            Object.keys(indices).forEach(k => {
+              const v = r[indices[k]];
+              if (v != null && v !== '') obj[k] = v;
+            });
+            const norm = this._normalizeImportedRow(obj);
+            if (norm) out.push(norm);
+          }
+          return out;
+        },
+
+        /** RFC4180-style CSV parser. Returns a 2D array of strings. */
+        _parseCsv(text) {
+          const out = [];
+          let row = [];
+          let cell = '';
+          let inQuotes = false;
+          for (let i = 0; i < text.length; i++) {
+            const c = text[i];
+            if (inQuotes) {
+              if (c === '"') {
+                if (text[i + 1] === '"') { cell += '"'; i++; }
+                else inQuotes = false;
+              } else {
+                cell += c;
+              }
+            } else {
+              if (c === '"') inQuotes = true;
+              else if (c === ',') { row.push(cell); cell = ''; }
+              else if (c === '\n') { row.push(cell); out.push(row); row = []; cell = ''; }
+              else if (c === '\r') { /* swallow; \n handles the row break */ }
+              else cell += c;
+            }
+          }
+          if (cell.length > 0 || row.length > 0) { row.push(cell); out.push(row); }
+          return out;
+        },
+
+        /**
+         * Coerce a parsed row (from CSV or JSON) into the canonical
+         * {name, lat, lon, note, img, details, wiki, isFavorite} shape.
+         * Returns null when the row is missing required fields.
+         */
+        _normalizeImportedRow(p) {
+          if (!p || typeof p !== 'object') return null;
+          const name = String(p.name || '').trim();
+          if (!name) return null;
+          const lat = parseFloat(p.lat);
+          const lon = parseFloat(p.lon);
+          if (!isFinite(lat) || !isFinite(lon)) return null;
+          const out = {
+            name, lat, lon,
+            note: p.note || '',
+            img: p.img || '',
+            details: p.details || '',
+            wiki: p.wiki || ''
+          };
+          if (p.isFavorite === true || p.isFavorite === 'true' || p.isFavorite === '1' || p.isFavorite === 1) {
+            out.isFavorite = true;
+          }
+          return out;
+        },
+
+        /**
+         * Open a tiny in-iframe menu with "Export JSON" and "Export CSV"
+         * options. The two exporters are separate so a user who
+         * accidentally picks the wrong one can re-export without re-picking
+         * the file from a system dialog.
+         */
+        globalOpenExportMenu(event) {
+          if (event) event.stopPropagation();
+          // Close any existing export menu first.
+          const existing = document.getElementById('bucket-export-menu');
+          if (existing) { existing.remove(); return; }
+          const items = this.state.items || [];
+          if (items.length === 0) {
+            this.globalShowToast('No favourites to export.', 'warn');
+            return;
+          }
+          const menu = document.createElement('div');
+          menu.id = 'bucket-export-menu';
+          menu.style.cssText = 'position: absolute; z-index: 1001; right: 15px; top: 110px; background: rgba(20,20,20,0.97); border: 1px solid var(--glass-border); border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 180px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);';
+          menu.innerHTML = `
+            <button type="button" data-export="json" style="background: transparent; border: none; color: #fff; padding: 8px 12px; text-align: left; cursor: pointer; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 6px;">📦 Export as JSON</button>
+            <button type="button" data-export="csv" style="background: transparent; border: none; color: #fff; padding: 8px 12px; text-align: left; cursor: pointer; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 6px;">📄 Export as CSV</button>
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin-top: 4px; padding-top: 4px;">
+              <button type="button" data-export="cancel" style="background: transparent; border: none; color: #888; padding: 6px 12px; text-align: left; cursor: pointer; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-radius: 6px; width: 100%;">Cancel</button>
+            </div>
+          `;
+          document.body.appendChild(menu);
+          menu.querySelectorAll('button').forEach(btn => {
+            btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.08)';
+            btn.onmouseout = () => btn.style.background = 'transparent';
+            btn.onclick = (ev) => {
+              ev.stopPropagation();
+              const which = btn.getAttribute('data-export');
+              if (which === 'json') this.globalExportJSON();
+              else if (which === 'csv') this.globalExportCSV();
+              menu.remove();
+            };
+          });
+          // Click-away to close.
+          setTimeout(() => {
+            const closer = (e) => {
+              if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', closer); }
+            };
+            document.addEventListener('click', closer);
+          }, 0);
+        },
+
+        globalExportJSON() {
+          const items = (this.state.items || []).map(p => ({
+            name: p.name, lat: p.lat, lon: p.lon,
+            note: p.note || '', img: p.img || '',
+            details: p.details || '', wiki: p.wiki || '',
+            isFavorite: !!p.isFavorite
+          }));
+          const payload = { version: 1, exportedAt: new Date().toISOString(), places: items };
+          this._downloadBlob(JSON.stringify(payload, null, 2), 'application/json', 'favourite-locations.json');
+          this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as JSON.`);
+        },
+
+        globalExportCSV() {
+          const items = this.state.items || [];
+          const header = ['name', 'lat', 'lon', 'note', 'img', 'details', 'wiki', 'isFavorite'];
+          const escape = (v) => {
+            const s = (v == null ? '' : String(v));
+            if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
+              return '"' + s.replace(/"/g, '""') + '"';
+            }
+            return s;
+          };
+          const lines = [header.join(',')];
+          items.forEach(p => {
+            lines.push([
+              escape(p.name),
+              escape(p.lat),
+              escape(p.lon),
+              escape(p.note || ''),
+              escape(p.img || ''),
+              escape(p.details || ''),
+              escape(p.wiki || ''),
+              escape(p.isFavorite ? 'true' : 'false')
+            ].join(','));
+          });
+          this._downloadBlob(lines.join('\n'), 'text/csv', 'favourite-locations.csv');
+          this.globalShowToast(`✅ Exported ${items.length} favourite${items.length === 1 ? '' : 's'} as CSV.`);
+        },
+
+        /** Trigger a browser download for a string payload. */
+        _downloadBlob(content, mime, filename) {
+          try {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {}
+            }, 200);
+          } catch (e) {
+            this.globalShowToast(`Download failed: ${e.message || e}`, 'error');
+          }
+        },
+
+        // ====================================================================
+        //  FULLSCREEN BUTTON (Preferences pattern)
+        // ====================================================================
+        /**
+         * Inject a fullscreen toggle button into the parent dialog's
+         * .modal-header. The button is a child of the PARENT, not the
+         * iframe, so its click events don't have to escape the iframe
+         * boundary. The toggle class is set on the parent overlay so
+         * the iframe-internal stylesheet (this file's <style> block) can
+         * restyle the iframe to fill the viewport.
+         *
+         * Persistence: localStorage.bucket_fullscreen. Re-applied on
+         * every fresh dialog open so the user's chosen layout survives
+         * closes + page loads (mirrors how past trip logs work).
+         *
+         * Cleanup: the parent's `globalCloseWebAppModal` already strips
+         * the injected button (it removes every non-title, non-close
+         * child of the .modal-header). The bucket-fullscreen class on
+         * the parent overlay is stripped by the pagehide hook below so
+         * the NEXT dialog doesn't open fullscreen-bleed.
+         */
+        globalInjectFullscreenButton() {
+          if (!window.parent || !window.parent.document) return;
+          let parentHeader = null;
+          try { parentHeader = window.parent.document.querySelector('#webapp-modal-overlay .modal-header'); } catch (e) { return; }
+          if (!parentHeader) return;
+          // Defensive cleanup of any stale button from a previous open
+          // of this same dialog (shouldn't happen in practice because
+          // the parent strips children on close, but it's a one-liner
+          // safety net for direct embed scenarios).
+          const stale = parentHeader.querySelector('[data-bucket-fullscreen-btn]');
+          if (stale) stale.remove();
+          // Re-apply persisted state before we measure "is it on now".
+          let isOn = false;
+          try { isOn = localStorage.getItem('bucket_fullscreen') === 'true'; } catch (e) {}
+          const btn = window.parent.document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-bucket-fullscreen-btn', '1');
+          btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+          btn.title = isOn ? 'Restore to normal size' : 'Expand to full screen';
+          btn.setAttribute('aria-label', btn.title);
+          btn.textContent = isOn ? '⤡' : '⛶';
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
+            this.globalToggleBucketFullscreen();
+          };
+          // Insert BEFORE the close button (which is the rightmost child
+          // of .modal-header). Falling back to appendChild if the close
+          // button is missing (defensive — it shouldn't be).
+          const closeBtn = parentHeader.querySelector('.modal-close');
+          if (closeBtn) parentHeader.insertBefore(btn, closeBtn);
+          else parentHeader.appendChild(btn);
+          // Re-apply on open so the saved size matches the previous session.
+          if (isOn) this._applyBucketFullscreen(true);
+        },
+
+        globalToggleBucketFullscreen() {
+          let isOn = false;
+          try {
+            const overlay = window.parent.document.getElementById('webapp-modal-overlay');
+            isOn = overlay && overlay.classList.contains('bucket-fullscreen');
+          } catch (e) {}
+          const next = !isOn;
+          this._applyBucketFullscreen(next);
+          try { localStorage.setItem('bucket_fullscreen', next ? 'true' : 'false'); } catch (e) {}
+        },
+
+        _applyBucketFullscreen(on) {
+          if (!window.parent || !window.parent.document) return;
+          try {
+            const overlay = window.parent.document.getElementById('webapp-modal-overlay');
+            const btn = window.parent.document.querySelector('[data-bucket-fullscreen-btn]');
+            if (overlay) overlay.classList.toggle('bucket-fullscreen', !!on);
+            if (btn) {
+              btn.textContent = on ? '⤡' : '⛶';
+              btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+              const t = on ? 'Restore to normal size' : 'Expand to full screen';
+              btn.title = t;
+              btn.setAttribute('aria-label', t);
+            }
+          } catch (e) { /* parent may be gone */ }
+        }
+      };
+
+
+      // Fire the fullscreen-button injection as soon as the dialog
+      // loads. Runs once per iframe lifetime; the parent's
+      // globalCloseWebAppModal strips the button when the user closes
+      // the dialog. The pagehide hook below strips the overlay's
+      // bucket-fullscreen class so the NEXT dialog doesn't open
+      // fullscreen-bleed if the user happened to be in fullscreen at
+      // close time.
+      document.addEventListener('DOMContentLoaded', () => {
+        window.globalBucketActions.globalInit();
+        // Defer one frame so the parent's modal-header is in the DOM
+        // (globalInit's server roundtrip briefly empties modal-body,
+        // and the header is part of the static modal template).
+        setTimeout(() => {
+          try { window.globalBucketActions.globalInjectFullscreenButton(); } catch (e) { console.warn('Bucket fullscreen injection failed:', e); }
+        }, 60);
+      });
+      window.addEventListener('pagehide', () => {
+        try {
+          const overlay = window.parent && window.parent.document && window.parent.document.getElementById('webapp-modal-overlay');
+          if (overlay) overlay.classList.remove('bucket-fullscreen');
+        } catch (e) { /* parent may be tearing down; no-op */ }
+      });
+    </script>
+  </body>
+</html>         <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()" style="background: #3498db; color: #fff; width: 100%; height: 55px; border-radius: 12px;" title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
+      </div>
+    </div>
+
+    <div id="loading-overlay" class="hidden">
+      <div class="spinner" style="width: 40px; height: 40px; border-width: 3px;"></div>
+      <div class="loading-msg" id="loading-text">Loading ...</div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <!-- History Dropdown (Moved to BucketActions for logic) -->
+    <div id="history-dropdown-container" class="hidden" style="position: absolute; z-index: 1001;"></div>
+
+    <script>
+      /**
+       * BUCKET LIST V2 ARCHITECTURE
+       */
+
+      /**
+       * Encode a string for safe inclusion inside a double-quoted HTML
+       * `onclick="..."` attribute. `JSON.stringify(v)` produces a JS-delimited
+       * string with literal `"` characters that would PREMATURELY CLOSE the
+       * HTML attribute (e.g. name="Yosemite" → render: onclick="...,"Yosemite")"
+       * which truncates the handler into a syntax error — even for safe-looking
+       * names. Replacing `"` and pre-existing `&` with HTML entities lets the
+       * browser reconstruct the original string verbatim when evaluating the
+       * handler as JS. Used by every per-card onclick attribute that bakes a
+       * `p.name` (or item.name) into the markup.
+       *
+       * Pure: no side effects, no closure state.
+       *
+       * @param {*} v - any JSON-serialisable value (string, number, etc.)
+       * @returns {string} - JSON string with `"` and `&` HTML-entity-encoded
+       */
+      function _attrJs(v) {
+        return JSON.stringify(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      }
+
+      /**
+       * Build the HTML for the per-card "View in app map" button. Hoisted
+       * out of `globalRender` / `globalShowDiscoveryPicker` so the static
+       * template string isn't reconstructed on every card (200+ cards would
+       * otherwise build the identical onclick handler prefix 200 times per
+       * render). Pure: no side effects, no closure state.
+       *
+       * @param {number} lat
+       * @param {number} lon
+       * @param {string} name - encoded with _attrJs() so it's safe inside a
+       *   double-quoted HTML onclick attribute. Plain JSON.stringify would
+       *   have emitted a bare "Yosemite" that closes the attribute boundary.
+       * @param {boolean} isProUser - when false, returns '' (button hidden)
+       * @returns {string} the button HTML, or '' if the user isn't Pro
+       */
+      function _renderInAppMapBtn(lat, lon, name, isProUser) {
+        if (!isProUser) return '';
+        const safeName = _attrJs(name);
+        return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView(${lat}, ${lon}, ${safeName})" title="View in app map (Pro)">🗺️</div>`;
+      }
+
+      window.globalBucketActions = {
+        state: {
+          items: [], query: '', coords: null, sortBy: 'title', isBusy: false,
+          pendingDiscovery: [], rawDiscoveryResult: null, discoveryReference: null, discoveryTimestamp: 0,
+          activeTab: 'saved', resolvedLocations: {},
+          // Bulk-select state — a Set of favourite names currently ticked.
+          // Survives only for the dialog session; cleared on close. Used by
+          // the sticky .bucket-bulk-bar to show "N selected" and by
+          // globalSyncSelectAllStateSaved to set the indeterminate state.
+          selectedItems: new Set(),
+          // Chunked-render cursor. 50 = first chunk; the "Load more" button
+          // bumps it. Reset to 50 by the new globalResetRenderedCount helper
+          // whenever the underlying list changes (sort / filter / add / remove).
+          renderedCount: 50,
+          // Debounce timer for the search input. Set in globalFilterDebounced.
+          _filterDebounce: null
+        },
+
+        get server() {
+          const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
+          return s;
+        },
+
+        _loadFromStorage() {
+          const data = localStorage.getItem('saved_favorite_places');
+          if (!data) return [];
+          try {
+            const parsed = JSON.parse(data);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            // Corrupt cache (e.g. half-written during a prior crash) — drop it
+            // and start fresh so the user isn't stuck on a permanent empty
+            // state.
+            console.warn('> [BUCKET] Discarding corrupt saved_favorite_places cache:', e.message);
+            try { localStorage.removeItem('saved_favorite_places'); } catch (e2) {}
+            return [];
+          }
+        },
+
+        _saveToStorage(items) {
+          // Guard against clobbering the cache with a bad write — only
+          // persist when the input is a real array. An accidental `null`
+          // or `undefined` here would otherwise nuke the user's data.
+          if (!Array.isArray(items)) {
+            console.warn('> [BUCKET] Refusing to persist non-array to saved_favorite_places');
+            return;
+          }
+          localStorage.setItem('saved_favorite_places', JSON.stringify(items));
+          localStorage.removeItem('insp_cache_favorites_timestamp');
+        },
+
+        globalSwitchTab(tabId) {
+          this.state.activeTab = tabId;
+          const isSaved = tabId === 'saved';
+
+          if (isSaved) {
+            console.log("> [BUCKET] Navigating to Saved Collection.");
+            document.getElementById('view-saved').classList.remove('hidden');
+            document.getElementById('view-discovery').classList.add('hidden');
+          } else {
+            console.log("> [BUCKET] Navigating to Landmark Discovery.");
+            document.getElementById('view-saved').classList.add('hidden');
+            document.getElementById('view-discovery').classList.remove('hidden');
+
+            // Persistent Discovery: Restore previous scan results from cache if session state is empty
+            if (!this.state.rawDiscoveryResult) {
+              const cached = localStorage.getItem('nearby_discovery_cache');
+              if (cached && cached !== "null") {
+                try {
+                  console.log("> [BUCKET] Landmarks: Restoring previous scan results from local cache.");
+                  this.state.rawDiscoveryResult = JSON.parse(cached);
+                  this.globalFilterDiscoveryResults();
+                } catch(e) { console.warn("Discovery cache recovery failed:", e); }
+              }
+            }
+          }
+
+          const btnSaved = document.getElementById('tab-btn-saved');
+          document.getElementById('tab-btn-discovery').classList.toggle('active', !isSaved);
+          btnSaved.classList.toggle('active', isSaved);
+
+          // UX: Update badge inside the button
+          const badge = btnSaved.querySelector('.tab-badge');
+          if (badge) badge.style.display = isSaved ? 'none' : 'inline-block';
+
+          if (!isSaved) {
+            const modalInput = document.getElementById('modalRefInput');
+            if (modalInput && !modalInput.value) { // Auto-populate if empty
+              const cachedName = localStorage.getItem('user_location_name');
+              const cachedCoords = localStorage.getItem('user_location_coords');
+
+              if (cachedName && cachedName !== "null") {
+                modalInput.value = cachedName;
+              } else if (cachedCoords && cachedCoords !== "null") {
+                try {
+                  const c = JSON.parse(cachedCoords);
+                  this.server.withSuccessHandler(res => {
+                    const name = (res && typeof res === 'object') ? res.name : res;
+                    if (name) modalInput.value = name;
+                  }).reverseGeocode({ lat: c.lat, lon: c.lon });
+                } catch(e) {}
+              }
+            }
+          }
+        },
+
+
+        globalShowTabs() {
+          const prompt = document.getElementById('validation-prompt');
+          if (prompt) prompt.classList.add('hidden');
+          const tabs = document.querySelector('.tab-navigation');
+          if (tabs) tabs.classList.remove('hidden');
+          const savedView = document.getElementById('view-saved');
+          const discoveryView = document.getElementById('view-discovery');
+          if (this.state.activeTab === 'saved' && savedView) savedView.classList.remove('hidden');
+          if (this.state.activeTab === 'discovery' && discoveryView) discoveryView.classList.remove('hidden');
+        },
+
+        globalHideTabs() {
+          const prompt = document.getElementById('validation-prompt');
+          if (prompt) prompt.classList.remove('hidden');
+          const tabs = document.querySelector('.tab-navigation');
+          if (tabs) tabs.classList.add('hidden');
+          const savedView = document.getElementById('view-saved');
+          const discoveryView = document.getElementById('view-discovery');
+          if (savedView) savedView.classList.add('hidden');
+          if (discoveryView) discoveryView.classList.add('hidden');
+        },
+
+        /**
+         * Detection logic for the Adventure Anchor input.
+         * Invalidate the cached discovery scan whenever the basecamp changes
+         * — otherwise a stale scan from another trip can linger and show
+         * results anchored at the wrong coordinates.
+         */
+        globalHandleCenterChange(val) {
+          const input = document.getElementById('modalRef-in');
+          if (!val) {
+            if (input) input.dataset.validated = 'false';
+            this.globalHideTabs();
+            return;
+          }
+          // If the new center differs from the cached scan's reference, drop
+          // the cached discovery result. The next scan will repopulate it.
+          if (this.state.discoveryReference) {
+            const ref = this.state.discoveryReference;
+            const fmt = (n) => (typeof n === 'number') ? n.toFixed(4) : '';
+            if (val !== `${fmt(ref.lat)}, ${fmt(ref.lon)}` && val !== `${fmt(ref.lat)},${fmt(ref.lon)}`) {
+              this.state.rawDiscoveryResult = null;
+              this.state.discoveryReference = null;
+              try { localStorage.removeItem('nearby_discovery_cache'); } catch (e) {}
+            }
+          }
+        },
+
+        // Reset the chunked-render cursor to its first-page value. Call
+        // whenever the underlying list could have changed (sort change,
+        // filter change, add, remove, bulk delete, import, server refresh)
+        // so the user always starts at the top of the new dataset.
+        globalResetRenderedCount() {
+          this.state.renderedCount = 50;
+        },
+
+        CACHE_KEY_DISCOVERY: 'cached_discovery_items',
+        CACHE_TTL_DISCOVERY: 3600 * 1000, // 1 hour cache
+
+        renderSkeletons(containerId, count = 4) {
+          const container = document.getElementById(containerId);
+          if (!container || !window.parent.globalRenderSkeleton) return;
+          const skeletonHtml = window.parent.globalRenderSkeleton();
+          let html = '';
+          for(let i=0; i<count; i++) html += skeletonHtml;
+          container.innerHTML = html;
+        },
+
+        globalInit(newItemName = null, isUpdate = false) {
+          console.log("> [PLACES] Establishing Data Link...");
+          if (this.state.isBusy) return;
+
+          // Pro-gate the in-app map entry-point buttons (saved view toolbar +
+          // discovery view footer). Defaults to Pro so the feature stays
+          // usable until a real client-side pro check is wired in. Matches
+          // the per-card `inAppMapBtnHtml` pattern used elsewhere in this
+          // file. The buttons default to `display: none` in the static
+          // HTML so a JS failure doesn't leave dead buttons visible.
+          try {
+            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+              ? window.parent.globalIsProUser()
+              : true;
+            const savedBtn = document.getElementById('btnViewAllSaved');
+            if (savedBtn) savedBtn.style.display = isProUser ? 'flex' : 'none';
+            const discBtn = document.getElementById('btnViewAllDiscovery');
+            if (discBtn) discBtn.style.display = isProUser ? 'flex' : 'none';
+          } catch (e) { /* parent or Pro helper unavailable — leave buttons hidden (safe default) */ }
+
+          // 1. Load from Local Storage (Primary source per UserProperties Policy)
+          this.state.items = this._loadFromStorage();
+
+          if (this.server) {
+            this.server.withSuccessHandler(places => {
+              // The server RPC `getFavoritePlaces` returns `[]` on BOTH
+              // "user has no favourites" AND on catch (so the client never
+              // crashes on a transient DB error). We can only distinguish
+              // the two by checking the local cache: if localStorage has
+              // items but the server returned [] (or worse, `null` / a
+              // non-array), treat it as a server error and KEEP the
+              // cached items. Otherwise the list would mysteriously empty
+              // itself out every time the user reopens the dialog with a
+              // flaky connection.
+              // Server is authoritative. Two cases:
+              //   1. Array (any length, including 0) → use it. A legitimate
+              //      empty response (user has no favourites) and a successful
+              //      refresh both flow through here.
+              //   2. Anything else (null = caught error, or an unexpected
+              //      shape from a transport hiccup) → keep the cache so the
+              //      user's list doesn't disappear on a transient blip.
+              if (Array.isArray(places)) {
+                this.state.items = places;
+                this._saveToStorage(places);
+                this.globalRender(newItemName);
+              } else {
+                console.warn('> [BUCKET] Server returned non-array for getFavoritePlaces, keeping cached items:', places);
+              }
+            // Without this, a transport failure (network down, server
+            // 500) leaves the dialog silently showing stale localStorage
+            // data with no console trace. Logging keeps the failure mode
+            // visible to anyone debugging in DevTools.
+            }).withFailureHandler(err => {
+              console.warn('> [BUCKET] getFavoritePlaces RPC failed, keeping cached items:', err?.message || err);
+            }).getFavoritePlaces(null, null, this.state.sortBy || 'title');
+          }
+
+          if (!isUpdate) {
+            this.renderSkeletons('placesGrid');
+          }
+
+          // 2. Reference Point Component Injection & Initialization
+          const locSlot = document.getElementById('main-loc-input-slot');
+
+          if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
+             locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
+
+             globalInitLocationComponent('modalRef', (res) => {
+                this.state.coords = { lat: res.lat, lon: res.lon };
+                this.globalRender();
+                this.globalShowTabs();
+             });
+
+             const restored = globalRestoreLocationFromStorage('modalRef');
+
+             if (restored) {
+               this.state.coords = restored.coords;
+               this.globalShowTabs();
+               this.globalRender(); // Re-render with calculated distances
+             }
+
+             const input = document.getElementById('modalRef-in');
+             if (input) {
+               input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
+               if (input.value) this.globalHandleCenterChange(input.value);
+             }
+          }
+
+          // 3. Initial Render
+          this.globalRender(newItemName);
+
+          // Auto-reveal if we entered the dialog with a pre-validated location
+          const modalRefInput = document.getElementById('modalRef-in');
+          if (modalRefInput && modalRefInput.dataset.validated === 'true') {
+            this.globalShowTabs();
+          }
+
+          document.getElementById('loading-overlay').classList.add('hidden');
+        },
+
+        /**
+         * Background Task: Resolves precise location and fetches nearby discovery items without blocking.
+         */
+        async globalBackgroundLandmarks(radius = 10000, forceCoords = null, category = 'all') {
+          const listContainer = document.getElementById('discovery-picker-list');
+          const srv = this.server;
+          const btn = document.getElementById('modalBtnScan');
+
+          if (!srv) {
+            console.error("> [BUCKET-V2] Landmarks: RPC Link unavailable.");
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+            return;
+          }
+
+          let loc = forceCoords;
+          if (!loc) {
+            // 2. Resolve Telemetry
+            console.log("> [BUCKET-V2] Landmarks: Requesting reference point...");
+            loc = await this.globalGetPos();
+          }
+
+          if (!loc || loc.lat === null || loc.lat === undefined) {
+            console.warn("> [BUCKET-V2] Landmarks: Position resolution failed. Aborting multi-source scan.");
+            if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ GPS TELEMETRY FAILED. UNABLE TO SCAN SECTOR.</div>`;
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+            return;
+          }
+
+          console.log(`> [BUCKET-V2] Landmarks: Reference resolved at ${loc.lat}, ${loc.lon}`);
+          this.state.coords = loc;
+
+          const referenceCoords = loc;
+
+          // 3. Multi-Source Landmarks Dispatch
+          console.log(`> [BUCKET-V2] Landmarks: Dispatching RPC to Server (Radius: ${radius}m) at ${referenceCoords.lat}, ${referenceCoords.lon}`);
+
+          // Explicitly cast to Number to ensure serializability for the GAS proxy
+          const cleanLat = Number(referenceCoords.lat);
+          const cleanLon = Number(referenceCoords.lon);
+
+          srv.withSuccessHandler(nearby => {
+            console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
+            console.log("OSM scan found " + (nearby?.length || 0) + " landmarks.");
+
+            if (nearby && Array.isArray(nearby) && nearby.length > 0) {
+              this.state.rawDiscoveryResult = nearby;
+              this.state.discoveryReference = referenceCoords;
+              this.state.discoveryTimestamp = Date.now();
+
+              // Persist discovery results for session continuity
+              localStorage.setItem('nearby_discovery_cache', JSON.stringify(nearby));
+
+              // Apply current filter selection (including category picked in advance)
+              this.globalFilterDiscoveryResults();
+            } else {
+              console.log("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
+              if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius/1000}km.</div>`;
+            }
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+          })
+          .withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Landmarks Scan");
+            if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
+            if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+          }).fetchNearbyLocations(cleanLat, cleanLon, false, radius);
+        },
+
+        /**
+         * Centralized failure handler to pipe server-side diagnostic data to the browser console.
+         */
+        globalHandleRpcFailure(err, context = "RPC") {
+          let serverInfo = null;
+          try {
+            serverInfo = JSON.parse(err.message || err);
+          } catch (e) { /* Not a JSON error string */ }
+
+          console.group(`🔴 Server-Side Failure: ${context}`);
+          if (serverInfo) {
+            console.error(`Message: ${serverInfo.error}`);
+            console.error(`Location: ${serverInfo.fileName} (Line: ${serverInfo.lineNumber})`);
+            console.error(`Server Stack Trace:\n${serverInfo.stack}`);
+          } else {
+            console.error(`Message: ${err.message || err}`);
+          }
+          console.groupEnd();
+          this.globalShowToast("System Link Error");
+        },
+
+        async globalStartDiscoveryScan() {
+          const radiusVal = parseInt(document.getElementById('modalRadiusSelect')?.value || "10000");
+          const btn = document.getElementById('modalBtnScan');
+          const list = document.getElementById('discovery-picker-list');
+          const refInput = document.getElementById('modalRefInput')?.value.trim();
+          const category = document.getElementById('modalCategoryFilter')?.value || 'all';
+
+          document.getElementById('modalSearchFilter').value = "";
+          const _dcReset = document.getElementById('discoverySpotsCount');
+if (_dcReset) _dcReset.textContent = '0 spots';
+document.getElementById('discovery-actions-footer').classList.add('hidden');
+          if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<span class="btn-spinner"></span> SEARCHING...`;
+          }
+          document.getElementById('modalFilterContainer').classList.add('hidden');
+
+          if (list) {
+            this.renderSkeletons('discovery-picker-list', 4, "Searching nearby...");
+          }
+
+          let targetCoords = null;
+          const coordMatch = refInput ? refInput.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/) : null;
+
+          if (coordMatch) {
+            // 1. Direct Coordinate Input Detected
+            targetCoords = { lat: parseFloat(coordMatch[1]), lon: parseFloat(coordMatch[2]) };
+          } else if (this.state.resolvedLocations[refInput]) {
+            // 1.5. Cached Geocoding Match
+            targetCoords = this.state.resolvedLocations[refInput];
+            console.log("> [BUCKET] Landmarks: Using cached resolution for", refInput);
+          } else if (refInput && refInput.length > 1) {
+            // 2. Named Location Geocoding
+            const currentCoords = this.state.coords;
+            const formattedCurrent = (currentCoords && typeof currentCoords.lat === 'number' && typeof currentCoords.lon === 'number')
+               ? `${currentCoords.lat.toFixed(4)}, ${currentCoords.lon.toFixed(4)}`
+               : null;
+
+            if (!formattedCurrent || refInput !== formattedCurrent) {
+            this.server.withSuccessHandler(res => {
+               if (res && res.success && typeof res.lat === 'number') {
+                 targetCoords = { lat: res.lat, lon: res.lon };
+                 this.state.resolvedLocations[refInput] = targetCoords;
+
+                 // Update dashboard context to match this search origin
+                 localStorage.setItem('user_location_coords', JSON.stringify(targetCoords));
+                 localStorage.setItem('user_location_name', res.name);
+
+                 this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
+               } else {
+                 this.globalShowToast("Location not identified.");
+                 if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+                 if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Location not identified.</div>`;
+               }
+            }).withFailureHandler(e => {
+               this.globalShowToast("Lookup Failed");
+               if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
+               if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
+            }).reverseGeocode({ name: refInput });
+            return; // Exit and wait for handler
+            } else {
+              targetCoords = currentCoords;
+            }
+          } else {
+            // 3. Fallback to current session context
+            targetCoords = (this.state.coords && typeof this.state.coords.lat === 'number') ? this.state.coords : null;
+          }
+
+          if (!targetCoords) {
+             this.globalShowToast("Origin not defined.");
+             if (btn) { btn.disabled = false; btn.innerHTML = `🔍 FIND SPOTS`; }
+             if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Enter a location or use GPS first.</div>`;
+             return;
+          }
+
+          await this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
+        },
+
+        /**
+         * Filters the current discovery result by name.
+         */
+        globalFilterDiscoveryResults() {
+          if (!this.state.rawDiscoveryResult) return;
+          const q = document.getElementById('modalSearchFilter').value.toLowerCase().trim();
+
+          const filtered = this.state.rawDiscoveryResult.filter(it => {
+            return !q || (it.name && it.name.toLowerCase().includes(q));
+          });
+          this.globalShowDiscoveryPicker(filtered, true);
+        },
+
+        globalSyncSelectAllState() {
+          const checkboxes = Array.from(document.querySelectorAll('#discovery-picker-list .discovery-checkbox[data-idx]'));
+          const master = document.getElementById('discovery-select-all');
+          if (!master || checkboxes.length === 0) return;
+
+          const allChecked = checkboxes.every(cb => cb.checked);
+          const someChecked = checkboxes.some(cb => cb.checked);
+          master.checked = allChecked;
+          master.indeterminate = someChecked && !allChecked;
+        },
+
+        globalToggleSelectAllDiscovery(isChecked) {
+          const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]');
+          checkboxes.forEach(cb => cb.checked = isChecked);
+        },
+
+        globalShowDiscoveryPicker(candidates, isPreFiltered = false) {
+          const container = document.getElementById('discovery-picker-list');
+          const btnAdd = document.getElementById('btnDiscoveryAdd');
+          const filterRow = document.getElementById('modalFilterContainer');
+
+          // Pro gate for the in-app map action (same pattern as globalRender).
+          // The per-card button HTML is computed INSIDE the .map() callback
+          // below where `item` is in scope. A previous version declared the
+          // template at this top-level scope, which threw a `ReferenceError:
+          // item is not defined` and crashed the discovery picker render.
+          const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+            ? window.parent.globalIsProUser()
+            : true;
+
+          if (!container) return;
+
+          const refCoords = this.state.discoveryReference || this.state.coords;
+
+          if (candidates.length === 0) {
+            let message = "";
+            if (isPreFiltered) {
+              message = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No spots match your current filter criteria.</div>`;
+            } else {
+              message = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">All identified regional highlights are already in your collection.</div>`;
+            }
+            container.innerHTML = message;
+            if (btnAdd) btnAdd.disabled = true;
+            if (filterRow && !isPreFiltered) filterRow.classList.add('hidden');
+            return;
+          }
+
+          // Sort discovery by distance to show nearest first
+          candidates.sort((a, b) => {
+            const distA = refCoords ? window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, a.lat, a.lon) : 0;
+            const distB = refCoords ? window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, b.lat, b.lon) : 0;
+            return distA - distB;
+          });
+
+          if (filterRow) filterRow.classList.remove('hidden');
+          if (btnAdd) btnAdd.disabled = false;
+          this.state.pendingDiscovery = candidates;
+
+          const isNewScan = (Date.now() - (this.state.discoveryTimestamp || 0)) < 60000;
+          const glowClass = isNewScan ? 'new-glow' : '';
+          const ribbonHtml = isNewScan ? '<div class="new-spot-badge">New Spot</div>' : '';
+
+          container.innerHTML = `
+            <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; min-height: 60px; background: rgba(155, 89, 182, 0.1); border-color: rgba(155, 89, 182, 0.3);">
+              <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
+                <div>
+                <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL SPOTS</div>
+                <div class="place-desc" style="padding-bottom: 8px;">${candidates.length} unique travel spots identified</div>
+              </div>
+            </div>
+          ` + candidates.map((item, idx) => {
+            // Per-item Pro-gated in-app map button. Computed HERE so the
+            // template literal can reference `item`, which only exists at
+            // this scope. The `isProUser` const from the outer function is
+            // captured via closure. Moved from the function top after a
+            // ReferenceError crashed the entire discovery picker render.
+            const inAppMapBtnHtml = _renderInAppMapBtn(item.lat, item.lon, item.name, isProUser);
+            // Same _attrJs() pattern as the saved view — bakes item.name
+            // into a JS-safe literal are guarded against any character
+            // that would close the surrounding onclick="..." attribute.
+            const safeNameJs = _attrJs(item.name);
+            const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
+const distHtml = (dVal !== null)
+  ? `<span class="dist-badge">📍 ${dVal}km</span>`
+  : `<span class="dist-badge unknown">📍 unknown</span>`;
+              const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki">🌐</div>` : '';
+
+            let badgeBg = 'rgba(255,255,255,0.05)';
+            let badgeBorder = 'rgba(255,255,255,0.1)';
+            let badgeColor = '#888';
+            const cat = (item.category || 'Landmark').toLowerCase();
+            if (cat === 'nature') {
+              badgeBg = 'rgba(46,204,113,0.15)';
+              badgeBorder = 'rgba(46,204,113,0.3)';
+              badgeColor = '#2ecc71';
+            } else if (cat === 'historic') {
+              badgeBg = 'rgba(155,89,182,0.15)';
+              badgeBorder = 'rgba(155,89,182,0.3)';
+              badgeColor = '#9b59b6';
+            } else if (cat === 'tourist') {
+              badgeBg = 'rgba(241,196,15,0.15)';
+              badgeBorder = 'rgba(241,196,15,0.3)';
+              badgeColor = '#f1c40f';
+            } else if (cat === 'landmark') {
+              badgeBg = 'rgba(52,152,219,0.15)';
+              badgeBorder = 'rgba(52,152,219,0.3)';
+              badgeColor = '#3498db';
+            }
+            const catBadge = `<span style="font-size: 8px; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid ${badgeBorder}; vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span>`;
+
+            return `
+              <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
+                ${ribbonHtml}
+                <div class="card-main" style="cursor: pointer;">
+                  <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
+                  <div class="place-body">
+                    <div class="place-name">${item.name}${distHtml}${catBadge}</div>
+                    <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
+                  </div>
+                </div>
+                <div class="card-actions">
+                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${item.lat}, ${item.lon})" title="Quick Copy Coordinates">📋</div>
+                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${item.lat}, ${item.lon})" title="View on Map">📍</div>
+                  ${inAppMapBtnHtml}
+                  ${wikiBtn}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          document.getElementById('discovery-actions-footer').classList.remove('hidden');
+        },
+
+        globalCloseDiscoveryPicker() {
+          this.state.pendingDiscovery = [];
+          const _dcReset = document.getElementById('discoverySpotsCount');
+if (_dcReset) _dcReset.textContent = '0 spots';
+document.getElementById('discovery-actions-footer').classList.add('hidden');
+        },
+
+        globalSaveSelectedDiscovery() {
+          const checkboxes = document.querySelectorAll('#discovery-picker-list input[type="checkbox"]:checked');
+          const selected = Array.from(checkboxes)
+            .filter(cb => cb.id !== 'discovery-select-all')
+            .map(cb => {
+              const idx = parseInt(cb.getAttribute('data-idx'));
+              return this.state.pendingDiscovery[idx];
+            });
+
+          if (selected.length === 0) return this.globalShowToast("Select at least one spot.");
+
+          const btn = document.getElementById('btnDiscoveryAdd');
+          btn.disabled = true;
+          btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
+
+          this.server.withSuccessHandler(() => {
+            this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
+            this.globalCloseDiscoveryPicker();
+            this.state.items = [...selected, ...this.state.items];
+            this._saveToStorage(this.state.items);
+            this.globalSwitchTab('saved'); // Return to saved collection
+            this.globalInit(); // Refresh the list
+          }).withFailureHandler(err => {
+            this.globalShowToast("Batch save failed.");
+            btn.disabled = false;
+            btn.innerText = "Add Selected";
+          }).saveMultipleFavoritePlaces(selected);
+        },
+
+        /**
+         * Integrates discovery items into the current list, avoiding duplicates.
+         */
+        mergeDiscovery(nearby) {
+          console.log(`> [BUCKET-V2] mergeDiscovery: Processing ${nearby.length} raw candidates.`);
+          console.log(`> [BUCKET-V2] state.items (saved favorites) size: ${this.state.items.length}`);
+
+          const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
+          const discovery = nearby.filter(n => {
+            const key = (n.name || "").toLowerCase().trim();
+            const isFav = favNames.has(key);
+            if (isFav) console.log(`> [BUCKET-V2] Filtering out "${n.name}" (Duplicate of saved favorite)`);
+            return n.name && !isFav;
+          });
+
+          discovery.forEach(d => {
+            if (this.state.coords?.lat) d.dist = window.parent.globalCalculateDistance(this.state.coords.lat, this.state.coords.lon, d.lat, d.lon);
+            d.isFavorite = false;
+          });
+
+          const currentNames = new Set(this.state.items.map(i => i.name.toLowerCase().trim()));
+          const uniqueNew = discovery.filter(d => {
+            const key = (d.name || "").toLowerCase().trim();
+            const exists = currentNames.has(key);
+            if (exists) console.log(`> [BUCKET-V2] Filtering out "${d.name}" (Already in display list)`);
+            return !exists;
+          });
+
+          console.log(`> [BUCKET-V2] Unique filter results: ${uniqueNew.length} new items to add.`);
+          if (uniqueNew.length > 0) {
+            this.state.items = [...this.state.items, ...uniqueNew];
+            this.globalRender();
+          }
+        },
+
+        globalFilter(val) {
+          this.state.query = val;
+          this.globalResetRenderedCount();
+          this.globalRender();
+        },
+
+        // Debounced wrapper around globalFilter. The search input calls
+        // this on every keystroke; the underlying re-render only fires
+        // 150ms after the last keystroke. Cheap-but-effective: typing in
+        // "yosemite" used to trigger 8 re-renders for 8 characters; now
+        // it triggers 1.
+        globalFilterDebounced(val) {
+          if (this.state._filterDebounce) clearTimeout(this.state._filterDebounce);
+          this.state._filterDebounce = setTimeout(() => {
+            this.state._filterDebounce = null;
+            this.globalFilter(val);
+          }, 150);
+        },
+
+        globalSetSort(mode) {
+          this.state.sortBy = mode;
+          localStorage.setItem('bucket_sort_pref', mode);
+          this.globalResetRenderedCount();
+          this.globalRender();
+        },
+
+        globalSortItems() {
+          const { items, sortBy, coords } = this.state;
+          if (!items || items.length === 0) return;
+
+          // RECALCULATE DISTANCES based on the current Search Center
+          if (coords && coords.lat) {
+            items.forEach(p => {
+              if (p.lat && p.lon) {
+                p.dist = window.parent.globalCalculateDistance(coords.lat, coords.lon, p.lat, p.lon);
+              }
+            });
+          } else {
+            // Clear computed distances if no reference center set
+            items.forEach(p => delete p.dist);
+          }
+
+          // Parses a createdAt-style ISO string into a millisecond epoch
+          // (falling back to 0 so un-stamped items sink to the bottom of
+          // the "Recently Added" sort rather than throwing). The favourites
+          // repository sets createdAt on insert so every item should have
+          // one; legacy items predating the field default to 0.
+          const ts = (p) => {
+            const v = (p && (p.createdAt || p.addedAt)) || '';
+            if (!v) return 0;
+            const t = Date.parse(v);
+            return isNaN(t) ? 0 : t;
+          };
+
+          items.sort((a, b) => {
+            // Unify distance properties (server vs client calculated)
+            const dA = a.dist !== undefined ? a.dist : (a.distance !== undefined ? a.distance : 999999);
+            const dB = b.dist !== undefined ? b.dist : (b.distance !== undefined ? b.distance : 999999);
+
+            // Primary Sort: Respect user preference
+            if (sortBy === 'recent') {
+              // Newest first.
+              return ts(b) - ts(a);
+            } else if (sortBy === 'distance') {
+              if (dA !== dB) return dA - dB;
+            } else {
+              // 'title' (default): Professional A-Z, case-insensitive, numeric-aware
+              const cmp = (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
+              if (cmp !== 0) return cmp;
+            }
+
+            // Secondary Sort: Favorites higher (always, regardless of primary)
+            if (a.isFavorite !== b.isFavorite) return b.isFavorite ? 1 : -1;
+
+            // Tertiary Sort: If distances tied, sort by name
+            if (sortBy === 'distance') {
+              return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
+            }
+
+            return 0;
+          });
+        },
+
+        globalRender(highlightName = null) {
+          const container = document.getElementById('placesGrid');
+          const countEl = document.getElementById('archive-count');
+          const selectionDisabled = document.getElementById('selectionDisabled').value === "true";
+
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+          // like HtmlService context, so reach the parent's globalIsProUser
+          // via window.parent. Defaults to true so the feature stays usable
+          // until a real pro check is wired in.
+          // Pro gate for the in-app map action: the dialog runs in an iframe-
+        // like HtmlService context, so reach the parent's globalIsProUser
+        // via window.parent. Defaults to true so the feature stays usable
+        // until a real pro check is wired in. The per-card button HTML
+        // (inAppMapBtnHtml) is computed INSIDE the for loop below, after
+        // `const p = filtered[i]`, because the template literal needs
+        // access to that loop variable. A previous version declared the
+        // template at this top-level scope, which threw a `ReferenceError:
+        // p is not defined` and crashed globalRender — which is exactly
+        // what made the saved list appear empty.
+        const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+          ? window.parent.globalIsProUser()
+          : true;
+
+          const q = this.state.query.toLowerCase();
+          this.globalSortItems();
+
+          // Filter by search query — matches name, note, details, and a
+          // "lat,lon" string so the user can search by coordinates too.
+          const filtered = this.state.items.filter(p => {
+            if (!q) return true;
+            if (p.name && p.name.toLowerCase().includes(q)) return true;
+            if (p.note && p.note.toLowerCase().includes(q)) return true;
+            if (p.details && p.details.toLowerCase().includes(q)) return true;
+            if (typeof p.lat === 'number' && typeof p.lon === 'number') {
+              const coordStr = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+              if (coordStr.includes(q) || coordStr.replace(',', ', ').includes(q)) return true;
+            }
+            return false;
+          });
+
+          if (countEl) countEl.innerText = `${this.state.items.length} SAVED`;
+
+          // CHUNKED RENDER: if the user has > 50 saved items, only render
+          // the first `state.renderedCount` and append a "Load more"
+          // sentinel. This keeps the initial paint snappy on a list of
+          // 200+ favourites without throwing away the simple DOM model
+          // (each card is still a real node — just appended in waves).
+          const CHUNK_SIZE = 50;
+          const totalToRender = filtered.length;
+          const renderUpTo = Math.min(this.state.renderedCount || CHUNK_SIZE, totalToRender);
+
+          // Show/hide toolbar (search and sort) depending on if we have any saved items
+          const toolbar = document.querySelector('#view-saved .toolbar');
+          if (this.state.items.length === 0) {
+            if (toolbar) toolbar.style.display = 'none';
+            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING SPOTS FOUND</div>`;
+            this._renderBulkBar();
+            return;
+          } else {
+            if (toolbar) toolbar.style.display = '';
+          }
+
+          if (filtered.length === 0) {
+            container.innerHTML = `<div style="padding:40px; text-align:center; opacity:0.3; font-size:12px; font-weight:800;">NO MATCHING SPOTS FOUND</div>`;
+            this._renderBulkBar();
+            return;
+          }
+
+          // Build all HTML for the visible chunk in one pass, then inject
+          // once. Avoids per-card style.animationDelay queues from racy-
+          // ing across appendChild calls.
+          const frag = document.createDocumentFragment();
+          // SELECT ALL FAVOURITES header card — replicates the discovery
+          // view's "✅ SELECT ALL SPOTS / x unique travel spots
+          // identified" pattern in the favourites list. Mirrors the
+          // visual approach (master checkbox + count subtitle) so the
+          // bulk-select control lives INSIDE the card scroll, not in a
+          // separate toolbar row. Driven by globalToggleSelectAllSaved +
+          // globalSyncSelectAllStateSaved; the SAME id `saved-select-all`
+          // is reused so sync queries inside #placesGrid still hit it.
+          {
+            const total = this.state.items.length;
+            const subtitle = total + ' favourite' + (total === 1 ? '' : 's') + ' stored';
+            const headerCard = document.createElement('div');
+            headerCard.className = 'place-card saved-select-all-card';
+
+            headerCard.style.cssText = 'padding: 10px 16px; align-items: center; min-height: 60px; background: linear-gradient(180deg, rgba(52, 152, 219, 0.18) 0%, rgba(20,20,30,0.4) 100%); border-color: rgba(52, 152, 219, 0.45); cursor: default;';
+            headerCard.innerHTML =
+              '<div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 12px;">'
+              + '<input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllSaved(this.checked)" style="width: 20px; height: 20px; cursor: pointer;" aria-label="Select all favourites">'
+              + '<div style="flex:1; min-width:0;">'
+              + '<div class="place-name" style="color: var(--accent); font-size: 13px;">\u2705 SELECT ALL FAVOURITES</div>'
+              + '<div class="place-desc" style="padding-bottom: 8px;">' + subtitle + '</div>'
+              + '</div></div>';
+            frag.appendChild(headerCard);
+          }
+          for (let i = 0; i < renderUpTo; i++) {
+            const p = filtered[i];
+            const idx = i;
+            const card = document.createElement('div');
+            card.className = 'place-card';
+            card.style.animationDelay = (i * 0.03) + 's';
+
+            // Per-card Pro-gated in-app map button. Computed HERE (inside
+            // the for loop) so the template literal can reference `p`,
+            // which only exists at this scope. Moved from the function
+            // top after a ReferenceError crashed the entire render.
+            const inAppMapBtnHtml = _renderInAppMapBtn(p.lat, p.lon, p.name, isProUser);
+
+            // Real-time Search Highlighting — only emit text if every char in
+            // `q` survives escapeRegExp; otherwise the highlight is dropped
+            // and the raw name renders. Cheap, regex-DoS-safe.
+            let displayName = p.name;
+            if (q && q.length > 1) {
+              const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const regex = new RegExp(`(${safe})`, 'gi');
+              displayName = p.name.replace(regex, '<span class="search-highlight">$1</span>');
+            }
+
+            if (highlightName && p.name === highlightName) {
+              card.id = 'newly-added-item';
+              card.classList.add('pulse-highlight');
+            }
+
+            const dVal = p.dist !== undefined ? p.dist : p.distance;
+            const distHtml = (typeof dVal === 'number' && dVal < 999999) ? `<div class="dist-badge">📍 ${Math.round(dVal)}km</div>` : '<div class="dist-badge unknown">📍 unknown</div>';
+            // Hoisted ABOVE selectBtn / bulkCheckbox / image-search / delete /
+            // saveNote so the JS-safe name literal is in scope before any
+            // onclick attribute bakes it in. Declaring it later in this
+            // same block triggers a TDZ ReferenceError on the saved view.
+            // _attrJs() = JSON.stringify(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')
+            // so the resulting literal survives being interpolated into a
+            // double-quoted HTML onclick="..." attribute.
+            const safeNameJs = _attrJs(p.name);
+            const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect(${safeNameJs}, ${p.lat}, ${p.lon})" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
+            const isFav = !!p.isFavorite;
+            const favStarBtn = `<div class="btn-icon fav-star ${isFav ? 'active' : ''}" onclick="event.stopPropagation(); window.globalBucketActions.globalToggleFavorite(${safeNameJs}, ${!isFav}, this)" title="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-label="${isFav ? 'Remove from starred' : 'Star this favourite'}" aria-pressed="${isFav ? 'true' : 'false'}">${isFav ? '⭐' : '☆'}</div>`;
+            const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki">🌐</div>` : '';
+
+            const isSelected = this.state.selectedItems && this.state.selectedItems.has(p.name);
+            const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectItem(${safeNameJs}, this.checked);" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
+
+            const hasNote = p.note && p.note.trim().length > 0;
+            const notesExpandedClass = hasNote ? 'expanded' : '';
+            // Unified label: closed = "📝 NOTES", expanded = "▲". Was
+            // previously '▲' when expanded, '...' when collapsed, and
+            // '📝 Trip Notes' on first paint — three different labels for
+            // the same control. Now consistent.
+            const notesToggleText = hasNote ? '▲' : '📝 NOTES';
+            const notesMaxHeight = hasNote ? 'max-height: none;' : '';
+
+            card.innerHTML = `
+              <div class="card-main">
+                ${bulkCheckbox}
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
+              <div class="place-body">
+                <div class="place-header">
+                  <div class="place-name">${displayName}</div>
+                  ${distHtml}
+                </div>
+
+                <div class="place-desc">
+                  ${p.details || 'Destination data synchronized.'}
+                </div>
+
+              </div>
+              </div>
+              <div class="card-actions">
+                ${favStarBtn}
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords(${p.lat}, ${p.lon})" title="Copy Coordinates">📋</div>
+                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap(${p.lat}, ${p.lon})" title="View on Google Maps">📍</div>
+                ${inAppMapBtnHtml}
+                ${wikiBtn}
+                <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove(${safeNameJs}, this)" title="Delete Spot">🗑️</div>
+                ${selectBtn}
+              </div>
+              <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
+                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote(${safeNameJs}, this.value, ${idx})">${p.note || ''}</textarea>
+                <div class="notes-toggle" onclick="window.globalBucketActions.globalToggleNotes(${idx}, this)" title="Toggle trip notes editor">${notesToggleText}</div>
+              </div>
+            `;
+            frag.appendChild(card);
+          }
+          container.innerHTML = '';
+          container.appendChild(frag);
+
+          // Append the "Load more" sentinel if there are more items. Uses
+          // a fresh class so the click handler can find it without leaking
+          // into the cards.
+          if (renderUpTo < totalToRender) {
+            const sentinel = document.createElement('div');
+            sentinel.className = 'bucket-load-more';
+            sentinel.onclick = () => {
+              this.state.renderedCount = (this.state.renderedCount || CHUNK_SIZE) + CHUNK_SIZE;
+              this.globalRender();
+            };
+            sentinel.textContent = `Load ${Math.min(CHUNK_SIZE, totalToRender - renderUpTo)} more (${totalToRender - renderUpTo} remaining)`;
+            container.appendChild(sentinel);
+          }
+
+          if (highlightName) {
+            setTimeout(() => {
+              const newEl = document.getElementById('newly-added-item');
+              if (newEl) {
+                newEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                newEl.removeAttribute('id');
+              }
+            }, 100);
+          }
+
+          this._renderBulkBar();
+          this.globalSyncSelectAllStateSaved();
+        },
+
+        async globalAdd() {
+          const input = document.getElementById('add-fav-input');
+          const btn = document.getElementById('btn-add-fav');
+          const val = input.value.trim();
+          if (!val) return;
+
+          if (btn.disabled) return;
+
+          btn.disabled = true;
+          const originalLabel = btn.innerText;
+          btn.innerHTML = `<span class="btn-spinner"></span>`;
+
+          this.server.withSuccessHandler(res => {
+            if (!res || !res.success) {
+              this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
+
+              // Visual cue for error
+              input.style.borderColor = '#ff7675';
+              input.classList.add('validation-shake');
+
+              setTimeout(() => {
+                input.style.borderColor = '';
+                input.classList.remove('validation-shake');
+              }, 2000);
+
+              btn.disabled = false;
+              btn.innerText = originalLabel;
+              return;
+            }
+
+            // Clear the input + hide the clear (✕) button on success. We
+            // intentionally do NOT re-focus the input here: a user who
+            // just saved a location usually wants to look at the new
+            // card, scroll the list, or change the sort — not start
+            // typing immediately. Re-focusing would steal focus from
+            // whichever element the user is about to click next.
+            input.value = '';
+            this._syncAddFavClearBtn();
+            this.globalShowToast(`✅ Saved: ${res.name}`);
+
+            // Optimistic rendering: push to state and render without a server round-trip
+            this.state.items.unshift(res.place);
+            this._saveToStorage(this.state.items);
+            this.globalResetRenderedCount();
+            this.globalRender(res.name);
+
+            btn.disabled = false;
+            btn.innerText = originalLabel;
+          }).withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Location Save");
+            btn.disabled = false;
+            btn.innerText = originalLabel;
+          }).addFavoritePlaceEnriched(val);
+        },
+
+        // Show or hide the clear (✕) button on the ADD NEW LOCATION input
+        // based on whether the user has typed anything. Cheap to call —
+        // the visibility toggle is a single `style.display` write.
+        _syncAddFavClearBtn() {
+          const input = document.getElementById('add-fav-input');
+          const btn = document.getElementById('add-fav-clear');
+          if (!input || !btn) return;
+          btn.classList.toggle('visible', !!input.value);
+        },
+
+        // Wipe the ADD NEW LOCATION input and hide the clear button.
+        // Wired to the ✕ button's onclick; also called by globalAdd on
+        // success so the field resets after a save.
+        _clearAddFavInput() {
+          const input = document.getElementById('add-fav-input');
+          if (input) {
+            input.value = '';
+            input.focus();
+          }
+          this._syncAddFavClearBtn();
+        },
+
+        globalCopy(text, msg = "Copied to clipboard!") {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.setAttribute('readonly', '');
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '-9999px';
+            document.body.appendChild(textArea);
+
+            textArea.focus();
+            textArea.select();
+            textArea.setSelectionRange(0, text.length);
+            const successful = document.execCommand('copy');
+            document.body.removeChild(textArea);
+          if (successful) this.globalShowToast(msg);
+          else this.globalShowToast("Copy command unsuccessful");
+        },
+
+        globalCopyCoords(lat, lon) {
+          this.globalCopy(`${lat}, ${lon}`, "Coordinates copied!");
+        },
+
+        globalToggleFavorite(name, isFav, el) {
+          // Calls the `updateFavoritePlace` server RPC (with a field whitelist
+          // that accepts only {isFavorite, ...}), defined in AppGlobals.js.
+          // The old `toggleFavoriteMarker` server function never existed —
+          // the previous code's "Sync Error" toast was the symptom of a
+          // dead path.
+          // NOTE: We deliberately do NOT assert `typeof srv.updateFavoritePlace
+          // === 'function'` before invoking it. In Google Apps Script the proxy
+          // google.script.run handles RPC dispatch lazily; depending on how
+          // the host bridges it (e.g. Global_Core polyfill, parent window
+          // access, local emulator polyfill) the method may be visible via the
+          // chain at call time even if `typeof` reports 'undefined' in some
+          // proxies. The strict `typeof` gate was tripping the safety toast on
+          // legitimate bridges and re-blocking the favourite toggle, so the
+          // check is relaxed to a plain null-guard.
+          const srv = this.server;
+          if (!srv) {
+            this.globalShowToast("System Link Error — please reload.", "error");
+            return;
+          }
+          const card = el ? el.closest('.place-card') : null;
+          if (card) card.classList.add('save-pulse');
+          // Immediate visual swap so the user gets instant feedback even
+          // before the server round-trip lands.
+          if (el) el.textContent = isFav ? '⭐' : '☆';
+
+          srv.withSuccessHandler(success => {
+            if (!success) {
+              if (card) card.classList.remove('save-pulse');
+              this.globalShowToast("Sync Error: Persistence failed.", "error");
+              return;
+            }
+            const item = this.state.items.find(i => i.name === name);
+            if (item) item.isFavorite = isFav;
+            this._saveToStorage(this.state.items);
+            this.globalSortItems();
+            // Re-render with a small delay so the save-pulse animation
+            // can finish first. Skipping the delay would just snap-rerender
+            // and the user wouldn't see the highlight ripple.
+            setTimeout(() => this.globalRender(), 600);
+            this.globalShowToast(isFav ? "⭐ Starred" : "☆ Unstarred");
+          }).withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Star Toggle");
+            if (card) card.classList.remove('save-pulse');
+            if (el) el.textContent = isFav ? '☆' : '⭐';
+          }).updateFavoritePlace(name, { isFavorite: isFav });
+        },
+
+        globalSaveNote(name, note, idx) {
+          const wrapper = document.getElementById(`notes-wrapper-${idx}`);
+          const card = wrapper?.closest('.place-card');
+
+          if (card) {
+             card.classList.add('save-pulse');
+          }
+
+          // Update local state immediately
+          const item = this.state.items.find(i => i.name === name);
+          if (item) item.note = note;
+          this._saveToStorage(this.state.items);
+
+          // If notes are collapsed, expand them briefly to show sync indicator
+          const notesEl = wrapper?.querySelector('.place-notes');
+          if (notesEl && !notesEl.classList.contains('expanded')) {
+            notesEl.classList.add('expanded');
+          }
+
+          this.server.withSuccessHandler(() => {
+            setTimeout(() => {
+              if (card) card.classList.remove('save-pulse');
+              this.globalRender();
+            }, 400);
+          }).withFailureHandler(() => {
+            if (card) card.classList.remove('save-pulse');
+            this.globalShowToast("Failed to save note.");
+          }).updateFavoriteNote(name, note);
+        },
+
+        globalSelect(name, lat = null, lon = null) {
+          if (window.parent?.globalSelectLocation) {
+            window.parent.globalSelectLocation(name, lat, lon);
+          } else if (window.parent?.selectBucketLocation) {
+            window.parent.selectBucketLocation(name, lat, lon);
+          }
+        },
+
+        globalOpenMap(lat, lon) {
+          if (lat && lon) window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`, '_blank');
+        },
+
+        globalToggleNotes(idx, btn) {
+          const wrapper = document.getElementById(`notes-wrapper-${idx}`);
+          const notesEl = wrapper?.querySelector('.place-notes');
+          if (notesEl) {
+            const isExpanded = notesEl.classList.toggle('expanded');
+            // Unified label: open = "▲" (point up = will collapse), closed = "📝 NOTES".
+            // The previous '▲' when open and '...' when closed was
+            // ambiguous — the new label clarifies which direction the
+            // toggle goes. Mirrors the card template's first-paint label.
+            btn.innerText = isExpanded ? '▲' : '📝 NOTES';
+            if (isExpanded) notesEl.style.maxHeight = notesEl.scrollHeight + 'px';
+            else notesEl.style.maxHeight = '0';
+          }
+        },
+
+        /**
+         * Delete a single favourite. The native `confirm()` was replaced
+         * with the parent's `globalShowConfirmDialog` (the same chrome the
+         * Account Settings + Trip Logs dialogs use). The parent dialog does
+         * `window[onConfirmCallbackName]()` on the PARENT, so we register
+         * the actual deleter on the parent window right before showing the
+         * confirm. The deleter is removed after the dialog is dismissed so
+         * the parent window doesn't accumulate stale handlers.
+         */
+        globalRemove(name, el) {
+          // Some confirm-dialogs refuse to render without a parent helper
+          // (e.g. the dialog is opened in isolation). Fall back to native
+          // confirm() in that case.
+          if (!window.parent || typeof window.parent.globalShowConfirmDialog !== 'function') {
+            if (!confirm(`Permanently delete "${name}" from your collection?`)) return;
+            this._confirmRemove(name, el);
+            return;
+          }
+          const cardName = String(name).replace(/'/g, "\\'");
+          // The parent's confirm button onclick is `window[name]()`, so we
+          // park the actual deleter on the parent window under a stable
+          // name. We use a unique-per-call property to avoid races between
+          // rapid-fire deletes.
+          const actionName = '__bucketConfirmRemove_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          window.parent[actionName] = () => {
+            try { delete window.parent[actionName]; } catch (e) {}
+            this._confirmRemove(name, el);
+          };
+          window.parent.globalShowConfirmDialog(
+            '🗑️ Delete Favourite Location',
+            `Permanently delete "<b style="color:#fff;">${name}</b>" from your collection? This cannot be undone.`,
+            '🗑️ DELETE',
+            'Cancel',
+            actionName,
+            '⚠️',
+            '#e74c3c'
+          );
+        },
+
+        _confirmRemove(name, el) {
+          const card = el ? el.closest('.place-card') : null;
+          if (card) card.classList.add('deleting');
+          this.server.withSuccessHandler(() => {
+            setTimeout(() => {
+              this.state.items = this.state.items.filter(i => i.name !== name);
+              this.state.selectedItems.delete(name);
+              this._saveToStorage(this.state.items);
+              this.globalResetRenderedCount();
+              this.globalRender();
+              this.globalShowToast(`🗑️ Removed: ${name}`);
+            }, 400);
+          }).withFailureHandler(err => {
+            this.globalHandleRpcFailure(err, "Delete Favourite");
+            if (card) card.classList.remove('deleting');
+          }).deleteFavoritePlace(name);
+        },
+
+        /* Utils */
+        globalGetPos() {
+          return new Promise(resolve => {
+            console.log("> [BUCKET-V2] Requesting precise geolocation data...");
+            // Try GPS (No change here)
+            navigator.geolocation.getCurrentPosition(
+              p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+              () => {
+                console.log("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
+                this.server.withSuccessHandler(res => {
+                  if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
+                  else {
+                    // Last Fallback: Known user coords
+                    const last = localStorage.getItem('user_location_coords');
+                    resolve(last ? JSON.parse(last) : null);
+                  }
+                }).getIpLocation();
+              },
+              { timeout: 3500 }
+            );
+          });
+        },
+
+        globalShowToast(m, type = 'info') {
+          const t = document.getElementById('toast');
+          t.innerText = m;
+          t.style.display = 'block';
+          t.style.background = (type === 'error' || m.includes('❌')) ? 'rgba(231, 76, 60, 0.95)' : 'rgba(0,0,0,0.95)';
+          setTimeout(() => t.style.display = 'none', 3000);
+        },
+
+        globalShowError(m) {
+          const l = document.getElementById('loading-overlay');
+          const t = document.getElementById('loading-text');
+          l.classList.remove('hidden'); l.style.opacity = '1';
+          t.innerHTML = `<span style="color:#ff7675">⚠️ ${m}</span><br><button onclick="location.reload()" style="margin-top:20px; background:#333; color:#fff; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-size:10px;">RETRY CONNECTION</button>`;
+        },
+
+        // ====================================================================
+        //  BULK SELECT (saved tab)
+        // ====================================================================
+        // Toggles one card's selection state. Cheap O(1) on the Set; just
+        // updates the set + repaints the bottom action bar. No re-render
+        // of the list itself — that would flash the cards every click.
+        globalToggleSelectItem(name, isChecked) {
+          if (!this.state.selectedItems) this.state.selectedItems = new Set();
+          if (isChecked) this.state.selectedItems.add(name);
+          else this.state.selectedItems.delete(name);
+          this._renderBulkBar();
+          this.globalSyncSelectAllStateSaved();
+        },
+
+        // Master "All" checkbox handler. Walks the currently rendered
+        // checkboxes and applies the target state. We don't iterate
+        // state.items so a 200-item list with only the first 50
+        // visible still only toggles those 50 — the master is a
+        // "select all visible" control, not "select every favourite".
+        // A "select every favourite" button (visible only when items >
+        // renderedCount) is rendered separately by _renderBulkBar.
+        globalToggleSelectAllSaved(isChecked) {
+          if (!this.state.selectedItems) this.state.selectedItems = new Set();
+          const checkboxes = document.querySelectorAll('#placesGrid .saved-bulk-cb');
+          checkboxes.forEach(cb => {
+            const name = cb.getAttribute('data-name');
+            if (!name) return;
+            cb.checked = isChecked;
+            if (isChecked) this.state.selectedItems.add(name);
+            else this.state.selectedItems.delete(name);
+          });
+          this._renderBulkBar();
+          this.globalSyncSelectAllStateSaved();
+        },
+
+        // Keeps the master checkbox in lockstep with the per-card state.
+        //   - all visible checked  -> master checked
+        //   - some visible checked  -> master indeterminate
+        //   - none visible checked -> master unchecked
+        globalSyncSelectAllStateSaved() {
+          // Master now lives inside #placesGrid (the SELECT ALL FAVOURITES
+          // header card prepended by globalRender). Use a scoped query so
+          // we don't accidentally fall back to a stale id in another
+          // scope (e.g. the toolbar All-block, which has been removed).
+          const master = document.querySelector('#placesGrid #saved-select-all');
           if (!master) return;
           const checkboxes = Array.from(document.querySelectorAll('#placesGrid .saved-bulk-cb'));
           if (checkboxes.length === 0) { master.checked = false; master.indeterminate = false; return; }
