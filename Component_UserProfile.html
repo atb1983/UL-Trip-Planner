@@ -177,23 +177,23 @@ async function globalOpenProfileModal() {
       }
     }
   } catch(e) {
-    // fallback: try google.script.run if available
-    if (typeof google !== 'undefined' && google.script) {
-      google.script.run
-        .withSuccessHandler(stats => {
-          window._cachedProfileStats = stats;
-          const statsContainer = document.getElementById('stats-container');
-          if (statsContainer && statsContainer.style.display !== 'none') {
-            window._renderProfileStats(stats);
-          }
-        })
-        .withFailureHandler(err => {
-          const statsContainer = document.getElementById('stats-container');
-          if (statsContainer) {
-            statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
-          }
-        })
-        .getUserProfileStats();
+    // Fallback: use API.rpc (Phase 1 migration). The `if (typeof google !==
+    // 'undefined' && google.script)` guard is no longer needed because
+    // window.API.rpc is always available now that Global_Core.html loads
+    // api.service.js as a <script src>. The error UX ("Failed to load
+    // stats.") is preserved.
+    try {
+      const stats = await window.API.rpc('getUserProfileStats');
+      window._cachedProfileStats = stats;
+      const statsContainer = document.getElementById('stats-container');
+      if (statsContainer && statsContainer.style.display !== 'none') {
+        window._renderProfileStats(stats);
+      }
+    } catch (rpcErr) {
+      const statsContainer = document.getElementById('stats-container');
+      if (statsContainer) {
+        statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
+      }
     }
   }
 }

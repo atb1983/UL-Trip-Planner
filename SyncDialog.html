@@ -34,7 +34,7 @@
       reader.readAsText(file);
     }
 
-    function runSync() {
+    async function runSync() {
       const btn = document.getElementById('sync-btn');
       const input = fileData.trim();
 
@@ -43,16 +43,27 @@
       btn.disabled = true;
       btn.innerText = "Syncing...";
 
-      const handler = google.script.run.withSuccessHandler(msg => {
+      // Detect format and call via the API.rpc wrapper (Phase 1 migration).
+      // The `google.script.host.close()` is GAS-only and only fires in the
+      // GAS dialog deployment; the dev / bundled build ignores it.
+      // Note: we reset the button in BOTH success and error paths. The
+      // original code relied on `host.close()` always firing in success
+      // (closing the dialog and hiding the stuck "Syncing..." button),
+      // but in the dev build that close is skipped, so we'd otherwise
+      // leave the user staring at a permanently disabled button.
+      const method = input.startsWith('{') ? 'importFullPackWizardLibrary' : 'importPackWizardCSV';
+      try {
+        const msg = await window.API.rpc(method, input);
         alert(msg);
-        google.script.host.close();
-      });
-
-      // Detect format
-      if (input.startsWith('{')) {
-        handler.importFullPackWizardLibrary(input);
-      } else {
-        handler.importPackWizardCSV(input);
+        btn.disabled = false;
+        btn.innerText = "SYNC GEAR LIBRARY";
+        if (typeof google !== 'undefined' && google.script && google.script.host) {
+          google.script.host.close();
+        }
+      } catch (err) {
+        alert(err.message || 'Sync failed');
+        btn.disabled = false;
+        btn.innerText = "SYNC GEAR LIBRARY";
       }
     }
   </script>

@@ -128,10 +128,12 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
   // Refresh Dashboard Metrics and all relevant footers
   if (typeof globalUpdateProgressBar === 'function') globalUpdateProgressBar();
 
-  // Persist to Server in a single batch call
-  google.script.run
-    .withFailureHandler(err => console.error("Batch Packing Sync Failed:", err))
-    .toggleMultipleItemsPacked(itemsToToggleNames, targetPackedState);
+  // Persist to Server in a single batch call (Phase 1 migration: fire-and-
+  // forget via the API.rpc Promise. globalProcessPackingAction is sync,
+  // so we can't `await` here — `.catch()` preserves the original
+  // console.error side-effect without making the function async).
+  window.API.rpc('toggleMultipleItemsPacked', itemsToToggleNames, targetPackedState)
+    .catch(err => console.error("Batch Packing Sync Failed:", err));
 }
 
 /**

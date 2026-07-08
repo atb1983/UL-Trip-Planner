@@ -3,7 +3,14 @@
  * Communicates with the Node.js backend server
  */
 
-const API_BASE_URL = process.env.API_URL || 'http://localhost:3000/api';
+// `process` is a Node global and is undefined in the browser. Guard the
+// lookup so this file can be loaded as a `<script src>` in the bundled
+// `public/index.html` (loaded from `Global_Core.html`). Without the
+// guard, the browser would throw a ReferenceError on first parse and
+// the whole `window.API` registration at the bottom of this file
+// would never run — taking the migrated `await API.rpc(...)` call
+// sites down with it.
+const API_BASE_URL = (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
 
 /**
  * Generic API request handler
