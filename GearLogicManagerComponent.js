@@ -377,7 +377,10 @@ const GearLogicManagerComponent = {
       } else {
         const actStyles = getActivityStyles(r.activity);
         const emojiRegex = /[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g;
-        const cleanActivity = r.activity.replace(emojiRegex, '').trim();
+        // Sparse sheet rows may yield `undefined` for `r.activity`; coerce
+        // so `.replace()` doesn't throw into the server-side `getGearLogicHtml`
+        // catch block (which would surface as 'Failed to generate logic view.').
+        const cleanActivity = (r.activity || '').replace(emojiRegex, '').trim();
 
         return `
           <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}${isModified ? ' row-modified' : ''}"
