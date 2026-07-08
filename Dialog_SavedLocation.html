@@ -496,9 +496,19 @@
         <div style="font-size: 52px; margin-bottom: 25px; filter: drop-shadow(0 0 15px rgba(52, 152, 219, 0.4));">🧭</div>
         <h3 style="color: #fff; font-weight: 900; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;">Set Your Adventure Base</h3>
         <p style="color: #777; font-size: 13px; line-height: 1.6; max-width: 320px; margin: 0 auto;">
-            Enter a location above and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
+            Enter a location and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
             This creates the anchor point for your saved favorites and discovery scans.
         </p>
+        <!-- Inline location input so the user can validate the base right from
+             this empty state without scrolling up to the header. Uses a
+             different prefix (`emptyRef`) than the header input (`modalRef`)
+             to avoid duplicate DOM ids; both inputs write to the same
+             `user_location_coords` / `user_location_name` localStorage keys
+             so they stay in sync across validations. Rendered (but hidden)
+             by globalInit regardless of whether the empty state is showing,
+             so the user can always validate from whichever surface is
+             currently visible. -->
+        <div id="empty-state-loc-input-slot" style="margin: 24px auto 0; max-width: 400px;"></div>
     </div>
 
     <!-- Main Tab Navigation -->
@@ -839,9 +849,18 @@
          * Invalidate the cached discovery scan whenever the basecamp changes
          * — otherwise a stale scan from another trip can linger and show
          * results anchored at the wrong coordinates.
+         *
+         * @param {string} val - the typed value (from the input event)
+         * @param {HTMLInputElement} input - REQUIRED: the input element the
+         *   event came from. Passed by `_initLocationInput` so the RIGHT
+         *   input's `dataset.validated` flag flips when cleared. The
+         *   previous version hard-coded `modalRef-in` here, which silently
+         *   flipped the wrong input's flag when the listener fired from
+         *   the shared empty-state input. Required (not optional) so a
+         *   future caller that forgets to pass it fails loudly at the
+         *   call site rather than reintroducing that asymmetry.
          */
-        globalHandleCenterChange(val) {
-          const input = document.getElementById('modalRef-in');
+        globalHandleCenterChange(val, input) {
           if (!val) {
             if (input) input.dataset.validated = 'false';
             this.globalHideTabs();
@@ -943,32 +962,46 @@
             this.renderSkeletons('placesGrid');
           }
 
-          // 2. Reference Point Component Injection & Initialization
-          const locSlot = document.getElementById('main-loc-input-slot');
+          // 2. Reference Point Component — header input (always visible) +
+          //    empty-state input (visible only in "Set Your Adventure Base"
+          //    state). Both share the same localStorage keys, so validating
+          //    from either updates the other on the next render. The helper
+          //    also wires up the `globalHandleCenterChange` listener so
+          //    typing a new base invalidates any cached discovery scan.
+          // Helper call: header input (always visible). Its restore, if
+          // any, drives the dialog's init-time transition into the tabbed
+          // view (sets state.coords + render + showTabs).
+          this._initLocationInput('main-loc-input-slot', 'modalRef', (res) => {
+            this.state.coords = { lat: res.lat, lon: res.lon };
+            this.globalRender();
+            this.globalShowTabs();
+          });
 
-          if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
-             locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
-
-             globalInitLocationComponent('modalRef', (res) => {
-                this.state.coords = { lat: res.lat, lon: res.lon };
-                this.globalRender();
-                this.globalShowTabs();
-             });
-
-             const restored = globalRestoreLocationFromStorage('modalRef');
-
-             if (restored) {
-               this.state.coords = restored.coords;
-               this.globalShowTabs();
-               this.globalRender(); // Re-render with calculated distances
-             }
-
-             const input = document.getElementById('modalRef-in');
-             if (input) {
-               input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value));
-               if (input.value) this.globalHandleCenterChange(input.value);
-             }
-          }
+          // Helper call: empty-state input (visible only when the cached
+          // base is missing). Shares storage with the header, so its
+          // cold-init restore would otherwise re-run the same render +
+          // showTabs the header just did. Skip the restore callback so
+          // the dialog transitions once, not twice. The input itself is
+          // still wired (so user-driven validation via globalSave
+          // LocationToStorage + detection.onResolve still fires this
+          // callback below); validation in either direction keeps both
+          // inputs in sync because both flow through the same localStorage.
+          this._initLocationInput('empty-state-loc-input-slot', 'emptyRef', (res) => {
+            this.state.coords = { lat: res.lat, lon: res.lon };
+            // Component_LocationInput's onResolve pipeline calls
+            // `globalSaveLocationToStorage('emptyRef')` right before this
+            // callback, which writes the validated base into the SHARED
+            // `user_location_coords` / `user_location_name` localStorage
+            // keys. Re-reading from those keys via `globalRestoreLocation
+            // FromStorage` updates the header input's value + dataset via
+            // the SAME code path used on cold init (hand-writing
+            // `input.value` / `input.dataset.*` fields here would drift
+            // the moment the LocationInput contract gains a new dataset
+            // key, e.g. country/region).
+            globalRestoreLocationFromStorage('modalRef');
+            this.globalRender();
+            this.globalShowTabs();
+          }, { skipRestoreCallback: true });
 
           // 3. Initial Render
           this.globalRender(newItemName);
@@ -980,6 +1013,103 @@
           }
 
           document.getElementById('loading-overlay').classList.add('hidden');
+        },
+
+        /**
+         * Wire up a Component_LocationInput instance in the given slot.
+         * Shared between the header input (`modalRef`, always visible) and
+         * the empty-state input (`emptyRef`, visible only in the "Set Your
+         * Adventure Base" state). Both inputs share the same
+         * `user_location_coords` / `user_location_name` localStorage keys
+         * via `globalSaveLocationToStorage`, so they stay in sync across
+         * validations.
+         *
+         * @param {string} slotId - DOM id of the wrapper div to inject into
+         * @param {string} prefix - per-instance id prefix the component
+         *   uses to namespace its DOM ids (e.g. `${prefix}-in`,
+         *   `${prefix}-validate-btn`)
+         * @param {(res: {name: string, lat: number, lon: number}) => void} onResolve
+         *   - fired on validation success (and on cold-init restore unless
+         *   `skipRestoreCallback` is set). Responsible for setting
+         *   `state.coords`, calling `globalRender()` and `globalShowTabs()`.
+         * @param {Object} [options]
+         * @param {boolean} [options.skipRestoreCallback=false] - when true,
+         *   the input is still wired up and its value is still restored
+         *   from localStorage, but the cold-init restore does NOT fire
+         *   `onResolve`. Used by the empty-state input (which shares
+         *   storage with the header input) so the dialog's init-time
+         *   transition runs once via the header instead of twice.
+         *
+         * Steps:
+         *   1. Resolve `globalGetLocationInputHtml` / `globalInitLocation
+         *      Component` / `globalRestoreLocationFromStorage` with the
+         *      `window.parent → window` fallback Component_LocationInput
+         *      uses for its own helpers. Bail out if any of the three is
+         *      unavailable (e.g. dialog opened outside both the GAS
+         *      parent context AND without Component_LocationInput
+         *      included).
+         *   2. Inject the LocationInput HTML into the slot.
+         *   3. Bind the component's resolve pipeline to the caller's
+         *      `onResolve`.
+         *   4. Restore any stored location. Fire `onResolve` only if not
+         *      suppressed — keeps init-time restore and runtime
+         *      validation symmetric.
+         *   5. Wire up `globalHandleCenterChange` to the `input` event so
+         *      typing a new base invalidates any cached discovery scan.
+         *      Skip the initial synchronous fire when the input's value
+         *      was just restored (`dataset.validated === 'true'`); the
+         *      restore step already considered the discovery cache (which
+         *      is null at init) and re-firing would be a no-op.
+         */
+        _initLocationInput(slotId, prefix, onResolve, options = {}) {
+          const slot = document.getElementById(slotId);
+          if (!slot) return;
+
+          // Component_LocationInput attaches its functions to this dialog's
+          // own `window`, not the parent window. In a GAS HtmlService iframe
+          // `window.parent` is the GAS host page (which doesn't have these
+          // helpers), so the original hard-coded
+          // `window.parent.globalGetLocationInputHtml` check returned early
+          // and the slot stayed empty — leaving the user on the empty state
+          // even when the local cache had a valid base. Match the same
+          // parent → local fallback pattern that Component_LocationInput
+          // itself uses for `globalIsMapPluginEnabled` and
+          // `globalOpenMapView`. Apply uniformly to all three helpers so
+          // the wiring is robust in any context the dialog is loaded into.
+          const resolveOnWindow = (key) => (window.parent && typeof window.parent[key] === 'function')
+            ? window.parent[key]
+            : (typeof window[key] === 'function' ? window[key] : null);
+          const getHtmlFn = resolveOnWindow('globalGetLocationInputHtml');
+          const initFn = resolveOnWindow('globalInitLocationComponent');
+          const restoreFn = resolveOnWindow('globalRestoreLocationFromStorage');
+
+          if (typeof getHtmlFn !== 'function' || typeof initFn !== 'function' || typeof restoreFn !== 'function') return;
+
+          slot.innerHTML = getHtmlFn({ prefix, height: '48px' });
+          initFn(prefix, onResolve);
+
+          const restored = restoreFn(prefix);
+          if (restored && !options.skipRestoreCallback) {
+            onResolve({ name: restored.name, lat: restored.coords.lat, lon: restored.coords.lon });
+          }
+
+          const input = document.getElementById(`${prefix}-in`);
+          if (input) {
+            // Pass the actual input element as the second arg so the
+            // handler flips the RIGHT input's `dataset.validated` flag
+            // when the user clears the field (the helper attaches this
+            // listener to both `modalRef` and `emptyRef` inputs and the
+            // handler used to be hard-coded to `modalRef-in`).
+            input.addEventListener('input', (e) => this.globalHandleCenterChange(e.target.value, e.target));
+            // Skip the initial fire when the value was just restored —
+            // `dataset.validated === 'true'` proves the discovery-cache
+            // check already considered this value at restore time, so
+            // re-running it is a no-op that costs one extra handler call
+            // per input on every dialog open.
+            if (input.value && input.dataset.validated !== 'true') {
+              this.globalHandleCenterChange(input.value, input);
+            }
+          }
         },
 
         /**
