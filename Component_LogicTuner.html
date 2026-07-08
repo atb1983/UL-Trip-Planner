@@ -2684,18 +2684,22 @@
 
   window.globalUpdateVisibleColumnsChecklist = function () {
     let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
+    let container = doc.getElementById('glm-visible-columns-checklist');
+    if (!container) {
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) {
+        doc = iframe.contentDocument;
+        container = doc.getElementById('glm-visible-columns-checklist');
+      }
     }
-    const container = doc.getElementById('glm-visible-columns-checklist');
     if (!container) return;
 
     const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
     const activeSection = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'clothing';
 
-    // Get table headers from the active section's first visible table
-    const table = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content:not(.hidden) table`);
+    const activeTabContent = doc.querySelector(`.glm-tab-content.${activeSection}-tab-content`);
+    if (!activeTabContent) return;
+    const table = activeTabContent.querySelector('table');
     if (!table) return;
 
     const headers = Array.from(table.querySelectorAll('thead th'));
@@ -2704,8 +2708,7 @@
       const className = Array.from(th.classList).find(c => c.startsWith('col-'));
       if (!className || className === 'col-select' || className === 'col-preview') return '';
 
-      // Extract clean column label from the <span> inside <div>, not from the <select> filter
-      const labelSpan = th.querySelector('div > span');
+      const labelSpan = th.querySelector('span');
       let label;
       if (labelSpan) {
         const clone = labelSpan.cloneNode(true);
@@ -2717,7 +2720,6 @@
       const storageKey = `glm-hide-col-${className}`;
       const isHidden = localStorage.getItem(storageKey) === 'true';
 
-      // Apply initial style
       doc.querySelectorAll(`.${className}`).forEach(cell => {
         cell.style.display = isHidden ? 'none' : '';
       });
@@ -2732,7 +2734,6 @@
 
     container.innerHTML = listHtml || '<div style="color: #666; font-size: 11px;">No toggleable columns found</div>';
 
-    // Attach event listeners to checkboxes
     container.querySelectorAll('.glm-col-toggle-checkbox').forEach(cb => {
       cb.addEventListener('change', function () {
         const colClass = this.getAttribute('data-col');

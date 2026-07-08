@@ -236,6 +236,11 @@
       inst.visible = true;
       if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
       inst.barEl.classList.remove('hidden');
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
     }
 
     /** Hide the bar. */
@@ -251,6 +256,11 @@
       const inst = _getInstance(id);
       if (!inst || !inst.visible) return;
       if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
     }
 
     /** Remove the bar from DOM and internal state. */

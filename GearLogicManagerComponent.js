@@ -92,18 +92,44 @@ const GearLogicManagerComponent = {
         .trim();
     }
 
+    const localUnifiedTempRanges = globalThis.UNIFIED_TEMP_RANGES || [
+      { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
+      { val: 'gt18', label: '>18º', i: '🔥' },
+      { val: 'range15_18', label: '15–18°C', i: '☀️' },
+      { val: 'range12_15', label: '12–15°C', i: '🍃' },
+      { val: 'range8_12', label: '8–12°C', i: '🌤️' },
+      { val: 'range5_8', label: '5–8°C', i: '🥶' },
+      { val: 'range2_5', label: '2–5°C', i: '❄️' },
+      { val: 'range0_2', label: '0–2°C', i: '🧊' },
+      { val: 'lt0', label: '<0°C', i: '🏔️' }
+    ];
+
+    const localGetTempStyles = globalThis.getTempStyles || function (val) {
+      switch (val) {
+        case 'gt18':
+          return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22' };
+        case 'range15_18':
+          return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f' };
+        case 'range12_15':
+          return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71' };
+        case 'range8_12':
+          return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c' };
+        case 'range5_8':
+          return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2' };
+        case 'range2_5':
+          return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe' };
+        case 'range0_2':
+          return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6' };
+        case 'lt0':
+          return { bg: 'rgba(76, 29, 149, 0.25)', border: 'rgba(124, 58, 237, 0.5)', text: '#c084fc' };
+        default:
+          return { bg: 'rgba(255,255,255,0.05)', border: 'rgba(255,255,255,0.2)', text: '#eee' };
+      }
+    };
+
     function getTempValueFromLabel(label) {
       const normLabel = normalizeTempLabel(label);
-      // `globalThis.UNIFIED_TEMP_RANGES` is set on the CLIENT by Config_App.js
-      // (line 122: `window.UNIFIED_TEMP_RANGES = UNIFIED_TEMP_RANGES`). On the
-      // SERVER (where AppGlobals.getGearLogicHtml invokes render()), Config.js
-      // does NOT expose a UNIFIED_TEMP_RANGES binding, so the previous bare
-      // `UNIFIED_TEMP_RANGES.find(...)` reference threw ReferenceError → the
-      // catch in getGearLogicHtml swallowed it as "Failed to generate logic
-      // view.". The defensive `|| []` here lets the sort/icon lookup silently
-      // return sane defaults server-side — identical defensive pattern used in
-      // AllGearManagerComponent.js:488.
-      const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+      const tempRanges = localUnifiedTempRanges;
       const match = tempRanges.find(tr => {
         if (normLabel.includes('any')) return tr.val === 'any';
         if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
@@ -115,7 +141,7 @@ const GearLogicManagerComponent = {
 
     function getTempIconFromLabel(label) {
       const normLabel = normalizeTempLabel(label);
-      const tempRanges = globalThis.UNIFIED_TEMP_RANGES || [];
+      const tempRanges = localUnifiedTempRanges;
       const match = tempRanges.find(tr => {
         if (normLabel.includes('any')) return tr.val === 'any';
         if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
@@ -127,15 +153,7 @@ const GearLogicManagerComponent = {
 
     const getStylesForTemp = (temp) => {
       const val = getTempValueFromLabel(temp);
-      // `getTempStyles` is defined in Config_App.js:95 and exported via
-      // `window.getTempStyles` on line 123 (client-only — Config.js does
-      // NOT export it for server-side). When AppGlobals.getGearLogicHtml
-      // invokes render() server-side, the previous bare `getTempStyles(val)`
-      // threw ReferenceError → the try/catch in getGearLogicHtml swallowed
-      // it as "Failed to generate logic view.". Pattern mirrors the
-      // sibling `globalThis.X || []` defensive lookup for UNIFIED_TEMP_RANGES
-      // in this same file (also cross-referenced by getStylesForTemp).
-      const styles = globalThis.getTempStyles?.(val) || { bg: '', border: '', text: '' };
+      const styles = localGetTempStyles(val) || { bg: '', border: '', text: '' };
       styles.icon = getTempIconFromLabel(temp);
       return styles;
     };
@@ -698,6 +716,16 @@ const GearLogicManagerComponent = {
       if (actRules.length === 0) return '';
       const actRows = actRules.map((r, idx) => renderSingleRow(r, idx, false, idx === actRules.length - 1)).join('');
       const cleanActivityName = act.replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '').trim();
+      const canAddRule = actRules.length < localUnifiedTempRanges.length;
+      const tfootHtml = canAddRule ? `
+              <tfoot>
+                <tr>
+                  <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                    <button onclick="window.globalAddNewLogicRulePrompt('clothing', '${act.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${act}</button>
+                  </td>
+                </tr>
+              </tfoot>
+      ` : '';
       return `
         <div class="grouped-activity-section" style="margin-top: 25px; margin-bottom: 20px;">
           <h3 style="background: rgba(52, 152, 219, 0.08); border: 1px solid rgba(52, 152, 219, 0.15); border-radius: 8px; padding: 10px 14px; color:#3498db; font-size:14px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box;">
@@ -712,13 +740,7 @@ const GearLogicManagerComponent = {
                 </tr>
               </thead>
               <tbody>${actRows}</tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                    <button onclick="window.globalAddNewLogicRulePrompt('clothing', '${act.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${act}</button>
-                  </td>
-                </tr>
-              </tfoot>
+              ${tfootHtml}
             </table>
           </div>
         </div>
@@ -729,6 +751,16 @@ const GearLogicManagerComponent = {
       const modeRules = sortedSleepRules.filter(r => r.loadout === mode);
       if (modeRules.length === 0) return '';
       const modeRows = modeRules.map((r, idx) => renderSingleRow(r, idx, true, idx === modeRules.length - 1)).join('');
+      const canAddRule = modeRules.length < localUnifiedTempRanges.length;
+      const tfootHtml = canAddRule ? `
+              <tfoot>
+                <tr>
+                  <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+                    <button onclick="window.globalAddNewLogicRulePrompt('sleep', '${mode.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${mode.toUpperCase()}</button>
+                  </td>
+                </tr>
+              </tfoot>
+      ` : '';
       return `
         <div class="grouped-mode-section" style="margin-top: 25px; margin-bottom: 20px;">
           <h3 style="background: rgba(155, 89, 182, 0.08); border: 1px solid rgba(155, 89, 182, 0.15); border-radius: 8px; padding: 10px 14px; color:#9b59b6; font-size:14px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box;">
@@ -743,13 +775,7 @@ const GearLogicManagerComponent = {
                 </tr>
               </thead>
               <tbody>${modeRows}</tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                    <button onclick="window.globalAddNewLogicRulePrompt('sleep', '${mode.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${mode.toUpperCase()}</button>
-                  </td>
-                </tr>
-              </tfoot>
+              ${tfootHtml}
             </table>
           </div>
         </div>
@@ -896,6 +922,11 @@ const GearLogicManagerComponent = {
                   <button class="glm-font-btn font-inc" onclick="window.globalAdjustTableFont(1)" title="Increase font size" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px;">A+</button>
                 </div>
               </div>
+              <!-- Sticky Header Toggle -->
+              <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span class="settings-label" style="font-size: 12px; color: #aaa; white-space: nowrap;">Sticky Header</span>
+                <input type="checkbox" id="glm-sticky-header-toggle" onclick="window.globalToggleStickyHeader(this.checked)" style="cursor: pointer; margin: 0;" checked>
+              </div>
               <!-- Layout -->
 
               <div class="settings-row-container" style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
@@ -909,6 +940,14 @@ const GearLogicManagerComponent = {
                     <span>🗂️</span>
                     <span class="layout-btn-desc">Split by activity</span>
                   </button>
+                </div>
+              </div>
+
+              <!-- Columns Visibility -->
+              <div class="settings-row-container" style="display: flex; flex-direction: column; gap: 6px; width: 100%; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+                <span class="settings-label-text">Visible Columns</span>
+                <div id="glm-visible-columns-checklist" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding: 4px; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; background: rgba(0,0,0,0.15);">
+                  <!-- Populated dynamically via globalUpdateVisibleColumnsChecklist -->
                 </div>
               </div>
 
@@ -944,8 +983,6 @@ const GearLogicManagerComponent = {
         { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkPreviewRules?.()" },
         { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDuplicateRules?.()" },
         // Edit Overlay (#16): fattens a multi-row selection into a
-        // tuner-overlay batch-edit pass instead of going row-by-row.
-        { label: '🔧 Edit Overlay', styleClass: 'bulk-edit-overlay glm-edit-overlay-btn', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkOpenEditOverlay?.()" },
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDeleteRules?.()" }
       ],
       cancelLabel: 'Cancel',
@@ -1099,10 +1136,11 @@ const GearLogicManagerComponent = {
     };
 
     // ── Onboard tour driver (#2. wires the .glm-onboard-tour CSS to a
-         three-step localStorage-gated first-run pass.) ──
+    //      three-step localStorage-gated first-run pass.) ──
     (function wireOnboardTour() {
       try {
         var KEY = 'glm_tour_v2';
+        var KEY_STEP = 'glm_tour_step_v2';
         if (localStorage.getItem(KEY) === 'done') return;
         var doc = document;
         var iframe = doc.querySelector('#modal-body iframe');
@@ -1110,25 +1148,31 @@ const GearLogicManagerComponent = {
         var steps = [
           { sel: '.glm-search-wrap', text: 'Search by activity, temp or gear' },
           { sel: '.glm-tab-btn[data-tab="clothing"]', text: 'Switch Clothing ↔ Sleep System' },
-          { sel: '.logic-manager-container .logic-row', text: 'Click any row item to swap it' }
         ];
-        var idx = 0;
+        var idx = parseInt(localStorage.getItem(KEY_STEP) || '0', 10);
         function dismiss() {
-          try { localStorage.setItem(KEY, 'done'); } catch (e) {}
+          try {
+            localStorage.setItem(KEY, 'done');
+            localStorage.removeItem(KEY_STEP);
+          } catch (e) {}
           steps.forEach(function (s) {
-            var el = doc.querySelector(s.sel);
-            if (el) el.classList.remove('glm-onboard-tour');
+            var el = doc.querySelectorAll(s.sel);
+            el.forEach(function (node) { node.classList.remove('glm-onboard-tour'); });
           });
         }
         function show() {
           steps.forEach(function (s) {
-            var el = doc.querySelector(s.sel);
-            if (el) el.classList.remove('glm-onboard-tour');
+            var el = doc.querySelectorAll(s.sel);
+            el.forEach(function (node) { node.classList.remove('glm-onboard-tour'); });
           });
           if (idx >= steps.length) { dismiss(); return; }
-          var step = steps[idx++];
+          var step = steps[idx];
           var el = doc.querySelector(step.sel);
-          if (!el) { show(); return; }
+          if (!el) {
+            idx++;
+            show();
+            return;
+          }
           el.classList.add('glm-onboard-tour', 'is-active');
           var tag = el.querySelector('.glm-onboard-step');
           if (!tag) {
@@ -1136,13 +1180,39 @@ const GearLogicManagerComponent = {
             tag.className = 'glm-onboard-step';
             el.appendChild(tag);
           }
+          if (step.sel.includes('col-active') || step.sel.includes('col-pad')) {
+            tag.style.top = '100%';
+            tag.style.left = '50%';
+            tag.style.transform = 'translateX(-50%)';
+            tag.style.marginTop = '8px';
+            tag.style.whiteSpace = 'nowrap';
+          }
           tag.innerHTML = step.text + '<button type="button">Got it</button>';
           tag.querySelector('button').onclick = function (e) {
             e.stopPropagation();
+            idx++;
+            try { localStorage.setItem(KEY_STEP, String(idx)); } catch (err) {}
             show();
           };
         }
         setTimeout(show, 600);
+      } catch (e) {}
+    })();
+
+    (function wireStickyHeader() {
+      try {
+        var isNonSticky = localStorage.getItem('glm-non-sticky-header') === 'true';
+        var doc = document;
+        var iframe = doc.querySelector('#modal-body iframe');
+        if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+        var bar = doc.querySelector('.glm-sticky-bar');
+        if (bar && isNonSticky) {
+          bar.classList.add('non-sticky');
+        }
+        var toggle = doc.getElementById('glm-sticky-header-toggle');
+        if (toggle) {
+          toggle.checked = !isNonSticky;
+        }
       } catch (e) {}
     })();
 
@@ -2187,6 +2257,13 @@ const GearLogicManagerComponent = {
           border-radius: 14px;
           margin: -4px -4px 14px -4px;
         }
+        .glm-sticky-bar.non-sticky {
+          position: relative !important;
+          background: transparent !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          margin: 0 0 14px 0 !important;
+        }
 
         /* Modified-row affordance stack — adds a diagonal-stripe
            overlay on top of the existing left-rail ::after. Three cues
@@ -2520,6 +2597,19 @@ const GearLogicManagerComponent = {
     }
   };
 
+  window.globalToggleStickyHeader = function(sticky) {
+    try {
+      localStorage.setItem('glm-non-sticky-header', sticky ? 'false' : 'true');
+      var doc = document;
+      var iframe = doc.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+      var bar = doc.querySelector('.glm-sticky-bar');
+      if (bar) {
+        bar.classList.toggle('non-sticky', !sticky);
+      }
+    } catch (e) {}
+  };
+
   // ── Swap dialog ───────────────────────────────────────────────────────────
   window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
@@ -2545,118 +2635,118 @@ const GearLogicManagerComponent = {
     `;
   }
 };
-  // ────────────────────────────────────────────────────────────────────────────
-  // Self-contained bulk handlers (#task4 fallback).
-  //
-  // These run if and ONLY IF this file is loaded into the dialog's scope and no
-  // other copy of the same name wins. They guarantee window.globalBulkDeleteRules /
-  // Duplicate / Preview / OpenEditOverlay / ClearBulkSelection exist on whatever
-  // `window` the floating bar's button click resolves to — so the bulk bar no-ops
-  // no longer silently when Component_LogicTuner.html is not loaded alongside.
-  // They delegate to google.script.run with the same calls the legacy handlers use.
-  // ────────────────────────────────────────────────────────────────────────────
-  (function () {
-    if (typeof window === 'undefined') return;
-    function _glmSelectedCbs() {
-      return Array.from(document.querySelectorAll('.glm-row-checkbox:checked'));
-    }
-    function _glmToast(msg, kind) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
-      else if (typeof console !== 'undefined') console.log('[GLM]', msg);
-    }
+// ────────────────────────────────────────────────────────────────────────────
+// Self-contained bulk handlers (#task4 fallback).
+//
+// These run if and ONLY IF this file is loaded into the dialog's scope and no
+// other copy of the same name wins. They guarantee window.globalBulkDeleteRules /
+// Duplicate / Preview / OpenEditOverlay / ClearBulkSelection exist on whatever
+// `window` the floating bar's button click resolves to — so the bulk bar no-ops
+// no longer silently when Component_LogicTuner.html is not loaded alongside.
+// They delegate to google.script.run with the same calls the legacy handlers use.
+// ────────────────────────────────────────────────────────────────────────────
+(function () {
+  if (typeof window === 'undefined') return;
+  function _glmSelectedCbs() {
+    return Array.from(document.querySelectorAll('.glm-row-checkbox:checked'));
+  }
+  function _glmToast(msg, kind) {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
+    else if (typeof console !== 'undefined') console.log('[GLM]', msg);
+  }
 
-    if (typeof window.globalBulkDeleteRules !== 'function') {
-      window.globalBulkDeleteRules = async function () {
-        const sel = _glmSelectedCbs();
-        if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
-        if (!confirm('Delete ' + sel.length + ' selected rule(s)? This cannot be undone.')) return;
-        let ok = 0;
-        for (const cb of sel) {
-          const section = cb.dataset.section, key = cb.dataset.key;
-          if (!section || !key) continue;
-          await new Promise((resolve) => {
-            try {
-              google.script.run
-                .withSuccessHandler(() => { ok++; resolve(); })
-                .withFailureHandler((e) => { console.warn('[GLM] deleteLogicRule fail', section, key, e); resolve(); })
-                .deleteLogicRule(section, key);
-            } catch (e) { resolve(); }
-          });
+  if (typeof window.globalBulkDeleteRules !== 'function') {
+    window.globalBulkDeleteRules = async function () {
+      const sel = _glmSelectedCbs();
+      if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
+      if (!confirm('Delete ' + sel.length + ' selected rule(s)? This cannot be undone.')) return;
+      let ok = 0;
+      for (const cb of sel) {
+        const section = cb.dataset.section, key = cb.dataset.key;
+        if (!section || !key) continue;
+        await new Promise((resolve) => {
+          try {
+            google.script.run
+              .withSuccessHandler(() => { ok++; resolve(); })
+              .withFailureHandler((e) => { console.warn('[GLM] deleteLogicRule fail', section, key, e); resolve(); })
+              .deleteLogicRule(section, key);
+          } catch (e) { resolve(); }
+        });
 
-          // Clean up override in localStorage
-          if (window.globalPreferenceManager) {
-            const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-            delete logicOverrides[key];
-            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-          } else if (window.parent && window.parent.globalPreferenceManager) {
-            const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-            delete logicOverrides[key];
-            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-          } else {
-            try {
-              const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-              delete current[key];
-              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
-            } catch (e) {
-              console.error("Failed to delete from localStorage:", e);
-            }
-          }
-
-          const tr = cb.closest && cb.closest('tr'); if (tr) tr.remove();
-        }
-        _glmToast('Deleted ' + ok + ' rule(s).', 'success');
-        if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
-      };
-    }
-
-    if (typeof window.globalBulkDuplicateRules !== 'function') {
-      window.globalBulkDuplicateRules = async function () {
-        const sel = _glmSelectedCbs();
-        if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
-        for (const cb of sel) {
-          const section = cb.dataset.section, key = cb.dataset.key;
-          if (!section || !key) continue;
-          await new Promise((resolve) => {
-            try {
-              google.script.run
-                .withSuccessHandler(resolve)
-                .withFailureHandler((e) => { console.warn('[GLM] copyLogicRule fail', section, key, e); resolve(); })
-                .copyLogicRule(section, key);
-            } catch (e) { resolve(); }
-          });
-        }
-        _glmToast('Duplicated ' + sel.length + ' rule(s). Refreshing…', 'success');
-        if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
-      };
-    }
-
-    if (typeof window.globalBulkPreviewRules !== 'function') {
-      window.globalBulkPreviewRules = function () {
-        const sel = _glmSelectedCbs();
-        if (!sel.length) { _glmToast('No rules selected to preview.', 'warn'); return; }
-        if (typeof window.globalShowRowPreview === 'function') {
-          const first = sel[0];
-          window.globalShowRowPreview(first.dataset.section, first.dataset.key);
-          _glmToast('Previewing rule ' + (first.dataset.key || ''), 'info');
+        // Clean up override in localStorage
+        if (window.globalPreferenceManager) {
+          const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+          delete logicOverrides[key];
+          window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+        } else if (window.parent && window.parent.globalPreferenceManager) {
+          const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+          delete logicOverrides[key];
+          window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
         } else {
-          _glmToast('Preview unavailable in this scope.', 'info');
+          try {
+            const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+            delete current[key];
+            localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+          } catch (e) {
+            console.error("Failed to delete from localStorage:", e);
+          }
         }
-      };
-    }
 
-    if (typeof window.globalBulkOpenEditOverlay !== 'function') {
-      window.globalBulkOpenEditOverlay = function () {
-        const sel = _glmSelectedCbs();
-        if (!sel.length) { _glmToast('Select at least one row to edit.', 'warn'); return; }
-        _glmToast('Bulk Edit Overlay — coming soon.', 'info');
-      };
-    }
+        const tr = cb.closest && cb.closest('tr'); if (tr) tr.remove();
+      }
+      _glmToast('Deleted ' + ok + ' rule(s).', 'success');
+      if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
+    };
+  }
 
-    if (typeof window.globalClearBulkSelection !== 'function') {
-      window.globalClearBulkSelection = function () {
-        document.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox').forEach(function (cb) { cb.checked = false; });
-        if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
-        if (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar.hide) FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
-      };
-    }
-  })();
+  if (typeof window.globalBulkDuplicateRules !== 'function') {
+    window.globalBulkDuplicateRules = async function () {
+      const sel = _glmSelectedCbs();
+      if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
+      for (const cb of sel) {
+        const section = cb.dataset.section, key = cb.dataset.key;
+        if (!section || !key) continue;
+        await new Promise((resolve) => {
+          try {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler((e) => { console.warn('[GLM] copyLogicRule fail', section, key, e); resolve(); })
+              .copyLogicRule(section, key);
+          } catch (e) { resolve(); }
+        });
+      }
+      _glmToast('Duplicated ' + sel.length + ' rule(s). Refreshing…', 'success');
+      if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
+    };
+  }
+
+  if (typeof window.globalBulkPreviewRules !== 'function') {
+    window.globalBulkPreviewRules = function () {
+      const sel = _glmSelectedCbs();
+      if (!sel.length) { _glmToast('No rules selected to preview.', 'warn'); return; }
+      if (typeof window.globalShowRowPreview === 'function') {
+        const first = sel[0];
+        window.globalShowRowPreview(first.dataset.section, first.dataset.key);
+        _glmToast('Previewing rule ' + (first.dataset.key || ''), 'info');
+      } else {
+        _glmToast('Preview unavailable in this scope.', 'info');
+      }
+    };
+  }
+
+  if (typeof window.globalBulkOpenEditOverlay !== 'function') {
+    window.globalBulkOpenEditOverlay = function () {
+      const sel = _glmSelectedCbs();
+      if (!sel.length) { _glmToast('Select at least one row to edit.', 'warn'); return; }
+      _glmToast('Bulk Edit Overlay — coming soon.', 'info');
+    };
+  }
+
+  if (typeof window.globalClearBulkSelection !== 'function') {
+    window.globalClearBulkSelection = function () {
+      document.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox').forEach(function (cb) { cb.checked = false; });
+      if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+      if (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar.hide) FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
+    };
+  }
+})();
