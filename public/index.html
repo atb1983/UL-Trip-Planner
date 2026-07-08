@@ -4774,9 +4774,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       <div id="inspiration-slot"></div>
     </div>
 
-    <!-- Featured Card (Last Adventure Archive) -->
+    <!-- Featured Card (Last Adventure Archive) — starts hidden (display:none)
+         so globalRefreshDashboardExtras can decide whether to show it.
+         Previously had style="display: flex" which conflicted with
+         class="hidden" and caused a brief flash before the JS hid it. -->
     <div id="dashboard-featured-card" class="hidden"
-      style="width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
+      style="width: 100%; max-width: 520px; margin: 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
 
     <!-- Lifetime Stats Footer — glass card with the same gradient brand mark -->
     <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
@@ -24871,6 +24874,8 @@ document.addEventListener('click', (event) => {
         featuredCard.classList.add('hidden');
         featuredCard.innerHTML = '';
       } else {
+        // Re-enabling the plugin clears any prior dismiss so the card reappears.
+        try { localStorage.removeItem('lastAdventureDismissed'); } catch (e) {}
         featuredCard.classList.remove('hidden');
         if (typeof window.globalRefreshDashboardExtras === 'function') {
           window.globalRefreshDashboardExtras();
@@ -36509,9 +36514,13 @@ function globalRefreshDashboardExtras() {
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
-  // 2. Featured Content Logic (Show Last Adventure only when idle AND plugin is enabled)
+  // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
+  //    enabled, regardless of whether the user has an active trip. The
+  //    user can dismiss it with the X button; the dismiss state is
+  //    persisted in localStorage and cleared when the plugin is re-enabled.)
   const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
-  if (hasActiveTrip || logs.length === 0 || !isLastAdventureEnabled) {
+  const isLastAdventureDismissed = localStorage.getItem('lastAdventureDismissed') === 'true';
+  if (logs.length === 0 || !isLastAdventureEnabled || isLastAdventureDismissed) {
     featuredContainer.style.display = 'none';
     featuredContainer.classList.add('hidden');
     return;
@@ -36527,7 +36536,7 @@ function globalRefreshDashboardExtras() {
     const last = logs[0];
     const vibe = { 'meh': '😞', 'good': '🙂', 'epic': '🤩' }[last.tripVibe] || '🏔️';
     document.getElementById('last-adventure-slot').innerHTML = `
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; margin-bottom: 12px;" onclick="globalLoadLogEntry(0, event)">
+      <div style="position: relative; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; margin-bottom: 12px;" onclick="globalLoadLogEntry(0, event)">
         <div style="width: 50px; height: 50px; border-radius: 8px; background-image: url('${last.photoUrl || ADVENTURE_IMAGES[0]}'); background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;"></div>
         <div style="flex: 1; overflow: hidden;">
           <div style="font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Last Adventure ${vibe}</div>
@@ -36535,10 +36544,29 @@ function globalRefreshDashboardExtras() {
           <div style="font-size: 11px; color: #888; margin-top: 2px;">Logged ${new Date(last.timestamp).toLocaleDateString()}</div>
         </div>
         <div style="font-size: 18px; opacity: 0.4;">⮕</div>
+        <button onclick="event.stopPropagation(); window.globalDismissLastAdventure();" title="Dismiss"
+          style="position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.12); color: #fff; font-size: 12px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; transition: background 0.15s, border-color 0.15s;"
+          onmouseover="this.style.background='rgba(231,76,60,0.5)'; this.style.borderColor='rgba(231,76,60,0.7)';"
+          onmouseout="this.style.background='rgba(0,0,0,0.45)'; this.style.borderColor='rgba(255,255,255,0.12)';">✕</button>
       </div>
     `;
   }
 }
+
+/**
+ * Dismisses the Last Adventure card and persists the choice. The card
+ * will reappear if the user toggles the Last Adventure plugin off and
+ * back on (Component_PluginsManager.globalApplyPlugins clears the flag).
+ */
+window.globalDismissLastAdventure = function () {
+  try { localStorage.setItem('lastAdventureDismissed', 'true'); } catch (e) {}
+  const featuredContainer = document.getElementById('dashboard-featured-card');
+  if (featuredContainer) {
+    featuredContainer.style.display = 'none';
+    featuredContainer.classList.add('hidden');
+    featuredContainer.innerHTML = '';
+  }
+};
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 

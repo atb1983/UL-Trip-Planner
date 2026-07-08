@@ -414,9 +414,12 @@
       <div id="inspiration-slot"></div>
     </div>
 
-    <!-- Featured Card (Last Adventure Archive) -->
+    <!-- Featured Card (Last Adventure Archive) — starts hidden (display:none)
+         so globalRefreshDashboardExtras can decide whether to show it.
+         Previously had style="display: flex" which conflicted with
+         class="hidden" and caused a brief flash before the JS hid it. -->
     <div id="dashboard-featured-card" class="hidden"
-      style="width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; text-align: left;"></div>
+      style="width: 100%; max-width: 520px; margin: 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
 
     <!-- Lifetime Stats Footer — glass card with the same gradient brand mark -->
     <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalToggleCustomTooltip(event, this)"

@@ -347,6 +347,8 @@
         featuredCard.classList.add('hidden');
         featuredCard.innerHTML = '';
       } else {
+        // Re-enabling the plugin clears any prior dismiss so the card reappears.
+        try { localStorage.removeItem('lastAdventureDismissed'); } catch (e) {}
         featuredCard.classList.remove('hidden');
         if (typeof window.globalRefreshDashboardExtras === 'function') {
           window.globalRefreshDashboardExtras();
