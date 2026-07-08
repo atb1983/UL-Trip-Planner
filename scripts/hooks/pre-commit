@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# scripts/hooks/pre-commit
+# -------------------------
+# Pre-commit hook: runs scripts/check-inline-scripts.mjs on staged .html files
+# only. This is faster than a full project scan and prevents the missing-}
+# class of regression from landing in the repo.
+#
+# Install:  bash scripts/install-precommit.sh
+# (or symlink manually: ln -s ../../scripts/hooks/pre-commit .git/hooks/pre-commit)
+#
+# Skip with:  git commit --no-verify
+
+set -e
+
+# Always run from the repo root, regardless of where the user invoked
+# `git commit` from. The checker resolves file paths against process.cwd(),
+# so CWD must be the repo root for staged paths (which are repo-root-relative)
+# to resolve correctly.
+cd "$(git rev-parse --show-toplevel)"
+
+# Resolve project root from this script's location (stable across CWD).
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$HOOK_DIR/../.." && pwd)"
+
+# Gather staged .html files (added/modified). The filter pattern is tolerant
+# of an optional "./" prefix that git may add depending on core.quotepath /
+# status.relativePaths config.
+STAGED_HTML=$(git diff --cached --name-only --diff-filter=ACM -- '*.html' 2>/dev/null | grep -vE '(^|/)public/index\.html$' || true)
+
+if [ -z "$STAGED_HTML" ]; then
+  exit 0
+fi
+
+echo "check-inline-scripts: validating $(echo "$STAGED_HTML" | wc -l | tr -d ' ') staged .html file(s)..."
+
+# shellcheck disable=SC2086
+node "$PROJECT_ROOT/scripts/check-inline-scripts.mjs" $STAGED_HTML

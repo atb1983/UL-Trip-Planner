@@ -1,0 +1,271 @@
+#!/usr/bin/env node
+/**
+ * scripts/check-inline-scripts.mjs
+ * ---------------------------------
+ * Post-edit guard: runs a syntax check on every inline <script> body in the
+ * project's .html files and reports parse errors with absolute line numbers
+ * pointing into the original HTML.
+ *
+ * Catches the missing-} / unbalanced-brace / unclosed-template-literal class
+ * of regression that turns the entire dialog into an empty/no-location state
+ * (the script body fails to parse, so every globalInit/handler never registers).
+ *
+ * Usage:
+ *   node scripts/check-inline-scripts.mjs                       # all .html files
+ *   node scripts/check-inline-scripts.mjs path/a.html path/b    # explicit list
+ *   npm run check:html-scripts                                  # via package.json
+ *
+ * Exits 0 on all-pass, 1 on any parse error.
+ *
+ * Skipped paths (always):
+ *   - node_modules/, .git/, .kilo/    (not project source)
+ *   - public/index.html               (the bundle, redundant + huge)
+ *
+ * Skipped script tags (per tag):
+ *   - <script src="..."> with no inline body
+ *   - <script type="text/babel">, <script type="application/ld+json">, etc.
+ *
+ * Implementation notes:
+ *   - Uses `new vm.Script(body)` for in-process syntax checking. No temp file,
+ *     no process spawn, no module resolution. ~10-50x faster than `node --check`
+ *     for a 60-file scan.
+ *   - Trade-off: `vm.Script` parses as a Script (not a Module), so bodies that
+ *     use `import`/`export` will fail with a clear "outside a module" error.
+ *     This is desirable for this project: GAS HtmlService inline scripts can't
+ *     use ESM imports, so flagging them is a feature, not a bug.
+ *   - Line-number translation: we compute the line of the body's FIRST
+ *     character (not the line of <script), so the reported absolute line is
+ *     correct whether the body starts on the same line as the tag or on the
+ *     next line.
+ */
+
+import { readFile, readdir } from 'node:fs/promises';
+import vm from 'node:vm';
+import { resolve, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+const ATTR_SRC_RE   = /\bsrc\s*=/i;
+const ATTR_TYPE_RE  = /\btype\s*=\s*["']([^"']+)["']/i;
+const CLOSING_TAG   = '</script>';
+
+// ---------------------------------------------------------------------------
+// Resolve project root + skip list
+// ---------------------------------------------------------------------------
+const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
+const SKIP_PATHS = new Set([
+  resolve(projectRoot, 'public/index.html'),  // bundle — redundant
+]);
+const SKIP_DIR_NAMES = new Set(['node_modules', '.git', '.kilo']);
+
+// ---------------------------------------------------------------------------
+// CLI: figure out which files to check
+// ---------------------------------------------------------------------------
+const argv = process.argv.slice(2);
+const targetFiles = argv.length > 0
+  ? argv.map(f => resolve(process.cwd(), f))
+  : await discoverHtmlFiles(projectRoot);
+
+if (targetFiles.length === 0) {
+  console.error('check-inline-scripts: no .html files found.');
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------
+// Walk project for .html files
+// ---------------------------------------------------------------------------
+async function discoverHtmlFiles(root) {
+  const out = [];
+  async function walk(dir) {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return; // unreadable / missing — skip silently
+    }
+    for (const e of entries) {
+      const full = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (SKIP_DIR_NAMES.has(e.name)) continue;
+        await walk(full);
+      } else if (e.isFile() && e.name.endsWith('.html')) {
+        if (SKIP_PATHS.has(full)) continue;
+        out.push(full);
+      }
+    }
+  }
+  await walk(root);
+  out.sort();
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Pre-process: strip Google Apps Script server-side template tags
+//
+// The project's HTML files contain `<?!= expr ?>` blocks (GAS HtmlService
+// printing tags). The build step (`server/build-html.js`) resolves these
+// on the server BEFORE the file reaches the browser, so the inlined body
+// the user actually wants syntax-checked does not contain them. But the
+// raw source we read does, and `vm.Script` would reject them as a syntax
+// error.
+//
+// We replace each `<?!= ... ?>` with a string literal, preserving the
+// match's newline count so the line numbers reported by V8 still map back
+// to the same lines in the original HTML.
+// ---------------------------------------------------------------------------
+const GAS_TEMPLATE_RE = /<\?!=[\s\S]*?\?>/g;
+function stripGasTemplates(body) {
+  return body.replace(GAS_TEMPLATE_RE, (match) => {
+    const newlines = (match.match(/\n/g) || []).length;
+    return '""' + '\n'.repeat(newlines);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Extract inline <script> bodies (with metadata)
+//
+// `bodyStartLine` is the 1-indexed line of the BODY's first character (i.e.
+// the line immediately after the opening tag's '>'). This is the right anchor
+// for line-number translation: body-relative line N → HTML line bodyStartLine + N - 1.
+// ---------------------------------------------------------------------------
+function extractInlineScripts(html) {
+  const scripts = [];
+  SCRIPT_TAG_RE.lastIndex = 0;
+  let m;
+  while ((m = SCRIPT_TAG_RE.exec(html)) !== null) {
+    const attrs = m[1] || '';
+    const body  = m[2]  || '';
+    // External <script src="..."> — skip
+    if (ATTR_SRC_RE.test(attrs)) continue;
+    // Non-JS types — skip
+    const typeMatch = ATTR_TYPE_RE.exec(attrs);
+    if (typeMatch) {
+      const t = typeMatch[1].toLowerCase();
+      const isJs =
+        t === 'module' ||
+        t === 'application/javascript' ||
+        t === 'application/x-javascript' ||
+        t === 'text/javascript';
+      if (!isJs) continue;
+    }
+    // Find where the body actually starts. m[0] = <tag>body</tag>, so the opening
+    // tag's length is m[0].length - body.length - '</script>'.length.
+    const openTagLength = m[0].length - body.length - CLOSING_TAG.length;
+    const bodyStartInHtml = m.index + openTagLength;
+    const bodyStartLine = html.slice(0, bodyStartInHtml).split('\n').length;
+    // Pre-process GAS server-side template tags so vm.Script can parse the body.
+    scripts.push({ index: scripts.length + 1, bodyStartLine, body: stripGasTemplates(body) });
+  }
+  return scripts;
+}
+
+// ---------------------------------------------------------------------------
+// Syntax check one body via vm.Script
+// ---------------------------------------------------------------------------
+function checkBody(body) {
+  try {
+    new vm.Script(body, { filename: 'inline-script.js' });
+    return { ok: true };
+  } catch (e) {
+    // V8 SyntaxError stack format:
+    //   "inline-script.js:LINE:COL\n  source\n       ^\nSyntaxError: msg\n    at ..."
+    // Extract the LINE from the first line. Falls back to null if V8's format
+    // ever changes — the caller will then point to the start of the body.
+    const stackText = String(e.stack || e.message || '');
+    const firstLine = stackText.split('\n')[0];
+    const m = firstLine.match(/:(\d+)(?::\d+)?\s*$/);
+    const bodyLine = m ? parseInt(m[1], 10) : null;
+    // Trim the stack trace to a readable 3-4 line summary.
+    const summaryLines = stackText
+      .split('\n')
+      .filter(l => l.trim() && !/^\s*at\s/.test(l))
+      .slice(0, 4);
+    if (bodyLine === null) {
+      // Surface the raw first line so the user can see what V8 produced if
+      // its format ever drifts and the regex fails to match.
+      summaryLines.push(`(line number not extracted from first stack line: ${firstLine})`);
+    }
+    return {
+      ok: false,
+      bodyLine,
+      bodyLineUnknown: bodyLine === null,
+      stderr: summaryLines.join('\n      '),
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Run the check
+// ---------------------------------------------------------------------------
+let totalFiles   = 0;
+let totalScripts = 0;
+let failedFiles  = 0;
+let failedScripts = 0;
+const failures = [];
+
+for (const file of targetFiles) {
+  totalFiles++;
+  let html;
+  try {
+    html = await readFile(file, 'utf-8');
+  } catch (e) {
+    console.error(`✗ ${relative(projectRoot, file)}: ${e.message}`);
+    failedFiles++;
+    continue;
+  }
+  const scripts = extractInlineScripts(html);
+  if (scripts.length === 0) {
+    process.stdout.write(`· ${relative(projectRoot, file)} (no inline scripts)\n`);
+    continue;
+  }
+  let fileFailed = false;
+  for (const s of scripts) {
+    totalScripts++;
+    if (s.body.trim() === '') {
+      process.stdout.write(`· ${relative(projectRoot, file)} script #${s.index} (empty)\n`);
+      continue;
+    }
+    const result = checkBody(s.body);
+    if (!result.ok) {
+      fileFailed = true;
+      failedScripts++;
+      // If line extraction failed, point to the start of the body rather than
+      // the line BEFORE the body (which would be the opening <script> tag).
+      const relLine = result.bodyLine || 1;
+      const absLine = s.bodyStartLine + relLine - 1;
+      failures.push({
+        file,
+        relFile: relative(projectRoot, file),
+        scriptIndex: s.index,
+        bodyLine: relLine,
+        bodyLineUnknown: !!result.bodyLineUnknown,
+        absLine,
+        stderr: result.stderr,
+      });
+    }
+  }
+  const tag = scripts.length === 1 ? 'script' : 'scripts';
+  if (fileFailed) {
+    console.error(`✗ ${relative(projectRoot, file)} (${scripts.length} ${tag})`);
+  } else {
+    process.stdout.write(`✓ ${relative(projectRoot, file)} (${scripts.length} ${tag})\n`);
+  }
+}
+
+console.log('');
+console.log(`Checked ${totalFiles} file(s), ${totalScripts} inline script(s).`);
+
+if (failedScripts > 0) {
+  console.error(`\n✗ ${failedFiles} file(s) failed, ${failedScripts} script(s) with parse errors:\n`);
+  for (const f of failures) {
+    console.error(`  ${f.relFile}:${f.absLine}  (script #${f.scriptIndex}, line ${f.bodyLine} of body${f.bodyLineUnknown ? ' (line unknown)' : ''})`);
+    for (const line of f.stderr.split('\n')) {
+      console.error(`      ${line}`);
+    }
+    console.error('');
+  }
+  process.exit(1);
+}
+
+console.log(`✓ All inline scripts parse.`);
+process.exit(0);

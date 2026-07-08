@@ -7,6 +7,10 @@
     "start": "node server/server.js",
     "dev": "nodemon server/server.js",
     "build": "node server/build-html.js",
+    "lint": "eslint .",
+    "check:html-scripts": "node scripts/check-inline-scripts.mjs",
+    "check:all": "npm run lint && npm run check:html-scripts",
+    "check:install-precommit": "bash scripts/install-precommit.sh",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
