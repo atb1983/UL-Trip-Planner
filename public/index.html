@@ -14057,6 +14057,7 @@ if (typeof window !== 'undefined') {
               window.parent.globalProcessMission(activeTab, true);
             }
             window.globalUpdateSelectAllState();
+            if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
           })
           .withFailureHandler(err => {
             if (spinner) spinner.classList.add('hidden');
@@ -14486,10 +14487,18 @@ if (typeof window !== 'undefined') {
           const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
           console.log("[LOGIC TUNER] Calling google.script.run.addLogicRule with payload:", JSON.stringify(rpcPayload));
 
+          // Show the nice modal loading overlay (mirrors the bulk-delete UX).
+          if (typeof window.globalShowGlmActionOverlay === 'function') {
+            window.globalShowGlmActionOverlay('\u2795 Adding new rule...', 'glm-add-rule-loading-overlay');
+          }
+
           google.script.run
             .withSuccessHandler(() => {
               console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
+              if (typeof window.globalHideGlmActionOverlay === 'function') {
+                window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
+              }
               cachedLogicHtml = null;
               // ── Soft refresh: insert the new row in place instead of
               //    rebuilding the whole modal. Avoids scroll-position loss
@@ -14541,6 +14550,9 @@ if (typeof window !== 'undefined') {
               console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");
               console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
+              if (typeof window.globalHideGlmActionOverlay === 'function') {
+                window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
+              }
               alert("Failed to create rule: " + err.message);
             })
             .addLogicRule(ruleSection, rpcPayload);
@@ -15070,6 +15082,16 @@ if (typeof window !== 'undefined') {
     if (panel) {
       panel.classList.toggle('glm-settings-hidden', !settingsOpen);
     }
+    // Sync the toggle button's visual state with the restored panel state.
+    // The button can be rendered in the iframe OR the parent doc; try both.
+    var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
+    if (!settingsBtn && window.parent && window.parent.document) {
+      var parentIframe = window.parent.document.querySelector('#modal-body iframe');
+      if (parentIframe && parentIframe.contentDocument) {
+        settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
+      }
+    }
+    if (settingsBtn) settingsBtn.classList.toggle('active', settingsOpen);
 
     const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
     window.globalSwitchTab(savedTab);
@@ -15107,6 +15129,16 @@ if (typeof window !== 'undefined') {
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
       localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
+      // The toggle button can be rendered in the iframe OR in the parent doc
+      // (openLogicTunerModal injects into the parent). Mirror the panel's lookup.
+      var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
+      if (!settingsBtn && window.parent && window.parent.document) {
+        var parentIframe = window.parent.document.querySelector('#modal-body iframe');
+        if (parentIframe && parentIframe.contentDocument) {
+          settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
+        }
+      }
+      if (settingsBtn) settingsBtn.classList.toggle('active', !isHidden);
     }
   };
 
@@ -16180,6 +16212,127 @@ if (typeof window !== 'undefined') {
     } catch (_) {}
     return removedKeys.length;
   };
+  // --- Stats & filter refresh (live) ---
+  // Recomputes the total-badge counts and repopulates the Clothing/Sleep
+  // filter dropdowns after a soft insert/delete. Reads the live data via
+  // the per-row data-* attributes (not the data-key), so it works for
+  // both clothing (data-activity, data-temp) and sleep (data-loadout,
+  // data-temp) sections without coupling to the key format.
+  // Preserves the current filter selection when the option still exists.
+  window.globalUpdateGlmStatsAndFilters = function () {
+    var doc = document;
+    var iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+    function refreshTotal(sectionId) {
+      var section = doc.getElementById(sectionId);
+      if (!section) return;
+      var count = section.querySelectorAll('.logic-row').length;
+      var badge = doc.getElementById(sectionId + '-total');
+      if (badge) badge.textContent = count + ' rules';
+      section.querySelectorAll('.glm-stat-badge.total-badge').forEach(function (b) {
+        b.textContent = count + ' rules';
+      });
+    }
+
+    function repopulateFilter(selectEl, values) {
+      if (!selectEl) return;
+      var current = selectEl.value;
+      var placeholder = selectEl.querySelector('option[value=""]');
+      var html = '';
+      if (placeholder) html += placeholder.outerHTML;
+      values.forEach(function (v) {
+        var safe = String(v).replace(/"/g, '&quot;');
+        html += '<option value="' + safe + '">' + safe + '</option>';
+      });
+      selectEl.innerHTML = html;
+      selectEl.value = (values.indexOf(current) !== -1) ? current : '';
+    }
+
+    function uniqFromRows(section, attr) {
+      if (!section) return [];
+      var rows = section.querySelectorAll('.logic-row');
+      var seen = Object.create(null);
+      var out = [];
+      for (var i = 0; i < rows.length; i++) {
+        var v = (rows[i].getAttribute(attr) || '').toLowerCase();
+        if (v && !seen[v]) { seen[v] = 1; out.push(v); }
+      }
+      return out.sort();
+    }
+
+    refreshTotal('clothing-section');
+    refreshTotal('sleep-section');
+
+    // Find every filter select within a section and repopulate it from
+    // its SCOPED rows: in the GROUPED layout each .grouped-activity-section
+    // / .grouped-mode-section has its own <select> and should only show the
+    // distinct values present in THAT group. In the FLAT layout there is one
+    // set of selects inside the section itself, so the scope is the whole
+    // section. We iterate per-select to handle both layouts uniformly.
+    function repopulateAllInSection(section, attrToSelector) {
+      if (!section) return;
+      Object.keys(attrToSelector).forEach(function (attr) {
+        var selector = attrToSelector[attr];
+        var selects = section.querySelectorAll(selector);
+        for (var i = 0; i < selects.length; i++) {
+          var sel = selects[i];
+          // Closest grouped ancestor scopes the dedup; otherwise the whole section.
+          var scope = sel.closest('.grouped-activity-section, .grouped-mode-section') || section;
+          repopulateFilter(sel, uniqFromRows(scope, attr));
+        }
+      });
+    }
+
+    // Clothing: activity + temp
+    var cs = doc.getElementById('clothing-section');
+    repopulateAllInSection(cs, {
+      'data-activity': '.filter-select-activity',
+      'data-temp': '.filter-select-temp'
+    });
+
+    // Sleep: mode (loadout) + temp
+    var ss = doc.getElementById('sleep-section');
+    repopulateAllInSection(ss, {
+      'data-loadout': '.filter-select-sleep-mode',
+      'data-temp': '.filter-select-sleep-temp'
+    });
+  };
+
+
+
+  // --- Modal loading overlay helpers ---------------------------------
+  // Reusable centered spinner overlay (parent-doc-scoped so it floats
+  // above the modal iframe). Used by add-rule to mirror the nice UX
+  // of the bulk-delete overlay. Bulk-delete keeps its own inline
+  // overlay (already shipped + working) to avoid touching stable code.
+  window.globalShowGlmActionOverlay = function (message, overlayId) {
+    overlayId = overlayId || 'glm-action-loading-overlay';
+    var parentDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    var overlay = parentDoc.getElementById(overlayId);
+    if (!overlay) {
+      overlay = parentDoc.createElement('div');
+      overlay.id = overlayId;
+      overlay.setAttribute('role', 'alert');
+      overlay.setAttribute('aria-busy', 'true');
+      overlay.setAttribute('aria-live', 'assertive');
+      overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,15,30,0.85); backdrop-filter:blur(8px); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:1000000; color:#fff; font-family:\'Inter\',sans-serif; font-size:14px;';
+      overlay.innerHTML = '<div class="glm-action-spinner" style="border: 4px solid rgba(255,255,255,0.1); border-left-color: #2ecc71; border-radius: 50%; width: 40px; height: 40px; animation: glm-spin 1s linear infinite; margin-bottom: 20px;"></div><style>@keyframes glm-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style><div class="glm-action-message" role="status" aria-live="polite" style="font-weight:600; letter-spacing:0.5px;">Loading...</div>';
+      parentDoc.body.appendChild(overlay);
+    }
+    var msgEl = overlay.querySelector('.glm-action-message');
+    if (msgEl) msgEl.textContent = message || 'Loading...';
+    overlay.style.display = 'flex';
+    return overlay;
+  };
+
+  window.globalHideGlmActionOverlay = function (overlayId) {
+    overlayId = overlayId || 'glm-action-loading-overlay';
+    var parentDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    var overlay = parentDoc.getElementById(overlayId);
+    if (overlay) overlay.style.display = 'none';
+  };
+
   window.globalBulkPreviewRules = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -16344,6 +16497,7 @@ if (typeof window !== 'undefined') {
         if (typeof window.globalSoftDeleteBulk === 'function') {
           try { window.globalSoftDeleteBulk(selectedCbs, activeSection); } catch (e) { console.warn('[GLM] bulk delete soft-update failed:', e); }
         }
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
       }
     );
   };

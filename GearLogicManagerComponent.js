@@ -974,7 +974,6 @@ const GearLogicManagerComponent = {
       doc: topDoc,
       actions: [
         { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkPreviewRules?.()" },
-        { label: '📋 Duplicate', styleClass: 'bulk-duplicate', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDuplicateRules?.()" },
         // Edit Overlay (#16): fattens a multi-row selection into a
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDeleteRules?.()" }
       ],
