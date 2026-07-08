@@ -194,6 +194,59 @@
       gap: 14px;
     }
 
+    /* Make the brand-top block clickable as a home link. Inherits color, no
+       underline, subtle hover (slides left + fades) so it reads as a button. */
+    .brand-top-link {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      text-decoration: none;
+      color: inherit;
+      border-radius: 14px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .brand-top-link:hover {
+      opacity: 0.85;
+      transform: translateX(-2px);
+    }
+
+    .brand-top-link:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 6px;
+    }
+
+    /* Subtle "← Home" link at the top-right of the form panel — the only
+       visible home affordance on mobile, where the brand panel is hidden. */
+    .form-home-link {
+      align-self: flex-end;
+      margin-bottom: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .form-home-link:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--color-border-strong);
+      transform: translateX(-2px);
+    }
+
+    .form-home-link:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
     .brand-logo {
       width: 52px;
       height: 52px;
@@ -230,9 +283,11 @@
       }
     }
 
-    .brand-logo img {
+    .brand-logo img,
+    .brand-logo svg {
       width: 30px;
       height: 30px;
+      display: block;
     }
 
     .brand-name {
@@ -835,15 +890,27 @@
   <div class="auth-shell">
     <!-- Brand panel — sets context, shows the value prop, hidden on mobile -->
     <aside class="brand-panel" aria-hidden="false">
-      <div class="brand-top">
-        <div class="brand-logo">
-          <img src="/assets/icon without bg.png" alt="Trip Dialed">
+      <a href="/" class="brand-top-link" aria-label="Back to Trip Dialed home">
+        <div class="brand-top">
+          <div class="brand-logo">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Trip Dialed" role="img">
+              <defs>
+                <linearGradient id="loginLogoBg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4faafb"/>
+                  <stop offset="100%" stop-color="#1d4ed8"/>
+                </linearGradient>
+              </defs>
+              <rect width="24" height="24" rx="5" fill="url(#loginLogoBg)"/>
+              <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
+              <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Trip Dialed</div>
+            <div class="brand-tagline">Ultralight, dialed in.</div>
+          </div>
         </div>
-        <div>
-          <div class="brand-name">Trip Dialed</div>
-          <div class="brand-tagline">Ultralight, dialed in.</div>
-        </div>
-      </div>
+      </a>
 
       <div class="brand-middle">
         <h1 class="brand-headline">Your backpack, <span>fully dialed.</span></h1>
@@ -898,6 +965,13 @@
 
     <!-- Form panel -->
     <main class="form-panel">
+      <a href="/" class="form-home-link" aria-label="Back to Trip Dialed home">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+        Home
+      </a>
       <div class="form-card">
         <div class="form-header">
           <h1 class="form-title" id="form-title">Welcome back</h1>

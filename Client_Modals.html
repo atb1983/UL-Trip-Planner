@@ -235,29 +235,50 @@
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
   function globalLogout() {
-    if (!confirm("Are you sure you want to sign out?")) return;
+    // The actual sign-out work — invoked from the branded confirmation modal
+    // (or the native fallback if the modal helper isn't loaded yet).
+    const runLogout = () => {
+      // Clear all local storage and IndexedDB
+      localStorage.clear();
+      try {
+        indexedDB.deleteDatabase('GearDataDB');
+      } catch (e) {
+        console.warn("Failed to delete IndexedDB:", e);
+      }
 
-    // Clear all local storage and IndexedDB
-    localStorage.clear();
-    try {
-      indexedDB.deleteDatabase('GearDataDB');
-    } catch (e) {
-      console.warn("Failed to delete IndexedDB:", e);
-    }
+      // Call server logout endpoint
+      fetch('/api/auth/logout', { method: 'POST' })
+        .then(() => {
+          // Redirect to the login page (the established post-logout destination
+          // in this codebase). The marketing landing page (/landing.html) is
+          // not served on the GAS deployment and failed for signed-out users.
+          window.location.href = '/';
+        })
+        .catch(err => {
+          console.error('Logout error:', err);
+          // Still redirect even if server call fails
+          window.location.href = '/login.html';
+        });
+    };
 
-    // Call server logout endpoint
-    fetch('/api/auth/logout', { method: 'POST' })
-      .then(() => {
-        // Redirect to the login page (the established post-logout destination
-        // in this codebase). The marketing landing page (/landing.html) is
-        // not served on the GAS deployment and failed for signed-out users.
-        window.location.href = '/';
-      })
-      .catch(err => {
-        console.error('Logout error:', err);
-        // Still redirect even if server call fails
-        window.location.href = '/login.html';
+    // Slim, neutral-styled sign-out confirmation modal. Separate from the
+    // destructive-styled `globalShowDeleteConfirmModal` because sign-out
+    // is a standard action, not a data-deletion event.
+    if (typeof window.globalShowSignOutConfirmModal === 'function') {
+      window.globalShowSignOutConfirmModal(runLogout);
+    } else if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      // Fallback if the dedicated sign-out modal hasn't loaded yet.
+      window.globalShowDeleteConfirmModal({
+        title: 'Sign out?',
+        message: "You'll need to sign back in to access your trips, gear lists, and crew data.",
+        confirmLabel: 'Sign Out',
+        onConfirm: runLogout
       });
+    } else {
+      // Last-resort native fallback.
+      if (!confirm("Are you sure you want to sign out?")) return;
+      runLogout();
+    }
   }
   window.globalLogout = globalLogout;
 
@@ -909,6 +930,74 @@
     }
   }
   window.globalResendVerificationEmail = globalResendVerificationEmail;
+
+  /**
+   * Slim, neutral-styled sign-out confirmation modal. Separate from
+   * `globalShowDeleteConfirmModal` (which is destructive-styled with a red
+   * button) because sign-out is a standard action, not a data-deletion event.
+   *
+   * Usage: `window.globalShowSignOutConfirmModal(() => { /* logout work */ })`
+   *
+   * Dismissed by: Cancel button, Sign Out button (calls onConfirm), backdrop
+   * click, or Escape key.
+   */
+  function globalShowSignOutConfirmModal(onConfirm) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = topDoc.getElementById('signout-confirm-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'signout-confirm-modal-overlay';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'signout-modal-title');
+    overlay.setAttribute('aria-describedby', 'signout-modal-message');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(8,12,24,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px);font-family:"Inter",sans-serif;';
+
+    overlay.innerHTML = `
+      <div style="background:rgba(15,20,35,0.85);border:1px solid rgba(255,255,255,0.08);width:380px;max-width:95%;border-radius:16px;padding:28px;box-shadow:0 25px 60px rgba(0,0,0,0.65);color:#fff;box-sizing:border-box;animation:signout-slide-up 0.25s ease;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;">🔒</div>
+          <h3 id="signout-modal-title" style="margin:0;font-size:18px;font-weight:700;color:#fff;">Sign out?</h3>
+          <p id="signout-modal-message" style="margin:8px 0 0;font-size:13px;color:#9ca3af;line-height:1.5;">You'll need to sign back in to access your trips, gear lists, and crew data.</p>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button type="button" id="signout-cancel-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Cancel</button>
+          <button type="button" id="signout-confirm-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">Sign Out</button>
+        </div>
+      </div>
+      <style>@keyframes signout-slide-up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }</style>
+    `;
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus the cancel button by default (safer than focusing confirm)
+    const cancelBtn = overlay.querySelector('#signout-cancel-btn');
+    if (cancelBtn) setTimeout(() => cancelBtn.focus(), 50);
+
+    // Wire up buttons
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    cancelBtn.onclick = close;
+    overlay.querySelector('#signout-confirm-btn').onclick = () => {
+      close();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
+
+    // Close on backdrop click
+    overlay.onclick = (e) => {
+      if (e.target === overlay) close();
+    };
+
+    // Close on Escape
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+  }
+  window.globalShowSignOutConfirmModal = globalShowSignOutConfirmModal;
 
 
 </script>

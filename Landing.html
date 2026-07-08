@@ -150,9 +150,11 @@
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
     }
 
-    .logo-icon img {
+    .logo-icon img,
+    .logo-icon-svg {
       width: 24px;
       height: 24px;
+      display: block;
     }
 
     .nav-links {
@@ -669,6 +671,140 @@
       line-height: 1.6;
     }
 
+    /* How It Works — 3 numbered steps */
+    .how-it-works {
+      padding: 100px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+
+    .step-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .step-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+    }
+
+    .step-number {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent-grad);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 900;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .step-card h3 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .step-card p {
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* FAQ — native <details> elements styled to match the glass-morphism look */
+    .faq {
+      padding: 100px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .faq-list {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .faq-item {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .faq-item[open] {
+      background-color: rgba(17, 25, 40, 0.85);
+    }
+
+    .faq-item:hover {
+      border-color: var(--border-hover);
+    }
+
+    .faq-item summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 16px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text);
+    }
+
+    .faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-item summary::after {
+      content: '+';
+      font-size: 22px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      transition: transform 0.2s ease, color 0.2s ease;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .faq-item[open] summary::after {
+      transform: rotate(45deg);
+      color: var(--accent);
+    }
+
+    .faq-item p {
+      margin-top: 12px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .faq-item p code {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      color: var(--accent);
+    }
+
     /* About Us Section */
     .about {
       padding: 100px 0;
@@ -899,6 +1035,43 @@
       }
     }
 
+    /* Stats Strip — slim social-proof band between hero and features */
+    .stats-strip {
+      padding: 40px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 25, 40, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 24px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
     /* Support / Beta Banner */
     .support-section {
       padding: 60px 0;
@@ -1015,7 +1188,17 @@
     <div class="container nav-container">
       <a href="#" class="logo">
         <div class="logo-icon">
-          <img src="/assets/icon without bg.png" alt="Logo">
+          <svg class="logo-icon-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="logoBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4faafb"/>
+                <stop offset="100%" stop-color="#1d4ed8"/>
+              </linearGradient>
+            </defs>
+            <rect width="24" height="24" rx="5" fill="url(#logoBg)"/>
+            <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
+            <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
+          </svg>
         </div>
         Trip Dialed
       </a>
@@ -1129,25 +1312,16 @@
     </div>
   </section>
 
-  <!-- Support & Beta Banner -->
-  <section class="support-section">
-    <div class="container">
-      <div class="support-card">
-        <div class="support-badge">ACTIVE BETA</div>
-        <h2 class="support-title">Free & Free Forever with All Features</h2>
-        <p class="support-text">
-          We believe high-quality wilderness tools should be accessible to every explorer. That's why Trip Dialed is
-          <strong>100% free with all features unlocked forever</strong>.
-          We are currently looking for sponsors to help support server costs and continued development.
-        </p>
-        <div class="support-actions">
-          <a href="https://www.buymeacoffee.com/atb1983" target="_blank" class="bmc-banner-btn">
-            <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee"
-              style="height: 50px !important;width: 200px !important;">
-          </a>
-          <span class="support-sponsor-text">Interested in sponsoring Trip Dialed? <a
-              href="mailto:support@tripdialed.com">Get in touch</a></span>
-        </div>
+  <!-- Stats Strip — quick social proof between hero and features -->
+  <section class="stats-strip">
+    <div class="container stats-grid">
+      <div class="stat-item">
+        <div class="stat-value">🧭</div>
+        <div class="stat-label">Active Beta</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">🏔️</div>
+        <div class="stat-label">Built by Hikers</div>
       </div>
     </div>
   </section>
@@ -1217,6 +1391,68 @@
           <p>Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries
             and capture clear stargazing nights.</p>
         </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              <path d="M8 7h8M8 11h6" />
+            </svg>
+          </div>
+          <h3>Trip Journal</h3>
+          <p>Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure
+            that informs your next pack list.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 1l4 4-4 4" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <path d="M7 23l-4-4 4-4" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+          </div>
+          <h3>Smart Sync</h3>
+          <p>Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from
+            the trail — no manual exports.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works -->
+  <section class="how-it-works">
+    <div class="container">
+      <div class="section-header">
+        <h2>How It Works</h2>
+        <p>Three steps from planning to trailhead. No spreadsheet fatigue.</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-number">1</div>
+          <h3>Plan Your Route</h3>
+          <p>Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal
+            conditions automatically based on elevation, weather, and celestial data.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-number">2</div>
+          <h3>Dial In Your Pack</h3>
+          <p>Build your gear list from the shared library. Watch your base weight update in real time as you swap
+            items, and run the Pack Optimizer to surface the heaviest offenders.</p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-number">3</div>
+          <h3>Hit The Trail</h3>
+          <p>Export a printable PDF, sync your trip to your phone, and check conditions one last time before you
+            go. The journal is waiting when you get back.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -1259,6 +1495,49 @@
     </div>
   </section>
 
+  <!-- FAQ -->
+  <section class="faq">
+    <div class="container">
+      <div class="section-header">
+        <h2>Frequently Asked Questions</h2>
+        <p>Quick answers to the things hikers ask most.</p>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>Is Trip Dialed really free?</summary>
+          <p>Yes — 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools.
+            We&rsquo;re supported by optional sponsorships from the hiking community.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Do I need an account?</summary>
+          <p>To save your trips, sync across devices, and share with crew, yes. Account creation takes about
+            30 seconds and you can sign in with Google or email.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I import my existing gear list?</summary>
+          <p>Yes. The Pack Wizard accepts both CSV and JSON imports. There&rsquo;s a sample CSV
+            (<code>atb1983&rsquo;s Pack</code>) to get you started, plus a curated Master Gear Library you can
+            sync in one click.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does it work offline?</summary>
+          <p>Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts
+            and celestial data need an internet connection to refresh.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Will my data be there tomorrow?</summary>
+          <p>Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching
+            devices or clearing your browser cache won&rsquo;t lose anything.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
   <!-- CTA Section -->
   <section class="cta">
     <div class="container">
@@ -1278,6 +1557,7 @@
       <ul class="footer-links">
         <li><a href="/terms.html" target="_blank">Terms</a></li>
         <li><a href="mailto:support@tripdialed.com">Contact Support</a></li>
+        <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener">☕ Support Us</a></li>
       </ul>
       <div class="copy">
         &copy; 2026 Trip Dialed. All rights reserved.
