@@ -2,25 +2,31 @@
 // -----------------
 // Flat config for ESLint v10+.
 //
-// Design rationale: a `check:all` gate is only useful if it doesn't
-// always-fail. The recommended rule set surfaces ~990 pre-existing issues
-// in this codebase that would make the gate useless for catching *new*
-// regressions. This config starts LOOSE: no rules beyond the defaults
-// (which is just "must parse"), with all reasonable globals (node +
-// browser) enabled so cross-context files don't false-positive on
-// `process` or `window`.
+// The project spans three execution environments, so we use per-file blocks:
 //
-// To tighten: add specific rules to the `rules` block below (e.g.
-// `'no-undef': 'error'`). The first iteration should focus on `no-undef`
-// for files where you've audited the global surface. Avoid turning on
-// `no-unused-vars` until you've audited the existing dead code.
+//   - CommonJS Node: server/*.js, scripts/*.js (use require/module.exports)
+//   - ESM Node:      scripts/*.mjs, eslint.config.mjs itself
+//   - GAS / browser: root *.js (GAS HtmlService scripts — no module system,
+//                    no Node globals) and public/js/*.js (browser)
 //
-// Per-environment overrides (CommonJS vs ESM vs browser) are intentionally
-// NOT used here: enabling both `globals.node` and `globals.browser` globally
-// is the simplest path to a working gate, and per-file blocks add complexity
-// without a clear win for a starter config.
+// Each block sets the right sourceType + globals so cross-context symbols
+// (`require` in browser, `window` in Node) don't false-positive on rules
+// like `no-undef` once the user starts tightening them.
+//
+// Rules: empty by design. The recommended rule set surfaces ~1000 pre-existing
+// issues that would make `npm run check:all` always-fail and useless as a
+// gate. Add rules here as the codebase is audited (start with `no-undef`).
 
+import js from '@eslint/js';
 import globals from 'globals';
+
+// Project-specific globals referenced across multiple files. Extend this
+// list as new top-level identifiers are introduced in the GAS code.
+const projectGlobals = {
+  THEME: 'readonly',
+  APP_CONSTANTS: 'readonly',
+  App: 'readonly',
+};
 
 export default [
   // 1. Global ignores
@@ -31,25 +37,46 @@ export default [
     ],
   },
 
-  // 2. One block for all .js / .mjs files. All globals enabled, no rules
-  //    beyond defaults. Tighten as the codebase is cleaned up.
+  // 2. CommonJS Node files
   {
-    files: ['**/*.js', '**/*.mjs'],
+    files: [
+      'server/**/*.js',
+      'scripts/**/*.js',
+    ],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: { ...globals.node, ...projectGlobals },
+    },
+    rules: {},
+  },
+
+  // 3. ESM Node files
+  {
+    files: [
+      'scripts/**/*.mjs',
+      'eslint.config.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
-      globals: {
-        ...globals.node,
-        ...globals.browser,
-        // Project-specific globals used in the GAS / browser code. Extend
-        // this list as new top-level identifiers are introduced.
-        THEME: 'readonly',
-        APP_CONSTANTS: 'readonly',
-        App: 'readonly',
-      },
+      globals: { ...globals.node, ...projectGlobals },
     },
-    rules: {
-      // Intentionally empty. Add rules here as the project is audited.
+    rules: {},
+  },
+
+  // 4. GAS HtmlService scripts (root *.js) + browser code (public/js/*.js)
+  //    — these use neither CommonJS nor ESM; sourceType is 'script'.
+  {
+    files: [
+      '*.js',
+      'public/js/**/*.js',
+    ],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: { ...globals.browser, ...projectGlobals },
     },
+    rules: {},
   },
 ];
