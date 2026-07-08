@@ -2122,6 +2122,42 @@ async function updateFavoriteNote(name, note) {
   }
 }
 
+/**
+ * Generic field update for a favourite place. Used by the saved-list
+ * star toggle (isFavorite) and any future per-card field edits.
+ * Validates that `updates` is a plain object with primitive values so the
+ * RPC surface cannot be abused to push arbitrary Mongo operators.
+ */
+async function updateFavoritePlace(name, updates) {
+  try {
+    if (!name || typeof name !== 'string') throw new Error('updateFavoritePlace: name is required');
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+      throw new Error('updateFavoritePlace: updates must be a plain object');
+    }
+    // Whitelist of editable fields. Anything outside this set is dropped.
+    const ALLOWED = new Set(['note', 'isFavorite', 'details', 'img', 'wiki', 'voyage']);
+    const sanitized = {};
+    Object.keys(updates).forEach(k => {
+      if (ALLOWED.has(k)) {
+        const v = updates[k];
+        if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) {
+          sanitized[k] = v;
+        }
+      }
+    });
+    if (Object.keys(sanitized).length === 0) {
+      throw new Error('updateFavoritePlace: no editable fields supplied');
+    }
+    const repo = new FavoritePlacesRepository(globalThis.db);
+    const success = await repo.updateByName(name, sanitized);
+    console.log(`> [BUCKET] Place ${success ? 'updated' : 'not found'} for: ${name} (fields: ${Object.keys(sanitized).join(', ')})`);
+    return success;
+  } catch (e) {
+    console.error(`> [BUCKET] Failed to update favorite place: ${e.message}`);
+    return false;
+  }
+}
+
 function validateLocation(queryOrInfo) {
   const isObject = (typeof queryOrInfo === 'object' && queryOrInfo !== null);
   const query = isObject ? queryOrInfo.name : queryOrInfo;
