@@ -1,5 +1,5 @@
 /**
- * MissionWindowService: Centralized logic for calculating mission start times 
+ * MissionWindowService: Centralized logic for calculating mission start times
  * and durations based on selected start dates and trip types.
  */
 const MissionWindowService = {
@@ -35,13 +35,13 @@ const MissionWindowService = {
     const isCustom = startIdx === 'custom' || customStartTs !== null || customDurationHours !== null;
 
     console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
-    
+
     let idx = (startIdx === 'custom' || startIdx === null) ? 0 : (parseInt(startIdx) || 0);
 
     // 1. Resolve Start Timestamp
     const startTs = (customStartTs !== null) ? customStartTs : this.getStartTime(idx);
 
-    // 1.5. For custom windows, resolve the correct logical index for day-mapping 
+    // 1.5. For custom windows, resolve the correct logical index for day-mapping
     // based on the difference between the target time and current day.
     if (isCustom && customStartTs !== null) {
       const now = new Date();
@@ -60,7 +60,7 @@ const MissionWindowService = {
     let label;
     if (customStartTs !== null || startIdx === 'custom') {
       const d = new Date(startTs * 1000);
-      label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + 
+      label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() +
               " @ " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     } else {
       const startOpt = this.START_DATE_OPTIONS[idx] || { label: "FUTURE" };
@@ -105,7 +105,7 @@ const MissionWindowService = {
 
   /**
    * Calculates the specific start timestamp for a mission.
-   * For future starts (Tomorrow/Day After), it ignores the current time 
+   * For future starts (Tomorrow/Day After), it ignores the current time
    * and anchors the mission to exactly 00:00.
    * @param {number|string} startIdx - 0 (Now), 1 (Tomorrow), 2 (Day After).
    * @returns {number} Unix timestamp.
@@ -137,11 +137,11 @@ const MissionWindowService = {
       // Logic for "Now" starts: calculations are relative to current time
       const now = new Date();
       const nowTs = Math.floor(now.getTime() / 1000);
-      
+
       const endOfToday = new Date(now);
       endOfToday.setHours(23, 59, 59, 999);
       const endOfTodayTs = Math.floor(endOfToday.getTime() / 1000);
-      
+
       if (durationType === this.TYPES.DAY) {
         // "Rest of day": From this moment until midnight
         return Math.max(1, Math.ceil((endOfTodayTs - nowTs) / 3600));
@@ -210,7 +210,7 @@ const MissionWindowService = {
       let recommendation = "Standard headlamp recommended for navigation.";
       if (totalH >= 8) recommendation = `🕯️ <b style="color: ${THEME.PALETTE.GOLD};">EXTENDED NIGHT OPS:</b> High-capacity lighting system + spare power source critical.`;
       else if (totalH >= 4) recommendation = `🔦 <b style="color: ${THEME.PALETTE.BLUE_LIGHT};">SIGNIFICANT NIGHT WINDOW:</b> Verify primary light is fully charged and beam distance.`;
-      
+
       visibilityDetail = `Evening activity expected: ${breakdowns.join(" • ")}.<br><br>${recommendation}`;
     }
 
@@ -224,7 +224,7 @@ const MissionWindowService = {
     const idx = parseInt(startIdx) || 0;
     const isToday = (idx === 0);
 
-    // Resolve context-aware labels so the UI correctly displays "Full Day" for future trips 
+    // Resolve context-aware labels so the UI correctly displays "Full Day" for future trips
     // while maintaining "Rest of Day" for missions starting immediately.
     const options = this.DURATION_OPTIONS.map(opt => ({
       ...opt,
@@ -237,7 +237,7 @@ const MissionWindowService = {
     const now = new Date();
     const currentHour = now.getHours();
     return options.filter(option => {
-      if (option.value === this.TYPES.DAY) return currentHour < 20; 
+      if (option.value === this.TYPES.DAY) return currentHour < 20;
       if (option.value === this.TYPES.OVERNIGHT) return currentHour < 22;
       return true;
     });
@@ -249,19 +249,19 @@ const MissionWindowService = {
    */
   reanchorStart(savedIdx, savedTodayStr) {
     if (!savedTodayStr || savedIdx === 'custom' || savedIdx === null) return savedIdx;
-    
+
     const idx = parseInt(savedIdx) || 0;
     const now = new Date();
     now.setHours(0, 0, 0, 0);
-    
+
     const [y, m, d] = savedTodayStr.split('-').map(Number);
     const savedToday = new Date(y, m - 1, d, 0, 0, 0, 0);
-    
+
     const targetDate = new Date(savedToday);
     targetDate.setDate(targetDate.getDate() + idx);
-    
+
     const diffDays = Math.round((targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 0) return null; // Trip has passed
     return Math.min(diffDays, 2).toString();
   },
@@ -293,7 +293,7 @@ const MissionWindowService = {
   getDayReturnBounds(startDt, sunsetDt) {
     return {
       min: Math.max(startDt + 3600, sunsetDt - (3 * 3600)), // Suggest returning in the 3h to 1h window before sunset
-      max: sunsetDt - (1 * 3600) 
+      max: sunsetDt - (1 * 3600)
     };
   },
 

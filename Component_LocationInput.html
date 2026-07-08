@@ -65,7 +65,7 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
   // Internal UI Sync for Clear Button
   const sync = () => { if (clear) clear.style.display = input.value.length > 0 ? 'inline' : 'none'; };
   input.addEventListener('input', sync);
-  input.syncComponentUI = () => { 
+  input.syncComponentUI = () => {
     sync();
     if (typeof input.refreshLocationUI === 'function') input.refreshLocationUI();
   }; // Expose for external updates (e.g. selection)
@@ -153,10 +153,10 @@ function globalSaveLocationToStorage(prefix) {
     const coords = { lat, lon };
     localStorage.setItem('user_location_coords', JSON.stringify(coords));
     localStorage.setItem('user_location_name', name);
-    
+
     const saveToHistory = window.globalSaveToLocationHistory || window.parent?.globalSaveToLocationHistory;
     if (saveToHistory) saveToHistory(name);
-    
+
     return { name, coords };
   }
   return null;
@@ -173,7 +173,7 @@ function globalRestoreLocationFromStorage(prefix, fallbackParams = null) {
 
   const cachedCoords = localStorage.getItem('user_location_coords');
   const cachedName = localStorage.getItem('user_location_name');
-  
+
   let lat = null, lon = null, name = "";
 
   if (fallbackParams && fallbackParams.lat && fallbackParams.lon && fallbackParams.lat !== "null") {

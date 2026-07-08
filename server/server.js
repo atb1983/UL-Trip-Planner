@@ -555,7 +555,7 @@ async function sendEmail({ to, subject, html }) {
   // Determine FROM address dynamically to use loaded config, falling back to the Resend dev address.
   const fromEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_onboarding :   'onboarding@resend.dev';
   const toEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_to_email : 'onboarding@resend.dev';
-  
+
   const FROM_ADDRESS = `Trip Dialed <${fromEmail}>`;
   const TO_ADDRESS = `Trip Dialed <${toEmail}>`; // TODO Remove this once we have the domain verirfied !
 

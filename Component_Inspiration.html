@@ -17,7 +17,7 @@
     align-items: center;
     gap: 4px;
   }
-  
+
   .insp-cta-btn {
     background: rgba(52, 152, 219, 0.22);
     backdrop-filter: blur(8px);
@@ -43,7 +43,7 @@
     transform: scale(1.05);
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
   }
-  
+
   .featured-inspiration-card {
     width: 100%;
     box-sizing: border-box;
@@ -299,7 +299,7 @@
       discovery: localStorage.getItem('insp_discovery') !== 'false',
       tips: localStorage.getItem('insp_tips') !== 'false'
     };
-    
+
     const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
       console.log(`> [INSPIRATION] handleAllData called. Data source: ${isCached ? 'Client Cache' : 'Server'}`);
       // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
@@ -309,7 +309,7 @@
       const allPlacesMap = new Map();
       uniqueDisc.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: true }));
       uniqueSaved.forEach(p => allPlacesMap.set(p.name.toLowerCase().trim(), { ...p, isDiscovery: false }));
-      
+
       const places = Array.from(allPlacesMap.values());
 
       const astroEvents = astroData.events || [];
@@ -481,7 +481,7 @@
         // Use a place if available, otherwise fall back to user's base location
         const randPlace = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
         const isMountain = randPlace.name.toLowerCase().match(/peak|mount|sierra|cima|pico/);
-        
+
         // Select activity based on mood or randomly, respecting visible activities
         let selectedActivityType;
         if (currentMood === '🏃') { // Fitness mood
@@ -499,7 +499,7 @@
         const minKm = act.distRange[0];
         const maxKm = act.distRange[1];
         const randomDist = Math.floor(Math.random() * (maxKm - minKm + 1)) + minKm;
-        
+
         selectionPool.push({
           badge: isMountain ? '🏔️ MOUNTAIN MISSION' : '🌲 LOCAL EXPLORATION',
           icon: act.icon, time: '2', activity: selectedActivityType,
@@ -660,11 +660,11 @@
       if (choice) {
         const travelDist = Math.round(choice.place.distAway || 0);
         choice.fromTo = `FROM ${userLocName.split(',')[0].toUpperCase()} TO ${choice.place.name.split(',')[0].toUpperCase()}`;
-        
+
         // Commute is estimated using car speed
-        const commuteSpeed = 75; 
+        const commuteSpeed = 75;
         choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
-        
+
         choice.isCached = isCached;
         google.script.run.withSuccessHandler(html => { inspSlot.innerHTML = html; }).globalRenderInspirationCard(choice);
       } else {
@@ -716,7 +716,7 @@
       const fetchNearby = !isNearbyFresh;
 
       console.log(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
-      
+
       // Placeholder UI while loading — with a safety timeout to prevent permanent stuck state
       inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;
 

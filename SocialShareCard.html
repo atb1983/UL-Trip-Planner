@@ -37,7 +37,7 @@
     <div class="content">
       <div class="title"><?= title ?></div>
       <div class="meta">📍 <?= location ?> &bull; <?= duration ?></div>
-      
+
       <div class="stats-grid">
         <div class="stat-box">
           <span class="stat-label">Distance</span>
@@ -54,14 +54,14 @@
       </div>
 
       <div class="tags">
-        <? 
+        <?
            var tagList = tags.split(' ');
-           for (var i = 0; i < tagList.length; i++) { 
+           for (var i = 0; i < tagList.length; i++) {
              if (tagList[i]) {
         ?>
           <span class="tag"><?= tagList[i] ?></span>
-        <?   } 
-           } 
+        <?   }
+           }
         ?>
       </div>
 

@@ -1,5 +1,5 @@
 /**
- * PayloadOptimizationService: Handles aggressive pruning of result objects 
+ * PayloadOptimizationService: Handles aggressive pruning of result objects
  * to stay under Google Apps Script's execution and storage limits (~50KB-100KB).
  */
 const PayloadOptimizationService = {
@@ -14,10 +14,10 @@ const PayloadOptimizationService = {
     if (res.weather) {
       // Flatten coords for easier access and consistency
       res.weather.coord = res.weather.rawOpenWeatherMapData?.current?.coord || res.weather.rawOpenWeatherMapData?.coord;
-      
+
       // Remove heavy raw data structures (API responses)
       delete res.weather.rawOpenWeatherMapData;
-      
+
       if (res.weather.days) {
         res.weather.days.forEach((day, idx) => {
           // Keep hourly data only for the selected mission day block.
@@ -34,10 +34,10 @@ const PayloadOptimizationService = {
       if (res.weather.astroEvents) {
         res.weather.astroEvents = res.weather.astroEvents.slice(0, 10).map(ev => {
           const d = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
-          return { 
-            name: ev.name, 
-            date: isNaN(d.getTime()) ? "" : d.toISOString(), 
-            type: ev.type 
+          return {
+            name: ev.name,
+            date: isNaN(d.getTime()) ? "" : d.toISOString(),
+            type: ev.type
           };
         });
       }

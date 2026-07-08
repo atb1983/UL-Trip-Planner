@@ -22,24 +22,24 @@ const TacticalWindowEvaluator = {
         if (t < 12) score -= (12 - t) * 4;
         if (t > 26) score -= (t - 26) * 4;
       }
-      return { 
-        score, 
-        explanation: factors.length > 0 ? `This window was selected for its <b>${factors.join(', ')}</b>.` : "Balanced atmospheric conditions." 
+      return {
+        score,
+        explanation: factors.length > 0 ? `This window was selected for its <b>${factors.join(', ')}</b>.` : "Balanced atmospheric conditions."
       };
     };
 
     const getLocalHour = (dt) => new Date((dt + tzOffset) * 1000).getUTCHours();
     const earliestAllowed = MissionWindowService.getEarliestRecommendationStart(startIdx, day, weatherObj.dt);
     const startCandidates = daySlots.filter(s => s.dt >= earliestAllowed && getLocalHour(s.dt) <= MissionWindowService.RECOMMENDED_START_CUTOFF_HOUR);
-    
+
     const startCandidatesWithScores = startCandidates.map(s => ({ slot: s, ...scoreSlot(s) }));
     const bestStartObj = startCandidatesWithScores.length > 0 ? startCandidatesWithScores.reduce((prev, curr) => curr.score > prev.score ? curr : prev) : null;
     const bestStart = bestStartObj?.slot || (startIdx === 0 ? weatherObj.current : (daySlots.find(s => s.dt >= day.sunriseRaw) || null));
 
     let bestReturn = null, returnExplanation = null;
     if (bestStart) {
-      let bounds = (durationType === MissionWindowService.TYPES.QUICK) 
-        ? MissionWindowService.getQuickTripReturnBounds(bestStart.dt) 
+      let bounds = (durationType === MissionWindowService.TYPES.QUICK)
+        ? MissionWindowService.getQuickTripReturnBounds(bestStart.dt)
         : MissionWindowService.getDayReturnBounds(bestStart.dt, (weatherObj.days[startIdx + (durationType === 'overnight' ? 1 : 0)] || day).sunsetRaw);
 
       const returnSlots = ((weatherObj.days[startIdx + (durationType === 'overnight' ? 1 : 0)] || day).hourly || []).map(h => ({ ...h.slot, dt: h.dt }));

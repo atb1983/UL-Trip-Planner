@@ -15,7 +15,7 @@ const AstroEventsPresenter = {
       const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
 
       console.log(`> [ASTRO-PRESENTER] Fetching events for ${name || 'Session Loc'}`);
-      
+
       const config = this.getDialogConfig(name, mode);
       const effectiveLat = lat ?? config.coords.lat;
       const effectiveLon = lon ?? config.coords.lon;
@@ -38,9 +38,9 @@ const AstroEventsPresenter = {
         };
       }) : [];
 
-      return { 
-        events, 
-        location: config.location, 
+      return {
+        events,
+        location: config.location,
         coords: config.coords,
         weatherMode: config.weatherMode,
         timestamp: lastUpdated ? new Date(lastUpdated).toISOString() : new Date().toISOString(),
@@ -59,9 +59,9 @@ const AstroEventsPresenter = {
     const state = getLastMissionState();
     const weatherMode = mode || state.params?.weatherMode || "live";
     // Prioritize explicit location, then result, then params, then a safe default.
-    const target = loc || 
-                   (state.result?.weather?.location) || 
-                   (state.params?.cityInput) || 
+    const target = loc ||
+                   (state.result?.weather?.location) ||
+                   (state.params?.cityInput) ||
                    (weatherMode === 'mock' ? "Mock City" : "Current Location");
     const coords = state.result?.weather?.coord || { lat: 40.41, lon: -3.70 };
     // Note: astroEvents are fetched by getForecast, not passed directly from state here.

@@ -1,16 +1,16 @@
 /**
- * WeatherProcessingService: Centralizes logic for analyzing weather data, 
+ * WeatherProcessingService: Centralizes logic for analyzing weather data,
  * calculating mission safety scores, and determining environment-specific gear needs.
  */
 const WeatherProcessingService = {
-  
+
   /**
    * Resolves the target temperature and gear range based on weather data or manual input.
    */
   resolveThermalContext(weather, weatherMode, manualTemp) {
     let targetTemp = 0;
-    let gearRange = (weatherMode === 'manual') 
-      ? WeatherInteractor.getLabelForRange(manualTemp) 
+    let gearRange = (weatherMode === 'manual')
+      ? WeatherInteractor.getLabelForRange(manualTemp)
       : ">18º";
 
     if (weather?.missionSlots?.length > 0) {
@@ -75,9 +75,9 @@ const WeatherProcessingService = {
     }
 
     if (maxUvi >= 8) { score -= 10; explanation += "• -10: Dangerous UV levels\n"; }
-    
+
     // Note: Intensity, Night, and Sleep penalties removed to align with forecast-only scoring policy.
-    
+
     if (isLowVisibility) { score -= 10; explanation += "• -10: Low Visibility\n"; }
     if (weatherObj?.recentRain) { score -= 10; explanation += "• -10: Muddy Trails\n"; }
 
@@ -93,7 +93,7 @@ const WeatherProcessingService = {
     else if (score < 70) { recommendation = "ALERT: Challenging Conditions."; label = "ALERT"; }
     else if (label === "CAUTION" || score < 90) { recommendation = "CAUTION: Good Conditions."; label = "CAUTION"; }
 
-    return { 
+    return {
       missionScore: score, scoreExplanation: explanation, scoreColor: color, generalAdvice: recommendation,
       value: score, explanation: explanation, color: color, label: label,
       pulseClass: (maxSeverity === 2 || score < 40) ? "vis-alert-pulse" : "",
@@ -266,7 +266,7 @@ const WeatherProcessingService = {
 
     // Fallback for clear/sun or generic conditions in mild temperatures
     if (cond.includes('clear') || cond.includes('sun')) return isNight ? '🌙' : '☀️';
-    
+
     return isNight ? '🌙' : '🌡️';
   }
 };

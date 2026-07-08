@@ -80,7 +80,7 @@ window.globalHideFloatingTooltip = globalHideFloatingTooltip;
 
 function globalToggleCustomTooltip(event, el) {
   if (event) event.stopPropagation();
-  
+
   document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
     if (activeEl !== el) activeEl.classList.remove('tooltip-open');
   });

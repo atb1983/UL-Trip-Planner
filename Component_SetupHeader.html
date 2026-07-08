@@ -56,12 +56,12 @@
     if (name && (stepNumber >= 2 || (stepNumber === 1 && isValidated))) {
       const lat = locIn ? parseFloat(locIn.dataset.lat) : null;
       const lon = locIn ? parseFloat(locIn.dataset.lon) : null;
-      
+
       if (typeof window.globalRenderLocationComponentHtml === 'function') {
         // Synchronize with trip_main structure: Re-render title content using the shared location component
-        const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, { 
+        const locationHtml = window.globalRenderLocationComponentHtml({ name, lat, lon }, {
           id: 'setup-location-name',
-          onclick: "globalToggleCustomTooltip(event, this)" 
+          onclick: "globalToggleCustomTooltip(event, this)"
         });
         titleEl.innerHTML = `
           ${locationHtml}
@@ -72,7 +72,7 @@
       }
       return;
     }
-    
+
     // Default fallback for Step 0/1
     titleEl.innerHTML = `
       <span id="setup-location-name">TRIP SETUP</span>

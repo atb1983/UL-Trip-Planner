@@ -1,12 +1,12 @@
 /**
  * SKY TIMELINE PLUGIN
  * Decoupled UI logic for the 24H visual sky outlook.
- */ 
+ */
 const SkyTimelineUI = {
   render(hourly, sunsetRaw, sunriseRaw, moonPhase, coords, astroEvents, emojiProvider, durationHours = 24, location = "", isMock = false, missionWindow = null) {
     const now = Math.floor(Date.now() / 1000);
-    
-    // Anchor the timeline to the mission start (00:00 for future trips) 
+
+    // Anchor the timeline to the mission start (00:00 for future trips)
     const startDt = MissionWindowService.getAnchorTimestamp(missionWindow, hourly?.[0]?.dt || now);
 
     // Fallback: If hourly telemetry is missing, generate basic time slots based on the mission window
@@ -21,12 +21,12 @@ const SkyTimelineUI = {
     }
 
     const date = new Date(processedHourly[0].dt * 1000);
-    
+
     // Calculate Day of Year for Seasonal Solar Declination
     const startOfYear = new Date(date.getFullYear(), 0, 0);
     const diff = date - startOfYear;
     const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
-    
+
     // Approx solar declination in radians
     const declination = 23.44 * Math.cos((360 / 365.25) * (dayOfYear + 10) * Math.PI / 180) * Math.PI / 180;
     const latRad = coords.lat * Math.PI / 180;
@@ -60,7 +60,7 @@ const SkyTimelineUI = {
       const distSS = targetDt - effSunset;
 
       if (Math.abs(distSR) < twilightDuration) {
-        color = (distSR < 0) 
+        color = (distSR < 0)
           ? this._lerpColor(nightC, sunriseC, (distSR + twilightDuration) / twilightDuration)
           : this._lerpColor(sunriseC, dayC, distSR / twilightDuration);
       } else if (Math.abs(distSS) < twilightDuration) {
@@ -77,10 +77,10 @@ const SkyTimelineUI = {
     const missionHours = [];
     for (let i = 0; i < durationHours; i++) {
       const targetDt = startDt + (i * 3600);
-      const closest = processedHourly.reduce((prev, curr) => 
+      const closest = processedHourly.reduce((prev, curr) =>
         Math.abs(curr.dt - targetDt) < Math.abs(prev.dt - targetDt) ? curr : prev
       );
-      
+
       // Sliding Solar Window: Adjust sunrise/sunset for the specific hour being rendered
       let effSunrise = sunriseRaw;
       let effSunset = sunsetRaw;
@@ -91,11 +91,11 @@ const SkyTimelineUI = {
       const isGolden = !isNight && (Math.abs(targetDt - effSunrise) < goldenWindow || Math.abs(targetDt - effSunset) < goldenWindow);
       const isSunrise = isGolden && Math.abs(targetDt - effSunrise) < Math.abs(targetDt - effSunset);
       const isSunset = isGolden && !isSunrise;
-      
-      missionHours.push({ 
+
+      missionHours.push({
         dt: targetDt, slot: closest.slot, time: this._formatTime(targetDt),
-        isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset 
-      }); 
+        isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset
+      });
     }
 
     // 5. Generate Dynamic Insights Summary
@@ -132,7 +132,7 @@ const SkyTimelineUI = {
       if (h.isNight && (s.clouds || 0) < 25 && !isFog) clearNightHours++;
       if ((s.uvi || 0) > maxUvi) maxUvi = s.uvi;
       if (s.temp >= 35) extremeHeat = true;
-      
+
       if (i < windowHrs) { if (isFog) fogWindow = true; }
       else { if (isFog) fogLater = true; }
 
@@ -157,11 +157,11 @@ const SkyTimelineUI = {
     if (activeToday && missionWindow) {
       const et = Math.floor(activeToday.date.getTime() / 1000);
       const isDayEvent = activeToday.date.getHours() === 0 && activeToday.date.getMinutes() === 0;
-      
+
       // If it's a precise time event, it must be within the window.
       // If it's a day-long event (00:00), we accept it if the mission overlaps with that day.
       const fallsInWindow = isDayEvent || (et >= missionWindow.start && et <= missionWindow.end);
-      
+
       if (!fallsInWindow) {
         if (et > missionWindow.end && (!nextEvent || activeToday.date < nextEvent.date)) nextEvent = activeToday;
         activeToday = null;
@@ -178,7 +178,7 @@ const SkyTimelineUI = {
                   `👁️ <b>Visibility Score:</b> ${avgWindowVis}/100 (${visLabel} conditions).` +
                   `<div class="custom-tooltip" style="width:200px;"><b>Navigation Visibility:</b> Measures atmospheric clarity and ambient light. Unlike stargazing, <b>moonlight increases this score</b> as it aids trail navigation.</div>` +
                   `</span>`);
-    
+
     if (hasNight) {
       const nightSlots = missionHours.filter(h => h.isNight);
       const avgNightClouds = nightSlots.reduce((sum, h) => sum + (h.slot.clouds || 0), 0) / nightSlots.length;
@@ -187,8 +187,8 @@ const SkyTimelineUI = {
       let skySummary = "Overcast";
       if (avgNightClouds <= 15) skySummary = "Clear sky";
       else if (avgNightClouds <= 50) skySummary = "Partially clouded";
-      
-      skyInsights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` + 
+
+      skyInsights.push(`<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">` +
                     `🌌 <b>Night Sky:</b> ${skySummary} during dark hours.` +
                     `<div class="custom-tooltip" style="width:180px;"><b>Averaged Cloud Cover:</b> The predicted overhead obscuration specifically during the sun-down hours of your mission.</div>` +
                     `</span>`);
@@ -214,9 +214,9 @@ const SkyTimelineUI = {
       // Logic: Stars are most visible when the sky is clear and the moon is dark.
       const skyClarity = (1 - (avgNightClouds / 100));
       // Moonlight creates atmospheric glow that washes out faint stars and meteors.
-      const moonInterference = (avgLunarVis / 100) * 0.45; 
+      const moonInterference = (avgLunarVis / 100) * 0.45;
       let starScore = Math.round((skyClarity - moonInterference) * 100);
-      
+
       // Add a significant bonus for active celestial events if the sky is clear enough to observe them.
       if (activeToday && skyClarity > 0.3) {
         starScore += (['meteor', 'neo'].includes(activeToday.type) ? 25 : 15);
@@ -259,28 +259,28 @@ const SkyTimelineUI = {
         const glow = color === 'var(--sun)' ? 'rgba(241, 196, 15, 0.4)' : color + '66';
         const colorStyle = color !== 'inherit' ? ` style="color: ${color}; font-weight: 800; text-shadow: 0 0 8px ${glow};"` : "";
         const dateStr = activeToday.date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-        
+
         // Add time if it's not exactly midnight (implies precise data)
         const isPrecise = activeToday.date.getHours() !== 0 || activeToday.date.getMinutes() !== 0;
         const timeStr = isPrecise ? ' @ ' + activeToday.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-        
+
         // Focus on a single primary event per day for clarity in the summary
         skyInsights.push(`<span${colorStyle}><b>Primary Sky Event:</b> ${icon} ${activeToday.name}</span> <small style="opacity:0.6;">(${dateStr}${timeStr} ${getCalendarBtn(activeToday.name, activeToday.date)})</small> ${getSkyMapBtn(activeToday.name, activeToday.date, activeToday.type)}`);
-        
+
         // Add Intensity rating for Meteor Showers and NEOs
         if (activeToday.type === 'meteor' || activeToday.type === 'neo') {
           const baseVal = activeToday.zhr || 20;
           const cloudFactor = (1 - (avgNightClouds / 100));
           // Moonlight is the primary enemy of meteor visibility.
-          const moonPenalty = activeToday.type === 'neo' ? 0 : (avgLunarVis / 100) * 0.75; 
+          const moonPenalty = activeToday.type === 'neo' ? 0 : (avgLunarVis / 100) * 0.75;
           const effectiveVal = Math.max(0, Math.round(baseVal * cloudFactor * (1 - moonPenalty)));
-          
+
           let intensityLabel = "Low";
           let intensityColor = "#888";
           if (effectiveVal >= 60) { intensityLabel = "Extreme"; intensityColor = "#f1c40f"; }
           else if (effectiveVal >= 30) { intensityLabel = "High"; intensityColor = "#e67e22"; }
           else if (effectiveVal >= 10) { intensityLabel = "Moderate"; intensityColor = "#3498db"; }
-          
+
           const rowLabel = activeToday.type === 'neo' ? 'Object Size' : 'Shower Intensity';
           const detail = activeToday.type === 'neo' ? `max dia ~${effectiveVal}m` : `~${effectiveVal} meteors/hr`;
           skyInsights.push(`☄️ <b>${rowLabel}:</b> <span style="color: ${intensityColor}; font-weight: 800;">${intensityLabel}</span> (${detail}).`);
@@ -314,13 +314,13 @@ const SkyTimelineUI = {
         skyInsights.push("📷 <b>Astro Photography:</b> Optimal dark sky conditions (New Moon + Clear Sky).");
       }
     }
-    
+
     if (fogWindow) envInsights.push("🌫️ <b>Visibility Hazard:</b> Fog or mist predicted during your mission.");
     else if (fogLater) envInsights.push("🌫️ <b>Visibility Alert:</b> Potential fog or mist later in the 24h window.");
 
     if (maxPop >= 40) envInsights.push(`🌧️ <b>Precipitation Risk:</b> Windows of ${maxPop}% probability detected.`);
     if (maxWind >= 25) envInsights.push(`🚩 <b>Wind Force:</b> Sustained peaks up to ${maxWind}km/h expected.`);
-    
+
     if (maxUvi >= 6) {
       const uvLabel = maxUvi >= 8 ? "⚠️ Extreme" : "🕶️ High";
       envInsights.push(`${uvLabel} <b>UV Exposure:</b> UVI peaking at ${maxUvi}. Technical layers critical.`);
@@ -331,21 +331,21 @@ const SkyTimelineUI = {
     envInsights.push(`☀️ <b>Solar Context:</b> Declination of ${declDeg}° and latitude scale twilight path to <b>${twilightMins}m</b>.`); // No change here
 
     const formatRow = text => `<div class="insight-row">${text}</div>`;
-    
+
     const skyHtml = skyInsights.map(formatRow).join("");
     const envHtml = envInsights.map(formatRow).join("");
     const lunarHtml = lunarInsights.map(formatRow).join("");
     const escapedLoc = (location || "").replace(/'/g, "\\'");
-    
+
     const skyStyles = this._getStyles(trackGradient);
 
     let nodesHtml = "";
     missionHours.forEach(hourData => {
       nodesHtml += this._renderNode(hourData, now, moonPhase, emojiProvider, solarFactor, daySeconds, twilightDuration, activeToday, astroEvents, missionWindow);
     });
-    
+
     const handlers = this._getGlobalHandlersScript();
-    
+
     // Return only the content to be injected into the component's details-content div
     return skyStyles + `
         <div class="sky-info-content-wrapper">
@@ -382,11 +382,11 @@ const SkyTimelineUI = {
     const { isNight, isGolden, isSunrise, isSunset, effSunrise, effSunset } = h;
 
     const hDate = new Date(h.dt * 1000);
-    
+
     // Specific Event Identification
     const hourStart = h.dt;
     const hourEnd = h.dt + 3600;
-    
+
     // Find events occurring precisely in this hour window
     const hourlyEvents = (allEvents || []).filter(ev => {
       const eDate = (ev.date instanceof Date) ? ev.date : new Date(ev.date);
@@ -397,10 +397,10 @@ const SkyTimelineUI = {
     });
 
     const isEventDay = activeToday && hDate.getDate() === activeToday.date.getDate() && hDate.getMonth() === activeToday.date.getMonth();
-    
+
     let displayedIcon = "";
     let eventTitle = "Celestial Activity";
-    
+
     const hasHourlyEvent = hourlyEvents.length > 0;
     if (hasHourlyEvent) {
       displayedIcon = EnvironmentUtils.getEventIcon(hourlyEvents[0].type);
@@ -437,7 +437,7 @@ const SkyTimelineUI = {
       if (dt >= astroTwilightEndAfterSunset && dt <= astroTwilightStartBeforeSunrise) nightIntensityFactor = 1;
       else if (dt > h.effSunset && dt < astroTwilightEndAfterSunset) nightIntensityFactor = (dt - h.effSunset) / twilightDuration;
       else if (dt > astroTwilightStartBeforeSunrise && dt < nextDaySunrise) nightIntensityFactor = (nextDaySunrise - dt) / twilightDuration;
-      
+
       starOpacity = (0.5 * cloudFactor * (1 - (lunarBrightness * 0.4)) * Math.max(0, Math.min(1, nightIntensityFactor))).toFixed(2);
     }
 
@@ -479,7 +479,7 @@ const SkyTimelineUI = {
 
     if (isHot && !isNight) icon = "☀️";
     if (isCold) icon = "❄️";
-    
+
     if (isNight && !isRainy && !isStormy && !isFoggy) {
       const moon = this._getMoonEmoji(moonPhase);
       if (isCloudy || isPartlyCloudy) {
@@ -508,7 +508,7 @@ const SkyTimelineUI = {
     }
 
     return `
-      <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};"> 
+      <div class="sky-node ${stateClass}" style="--star-opacity: ${starOpacity};">
         ${showEventStar ? `<div class="event-star" title="${eventTitle}">${displayedIcon}</div>` : ''}
         <div class="node-animation-wrap">
           ${isNight && parseFloat(starOpacity) > 0 ? '<div class="stars-layer"></div>' : ''}
@@ -640,18 +640,18 @@ const SkyTimelineUI = {
         @keyframes star-flicker { 0%, 100% { opacity: 0.5; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
         .env-outlook-header { font-size: 11px; font-weight: 900; color: #1abc9c; margin: 5px 0 12px 0; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s; display: inline-block; }
         .env-outlook-header:hover { opacity: 0.8; transform: translateX(3px); color: #fff; }
-        .insight-sub-group { 
-          background: rgba(255, 255, 255, 0.06); 
+        .insight-sub-group {
+          background: rgba(255, 255, 255, 0.06);
           backdrop-filter: blur(30px);
           -webkit-backdrop-filter: blur(30px);
-          border-radius: 12px; 
-          padding: 4px 15px; 
-          margin-bottom: 18px; 
-          border: 1px solid rgba(255,255,255,0.03); 
+          border-radius: 12px;
+          padding: 4px 15px;
+          margin-bottom: 18px;
+          border: 1px solid rgba(255,255,255,0.03);
         }
-        .insight-row { 
-          padding: 10px 0 10px 8px; 
-          border-bottom: 1px solid rgba(255,255,255,0.05); 
+        .insight-row {
+          padding: 10px 0 10px 8px;
+          border-bottom: 1px solid rgba(255,255,255,0.05);
           font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
           font-weight: 500;
           letter-spacing: -0.01em;
@@ -680,14 +680,14 @@ const SkyTimelineUI = {
         .current-marker { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #3498db; color: #fff; font-size: 8px; font-weight: 900; padding: 2px 4px; border-radius: 0 0 4px 4px; z-index: 10; pointer-events: none; }
         .sky-node.is-mission-active { background: rgba(52, 152, 219, 0.08); border-color: rgba(52, 152, 219, 0.2); }
         .node-animation-wrap { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 1; pointer-events: none; }
-        .sky-node { 
-          flex: 0 0 65px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; 
-          padding: 10px 0; position: relative; 
+        .sky-node {
+          flex: 0 0 65px; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+          padding: 10px 0; position: relative;
           border-radius: 12px; margin: 0 4px;
           background: rgba(255, 255, 255, 0.05);
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default; scroll-snap-align: start; overflow: visible; 
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: default; scroll-snap-align: start; overflow: visible;
         }
-        /* Contrast Scrim to ensure text accessibility on bright day/golden backgrounds */ 
+        /* Contrast Scrim to ensure text accessibility on bright day/golden backgrounds */
         .sky-node::after {
           content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 50%;
           background: linear-gradient(to top, rgba(0,0,0,0.4) 0%, transparent 100%);
@@ -713,17 +713,17 @@ const SkyTimelineUI = {
           animation: cloud-drift 60s linear infinite;
         }
         @keyframes cloud-drift { from { background-position: 0 0; } to { background-position: 100% 50%; } }
-        .sky-node .stars-layer { 
-          position: absolute; top: 0; left: 0; width: 200%; height: 100%; 
-          background-image: 
+        .sky-node .stars-layer {
+          position: absolute; top: 0; left: 0; width: 200%; height: 100%;
+          background-image:
             radial-gradient(1px 1px at 15% 25%, #fff, transparent),
             radial-gradient(1.5px 1.5px at 40% 70%, #fff, transparent),
             radial-gradient(2px 2px at 70% 10%, #fff, transparent);
           background-size: 18px 18px, 32px 32px, 45px 45px;
           background-position: 0 0, 8px 12px, 20px 5px;
-          opacity: var(--star-opacity, 0); z-index: 2; 
-          animation: twinkling 4s infinite ease-in-out, star-drift 150s linear infinite; 
-          pointer-events: none; 
+          opacity: var(--star-opacity, 0); z-index: 2;
+          animation: twinkling 4s infinite ease-in-out, star-drift 150s linear infinite;
+          pointer-events: none;
         }
         .sky-node.stormy .lightning-layer { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 3; pointer-events: none; animation: lightning-flash 7s infinite; }
         .sky-node .humidity-drop { position: absolute; top: 5px; right: 5px; font-size: 8px; opacity: 0.8; z-index: 4; }
@@ -784,10 +784,10 @@ const SkyTimelineUI = {
               scrollLeft = track.scrollLeft;
             });
 
-            const stop = (e) => { 
-              if (!isDown) return; 
-              isDown = false; 
-              track.classList.remove('dragging'); 
+            const stop = (e) => {
+              if (!isDown) return;
+              isDown = false;
+              track.classList.remove('dragging');
               if (e.pointerId) track.releasePointerCapture(e.pointerId);
               if (rafId) cancelAnimationFrame(rafId);
             };

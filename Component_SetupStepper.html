@@ -25,13 +25,13 @@ function globalRenderSetupStepper(currentStep) {
   ];
 
   let html = '<div class="mission-stepper">';
-  
+
   steps.forEach((step, idx) => {
     const isActive = step.id === currentStep;
     const isCompleted = step.id < currentStep;
     const isLocked = step.id > currentStep + 1 && currentStep !== 0;
     const statusClass = isActive ? 'active' : (isCompleted ? 'completed' : (isLocked ? 'locked' : ''));
-    
+
     html += `
       <div class="mission-step ${statusClass}" onclick="globalChangeStep(${step.id})">
         <div class="step-circle">
@@ -40,7 +40,7 @@ function globalRenderSetupStepper(currentStep) {
         <span class="step-label">${step.label}</span>
       </div>
     `;
-    
+
     if (idx < steps.length - 1) {
       const isConnectorActive = currentStep > step.id;
       const nextStep = steps[idx + 1];

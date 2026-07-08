@@ -182,7 +182,7 @@ function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
 /**
  * Server-side helper to generate a consistent weather metric breakdown for tooltips.
  * Maintains parity with the client-side version in Global_UI_Renderers.html.
- * 
+ *
  * @param {Object} day - The day data object.
  * @param {Object} forecastSummary - The hazard summary object.
  * @returns {string} Combined HTML tooltip content.
@@ -254,7 +254,7 @@ const SessionService = {
   MAX_RECENT_LOCATIONS: 5, // Define a constant for max recent locations
 
   saveParams(params) {
-    // Server-side persistence disabled. 
+    // Server-side persistence disabled.
     // Params are managed via client-side globalPreferenceManager.
   },
 
@@ -330,7 +330,7 @@ const PackingService = {
   },
   getPackedItems() { return []; },
   /**
-   * Sanity Check: Removes items from the packed list that no longer exist 
+   * Sanity Check: Removes items from the packed list that no longer exist
    */
   runSanityCheck() {
     try {
@@ -496,7 +496,7 @@ function toggleMultipleItemsPacked(itemNames, isPacked) {
 }
 
 /**
- * Sanity Check: Removes items from the packed list that no longer exist 
+ * Sanity Check: Removes items from the packed list that no longer exist
  * in the user's library, base gear, or valid dynamic categories (nutrition/safety).
  */
 function runPackingSanityCheck() {
@@ -505,7 +505,7 @@ function runPackingSanityCheck() {
 
 async function getLastMissionState() {
   // Mission parameters are managed via client-side globalPreferenceManager.
-  let lastParams = null; 
+  let lastParams = null;
   let notification = null;
 
   try {
@@ -547,7 +547,7 @@ async function getLastMissionState() {
     lastResult = SessionService.getResult(lastParams);
   }
 
-  // Resolve the default activity: prefer the first item in the synced library 
+  // Resolve the default activity: prefer the first item in the synced library
   // to ensure the UI can correctly highlight a valid option after a reset.
   let defaultActivity = APP_CONSTANTS.MISSION_DEFAULTS.ACTIVITY;
   try {
@@ -1057,7 +1057,7 @@ function addLogicRule(section, newRule) {
     const newRow = new Array(headers.length).fill("-");
 
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
-    
+
     const idx = {
       act: findIdx(["activity"]),
       temp: findIdx(["temp", "min expected"]),
@@ -1164,7 +1164,7 @@ function importCSVRules(section, csvRules) {
     }
     const headers = values[headerRowIdx].map(h => h ? h.toString().toLowerCase().trim() : '');
     const findIdx = (keys) => headers.findIndex(h => keys.some(k => h.includes(k)));
-    
+
     const idx = {
       act: findIdx(["activity"]),
       temp: findIdx(["temp", "min expected"]),
@@ -1346,7 +1346,7 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
 
     if (section === 'sleep') {
       tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min temp"));
-      
+
       let targetTerm = gearCategoryKey.toLowerCase();
       if (targetTerm === 'base') targetTerm = 'top';
       else if (targetTerm === 'accessories') targetTerm = 'acces';
@@ -1359,7 +1359,7 @@ function getGearAlternatives(section, activity, gearCategoryKey) {
     } else {
       activityColIdx = header.findIndex(h => h.toLowerCase().includes("activity"));
       tempRangeColIdx = header.findIndex(h => h.toLowerCase().includes("temp") || h.toLowerCase().includes("min expected temp"));
-      
+
       let targetTerm = gearCategoryKey.toLowerCase();
       if (targetTerm === 'dogactive' || targetTerm === 'dog') targetTerm = 'dog';
       else if (targetTerm === 'static') targetTerm = 'carry';
@@ -1572,7 +1572,7 @@ async function deleteTripLog(index) {
  */
 async function getInspirationData(userLocName, userLat, userLon, weatherMode, forceRefresh, fetchAstro = true, fetchNearby = true) {
   const favoritePlaces = await getFavoritePlaces(null, null); // Fetch without client-side lat/lon for distance calculation
-  
+
   let astroEventsData = null;
   if (fetchAstro) {
     astroEventsData = getAstroEventsData({ name: userLocName, lat: userLat, lon: userLon }, weatherMode, forceRefresh);
@@ -1694,7 +1694,7 @@ function fetchNearbyLocations(lat, lon, forceMock = false, radius = 10000, categ
 
     const cache = CacheService.getScriptCache();
     const cacheKey = `NEARBY_${Math.round(lat * 1000)}_${Math.round(lon * 1000)}_${radius}_${category}`;
-    
+
     if (!forceRefresh) {
       const cached = cache.get(cacheKey);
       if (cached) {
@@ -1776,7 +1776,7 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
       const name = tags.name || tags.description || "Unnamed Highlight";
       const latVal = e.lat || (e.center ? e.center.lat : null);
       const lonVal = e.lon || (e.center ? e.center.lon : null);
-      
+
       if (!latVal || !lonVal || !tags.name) return null;
 
       // Category Mapping
@@ -1816,12 +1816,12 @@ function fetchOSMNearby(lat, lon, radius, category = 'all') {
 
 function enrichItemsWithWikipedia(items) {
   if (!items || items.length === 0) return items;
-  
+
   const langGroups = {};
   items.forEach(item => {
     let lang = 'en';
     let title = item.name;
-    
+
     if (item.wikiTag) {
       const match = item.wikiTag.match(/^([a-z]+):(.*)/i);
       if (match) {
@@ -1831,7 +1831,7 @@ function enrichItemsWithWikipedia(items) {
         title = item.wikiTag.replace(/_/g, ' ');
       }
     }
-    
+
     if (title) {
       if (!langGroups[lang]) {
         langGroups[lang] = [];
@@ -1846,16 +1846,16 @@ function enrichItemsWithWikipedia(items) {
     if (uniqueTitles.length === 0) continue;
 
     const url = `https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(uniqueTitles.join('|'))}&prop=pageimages|extracts&exintro&explaintext&exchars=200&pithumbsize=600&format=json&origin=*&redirects=1`;
-    
+
     try {
       const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       if (response.getResponseCode() === 200) {
         const data = JSON.parse(response.getContentText());
         const pages = data.query?.pages;
-        
+
         // Build a map of normalized redirected titles or from titles
         const redirectMap = new Map(); // maps page title (lowercase) -> set of original query titles (lowercase)
-        
+
         // Populate with self-mapping first
         group.forEach(g => {
           const lower = g.title.toLowerCase();
@@ -1877,7 +1877,7 @@ function enrichItemsWithWikipedia(items) {
         if (pages) {
           Object.values(pages).forEach(page => {
             const pageTitleLower = page.title.toLowerCase();
-            
+
             // Find which items match this page title (directly or via redirects)
             const matchedQueryTitles = new Set();
             if (redirectMap.has(pageTitleLower)) {
@@ -2634,11 +2634,11 @@ function hasUserGearData() {
     const clothing = repo.getClothingValues() || [];
     const sleep = repo.getSleepValues() || [];
     const master = repo.getMasterGearValues() || [];
-    
+
     const hasClothing = clothing && clothing.length > 1;
     const hasSleep = sleep && sleep.length > 1;
     const hasMaster = master && master.length > 1;
-    
+
     const result = hasClothing || hasSleep || hasMaster;
     console.log(`> [SERVER] hasUserGearData check finished. Result: ${result}`);
     return result;

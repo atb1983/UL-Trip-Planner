@@ -1,7 +1,7 @@
 <script>
 /**
  * Component_TripCommonCard.html
- * A "Smart Component" that handles the rendering and state management of the 
+ * A "Smart Component" that handles the rendering and state management of the
  * Mission Summary Card across the Dashboard, Journal, and Ready views.
  */
 
@@ -11,7 +11,7 @@
 function globalGenerateMissionCardHtml(r, options = {}) {
   // Suppress rendering if no data exists or if we are in the initial setup wizard step
   if (!r || options.isSetupStep1) return '';
-  
+
   // Thematic Fallback: Match background with current weather if no specific photo provided
   const weatherBg = window.globalGetWeatherBackground ? window.globalGetWeatherBackground(r.weather?.current?.condition) : "";
   const {
@@ -68,7 +68,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const pillLabel = (s.status.isLive || s.isLockedState || s.isFinished) ? `<span class="mission-status-pill ${(s.status.isLive && !s.isFinished) ? 'pulse-live' : ''}" style="background: ${pillColor}; color: #fff; padding: 3px 10px; border-radius: 8px; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.5px; box-shadow: ${pillGlow};">${pillIcon} ${pillText}</span>` : '';
 
   const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
-  
+
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
   const countdownHtml = `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>`;
 
@@ -133,7 +133,7 @@ function _renderCardLocation(r, isDashboard, isLocked = false, isFinished = fals
   const s = window.globalTripStateResolver.resolve(r, { isDashboard });
   const locDetails = r.briefing?.locationDetails;
   let fullLocationTooltip = locDetails ? `<b>${locDetails.name}</b><br>` : `Geocoded location for this trip.`;
-  
+
   if (locDetails) {
     if (locDetails.img) fullLocationTooltip += `<img src="${locDetails.img}" style="max-width:150px; max-height:100px; margin-top:5px; margin-bottom:5px; border-radius:4px;"><br>`;
     if (locDetails.details) fullLocationTooltip += `${locDetails.details}<br>`;
@@ -177,9 +177,9 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
 
   const modeLabel = isMock ? 'Simulation' : (r.briefing?.modeLabel || 'Live');
   if (modeLabel !== 'Live Outlook' && modeLabel !== 'Live') {
-    statusParts.push({ 
-      text: _renderEditable(modeLabel, 'globalEditMissionSource(event)', '', 'Source mode', isMock || isLocked, isFinished), 
-      tip: 'Forecast source mode.' 
+    statusParts.push({
+      text: _renderEditable(modeLabel, 'globalEditMissionSource(event)', '', 'Source mode', isMock || isLocked, isFinished),
+      tip: 'Forecast source mode.'
     });
   }
 
@@ -207,7 +207,7 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
   const isCustom = r.startDate === 'custom';
   const startName = (isCustom && r.label) ? r.label : (r.briefing.startDay?.name || 'Today');
   const startIcon = isCustom ? '⚙️' : (r.briefing.startDay?.icon || '🗓️');
-  
+
   let durationLabel = r.duration === 'quick' ? 'Quick Session' : (r.duration === 'day' ? 'Full Day' : (r.duration === 'overnight' ? 'Overnight' : 'Active Trip'));
   if (isCustom && r.durationLabel) durationLabel = r.durationLabel;
 
@@ -217,7 +217,7 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
   const partners = service.getPartners();
   const humanIcons = service.renderHumanIcons();
   const partnerIcons = service.getActivePartners().map(p => p.icon || '🐾').join('');
-  
+
   const crewTooltipHtml = globalRenderCrewTooltipHtml(explorers, partners, r.briefing?.group?.dogComing, isLocked);
 
   let weightDisplay = `${r.briefing.group?.userWeight}kg`;
@@ -258,7 +258,7 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
     // itself already trends red when hazards are present, so the user can
     // still surface the warning by reading the number.
     const hazardBadge = (gSum?.hasHazard && !isCompact) ? `
-    <div class="has-tooltip ${gSum.animationClass} ${gSum.alertClass}" onclick="event.stopPropagation(); globalToggleCustomTooltip(event, this)" 
+    <div class="has-tooltip ${gSum.animationClass} ${gSum.alertClass}" onclick="event.stopPropagation(); globalToggleCustomTooltip(event, this)"
          style="position: absolute; top: -12.5px; right: -12.5px; font-size: 20px; z-index: 20; cursor: help; filter: drop-shadow(0 0 10px rgba(0,0,0,0.8));">
       ${gSum.icon}
       <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left; right: 0; left: auto; transform: none; bottom: 135%;">
@@ -305,7 +305,7 @@ function _renderCardWeather(r, isCompact = false) {
   const tempStyle = window.globalColorUtils.getWeatherMetricStyle('temp', tempVal, r.thresholds, r.theme.PALETTE);
   const tempColor = tempStyle.color;
   const tempWeight = tempStyle.fontWeight;
-  
+
   // Pulse/event overlays (e.g. "🌧️ Light rain afternoon") and the moon
   // pill are dropped in compact mode. The temperature + condition is the
   // one weather fact a list-card reader scans for, and the overlays add
@@ -334,7 +334,7 @@ function _renderCardWeather(r, isCompact = false) {
 function globalShuffleAdventurePhoto(isDashboard = true) {
   const images = window.ADVENTURE_IMAGES;
   const newPhotoUrl = images[Math.floor(Math.random() * images.length)];
-  
+
   localStorage.setItem('active_mission_photo_url', newPhotoUrl);
   const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
   draft.photoUrl = newPhotoUrl;
@@ -343,11 +343,11 @@ function globalShuffleAdventurePhoto(isDashboard = true) {
   // Immediate Reactive Update
   const bgStyle = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.9)), url('${newPhotoUrl}')`;
   document.querySelectorAll('.active-mission-bg').forEach(el => el.style.backgroundImage = bgStyle);
-  
+
   // Synchronize Journal Input and Preview
   const photoInput = document.getElementById('trip-photo-url');
   if (photoInput) photoInput.value = newPhotoUrl;
-  
+
   const photoPreview = document.getElementById('journal-photo-preview');
   if (photoPreview) {
     photoPreview.src = newPhotoUrl;
@@ -359,10 +359,10 @@ function globalShuffleAdventurePhoto(isDashboard = true) {
     const el = document.getElementById(id);
     if (el) el.style.backgroundImage = (id === 'trip-ready-indicator') ? `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${newPhotoUrl}')` : darkBg;
   });
-  
+
   const completedCard = document.querySelector('#view-completed-tab .card');
   if (completedCard) completedCard.style.backgroundImage = darkBg;
-  
+
   globalShowToast("Photo shuffled! 📸");
 }
 window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
@@ -386,7 +386,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   .active-mission-bg.is-finished .mission-card-location:hover {
     cursor: default;
   }
-  
+
   .edit-location-btn {
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -407,7 +407,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     border-color: var(--accent);
     transform: scale(1.1);
   }
-  #active-mission-title:hover, 
+  #active-mission-title:hover,
   #journal-header-title:hover,
   .mission-card-stat-item:hover .mission-card-stat-value,
   .mission-card-spec-item:hover span[onclick],

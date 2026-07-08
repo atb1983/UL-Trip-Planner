@@ -84,7 +84,7 @@
    */
   window.preFetchGearLogicData = async function () {
     console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
-    
+
     if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
       console.log("> [SYSTEM] Welcome dialog not completed yet. Skipping pre-fetch of gear logic and library.");
       window.cachedRichGearLibrary = [];
@@ -210,7 +210,7 @@
     if (cachedLogicHtml) {
       console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
-      
+
       // Manually evaluate script tags since innerHTML does not execute scripts.
       const scripts = container.querySelectorAll('script');
       scripts.forEach(oldScript => {
@@ -261,7 +261,7 @@
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
-        
+
         const dataEl = container.querySelector('#glm-rules-data');
         if (dataEl) {
           window.cachedLogicRules = JSON.parse(dataEl.getAttribute('data-logic-rules') || '[]');
@@ -317,8 +317,8 @@
   window.globalRefreshLogicManager = function () {
     cachedLogicHtml = null;
     loadGearLogicManager();
-    const hideFn = window.glmHideLoadingOverlay || 
-                   (window.parent && window.parent.glmHideLoadingOverlay) || 
+    const hideFn = window.glmHideLoadingOverlay ||
+                   (window.parent && window.parent.glmHideLoadingOverlay) ||
                    (window.top && window.top.glmHideLoadingOverlay);
     if (typeof hideFn === 'function') hideFn();
   };
@@ -827,7 +827,7 @@
       actionsDiv.style.display = 'none';
       progressContainer.style.display = 'block';
       progressStatus.style.display = 'block';
-      
+
       const updateProgress = (pct, statusText) => {
         progressFill.style.width = pct + '%';
         progressStatus.innerText = statusText;
@@ -847,8 +847,8 @@
   };
 
   window.globalTriggerCSVRuleImport = function (section) {
-    const openFn = window.globalOpenOnboardingImportDialog || 
-                   (window.parent && window.parent.globalOpenOnboardingImportDialog) || 
+    const openFn = window.globalOpenOnboardingImportDialog ||
+                   (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
                    (window.top && window.top.globalOpenOnboardingImportDialog);
     if (openFn) {
       openFn({
@@ -888,7 +888,7 @@
           "Import Rules",
           async (updateProgress) => {
             updateProgress(20, "Uploading rules to server...");
-            
+
             let currentWidth = 20;
             let progressInterval = setInterval(() => {
               if (currentWidth < 70) {
@@ -1041,7 +1041,7 @@
       "Export Rules",
       async (updateProgress) => {
         updateProgress(20, "Fetching rules from server...");
-        
+
         const values = await new Promise((resolve, reject) => {
           google.script.run
             .withSuccessHandler(resolve)
@@ -1169,7 +1169,7 @@
           const activeRules = checkSleep
             ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
             : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
-          
+
           const isDuplicate = activeRules.some(r => {
             const ruleAct = (r.activity || '').toLowerCase().trim();
             const payloadAct = (newAct || '').toLowerCase().trim();
@@ -1177,7 +1177,7 @@
             const payloadTemp = (newTemp || '').toLowerCase().trim();
             const ruleLoadout = (r.loadout || '').toLowerCase().trim();
             const payloadLoadout = (newLoadout || '').toLowerCase().trim();
-            
+
             return ruleAct === payloadAct && ruleTemp === payloadTemp && ruleLoadout === payloadLoadout;
           });
 
@@ -1210,7 +1210,7 @@
                 console.warn("[LOGIC TUNER] loadGearLogicManager function not found!");
               }
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
-              
+
               // Soft refresh calculations
               try {
                 const processMissionFn = (window.parent && typeof window.parent.globalProcessMission === 'function') ? window.parent.globalProcessMission : (typeof window.globalProcessMission === 'function' ? window.globalProcessMission : null);
@@ -1281,12 +1281,12 @@
     if (!activeContainer) return;
 
     // Check if we are in grouped layout
-    const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') || 
+    const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') ||
                       doc.querySelector('#glm-view-layout-btn-grouped')?.classList.contains('active') ||
                       activeContainer.querySelectorAll('.grouped-activity-section, .grouped-mode-section').length > 0;
 
     if (activeTab === 'clothing') {
-      const sections = isGrouped 
+      const sections = isGrouped
         ? activeContainer.querySelectorAll('.grouped-activity-section')
         : [activeContainer];
 
@@ -1381,7 +1381,7 @@
       localStorage.setItem('glm-filter-dog', mainSection.querySelector('.filter-select-dog')?.value || '');
 
     } else if (activeTab === 'sleep') {
-      const sections = isGrouped 
+      const sections = isGrouped
         ? activeContainer.querySelectorAll('.grouped-mode-section')
         : [activeContainer];
 
@@ -1626,7 +1626,7 @@
       if (th) {
         const isSleepTable = table.querySelector('.col-sleep-mode') !== null;
         const colClass = isSleepTable ? 'col-sleep-temp' : 'col-temp';
-        
+
         const tbody = table.querySelector('tbody');
         const rows = Array.from(tbody.querySelectorAll('.logic-row'));
         if (rows.length === 0) return;
@@ -1687,10 +1687,10 @@
             row.classList.remove('group-end');
           }
         });
-        
+
         table.setAttribute('data-sort-col', colClass);
         table.setAttribute('data-sort-dir', 'desc');
-        
+
         table.querySelectorAll('thead th').forEach(header => {
           const ind = header.querySelector('.sort-indicator');
           if (ind) ind.textContent = '⇅';

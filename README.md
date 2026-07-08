@@ -4,9 +4,9 @@ A modern, self-hostable trip planner application, migrated from a Google Apps Sc
 
 ## Features
 
-✅ **Complete Node.js Backend** - Replaces Google Apps Script entirely  
-✅ **MongoDB Database** - Persistent storage for locations and trips  
-✅ **REST API** - Clean, modern API endpoints  
+✅ **Complete Node.js Backend** - Replaces Google Apps Script entirely
+✅ **MongoDB Database** - Persistent storage for locations and trips
+✅ **REST API** - Clean, modern API endpoints
 
 ## Quick Start
 

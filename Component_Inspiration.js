@@ -74,7 +74,7 @@ const InspirationComponent = {
     const escapedName = placeName.replace(/'/g, "\\'");
     const escapedAct = activityName.replace(/'/g, "\\'");
     const travelHtml = choice.travelLabel || "";
-    
+
     const lat = isTip ? 'null' : (choice.place.lat || 'null');
     const lon = isTip ? 'null' : (choice.place.lon || 'null');
 

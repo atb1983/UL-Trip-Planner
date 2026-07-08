@@ -34,7 +34,7 @@ const SituationReportView = {
     if (isImportant) {
       importantBadgeText = severity === 2 ? 'CRITICAL' : 'WARNING';
     }
-    const importantBadge = isImportant ? `<span title="${importantBadgeText} ALERT" style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${importantBadgeText}</span>` : '';    
+    const importantBadge = isImportant ? `<span title="${importantBadgeText} ALERT" style="background: ${color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${importantBadgeText}</span>` : '';
     const criticalClass = severity === 2 ? 'critical-advice-row' : '';
     const textColor = severity === 2 ? THEME.SEMANTIC.CRITICAL : '#eee';
     const titleHtml = title ? `<div style="color: ${textColor}; font-size: ${TYPOGRAPHY.FONT_SIZES.SM}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 1px; display: flex; align-items: center; flex-wrap: wrap;">${title}${importantBadge}</div>` : '';
@@ -88,7 +88,7 @@ const SituationReportView = {
   renderPackAllIcon(sectionId) {
     return `<span class="pack-icon pack-all" data-section-id="${sectionId}" onclick="event.stopPropagation(); globalPackAllCategoryItems('${sectionId}', this)" title="Pack/Unpack all items in this section">🎒</span>`;
   },
-  
+
   getCategoryColor(category) {
     const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
     return cfg.color;
@@ -101,7 +101,7 @@ const SituationReportView = {
   renderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", extraClasses = "", tooltipHtml = "") {
     const emoji = globalGetWeatherEmoji(condition, false, temp);
     let iconHtml = this.renderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown, extraClasses);
-    
+
     if (tooltipHtml) {
       // Wrap in tooltip container with specific positioning for the briefing grid
       iconHtml = `<div class="has-tooltip" style="position: relative; display: inline-flex;">${iconHtml}<div class="custom-tooltip" style="width: 230px; text-transform: none; font-weight: normal; letter-spacing: normal; bottom: 125%; left: 50%; transform: translateX(-50%); background: #0b1021; border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 12px; z-index: 2000; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); pointer-events: none;">${tooltipHtml}</div></div>`;
@@ -119,7 +119,7 @@ const SituationReportView = {
   renderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "", isCountdown = false, extraClasses = "") {
     const moonGlow = 'filter: drop-shadow(0 0 3px rgba(162, 155, 254, 0.9));';
     const timerGlow = 'filter: drop-shadow(0 0 3px rgba(241, 196, 15, 0.9));';
-    
+
     let overlay = '';
     if (isCountdown) {
       overlay = `<span style="position: absolute; top: -15%; right: -20%; font-size: 0.45em; ${timerGlow} pointer-events: none; z-index: 1;">📅</span>`;
@@ -144,20 +144,20 @@ const SituationReportView = {
     const icon = this._getWeatherMetricIcon(val, type);
     // Use font-style: normal to ensure icons aren't italicized if parent is
     const iconHtml = icon ? `<span style="margin-left: 4px; font-style: normal; display: inline-block; ${iconStyle}">${icon}</span>` : "";
-    
+
     return `<span style="${style} ${extraStyle}">${label}${val}${suffix}${iconHtml}</span>`;
   },
 
   _getCategoryStyles(category, useDefault = false) {
     // No change here
-    
+
     const cfg = APP_CONSTANTS.GEAR_CATEGORIES[category] || APP_CONSTANTS.GEAR_CATEGORIES['other'];
-    
+
     // Dynamic hex-to-rgba conversion for data-driven transparency
     const r = parseInt(cfg.color.slice(1, 3), 16);
     const g = parseInt(cfg.color.slice(3, 5), 16);
     const b = parseInt(cfg.color.slice(5, 7), 16);
-    
+
     return {
       color: cfg.color,
       background: `rgba(${r}, ${g}, ${b}, ${cfg.alpha})`
@@ -170,11 +170,11 @@ const SituationReportView = {
   renderTripReadyIndicator(isComplete, bgImg = "", statusText = "") {
     // No change here
     const hiddenClass = isComplete ? '' : 'hidden';
-    
+
     // Celebration Logic: Uses a dummy image onload trigger to bypass innerHTML script execution restrictions.
     const confettiScript = isComplete ? `
-      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" 
-           style="display:none;" 
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+           style="display:none;"
            onload="(function() {
           const fire = () => {
             if (window.confetti) { confetti({ particleCount: 180, spread: 80, origin: { y: 0.7 }, zIndex: 10000, colors: ['#2ecc71', '#3498db', '#f1c40f', '#e67e22', '#ffffff'] }); }
@@ -191,12 +191,12 @@ const SituationReportView = {
     const nutritionColor = APP_CONSTANTS.GEAR_CATEGORIES['nutrition'].color;
     const bgStyle = bgImg ? `background-image: linear-gradient(${THEME.PALETTE.BLACK_DEEP}99, ${THEME.PALETTE.BLACK_DEEP}CC), url('${bgImg}'); background-size: cover; background-position: center;` : `background: linear-gradient(135deg, ${THEME.PALETTE.GREEN}26, ${THEME.SEMANTIC.BG_GLASS.replace('0.25', '0.4')});`;
     return `
-      <div id="ready-trip-summary-card" class="card ${hiddenClass} dashboard-card-animate" 
-           style="position: relative; text-align: left; padding: 30px 25px; border-top: 4px solid ${nutritionColor}; 
+      <div id="ready-trip-summary-card" class="card ${hiddenClass} dashboard-card-animate"
+           style="position: relative; text-align: left; padding: 30px 25px; border-top: 4px solid ${nutritionColor};
                   margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 12px; ${bgStyle}">
         <div style="font-size: 32px; margin-bottom: 12px; position: relative; z-index: 1;">✨</div>
         <h3 style="color: ${nutritionColor}; margin-bottom: 15px; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; letter-spacing: 1px; text-transform: uppercase; position: relative; z-index: 1;">CONGRATULATIONS!</h3>
-        
+
         <ul style="list-style: none; padding: 0; margin: 0; color: #eee; font-size: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1; opacity: 0.95;">
           <li style="display: flex; align-items: flex-start; gap: 10px;">
             <span style="opacity: 0.5;">•</span>
@@ -226,14 +226,14 @@ const SituationReportView = {
     const activeClass = isPacked ? 'active' : '';
     const packedClass = isPacked ? 'packed' : '';
     const canTune = !!logicContext;
-    
+
     // Extract clean name for the click handler to avoid HTML breakage
     // Escape double quotes for data attributes
     const cleanNameForJs = name.replace(/<[^>]*>?/gm, '').replace(/"/g, '&quot;').replace(/&amp;/g, '&').trim();
     const escapedName = cleanNameForJs.replace(/'/g, "\\'");
     const displayIcon = (icon && !name.includes(icon)) ? `${icon} ` : "";
     const displayText = displayName || name;
-    
+
     const isEssentials = ['nutrition', 'safety', 'base', 'other'].includes(category);
     const styles = this._getCategoryStyles(category, !isEssentials);
     const categoryBg = styles.background;
@@ -241,7 +241,7 @@ const SituationReportView = {
     const recommendedStyle = isRecommended ? `color: ${logisticsColor}; font-weight: 800;` : '';
     const itemStyle = `display: inline-flex; width: auto; min-width: 0; border-left: none; background-color: ${categoryBg}; padding: 10px 0 10px 8px; border-radius: 0; align-items: center; box-sizing: border-box; border-bottom: 1px dashed rgba(255,255,255,0.1); justify-content: space-between; cursor: pointer; transition: all 0.2s ease;`; // Removed border-left per user request
     const recommendedTag = isRecommended ? `<span style="color:${logisticsColor}; margin-left:4px; font-size:12px;" title="Recommended for conditions">🛡️</span>` : "";
-    
+
     // Popover Context attributes
     const tuneAttr = canTune ? `data-logic-key=${JSON.stringify(logicContext.key)} data-logic-type=${JSON.stringify(logicContext.type)} data-section=${JSON.stringify(logicContext.section)}` : "";
     const contextAttr = `data-name=${JSON.stringify(cleanNameForJs)} data-display-name=${JSON.stringify(displayName || '')} data-weight="${weight}" data-category=${JSON.stringify(category)} data-cons="${isConsumable}" data-worn="${isWorn}" data-rec="${isRecommended}" data-icon=${JSON.stringify(icon)} data-img=${JSON.stringify(img)} data-desc=${JSON.stringify(desc)} data-temp=${JSON.stringify(temp)}`;
@@ -271,7 +271,7 @@ const SituationReportView = {
     const total = missionDay.sunsetRaw - missionDay.sunriseRaw;
     const elapsed = Math.max(0, now - missionDay.sunriseRaw);
     const pct = Math.min(100, Math.round((elapsed / total) * 100));
-    
+
     let remainingText = "0h 0m";
     if (now < missionDay.sunriseRaw) {
       const diff = missionDay.sunsetRaw - missionDay.sunriseRaw;
@@ -392,10 +392,10 @@ const SituationReportView = {
     else if (label.includes("START")) colBg = `${THEME.PALETTE.BLUE_MAIN}22`;
     else if (label.includes("MIN") || label.includes("RETURN")) colBg = `${THEME.PALETTE.PURPLE_SOFT}22`;
 
-    const accent = isNow ? THEME.PALETTE.GREEN 
-      : (label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD 
-      : (label.includes("START") ? THEME.PALETTE.BLUE_MAIN 
-      : (label.includes("MIN") || label.includes("RETURN") ? THEME.PALETTE.PURPLE_SOFT 
+    const accent = isNow ? THEME.PALETTE.GREEN
+      : (label.includes("MAX") ? APP_CONSTANTS.COLORS.HIGHLIGHT_GOLD
+      : (label.includes("START") ? THEME.PALETTE.BLUE_MAIN
+      : (label.includes("MIN") || label.includes("RETURN") ? THEME.PALETTE.PURPLE_SOFT
       : APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color)));
 
     return { colBg, accent };
@@ -407,7 +407,7 @@ const SituationReportView = {
   _renderBriefingColumn(c, i, total, isAdaptive, isNewDay) {
     const isNow = c.label === "NOW" || c.label === "START";
     const { colBg, accent } = this._getBriefingColumnTheme(c, isNow);
-    
+
     const tVal = parseInt(c.temp.match(/-?\d+/)?.[0] || 0);
     const fVal = parseInt(c.feel.match(/-?\d+/)?.[0] || 0);
     const wVal = parseInt(c.wind.match(/-?\d+/)?.[0] || 0);
@@ -449,7 +449,7 @@ const SituationReportView = {
           <div>${this.renderWeatherMetric(wVal, 'wind', { label: '💨 ', suffix: 'km/h' })}</div>
           <div>${this.renderWeatherMetric(rVal, 'rain', { label: '🌧️ ', suffix: '%' })}</div>
           <div>${this.renderWeatherMetric(hVal, 'hum', { label: '💧 ', suffix: '%' })}</div>
-        </div>          
+        </div>
       </div>`;
   },
 
@@ -466,16 +466,16 @@ const SituationReportView = {
         z-index: 9000 !important;
         backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
         opacity: 1 !important;
-      }      
-      .weather-briefing-col:hover { 
+      }
+      .weather-briefing-col:hover {
         transform: scale(1.05);
         background: rgba(255,255,255,0.1) !important;
         border-color: rgba(255,255,255,0.2) !important;
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
       }
-      .weather-briefing-col.is-now:hover { 
-        background: rgba(46, 204, 113, 0.12) !important; 
-        border-color: rgba(46, 204, 113, 0.6) !important; 
+      .weather-briefing-col.is-now:hover {
+        background: rgba(46, 204, 113, 0.12) !important;
+        border-color: rgba(46, 204, 113, 0.6) !important;
         box-shadow: 0 0 20px rgba(46, 204, 113, 0.3);
       }
       .weather-briefing-scroll-container::-webkit-scrollbar { height: 4px; }
@@ -489,7 +489,7 @@ const SituationReportView = {
   },
 
   /**
-   * Injects a script to enable drag-to-scroll functionality for the weather briefing container.  
+   * Injects a script to enable drag-to-scroll functionality for the weather briefing container.
    * **/
   _getWeatherBriefingDragScript() {
     return `
@@ -552,7 +552,7 @@ const SituationReportView = {
     const label = isCountdown ? "STARTING SOON" : "MISSION WINDOW";
     const icon = isCountdown ? "📅" : "⏱️";
     const color = isNight ? "#a29bfe" : "#3498db";
-    
+
     return `
       <div class="pulse-row mission-time-status" ${extraAttr} style="margin-top: 12px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; border-left: 3px solid ${color}; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">
         <div style="display: flex; flex-direction: column;">
@@ -598,7 +598,7 @@ const SituationReportView = {
               <div style="font-size: 22px; font-weight: 900; line-height: 1;">${this.renderWeatherMetric(feelVal, 'feel', { suffix: '°C', iconStyle: 'font-size:12px; margin-left:4px; vertical-align:middle;' })}</div>
               <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.5; ${this._getWeatherMetricStyle(current.temp, 'temp')}">${current.condition}</div>
             </div>
-          </div> 
+          </div>
           <div style="text-align: right; position: relative;">
             <span class="mission-score-badge ${score.pulseClass || ''}" onclick="globalToggleScoreTooltip(event, this)" style="border-color: ${score.color}; color: ${score.color}; font-size: 9px; padding: 3px 8px; cursor: help; background: rgba(0,0,0,0.3);">
               ${score.alertIcon || ''}🛡️ <b>Score: ${score.value}/100</b>
@@ -627,7 +627,7 @@ const SituationReportView = {
 
     const now = Math.floor(Date.now() / 1000);
     const isNightNow = now < (weatherObj.days[0]?.sunriseRaw || 0) || now > (weatherObj.days[0]?.sunsetRaw || 0);
-    
+
     // Determine if we are in countdown mode or standard ops
     const isCountdown = daylightRemaining.includes('Starting');
     const showWindow = !isNightNow || isCountdown;
@@ -702,7 +702,7 @@ const SituationReportView = {
         }
       });
 
-      const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);      
+      const dayData = weatherObj.days.find(d => d.dateLabel === dInfo.date);
       const headerStyle = maxSev > 0 ? `color: ${headerColor};` : (isOptimal ? `color: ${score.color}; opacity: 0.9;` : "opacity:0.7;");
       const dayLabel = (duration === 'quick' && i === 0) ? "TRIP WINDOW" : `${dInfo.label} • ${dInfo.weekday}`;
 
@@ -935,9 +935,9 @@ const SituationReportView = {
 
   renderVisibilityContent(data) {
     const isNightNotice = data.title === "NIGHT ADVENTURE" || data.title === "VISIBILITY NOTICE";
-    const isVisibilityHazard = data.title === "VISIBILITY NOTICE" || data.detail.toLowerCase().includes('fog') || data.detail.toLowerCase().includes('mist'); 
+    const isVisibilityHazard = data.title === "VISIBILITY NOTICE" || data.detail.toLowerCase().includes('fog') || data.detail.toLowerCase().includes('mist');
     const isNightAdventure = data.title === "NIGHT ADVENTURE"; // This is a condition, not a hazard
-    
+
     const titleColor = isVisibilityHazard ? '#f1c40f' : (isNightAdventure ? '#a29bfe' : '#a29bfe'); // Yellow for hazard, purple for night, blue for normal visibility
     const pulseClass = isVisibilityHazard ? 'vis-alert-pulse' : ''; // Only pulse for actual hazards
 
@@ -982,7 +982,7 @@ const SituationReportView = {
     } else if (data.minTemp < APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_ADVISORY_LOW) { //
       setupWarning = `<span style="color: #f1c40f; font-weight: bold;">❄️ COLD ADVISORY:</span> Prepare for chilly conditions.`; //
     }
-    
+
     const content = `
       <div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 0;">
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
@@ -992,7 +992,7 @@ const SituationReportView = {
         <div class="pulse-row" style="background: rgba(255,255,255,0.03); padding: 12px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s ease; cursor: default;">
           <div style="color: ${THEME.PALETTE.BLUE_MAIN}; font-size: 9px; font-weight: 900; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">🎒 RECOMMENDED SETUP</div>
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
-          
+
           <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
              <button onclick="globalSwitchMainTab('gear')" style="width: auto; margin: 0; padding: 6px 14px; font-size: 10px; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; border-radius: 6px; font-weight: 900; letter-spacing: 1px;">🎒 GO TO GEAR</button>
           </div>
@@ -1002,7 +1002,7 @@ const SituationReportView = {
 
     return `
       <div style="margin-top:5px;">${content}</div>
-  
+
     `;
   },
 
@@ -1029,7 +1029,7 @@ const SituationReportView = {
         <summary style="list-style: none; cursor: pointer; padding: 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; color: ${logisticsColor}; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; outline: none;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 18px; filter: drop-shadow(0 0 5px rgba(230, 126, 34, 0.4));">🛡️</span> PLANNING GUIDE ${minimizedLabel}${warningIndicator}${overrideIndicator}
-          </div>          
+          </div>
         </summary>
         <div style="padding: 0 12px 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.4; backdrop-filter: blur(4px);">
           <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
@@ -1072,7 +1072,7 @@ const SituationReportView = {
     const moonLine = isOvernight ? `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="opacity:0.8;"><span style="font-size: 14px;">${mE}</span> <b>Moon:</b> ${mN}<br><span style="margin-left: 18px; opacity: 0.7;">${Math.round(moonPhase * 100)}% cycle • ⬆️${moonrise} ⬇️${moonset}</span></small><div class="custom-tooltip" style="width:200px;">${mExplanation}</div></div>` : "";
 
     const pollutionLine = (isOvernight && isFullMoon) ? `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="color: ${strategyColor};"><span style="font-size: 14px;">⚠️</span> <b>Light Pollution:</b><br><span style="margin-left: 18px;">High ambient light risk.</span></small><div class="custom-tooltip" style="width:200px;">Full moon ambient light reduces sleep quality. Seek topographical shade or use an eye mask/buff to maintain deep sleep.</div></div>` : "";
-    
+
     // Shelter Advice Logic
     let sType = "Standard Tent (3-Season)";
     if (rain >= 40) sType = "Double-Wall Tent (Rain/Splash)"; // Heavy rain
@@ -1111,7 +1111,7 @@ const SituationReportView = {
     if (recentRain && isOvernight) envAdvice += `<div class="pulse-row has-tooltip" onclick="globalToggleCustomTooltip(event, this)" onmouseleave="this.classList.remove('active')" style="margin-bottom: 10px; padding: 10px; border-radius: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); position:relative; cursor:help; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);"><small style="color: ${strategyColor};"><span style="font-size: 14px; filter: drop-shadow(0 0 5px #000) drop-shadow(0 0 8px ${baseColor});">💦</span> <b>Ground Saturation:</b><br><span style="margin-left: 18px;">Expect soft ground.</span></small><div class="custom-tooltip" style="width:200px;">Reduced stake power.</div></div>`;
 
     const stormStyles = include('StylesEnvTactics');
-    
+
     // 5x5 Wind Rose Grid Mapping: [0-24 indices]
     // Mapping cardinal directions and center (-1) to specific grid slots
     const gridOrder = [
@@ -1126,12 +1126,12 @@ const SituationReportView = {
       let content = "", tooltip = "", style = "", interactive = false;
 
       if (val === -1) {
-        content = "⛺"; 
+        content = "⛺";
         style = `transform: rotate(${windDeg}deg); font-size: 32px; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));`;
         tooltip = `<b>Shelter Site</b><br>Oriented rear-towards-${compass} for stability.`;
         interactive = true;
       } else if (val === -2) {
-        const isMoonPos = isOvernight && (gridIdx === 3); 
+        const isMoonPos = isOvernight && (gridIdx === 3);
         if (isMoonPos) {
           content = mE;
           style = (isFullMoon ? 'filter: drop-shadow(0 0 8px #fff) drop-shadow(0 0 12px #a29bfe);' : 'filter: drop-shadow(0 0 5px #a29bfe);') + ' font-size: 24px;';
@@ -1171,8 +1171,8 @@ const SituationReportView = {
       } else {
         const isWindOrigin = val === (Math.round((windDeg || 0) / 45) % 8);
         const isCardinal = [0, 2, 4, 6].includes(val);
-        
-        content = EnvironmentUtils.getCardinalDirection(val * 45); 
+
+        content = EnvironmentUtils.getCardinalDirection(val * 45);
         tooltip = `<b>${directions[val]}</b>`; // Default tooltip
 
         if (isWindOrigin) {
@@ -1218,7 +1218,7 @@ const SituationReportView = {
     if (isStorm) gridClass = "rose-glow-storm"; // No change
     else if (isOvernight) gridClass = "rose-glow-night";
 
-    const shieldArc = windSpeed >= 15 
+    const shieldArc = windSpeed >= 15
       ? `, conic-gradient(from ${(windDeg - 22.5)}deg, transparent, rgba(162, 155, 254, 0.15) 22.5deg, rgba(162, 155, 254, 0.15) 45deg, transparent 67.5deg)`
       : "";
     // Use THEME.PALETTE.BLACK_DEEP for the radial gradient
@@ -1249,7 +1249,7 @@ const SituationReportView = {
           `</div>` +
         `</div>` +
         `<div class="wind-rose-instrument ${gridClass}" style="${gridBorderStyle}">` +
-          roseItems.join('') + 
+          roseItems.join('') +
         `</div>` +
         `<div style="background: rgba(52, 152, 219, 0.05); border: 1px solid rgba(52, 152, 219, 0.2); border-radius: 10px; padding: 16px; margin: 15px 0;">` +
           `<small style="display: block; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; font-weight: bold;">Adventure Advice</small>` +
@@ -1263,8 +1263,8 @@ const SituationReportView = {
             `${moonLine}${shelterLine}${stakeLine}${pollutionLine}${envAdvice}` +
           `</div>` +
         `</div>`;
-      
-    return stormStyles + 
+
+    return stormStyles +
            `<div class="env-tactics-bg" style="margin-top:10px;">${content}</div>` +
            `<div style="margin-top:10px; font-size: 10px; opacity: 0.4; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px;">` +
              `📍 Environmental tips and gear alignment.` +
@@ -1374,10 +1374,10 @@ const SituationReportView = {
 
   renderForecastContent(days, isNight = false) {
     if (!days || days.length === 0) return "";
-    
+
     const rows = days.map((day, idx) => {
       if (!day || !day.peak) return "";
-      
+
       const isNow = idx === 0;
       const highVal = Math.round(parseFloat(day.peak?.temp || 0));
       const lowVal = Math.round(parseFloat(day.cold?.temp || highVal));
@@ -1402,13 +1402,13 @@ const SituationReportView = {
       }
       const alertBadgeHtml = fSum.hasHazard ? `<span title="${alertLabel} ALERT" class="alert-label-badge ${fSum.alertClass} ${fSum.animationClass}" style="background: ${fSum.color}; color: #fff; font-size: 8px; padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: middle; font-weight: 900; letter-spacing: 0.5px;">${alertLabel}</span>` : '';
 
-      const rowStyle = isNow 
-        ? `border: 1px solid ${THEME.PALETTE.GREEN}66; background: ${THEME.PALETTE.GREEN}14; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);` 
+      const rowStyle = isNow
+        ? `border: 1px solid ${THEME.PALETTE.GREEN}66; background: ${THEME.PALETTE.GREEN}14; border-radius: 12px; margin-bottom: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);`
         : 'border-bottom: 1px solid rgba(255,255,255,0.08);';
 
-      return ` 
-      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}" 
-           data-date="${day.dateLabel}" 
+      return `
+      <div class="forecast-row has-tooltip ${isNow ? 'is-now' : ''}"
+           data-date="${day.dateLabel}"
            onpointerdown="this.style.transform='scale(0.98) translateX(4px)'" onpointerup="this.style.transform=''"
            onmouseenter="this.classList.add('active'); this.closest('.forecast-list').classList.add('active');"
            onmouseleave="this.classList.remove('active'); this.closest('.forecast-list').classList.remove('active');"
@@ -1427,7 +1427,7 @@ const SituationReportView = {
         <div style="flex: 1; opacity: 0.9; line-height: 1.3;">
           <div style="font-weight: 700; font-size: 15px; ${conditionStyle}">${fSum.hasHazard ? fSum.icon + ' ' : ''}${condition}${alertBadgeHtml}</div>
           <div style="font-size: 12px; opacity: 0.5; margin-top: 2px; font-family: monospace;">
-            ${this.renderWeatherMetric(parseInt(day.peak?.wind || 0), 'wind', { label: '💨 ', suffix: 'km/h' })} <span style="margin: 0 2px; opacity: 0.2;">|</span> 
+            ${this.renderWeatherMetric(parseInt(day.peak?.wind || 0), 'wind', { label: '💨 ', suffix: 'km/h' })} <span style="margin: 0 2px; opacity: 0.2;">|</span>
             ${this.renderWeatherMetric(parseInt(day.peak?.rain || 0), 'rain', { label: '🌧️ ', suffix: '%' })}
           </div>
         </div>
@@ -1447,7 +1447,7 @@ const SituationReportView = {
         const now = Math.floor(Date.now() / 1000);
         const sunColor = '#f1c40f';
         const nightColor = '#a29bfe';
-        
+
         let isDay = now >= srr && now < ssr;
         let label = isDay ? '☀️ Daylight' : '🌙 Night Ops';
         let accentColor = isDay ? sunColor : nightColor;
@@ -1471,7 +1471,7 @@ const SituationReportView = {
         const labelEl = ribbon.querySelector('.solar-label');
         const timesEl = ribbon.querySelector('.solar-times');
         const barEl = ribbon.querySelector('.solar-bar-inner');
-        
+
         if (labelEl) labelEl.innerHTML = label + ' Remaining: <b style="color: ' + accentColor + '; margin-left: 4px;">' + remainingText + '</b>';
         if (timesEl) timesEl.innerHTML = '🌄 ' + sr + ' &nbsp;&nbsp; 🌇 ' + ss;
         if (barEl) {
@@ -1486,14 +1486,14 @@ const SituationReportView = {
         ${rows}
       </div>
       <style>
-        .forecast-row:hover, .forecast-row.active { 
-          background: rgba(255,255,255,0.08) !important; 
+        .forecast-row:hover, .forecast-row.active {
+          background: rgba(255,255,255,0.08) !important;
           transform: translateX(4px);
           z-index: 1000 !important;
           box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
-        .forecast-row.is-now:hover, .forecast-row.is-now.active { 
-          background: rgba(46, 204, 113, 0.12) !important; 
+        .forecast-row.is-now:hover, .forecast-row.is-now.active {
+          background: rgba(46, 204, 113, 0.12) !important;
         }
         .forecast-list.active {
           z-index: 1000 !important; /* Elevate the entire forecast list when a tooltip inside is active */
@@ -1502,7 +1502,7 @@ const SituationReportView = {
         .critical-advice-row {
           border-left: 4px solid ${THEME.SEMANTIC.CRITICAL} !important;
           background: rgba(170, 79, 79, 0.25) !important;
-          box-shadow: 0 0 15px rgba(255, 118, 117, 0.3) !important;          
+          box-shadow: 0 0 15px rgba(255, 118, 117, 0.3) !important;
         }
         .critical-advice-row div:last-child { /* Targets the text content div */
           font-weight: bold !important;
@@ -1696,7 +1696,7 @@ const SituationReportView = {
         const itemInList = (totalList || []).find(it => CommonUtils.normalizeGearName(it.name) === norm);
         const weight = itemInList ? (itemInList.weight || 0) : 0;
         const isPacked = (packedItems || []).includes(cleanName) || (packedItems || []).includes(norm); // No change here
-        
+
         return this.renderPackableItem(cleanName, isPacked, weight, "", "other", false, false, true, "", null, "", "", "", "briefing-extras-list");
       }).join('<span style="margin: 0 4px; opacity: 0.4;">,</span>');
       return `<div><small style="color: ${color}; font-weight: 800; font-size: 10px; text-transform: uppercase;">${label}</small>${rendered}</div>`;
@@ -1731,12 +1731,12 @@ const SituationReportView = {
    */
   renderRecentLocationChip(loc) {
     const deleteOnclick = `globalDeleteRecentLocation(event, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})`;
-    return ` 
+    return `
       <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})" onmouseleave="this.classList.remove('active')"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
         <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
-        <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history" 
+        <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history"
               style="margin-left: 2px; font-size: 14px; opacity: 0.3; transition: all 0.2s; padding: 0 4px;">&times;</span>
         <div class="custom-tooltip" style="width: 200px; bottom: 130%; top: auto; z-index: 1000; text-transform: none; font-weight: normal; letter-spacing: normal;">
           <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
@@ -1798,7 +1798,7 @@ const SituationReportView = {
         badgeColor = '#9b59b6';
         icon = '📍';
       }
-      
+
       typeHtml = `<div class="loc-card-type" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; padding: 2px 8px; border-radius: 20px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; width: fit-content;">
                     <span style="font-size: 10px;">${icon}</span>
                     <span>${loc.category}</span>
@@ -1879,7 +1879,7 @@ const SituationReportView = {
     const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
     const isPrecise = d.getHours() !== 0 || d.getMinutes() !== 0;
     const timeStr = isPrecise ? ' @ ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-    
+
     const iso = d.toISOString();
     const escaped = event.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
     const calendarBtn = `<span class="sky-calendar-link" onclick="globalExecuteCalendarAdd(this, '${escaped}', '${iso}')" title="Add to Google Calendar" style="cursor: pointer; margin-left: 4px; opacity: 0.8;">📅</span>`;

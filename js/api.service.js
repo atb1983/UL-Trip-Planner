@@ -23,7 +23,7 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
 
   try {
     const response = await fetch(url, options);
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || error.message || 'API request failed');
@@ -47,10 +47,10 @@ const FavoritePlacesAPI = {
     const params = new URLSearchParams();
     if (lat !== null) params.append('lat', lat);
     if (lon !== null) params.append('lon', lon);
-    
+
     const queryString = params.toString();
     const endpoint = `/favorite-places${queryString ? '?' + queryString : ''}`;
-    
+
     return apiRequest(endpoint, 'GET');
   },
 

@@ -22,11 +22,11 @@ const SituationReportPresenter = {
 
     // 3. Advice and Section Logic
     const adviceList = getTripAdvice({ // No change here
-      check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours, 
-      isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp, 
-      hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput 
+      check: weather.check, weatherObj, isHighIntensity: weather.isHighIntensity, dogComing, durationHours,
+      isNight: nightContext.isNightMission, missionScore: score.value, startIdx, targetTemp: context.targetTemp,
+      hasHeadlamp: context.hasHeadlamp, activity, sleepMode: context.sleepMode, cityInput
     });
-    
+
     // Tactical Window Analysis for Recommendations
     const tzOffset = weatherObj.tzOffset || 0;
     const rec = TacticalWindowEvaluator.find(weatherObj, startIdx, context.missionWindow.type, weather.isHighIntensity, tzOffset);
@@ -94,7 +94,7 @@ const SituationReportPresenter = {
     if (typeof PayloadOptimizationService !== 'undefined') {
       PayloadOptimizationService.optimize(report, startIdx);
     }
-    
+
     return report;
   },
 
@@ -111,7 +111,7 @@ const SituationReportPresenter = {
       const day = weatherObj.days[startIdx];
       const sunsetTs = day.sunsetRaw;
       if (slots.length > 0) {
-        pitchingCheck = slots.reduce((prev, curr) => 
+        pitchingCheck = slots.reduce((prev, curr) =>
           Math.abs(curr.dt - sunsetTs) < Math.abs(prev.dt - sunsetTs) ? curr : prev
         );
       }
@@ -148,7 +148,7 @@ const SituationReportPresenter = {
     const isMuddy = (weatherObj && weatherObj.recentRain) || maxRain >= 40;
     const warningCount = adviceList.filter(a => a.type !== 'tip').length;
     const tipCount = tips.length;
-    
+
     const representativeSlot = WeatherProcessingService.getRepresentativeSlot(weatherObj, startIdx) || weather.check;
 
     // Optimized Filter: Consolidates nutrition and removes redundant clothing/sleep rows.
@@ -193,7 +193,7 @@ const SituationReportPresenter = {
     };
 
     const warningTitles = adviceList.filter(a => a.type !== 'tip').map(a => a.title);
-    
+
     // Prepare badges data for the tactical summary
     const eventCount = activeEvents.length;
 
@@ -216,11 +216,11 @@ const SituationReportPresenter = {
       }
     });
 
-    const tooltipRows = Object.entries(groupedAlerts).map(([title, dates]) => 
+    const tooltipRows = Object.entries(groupedAlerts).map(([title, dates]) =>
       `• ${title}${dates.length > 0 ? ': ' + dates.join(', ') : ''}`
     );
 
-    const alertTooltip = tooltipRows.length > 0 ? 
+    const alertTooltip = tooltipRows.length > 0 ?
       `<div class="custom-tooltip" style="width: 200px; text-transform: none; font-weight: normal; letter-spacing: normal;"><b>Mission Alerts (${forecastCount}):</b><br>${tooltipRows.join('<br>')}</div>` : '';
 
     const alertBadgeHtml = forecastCount > 0 ? `<div class="summary-badge-pill ${alertClass} ${alertTooltip ? 'has-tooltip' : ''}" onclick="if(this.classList.contains('has-tooltip')) globalToggleCustomTooltip(event, this)">${alertIcon} ${forecastCount}${alertTooltip}</div>` : "";
@@ -234,17 +234,17 @@ const SituationReportPresenter = {
 
       const win = context.missionWindow;
       const missionTimeRange = `${new Date(win.start * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} – ${new Date(win.end * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`;
-  
+
       const pulseContentHtml = SituationReportView.renderInsightContent(
-        weatherObj.current, 
-        nextChangeText, 
-        nightContext.isCurrentlyNight, 
-        daylightInfo, 
-        (parseInt(context.startDate) || 0) > 0, 
-        forecastCount, 
-        alertTitles, 
-        score, 
-        { ...context.forecastSummary, startTs: context.missionWindow.start }, 
+        weatherObj.current,
+        nextChangeText,
+        nightContext.isCurrentlyNight,
+        daylightInfo,
+        (parseInt(context.startDate) || 0) > 0,
+        forecastCount,
+        alertTitles,
+        score,
+        { ...context.forecastSummary, startTs: context.missionWindow.start },
         missionTimeRange
       );
 
@@ -253,31 +253,31 @@ const SituationReportPresenter = {
     const solarRibbonHtml = SituationReportView.renderSolarRibbon(weatherObj, startIdx);
 
     const timelineContentHtml = SituationReportView.renderTimelineContent(weather.hazardsByDate, ui.dateLabels, weatherObj, context.missionWindow.type, score, context.generalAlerts, nextChangeText, daylightInfo, context.missionWindow);
-    
+
     // Conditional rendering: Only generate visibility HTML if there is a fog hazard or night activity
-    const visibilityContentHtml = (isLowVisibility || nightContext.isNightMission) 
+    const visibilityContentHtml = (isLowVisibility || nightContext.isNightMission)
       ? SituationReportView.renderVisibilityContent({ icon: isLowVisibility ? "🌫️" : "🌙", title: isLowVisibility ? "VISIBILITY NOTICE" : (nightContext.isNightMission ? "NIGHT TRIP" : "VISIBILITY"), color: nightContext.isNightMission ? "#9b59b6" : "#a29bfe", detail: nightContext.visibilityDetail })
       : "";
 
     const gearLogicContentHtml = SituationReportView.renderGearPlanningContent(gearLogistics);
     const pitchAssistantContentHtml = SituationReportView.renderPitchAssistantContent(
-      weatherObj.moonPhase, 
-      weather.pitchingCheck.windDeg, 
-      context.missionWindow.type === 'overnight', 
-      weather.pitchingCheck.wind, 
-      weather.pitchingCheck.temp, 
-      weather.pitchingCheck.humidity, 
-      new Date(weatherObj.dt * 1000).getUTCMonth(), 
-      weatherObj.moonrise, 
-      weatherObj.moonset, 
-      weather.pitchingCheck.rain, 
+      weatherObj.moonPhase,
+      weather.pitchingCheck.windDeg,
+      context.missionWindow.type === 'overnight',
+      weather.pitchingCheck.wind,
+      weather.pitchingCheck.temp,
+      weather.pitchingCheck.humidity,
+      new Date(weatherObj.dt * 1000).getUTCMonth(),
+      weatherObj.moonrise,
+      weatherObj.moonset,
+      weather.pitchingCheck.rain,
       weatherObj.recentRain
     );
-    
+
     const coords = (weatherObj.rawOpenWeatherMapData && weatherObj.rawOpenWeatherMapData.current) ? weatherObj.rawOpenWeatherMapData.current.coord : { lat: 40.41, lon: -3.70 };
     const celestialOutlookContentHtml = SituationReportView.renderCelestialOutlookContent(astro.primaryEvent, astro.skyTimelineHtml, coords);
 
-  
+
     const adviceContentHtml = SituationReportView.renderAdviceSectionContent(adviceHtml, isNewTrip);
     const essentialsContentHtml = SituationReportView.renderEssentialsContent(essentials);
     const extrasContentHtml = SituationReportView.renderExtrasContent(result.clothing.extra, result.dog.extra, context.packedItems, totalList);
@@ -286,7 +286,7 @@ const SituationReportPresenter = {
     const environmentalTrendsBg = this._getEnvironmentalTrendsBackgroundImage(weatherObj, weather.check, context.missionWindow.type, (parseInt(context.startDate) || 0), weather.isHighIntensity);
 
     // 6. Environmental Trends Widget
-    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain, context.missionWindow); 
+    const envTrendsContentHtml = this._prepareTrendsWidget(weatherObj, (parseInt(context.startDate) || 0), context.durationHours, weather.maxRain, context.missionWindow);
 
     const packedMap = PackingService.getPackedMap();
     const equipmentLoadoutHtml = SituationReportView.renderEquipmentLoadout(this._groupLoadout(totalList, packedMap), this._getLoadoutCategories());
@@ -310,11 +310,11 @@ const SituationReportPresenter = {
     const actEmoji = (context.activity.toLowerCase().includes('run') ? "🏃" : (context.activity.toLowerCase().includes('cycl') ? "🚴" : (context.activity.toLowerCase().includes('hike') ? "⛰️" : "🥾")));
 
     return { // No change here
-      briefing: { 
-        score: score, 
-        modeLabel: context.missionWindow?.isCustom ? "Manual Profile" : (context.weatherMode === 'mock' ? "Simulation" : "Live Outlook"), 
-        location: context.weatherMode === 'mock' ? "🧪 Mock City" : (context.cityInput || weatherObj.location), 
-        updateInfo, 
+      briefing: {
+        score: score,
+        modeLabel: context.missionWindow?.isCustom ? "Manual Profile" : (context.weatherMode === 'mock' ? "Simulation" : "Live Outlook"),
+        location: context.weatherMode === 'mock' ? "🧪 Mock City" : (context.cityInput || weatherObj.location),
+        updateInfo,
         lastUpdatedRaw: weatherObj.lastUpdatedRaw,
         displayStartDate: new Date(context.missionWindow.start * 1000).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ''),
         coords: coords,
@@ -323,12 +323,12 @@ const SituationReportPresenter = {
         currentWeather: {
           temp: weather.check.temp,
           feel: weather.check.feel,
-          condition: weather.check.condition || "Clear", 
+          condition: weather.check.condition || "Clear",
           icon: globalGetWeatherEmoji(weather.check.condition, false, weather.check.temp),
           isNight: nightContext.isCurrentlyNight,
           daylightRemaining: daylightInfo,
-          event: astro.activeEvents.length > 0 ? { 
-            name: astro.activeEvents[0].name, 
+          event: astro.activeEvents.length > 0 ? {
+            name: astro.activeEvents[0].name,
             type: astro.activeEvents[0].type,
             date: astro.activeEvents[0].date,
             isHighIntensity: (astro.activeEvents[0].type === 'meteor' && (astro.activeEvents[0].zhr || 0) >= 60) || (astro.activeEvents[0].type === 'neo' && (astro.activeEvents[0].zhr || 0) >= 30)
@@ -404,7 +404,7 @@ const SituationReportPresenter = {
       equipmentLoadoutHtml: equipmentLoadoutHtml,
       nutritionSummaryHtml: nutritionSummaryHtml,
       nutritionOverviewHtml: nutritionOverviewHtml,
-      environmentalTrendsBg: environmentalTrendsBg,     
+      environmentalTrendsBg: environmentalTrendsBg,
       essentialsList: essentials,
       advice: adviceList,
       adviceHtml: `<div class="advice-container">${adviceList.map(a => SituationReportView.renderCard(a.text, a.type, a.title, a.color)).join("")}</div>`,
@@ -429,10 +429,10 @@ const SituationReportPresenter = {
   _getDayLabelInfo(startIdxRaw, missionWindow = null) {
     if (missionWindow?.isCustom) {
       const missionStart = new Date((missionWindow?.start || Math.floor(Date.now() / 1000)) * 1000);
-      return { 
-        name: missionStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), 
-        icon: "⚙️", 
-        color: THEME.PALETTE.GRAY_DIM 
+      return {
+        name: missionStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        icon: "⚙️",
+        color: THEME.PALETTE.GRAY_DIM
       };
     } else if (startIdxRaw === '0' || startIdxRaw === 0) {
       return { name: "TODAY", icon: "🗓️", color: THEME.PALETTE.GRAY_DIM };
@@ -471,7 +471,7 @@ const SituationReportPresenter = {
 
   _synchronizeExtraItems(totalList, result) {
     const repo = ServiceRegistry.getGearRepository();
-    const masterGear = repo.getMasterGearValues(); 
+    const masterGear = repo.getMasterGearValues();
 
     const addExtras = (extraStr, category) => {
       if (!extraStr || extraStr === "-") return;
@@ -581,7 +581,7 @@ const SituationReportPresenter = {
       if (sev.severity > 0) {
         if (!hazardsByDate[dateKey]) hazardsByDate[dateKey] = [];
         hazardsByDate[dateKey].push({ time, sev });
-        
+
         if (sev.severity > maxWeatherSeverity) {
           maxWeatherSeverity = sev.severity;
           maxWeatherColor = sev.color;
@@ -599,10 +599,10 @@ const SituationReportPresenter = {
     const arrivalDay = weatherObj.days[startIdx];
     const todayAtLoc = weatherObj.days[0];
     const now = Math.floor(Date.now() / 1000);
-    
+
     // Correctly determine if it is night RIGHT NOW at the location for the Indicator
     const isCurrentlyNight = now < todayAtLoc.sunriseRaw || now > todayAtLoc.sunsetRaw;
-    
+
     // SINGLE SOURCE OF TRUTH: Utilize MissionWindowService for night activity calculation
     const nightContext = MissionWindowService.getNightActivityBreakdown(weatherObj.missionSlots, weatherObj.days, missionWindow);
 
@@ -615,7 +615,7 @@ const SituationReportPresenter = {
       currentCondition: weatherObj?.current?.condition,
       currentWeatherIcon: globalGetWeatherEmoji(weatherObj?.current?.condition, isCurrentlyNight)
     };
-    
+
      const enrichedMeta = globalEnrichLocationMetadata(locationDetails.name);
       Object.assign(locationDetails, enrichedMeta); // Merge enriched data
 
@@ -701,7 +701,7 @@ const SituationReportPresenter = {
 
     if (isCurrentlyNight) {
       let nextSunrise = d0.sunriseRaw;
-      if (now > d0.sunsetRaw) nextSunrise += 86400; 
+      if (now > d0.sunsetRaw) nextSunrise += 86400;
       const diff = Math.max(0, nextSunrise - now);
       return `NIGHTLIGHT REMAINING: ${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
     }
@@ -781,7 +781,7 @@ const SituationReportPresenter = {
     // Scan the entire mission window for significant weather to set a meaningful background
     const slots = weatherObj.missionSlots || [check];
     const conditions = slots.map(s => (s.condition || "").toLowerCase());
-    
+
     if (conditions.some(c => c.includes("rain"))) return APP_URLS.ASSETS.WEATHER_RAIN;
     if (conditions.some(c => c.includes("cloud"))) return APP_URLS.ASSETS.WEATHER_CLOUDS;
     return APP_URLS.ASSETS.WEATHER_CLEAR;
@@ -813,7 +813,7 @@ const SituationReportPresenter = {
     this._addTacticalSlots(weatherCols, weatherObj, rec, check.dt, isHighIntensity, alertsWithSlots);
 
     console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
-    
+
     const sortBase = weatherObj.dt || Math.floor(Date.now() / 1000);
     weatherCols.sort((a, b) => (a.dt || sortBase) - (b.dt || sortBase));
 
@@ -823,7 +823,7 @@ const SituationReportPresenter = {
   _createBriefingColumn(label, date, slot, isNight, dayContext, alertsWithSlots, isHighIntensity, timeOverride = null, badge = null, recExplanation = null) {
     const sev = WeatherProcessingService.getWeatherSeverity(slot, isHighIntensity);
     const fSum = WarningService.summarizeDayHazards(dayContext, alertsWithSlots, isHighIntensity);
-    
+
     let condition = slot.condition;
     if (condition && condition.toLowerCase().includes('rain') && sev.rainIntensityLabel && sev.rainIntensityLabel !== "None") {
       condition = `${sev.rainIntensityLabel} Rain`;
@@ -851,8 +851,8 @@ const SituationReportPresenter = {
 
   _addEntryColumn(cols, weatherObj, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, alertsWithSlots, rec) {
     const entryLabel = startIdx === 0 ? "NOW" : "START";
-    const entryTime = startIdx === 0 
-      ? weatherObj.lastUpdated 
+    const entryTime = startIdx === 0
+      ? weatherObj.lastUpdated
       : new Date(MissionWindowService.getAnchorTimestamp(missionWindow, weatherObj.days[startIdx]?.dt) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
     const dayForEntry = weatherObj.days.find(d => d.dateLabel === dateLabels[0]?.date) || weatherObj.days[startIdx];
@@ -909,7 +909,7 @@ const SituationReportPresenter = {
         const day = weatherObj.days.find(d => d.dateLabel === dLabel.date);
         if (!day) return;
         const dayName = (dLabel.label === "NOW" ? "TODAY" : dLabel.label).toUpperCase();
-        
+
         if (!cols.some(c => Math.abs((c.dt || 0) - day.peak.dt) < 1800)) {
           // MAX Slot - check for badge merge
           const isIdealStart = rec.start && Math.abs(rec.start.dt - day.peak.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
@@ -918,7 +918,7 @@ const SituationReportPresenter = {
           const explanation = isIdealStart ? rec.startExplanation : (isIdealReturn ? rec.returnExplanation : null);
           cols.push(this._createBriefingColumn(`${dayName} MAX`, dLabel.date, day.peak, false, day, alertsWithSlots, isHighIntensity, day.peakTime, badge, explanation));
         }
-        
+
         if (!cols.some(c => Math.abs((c.dt || 0) - day.cold.dt) < 1800)) {
           // MIN Slot - check for badge merge
           const isIdealStart = rec.start && Math.abs(rec.start.dt - day.cold.dt) < 1800 && rec.startExplanation !== "Standard mission start window.";
@@ -955,7 +955,7 @@ const SituationReportPresenter = {
   _prepareTrendsWidget(weatherObj, startIdx, durationHours, maxRain, missionWindow) {
     const hourlyDataForGraphs = this._getHourlyDataForGraphs(weatherObj, startIdx, durationHours);
     const { temperatureGraphHtml, rainGraphHtml, windGraphHtml } = this._generateGraphs(hourlyDataForGraphs, missionWindow);
-    
+
     const trendsSummaries = {
       temp: hourlyDataForGraphs.length ? {
         max: Math.max(...hourlyDataForGraphs.map(h => h.slot.temp)),

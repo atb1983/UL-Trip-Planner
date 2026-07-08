@@ -11,7 +11,7 @@
 <body>
   <h3>🔄 PackWizard Sync</h3>
   <p class="hint">Upload a CSV or JSON file from your PackWizard export to update the Master Gear list:</p>
-  
+
   <div style="margin-bottom: 15px;">
     <button onclick="document.getElementById('file-input').click()" style="background: #27ae60; margin-top: 0;">📁 UPLOAD FILE (.CSV / .JSON)</button>
     <input type="file" id="file-input" accept=".csv,.json" style="display:none" onchange="handleFile(this)">
@@ -35,12 +35,12 @@
     function runSync() {
       const btn = document.getElementById('sync-btn');
       const input = fileData.trim();
-      
+
       if (!input) return alert("Please upload a file first.");
-      
+
       btn.disabled = true;
       btn.innerText = "Syncing...";
-      
+
       const handler = google.script.run.withSuccessHandler(msg => {
         alert(msg);
         google.script.host.close();

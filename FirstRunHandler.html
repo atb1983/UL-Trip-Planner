@@ -122,7 +122,7 @@ window.globalSetPresetMode = function(mode) {
   selectedPreset = mode;
   const basicCard = document.getElementById('preset-basic-card');
   const proCard = document.getElementById('preset-pro-card');
-  
+
   if (basicCard && proCard) {
     if (mode === 'basic') {
       basicCard.style.borderColor = '#3498db';
@@ -184,16 +184,16 @@ function showWelcomeBackDialog() {
   const overlay = document.createElement('div');
   overlay.id = 'first-run-overlay';
   overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); animation: fadeIn 0.3s ease;';
-  
+
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
   dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 480px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333);';
-  
+
   dialog.innerHTML = `
     <div style="font-size: 48px; margin-bottom: 15px;">👋</div>
     <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome Back!</h2>
     <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">Great to see you again. Choose your workspace preset before we launch.</p>
-    
+
     <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
       <!-- Basic Option Card -->
       <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
@@ -211,12 +211,12 @@ function showWelcomeBackDialog() {
       OK, Let's Go!
     </button>
   `;
-  
+
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
 
   window.globalSetPresetMode('basic');
-  
+
   document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
     applySelectedPreset();
     overlay.remove();
@@ -235,21 +235,21 @@ function showWelcomeBackDialog() {
  */
 function showImportSampleDataDialog() {
   console.log("> [FIRST_RUN] Showing import sample data dialog.");
-  
+
   const overlay = document.createElement('div');
   overlay.id = 'first-run-overlay';
   overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); animation: fadeIn 0.3s ease;';
-  
+
   const dialog = document.createElement('div');
   dialog.id = 'first-run-dialog';
   dialog.style.cssText = 'background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); padding: 30px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); z-index: 1001; max-width: 480px; width: 90%; text-align: center; border: 1px solid var(--color-border, #333); transition: all 0.3s ease;';
-  
+
   dialog.innerHTML = `
     <div id="first-run-step-1">
       <div style="font-size: 48px; margin-bottom: 15px;">🚀</div>
       <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Welcome to the Trip Planner!</h2>
       <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;">To get you started, choose your workspace preset and initialize your libraries.</p>
-      
+
       <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
       <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
         <!-- Basic Option Card -->
@@ -266,7 +266,7 @@ function showImportSampleDataDialog() {
 
       <div id="preset-options-container"></div>
     </div>
-    
+
     <div id="first-run-step-2" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;">📥</div>
       <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;">Importing Gear Systems</h2>
@@ -285,10 +285,10 @@ function showImportSampleDataDialog() {
       </button>
     </div>
   `;
-  
+
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
- 
+
   let selectedPreset = 'basic';
 
   const applySelectedPreset = () => {
@@ -343,16 +343,16 @@ function showImportSampleDataDialog() {
     console.log(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
     applySelectedPreset();
     showStep(2);
-    
+
     const progressMsg = document.getElementById('first-run-progress-msg');
     const progressBar = document.getElementById('first-run-progress-bar');
-    
+
     try {
       const stats = await window.globalImportSampleData((percent, msg) => {
         progressBar.style.width = percent + "%";
         progressMsg.innerText = msg;
       });
-      
+
       showStep(3);
       document.getElementById('first-run-success-msg').innerHTML = `
         Successfully configured workspace and imported:<br>
@@ -372,7 +372,7 @@ function showImportSampleDataDialog() {
     const basicCard = document.getElementById('preset-basic-card');
     const proCard = document.getElementById('preset-pro-card');
     const optionsContainer = document.getElementById('preset-options-container');
-    
+
     if (basicCard && proCard) {
       if (mode === 'basic') {
         basicCard.style.borderColor = '#3498db';
@@ -452,7 +452,7 @@ async function globalImportSampleData(onProgress) {
   if (typeof window.GearDataImporter === 'undefined') {
     throw new Error("GearDataImporter not loaded on client");
   }
-  
+
   const reportProgress = (percent, msg) => {
     // Mirror step progress into the global dashboard loader so the longer
     // import sequence stays legible even when the welcome dialog is dismissed.
@@ -475,7 +475,7 @@ async function globalImportSampleData(onProgress) {
   });
   const clothingData = window.GearDataImporter.parseCSV(clothingCsvText);
   const clothing2D = window.GearDataImporter.parseCSVTo2DArray(clothingCsvText);
-  
+
   reportProgress(30, "Caching Clothing systems...");
   await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
   await new Promise((resolve, reject) => {
@@ -496,7 +496,7 @@ async function globalImportSampleData(onProgress) {
   });
   const sleepData = window.GearDataImporter.parseCSV(sleepCsvText);
   const sleep2D = window.GearDataImporter.parseCSVTo2DArray(sleepCsvText);
-  
+
   reportProgress(65, "Caching Sleep systems...");
   await window.GearDataImporter.cacheData('Sleep System', sleepData);
   await new Promise((resolve, reject) => {
@@ -527,7 +527,7 @@ async function globalImportSampleData(onProgress) {
       .seedCategoryServer('Master Gear', master2D);
   });
   await new Promise(r => setTimeout(r, 400));
-  
+
   reportProgress(100, "Import complete!");
   localStorage.setItem('sampleDataImported', 'true');
 
@@ -555,9 +555,9 @@ function showSuccessMessage(message) {
   toast.style.boxShadow = '0 2px 10px rgba(0, 0, 0, 0.1)';
   toast.style.zIndex = '1000';
   toast.textContent = message;
-  
+
   document.body.appendChild(toast);
-  
+
   setTimeout(() => {
     toast.remove();
   }, 3000);

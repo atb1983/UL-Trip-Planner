@@ -6,10 +6,10 @@
 
 async function globalOpenProfileModal() {
   globalToggleGlobalMenu();
-  
+
   const userName = document.getElementById('menu-user-name')?.textContent || 'User';
   const userEmail = document.getElementById('menu-user-email')?.textContent || '';
-  
+
   // Fetch verification status from /api/auth/check
   let isEmailVerified = true;
   let isGoogleUser = false;

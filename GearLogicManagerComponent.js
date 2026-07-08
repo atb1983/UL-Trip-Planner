@@ -25,12 +25,12 @@ const GearLogicManagerComponent = {
     if (rules.length === 0 && sleepRules.length === 0) {
       return `
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-        <div class="glm-onboarding-overlay" 
+        <div class="glm-onboarding-overlay"
           style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 450px; padding: 40px 20px; text-align: center; background: radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 20px 40px rgba(0,0,0,0.5); font-family: 'Inter', sans-serif; margin: 20px; box-sizing: border-box;"
-          ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';" 
-          ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';" 
+          ondragover="event.preventDefault(); this.style.borderColor='#2ecc71'; this.style.background='radial-gradient(circle, rgba(46,204,113,0.1) 0%, rgba(15,18,30,0.9) 100%)';"
+          ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';"
           ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'clothing'); }">
-          
+
           <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🤖</div>
           <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Item Pack Optimiser </h2>
           <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
@@ -313,15 +313,15 @@ const GearLogicManagerComponent = {
       // 1. Extract temperature values
       let tempValA = parseFloat(getTempValueFromLabel(a.temp));
       let tempValB = parseFloat(getTempValueFromLabel(b.temp));
-      
+
       // If the label itself is literally "<0º", you might want to explicitly map it to 0 or -1
       if (a.temp === '<0º') tempValA = -1;
       if (b.temp === '<0º') tempValB = -1;
-    
+
       // Treat actual missing/corrupt data as the absolute lowest fallback
       const tA = isNaN(tempValA) ? -999 : tempValA;
       const tB = isNaN(tempValB) ? -999 : tempValB;
-      
+
       if (tA !== tB) {
         return tB - tA; // Descending order (Highest -> Lowest)
       }
@@ -815,10 +815,10 @@ const GearLogicManagerComponent = {
 
 
       <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 5px;">
-        
+
 
         <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
-          
+
           <div class="glm-tab-content clothing-tab-content">
             <div id="glm-clothing-normal-view" class="glm-view-container">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -850,7 +850,7 @@ const GearLogicManagerComponent = {
       </div>
     </div>
 
-  
+
   <div class="glm-tab-content sleep-tab-content hidden">
     <div id="glm-sleep-normal-view" class="glm-view-container">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -897,7 +897,7 @@ const GearLogicManagerComponent = {
                 </div>
               </div>
               <!-- Layout -->
-              
+
               <div class="settings-row-container" style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
                 <span class="settings-label-text">Layout</span>
                 <div class="layout-toggle-pill" role="radiogroup" aria-label="View layout" style="display: flex; flex-direction: row; flex-wrap: nowrap; width: 100%;">
@@ -926,7 +926,7 @@ const GearLogicManagerComponent = {
         </div>
       </div>
       </div>
-      <div id="glm-rules-data" style="display:none;" 
+      <div id="glm-rules-data" style="display:none;"
            data-logic-rules="${escapedRulesJson.replace(/"/g, '&quot;')}"
            data-sleep-rules="${escapedSleepRulesJson.replace(/"/g, '&quot;')}"></div>
       <script>
@@ -1201,7 +1201,7 @@ const GearLogicManagerComponent = {
           width: 100%;             /* CRITICAL: Takes up all available width */
           box-sizing: border-box;
         }
-        
+
         /* The label on the left */
         .settings-label-text {
           font-size: 12px;
@@ -1210,10 +1210,10 @@ const GearLogicManagerComponent = {
           flex-shrink: 0;
           text-align: left;        /* Ensures text aligns left */
         }
-        
+
         /* The pill container holding both buttons on the right */
         .layout-toggle-pill {
-          display: inline-flex; 
+          display: inline-flex;
           background: rgba(0, 0, 0, 0.25);
           border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 6px;
@@ -1221,7 +1221,7 @@ const GearLogicManagerComponent = {
           box-sizing: border-box;
           flex-shrink: 0;          /* Prevents the pill container from squeezing */
         }
-        
+
         /* Base styling for both buttons inside the pill */
         .layout-btn {
           background: none;
@@ -1232,20 +1232,20 @@ const GearLogicManagerComponent = {
           cursor: pointer;
           font-size: 12px;
           transition: background-color 0.2s ease, color 0.2s ease;
-          
+
           display: flex;
           align-items: center;
           justify-content: center;
           white-space: nowrap;
-          
+
           position: static !important;
           float: none !important;
           margin: 0 !important;
         }
-        
+
         /* The active button override (Blue state) */
         .layout-btn.active {
-          background-color: #3b82f6 !important; 
+          background-color: #3b82f6 !important;
           color: #ffffff !important;
         }
 :root {
@@ -1255,7 +1255,7 @@ const GearLogicManagerComponent = {
   --color-secondary: ${strategyColor};
   --color-accent: ${logisticsColor};
 }
-        
+
         /* Layout buttons */
         .glm-layout-btn {
           opacity: 0.6;
@@ -1278,7 +1278,7 @@ const GearLogicManagerComponent = {
           vertical-align: middle;
           margin: 0 !important;
         }
-        
+
         .col-select {
           width: 40px !important;
           min-width: 40px !important;
@@ -1286,7 +1286,7 @@ const GearLogicManagerComponent = {
           vertical-align: middle !important;
         }
 
-        
+
         /* Settings panel toggle */
         .glm-settings-column.glm-settings-hidden {
           display: none !important;
@@ -1376,7 +1376,7 @@ const GearLogicManagerComponent = {
           border: 1px solid rgba(52, 152, 219, 0.15) !important;
           border-radius: 12px !important;
           /* Increased left and right padding to 24px */
-          padding: 12px 24px !important; 
+          padding: 12px 24px !important;
           margin-bottom: 16px !important;
           color: #b0c4de !important;
           font-size: 14.5px !important;
@@ -1384,17 +1384,17 @@ const GearLogicManagerComponent = {
           font-family: var(--font-family) !important;
           display: flex;
           /* Aligns the icon to the top left instead of centering it */
-          align-items: flex-start !important; 
+          align-items: flex-start !important;
           gap: 12px !important;
           box-sizing: border-box !important;
         }
-        
+
         .glm-info-banner span {
           font-size: 18px !important;
           /* Small nudge to perfectly align the emoji vertically with the first line of text */
-          line-height: 1.3 !important; 
+          line-height: 1.3 !important;
         }
-        
+
         .glm-info-content {
           flex: 1 !important;
         }
@@ -1715,7 +1715,7 @@ const GearLogicManagerComponent = {
            .glm-toolbar gradient + backdrop-filter to set the glass tone
            without flattening colors. */
                 /* Dead .is-sticky selectors removed (#rev-final). The master .glm-sticky-bar rule above already has position:sticky + backdrop-filter:blur(14px). CSS-only; no JS observer, no leak across re-renders. */
-        
+
         /* Edit-overlay bulk action styling (#16). */
         .glm-edit-overlay-btn,
         .bulk-edit-overlay {
@@ -2120,7 +2120,7 @@ const GearLogicManagerComponent = {
           .logic-table td { padding:4px 0; border:none; width:100% !important; text-align:left !important; white-space:normal; }
           .col-activity, .col-sleep-mode { font-size:13px; margin-bottom:4px; }
           .col-temp, .col-sleep-temp { display:inline-block; width:auto !important; margin-right:6px; }
-          
+
           .col-active::before { content: '🏃 Active: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-static::before { content: '⛺ Carry: '; font-weight:800; opacity:0.5; font-size:9px; }
           .col-shell::before { content: '🛡️ Shell: '; font-weight:800; opacity:0.5; font-size:9px; }
@@ -2582,7 +2582,7 @@ const GearLogicManagerComponent = {
                 .deleteLogicRule(section, key);
             } catch (e) { resolve(); }
           });
-          
+
           // Clean up override in localStorage
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});

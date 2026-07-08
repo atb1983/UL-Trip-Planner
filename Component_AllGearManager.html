@@ -267,7 +267,7 @@
 
     rows.forEach(row => {
       const searchText = row.getAttribute('data-search') || '';
-      
+
       const rowBrand = (row.querySelector('.badge-brand')?.textContent || '').trim().toLowerCase();
       const rowName = (row.querySelector('.gear-item-name-text')?.textContent || '').trim().toLowerCase();
       const rowCategory = (row.querySelector('.badge-category')?.textContent || '').trim().toLowerCase();
@@ -492,8 +492,8 @@
    * Triggers the file selection dialog.
    */
   window.globalClickSelectFile = function() {
-    const openFn = window.globalOpenOnboardingImportDialog || 
-                   (window.parent && window.parent.globalOpenOnboardingImportDialog) || 
+    const openFn = window.globalOpenOnboardingImportDialog ||
+                   (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
                    (window.top && window.top.globalOpenOnboardingImportDialog);
     if (typeof openFn === 'function') {
       openFn({
@@ -526,10 +526,10 @@
       const res = await fetch("atb1983's Pack.csv");
       if (!res.ok) throw new Error("Failed to fetch sample gear CSV file.");
       const masterCsvText = await res.text();
-      
+
       const masterData = window.GearDataImporter.parseCSV(masterCsvText);
       const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
-      
+
       if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
       await new Promise((resolve, reject) => {
         google.script.run
@@ -540,9 +540,9 @@
 
       if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
       await window.GearDataImporter.cacheData('Master Gear', masterData);
-      
+
       if (typeof globalShowToast === 'function') globalShowToast("Gear library successfully imported!", "success");
-      
+
       if (typeof window.loadAllGearManager === 'function') {
         window.loadAllGearManager();
       } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
@@ -570,10 +570,10 @@
     const doc = window.globalGetActiveDocument();
     const status = doc.getElementById('settings-pw-status');
     const syncBtn = doc.getElementById('settings-pw-sync-btn');
-    
+
     const isJSON = file.name.endsWith('.json');
     const isCSV = file.name.endsWith('.csv');
-    
+
     if (!isJSON && !isCSV) {
       alert("Error: Only CSV and JSON files are supported.");
       input.value = '';
@@ -591,19 +591,19 @@
           if (parsed.length === 0 || parsed[0].length === 0) {
             throw new Error("The selected CSV file is empty.");
           }
-          
+
           const headers = parsed[0].map(h => h.trim().toLowerCase());
           const required = [
             'brand', 'category', 'description', 'imageurl', 'item',
             'listsubtitle', 'listtitle', 'markedasweighttype', 'price',
             'quantity', 'unit', 'url', 'weight'
           ];
-          
+
           const missing = required.filter(r => !headers.includes(r));
           if (missing.length > 0) {
             throw new Error("Invalid CSV format. Missing columns: " + missing.join(", "));
           }
-          
+
           const rawRows = parsed.slice(1);
           const nameIdx = headers.indexOf('item');
           const existingNames = new Set(
@@ -634,7 +634,7 @@
           window._fileDupCount = fileDupCount;
           window._csvHeaders = headers;
           window._isCSVMode = true;
-          
+
           if (status) {
             status.innerHTML = `
               <div style="margin-top: 10px; border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 10px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box; white-space: normal;">
@@ -670,7 +670,7 @@
       } else {
         window._packWizardFileData = text;
         window._isCSVMode = false;
-        
+
         let count = 0;
         try {
           const parsedJson = JSON.parse(text);
@@ -792,7 +792,7 @@
           <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">🔄 Import Gear Library</h3>
           <span style="font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#888'" onclick="window.globalCloseImportDialog()">&times;</span>
         </div>
-        
+
         <!-- Confirmation/Ready State -->
         <div id="agm-import-ready-state" style="display: flex; flex-direction: column; gap: 12px;">
           <div style="border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 12px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box;">
@@ -824,12 +824,12 @@
         <!-- Syncing State -->
         <div id="agm-import-syncing-state" style="display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;">
           <div style="font-size: 13px; color: #fff; font-weight: 500;" id="agm-import-progress-status">Starting import...</div>
-          
+
           <!-- Progress Bar Container -->
           <div style="width: 100%; height: 10px; background: rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
             <div id="agm-import-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); border-radius: 10px; transition: width 0.3s ease; box-shadow: 0 0 8px rgba(70,130,180,0.5);"></div>
           </div>
-          
+
           <div style="font-size: 12px; color: #94a3b8; font-weight: 600;" id="agm-import-progress-percent">0%</div>
         </div>
 
@@ -919,12 +919,12 @@
           if (progressBar) progressBar.style.width = '100%';
           if (progressPercent) progressPercent.innerText = '100%';
           if (progressStatus) progressStatus.innerText = 'Done!';
-          
+
           setTimeout(() => {
             if (syncingState) syncingState.style.display = 'none';
             if (successState) successState.style.display = 'flex';
             if (successMsg) successMsg.innerText = `Successfully imported ${totalRows} items!`;
-            
+
             // Clear settings file selection state
             window._parsedCSVRows = null;
             window._isCSVMode = false;
@@ -978,12 +978,12 @@
       const handleSuccess = function(msg) {
         if (progressBar) progressBar.style.width = `100%`;
         if (progressPercent) progressPercent.innerText = `100%`;
-        
+
         setTimeout(() => {
           if (syncingState) syncingState.style.display = 'none';
           if (successState) successState.style.display = 'flex';
           if (successMsg) successMsg.innerText = msg;
-          
+
           window._packWizardFileData = '';
           const settingsStatus = document.getElementById('settings-pw-status');
           const settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
@@ -1093,7 +1093,7 @@
     if (event) event.stopPropagation();
     const controlEl = btnEl.closest('.agm-segment-control');
     const originalVal = parseInt(controlEl ? (controlEl.getAttribute('data-original-val') || '0') : '0', 10);
-    
+
     if (controlEl) {
       controlEl.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
       btnEl.classList.add('active');
@@ -1175,7 +1175,7 @@
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
         }
-        
+
         window.invalidateAllGearCache();
         window.globalSoftRefreshAllGearManager();
       })
@@ -1202,13 +1202,13 @@
     if (!parent) return;
     const hiddenIn = parent.querySelector('#edit-gear-weight-type');
     if (hiddenIn) hiddenIn.value = val;
-    
+
     parent.querySelectorAll('.opt-logic-btn').forEach(btn => {
       btn.classList.remove('active');
       btn.style.background = 'rgba(255,255,255,0.02)';
       btn.style.borderColor = 'rgba(255,255,255,0.08)';
     });
-    
+
     btnEl.classList.add('active');
     if (val === 0) {
       btnEl.style.background = 'rgba(52, 152, 219, 0.15)';
@@ -1224,7 +1224,7 @@
 
   window.globalDeleteGearItem = function (itemName, btnEl, event) {
     if (event) event.stopPropagation();
-    
+
     const runDelete = () => {
       const row = btnEl.closest('.agm-gear-row');
       if (row) {
@@ -1241,7 +1241,7 @@
           }
           console.log("Deleted " + itemName);
           window.invalidateAllGearCache();
-          
+
           if (groupWrapper) {
             const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
             if (remainingRows.length === 0) {
@@ -1253,7 +1253,7 @@
               }
             }
           }
-          
+
           const doc = window.globalGetActiveDocument();
           window.globalFilterGearTable();
           window.globalUpdateBulkBarState();
@@ -1531,9 +1531,9 @@
           if (typeof FloatingBulkActionsBar !== 'undefined') {
             FloatingBulkActionsBar.setDisabled(false);
           }
-          
+
           window.invalidateAllGearCache();
-          
+
           if (action === 'delete') {
             const affectedGroupWrappers = new Set();
             checkboxes.forEach(cb => {
@@ -1544,7 +1544,7 @@
                 row.remove();
               }
             });
-            
+
             affectedGroupWrappers.forEach(groupWrapper => {
               const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
               if (remainingRows.length === 0) {
@@ -1614,7 +1614,7 @@
 
     const topDoc = window.parent?.document || document;
     let overlay = topDoc.getElementById('gear-image-preview-overlay');
-    
+
     if (!overlay) {
       overlay = topDoc.createElement('div');
       overlay.id = 'gear-image-preview-overlay';
@@ -1676,7 +1676,7 @@
    */
   window.globalShowEditGearModalFromRow = function (originalName, event) {
     if (event) event.stopPropagation();
-    
+
     const doc = window.globalGetActiveDocument();
     const rows = doc.querySelectorAll('.agm-gear-row');
     let row = null;
@@ -1829,7 +1829,7 @@
       // If clicking inside input fields or action buttons, don't trigger start editing again
       if (event.target.closest('.edit-mode')) return;
     }
-    
+
     // Resolve element to td if not already
     if (!cell.classList.contains('agm-editable-cell')) {
       cell = cell.closest('.agm-editable-cell');
@@ -1845,7 +1845,7 @@
     });
 
     cell.classList.add('agm-editing-cell');
-    
+
     // If it's a weight input, ensure it matches the current unit
     const row = cell.closest('.agm-gear-row');
     if (row) {
@@ -1876,7 +1876,7 @@
    */
   window.globalCancelCellEdit = function (cell, event) {
     if (event) event.stopPropagation();
-    
+
     if (!cell.classList.contains('agm-editable-cell')) {
       cell = cell.closest('.agm-editable-cell');
     }
@@ -1926,7 +1926,7 @@
    */
   window.globalSaveCellEdit = function (cell, event) {
     if (event) event.stopPropagation();
-    
+
     if (!cell.classList.contains('agm-editable-cell')) {
       cell = cell.closest('.agm-editable-cell');
     }
@@ -3046,7 +3046,7 @@
     font-weight: bold !important;
     opacity: 1 !important;
   }
-  
+
   .agm-segment-btn.btn-carry.active {
     background: rgba(255, 255, 255, 0.12) !important;
   }

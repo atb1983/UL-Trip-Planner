@@ -54,7 +54,7 @@
       <!-- Search -->
       <!-- Search Container -->
       <div style="display: flex; gap: 8px; align-items: center; width: 100%; flex-shrink: 0; box-sizing: border-box;">
-        
+
         <!-- Search Input Wrapper -->
         <div class="ltm-search-wrap" style="flex: 1; height: 38px; display: flex; align-items: center; position: relative; box-sizing: border-box;">
           <span class="ltm-search-icon" style="position: absolute; left: 10px; pointer-events: none;">🔍</span>
@@ -73,28 +73,28 @@
             "
             autocomplete="off"
           >
-          <button 
-            class="ltm-search-clear hidden" 
+          <button
+            class="ltm-search-clear hidden"
             id="ltm-clear-btn"
             style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; padding: 0; margin: 0; vertical-align: middle;"
             onclick="
-              document.getElementById('tuner-search-input').value=''; 
-              updateNewPreview('—'); 
-              filterGearAlternatives(''); 
-              document.getElementById('ltm-clear-btn').classList.add('hidden'); 
+              document.getElementById('tuner-search-input').value='';
+              updateNewPreview('—');
+              filterGearAlternatives('');
+              document.getElementById('ltm-clear-btn').classList.add('hidden');
               updateSaveButtonVisibility();
             "
           >✕</button>
         </div>
-      
+
         <!-- Magic Button -->
-        <button 
-          class="ltm-magic-btn" 
-          onclick="autoSelectBestAlternative(event)" 
-          title="Auto-select lightest item (Best)" 
+        <button
+          class="ltm-magic-btn"
+          onclick="autoSelectBestAlternative(event)"
+          title="Auto-select lightest item (Best)"
           style="background: linear-gradient(135deg, #f1c40f, #f39c12); color: #111; border: none; border-radius: 10px; cursor: pointer; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 15px rgba(241,196,15,0.2); font-size: 16px; transition: all 0.2s ease; box-sizing: border-box; margin: 0; padding: 0; vertical-align: middle;"
         >✨</button>
-      
+
       </div>
 
       <!-- Alternatives list -->
@@ -155,23 +155,23 @@
       };
     });
   }
-  
+
     function editGearElement(name, event, elId) {
       if (event) event.stopPropagation();
       const el = elId ? document.getElementById(elId) : null;
       const rawVal = el ? el.getAttribute('data-raw-val') : null;
       const lookupName = rawVal || name;
       if (!lookupName || lookupName === '—' || lookupName === '-' || lookupName.trim() === '') return;
-  
+
       const richLibrary = getRichLibrary();
       let itemData = richLibrary.find(i => i && i.name && i.name.toLowerCase() === lookupName.toLowerCase());
-  
+
       if (!itemData) {
         itemData = { name: lookupName, originalName: lookupName };
       } else {
         itemData = { ...itemData, originalName: itemData.name };
       }
-  
+
       const onSaveCallback = function () {
         loadGearAlternatives(); // Refresh the list in the tuner
         const refreshFn = window.parent.globalProcessMission || window.globalProcessMission;
@@ -179,7 +179,7 @@
           refreshFn(localStorage.getItem('last_active_tab') || 'gear', true);
         }
       };
-  
+
       const openFn = window.parent.globalShowEditGearModal || window.globalShowEditGearModal;
       if (openFn) {
         openFn(itemData, onSaveCallback);
@@ -241,7 +241,7 @@
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
     const range = gearRange || apiResult?.gearRange || "Unknown Range";
     const activeActivity = ruleActivity || apiResult?.activity || (window.parent && window.parent.lastApiResult?.activity) || apiResult?.briefing?.activity || (window.parent && window.parent.lastApiResult?.briefing?.activity) || 'Trip';
-    
+
     currentActiveActivity = activeActivity;
     currentTempRange = range;
 
@@ -251,7 +251,7 @@
     const tempIcon = getTempIconFromLabel(range);
 
     document.getElementById('tuner-context-display').innerHTML = `
-      <span style="opacity: 0.8; font-weight: 800; text-transform: uppercase;">${activeActivity}</span> at 
+      <span style="opacity: 0.8; font-weight: 800; text-transform: uppercase;">${activeActivity}</span> at
       <span class="badge-temp" style="background:${tempStyles.bg}; border:1px solid ${tempStyles.border}; color:${tempStyles.text}; padding:2px 8px; border-radius:4px; font-weight:800; font-size:11px; display:inline-flex; align-items:center; gap:4px; margin-left: 4px; vertical-align: middle;">
         ${tempIcon} ${range}
       </span>
@@ -345,14 +345,14 @@
   function calculateRelevanceScore(item) {
     if (!item) return 0;
     let score = 0;
-    
+
     const itemName = (item.name || item.item || '').toLowerCase();
     const itemBrand = (item.brand || '').toLowerCase();
     const itemCategory = (item.category || '').toLowerCase();
     const itemBestActivity = (item.bestForActivity || '').toLowerCase();
     const itemBestTemp = (item.bestForTemp || '').toLowerCase();
     const itemDesc = (item.description || item.desc || '').toLowerCase();
-    
+
     // Logic type category synonyms mapping
     const synonyms = {
       'bottom': ['pants', 'shorts', 'trousers', 'leggings', 'bottom', 'underpants'],
@@ -421,7 +421,7 @@
         const words = cleanCurrent.split(/[\s,()/\-]+/)
           .map(w => w.trim())
           .filter(w => w.length > 2 && !stopWords.includes(w));
-          
+
         words.forEach(word => {
           if (itemName.includes(word)) {
             score += 20;
@@ -440,7 +440,7 @@
     const richLibrary = getRichLibrary();
     const nameStr = typeof item === 'string' ? item : (item.name || item.item || '');
     const found = richLibrary.find(i => i && (
-      (i.name && i.name.toLowerCase().trim() === nameStr.toLowerCase().trim()) || 
+      (i.name && i.name.toLowerCase().trim() === nameStr.toLowerCase().trim()) ||
       (i.displayName && i.displayName.toLowerCase().trim() === nameStr.toLowerCase().trim()) ||
       (i.brand && i.brand.toLowerCase().trim() === nameStr.toLowerCase().trim())
     ));
@@ -453,7 +453,7 @@
       icon: item.icon || (found ? found.icon : (window.globalGetGearIcon ? window.globalGetGearIcon(nameStr, currentLogicType) : '👕')),
       weight: found && found.weight !== undefined && found.weight !== null ? parseFloat(found.weight) : 999999
     };
-    
+
     enriched.relevanceScore = calculateRelevanceScore(found || enriched);
     return enriched;
   }
@@ -465,7 +465,7 @@
       alternativesSortField = field;
       alternativesSortAsc = true;
     }
-    
+
     currentAlternatives.sort((a, b) => {
       if (field === 'weight') {
         const scoreA = a.relevanceScore || 0;
@@ -473,17 +473,17 @@
         if (scoreA !== scoreB) {
           return alternativesSortAsc ? (scoreB - scoreA) : (scoreA - scoreB);
         }
-        
+
         let valA = a.weight;
         let valB = b.weight;
         if (valA < valB) return alternativesSortAsc ? -1 : 1;
         if (valA > valB) return alternativesSortAsc ? 1 : -1;
         return 0;
       }
-      
+
       let valA = a[field];
       let valB = b[field];
-      
+
       if (field === 'name') {
         valA = (a.name || '').toLowerCase();
         valB = (b.name || '').toLowerCase();
@@ -494,12 +494,12 @@
         valA = getTempValueFromLabel(a.tempRange);
         valB = getTempValueFromLabel(b.tempRange);
       }
-      
+
       if (valA < valB) return alternativesSortAsc ? -1 : 1;
       if (valA > valB) return alternativesSortAsc ? 1 : -1;
       return 0;
     });
-    
+
     renderAlternativesRows();
   }
 
@@ -514,11 +514,11 @@
 
     const tableWrap = document.createElement('div');
     tableWrap.style.cssText = 'width:100%; overflow-x:auto;';
-    
+
     const table = document.createElement('table');
     table.className = 'ltm-alternatives-table';
     table.style.cssText = 'width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;';
-    
+
     // Sort indicators
     const getIndicator = (field) => {
       if (alternativesSortField !== field) return ' ⇅';
@@ -538,7 +538,7 @@
     `;
 
     const tbody = table.querySelector('#tuner-alternatives-tbody');
-    
+
     // Find index of first item with weight < 999999
     const lightestIdx = currentAlternatives.findIndex(a => a.weight < 999999);
 
@@ -547,7 +547,7 @@
       tr.style.cssText = 'border-bottom: 1px solid rgba(255,255,255,0.04); cursor: pointer; height: 38px; transition: background 0.15s;';
       tr.className = 'tuner-alternative-row';
       tr.onclick = (e) => { selectAlternative(alt.name); };
-      
+
       // Hover effects
       tr.onmouseenter = () => { tr.style.background = 'rgba(255, 255, 255, 0.03)'; };
       tr.onmouseleave = () => { tr.style.background = ''; };
@@ -569,7 +569,7 @@
       const featherMark = isLightest ? `<span title="Lightest Suggested Alternative" style="margin-right: 4px; font-size: 11px;">🪶</span>` : '';
 
       const cleanItem = alt.name.replace(/'/g, "\\'");
-      
+
       const brandPrefix = alt.brand ? `<span style="color:#aaa; font-weight:400; margin-right:4px;">${alt.brand}</span>` : '';
 
       tr.innerHTML = `
@@ -590,7 +590,7 @@
           ${featherMark}${weightDisplay}
         </td>
       `;
-      
+
       tbody.appendChild(tr);
     });
 
@@ -613,22 +613,22 @@
 
   function getSimilarGearItems(currentItemName, categoryKey) {
     if (!currentItemName || currentItemName === '—') return [];
-    
+
     // Clean the item name: remove emojis, convert to lowercase
     const cleanName = currentItemName.replace(/[\u2700-\u27BF\uE000-\uF8FF\uD83C-\uD83E][\uDC00-\uDFFF]?/g, '').toLowerCase().trim();
     if (!cleanName) return [];
-    
+
     // Split into words, filter out short words
     const stopWords = ['and', 'with', 'the', 'for', 'in', 'on', 'at', 'by', 'an', 'a', 'of', 'or', 'to', 'is', 'it'];
     const words = cleanName.split(/[\s,()/\-]+/)
       .map(w => w.trim())
       .filter(w => w.length > 2 && !stopWords.includes(w));
-      
+
     if (words.length === 0) return [];
-    
+
     const iconFn = window.globalGetGearIcon || (() => '');
     const matches = [];
-    
+
     allGearItems.forEach(item => {
       if (!item) return;
       const itemName = typeof item === 'string' ? item : (item.name || '');
@@ -637,7 +637,7 @@
       const itemIcon = typeof item === 'string' ? '' : (item.icon || '');
       // Don't include the exact current item itself
       if (itemLower === cleanName) return;
-      
+
       // Calculate how many keywords match
       let matchCount = 0;
       words.forEach(word => {
@@ -645,7 +645,7 @@
           matchCount++;
         }
       });
-      
+
       if (matchCount > 0) {
         matches.push({
           name: itemName,
@@ -656,7 +656,7 @@
         });
       }
     });
-    
+
     // Sort by number of matching words descending
     return matches.sort((a, b) => b.score - a.score);
   }
@@ -706,7 +706,7 @@
 
   function filterGearAlternatives(query) {
     const lowerQuery = query.toLowerCase().trim();
-    
+
     let matches = [];
     if (!lowerQuery) {
       matches = allGearItems;
@@ -719,7 +719,7 @@
         return nameLower.includes(lowerQuery) || brandLower.includes(lowerQuery) || categoryLower.includes(lowerQuery);
       });
     }
-    
+
     displayAlternatives(matches);
   }
 
@@ -728,7 +728,7 @@
     if (input) input.value = item;
     updateNewPreview(item);
     document.getElementById('ltm-clear-btn').classList.remove('hidden');
-    
+
     // Highlight selected row in the new table layout
     document.querySelectorAll('#tuner-alternatives-list tr.tuner-alternative-row').forEach(tr => {
       const nameCol = tr.querySelector('td span:nth-child(2)');
@@ -738,7 +738,7 @@
         tr.style.background = '';
       }
     });
-    
+
     updateSaveButtonVisibility();
   }
 
@@ -825,7 +825,7 @@
 
         if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
         if (typeof globalShowToast === 'function') globalShowToast("✅ Logic updated! Rule saved.");
-        
+
         // Trigger soft update of the app
         const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
         if (softUpdateFn) softUpdateFn();

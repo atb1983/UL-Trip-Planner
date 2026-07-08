@@ -41,7 +41,7 @@ const THEME = {
     TEXT_SOFT: '#bdc3c7',
     BORDER_LIGHT: 'rgba(255,255,255,0.05)',
     BG_GLASS: 'rgba(0,0,0,0.25)',
-    
+
     // Status and Feedback
     SUCCESS: '#2ecc71',
     CAUTION: '#f1c40f',
@@ -49,7 +49,7 @@ const THEME = {
     CRITICAL: '#ff7675',
     STABLE: '#2ecc71',
     INFO: '#3498db',
-    
+
     // Navigation & Highlights
     CELESTIAL: '#a29bfe',
     HIGHLIGHT: '#f1c40f',

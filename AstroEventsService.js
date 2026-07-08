@@ -52,23 +52,23 @@ const AstroEventsService = {
 
     // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
     const scriptProps = PropertiesService.getScriptProperties();
-    const nasaKey = scriptProps.getProperty("NASA_API_KEY") || 
-                    scriptProps.getProperty("OPENWEATHER_KEY") || 
+    const nasaKey = scriptProps.getProperty("NASA_API_KEY") ||
+                    scriptProps.getProperty("OPENWEATHER_KEY") ||
                     "DEMO_KEY";
 
     const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
-    
+
     // NASA NeoWs limit is 7 days per request
     const range = Math.min(daysAhead, 7);
     const endDate = new Date(safeDate.getTime() + (range * 86400000));
     const endStr = Utilities.formatDate(endDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
 
     const apiUrl = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${startStr}&end_date=${endStr}&api_key=${nasaKey}`;
-    
+
     let apiEvents = [];
     try {
       console.log(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
-      const response = UrlFetchApp.fetch(apiUrl, { 
+      const response = UrlFetchApp.fetch(apiUrl, {
         muteHttpExceptions: true,
         timeout: 15000, // 15s limit to prevent infinite hangs
         validateHttpsCertificates: true,
@@ -126,8 +126,8 @@ const AstroEventsService = {
 
     console.log(`> [ASTRO] API Operations Complete. Merging with calendar mocks...`);
     const mocks = this._getMockEvents(safeDate, daysAhead);
-    
-    // Combine and limit to top 50 events. 
+
+    // Combine and limit to top 50 events.
     // Handle mixed string/Date types defensively to prevent engine hangs.
     const combined = [...apiEvents, ...mocks]
       .sort((a, b) => {
@@ -138,11 +138,11 @@ const AstroEventsService = {
         return timeA - timeB;
       })
       .slice(0, 50);
-    
+
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
     const dataToCache = { events: combined, lastUpdated: Date.now() };
     const serialized = JSON.stringify(dataToCache);
-    
+
     // Store in short-term cache (Fast)
     cache.put(specificCacheKey, serialized, APP_CONSTANTS.ASTRO.CACHE_TTL);
 

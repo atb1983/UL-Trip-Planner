@@ -11,7 +11,7 @@ const LogisticsEvaluator = {
     const isULloadout = sleepMode === SLEEP_MODE_ULTRALIGHT;
 
     const logistics = this._prepareData(maxRain, maxWind, targetTemp, weather.isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
-    
+
     const T = APP_CONSTANTS.SCORE_THRESHOLDS;
     const hThreshold = weather.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);

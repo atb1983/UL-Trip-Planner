@@ -17,7 +17,7 @@ const AstroEvaluator = {
       const et = ev.date.getTime();
       return et >= startTime && et <= endTime;
     });
-    
+
     // The "Primary" event for the UI headers and Journal should be one that actually happens during the mission
     const primaryEvent = activeEvents.length > 0 ? activeEvents[0] : null;
 

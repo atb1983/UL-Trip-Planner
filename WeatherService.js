@@ -50,7 +50,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
     try {
       const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
       const current = JSON.parse(currentRes.getContentText());
-      
+
       if (currentRes.getResponseCode() !== 200) {
         const code = currentRes.getResponseCode();
         const apiMessage = current.message || 'Unknown API error';
@@ -75,7 +75,7 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
         // This error is less critical to be super-specific as the first call would have caught auth issues.
         throw new Error(`OWM Forecast Error: ${forecast.message || "Failed to get forecast data"}`);
       }
-      
+
       return { current, forecast };
     } catch (e) {
       console.error(`> [WEATHER] OpenWeatherMap API call failed: ${e.message}`);
@@ -86,15 +86,15 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
 
   formatSlot(match, isRealTime = false) {
     if (!match) return { temp: 0, feel: "0°C", wind: 0, rain: 0, humidity: 0, condition: "Unknown", thermalIcon: "" };
-    
+
     // Reverted to 2.5 data structure
     const tempVal = Math.round(match.main ? match.main.temp : (match.temp || 0));
     const feelVal = Math.round(match.main ? match.main.feels_like : (match.feels_like || tempVal));
     const feel = Math.round(feelVal);
-    
+
     const speed = Math.round((match.wind ? match.wind.speed : 0) * 3.6);
     const gust = match.wind && match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
-    
+
     const slot = {
       dt: match.dt,
       temp: tempVal,
@@ -169,7 +169,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
     for (let i = 1; i <= 120; i++) {
       const dt = mockNow + (i * 3600);
       const hour = new Date(dt * 1000).getHours();
-      
+
       // Default diurnal cycle simulation
       let temp = 18 + 4 * Math.sin((hour - 6) * Math.PI / 12);
       let pop = 0.0;
@@ -196,11 +196,11 @@ class MockWeatherProvider extends BaseWeatherProvider {
         // Alternate between 4-hour blocks of bad weather and 4-hour blocks of clearing
         const isBadCell = (Math.floor(i / 4) % 2 === 0);
         if (isBadCell) {
-          temp = 7 + 2 * Math.sin((hour - 6) * Math.PI / 12); 
+          temp = 7 + 2 * Math.sin((hour - 6) * Math.PI / 12);
           pop = 0.6;
           cond = "Rain";
           clouds = 95;
-          windSpeed = 24 + (i % 5); 
+          windSpeed = 24 + (i % 5);
           humidity = 95;
         } else {
           temp = 13 + 3 * Math.sin((hour - 6) * Math.PI / 12);
@@ -251,8 +251,8 @@ class MockWeatherProvider extends BaseWeatherProvider {
 
       list.push({
         dt: dt,
-        main: { 
-          temp: Math.round(temp), 
+        main: {
+          temp: Math.round(temp),
           feels_like: Math.round(temp - (windSpeed * 0.2)),
           humidity: humidity
         },
@@ -268,34 +268,34 @@ class MockWeatherProvider extends BaseWeatherProvider {
     const isExtreme = scenario === 'extreme';
     const isNight = scenario === 'night';
 
-    return { 
-      current: { 
-        main: { 
-          temp: isHeat ? 36 : (isExtreme ? -8 : (isBad ? 9 : (isNight ? 5 : 20))), 
-          feels_like: isHeat ? 35 : (isExtreme ? -23 : (isBad ? 6 : (isNight ? 3 : 19))), 
-          humidity: isHeat ? 75 : (isBad ? 90 : (isExtreme ? 100 : 60)) 
-        }, 
-        coord: { lat: 40.41, lon: -3.70 }, 
+    return {
+      current: {
+        main: {
+          temp: isHeat ? 36 : (isExtreme ? -8 : (isBad ? 9 : (isNight ? 5 : 20))),
+          feels_like: isHeat ? 35 : (isExtreme ? -23 : (isBad ? 6 : (isNight ? 3 : 19))),
+          humidity: isHeat ? 75 : (isBad ? 90 : (isExtreme ? 100 : 60))
+        },
+        coord: { lat: 40.41, lon: -3.70 },
         id: 9999,
-        name: "Mock City", 
+        name: "Mock City",
         sys: { sunrise: mockSunrise, sunset: mockSunset }, // Mock sunrise 6am, sunset 8pm
         moonrise: mockMoonrise, moonset: mockMoonset,
-        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clear")) }], 
+        weather: [{ main: isNight ? "Clear" : (isBad ? "Rain" : (isExtreme ? "Thunderstorm" : "Clear")) }],
         clouds: { all: (isBad || isExtreme) ? 100 : 0 },
-        dt: mockNow, 
-        uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2), 
-        wind: { speed: 5, deg: Math.floor(Math.random() * 360) } 
-      }, 
-      forecast: { 
-        list: list, 
-        city: { timezone: 0, sunrise: mockSunrise, sunset: mockSunset } 
+        dt: mockNow,
+        uvi: (isNight || isBad || isExtreme) ? 0 : (isHeat ? 10 : 2),
+        wind: { speed: 5, deg: Math.floor(Math.random() * 360) }
+      },
+      forecast: {
+        list: list,
+        city: { timezone: 0, sunrise: mockSunrise, sunset: mockSunset }
       },
       // Ensure moonrise/moonset are also in the top-level data for _normalize
       moonrise: mockMoonrise,
       moonset: mockMoonset,
       sys: { sunrise: mockSunrise, sunset: mockSunset }, // For _normalize to pick up
       moonPhase: Math.random()
-    }; 
+    };
   }
 
   formatSlot(match, isRealTime = false) {
@@ -309,7 +309,7 @@ class MockWeatherProvider extends BaseWeatherProvider {
       uvi: 0
     };
     const data = match || defaultSlot;
-    
+
     const tempVal = Math.round(data.main?.temp ?? 0);
     const feel = Math.round(data.main?.feels_like ?? tempVal);
     const speed = Math.round((data.wind?.speed ?? 0));
@@ -366,7 +366,7 @@ const WeatherInteractor = {
   getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear", missionWindow = null) {
     const provider = this.getProvider(weatherMode);
     const cache = CacheService.getScriptCache();
-    
+
     // Ensure coordinates and name are correctly extracted before any logic executes
     const isObj = (typeof locationInfo === 'object' && locationInfo !== null);
     const name = isObj ? locationInfo.name : locationInfo;
@@ -450,7 +450,7 @@ const WeatherInteractor = {
       // Include provider type in cache key to prevent collision between live and simulation results
       const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + type + "_" + locKey;
       const cache = CacheService.getScriptCache();
-      
+
       if (!forceRefresh && type !== 'mock' && (data = cache.get(cacheKey))) {
         data = JSON.parse(data);
       } else {
@@ -489,7 +489,7 @@ const WeatherInteractor = {
     console.log(`> [WEATHER] Window Calculation: Duration=${durationHours}h | Start=${new Date(startTime * 1000).toLocaleString()} | End=${new Date(endTime * 1000).toLocaleString()}`);
 
     const slots = [];
-    
+
     // Add current slot if starting now
     if (startIdx === 0 && data.current.dt >= startTime && data.current.dt <= endTime) slots.push(data.current);
 
@@ -580,7 +580,7 @@ const WeatherInteractor = {
 
       blocks.forEach(b => {
         const f = getFeel(b);
-        if (f > maxFeel) { maxFeel = f; peakBlock = b; } 
+        if (f > maxFeel) { maxFeel = f; peakBlock = b; }
         if (f < minFeel) { minFeel = f; coldBlock = b; }
       });
 
@@ -595,12 +595,12 @@ const WeatherInteractor = {
       const baseDt = (idx === 0) ? current.dt : (startSlot?.dt || 0);
       const dayMoonPhase = EnvironmentUtils.calculateMoonPhase(idx === 0 ? current.dt : (startSlot?.dt || 0));
       const dayMoonTimes = EnvironmentUtils.getMoonTimes(dayMoonPhase);
-      
+
       // For Today (idx 0), we only want future blocks. For future days, we want the full calendar day's cycle.
-      const hourlySource = (idx === 0) 
+      const hourlySource = (idx === 0)
         ? blocks.filter(b => b.dt > baseDt).sort((a, b) => a.dt - b.dt)
         : blocks.sort((a, b) => a.dt - b.dt);
-      
+
       return {
         dateLabel: dateStr.split("-")[2] + "/" + dateStr.split("-")[1],
         weekday: new Date((current.dt + (idx * 86400)) * 1000).toLocaleDateString('en-US', { weekday: 'short' }),
@@ -619,8 +619,8 @@ const WeatherInteractor = {
         sunset: this._getFormattedTime(rawDaySunset, tzOffset),
         sunriseRaw: rawDaySunrise,
         sunsetRaw: rawDaySunset,
-        moonrise: dayMoonTimes.moonrise, 
-        moonset: dayMoonTimes.moonset, 
+        moonrise: dayMoonTimes.moonrise,
+        moonset: dayMoonTimes.moonset,
         moonPhase: dayMoonPhase
       };
     }).filter(d => d !== null);

@@ -9,20 +9,20 @@ class MissionPlanner {
 
   async plan(params, forceRefresh) {
     console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
-    
+
     const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, userCount, petCount } = params;
 
     // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
     console.log(`> [PLANNER] Handover to WindowService: startDate=${startDate}, duration=${duration}, customStart=${params.customStartTs}`);
     const missionWindow = MissionWindowService.create(startDate, duration, params.customStartTs, params.customDurationHours);
-    
+
     const startIdx = missionWindow.startIdx; // Retrieve the numerical index resolved by the service
     if (params.customStartTs || params.customDurationHours) {
       console.log(`> [PLANNER] Mission window initialized with custom values. Start: ${new Date(missionWindow.start * 1000).toLocaleString()}, Duration: ${missionWindow.durationHours}h`);
     }
 
     const durationHours = missionWindow.durationHours;
-    
+
     const userOverrides = clientOverrides; // Use client-provided overrides
 
     // Pass numeric duration to the weather service
@@ -44,10 +44,10 @@ class MissionPlanner {
     const actLower = activity.toLowerCase();
 
     const result = {
-      ...params, durationHours, tempUsed: targetTemp, gearRange, weather, 
-      clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-", socks: "-" }, 
-      dog: { active: "-", sleep: "-", extra: "-" }, 
-      sleep: { pad: "-", tent: "-", bag: "-", base: "-", acc: "-" }, 
+      ...params, durationHours, tempUsed: targetTemp, gearRange, weather,
+      clothing: { active: "-", static: "-", shell: "-", bottom: "-", shoes: "-", gloves: "-", accessories: "-", socks: "-" },
+      dog: { active: "-", sleep: "-", extra: "-" },
+      sleep: { pad: "-", tent: "-", bag: "-", base: "-", acc: "-" },
       ulTarget,
       recentRain: weather?.recentRain ?? false, autoDetectedRain: weather?.autoDetectedRain ?? false,
       timestamp: Date.now()
@@ -78,7 +78,7 @@ class MissionPlanner {
 
     const gearStr = JSON.stringify(result).toLowerCase();
     const hasHeadlamp = gearStr.includes("headlamp") || APP_CONSTANTS.BASE_GEAR.some(g => g.name.toLowerCase().includes("headlamp")); // Uses APP_CONSTANTS
-    
+
     // SINGLE SOURCE OF TRUTH: Pre-calculate mission-wide weather extremes for nutrition and advice engine
     const filteredSlots = weather?.missionSlots || [];
     const maxRain = filteredSlots.reduce((max, s) => Math.max(max, parseInt(s.rain || 0)), 0);
@@ -182,12 +182,12 @@ class MissionPlanner {
         const entry = overrides[key];
         // Handle legacy numeric overrides or new object overrides
         if (typeof entry === 'object') {
-          return { 
-            weight: parseFloat(entry.weight), 
-            icon: "⚖️", 
+          return {
+            weight: parseFloat(entry.weight),
+            icon: "⚖️",
             isConsumable: entry.isConsumable || false,
             category: "Override",
-            isWorn: entry.isWorn || false 
+            isWorn: entry.isWorn || false
           };
         }
         return { weight: parseFloat(entry), icon: "⚖️", isConsumable: false, isWorn: false };
@@ -262,7 +262,7 @@ class MissionPlanner {
     rawItems.forEach(val => {
       if (!val || ["-", "None"].includes(val)) return;
       val.toString().split("+").forEach(item => {
-        const clean = item.replace(APP_CONSTANTS.REGEX.HTML, '').trim(); 
+        const clean = item.replace(APP_CONSTANTS.REGEX.HTML, '').trim();
         const normItem = CommonUtils.normalizeGearName(clean);
         if (clean && !uniqueList.some(i => {
           const normExisting = CommonUtils.normalizeGearName(i.name);
@@ -313,7 +313,7 @@ class MissionPlanner {
             else if (lowCat.includes('base')) catType = 'base';
           }
 
-          uniqueList.push({ 
+          uniqueList.push({
             name: nameWithIcon, weight: est.weight,
             isConsumable: itemIsConsumable, isWorn: itemIsWorn,
             categoryType: catType,
