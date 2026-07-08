@@ -26,10 +26,11 @@ can we make the advice-content.js into a json structure? and move it to our conf
 saved locations 
  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
  - make  full screen button  and it should be small, to the top right of the dialog next to the X button  
+ - favourite element , open location on map doesn´t work
+ - we have the discoverty  ✅ SELECT ALL SPOTS  and x unique travel spots identified , integrated on the table or scroll view,  replicate the n the favourite table  and remove the deprecated ALL checkbox
+ - discovery tab shows teh view all on map button shows at the bottom of the table. we need to match the favourite tab , we show that button next to the search/(filter)
+ - discovery view element on map doesn´t work
 
- 
- - when click on search area (discovery items) we get    [BUCKET-V2] Landmarks: Received 15 candidates. srcdoc:1911:21
-OSM scan found 15 landmarks. , 🔴 Server-Side Failure: Landmarks Scan srcdoc:1946:19 Message: item is not defined . it seems we load the data but we can´t display it ?
 
  - Source map error: Error: URL constructor:  is not a valid URL.
 Stack in the worker:resolveSourceMapURL@resource://devtools/client/shared/source-map-loader/utils/fetchSourceMap.js:56:22
@@ -37,8 +38,7 @@ getOriginalURLs@resource://devtools/client/shared/source-map-loader/source-map.j
 workerHandler/</<@resource://devtools/client/shared/worker-utils.js:115:52
 workerHandler/<@resource://devtools/client/shared/worker-utils.js:113:13
 
-Resource URL: about:srcdoc
-Source Map URL: 
+- component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
 
 dashboard
  - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
@@ -51,6 +51,8 @@ system options, remove teh pro badge on the open map, and rename it to just map,
 Preferences
   - correct place of the full screen icon
   - tint selected group works for 
+  - create a table row view and allow the user to toggle betweem them  (put this segemneted control aside of the search input  component)
+
 
 
 ⚙️ PACK LIST OPTIMIZER´s    
