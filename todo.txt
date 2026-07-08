@@ -24,7 +24,6 @@ Login,
 can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
 saved locations 
- - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
  - make  full screen button  and it should be small, to the top right of the dialog next to the X button  
  - favourite element , open location on map doesn´t work
  - we have the discoverty  ✅ SELECT ALL SPOTS  and x unique travel spots identified , integrated on the table or scroll view,  replicate the n the favourite table  and remove the deprecated ALL checkbox
@@ -37,6 +36,8 @@ Stack in the worker:resolveSourceMapURL@resource://devtools/client/shared/source
 getOriginalURLs@resource://devtools/client/shared/source-map-loader/source-map.js:75:24
 workerHandler/</<@resource://devtools/client/shared/worker-utils.js:115:52
 workerHandler/<@resource://devtools/client/shared/worker-utils.js:113:13
+ - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
+
 
 - component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
 

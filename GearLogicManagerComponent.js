@@ -127,7 +127,15 @@ const GearLogicManagerComponent = {
 
     const getStylesForTemp = (temp) => {
       const val = getTempValueFromLabel(temp);
-      const styles = getTempStyles(val);
+      // `getTempStyles` is defined in Config_App.js:95 and exported via
+      // `window.getTempStyles` on line 123 (client-only — Config.js does
+      // NOT export it for server-side). When AppGlobals.getGearLogicHtml
+      // invokes render() server-side, the previous bare `getTempStyles(val)`
+      // threw ReferenceError → the try/catch in getGearLogicHtml swallowed
+      // it as "Failed to generate logic view.". Pattern mirrors the
+      // sibling `globalThis.X || []` defensive lookup for UNIFIED_TEMP_RANGES
+      // in this same file (also cross-referenced by getStylesForTemp).
+      const styles = globalThis.getTempStyles?.(val) || { bg: '', border: '', text: '' };
       styles.icon = getTempIconFromLabel(temp);
       return styles;
     };
