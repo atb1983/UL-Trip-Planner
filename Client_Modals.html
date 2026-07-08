@@ -248,12 +248,15 @@
     // Call server logout endpoint
     fetch('/api/auth/logout', { method: 'POST' })
       .then(() => {
-        window.location.href = '/landing.html';
+        // Redirect to the login page (the established post-logout destination
+        // in this codebase). The marketing landing page (/landing.html) is
+        // not served on the GAS deployment and failed for signed-out users.
+        window.location.href = '/';
       })
       .catch(err => {
         console.error('Logout error:', err);
         // Still redirect even if server call fails
-        window.location.href = '/landing.html';
+        window.location.href = '/login.html';
       });
   }
   window.globalLogout = globalLogout;
@@ -829,7 +832,9 @@
         if (btn) btn.disabled = false;
         if (status === 200) {
           if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
-          setTimeout(() => { window.location.href = '/landing.html'; }, 1500);
+          // Redirect to login (post-logout destination). /landing.html is the
+          // marketing page and is not served on the GAS deployment.
+          setTimeout(() => { window.location.href = '/login.html'; }, 1500);
         } else {
           if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
         }
