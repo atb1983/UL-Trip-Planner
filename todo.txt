@@ -3,6 +3,7 @@
 - can you create some basic assets? like branding icon and logo that I can use in other platforms? can you put them on the assets folder perhaps?
 - take a look to the structure of the project. naming of the files etc. and give me some suggestions to improve it
 - appglobals is a god file. I wonder if we can apply solid principles there
+- make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 
 dashboard´s tooltips sometimes they are shown behind other elements on the UI
 
@@ -25,7 +26,7 @@ saved locations dialog
 
  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
 
-
+ma
 
 dashboard
  - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
