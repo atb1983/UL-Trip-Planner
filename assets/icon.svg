@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Trip Dialed">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4faafb"/>
+      <stop offset="55%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="peakFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+    <linearGradient id="peakBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.62"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff3a3"/>
+      <stop offset="60%" stop-color="#ffd700"/>
+      <stop offset="100%" stop-color="#f1c40f"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded square background -->
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+
+  <!-- Subtle starfield in the sky -->
+  <g fill="#ffffff" opacity="0.55">
+    <circle cx="100" cy="120" r="1.6"/>
+    <circle cx="180" cy="80"  r="1.2"/>
+    <circle cx="320" cy="100" r="1.4"/>
+    <circle cx="420" cy="160" r="1.2"/>
+  </g>
+
+  <!-- Sun -->
+  <circle cx="368" cy="144" r="32" fill="url(#sun)"/>
+
+  <!-- Back mountain (taller) -->
+  <path d="M 288 112 L 448 352 L 128 352 Z" fill="url(#peakBack)"/>
+
+  <!-- Front mountain (shorter, in front) -->
+  <path d="M 176 192 L 304 368 L 48 368 Z" fill="url(#peakFront)"/>
+</svg>
