@@ -43,9 +43,16 @@ const GearLogicService = {
     };
 
     return sheetValues.slice(1).map(row => {
-      const activity = idx.act !== -1 ? row[idx.act] : (row[0] || "");
-      const temp = idx.temp !== -1 ? row[idx.temp] : (row[1] || "");
-      const loadout = idx.loadout !== -1 ? (row[idx.loadout] || SLEEP_MODE_COMFORT) : (row[2] || SLEEP_MODE_COMFORT);
+      // Defensively coerce sparse / short sheet rows to empty strings so
+      // downstream `.activity.replace(...)` and `.toLowerCase()` calls
+      // never receive `undefined` and throw a TypeError from inside the
+      // server's `try/catch` in `getGearLogicHtml` (which would surface
+      // as 'Failed to generate logic view.' in the modal). The ternary
+      // kept its `idx.X !== -1 ? row[idx.X] : ...` shape but now the
+      // `|| ""` coalesces `undefined` as well as `null`/`""`.
+      const activity = (idx.act !== -1 ? row[idx.act] : row[0]) || "";
+      const temp = (idx.temp !== -1 ? row[idx.temp] : row[1]) || "";
+      const loadout = (idx.loadout !== -1 ? (row[idx.loadout] || SLEEP_MODE_COMFORT) : (row[2] || SLEEP_MODE_COMFORT)) || SLEEP_MODE_COMFORT;
       const key = `${activity}_${temp}_${loadout}`.toLowerCase().replace(/\s+/g, '');
       
       return {
@@ -76,7 +83,12 @@ const GearLogicService = {
     if (!sheetValues || sheetValues.length < 2) return [];
 
     const overrides = clientOverrides || {};
-    const actClean = currentActivity.toLowerCase().trim();
+    // Default-parameter values only kick in when the argument is
+    // `undefined`, NOT `null`. A client that explicitly passes
+    // `currentActivity: null` (e.g. when no trip is selected) would
+    // otherwise throw `null.toLowerCase()` and trip the catch in
+    // `getGearLogicHtml` ("Failed to generate logic view."). Coerce.
+    const actClean = (currentActivity || 'hiking').toString().toLowerCase().trim();
     const rules = [];
 
     const headerIndices = [];
