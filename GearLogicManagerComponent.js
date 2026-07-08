@@ -1609,6 +1609,14 @@ const GearLogicManagerComponent = {
           transform: scale(0.9) !important;
         }
         .glm-stat-badge {
+
+        /* glm-toggle-settings-btn active (panel shown) */
+        .glm-settings-toggle-btn.active {
+          background: rgba(46, 204, 113, 0.15) !important;
+          border: 1px solid rgba(46, 204, 113, 0.5) !important;
+          color: #2ecc71 !important;
+          box-shadow: 0 0 8px rgba(46, 204, 113, 0.3);
+        }
           display: inline-flex !important;
           align-items: center !important;
           gap: 6px !important;
@@ -2692,26 +2700,6 @@ const GearLogicManagerComponent = {
     };
   }
 
-  if (typeof window.globalBulkDuplicateRules !== 'function') {
-    window.globalBulkDuplicateRules = async function () {
-      const sel = _glmSelectedCbs();
-      if (!sel.length) { _glmToast('No rules selected.', 'warn'); return; }
-      for (const cb of sel) {
-        const section = cb.dataset.section, key = cb.dataset.key;
-        if (!section || !key) continue;
-        await new Promise((resolve) => {
-          try {
-            google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler((e) => { console.warn('[GLM] copyLogicRule fail', section, key, e); resolve(); })
-              .copyLogicRule(section, key);
-          } catch (e) { resolve(); }
-        });
-      }
-      _glmToast('Duplicated ' + sel.length + ' rule(s). Refreshing…', 'success');
-      if (typeof window.globalTriggerRefresh === 'function') window.globalTriggerRefresh();
-    };
-  }
 
   if (typeof window.globalBulkPreviewRules !== 'function') {
     window.globalBulkPreviewRules = function () {

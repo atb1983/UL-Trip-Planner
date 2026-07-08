@@ -14495,7 +14495,7 @@ if (typeof window !== 'undefined') {
               //    rebuilding the whole modal. Avoids scroll-position loss
               //    and the innerHTML flash. ──
               const isSleepRule = savedIsSleep !== undefined ? !!savedIsSleep : (newGear.pad !== undefined);
-              newGear.key = newGear.key || window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort');
+              newGear.key = newGear.key || (typeof window.globalBuildRuleKey === 'function' ? window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort') : (newGear.key || null));
               if (typeof window.globalSoftInsertRuleRow === 'function') {
                 window.globalSoftInsertRuleRow(newGear, isSleepRule);
               } else if (typeof loadGearLogicManager === 'function') {
@@ -16070,6 +16070,116 @@ if (typeof window !== 'undefined') {
     }  };
 
   // Bulk preview selected rules
+  // --- Soft refresh helpers -----------------------------------------
+  // Replaces `loadGearLogicManager()` (full innerHTML rewrite) after
+  // CRUD ops with surgical DOM updates. Preserves scroll + selection
+  // and skips the iframe re-eval flash. Server contract unchanged.
+  window.globalBuildRuleKey = function (activity, temp, loadout) {
+    return ((activity || 'all') + '_' + (temp || 'any') + '_' + (loadout || 'comfort')).toLowerCase().replace(/\s+/g, '');
+  };
+  window.globalRuleKeyForRule = function (rule) {
+    return window.globalBuildRuleKey(rule.activity, rule.temp, rule.loadout);
+  };
+
+  window.globalSoftInsertRuleRow = function (rule, isSleep) {
+    var doc = document;
+    var iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+    if (!rule.key) rule.key = window.globalRuleKeyForRule(rule);
+
+    var renderFn = (window.parent && window.parent.GearLogicManagerComponent) ? window.parent.GearLogicManagerComponent
+                 : (window.GearLogicManagerComponent || (window.parent && window.parent.GearLogicManagerComponent));
+    if (typeof renderFn !== 'object' || typeof renderFn.renderSingleRow !== 'function') {
+      console.warn('[LOGIC TUNER] GearLogicManagerComponent.renderSingleRow not available; soft-insert aborted.');
+      return false;
+    }
+    var rowHtml = renderFn.renderSingleRow(rule, 0, !!isSleep, false);
+    var tempDiv = doc.createElement('table');
+    tempDiv.innerHTML = '<tbody>' + rowHtml + '</tbody>';
+    var newRowNode = tempDiv.querySelector('tr');
+    if (!newRowNode) {
+      console.warn('[LOGIC TUNER] renderSingleRow did not produce a <tr>; soft-insert aborted.');
+      return false;
+    }
+    newRowNode.setAttribute('data-key', rule.key);
+
+    var tbodyClass = isSleep ? '.sleep-tab-content table tbody' : '.clothing-tab-content table tbody';
+    var tabTbody = doc.querySelector(tbodyClass);
+    if (tabTbody) {
+      tabTbody.appendChild(newRowNode.cloneNode(true));
+    }
+    var sections = doc.querySelectorAll(isSleep ? '.grouped-mode-section' : '.grouped-activity-section');
+    var headerNeedle = (rule.activity || '').toUpperCase().trim();
+    sections.forEach(function (sec) {
+      var h3 = sec.querySelector('h3');
+      if (!h3) return;
+      var txt = h3.textContent.toUpperCase();
+      if (headerNeedle && (txt === headerNeedle || txt.indexOf(headerNeedle + ' ') !== -1 || txt.indexOf(' ' + headerNeedle) !== -1)) {
+        var secTbody = sec.querySelector('table tbody');
+        if (secTbody) secTbody.appendChild(newRowNode.cloneNode(true));
+      }
+    });
+
+    try {
+      if (typeof window.globalSortLogicTableByDefault === 'function') window.globalSortLogicTableByDefault();
+      if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+    } catch (_) {}
+    return true;
+  };
+
+  window.globalSoftCloneRuleRow = function (sourceKey, targetKey) {
+    var doc = document;
+    var iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+    var sources = doc.querySelectorAll('[data-key="' + sourceKey + '"]');
+    if (sources.length === 0) return false;
+    var clone = sources[0].cloneNode(true);
+    clone.setAttribute('data-key', targetKey);
+    clone.id = (clone.id || '').replace(sourceKey, targetKey) || ('logic-row-' + targetKey);
+    sources.forEach(function (s) { s.parentNode && s.parentNode.insertBefore(clone.cloneNode(true), s.nextSibling); });
+    try {
+      if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+    } catch (_) {}
+    return true;
+  };
+
+  window.globalSoftDeleteBulk = function (selectedCbs, activeSection) {
+    var doc = document;
+    var iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+    var removedKeys = [];
+    (selectedCbs || []).forEach(function (cb) {
+      var key = cb.getAttribute && cb.getAttribute('data-key');
+      if (!key) return;
+      var rows = doc.querySelectorAll('[data-key="' + key + '"]');
+      rows.forEach(function (r) { r.parentNode && r.parentNode.removeChild(r); });
+      removedKeys.push(key);
+    });
+    if (window.globalPreferenceManager) {
+      var logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+      removedKeys.forEach(function (k) { delete logicOverrides[k]; });
+      window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+    } else {
+      try {
+        var current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+        removedKeys.forEach(function (k) { delete current[k]; });
+        localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+      } catch (e) { /* ignore */ }
+    }
+    var cache = (activeSection === 'sleep')
+      ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
+      : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
+    removedKeys.forEach(function (k) {
+      for (var i = cache.length - 1; i >= 0; i--) {
+        if (cache[i] && cache[i].key === k) cache.splice(i, 1);
+      }
+    });
+    try {
+      if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+    } catch (_) {}
+    return removedKeys.length;
+  };
   window.globalBulkPreviewRules = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
