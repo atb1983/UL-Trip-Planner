@@ -20,14 +20,9 @@ async function handleFirstRun() {
     globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…');
   }
   let hasServerData = false;
-  if (typeof google !== 'undefined' && google.script && google.script.run) {
+  if (typeof window.API !== 'undefined' && window.API.rpc) {
     try {
-      hasServerData = await new Promise((resolve) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(() => resolve(false))
-          .hasUserGearData();
-      });
+      hasServerData = await window.API.rpc('hasUserGearData').catch(() => false);
     } catch (e) {
       console.warn("Error checking server for gear data:", e);
     }
@@ -900,12 +895,7 @@ async function globalImportSampleData(onProgress) {
 
   reportProgress(30, "Caching Clothing systems...");
   await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Clothing & Activities', clothing2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Clothing & Activities', clothing2D);
   await new Promise(r => setTimeout(r, 400));
 
   // --- 2. SLEEP SYSTEM ---
@@ -921,12 +911,7 @@ async function globalImportSampleData(onProgress) {
 
   reportProgress(80, "Caching Sleep systems...");
   await window.GearDataImporter.cacheData('Sleep System', sleepData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Sleep System', sleep2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Sleep System', sleep2D);
   await new Promise(r => setTimeout(r, 400));
 
   // Master gear (atb1983's Pack) is intentionally NOT imported here. The
@@ -978,12 +963,7 @@ async function globalImportMasterGearSample(onProgress) {
 
   reportProgress(60, "Caching Master Gear Pack...");
   await window.GearDataImporter.cacheData('Master Gear', masterData);
-  await new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)
-      .seedCategoryServer('Master Gear', master2D);
-  });
+  await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
   await new Promise(r => setTimeout(r, 400));
 
   reportProgress(100, "Master Gear Pack ready!");

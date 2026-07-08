@@ -1061,13 +1061,12 @@
   function fetchPluginTiers() {
     return new Promise(resolve => {
       try {
-        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        if (typeof window.API === 'undefined' || typeof window.API.rpc !== 'function') {
           return resolve({});
         }
-        google.script.run
-          .withSuccessHandler(res => resolve(res || {}))
-          .withFailureHandler(() => resolve({}))
-          .getPluginTiers();
+        window.API.rpc('getPluginTiers')
+          .then(res => resolve(res || {}))
+          .catch(() => resolve({}));
       } catch (e) {
         resolve({});
       }

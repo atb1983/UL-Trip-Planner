@@ -37,10 +37,10 @@ function globalRenderRecentLocationsComponent(containerId) {
   container.classList.remove('hidden');
 
   // Performance: Defer history hydration to free up the thread for immediate input field display.
-  setTimeout(() => {
+  setTimeout(async () => {
     if (container.classList.contains('hidden')) return;
-    google.script.run
-    .withSuccessHandler(enrichedLocations => {
+    try {
+      const enrichedLocations = await window.API.rpc('getEnrichedRecentLocations', coords.lat, coords.lon);
       if (enrichedLocations && enrichedLocations.length > 0) {
         // Filter out the current input value to hide it from the "Recent" list if it's already "in use"
         const currentInputVal = document.getElementById('loc-in')?.value.toLowerCase().trim();
@@ -89,8 +89,10 @@ function globalRenderRecentLocationsComponent(containerId) {
       } else {
         container.classList.add('hidden');
       }
-    })
-    .getEnrichedRecentLocations(coords.lat, coords.lon);
+    } catch (err) {
+      console.error('[RecentLocations] getEnrichedRecentLocations failed:', err);
+      container.classList.add('hidden');
+    }
   }, 350);
 }
 
@@ -144,14 +146,14 @@ function globalDeleteRecentLocation(e, name) {
   }
 
   // 3. Server-side update
-  google.script.run
-    .withSuccessHandler(res => {
+  window.API.rpc('deleteRecentLocation', name)
+    .then(res => {
       if (res && res.success) {
         if (chip) chip.remove();
         if (window.globalShowToast) window.globalShowToast("History Updated");
       }
     })
-    .deleteRecentLocation(name);
+    .catch(err => console.warn('[RecentLocations] deleteRecentLocation failed:', err));
 }
 window.globalDeleteRecentLocation = globalDeleteRecentLocation;
 window.globalRenderRecentLocationsComponent = globalRenderRecentLocationsComponent;

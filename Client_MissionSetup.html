@@ -214,8 +214,8 @@ window.addEventListener('load', function() {
 
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
-  google.script.run
-    .withSuccessHandler(function(state) {
+  window.API.rpc('getLastMissionState')
+    .then(function(state) {
       const showDashboard = true;
       clearInterval(tipCycle);
       clearInterval(bootInterval);
@@ -416,12 +416,11 @@ window.addEventListener('load', function() {
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
-    .withFailureHandler(function(err) {
+    .catch(function(err) {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
       globalHandleGlobalError(err);
-    })
-    .getLastMissionState();
+    });
 });
 
 /**
@@ -532,8 +531,8 @@ window.globalConfirmDeleteActiveTrip = function() {
   if (window.globalGenerateInspiration) window.globalGenerateInspiration(false);
 
   // 3. Inform server (silent)
-  if (typeof google !== 'undefined' && google.script) {
-    google.script.run.withFailureHandler(()=>{}).setMissionLockState(false);
+  if (typeof window.API !== 'undefined' && window.API.rpc) {
+    window.API.rpc('setMissionLockState', false).catch(() => {});
   }
 
   globalShowToast("🗑️ Active trip deleted.");
@@ -591,7 +590,7 @@ window.globalConfirmStartFreshTrip = function() {
   });
 
   // Silent background cleanup - suppress timeout errors for user convenience
-  google.script.run.setMissionLockState(false);
+  window.API.rpc('setMissionLockState', false).catch(() => {});
 
   // Optimistic UI transition: ensure setup screens are visible and jump to step 1
   document.getElementById('result-view').classList.add('hidden');
@@ -738,8 +737,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // ── API Key Check: prevent using fallback key for non-developer users ──
   const doRpcCall = () => {
   try {
-    google.script.run // No change here
-      .withSuccessHandler(r => {
+    window.API.rpc('getGearData', { activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours })
+      .then(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
         // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
@@ -748,12 +747,12 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 
         console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
         globalDraw(r, targetTab); // No change here
-        if (callback) callback(); })
-      .withFailureHandler(err => {
+        if (callback) callback();
+      })
+      .catch(err => {
         if (progressInterval) clearInterval(progressInterval);
         console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
-      })
-      .getGearData({ activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours });
+      });
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
     globalHandleGlobalError(e);

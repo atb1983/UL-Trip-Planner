@@ -344,35 +344,40 @@
   /**
    * Automated Image Recon: Searches Unsplash for a high-quality photo of the location.
    */
-  window.globalSearchUnsplashForTrip = function () {
+  window.globalSearchUnsplashForTrip = async function () {
     const loc = lastApiResult?.weather?.location || lastApiResult?.cityInput || "mountain";
     globalShowToast(`📡 Searching Unsplash for "${loc}"...`);
 
-    google.script.run
-      .withSuccessHandler(url => {
-        if (url) {
-          document.getElementById('trip-photo-url').value = url;
-          document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
-          globalUpdateJournalPhotoPreview();
-          globalDebouncedSaveJournalDraft();
-          globalShowToast("📸 Photo updated from Unsplash!");
-        } else {
-          globalShowToast("⚠️ No matching photos found.", "error");
-        }
-      })
-      .searchUnsplash(loc);
+    try {
+      const url = await window.API.rpc('searchUnsplash', loc);
+      if (url) {
+        document.getElementById('trip-photo-url').value = url;
+        document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
+        globalUpdateJournalPhotoPreview();
+        globalDebouncedSaveJournalDraft();
+        globalShowToast("📸 Photo updated from Unsplash!");
+      } else {
+        globalShowToast("⚠️ No matching photos found.", "error");
+      }
+    } catch (err) {
+      console.error('[Journal] searchUnsplash failed:', err);
+      globalShowToast("⚠️ Unsplash search failed.", "error");
+    }
   };
 
   /**
    * Sharing Handlers: Fixes Uncaught TypeError by providing global definitions.
    */
-  function globalShareAdventureNarrative() {
+  async function globalShareAdventureNarrative() {
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     if (!lastApiResult) return globalShowToast("No trip data available to share.");
 
-    google.script.run
-      .withSuccessHandler(text => { if (text) copyToClipboard(text, "Social summary copied! 📋"); })
-      .getShortAdventureNarrative(draft, lastApiResult);
+    try {
+      const text = await window.API.rpc('getShortAdventureNarrative', draft, lastApiResult);
+      if (text) copyToClipboard(text, "Social summary copied! 📋");
+    } catch (err) {
+      console.error('[Journal] getShortAdventureNarrative failed:', err);
+    }
   }
   window.globalShareAdventureNarrative = globalShareAdventureNarrative;
 
@@ -395,22 +400,21 @@
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('generateSocialShareHtml', draft, lastApiResult)
+      .then(html => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
         if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
         globalHandleGlobalError(err);
-      })
-      .generateSocialShareHtml(draft, lastApiResult);
+      });
   }
   window.globalShareAdventure = globalShareAdventure;
 
@@ -1119,8 +1123,8 @@
 
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
 
-    google.script.run
-      .withSuccessHandler(narrative => {
+    window.API.rpc('getAdventureNarrative', draft, lastApiResult)
+      .then(narrative => {
         if (!narrative) {
           section.classList.add('hidden');
           return;
@@ -1134,7 +1138,7 @@
           if (content) content.style.maxHeight = content.scrollHeight + 'px';
         }
       })
-      .getAdventureNarrative(draft, lastApiResult);
+      .catch(err => console.warn('[Journal] getAdventureNarrative failed:', err));
   };
 
   /**

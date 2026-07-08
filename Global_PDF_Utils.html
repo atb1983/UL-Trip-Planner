@@ -38,9 +38,9 @@ function globalDownloadJournalOnlyPdf(event) {
   const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
   cleanResult.journal = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportJournalOnlyPdf', cleanResult)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
         btn.innerText = originalText;
@@ -54,8 +54,7 @@ function globalDownloadJournalOnlyPdf(event) {
       btn.innerText = originalText;
       btn.disabled = false;
     })
-    .withFailureHandler(err => { alert("PDF Export failed: " + (err.message || err)); btn.innerText = originalText; btn.disabled = false; })
-    .exportJournalOnlyPdf(cleanResult);
+    .catch(err => { alert("PDF Export failed: " + (err && err.message || err)); btn.innerText = originalText; btn.disabled = false; });
 }
 window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
 
@@ -81,9 +80,9 @@ function globalDownloadTripSummary(event) {
   cleanResult.journal = draft;
   cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportMissionPdf', cleanResult)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
         if (btn) { btn.innerText = originalText; btn.disabled = false; }
@@ -95,11 +94,10 @@ function globalDownloadTripSummary(event) {
       _downloadPdfFromBase64(base64, `Trip_Report_${actName}_${dateStr}.pdf`);
       if (btn) { btn.innerText = originalText; btn.disabled = false; }
     })
-    .withFailureHandler(err => {
-      alert("PDF Export failed: " + (err.message || err));
+    .catch(err => {
+      alert("PDF Export failed: " + (err && err.message || err));
       if (btn) { btn.innerText = originalText; btn.disabled = false; }
-    })
-    .exportMissionPdf(cleanResult);
+    });
 }
 window.globalDownloadTripSummary = globalDownloadTripSummary;
 
@@ -125,9 +123,9 @@ function globalDownloadHistoryLogPdf(index, event) {
     btn.disabled = true;
   }
 
-  google.script.run
-    .withSuccessHandler(base64 => {
-      if (typeof base64 === 'object' && base64.error) {
+  window.API.rpc('exportJournalOnlyPdf', logEntry)
+    .then(base64 => {
+      if (typeof base64 === 'object' && base64 && base64.error) {
         console.error("PDF Generation Error:", base64);
         alert("PDF Export failed: " + base64.error);
       } else {
@@ -139,11 +137,10 @@ function globalDownloadHistoryLogPdf(index, event) {
         btn.disabled = false;
       }
     })
-    .withFailureHandler(err => {
-      alert("PDF Export failed: " + (err.message || err));
+    .catch(err => {
+      alert("PDF Export failed: " + (err && err.message || err));
       if (btn) { btn.innerHTML = originalContent; btn.disabled = false; }
-    })
-    .exportJournalOnlyPdf(logEntry);
+    });
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 </script>
