@@ -327,7 +327,7 @@ window.NUTRITION_CONFIG = {
         // Redirect to the login page (the established post-logout destination
         // in this codebase). The marketing landing page (/landing.html) is
         // not served on the GAS deployment and failed for signed-out users.
-        window.location.href = '/login.html';
+        window.location.href = '/';
       })
       .catch(err => {
         console.error('Logout error:', err);
