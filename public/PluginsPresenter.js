@@ -121,7 +121,19 @@ const PluginsPresenter = {
     } else if (plugin.isConfigured) {
       statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`;
     } else if (statusIsDemo) {
-      statusIndicator = `<div class="plugin-status" style="background-color: #f1c40f; color: #000;">DEMO</div>`;
+      // Phase 13.7 — mirror of PluginsPresenter.js change: make the DEMO
+      // chip clickable so users can jump straight to Preferences → API
+      // Keys from the plugin catalog. The handler comes from
+      // PluginKeyAvailability (Global_Core.html) so the routing lives
+      // in one place; if the helper hasn't loaded yet, we omit the
+      // onclick attribute entirely (instead of `onclick=""`) so strict
+      // CSP sites don't flag an empty event handler attribute. cursor:
+      // pointer still announces the affordance.
+      const badgeClickHandler = (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.getBadgeClickHandler === 'function')
+        ? window.PluginKeyAvailability.getBadgeClickHandler()
+        : '';
+      const onclickAttr = badgeClickHandler ? ` onclick="${badgeClickHandler}"` : '';
+      statusIndicator = `<div class="plugin-status" style="background-color: #f1c40f; color: #000; cursor: pointer;" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>DEMO</div>`;
     } else {
       statusIndicator = `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`;
     }
