@@ -163,8 +163,8 @@
 
     const viewMode = localStorage.getItem('agm-view-mode') || 'list';
     const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getAllGearHtml', viewMode, weightUnit)
+      .then(html => {
         cachedAllGearHtml = html;
         container.innerHTML = html;
         window.globalSyncIframeContext(container);
@@ -176,10 +176,9 @@
         try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
         try { window.wireAgmOnboardTour(); } catch (e) { }
       })
-      .withFailureHandler(err => {
-        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
-      })
-      .getAllGearHtml(viewMode, weightUnit);
+      .catch(err => {
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${(err && err.message) || err}</div>`;
+      });
   };
 
   /**
@@ -212,8 +211,8 @@
     const viewMode = localStorage.getItem('agm-view-mode') || 'list';
     const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
     cachedAllGearHtml = null;
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getAllGearHtml', viewMode, weightUnit)
+      .then(html => {
         cachedAllGearHtml = html;
         // Only replace DOM if it hasn't been modified by the user in the meantime
         const curContainer = document.getElementById('all-gear-manager-root') ||
@@ -230,10 +229,9 @@
           try { window.wireAgmOnboardTour(); } catch (e) { }
         }
       })
-      .withFailureHandler(err => {
-        console.warn('Background gear refresh failed:', err.message);
-      })
-      .getAllGearHtml(viewMode, weightUnit);
+      .catch(err => {
+        console.warn('Background gear refresh failed:', (err && err.message) || err);
+      });
   };
 
   /**
@@ -617,12 +615,7 @@
       const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
 
       if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer('Master Gear', master2D);
-      });
+      await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
 
       if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
       await window.GearDataImporter.cacheData('Master Gear', masterData);
@@ -1034,16 +1027,15 @@
           progressStatus.innerText = `Uploaded ${currentIdx} of ${totalRows} items...`;
         }
 
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('importGearBatch', targetHeaders, batch, isFirst)
+          .then(() => {
             currentIdx += batchSize;
             uploadNextBatch();
           })
-          .withFailureHandler(err => {
-            alert(`Import failed at item ${currentIdx}: ${err.message}`);
+          .catch(err => {
+            alert(`Import failed at item ${currentIdx}: ${(err && err.message) || err}`);
             window.globalCloseImportDialog();
-          })
-          .importGearBatch(targetHeaders, batch, isFirst);
+          });
       }
 
       uploadNextBatch();
@@ -1085,10 +1077,9 @@
         window.globalCloseImportDialog();
       };
 
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .importFullPackWizardLibrary(inputData);
+      window.API.rpc('importFullPackWizardLibrary', inputData)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 
@@ -1185,8 +1176,8 @@
       btnEl.classList.add('active');
     }
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+      .then(() => {
         console.log("Weight type updated for " + itemName + " to " + weightType);
         if (controlEl) {
           controlEl.setAttribute('data-original-val', weightType);
@@ -1202,15 +1193,14 @@
         }
         window.invalidateAllGearCache();
       })
-      .withFailureHandler(err => {
-        console.error("Failed to update weight type for " + itemName + ": " + err.message);
+      .catch(err => {
+        console.error("Failed to update weight type for " + itemName + ": " + ((err && err.message) || err));
         if (controlEl) {
           controlEl.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
           const originalBtn = controlEl.querySelectorAll('.agm-segment-btn')[originalVal];
           if (originalBtn) originalBtn.classList.add('active');
         }
-      })
-      .setGearWeightTypeServer(itemName, weightType);
+      });
   };
 
   window.globalSetGearWeightTypeInline = function (itemName, selectEl, event) {
@@ -1218,8 +1208,8 @@
     const weightType = parseInt(selectEl.value, 10);
     const originalVal = parseInt(selectEl.getAttribute('data-original-val') || '0', 10);
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+      .then(() => {
         console.log("Weight type updated for " + itemName + " to " + weightType);
         selectEl.setAttribute('data-original-val', weightType);
         const row = selectEl.closest('.agm-gear-row');
@@ -1235,11 +1225,10 @@
         }
         window.invalidateAllGearCache();
       })
-      .withFailureHandler(err => {
-        console.error("Failed to update weight type for " + itemName + ": " + err.message);
+      .catch(err => {
+        console.error("Failed to update weight type for " + itemName + ": " + ((err && err.message) || err));
         selectEl.value = originalVal;
-      })
-      .setGearWeightTypeServer(itemName, weightType);
+      });
   };
 
   window.globalBulkWeightTypeAction = function (weightType) {
@@ -1255,8 +1244,8 @@
       FloatingBulkActionsBar.setDisabled(true, 'agm-bulk-actions-bar');
     }
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, 'setWeightType:' + weightType)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
@@ -1265,14 +1254,13 @@
         window.invalidateAllGearCache();
         window.globalSoftRefreshAllGearManager();
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
         }
-        alert(`Bulk action failed: ${err.message}`);
-      })
-      .bulkModifyGearLibraryCsvServer(itemNames, 'setWeightType:' + weightType);
+        alert(`Bulk action failed: ${(err && err.message) || err}`);
+      });
   };
 
   window.globalSelectModalSegment = function (val, btnEl) {
@@ -1325,8 +1313,8 @@
         window.globalShowActionOverlay('\uD83D\uDDD1\uFE0F Deleting "' + itemName + '"...', 'agm-delete-loading-overlay');
       }
 
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('deleteGearItemServer', itemName)
+        .then(() => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-delete-loading-overlay');
           }
@@ -1354,18 +1342,17 @@
           window.globalFilterGearTable();
           window.globalUpdateBulkBarState();
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-delete-loading-overlay');
           }
-          console.error("Failed to delete " + itemName + ": " + err.message);
+          console.error("Failed to delete " + itemName + ": " + ((err && err.message) || err));
           if (row) {
             row.style.opacity = '1';
             row.style.pointerEvents = 'auto';
           }
-          alert("Failed to delete item: " + err.message);
-        })
-        .deleteGearItemServer(itemName);
+          alert("Failed to delete item: " + ((err && err.message) || err));
+        });
     };
 
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
@@ -1441,8 +1428,8 @@
     const spinner = doc.getElementById('agm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(function (items) {
+    window.API.rpc('getGearLibraryFull')
+      .then(items => {
         if (spinner) spinner.classList.add('hidden');
         if (!items || items.length === 0) {
           alert('No gear items found to export.');
@@ -1491,11 +1478,10 @@
         link.click();
         doc.body.removeChild(link);
       })
-      .withFailureHandler(function (err) {
+      .catch(function (err) {
         if (spinner) spinner.classList.add('hidden');
-        alert('Failed to retrieve gear library: ' + err.message);
-      })
-      .getGearLibraryFull();
+        alert('Failed to retrieve gear library: ' + ((err && err.message) || err));
+      });
   };
 
   /**
@@ -1634,8 +1620,8 @@
         window.globalShowActionOverlay(__bulkMsg, 'agm-bulk-action-loading-overlay');
       }
 
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, action)
+        .then(() => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
           }
@@ -1678,7 +1664,7 @@
           window.globalClearBulkGearSelection();
           window.globalFilterGearTable();
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
           }
@@ -1686,9 +1672,8 @@
           if (typeof FloatingBulkActionsBar !== 'undefined') {
             FloatingBulkActionsBar.setDisabled(false);
           }
-          alert(`Bulk action failed: ${err.message}`);
-        })
-        .bulkModifyGearLibraryCsvServer(itemNames, action);
+          alert(`Bulk action failed: ${(err && err.message) || err}`);
+        });
     };
 
     if (action === 'delete') {
@@ -2237,21 +2222,20 @@
       weight: weight
     };
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('editGearItemServer', originalName, updatedItem)
+      .then(() => {
         if (saveSpinner) saveSpinner.remove();
         window.globalSoftRefreshAllGearManager();
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (saveSpinner) saveSpinner.remove();
         // Re-show action buttons and re-enter edit mode on failure
         actionBtns.forEach(btn => { btn.style.display = ''; });
         cell.classList.add('agm-editing-cell');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
-        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
-      })
-      .editGearItemServer(originalName, updatedItem);
+        globalShowToast(`Failed to save changes: ${(err && err.message) || err}`, 'error');
+      });
   };
 </script>
 
