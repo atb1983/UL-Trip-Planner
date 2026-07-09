@@ -1,5 +1,12 @@
 /**
  * GearLogicService: Encapsulates business logic for gear rules and overrides.
+ *
+ * Phase 4: GearRepository.mjs exposes async-only methods (the Node
+ * MongoDB driver is async-only), so every method below that touches
+ * the repo through `repo.getClothingValues()` / `repo.getSleepValues()`
+ * must be declared `async` and `await` the call. The data-shape
+ * contract on the wire is unchanged — every caller still sees the
+ * same array / object — but it now arrives one tick later.
  */
 const GearLogicService = {
   /**
@@ -17,10 +24,11 @@ const GearLogicService = {
 
   /**
    * Compiles the full logic table (Sheet Data + User Overrides).
+   * Phase 4: async (awaits repo.getClothingValues).
    */
-  getClothingLogicData(clientOverrides = {}) {
+  async getClothingLogicData(clientOverrides = {}) {
     const repo = ServiceRegistry.getGearRepository();
-    const sheetValues = repo.getClothingValues();
+    const sheetValues = await repo.getClothingValues();
     if (!sheetValues || sheetValues.length < 2) return [];
 
     const overrides = clientOverrides || {};
@@ -68,7 +76,7 @@ const GearLogicService = {
         shoes: idx.shoes !== -1 ? row[idx.shoes] : (row[8] || "-"),
         gloves: idx.gloves !== -1 ? row[idx.gloves] : (row[9] || "-"),
         accessories: idx.acc !== -1 ? row[idx.acc] : (row[10] || "-"),
-        dog: idx.dog !== -1 ? row[idx.dog] : (row[11] || "-"),
+        dog: idx.dog !== -1 ? (row[idx.dog] || "-") : (row[11] || "-"),
         override: overrides[key] || null
       };
     });
@@ -76,10 +84,11 @@ const GearLogicService = {
 
   /**
    * Compiles the sleep logic table (Sheet Data + User Overrides).
+   * Phase 4: async (awaits repo.getSleepValues).
    */
-  getSleepLogicData(clientOverrides = {}, currentActivity = 'hiking') {
+  async getSleepLogicData(clientOverrides = {}, currentActivity = 'hiking') {
     const repo = ServiceRegistry.getGearRepository();
-    const sheetValues = repo.getSleepValues();
+    const sheetValues = await repo.getSleepValues();
     if (!sheetValues || sheetValues.length < 2) return [];
 
     const overrides = clientOverrides || {};
@@ -138,16 +147,17 @@ const GearLogicService = {
 
   /**
    * Fetches alternative gear suggestions based on context.
+   * Phase 4: async (awaits repo.getClothingValues / repo.getSleepValues).
    */
-  getAlternatives(section, activity, gearCategoryKey) {
+  async getAlternatives(section, activity, gearCategoryKey) {
     try {
       const repo = ServiceRegistry.getGearRepository();
       let sheetValues;
 
       if (section === 'clothing' || section === 'dog') {
-        sheetValues = repo.getClothingValues();
+        sheetValues = await repo.getClothingValues();
       } else if (section === 'sleep') {
-        sheetValues = repo.getSleepValues();
+        sheetValues = await repo.getSleepValues();
       } else {
         console.warn(`Unsupported section for alternatives: ${section}`);
         return [];
@@ -209,7 +219,9 @@ const GearLogicService = {
               }
 
               if (cleanName && !alternatives.has(cleanName)) {
-                // Look up estimated weight to allow for comparative tuning in the UI
+                // Look up estimated weight to allow for comparative tuning in the UI.
+                // planner._getEstimatedWeight is a pure function — no repo I/O — so we
+                // can call it synchronously without blocking.
                 const planner = ServiceRegistry.getMissionPlanner({});
                 const est = planner._getEstimatedWeight(cleanName, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, {});
 
@@ -232,9 +244,10 @@ const GearLogicService = {
 
   /**
    * Generates the Logic Manager HTML.
+   * Phase 4: async (awaits getClothingLogicData which itself awaits the repo).
    */
-  getLogicManagerHtml(clientOverrides) {
-    const rules = this.getClothingLogicData(clientOverrides);
+  async getLogicManagerHtml(clientOverrides) {
+    const rules = await this.getClothingLogicData(clientOverrides);
     return GearLogicManagerComponent.render(rules);
   }
 };
