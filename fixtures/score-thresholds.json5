@@ -1,0 +1,173 @@
+// =============================================================================
+//  SCORE THRESHOLDS — Single source of truth for every advisory / safety
+//                    threshold the planner, weather processor, and
+//                    situation-report view consult to color alerts.
+// =============================================================================
+//
+//  It is inlined by `server/build-html.js → inlineScoreThresholdsConfig`
+//  into every served HTML page as
+//    <script>window.SCORE_THRESHOLDS = {...};</script>
+//  Consumers (WeatherProcessingService, AdviceEngine, SituationReportView,
+//  LogisticsEvaluator, Client_ResultDisplay, Global_Core, MissionPlanner)
+//  read this global first and fall back to APP_CONSTANTS.SCORE_THRESHOLDS
+//  (server-side mirror in Config.js) for non-browser contexts.
+//
+//  ────────────────────────────────────────────────────────────────────────
+//  SCHEMA CHEAT SHEET  (read this before editing)
+//  ────────────────────────────────────────────────────────────────────────
+//
+//  All values are NUMBERS (the planner compares them with `>=`, `<`, `<=`,
+//  `>`, `===` against forecast slot readings). Units:
+//    - WIND_*    : km/h
+//    - RAIN_*    : percent (0-100)
+//    - THERMAL_* : °C
+//    - UVI_*     : UV index (0-15+)
+//    - PENALTY_* : score points to deduct from the 100-point baseline
+//    - *PENALTY_FACTOR : multiplier applied to a delta (e.g. wind excess)
+//    - *TARGET_WEIGHT  : kilograms
+//
+//  Each section has a brief comment header explaining what the keys gate.
+//  Audit-friendly because every magic number the user ever wants to retune
+//  lives in one place — the planner's behaviour is fully derived from this
+//  file plus the weather-gear-config.json5 trigger engine.
+//
+//  ────────────────────────────────────────────────────────────────────────
+//  EDITING TIPS
+//  ────────────────────────────────────────────────────────────────────────
+//    • Retune a threshold? Change the number. The mirror in Config.js will
+//      be regenerated from this file on the next refactor pass — do NOT
+//      edit both sides; this file is the source of truth.
+//    • Add a new threshold? Add it to the matching section, then mirror
+//      in Config.js (the server-side fallback) and add the consumer call
+//      site. The WeatherProcessingService unit tests pin the key set
+//      exhaustively so a new key is caught if the test count doesn't
+//      change.
+//    • Validate with:  node server/build-html.js  (the build script will
+//                       surface any parse error from this JSON5 file).
+//
+//  ────────────────────────────────────────────────────────────────────────
+//
+{
+  _meta: {
+    description: "Single source of truth for advisory / safety thresholds that gate every planner alert, weather tooltip, and safety-score penalty.",
+    schemaVersion: "1.0.0",
+    consumedBy: [
+      "WeatherProcessingService.determineWeatherBasedExtras",
+      "WeatherProcessingService.calculateAlertColor (tooltip colouring)",
+      "WeatherProcessingService.chooseAlertIcon",
+      "AdviceEngine.ThermalAdvice / WindAdvice / RainAdvice / UVAdvice / TerrainAdvice / CampingAdvice / TickAdvice",
+      "AdviceEngine.summarizeDayHazards (forecast summary)",
+      "LogisticsEvaluator._prepareData (clothing/weather icon selection)",
+      "SituationReportView.colorizeMetrics / getMetricIcon",
+      "Client_ResultDisplay.colorizeMetric (compact dashboard)",
+      "Global_Core globalDetermineHeatmap (inline-tooltip driver)",
+      "MissionPlanner.plan (UL target weight + pack weight limit)",
+    ],
+    seeAlso: [
+      "fixtures/weather-gear-config.json5 — sibling SOT for the weather→gear trigger engine (consumes these thresholds)",
+      "fixtures/gear-weight-estimates.json5 — sibling SOT for per-item weight lookups",
+      "fixtures/nutrition-config.json5 — sibling SOT for nutrition/hydration rates (uses PACK_WEIGHT_LIMIT indirectly via consumption calculus)",
+    ],
+    units: {
+      WIND: "km/h",
+      RAIN: "percent (0-100)",
+      THERMAL: "°C",
+      UVI: "UV index (0-15+)",
+      PENALTY: "score points deducted from the 100-point baseline",
+      PENALTY_FACTOR: "multiplier applied to a delta above the threshold",
+      WEIGHT: "kilograms",
+    },
+    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js (line 185+).",
+  },
+
+  // ─── Intensity ─────────────────────────────────────────────────────────
+  // Deduction from the 100-point safety baseline when the user has
+  // selected a high-intensity activity (run / cycle). The value is a
+  // flat score-point penalty; the planner applies it once per trip.
+  INTENSITY_PENALTY: 10,
+
+  // ─── Wind ─────────────────────────────────────────────────────────────
+  // `ADVISORY` colours the wind alert gold + the "Breezy" tooltip.
+  // `CRITICAL`  flips the alert to red + the "GALE" label.
+  // `PENALTY_FACTOR_*` multiplies the km/h excess above ADVISORY (and
+  // CRITICAL) into the safety score deduction. High-intensity trips use
+  // the HIGHER factor (winds are more punishing at higher output).
+  WIND_ADVISORY: 15,
+  WIND_CRITICAL: 30,
+  WIND_PENALTY_FACTOR_NORMAL: 1.0,
+  WIND_PENALTY_FACTOR_HIGH:   1.5,
+
+  // ─── Rain ─────────────────────────────────────────────────────────────
+  // `ADVISORY` fires the "MODERATE RAIN" alert (yellow).
+  // `CRITICAL`  fires the "HEAVY RAIN" / "EXTREME RAIN" alerts (red).
+  // `PENALTY_FACTOR` is a DIVISOR for the rain-% excess (the planner
+  // computes (rain - (ADVISORY - 5)) / PENALTY_FACTOR for the deduction).
+  RAIN_ADVISORY: 20,
+  RAIN_CRITICAL: 40,
+  RAIN_PENALTY_FACTOR: 3.5,
+
+  // ─── Temperature Shifts (Overnight) ───────────────────────────────────
+  // Penalty fires when the temperature delta between mission start and
+  // end exceeds the threshold (overnight mission only).
+  TEMP_SHIFT_THRESHOLD:  8,   // °C
+  TEMP_SHIFT_PENALTY:   10,   // score points
+
+  // ─── Wind Shifts (Overnight) ─────────────────────────────────────────
+  // Same pattern as TEMP_SHIFT but for wind km/h delta.
+  WIND_SHIFT_THRESHOLD: 20,   // km/h
+  WIND_SHIFT_PENALTY:   15,   // score points
+
+  // ─── Severity Penalties ──────────────────────────────────────────────
+  // Per-alert flat deduction. Red (CRITICAL) is much heavier than yellow
+  // (ADVISORY). Forecast alerts only; general/context alerts do not
+  // deduct (per the SafetyScore contract).
+  SEVERITY_RED_PENALTY:    35,
+  SEVERITY_YELLOW_PENALTY: 15,
+
+  // ─── Thermal Thresholds ──────────────────────────────────────────────
+  // The 5-tuple covers the cold-to-hot spectrum used by every alert
+  // engine (AdviceEngine.ThermalAdvice, WeatherProcessingService tooltip
+  // colouring + icon selection, SituationReportView colour ramp).
+  THERMAL_CRITICAL_HIGH:           35,   // °C — extreme heat (🥵)
+  THERMAL_CRITICAL_LOW:             0,   // °C — freezing alert (🧊)
+  THERMAL_FEEL_LOW:                -2,   // °C — "feels like" freezing cutoff
+  THERMAL_ADVISORY_LOW:            10,   // °C — chilly warning (❄️)
+  THERMAL_ADVISORY_HIGH_NORMAL:    30,   // °C — hot advisory (☀️) at low/normal intensity
+  THERMAL_ADVISORY_HIGH_INTENSITY: 25,   // °C — hot advisory (☀️) at high intensity (run/cycle)
+
+  // ─── UV ───────────────────────────────────────────────────────────────
+  // `HIGH`    = SPF 30+ recommended (☀️)
+  // `EXTREME` = SPF 50+ required, technical layers critical (☀️🚨)
+  UVI_HIGH:        8,
+  UVI_EXTREME:    11,
+  UVI_PENALTY_HIGH:    10,
+  UVI_PENALTY_EXTREME: 20,
+
+  // ─── Radiant Heat ────────────────────────────────────────────────────
+  // Penalty fires when the temperature crosses RADIANT_HEAT_TEMP AND
+  // humidity is high. Represents the "feels-like 40°C in direct sun"
+  // reality for sun-exposed activities (e.g. alpine ridges).
+  RADIANT_HEAT_TEMP:    28,   // °C
+  RADIANT_HEAT_PENALTY: 10,   // score points
+
+  // ─── Darkness & Visibility Penalties ─────────────────────────────────
+  // `DARK_START` fires when the trip starts after sunset (verified
+  // against local sunrise/sunset + start timestamp).
+  // `OVERNIGHT_DARK` is a smaller penalty that applies once per overnight
+  // hour (the planner scales it by nightMinutes / 60).
+  // `LOW_VISIBILITY` fires on fog/mist forecasts.
+  // `NO_HEADLAMP` fires when the trip has night activity AND the user
+  // has not added a headlamp to BASE_GEAR.
+  DARK_START_PENALTY:      15,
+  OVERNIGHT_DARK_PENALTY:    5,
+  LOW_VISIBILITY_PENALTY:  10,
+  NO_HEADLAMP_PENALTY:     25,
+
+  // ─── Pack Weight Limits ──────────────────────────────────────────────
+  // `PACK_WEIGHT_LIMIT` is the "amber zone" — pack weight > 7.5kg
+  // shows the warning colour in the briefing.
+  // `UL_TARGET_WEIGHT` is the "ultralight" target — pack weight ≤ 5kg
+  // gets the green "UL" badge in the briefing.
+  PACK_WEIGHT_LIMIT: 7.5,   // kg
+  UL_TARGET_WEIGHT:  5.0,   // kg
+}

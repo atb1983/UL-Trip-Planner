@@ -1,0 +1,166 @@
+// =============================================================================
+//  GEAR WEIGHT ESTIMATES — Single source of truth for per-item weight (kg)
+//                        + icon (emoji) lookups used by the planner to fill
+//                        in missing weights for items the user hasn't
+//                        manually overridden.
+// =============================================================================
+//
+//  It is inlined by `server/build-html.js → inlineGearWeightEstimatesConfig`
+//  into every served HTML page as
+//    <script>window.GEAR_WEIGHT_ESTIMATES = {...};</script>
+//  Consumers (MissionPlanner._getEstimatedWeight, GearLogicService.getAlternatives,
+//  AppGlobals.getSettingsData) read this global first and fall back to
+//  APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES (server-side mirror in Config.js) for
+//  non-browser contexts.
+//
+//  ────────────────────────────────────────────────────────────────────────
+//  SCHEMA CHEAT SHEET  (read this before editing)
+//  ────────────────────────────────────────────────────────────────────────
+//
+//  Top-level keys are category labels (numbered for stable ordering in the
+//  All Gear Manager + Logic Tuner dropdowns — DO NOT renumber without
+//  coordinating with those UIs, the index change would orphan the user's
+//  filter selections).
+//
+//  Each item entry is a `{ weight, icon }` pair:
+//    - weight: number in KILOGRAMS (the planner's canonical unit).
+//    - icon:   emoji used by the UI to render the item in lists.
+//
+//  Match strategy is intentionally case-insensitive substring (the planner
+//  scans the item name for the keys). Two items that share a substring
+//  (e.g. "gloves" + "thin gloves" + "insulated gloves") are ordered MOST-
+//  SPECIFIC-FIRST by the planner; the table is sorted by specificity
+//  (longer keys first) when consumed.
+//
+//  ────────────────────────────────────────────────────────────────────────
+//  EDITING TIPS
+//  ────────────────────────────────────────────────────────────────────────
+//    • Add a new item? Drop it into the matching category. The picker auto-
+//      sorts by specificity (longer key first).
+//    • Correct a weight? Just change the number. The mirror in Config.js
+//      will be regenerated from this file on the next refactor pass — do
+//      NOT edit both sides; this file is the source of truth.
+//    • Add a new category? Append it (numbered) and mirror the change in
+//      All Gear Manager's category registry (it reads the same category
+//      labels). UI ordering is alphabetical by category label, not by
+//      number — the number is for stable reference only.
+//    • Validate with:  node server/build-html.js  (the build script will
+//                       surface any parse error from this JSON5 file).
+//
+//  ────────────────────────────────────────────────────────────────────────
+//
+{
+  _meta: {
+    description: "Single source of truth for per-item weight (kg) + icon lookups used by the gear planner.",
+    schemaVersion: "1.0.0",
+    consumedBy: [
+      "MissionPlanner._getEstimatedWeight",
+      "GearLogicService.getAlternatives",
+      "AppGlobals.getSettingsData (server-side mirror in Config.js)",
+    ],
+    seeAlso: [
+      "fixtures/weather-gear-config.json5 — sibling SOT for weather→gear triggers",
+      "fixtures/score-thresholds.json5 — sibling SOT for advisory thresholds",
+      "fixtures/nutrition-config.json5 — sibling SOT for nutrition/hydration rates",
+    ],
+    weightUnit: "kilograms",
+    matchStrategy: "case-insensitive substring (longest-key-first)",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES hard-coded in Config.js.",
+  },
+
+  // ─── Clothing — Layer 1 (Thermal / Base) ────────────────────────────────
+  "01. Clothing - Layer 1 (Thermal)": {
+    "merino":               { weight: 0.18, icon: "🐑" },
+    "baselayer":            { weight: 0.16, icon: "👕" },
+    "sun hoodie":           { weight: 0.15, icon: "☀️"  },
+    "uv protection shirt":  { weight: 0.15, icon: "☀️"  },
+  },
+
+  // ─── Clothing — Layer 2 (Insulation) ───────────────────────────────────
+  "02. Clothing - Layer 2 (Insulation)": {
+    "thermal layer":  { weight: 0.25, icon: "👔"  },
+    "fleece":         { weight: 0.30, icon: "🧥"  },
+    "down jacket":    { weight: 0.40, icon: "🧥"  },
+    "puffy jacket":   { weight: 0.40, icon: "🧥"  },
+  },
+
+  // ─── Clothing — Layer 3 (Outer Shell) ──────────────────────────────────
+  "03. Clothing - Layer 3 (Outer)": {
+    "ul windbreaker":          { weight: 0.09, icon: "🌬️" },
+    "windbreaker":             { weight: 0.18, icon: "🌬️" },
+    "hardshell jacket":        { weight: 0.48, icon: "🛡️" },
+    "technical shell jacket":  { weight: 0.48, icon: "🛡️" },
+    "rain shell":              { weight: 0.25, icon: "🧥" },
+  },
+
+  // ─── Clothing — Bottoms ─────────────────────────────────────────────────
+  "04. Clothing - Bottoms": {
+    "shorts":        { weight: 0.15, icon: "🩳" },
+    "hiking pants":  { weight: 0.35, icon: "👖" },
+    "leggings":      { weight: 0.18, icon: "👖" },
+    "rain pants":    { weight: 0.20, icon: "☔" },
+  },
+
+  // ─── Clothing — Extremities (gloves / socks / headwear) ────────────────
+  "05. Clothing - Extremities": {
+    "thick gloves":             { weight: 0.12, icon: "🧤" },
+    "thin gloves":              { weight: 0.03, icon: "🧤" },
+    "insulated gloves":         { weight: 0.10, icon: "🧤" },
+    "gloves":                   { weight: 0.05, icon: "🧤" },
+    "socks":                    { weight: 0.03, icon: "🧦" },
+    "liners (gloves/socks)":    { weight: 0.05, icon: "🧤" },
+    "insulated socks":          { weight: 0.08, icon: "🧦" },
+    "beanie":                   { weight: 0.06, icon: "🧶" },
+    "cap":                      { weight: 0.05, icon: "🧢" },
+  },
+
+  // ─── Footwear ───────────────────────────────────────────────────────────
+  "06. Footwear": {
+    "hiking shoes":   { weight: 0.75, icon: "👟"  },
+    "trail runners":  { weight: 0.60, icon: "👟"  },
+    "boots":          { weight: 1.20, icon: "🥾"  },
+    "camp shoes":     { weight: 0.20, icon: "👡"  },
+  },
+
+  // ─── Essentials — Safety ───────────────────────────────────────────────
+  "07. Essentials - Safety": {
+    "repellent":        { weight: 0.05, icon: "🦟"  },
+    "tick tweezers":    { weight: 0.01, icon: "🕷️"  },
+    "sunscreen":        { weight: 0.05, icon: "🧴"  },
+    "first aid kit":    { weight: 0.12, icon: "🩹"  },
+    "emergency bivy":   { weight: 0.10, icon: "🆘"  },
+  },
+
+  // ─── Essentials — Electronics ──────────────────────────────────────────
+  "08. Essentials - Electronics": {
+    "headlamp":            { weight: 0.06, icon: "🔦"  },
+    "powerbank":           { weight: 0.22, icon: "🔋"  },
+    "charging cables":     { weight: 0.04, icon: "🔌"  },
+    "satellite messenger": { weight: 0.10, icon: "🛰️" },
+  },
+
+  // ─── Shelter & Sleep ───────────────────────────────────────────────────
+  "09. Shelter & Sleep": {
+    "tent":          { weight: 1.50, icon: "⛺" },
+    "tarp":          { weight: 0.30, icon: "🏕️" },
+    "sleeping bag":  { weight: 0.80, icon: "🛌" },
+    "sleeping pad":  { weight: 0.50, icon: "📏" },
+    "pillow":        { weight: 0.06, icon: "☁️" },
+  },
+
+  // ─── Packs ─────────────────────────────────────────────────────────────
+  "10. Packs": {
+    "daypack":     { weight: 0.35, icon: "👜"  },
+    "backpack":    { weight: 1.20, icon: "🎒"  },
+    "pack cover":  { weight: 0.08, icon: "☔"  },
+  },
+
+  // ─── Hydration & Cooking ───────────────────────────────────────────────
+  "11. Hydration & Cooking": {
+    "water filter":   { weight: 0.09, icon: "💧" },
+    "stove":          { weight: 0.20, icon: "🔥" },
+    "cook pot":       { weight: 0.15, icon: "🍳" },
+    "spork":          { weight: 0.01, icon: "🥄" },
+    "water bottle":   { weight: 0.04, icon: "🍼" },
+  },
+}
