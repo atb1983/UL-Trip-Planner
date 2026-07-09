@@ -67,6 +67,18 @@ app.use(express.json({ limit: '15mb' }));
 app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
 app.use('/fixtures', express.static(path.join(__dirname, '..', 'fixtures')));
+// Fragments (3 lazy-loaded components: logic-tuner, all-gear-manager,
+// map-view) are emitted to public/fragments/ by vite.config.mjs's
+// fragmentsEmitPlugin and fetched by Client_Modals.html's FragmentLoader
+// as `/fragments/<id>.html`. Vite's dev middleware doesn't serve them
+// (publicDir: false), so we mount them here for both dev (Vite 404s
+// → falls through to express) and production. The 1-year immutable
+// cache is safe because the build rewrites the file on every deploy —
+// fragments are static build artifacts, not source.
+app.use('/fragments', express.static(
+  path.join(__dirname, '..', 'public', 'fragments'),
+  { maxAge: '1y', immutable: true }
+));
 
 // Passport (Auth) Middleware
 app.use(passport.initialize());
