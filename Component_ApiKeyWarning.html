@@ -142,9 +142,23 @@ if (!window.__componentApiKeyWarningLoaded) {
 
   if (typeof window.globalCheckMissingApiKeys === 'function') {
     window.globalCheckMissingApiKeys();
+    // Phase 13.5 — bridge the existing `plugin_*` storage listener to
+    // PluginKeyAvailability so a user adding/removing an API key in
+    // Preferences flips the in-card DEMO badge within the same tick,
+    // instead of waiting for the next globalApplyPlugins / draw cycle.
+    // Component_Preferences also writes to window.currentPluginsApiKeys
+    // directly, but storage events are the public surface for "key
+    // status changed" and other tabs react the same way (rare but
+    // useful for second-tab users).
     window.addEventListener('storage', (ev) => {
+      // Only `plugin_*` and `dismissed_api_warning_*` are api-key
+      // surfaces; mapview_base_tile is unrelated so we don't trigger
+      // PKA refresh on tile swaps (Phase 13.5 hygiene).
       if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
         window.globalCheckMissingApiKeys();
+        if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+          window.PluginKeyAvailability.refresh();
+        }
       }
     });
   }

@@ -146,8 +146,8 @@ const AstroEventsService = {
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
     // Phase 13 — surface `keyMissing: true` so the client can detect
     // whether the API call went via a real key or DEMO_KEY, and paint
-    // the Sky Timeline card in its degraded state via
-    // PluginKeyAvailability.applyUnavailableToCard('nasa', cardEl).
+    // the Sky Timeline card in its demo state via
+    // PluginKeyAvailability.applyDemoRender('sky', cardEl).
     const dataToCache = { events: combined, lastUpdated: Date.now(), keyMissing: !!nasaKeyMissing };
     const serialized = JSON.stringify(dataToCache);
 

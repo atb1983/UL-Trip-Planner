@@ -578,6 +578,175 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 13b. Phase 13.4 — IP-geolocation GPS gate. Pins the contract so a
+  // future refactor doesn't accidentally rename the sessionStorage flag
+  // (which would strand users on repeated modal prompts in a session)
+  // or break the dismissal contract.
+  //
+  // Contract 1 (response shape) — DROPPED. The earlier draft asserted
+  // `t.assert(true)` after swallowing a METHOD_NOT_ALLOWED from a dummy
+  // method name, which trivially passes regardless of the actual
+  // /api/auth/api-keys response shape. The '/api/auth/api-keys' endpoint
+  // is REST, not RPC, so calling it via `API.rpc()` is the wrong
+  // surface. A meaningful response-shape test would need a vm sandbox or
+  // a real server request — out of scope for the in-house SimpleTester
+  // harness. The Phase 12 weather gate (already in the suite) covers the
+  // dev-env fallback shape contract by analogy.
+  await tester.group('API.rpc — Phase 13.4 sessionStorage flag name pinned', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    t.assert(src.includes('apiKeyDismissed_ipgeolocation'),
+      `Global_Core.html references the literal flag 'apiKeyDismissed_ipgeolocation' (used by runIpGeolocationFallbackGate)`);
+    t.assert(src.includes("sessionStorage.getItem('apiKeyDismissed_ipgeolocation')") ||
+             src.includes('sessionStorage.getItem("apiKeyDismissed_ipgeolocation")'),
+      'gate reads the flag on entry — pinned by literal-token scan');
+    t.assert(src.includes("sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true')") ||
+             src.includes('sessionStorage.setItem("apiKeyDismissed_ipgeolocation", "true")'),
+      'gate writes the flag on dismiss — pinned by literal-token scan');
+  });
+
+  // 13c. Phase 13.6 — Regex-only validation for "lat, lon" inputs.
+  // Pins down the contract that a coord-pair click on the validate
+  // button bypasses the validateLocation RPC (and its OPENWEATHER_KEY
+  // dependency) entirely. Token scan catches both regression vectors:
+  //   • removing the fast-path → users would silently re-hit the OWM
+  //     geocode round-trip (and lose the no-key fallback)
+  //   • accidentally deleting the RPC branch → text names stop working
+  await tester.group('API.rpc — Phase 13.6 regex-only coord validation pinned', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    t.assert(src.includes('Phase 13.6'),
+      `Global_Core.html carries the literal Phase 13.6 marker (regex-only coord fast-path)`);
+    // The fast-path is signalled by calling globalParseLocationInput
+    // *before* API.rpc('validateLocation', ...) inside the validate
+    // button handler. We pin both halves so the fast-path can't be
+    // accidentally dropped without the test screaming.
+    const validateBtnIdx = src.indexOf("validateBtnEl.addEventListener('click'");
+    t.assert(validateBtnIdx !== -1, 'validateBtnEl click handler is present');
+    const handlerSrc = src.slice(validateBtnIdx, validateBtnIdx + 4000);
+    const parseCallIdx = handlerSrc.indexOf('globalParseLocationInput(val)');
+    const parseCoordTypeIdx = handlerSrc.indexOf("coordParsed.type === 'coord'");
+    const rpcCallIdx = handlerSrc.indexOf("window.API.rpc('validateLocation', val)");
+    t.assert(parseCallIdx !== -1,
+      'validateBtnEl click handler calls globalParseLocationInput(val) — regex fast-path is wired in');
+    t.assert(parseCoordTypeIdx !== -1,
+      'validateBtnEl click handler branches on coordParsed.type === \'coord\' — fast-path is type-checked');
+    t.assert(parseCallIdx < rpcCallIdx && parseCoordTypeIdx < rpcCallIdx && parseCallIdx !== -1 && rpcCallIdx !== -1,
+      'fast-path call ORDER precedes the RPC call — a regression that places the RPC first re-enables the no-key regression');
+    // The RPC branch MUST still drive text-based names (the regex rejects
+    // "Madrid", "Paris, FR", etc.), so we also pin that the RPC call
+    // survived in the same handler.
+    t.assert(rpcCallIdx !== -1,
+      'validateLocation RPC call is still present in the click handler — text-based names keep geocoding through the server');
+    // Regression-protection pin for the canonicalised value format.
+    // The fast-path sets inputEl.value = coordParsed.value, which the
+    // helper commits to `${lat.toFixed(4)}, ${lon.toFixed(4)}` (comma
+    // + space). A future refactor that drops the space would silently
+    // break the displayed label and the tooltip's regex readers, so
+    // pin the format contract.
+    const parseFnIdx = src.indexOf('function globalParseLocationInput(val)');
+    const parseFnSrc = parseFnIdx !== -1 ? src.slice(parseFnIdx, parseFnIdx + 800) : '';
+    t.assert(parseFnSrc.includes("`${lat.toFixed(4)}, ${lon.toFixed(4)}`"),
+      'globalParseLocationInput returns the "${lat.toFixed(4)}, ${lon.toFixed(4)}" canonicalised format — pinned for any refactor of the helper');
+    // The regex literal itself is the entire security/UX boundary —
+    // loosen it (e.g. dropping \\.?) and decimal-less coordinates like
+    // "40, -3" would silently parse. Pin the exact pattern so a future
+    // "improvement" lands here, not silently in the deployment.
+    t.assert(parseFnSrc.includes('(-?\\d+\\.?\\d*)'),
+      'globalParseLocationInput regex still requires -?, digits, optional decimal, more digits — pinned to \'^(-?\\d+\\.?\\d*)[,\\s]+(-?\\d+\\.?\\d*)$\'');
+    // Paste handler must STILL call validateBtnEl.click() so paste-of-
+    // coords uses the same fast-path. If a future refactor inlines the
+    // dataset writes inside the paste handler (bypassing the click),
+    // the paste flow would silently regress to manual entry — no error,
+    // just a slow user experience. Pin the click call.
+    const pasteIdx = src.indexOf("inputEl.addEventListener('paste'");
+    const pasteSrc = pasteIdx !== -1 ? src.slice(pasteIdx, pasteIdx + 800) : '';
+    t.assert(pasteIdx !== -1 && pasteSrc.includes('validateBtnEl.click()'),
+      'paste handler still triggers validateBtnEl.click() — so paste-of-coords flows through the Phase 13.6 fast-path, not bypasses it');
+    // GPS button: the success callback also calls validateBtnEl.click()
+    // so the fast-path removes the OWM round-trip on GPS too. A future
+    // refactor that drops that click() would re-introduce the
+    // round-trip without surfacing an error.
+    const gpsIdx = src.indexOf('navigator.geolocation.getCurrentPosition');
+    const gpsSuccessSrc = gpsIdx !== -1 ? src.slice(gpsIdx, gpsIdx + 1200) : '';
+    t.assert(gpsIdx !== -1 && gpsSuccessSrc.includes('validateBtnEl.click()'),
+      'GPS success callback still triggers validateBtnEl.click() — so GPS-resolved coords flow through the Phase 13.6 fast-path');
+    // Early-return pin: the only thing stopping the RPC from ALSO
+    // firing after the fast-path is the `return;` statement. A
+    // regression that quietly drops the return would cause a
+    // double-validation (instant "Verified" + slow RPC) which has no
+    // error signature, so a user would just see intermittently slow
+    // GAUGE buttons. Locate the toast inside the fast-path block and
+    // confirm a 'return' appears before the validation-spinner line.
+    const toastIdx = handlerSrc.indexOf('globalShowToast("Location Verified!", "success")');
+    const spinnerIdx = handlerSrc.indexOf("validateBtnEl.innerHTML = '<span class=\"btn-spinner\"");
+    t.assert(toastIdx !== -1 && spinnerIdx !== -1 && toastIdx < spinnerIdx,
+      "fast-path toast precedes the RPC's spinner line — confirms we're inspecting the right slice");
+    const earlyReturnIdx = handlerSrc.indexOf('return;', toastIdx);
+    t.assert(earlyReturnIdx !== -1 && earlyReturnIdx < spinnerIdx,
+      'fast-path returns BEFORE the RPC branch runs — prevents double-validation on coord input');
+  });
+
+  // Behavioral contract: globalParseLocationInput is the helper the
+  // Phase 13.6 fast-path depends on. A regex-literal pin alone doesn't
+  // catch a refactor that renames `type → kind`, adds a new shape field,
+  // or accidentally loosens the separator. This vm-sandbox test loads
+  // the literal function from Global_Core.html and exercises the
+  // behaviour the fast-path relies on (no fetch, no window, no DOM).
+  await tester.group('API.rpc — Phase 13.6 globalParseLocationInput contract', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const vm = require('vm');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    // Pull the function literal out of the file. Greedy `[\s\S]*?` is
+    // bounded by `\n}` on a fresh line so we don't accidentally capture
+    // unrelated helper below.
+    const fnMatch = src.match(/function globalParseLocationInput\(val\)\s*\{[\s\S]*?\n\}/);
+    t.assert(fnMatch !== null,
+      'globalParseLocationInput is extractable from Global_Core.html (function literal present, not delegated to a separate file)');
+    const ctx = vm.createContext({});
+    vm.runInContext(fnMatch[0] + '\nthis.parse = globalParseLocationInput;', ctx);
+    const parse = ctx.parse;
+
+    // Valid coord inputs — three separator formats + trim handling +
+    // southern-hemisphere negatives so the round-trip contract is
+    // confirmed across realistic inputs.
+    const validPairs = [
+      { input: '40.41, -3.70',        lat: 40.41,   lon: -3.70 },
+      { input: '40.41 -3.70',         lat: 40.41,   lon: -3.70 },
+      { input: '40.41,-3.70',         lat: 40.41,   lon: -3.70 },
+      { input: ' 40.41 , -3.70 ',     lat: 40.41,   lon: -3.70 },
+      { input: '-33.8688, 151.2093',  lat: -33.8688, lon: 151.2093 }
+    ];
+    validPairs.forEach(({ input, lat, lon }) => {
+      const r = parse(input);
+      t.assert(r && r.type === 'coord', `globalParseLocationInput("${input}") returns type=coord`);
+      t.assert(r && Math.abs(r.lat - lat) < 1e-9, `globalParseLocationInput("${input}") returns lat=${lat}`);
+      t.assert(r && Math.abs(r.lon - lon) < 1e-9, `globalParseLocationInput("${input}") returns lon=${lon}`);
+      t.assert(r && /^(-?\d+\.\d{4}), (-?\d+\.\d{4})$/.test(r.value || ''),
+        `globalParseLocationInput("${input}") returns canonical "lat.toFixed(4), lon.toFixed(4)" label (matches the format-contract pin)`);
+    });
+
+    // Out-of-range coords must fall through to text — proves the
+    // -90/90 + -180/180 guard is wired (and is the implicit
+    // precondition for trusting the fast-path without range checks).
+    const outOfRange = ['91, 0', '-91, 0', '0, 181', '0, -181'];
+    outOfRange.forEach(input => {
+      const r = parse(input);
+      t.assert(r && r.type === 'text', `globalParseLocationInput("${input}") returns type=text (out-of-range — fast-path correctly bypasses)`);
+    });
+
+    // Free-form text inputs (the bread-and-butter that keeps going
+    // through the RPC).
+    const textInputs = ['Madrid', 'Paris, FR', 'New York City, USA', ''];
+    textInputs.forEach(input => {
+      const r = parse(input);
+      t.assert(r && r.type === 'text', `globalParseLocationInput("${input}") returns type=text (free-form)`);
+    });
+  });
+
   // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
   // into a 400 VALIDATION_ERROR when the production client called
   //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)

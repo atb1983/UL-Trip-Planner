@@ -4,14 +4,11 @@
 - take a good look to the app boot initaialization and give me your feedback
 
 
-- weather card without a api key should have a non api key state (grayed out) instead of showing ´dummy´data
-- Component_LocationInput when tapping on ´use gps location´ make sure we don´t use the .env api keys unless it is a developer user. we need a beaufiul dialog that inform the user and allow the user to go to the preference -> api key. I think we already have this dialog (i.e. weather api key)
 
 - warning, Feature Policy: Skipping unsupported feature name “popups”.
 - wanring ⚠️  Could not check gear data status: NetworkError when attempting to fetch resource. app.init.js:50:17
 
 
-bug: Inspiration card. if we are suggesting activities with a null location, do not show the plan button.
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 bug: trip history dialog, we have a button that allow us to create a new plan or trip from that dialog. but we need to close teh dialog after pressing the plan button
 
