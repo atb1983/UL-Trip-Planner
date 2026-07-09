@@ -2091,14 +2091,17 @@
     });
 
     row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-    row.classList.toggle('row-modified', rowIsModified);
+    // Phase 14 — data-modified attribute + row-modified class removed
+    //    from this writer (also see other writers around lines 460+
+    //    and 1879+). No visual surface for the "modified" state.
+    //    `rowIsModified` is still computed (lines 2080-2091 keep that
+    //    branch) because the data-sync below uses it to decide
+    //    LOGIC_OVERRIDES write-vs-delete (~line 2144 below) and
+    //    resetGearOverride-vs-updateGearOverride RPC (~line 2163).
 
     let rowBg = '#0b1021';
     const a = (row.getAttribute('data-activity') || '').toLowerCase();
-    if (rowIsModified) {
-      rowBg = '#162238';
-    } else {
-      if (isSleep) {
+    if (isSleep) {
         const tbody = row.parentNode;
         const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
         rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
@@ -2111,40 +2114,14 @@
         else if (a.includes('camp')) rowBg = '#1f1309';
         else if (a.includes('climb')) rowBg = '#15171a';
       }
-    }
     row.style.background = rowBg;
 
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      if (rowIsModified) {
-        actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
-      } else {
-        actionsCell.innerHTML = '';
-      }
-    }
-
-    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
-    if (activityCell) {
-      const badgeCustomized = activityCell.querySelector('.badge-customized');
-      if (rowIsModified) {
-        if (!badgeCustomized) {
-          const badge = document.createElement('span');
-          badge.className = 'badge-customized';
-          badge.innerHTML = '🛠️ Customized';
-          activityCell.appendChild(badge);
-        }
-      } else {
-        if (badgeCustomized) {
-          badgeCustomized.remove();
-        }
-      }
-    }
-
-    const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
-    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
-    if (customBadgeLabel) {
-      customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
-    }
+    // Phase 14 — actionsCell reset-button injection removed entirely.
+    // There is no spreadsheet-default version to revert a row's custom
+    // cells back to (changes write directly to the row), so the
+    // ↩ Reset affordance is gone. (`rowIsModified` is still computed
+    // for the data-sync branch below — LOGIC_OVERRIDES write-vs-delete
+    // and resetGearOverride-vs-updateGearOverride RPC.)
 
     const activityStr = row.getAttribute('data-activity') || '';
     const tempStr = row.getAttribute('data-temp') || '';
