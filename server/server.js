@@ -98,17 +98,44 @@ const context = vm.createContext({
           if (key === "MONGODB_API_KEY") {
             return process.env.MONGO_URI;
           }
-          // Prioritize user-specific API keys if they exist in the current context.
-          // (OPENROUTE_KEY is intentionally NOT in this dispatcher — there's no
-          // per-user schema field for openrouteservice today, and adding the
-          // entry would leak `process.env.OPEN_ROUTE_KEY` to GAS-side readers
-          // running under non-dev sessions. OPEN_ROUTE_KEY is delivered only
-          // via the dev-only `devEnvKeys` slot on GET /api/auth/api-keys.)
+          // Per-user API keys take precedence for non-dev sessions. (OPENROUTE_KEY
+          // is intentionally excluded from this dispatcher — there's no
+          // per-user schema field for openrouteservice today, so adding it
+          // would leak `process.env.OPEN_ROUTE_KEY` to GAS-side readers on
+          // non-dev sessions. OPEN_ROUTE_KEY is delivered only via the
+          // dev-only `devEnvKeys` slot on GET /api/auth/api-keys, mirroring
+          // the same dev-only policy below for OPENWEATHER_KEY /
+          // NASA_API_KEY / IPGEOLOCATION_KEY.)
           const userKeyMap = { 'OPENWEATHER_KEY': 'openweather', 'NASA_API_KEY': 'nasa', 'IPGEOLOCATION_KEY': 'ipgeolocation' };
-          if (context.currentUser && !context.currentUser.isDeveloper && context.currentUser.apiKeys && context.currentUser.apiKeys[userKeyMap[key]]) {
-            return context.currentUser.apiKeys[userKeyMap[key]];
+          if (Object.prototype.hasOwnProperty.call(userKeyMap, key)) {
+            // 1. Per-user saved key wins for non-dev sessions.
+            if (context.currentUser && !context.currentUser.isDeveloper && context.currentUser.apiKeys && context.currentUser.apiKeys[userKeyMap[key]]) {
+              return context.currentUser.apiKeys[userKeyMap[key]];
+            }
+            // 2. Dev-env fallback ONLY when currentUser.isDeveloper → true.
+            //    Mirrors the OPEN_ROUTE_KEY dev-only delivery policy: a
+            //    non-dev session with no saved key must NOT leak the server's
+            //    .env value to GAS-side readers (WeatherService.
+            //    OpenWeatherMapProvider constructor would pick it up and
+            //    silently succeed, masking the missing user key from the UI).
+            //    Returning '' here forces the constructor to throw
+            //    OPENWEATHER_KEY is missing and the forecast card to render
+            //    its empty-state with a clear "add a key" CTA.
+            if (context.currentUser && context.currentUser.isDeveloper) {
+              let val = process.env[key] || "";
+              val = val.trim();
+              if (val.endsWith(';')) val = val.slice(0, -1).trim();
+              if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                val = val.slice(1, -1);
+              }
+              if (val) return val;
+            }
+            // 3. Mapped key, but neither per-user nor dev-env matched → empty.
+            return "";
           }
-          // Original logic for other properties (trimming, unquoting)
+          // Original logic for non-mapped properties (trimming, unquoting).
+          // Preserved unchanged so legacy code reading arbitrary process.env
+          // keys (LAST_SYNC_TIMESTAMP, etc.) keeps working.
           let val = process.env[key] || "";
           val = val.trim();
           if (val.endsWith(';')) val = val.slice(0, -1).trim();
@@ -908,14 +935,32 @@ function setupAuthentication() {
       // the same env var would see `abc123`. Both consumers should agree on
       // the unquoted value.
       const devEnvKeys = (() => {
+        // Phase 10 — expose the same env-key set that getProperty() can
+        // resolve for dev sessions. Previously this slot only contained
+        // `openrouteservice` (the only client-side consumer was
+        // Component_MapView.html). Adding openweather / nasa / ipgeolocation
+        // here gives Client_MissionSetup.html a client-side truth source
+        // for the "do I have a key available?" gate, so the warning toast
+        // no longer lies when a dev's .env OPENWEATHER_KEY is in play.
+        // Empty strings are still emitted for unset keys so the slot
+        // shape stays stable for client consumers (Component_MapView
+        // reads devEnvKeys.openrouteservice and expects '' not undefined).
         if (!user.isDeveloper) return {};
-        let val = process.env.OPEN_ROUTE_KEY || '';
-        val = val.trim();
-        if (val.endsWith(';')) val = val.slice(0, -1).trim();
-        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-          val = val.slice(1, -1);
-        }
-        return { openrouteservice: val };
+        const unquoteEnv = (envKey) => {
+          let val = process.env[envKey] || '';
+          val = val.trim();
+          if (val.endsWith(';')) val = val.slice(0, -1).trim();
+          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+            val = val.slice(1, -1);
+          }
+          return val;
+        };
+        return {
+          openrouteservice: unquoteEnv('OPEN_ROUTE_KEY'),
+          openweather: unquoteEnv('OPENWEATHER_KEY'),
+          nasa: unquoteEnv('NASA_API_KEY'),
+          ipgeolocation: unquoteEnv('IPGEOLOCATION_KEY')
+        };
       })();
       res.json({ apiKeys: user.apiKeys || {}, isDeveloper: user.isDeveloper, devEnvKeys });
     } catch (err) {

@@ -425,6 +425,36 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 12. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
+  // into a 400 VALIDATION_ERROR when the production client called
+  //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
+  // because the schema was a strict `z.tuple([])`. Widened to permissive
+  // (matching the Phase 8/9 convention for signatures with varying
+  // arg counts) so a future tighten-to-precise-tuple refactor needs to
+  // consciously update the test below.
+  await tester.group('API.rpc — Phase 11 allowlist additions', (t) => {
+    const { rpcSchemas, ALLOWLIST } = require(path.join(__dirname, '..', 'server', 'rpc-schemas.js'));
+    t.assert(ALLOWLIST.indexOf('getGearLogicHtml') !== -1,
+      'getGearLogicHtml is still in the ALLOWLIST (Phase 11 widened only its schema, not its presence)');
+
+    // Permissive should accept 0, 1, 2, and 3 args — the production
+    // client consistently passes 3 today (clientOverrides, currentActivity,
+    // dogComing) and the legacy z.tuple([]) was breaking that path. If
+    // we tighten to a precise tuple later, these three "reject"
+    // assertions flip — which is the signal to update the schema AND
+    // the test in lockstep.
+    const schema = rpcSchemas.getGearLogicHtml;
+    t.assert(schema && typeof schema.safeParse === 'function', 'getGearLogicHtml schema is a Zod instance');
+    t.assert(schema.safeParse([]).success === true,
+      'getGearLogicHtml accepts 0 args (matches server default for currentActivity)');
+    t.assert(schema.safeParse([{ foo: 1 }]).success === true,
+      'getGearLogicHtml accepts 1 arg (clientOverrides only)');
+    t.assert(schema.safeParse([{ foo: 1 }, 'hiking']).success === true,
+      'getGearLogicHtml accepts 2 args (clientOverrides + currentActivity)');
+    t.assert(schema.safeParse([{ foo: 1 }, 'hiking', true]).success === true,
+      'getGearLogicHtml accepts 3 args (full client contract: overrides + activity + dogComing)');
+  });
+
   // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }

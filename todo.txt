@@ -10,8 +10,11 @@
 bug: Inspiration card. if we are suggesting activities with a null location, do not show the plan button.
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 bug: trip history dialog, we have a button that allow us to create a new plan or trip from that dialog. but we need to close teh dialog after pressing the plan button
-bug: the weather forecast is throwing an error because api key wasn´t set. which is good. but I think it is using the .env apikey because I see the weather card forecast info populated without issues.
 
+bugs:
+ross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at http://localhost:3000/api/import/status. (Reason: CORS header ‘Access-Control-Allow-Origin’ missing). Status code: 404.
+Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at http://localhost:3000/api/import/status. (Reason: CORS request did not succeed). Status code: (null).
+[API] GET /import/status failed: TypeError: NetworkError when attempting to fetch resource.
 
 
 
