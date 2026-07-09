@@ -830,7 +830,7 @@ const GearLogicManagerComponent = {
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" aria-label="Clear all column filters" title="Clear all column filters">✕ Clear Filters</button>
             <span id="glm-modified-count-chip-placeholder" style="display:none" aria-hidden="true"></span><!-- Phase 14: removed chip; placeholder kept so any stale reference returns null cleanly -->
-            <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" aria-label="Toggle settings panel" title="Toggle settings panel (font, layout, columns, CSV)" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ View &amp; Settings</button>
+            <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" aria-label="Toggle settings panel" title="Toggle settings panel (font, layout, columns, CSV)" aria-pressed="false" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ View &amp; Settings</button>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
             <!-- Unsaved pill (#8). Mirrors the globalUpdateRowFromTuner
                  RPC lifecycle: shown while a save RPC is in flight,
@@ -1612,12 +1612,20 @@ const GearLogicManagerComponent = {
         }
         .glm-stat-badge {
 
-        /* glm-toggle-settings-btn active (panel shown) */
+        /* glm-toggle-settings-btn active (panel shown) — bold green w/ glow ring */
         .glm-settings-toggle-btn.active {
-          background: rgba(46, 204, 113, 0.15) !important;
-          border: 1px solid rgba(46, 204, 113, 0.5) !important;
+          background: rgba(46, 204, 113, 0.30) !important;
+          border: 2px solid rgba(46, 204, 113, 0.95) !important;
           color: #2ecc71 !important;
-          box-shadow: 0 0 8px rgba(46, 204, 113, 0.3);
+          font-weight: 800 !important;
+          box-shadow: 0 0 14px rgba(46, 204, 113, 0.65), inset 0 0 6px rgba(46, 204, 113, 0.35) !important;
+          text-shadow: 0 0 4px rgba(46, 204, 113, 0.55);
+        }
+        /* aria-pressed mirrors the visual state so screenreaders announce it */
+        .glm-settings-toggle-btn[aria-pressed="true"] {
+          background: rgba(46, 204, 113, 0.30) !important;
+          border: 2px solid rgba(46, 204, 113, 0.95) !important;
+          color: #2ecc71 !important;
         }
           display: inline-flex !important;
           align-items: center !important;
