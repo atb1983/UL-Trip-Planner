@@ -109,6 +109,19 @@
     </div>
   </div>
 
+  <!-- ── Lazy-loaded fragment mount points ──────────────────────────────────
+       The 3 heavy components (Logic Tuner, All Gear Manager, Map View) are
+       built as separate /public/fragments/<id>.html files and fetched on
+       first use by Client_Modals.html's FragmentLoader. The build script
+       (server/build-html.js) inserts `<div id="map-view-mount">` here
+       when it strips Component_MapView's include — that's the static
+       parent FragmentLoader.mount('map-view', 'map-view-mount') needs
+       for the map's modal markup. Logic Tuner and All Gear Manager are
+       JS-only fragments, so the build script strips their includes
+       without replacement (their callers create the mount div in
+       modal-body at open time).
+  -->
+
   <!-- Full-Screen Sky Timeline Overlay -->
   <div id="sky-timeline-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
