@@ -35,7 +35,15 @@
 'use strict';
 
 const path = require('path');
-const { rpc, API_BASE_URL } = require(path.join(__dirname, 'api.service.js'));
+
+// `api.service` is now `api.service.mjs` (Phase 1C ESM migration).
+// `require()` cannot load ESM, so we use dynamic `import()` from CJS
+// (Node 14+). The test file stays CJS so the rest of the project
+// doesn't have to change; the module under test is the only ESM file.
+// The `file://` prefix is belt-and-suspenders for Windows paths.
+const apiServiceUrl = 'file://' + path.join(__dirname, 'api.service.mjs');
+let rpc;
+let API_BASE_URL;
 
 // ─────────────────────────────────────────────────────────────────────────
 // SimpleTester — minimal no-deps test runner. Mirrors the style of
@@ -1699,13 +1707,29 @@ async function runTests() {
 // Entry point
 // ─────────────────────────────────────────────────────────────────────────
 
-runTests()
-  .then(ok => {
-    restoreFetch(); // belt + suspenders
-    process.exit(ok ? 0 : 1);
-  })
-  .catch(err => {
-    restoreFetch();
-    console.error('Test runner crashed:', err);
+// Dynamic-import the ESM module BEFORE running tests, then dispatch
+// the same way the classic-script `require()` did. Keeping the
+// import + test launch in the same async IIFE means we can use the
+// top-level `let rpc` / `let API_BASE_URL` bindings across all test
+// groups without restructuring SimpleTester.
+(async () => {
+  try {
+    const mod = await import(apiServiceUrl);
+    rpc = mod.rpc;
+    API_BASE_URL = mod.API_BASE_URL;
+  } catch (err) {
+    console.error('Failed to import api.service.mjs:', err);
     process.exit(2);
-  });
+  }
+
+  runTests()
+    .then(ok => {
+      restoreFetch(); // belt + suspenders
+      process.exit(ok ? 0 : 1);
+    })
+    .catch(err => {
+      restoreFetch();
+      console.error('Test runner crashed:', err);
+      process.exit(2);
+    });
+})();

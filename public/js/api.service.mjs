@@ -1,21 +1,50 @@
 /**
  * API Service - Replaces google.script.run with fetch() calls
  * Communicates with the Node.js backend server
+ *
+ * ── Phase 1C: ESM migration ─────────────────────────────────────────
+ * This file is the second .js → .mjs migration. Previously it was
+ * `js/api.service.js` (classic-script, loaded via `<script src>` in
+ * Global_Core.html + 3 dialog HTMLs). The Node VM `loadScripts()` loop
+ * does NOT load it — the file is browser-only — so there were no
+ * Node-side consumers to migrate. The test file
+ * `js/api.service.tests.js` used `require()` to import `rpc` +
+ * `API_BASE_URL` for mocking; it now uses `await import()` of this
+ * `.mjs` file (Node 14+ supports `import()` from CJS).
+ *
+ * The file is renamed `.mjs` so the test runner can `await import()`
+ * it from a CJS test without a sub-`package.json`. The 4 root .html
+ * files that load it (`<script src="js/api.service.js">`) are updated
+ * to `<script type="module" src="js/api.service.mjs">` — `.mjs` files
+ * MUST be loaded with `type="module"` per the ESM spec.
+ *
+ * Browser consumers still get `window.API` via the side-effect block
+ * at the bottom — the 180+ `window.API.rpc(...)` call sites across
+ * the project are unchanged. The new named exports (`export const
+ * rpc`, etc.) are for ESM consumers (the test runner) that prefer
+ * real imports over globals.
+ *
+ * The dual-mode pattern (`export const` for ESM + `window.API` for
+ * the classic-script global) is intentional: it's the minimum-cost
+ * migration that keeps the existing 180 call sites working while
+ * enabling Node-side ESM imports for tests. A future "Phase 1F"
+ * (replace `window.API.rpc` with `import { rpc } from './api.service.mjs'`)
+ * will be a separate sweep.
  */
 
 // `process` is a Node global and is undefined in the browser. Guard the
-// lookup so this file can be loaded as a `<script src>` in the bundled
-// `public/index.html` (loaded from `Global_Core.html`). Without the
-// guard, the browser would throw a ReferenceError on first parse and
-// the whole `window.API` registration at the bottom of this file
-// would never run — taking the migrated `await API.rpc(...)` call
+// lookup so this file can be loaded as a `<script type="module" src>` in
+// the bundled `public/index.html` (loaded from `Global_Core.html`).
+// Without the guard, the browser would throw a ReferenceError on first
+// parse and the whole `window.API` registration at the bottom of this
+// file would never run — taking the migrated `await API.rpc(...)` call
 // sites down with it.
-const API_BASE_URL = (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
+export const API_BASE_URL = (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
 
 /**
  * Generic API request handler
  */
-async function apiRequest(endpoint, method = 'GET', data = null) {
+export async function apiRequest(endpoint, method = 'GET', data = null) {
   const url = `${API_BASE_URL}${endpoint}`;
   const options = {
     method,
@@ -69,7 +98,7 @@ async function apiRequest(endpoint, method = 'GET', data = null) {
  *     `<iframe srcdoc>` by `globalShowWebAppModal`) still authenticate
  *     against the express-session middleware.
  */
-async function rpc(method, ...args) {
+export async function rpc(method, ...args) {
   if (typeof method !== 'string' || method.length === 0) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
@@ -114,7 +143,7 @@ async function rpc(method, ...args) {
 /**
  * Favorite Places API
  */
-const FavoritePlacesAPI = {
+export const FavoritePlacesAPI = {
   /**
    * Get all favorite places
    */
@@ -161,7 +190,7 @@ const FavoritePlacesAPI = {
 /**
  * Trip Logs API
  */
-const TripLogsAPI = {
+export const TripLogsAPI = {
   /**
    * Get all trip logs
    */
@@ -187,7 +216,7 @@ const TripLogsAPI = {
 /**
  * Import API
  */
-const ImportAPI = {
+export const ImportAPI = {
   /**
    * Import CSV data
    */
@@ -213,22 +242,16 @@ const ImportAPI = {
 /**
  * Health check
  */
-async function checkHealth() {
+export async function checkHealth() {
   return apiRequest('/health', 'GET');
 }
 
-// Export for use in other modules
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    FavoritePlacesAPI,
-    TripLogsAPI,
-    rpc,
-    checkHealth,
-    API_BASE_URL
-  };
-}
-
-// Make available globally for browser use
+// Make available globally for browser use. The dual-mode pattern
+// (named exports for ESM consumers + window.API for the existing 180+
+// classic-script call sites) is the minimum-cost migration. ESM
+// modules can freely assign to `window` — this is the standard
+// pattern for "side-effect-only" ESM modules that exist to publish
+// globals (lodash, jQuery, etc. all do this).
 if (typeof window !== 'undefined') {
   window.API = {
     FavoritePlacesAPI,
