@@ -162,6 +162,24 @@ function loadScripts() {
     'EnvironmentUtils.js', // Phase 1D: migrated to EnvironmentUtils.mjs
     'Config.js',         // Phase 2: migrated to Config.mjs (server-side)
     'GearRepository.js', // Phase 4: migrated to GearRepository.mjs (server-side)
+    // Phase 5: classic-script files migrated to .mjs (Full Sweep batch 1).
+    // Server.js's startServer() now imports each .mjs and mirrors its top-
+    // level exports onto both the VM's `context` and `globalThis`, so the
+    // remaining classic scripts (AppGlobals.js, MissionPlanner.js, etc.)
+    // keep reading the same bare identifiers. The classic .js copies stay
+    // on disk for now (so `node -c` on the old files still parses if
+    // someone wants to read them) but the VM no longer evaluates them.
+    'SavedLocationsPresenter.js',     // → SavedLocationsPresenter.mjs
+    'LogisticsEvaluator.js',          // → LogisticsEvaluator.mjs
+    'loader-tips-content.js',         // → loader-tips-content.mjs
+    'PayloadOptimizationService.js',  // → PayloadOptimizationService.mjs
+    'FavoritePlacesRepository.js',    // → FavoritePlacesRepository.mjs
+    'TripLogsRepository.js',          // → TripLogsRepository.mjs
+    'AstroEventsService.js',          // → AstroEventsService.mjs
+    'Component_Inspiration.js',      // → Component_Inspiration.mjs
+    'NutritionService.js',            // → NutritionService.mjs
+    'MissionWindowService.js',        // → MissionWindowService.mjs
+    'VisualizationService.js',        // → VisualizationService.mjs
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1113,7 +1131,31 @@ async function startServer() {
   context.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
   context.getPluginTiers = getPluginTiers;
   context.getMapConfig = getMapConfig;
-  console.log('[Phase 2] Loaded 4 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs, Config.mjs) into VM context');
+  // Phase 5: Mirror the 4 ESM modules onto `globalThis` too — the VM
+  // context is a SEPARATE object (it becomes the VM's global via
+  // `vm.createContext`, but Node's actual `globalThis` is unaffected).
+  // The new .mjs files (LogisticsEvaluator.mjs, MissionWindowService.mjs,
+  // NutritionService.mjs, etc.) are loaded OUTSIDE the VM via
+  // `await import(...)`. Their bare-identifier reads (e.g.
+  // `THEME.PALETTE.GOLD` inside MissionWindowService.mjs) resolve via
+  // the standard ESM/globalThis chain, not via the VM context. Without
+  // this mirror they'd hit a `ReferenceError: THEME is not defined` at
+  // module-evaluation time — the kind of crash that passes `node -c`
+  // (per-file syntax is valid) and `npm test` (no test exercises the
+  // import loop) but blows up the server on first `/api/rpc` call.
+  globalThis.THEME = THEME;
+  globalThis.TYPOGRAPHY = TYPOGRAPHY;
+  globalThis.EnvironmentUtils = EnvironmentUtils;
+  globalThis.CONFIG = CONFIG;
+  globalThis.APP_URLS = APP_URLS;
+  globalThis.APP_CONSTANTS = APP_CONSTANTS;
+  globalThis.PLUGIN_TIERS = PLUGIN_TIERS;
+  globalThis.MAP_CONFIG = MAP_CONFIG;
+  globalThis.SLEEP_MODE_ULTRALIGHT = SLEEP_MODE_ULTRALIGHT;
+  globalThis.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
+  globalThis.getPluginTiers = getPluginTiers;
+  globalThis.getMapConfig = getMapConfig;
+  console.log('[Phase 2] Loaded 4 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs, Config.mjs) into VM context + globalThis');
 
   // Phase 4: load the gear-storage layer directly so it shares the live
   // MongoClient.db('trip-planner') handle with the rest of the server.
@@ -1132,6 +1174,41 @@ async function startServer() {
   globalThis.GearRepositoryInstance = gearRepository;
   context.dao = { gear: gearRepository };
   console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
+
+    // Phase 5: Full Sweep — mirror the remaining classic-script files
+    // as ESM modules and surface their exports on the VM context +
+    // globalThis so the un-migrated AppGlobals.js / MissionPlanner.js
+    // can still read them as bare identifiers. The order of the list
+    // is irrelevant for this batch — every entry is a leaf (no
+    // inter-mjs deps). The .mjs files themselves use bare globalThis
+    // reads for `THEME`, `APP_CONSTANTS`, `Utilities`, `Session`,
+    // `CacheService`, `PropertiesService`, `UrlFetchApp` — all of
+    // which are already on globalThis by the time this loop runs
+    // (gas-shim.js attaches the shim globals at the top of server.js;
+    // the 4 ESM imports above set THEME/CONFIG/etc. on context before
+    // GearRepository.mjs is loaded, and the mirror below propagates
+    // them to globalThis).
+    const MIGRATED_FILES = [
+      'SavedLocationsPresenter',
+      'LogisticsEvaluator',
+      'loader-tips-content',
+      'PayloadOptimizationService',
+      'FavoritePlacesRepository',
+      'TripLogsRepository',
+      'AstroEventsService',
+      'Component_Inspiration',
+      'NutritionService',
+      'MissionWindowService',
+      'VisualizationService',
+    ];
+    for (const name of MIGRATED_FILES) {
+      const mod = await import(`../${name}.mjs`);
+      for (const [exp, val] of Object.entries(mod)) {
+        context[exp] = val;     // visible to the VM (classic scripts)
+        globalThis[exp] = val;  // visible to any other .mjs file
+      }
+    }
+    console.log(`[Phase 5] Loaded ${MIGRATED_FILES.length} ESM modules into VM context (Full Sweep batch 1): ${MIGRATED_FILES.join(', ')}`);
 
     // Wire the HtmlService shim to this server.js's renderTemplate().
     // Must be called AFTER renderTemplate is defined (function
