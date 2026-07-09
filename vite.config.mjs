@@ -1,0 +1,281 @@
+/**
+ * Vite configuration — Tier 1 toolchain migration
+ * ===============================================
+ *
+ * Goal: replace the custom `node server/build-html.js` build script
+ * with `vite build`, producing functionally equivalent output for the
+ * 5 entry HTMLs + 3 lazy-loaded fragments + static asset copies.
+ *
+ * Architecture
+ * ------------
+ * The HTML pipeline (resolve `<?!= include('X') ?>` directives, strip
+ * the 3 heavy lazy-loadable components, inline the 5 JSON5 SOTs) lives
+ * entirely in `server/build-html.js`. This config wires those helpers
+ * into Vite plugins.
+ *
+ * Vite is BUILD-ONLY in Phase 1A. The dev server is `node
+ * server/server.js` (with `nodemon` for restart-on-change). The
+ * `npm run dev` script runs `vite build --watch` in parallel with
+ * `nodemon server/server.js` so source changes trigger a rebuild +
+ * server restart automatically. A Vite dev server (port 5173) is a
+ * Phase 2 deliverable: it needs the cookie-scoping problem solved
+ * (browser doesn't send the Node session cookie to a different port).
+ *
+ * Build output goes to `public/` (with `emptyOutDir: false` so existing
+ * static assets like `_redirects` and `assets/` are preserved). The
+ * `closeBundle` hook handles the static asset copies.
+ *
+ * Why explicit emitFile for HTMLs
+ * ------------------------------
+ * Vite's multi-page `rollupOptions.input` uses the SOURCE HTML's
+ * basename as the output filename (e.g. `Dialog.html` → `Dialog.html`),
+ * not the input key. To get the legacy build's filenames
+ * (`Dialog.html` → `index.html`, etc.), we take the HTMLs OUT of
+ * `rollupOptions.input` and emit them as assets via `this.emitFile`
+ * with the desired filename. A dummy `scripts/vite-noop.js` (moved out
+ * of the project root to avoid URL collision with user-facing routes)
+ * satisfies Vite's requirement that `input` is non-empty.
+ */
+
+import { defineConfig } from 'vite';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const __filename = fileURLToPath(import.meta.url);
+// vite.config.mjs lives at the project root, so __dirname IS the project root.
+const projectRoot = path.dirname(__filename);
+
+// Pull helpers from the legacy build script. The require.main check in
+// build-html.js means this does NOT trigger a build at config-load
+// time — it just gives us the helper functions.
+const {
+  resolveBundleFromString,
+  resolveIncludes,
+  FRAGMENTS,
+  COMPONENTS_DIR,
+  PUBLIC_DIR
+} = require('./server/build-html.js');
+
+// 5 entry HTMLs. Each is read at build start, run through
+// resolveBundleFromString, and emitted as an asset with the desired
+// output filename. The `output` field here MUST match the legacy
+// build's filename so the existing public/ URL surface stays
+// stable.
+const HTML_BUNDLES = [
+  { input: 'Dialog.html',                 output: 'index.html',         skipSOTs: false },
+  { input: 'Landing.html',                output: 'landing.html',       skipSOTs: true  },
+  { input: 'Client_Modals.html',          output: 'modals.html',        skipSOTs: false },
+  { input: 'Client_Environment_UI.html',  output: 'environment.html',   skipSOTs: false },
+  { input: 'Component_ImportDialog.html', output: 'import-dialog.html', skipSOTs: false }
+];
+
+// ──────────────────────────────────────────────────────────────────
+// Plugin 1: HTML emission (buildStart + generateBundle, build only)
+// ──────────────────────────────────────────────────────────────────
+//
+// `buildStart` reads all 5 source HTMLs and runs each through
+// `resolveBundleFromString` (strips the 3 heavy includes, resolves
+// remaining nested includes, inlines the 5 JSON5 SOTs). The resolved
+// content is stashed on the IIFE-scoped `resolvedHtmls` for the
+// `generateBundle` hook to emit with the correct filename.
+//
+// The IIFE pattern (state in a closure, NOT on `this`) is critical:
+// Vite's plugin context (`this`) does not reliably preserve custom
+// property assignments between hooks in v6 — `this.resolvedHtmls = {}`
+// in `buildStart` can come back as `undefined` in `generateBundle`.
+// The closure is module-scoped so it survives across hooks within a
+// single build, and is reset on every `buildStart` so watch-mode
+// rebuilds don't leak state from a prior build.
+const htmlEmitPlugin = (() => {
+  let resolvedHtmls = null;
+  return {
+    name: 'ul-html-emit',
+    apply: 'build',
+    buildStart() {
+      resolvedHtmls = {};
+      for (const bundle of HTML_BUNDLES) {
+        const inputPath = path.resolve(projectRoot, bundle.input);
+        const content = resolveBundleFromString(
+          fs.readFileSync(inputPath, 'utf8'),
+          { skipSOTs: bundle.skipSOTs }
+        );
+        resolvedHtmls[bundle.output] = content;
+      }
+    },
+    generateBundle() {
+      if (!resolvedHtmls) return;
+      for (const [filename, content] of Object.entries(resolvedHtmls)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: filename,
+          source: content
+        });
+      }
+    }
+  };
+})();
+
+// ──────────────────────────────────────────────────────────────────
+// Plugin 2: Fragment emission (generateBundle, build only)
+// ──────────────────────────────────────────────────────────────────
+//
+// Mirrors the legacy `buildFragment` loop. For each of the 3
+// fragments, we read the source HTML, resolve its nested includes,
+// and emit it as an asset. Fragments are JS-only — no SOTs inlined
+// here (the main bundle has them).
+const fragmentsEmitPlugin = (() => {
+  let resolvedFragments = null;
+  return {
+    name: 'ul-fragments-emit',
+    apply: 'build',
+    buildStart() {
+      resolvedFragments = {};
+      for (const frag of FRAGMENTS) {
+        const inputPath = path.join(COMPONENTS_DIR, frag.source);
+        if (!fs.existsSync(inputPath)) continue;
+        let content = fs.readFileSync(inputPath, 'utf8');
+        content = resolveIncludes(content, COMPONENTS_DIR);
+        resolvedFragments[frag.output] = content;
+      }
+    },
+    generateBundle() {
+      if (!resolvedFragments) return;
+      for (const [filename, content] of Object.entries(resolvedFragments)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: filename,
+          source: content
+        });
+      }
+    }
+  };
+})();
+
+// ──────────────────────────────────────────────────────────────────
+// Plugin 3: Static asset copy (closeBundle, build only)
+// ──────────────────────────────────────────────────────────────────
+//
+// Mirrors the file-copy block at the end of `build()` in
+// server/build-html.js. We can't lean on Vite's `publicDir` because
+// the source dir (project root) overlaps with `outDir` (public/) —
+// Vite would refuse to delete-and-copy into itself. Manual copies are
+// safer and let us reuse the same source-of-truth logic.
+const staticFilesPlugin = {
+  name: 'ul-static-files',
+  apply: 'build',
+  async closeBundle() {
+    // Clean up the dummy _noop chunk that Vite emits as a side-effect
+    // of the dummy `rollupOptions.input` (we need a non-empty input
+    // to satisfy Vite, but the resulting empty chunk must NOT ship to
+    // public/). With `entryFileNames: '[name].js'` the file is
+    // `_noop.js`, but we also sweep `_noop` (no extension) so a
+    // future config change can't accidentally leave a stray file in
+    // public/. Runs before the copies below so a stale _noop from a
+    // prior build doesn't survive a failed rebuild.
+    for (const candidate of ['_noop.js', '_noop']) {
+      const p = path.join(PUBLIC_DIR, candidate);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+
+    // js/*.js (minus *.tests.js) → public/js/
+    const jsDir = path.join(projectRoot, 'js');
+    if (fs.existsSync(jsDir)) {
+      const publicJsDir = path.join(PUBLIC_DIR, 'js');
+      if (!fs.existsSync(publicJsDir)) fs.mkdirSync(publicJsDir, { recursive: true });
+      const jsFiles = fs.readdirSync(jsDir).filter(
+        f => f.endsWith('.js') && !f.endsWith('.tests.js')
+      );
+      jsFiles.forEach(file => {
+        fs.copyFileSync(path.join(jsDir, file), path.join(publicJsDir, file));
+      });
+    }
+    // Root-level client scripts → public/
+    ['ApiKeyManager.js', 'PluginsPresenter.js'].forEach(file => {
+      const src = path.join(projectRoot, file);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(PUBLIC_DIR, file));
+    });
+    // CSS files matching Styles*|Theme*|Typography* → public/
+    const cssFiles = fs.readdirSync(projectRoot).filter(f => {
+      const isCss = f.endsWith('.css');
+      const isStylesHtml = f.endsWith('.html') && f.includes('Styles');
+      return (isCss || isStylesHtml) &&
+        (f.includes('Styles') || f.includes('Theme') || f.includes('Typography'));
+    });
+    cssFiles.forEach(file => {
+      fs.copyFileSync(path.join(projectRoot, file), path.join(PUBLIC_DIR, file));
+    });
+    // _redirects → public/
+    const redirectsPath = path.join(projectRoot, '_redirects');
+    if (fs.existsSync(redirectsPath)) {
+      fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
+    }
+  }
+};
+
+// ──────────────────────────────────────────────────────────────────
+// Vite config
+// ──────────────────────────────────────────────────────────────────
+//
+// `publicDir: false` disables Vite's default public-dir copy because
+// the source (project root) and the build output (public/) overlap —
+// Vite would refuse to copy public/ into itself anyway. The static
+// asset copy is handled by `ul-static-files` instead.
+//
+// `appType: 'mpa'` disables Vite's SPA index.html fallback. We don't
+// have a Vite dev server, but if one is added in Phase 2, this keeps
+// it honest about the multi-page nature of the app (no implicit
+// rewrite of `/` to `/index.html`).
+//
+// The `/^https?:/` external stops Vite from trying to bundle absolute
+// URLs (e.g. CDN scripts in the leaf HTMLs); the `/^\/js\//` and the
+// two root-level client scripts stay as raw `<script src>` references
+// pointing at the files in public/, which `ul-static-files` writes.
+export default defineConfig({
+  root: projectRoot,
+  publicDir: false,
+  appType: 'mpa',
+
+  build: {
+    outDir: 'public',
+    emptyOutDir: false,
+    minify: false, // byte-equivalent with the legacy build is the Phase 1A goal
+    rollupOptions: {
+      // Dummy input to satisfy Vite's "input required" check. The
+      // `scripts/vite-noop.js` file is empty (a build-infrastructure
+      // placeholder, NOT user code). The empty chunk Vite would emit
+      // for it is cleaned up by `ul-static-files.closeBundle` so it
+      // never lands in public/.
+      input: { '_noop': path.resolve(projectRoot, 'scripts', 'vite-noop.js') },
+      external: [
+        /^\/js\//,
+        /^\/ApiKeyManager\.js$/,
+        /^\/PluginsPresenter\.js$/,
+        /^https?:/
+      ],
+      output: {
+        // Keep original filenames — no hashing in Phase 1A. The legacy
+        // build emitted un-hashed files and the existing public/ URLs
+        // depend on that (e.g. <script src="/ApiKeyManager.js">).
+        //
+        // `entryFileNames: '[name].js'` (not just `'[name]'`) is
+        // deliberate: the only entry is the dummy `_noop` input
+        // (see the comment on `input` above), and emitting it as
+        // `_noop.js` (rather than a bare `_noop`) gives the
+        // `ul-static-files` cleanup hook a stable, extension-bearing
+        // filename to target.
+        entryFileNames: '[name].js',
+        chunkFileNames: '[name].js',
+        assetFileNames: '[name][extname]'
+      }
+    }
+  },
+
+  plugins: [
+    htmlEmitPlugin,
+    fragmentsEmitPlugin,
+    staticFilesPlugin
+  ]
+});

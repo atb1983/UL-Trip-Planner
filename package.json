@@ -5,8 +5,11 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
-    "dev": "nodemon server/server.js",
-    "build": "node server/build-html.js",
+    "dev": "concurrently -k -n vite,node -c green,blue \"vite build --watch\" \"nodemon server/server.js\"",
+    "dev:node": "nodemon server/server.js",
+    "dev:vite": "vite build --watch",
+    "build": "vite build",
+    "build:legacy": "node server/build-html.js",
     "lint": "eslint .",
     "check:html-scripts": "node scripts/check-inline-scripts.mjs",
     "check:all": "npm run lint && npm run check:html-scripts",
@@ -45,9 +48,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "concurrently": "^9.0.1",
     "eslint": "^10.6.0",
     "globals": "^17.7.0",
     "nodemon": "^3.1.14",
-    "typescript-eslint": "^8.62.1"
+    "typescript-eslint": "^8.62.1",
+    "vite": "^6.0.0"
   }
 }
