@@ -3,8 +3,6 @@
 - make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 - take a good look to the app boot initaialization and give me your feedback
 
-- we need a json file that expose the logic used for optimizing the gear (due to weather conditions) so it is easier to change and audit and we have it in just 1 place (one source of truth)
-- can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI

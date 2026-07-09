@@ -255,11 +255,33 @@ class MissionPlanner {
       }
     }
 
+    // Dynamic First Aid Kit + Sunscreen — driven by WGEAR_CFG (resolved by
+    // WeatherProcessingService.js, which we assume has already loaded so
+    // window.WEATHER_GEAR_CONFIG is set). If WGEAR_CFG is missing (server-side
+    // build oddity), a tiny slice FALLBACK below preserves the original
+    // hard-coded behaviour so this method stays byte-for-byte equivalent when
+    // the build injection is unavailable. Reference source of truth:
+    // fixtures/weather-gear-config.json5.
+    const _WGEAR_FALLBACK_SLICE = {
+      thresholds: {
+        uv: { sunscreenMinUvi: 6 },
+        insects: {
+          bugs:  { tempMinC: 10, months: [3, 4, 5, 6, 7, 8] },
+          ticks: { tempMinC:  4, months: [2, 3, 4, 5, 6, 7, 8, 9] },
+        },
+      },
+    };
+    const wgear = (typeof window !== 'undefined' && window.WEATHER_GEAR_CONFIG)
+      ? window.WEATHER_GEAR_CONFIG
+      : _WGEAR_FALLBACK_SLICE;
+    const wgUv      = (wgear && wgear.thresholds && wgear.thresholds.uv)        || _WGEAR_FALLBACK_SLICE.thresholds.uv;
+    const wgInsects = (wgear && wgear.thresholds && wgear.thresholds.insects)   || _WGEAR_FALLBACK_SLICE.thresholds.insects;
+
     // Dynamic First Aid Kit: Add Repellent or Tick Tweezers based on environment
     const maxTemp = weather?.missionSlots ? Math.max(...weather.missionSlots.map(s => parseInt(s.temp))) : (result.tempUsed || 0);
     const month = new Date().getMonth();
-    const isBugs = (month >= 3 && month <= 8 && maxTemp > 10);
-    const isTicks = (month >= 2 && month <= 9 && maxTemp > 4);
+    const isBugs  = wgInsects.bugs.months.includes(month)  && maxTemp > wgInsects.bugs.tempMinC;
+    const isTicks = wgInsects.ticks.months.includes(month) && maxTemp > wgInsects.ticks.tempMinC;
 
     if (isBugs || isTicks) {
       filteredBase = filteredBase.map(item => {
@@ -275,7 +297,7 @@ class MissionPlanner {
 
     const uniqueList = [...filteredBase, ...nutrition.checklist]; // Uses APP_CONSTANTS
     const currentUvi = weather?.current?.uvi || 0;
-    if (currentUvi >= 6) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05, categoryType: 'safety' });
+    if (currentUvi >= wgUv.sunscreenMinUvi) uniqueList.push({ name: "🧴 Sunscreen", weight: 0.05, categoryType: 'safety' });
 
     const rawItems = [...Object.values(result.clothing || {}), ...Object.values(result.sleep || {}), ...Object.values(result.dog || {})];
     rawItems.forEach(val => {
