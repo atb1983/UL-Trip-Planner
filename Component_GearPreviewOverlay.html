@@ -974,13 +974,33 @@
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
             closePreview(); // Close the preview modal
-            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
+            // The previous `window.parent && window.parent.X` form was
+            // reading the SAME window's tuner via `window.parent === window`
+            // (when `getPreviewSvg` is called from inside an iframe whose
+            // parent doesn't load Component_LogicTunerModal.html, both
+            // checks resolved to `undefined` and we hit the silent
+            // console.error). The `window !== window.parent` guard
+            // crosses the iframe boundary ONLY when this is actually a
+            // child iframe; same-window callers fall straight through to
+            // `window.openLogicTunerModal`. Mirrors the pattern already
+            // established on Component_LogicTuner.html:163 / :380.
+            const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+              ? window.parent.openLogicTunerModal
+              : window.openLogicTunerModal;
             if (tunerFn) {
               const currentItem = gear[layerKey] || '-';
               const logicSection = isSleep ? 'sleep' : 'clothing';
               tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
             } else {
-              console.error("openLogicTunerModal function not found.");
+              // User-facing feedback — a silent console.error leaves the
+              // user staring at a closed modal wondering why nothing
+              // happened. Toast them; dev-only console.warn keeps the
+              // bug trace visible without alarming the console.
+              if (window.globalShowToast) {
+                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+              }
+              console.warn("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
             }
           } else {
             closePreview();

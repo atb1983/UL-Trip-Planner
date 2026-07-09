@@ -1369,6 +1369,160 @@ async function runTests() {
       `Phase 18.2 marker comment appears \u22653 times in Component_GearPreviewOverlay.html (one per activity variant); found ${phaseMarkerCount}`);
   });
 
+  // 18b. Phase 18.3 — safer iframe-aware openLogicTunerModal lookup
+  // contract. Pins the bug fix for the user's "openLogicTunerModal
+  // function not found" console error: every source-file call site
+  // cross the iframe boundary ONLY when actually inside a child
+  // iframe (`window !== window.parent` guard), AND every missing-modal
+  // path emits a user-facing `globalShowToast` alongside a dev-only
+  // `console.warn` (never just a silent `console.error`). Pin all
+  // three halves so a future regression can't quietly revert one site
+  // back to the fragile `(window.parent && window.parent.X)` form and
+  // can't drop the user-facing toast (which would silently regress
+  // users to a no-feedback error).
+  await tester.group('API.rpc — Phase 18.3 openLogicTunerModal lookup safety contract', async (t) => {
+    const fs3 = require('fs');
+    const path3 = require('path');
+    const projRoot3 = path3.join(__dirname, '..');
+    const sources = [
+      { rel: 'Component_GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
+      { rel: 'GearLogicManagerComponent.js',      minOccurrences: 1 }, // 1 call site
+      { rel: 'Component_LogicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
+    ];
+
+    // Per-file positive pin: every source file carries the safer
+    // iframe-aware lookup at least minOccurrences times. Catches a
+    // partial revert that only patches one of the 4 buggy call sites.
+    sources.forEach(({ rel, minOccurrences }) => {
+      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
+      const matchCount = (src.match(/window !== window\.parent\s*&&\s*window\.parent\.openLogicTunerModal/g) || []).length;
+      t.assert(
+        matchCount >= minOccurrences,
+        `${rel} carries the safer iframe-aware openLogicTunerModal lookup \u2265${minOccurrences} time(s) \u2014 found ${matchCount}`
+      );
+    });
+
+    // Aggregate negative pin: NO source file contains the OLD fragile
+    // pattern. Manual exact-match required because the new pattern is
+    // a strict substring of `window.parent && window.parent.X`-shaped
+    // tokens \u2014 a naive substring grep would falsely match the new
+    // pattern. The exact prefix that must NOT appear:
+    //   `(window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal`
+    sources.forEach(({ rel }) => {
+      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
+      const oldExactPattern = /\(window\.parent\s*&&\s*window\.parent\.openLogicTunerModal\)\s*\?\s*window\.parent\.openLogicTunerModal\s*:\s*window\.openLogicTunerModal/;
+      t.assert(
+        !oldExactPattern.test(src),
+        `${rel} does NOT carry the OLD fragile lookup (parent ternary without the `!==` self-guard)`
+      );
+    });
+
+    // Positive pin: every source file emits a user-facing toast on
+    // the missing-modal path. The test accepts EITHER the original
+    // "refresh to retry" copy OR the Phase 18.3 review-tweaked copy
+    // "open it from the gear grid" \u2014 the contract is "user-visible
+    // feedback exists", not the exact wording (which is a copy
+    // refinement, not a behavioural contract). A future refactor
+    // that drops the toast reverts to the silent-failure mode.
+    sources.forEach(({ rel }) => {
+      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
+      t.assert(
+        /globalShowToast\([^)]*Logic\s+Tuner[^)]*\)/.test(src),
+        `${rel} emits a user-facing globalShowToast on the missing-modal path`
+      );
+      // Companion dev-only console.warn \u2014 both halves matter: drop toast
+      // and users see a silent failure; drop warn and devs lose the
+      // grep target when users report the symptom.
+      t.assert(
+        /console\.warn\([^)]*openLogicTunerModal[^)]*not\s+found/i.test(src),
+        `${rel} emits a dev-only console.warn alongside the missing-modal toast`
+      );
+    });
+
+    // Aggregate negative pin: NO source file still has the silent
+    // `console.error("openLogicTunerModal ... not found")` that the
+    // user originally reported. A future regression that re-introduces
+    // the silent failure mode (e.g. someone re-running an old git diff
+    // or restoring the lookup before adding the toast) is caught here.
+    sources.forEach(({ rel }) => {
+      const src = fs3.readFileSync(path3.join(projRoot3, rel), 'utf8');
+      t.assert(
+        !/console\.error\(\s*["']openLogicTunerModal[^)]*not\s+found/i.test(src),
+        `${rel} does NOT carry the silent console.error('openLogicTunerModal ... not found') that the user originally reported`
+      );
+    });
+  });
+
+  // 19. Phase 19 — Item Pack Optimiser Rules banner → onboarding Tour migration.
+  // Pins down that the deprecated inline info banner is FULLY removed and the
+  // same content now lives inside the gear manager's onboarding Tour step
+  // (wireOnboardTour.steps[2]). A future refactor that quietly drops the
+  // tour step, reverts to a non-rendered CSS selector (silent no-op), or
+  // accidentally reintroduces the inline banner must surface loudly.
+  await tester.group('API.rpc — Phase 19 Item Pack Optimiser Tour migration', async (t) => {
+    const fs19 = require('fs');
+    const path19 = require('path');
+    const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'GearLogicManagerComponent.js'), 'utf8');
+
+    // A. Tour steps count: 3 entries (search, tab, pack rules).
+    const stepsMatch = glmSrc.match(/var\s+steps\s*=\s*\[([\s\S]*?)\]/);
+    t.assert(stepsMatch !== null, 'wireOnboardTour.steps array is present in GearLogicManagerComponent.js');
+    if (stepsMatch) {
+      const itemsInArray = (stepsMatch[1].match(/\{[\s\S]*?sel:/g) || []).length;
+      t.assert(itemsInArray === 3,
+        `wireOnboardTour.steps[] has exactly 3 entries (search, tab, pack rules) — found ${itemsInArray}`);
+    }
+
+    // B. The 3rd step selector targets a DOM class that ACTUALLY RENDERS.
+    // The original `.glm-rules-grid` selector was a silent-no-op (class did
+    // not exist anywhere in the rendered HTML); the migration landed on
+    // `.glm-main-layout` because it's the single, stable top-level wrapper
+    // rendered at line 850. Pin the literal selector token + the
+    // corresponding rendered class on the DOM side.
+    t.assert(/\{\s*sel:\s*'\.glm-main-layout',\s*text:\s*'Item Pack Optimiser Rules/.test(glmSrc),
+      'Phase 19: 3rd tour step uses sel: \'.glm-main-layout\' (was the silent-no-op \'.glm-rules-grid\')');
+    t.assert(glmSrc.includes('<div class="glm-main-layout"'),
+      'Phase 19: \'.glm-main-layout\' is rendered as a top-level container in the gear manager template');
+
+    // C. Tour step text MUST contain the user's content — the 5 named facts
+    // from the original banner:
+    //   👕 clothing layers / 🛌 sleep system / 🥾 expected activity / 🌡️ temp / ⚙️ click to swap
+    const tourStepTextMatch = glmSrc.match(/Item Pack Optimiser Rules:\s*This manager defines the[^']*/);
+    t.assert(tourStepTextMatch !== null, 'Phase 19: tour step text starts with "Item Pack Optimiser Rules: This manager defines the..."');
+    if (tourStepTextMatch) {
+      const text = tourStepTextMatch[0];
+      t.assert(text.includes('👕') && text.includes('🛌'),
+        'Phase 19: tour step text mentions both 👕 clothing layers AND 🛌 sleep system');
+      t.assert(text.includes('🥾') && text.includes('🌡️'),
+        'Phase 19: tour step text mentions both 🥾 expected activity AND 🌡️ temperature range');
+      t.assert(text.includes('⚙️') && text.includes('override'),
+        'Phase 19: tour step text mentions both ⚙️ override affordance AND its verb');
+    }
+
+    // D. Deprecated inline banner is FULLY removed. No real DOM markup,
+    //    no JS getElementById, no JS inline onclick handler that reads or
+    //    writes the legacy localStorage flag, no CSS class definitions.
+    t.assert(!/id="glm-info-banner"/.test(glmSrc),
+      'Phase 19: no inline banner DOM markup remains (the #glm-info-banner element is gone)');
+    t.assert(!/getElementById\(['"]glm-info-banner['"]\)/.test(glmSrc),
+      'Phase 19: no JS getElementById logic remains for the deprecated banner');
+    t.assert(!/localStorage\.getItem\(['"]hide_glm_info_banner['"]\)/.test(glmSrc),
+      'Phase 19: no JS reads the legacy `hide_glm_info_banner` localStorage flag (read site deleted)');
+    t.assert(!/localStorage\.setItem\(['"]hide_glm_info_banner['"]/.test(glmSrc),
+      'Phase 19: no JS writes the legacy `hide_glm_info_banner` localStorage flag (write site was the deleted onclick handler)');
+    t.assert(!/\.glm-info-banner\s*\{[\s\S]*?background:\s*rgba\(52,\s*152,\s*219,\s*0\.05/.test(glmSrc),
+      'Phase 19: deprecated .glm-info-banner CSS rule with `background: rgba(52,152,219,0.05)` is REMOVED');
+    t.assert(!/\.glm-info-content\s*\{[\s\S]*?flex:\s*1\s*!important/.test(glmSrc),
+      'Phase 19: orphan .glm-info-content CSS rule is REMOVED (was kept briefly but the !important cascade collision risk forced deletion)');
+    t.assert(!/\.glm-info-close\s*\{[\s\S]*?background:\s*rgba\(255,255,255,0\.05/.test(glmSrc),
+      'Phase 19: orphan .glm-info-close CSS rule is REMOVED');
+
+    // E. A migration marker comment references Phase 19 so future code
+    //    archaeologists can locate the change without grep archaeology.
+    t.assert(/Phase 19/.test(glmSrc),
+      'GearLogicManagerComponent.js carries at least one "Phase 19" marker comment for future code archaeologists');
+  });
+
   // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }
