@@ -5,8 +5,6 @@
 
 
 
-- warning, Feature Policy: Skipping unsupported feature name “popups”.
-- wanring ⚠️  Could not check gear data status: NetworkError when attempting to fetch resource. app.init.js:50:17
 
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
