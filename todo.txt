@@ -3,6 +3,10 @@
 - make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 - take a good look to the app boot initaialization and give me your feedback
 
+
+- weather card without a api key should have a non api key state (grayed out) instead of showing ´dummy´data
+- Component_LocationInput when tapping on ´use gps location´ make sure we don´t use the .env api keys unless it is a developer user. we need a beaufiul dialog that inform the user and allow the user to go to the preference -> api key. I think we already have this dialog (i.e. weather api key)
+
 - warning, Feature Policy: Skipping unsupported feature name “popups”.
 - wanring ⚠️  Could not check gear data status: NetworkError when attempting to fetch resource. app.init.js:50:17
 
@@ -10,12 +14,6 @@
 bug: Inspiration card. if we are suggesting activities with a null location, do not show the plan button.
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 bug: trip history dialog, we have a button that allow us to create a new plan or trip from that dialog. but we need to close teh dialog after pressing the plan button
-
-bugs:
-ross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at http://localhost:3000/api/import/status. (Reason: CORS header ‘Access-Control-Allow-Origin’ missing). Status code: 404.
-Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at http://localhost:3000/api/import/status. (Reason: CORS request did not succeed). Status code: (null).
-[API] GET /import/status failed: TypeError: NetworkError when attempting to fetch resource.
-
 
 
  - verify domain (resend)
