@@ -104,7 +104,7 @@ function loadScripts() {
   // Sort files to make sure dependency config/theme files load first.
   //
   // The exclusion list holds files that must NOT be evaluated in the GAS
-  // VM context. Two categories:
+  // VM context. Categories:
   //   1. Server-only files (server.js itself, anything in server/).
   //   2. Browser-only files that reference window/document/fetch — they
   //      would throw ReferenceError if loaded server-side.
@@ -114,6 +114,20 @@ function loadScripts() {
   //      reference them, but we keep them on disk and just skip them
   //      here so a future refactor doesn't accidentally re-introduce
   //      the ReferenceError.)
+  //   3. Unit-test files are excluded at the filter stage below by a
+  //      wildcard regex. Both naming conventions present in the repo
+  //      are matched: `*.tests.js` (dot-separated, case-insensitive)
+  //      AND `*Tests.js` (PascalCase suffix — e.g.
+  //      MissionWindowServiceTests.js, which has no preceding dot
+  //      before the test suffix). They are standalone Node runnables
+  //      invoked by `npm test`: they call CJS `require('fs')` /
+  //      `require('vm')` at top level and reference test-only globals
+  //      like `SimpleTester`. The try/catch in the VM loop below logs
+  //      `console.warn` per failed file and continues with the next,
+  //      leaving a partially-evaluated VM context if a downstream
+  //      script depends on the failed file's helpers. Safer to skip
+  //      the whole family than to maintain an explicit allowlist —
+  //      `npm test` is the canonical entry point.
   // Phase 1D: the first 3 entries in `order` have been migrated to
   // ESM and are now loaded via `await import()` in startServer()
   // (see the ESM_LOADED_VIA_DYNAMIC_IMPORT set below). They are
@@ -148,7 +162,19 @@ function loadScripts() {
     // browser. They share a name by design, NOT by collision.
     'Config_App.js'
   ]);
-  const sortedFiles = files.filter(f => f.endsWith('.js') && !excluded.has(f))
+  const sortedFiles = files.filter(f =>
+      f.endsWith('.js') &&
+      !excluded.has(f) &&
+      // Category 3 from the exclusion-comment above: skip standalone
+      // Node test files (npm test invokes them directly). They use
+      // CJS `require()` + bare test-only globals that don't exist in
+      // the VM sandbox. Two naming conventions in the repo:
+      //   - `*.tests.js` (dot-separated, case-insensitive)
+      //   - `*Tests.js` (PascalCase suffix — case-sensitive to avoid
+      //     false positives on filenames like `Contests.js` that
+      //     legitimately don't carry a test suffix)
+      !/\.tests?\.js$/i.test(f) || /Tests\.js$/.test(f)
+    )
     .sort((a, b) => {
       const idxA = order.indexOf(a);
       const idxB = order.indexOf(b);
