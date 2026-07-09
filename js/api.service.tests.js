@@ -700,31 +700,67 @@ async function runTests() {
     const path = require('path');
     const vm = require('vm');
     const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
-    // Pull the function literal out of the file. Greedy `[\s\S]*?` is
-    // bounded by `\n}` on a fresh line so we don't accidentally capture
-    // unrelated helper below.
-    const fnMatch = src.match(/function globalParseLocationInput\(val\)\s*\{[\s\S]*?\n\}/);
-    t.assert(fnMatch !== null,
-      'globalParseLocationInput is extractable from Global_Core.html (function literal present, not delegated to a separate file)');
+
+    // Robust extraction: anchor on the single fixed
+    // `window.globalParseLocationInput = globalParseLocationInput;`
+    // line. Walking one brace depth backward from there is
+    // whitespace-stable across pretty-print changes (closing brace on
+    // its own line, end-of-line brace, JSDoc-prelude comments — all
+    // tolerated). The old `}-on-its-own-line` anchor was the
+    // fragility bug the previous review caught.
+    const exposedIdx = src.indexOf('window.globalParseLocationInput = globalParseLocationInput');
+    t.assert(exposedIdx !== -1,
+      'globalParseLocationInput literal is exposed to window in Global_Core.html — anchor line present');
+    let depth = 0;
+    let fnStart = -1;
+    // Walk backwards from the exposedIdx until we find `function globalParseLocationInput(`
+    // AND we've matched all braces between the two points via a counter-based scan
+    // on the forward slice.
+    const forwardSlice = src.slice(0, exposedIdx);
+    // Find last `function globalParseLocationInput(` before the exposed line.
+    const fnKeywordIdx = forwardSlice.lastIndexOf('function globalParseLocationInput(');
+    t.assert(fnKeywordIdx !== -1,
+      'globalParseLocationInput function keyword is reachable backwards from the window-expose line');
+    // Walk forward from fnKeywordIdx, counting braces until we hit balanced depth 0.
+    let fwd = fnKeywordIdx;
+    let braceDepth = 0;
+    let foundFnEnd = -1;
+    while (fwd < exposedIdx) {
+      const ch = src[fwd];
+      if (ch === '{') braceDepth++;
+      else if (ch === '}') {
+        braceDepth--;
+        if (braceDepth === 0) { foundFnEnd = fwd + 1; break; }
+      }
+      fwd++;
+    }
+    t.assert(foundFnEnd !== -1,
+      'globalParseLocationInput braces balance forward through to the window-expose line');
+    const fnLiteral = src.slice(fnKeywordIdx, foundFnEnd);
+
     const ctx = vm.createContext({});
-    vm.runInContext(fnMatch[0] + '\nthis.parse = globalParseLocationInput;', ctx);
+    vm.runInContext(fnLiteral + '\nthis.parse = globalParseLocationInput;', ctx);
     const parse = ctx.parse;
 
     // Valid coord inputs — three separator formats + trim handling +
-    // southern-hemisphere negatives so the round-trip contract is
-    // confirmed across realistic inputs.
+    // southern-hemisphere negatives + tab separator so the round-trip
+    // contract is confirmed across realistic inputs.
     const validPairs = [
       { input: '40.41, -3.70',        lat: 40.41,   lon: -3.70 },
       { input: '40.41 -3.70',         lat: 40.41,   lon: -3.70 },
       { input: '40.41,-3.70',         lat: 40.41,   lon: -3.70 },
       { input: ' 40.41 , -3.70 ',     lat: 40.41,   lon: -3.70 },
+      { input: '40.41\t-3.70',        lat: 40.41,   lon: -3.70 },
       { input: '-33.8688, 151.2093',  lat: -33.8688, lon: 151.2093 }
     ];
     validPairs.forEach(({ input, lat, lon }) => {
       const r = parse(input);
       t.assert(r && r.type === 'coord', `globalParseLocationInput("${input}") returns type=coord`);
-      t.assert(r && Math.abs(r.lat - lat) < 1e-9, `globalParseLocationInput("${input}") returns lat=${lat}`);
-      t.assert(r && Math.abs(r.lon - lon) < 1e-9, `globalParseLocationInput("${input}") returns lon=${lon}`);
+      // Use 4-decimal precision tolerance (the helper's contract via
+      // toFixed(4)). A future refactor that silently downgrades to
+      // toFixed(2) would fail this assertion.
+      t.assert(r && Math.abs(r.lat - lat) < 1e-4, `globalParseLocationInput("${input}") returns lat≈${lat} (4-decimal precision)`);
+      t.assert(r && Math.abs(r.lon - lon) < 1e-4, `globalParseLocationInput("${input}") returns lon≈${lon} (4-decimal precision)`);
       t.assert(r && /^(-?\d+\.\d{4}), (-?\d+\.\d{4})$/.test(r.value || ''),
         `globalParseLocationInput("${input}") returns canonical "lat.toFixed(4), lon.toFixed(4)" label (matches the format-contract pin)`);
     });
@@ -739,12 +775,152 @@ async function runTests() {
     });
 
     // Free-form text inputs (the bread-and-butter that keeps going
-    // through the RPC).
-    const textInputs = ['Madrid', 'Paris, FR', 'New York City, USA', ''];
+    // through the RPC). Includes whitespace-only + leading-positive-
+    // sign edge cases so a future helper widening (e.g. accepting
+    // '+40.41') is caught here rather than silently bubbling up.
+    const textInputs = ['Madrid', 'Paris, FR', 'New York City, USA', '', '   ', '+40.41, -3.70'];
     textInputs.forEach(input => {
       const r = parse(input);
-      t.assert(r && r.type === 'text', `globalParseLocationInput("${input}") returns type=text (free-form)`);
+      t.assert(r && r.type === 'text', `globalParseLocationInput(${JSON.stringify(input)}) returns type=text (free-form / unsupported)`);
     });
+    // The whitespace-only case should produce `value: ''` after trim —
+    // document that explicitly so the validator's "empty" downstream
+    // branches don't suddenly drift if a future helper stops trimming.
+    const wsOnly = parse('   ');
+    t.assert(wsOnly && wsOnly.value === '',
+      'globalParseLocationInput trims whitespace-only input to value="" — pins the trim contract');
+  });
+
+  // 13d. Phase 13.7 — clickable DEMO badges + unlocked Preferences
+  // plugin toggles. Three contracts in one test group (each on its own
+  // assertion so a regression's surface is loud, not buried):
+  //
+  //   A. PluginKeyAvailability API surface includes getBadgeClickHandler
+  //      so the PluginsPresenter.js yellow chip can share routing without
+  //      re-implementing it.
+  //   B. The CSS in plugin-demo-badge-styles uses cursor:pointer
+  //      (was cursor:help) so the badge announces its click affordance.
+  //   C. Component_Preferences.html renderPluginCard renamed the
+  //      isKeyLocked variable to isKeyMissing, and the new contract
+  //      REMOVES the switch-locked behaviour for key-missing plugins
+  //      (only isProLocked still locks the switch).
+  await tester.group('API.rpc — Phase 13.7 clickable DEMO badges + unlocked plugin toggles', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const commSrc = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    const prefSrc = fs.readFileSync(path.join(__dirname, '..', 'Component_Preferences.html'), 'utf8');
+    const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'PluginsPresenter.js'), 'utf8');
+
+    // A. PluginKeyAvailability exposes getBadgeClickHandler.
+    const gbhIdx = commSrc.indexOf('function getBadgeClickHandler()');
+    t.assert(gbhIdx !== -1,
+      'Phase 13.7 marker: Global_Core.html defines function getBadgeClickHandler()');
+    // Phase 13.7 review fix — the assistant dropped the `window.getBadgeClickHandler =`
+    // export and kept only the IIFE return-object export, so PluginsPresenter
+    // reaches it via `window.PluginKeyAvailability.getBadgeClickHandler()`.
+    // Pin absence of the window export so a future "add it for safety" refactor
+    // doesn't re-introduce the leaky global.
+    t.assert(!commSrc.includes('window.getBadgeClickHandler = getBadgeClickHandler'),
+      'Phase 13.7: getBadgeClickHandler is NOT exported on window (only via PluginKeyAvailability IIFE return — single source of truth, no leaky global)');
+    const gbhPkaExport = commSrc.indexOf('getBadgeClickHandler: getBadgeClickHandler');
+    t.assert(gbhPkaExport !== -1,
+      'Phase 13.7: PluginKeyAvailability return-object exports getBadgeClickHandler so the API surface is consistent');
+    // The handler routes to Preferences → API Keys. Pin both branches:
+    //   - already-open dialog: scrolls to #sec-apikeys + marks nav active
+    //   - no open dialog: closes + reopens via globalOpenPreferencesModal('apikeys')
+    const handlerBody = commSrc.slice(gbhIdx, gbhIdx + 1500);
+    t.assert(handlerBody.includes("sec-apikeys"),
+      'Phase 13.7: click handler scroll-targets #sec-apikeys when the Preferences dialog is already open');
+    t.assert(handlerBody.includes("globalOpenPreferencesModal('apikeys')"),
+      'Phase 13.7: click handler opens Preferences → API Keys when no dialog is open');
+    t.assert(handlerBody.includes('closest(') && handlerBody.includes('.pref-root'),
+      'Phase 13.7: click handler detects the already-open dialog via .closest(".pref-root")');
+    // Phase 13.7 review fix — pin the bubble-prevention calls so a future
+    // refactor that drops event.stopPropagation() / event.preventDefault()
+    // (e.g. to "simplify") is caught here. Without stopPropagation the
+    // click would bubble up through .pref-tile and also toggle the plugin
+    // switch; without preventDefault an <a>-wrapped chip would navigate.
+    t.assert(handlerBody.includes('event.stopPropagation()') &&
+             handlerBody.includes('event.preventDefault()'),
+      'Phase 13.7: click handler stops propagation + prevents default — protects pref-tile switch toggle from bubbling + preserves anchor semantics');
+
+    // B. Badge CSS pointer cursor + applyDemoRender wires the onclick.
+    t.assert(commSrc.includes('cursor:pointer') && !commSrc.includes('cursor:help;user-select'),
+      'Phase 13.7: plugin-demo-badge CSS uses cursor:pointer (was cursor:help) — visual click affordance');
+    const applyIdx = commSrc.indexOf('function applyDemoRender(pluginId');
+    // Phase 13.7 review fix — extend the slice to 3500 chars so the new
+    // comment header + .pref-tile-title target + setAttribute('onclick',
+    // getBadgeClickHandler()) call all fit inside the inspected window.
+    const applySrc = applyIdx !== -1 ? commSrc.slice(applyIdx, applyIdx + 3500) : '';
+    t.assert(applyIdx !== -1 && applySrc.includes('getBadgeClickHandler()'),
+      'Phase 13.7: applyDemoRender calls getBadgeClickHandler() on the badge — single wiring source');
+    t.assert(applyIdx !== -1 && applySrc.includes("setAttribute('onclick'"),
+      'Phase 13.7: applyDemoRender wires the handler via setAttribute("onclick", ...) — defense against CSP blocking inline onclick');
+    // The target fallback chain must include .pref-tile-title so the
+    // badge can also anchor inside the Preferences dialog.
+    t.assert(applyIdx !== -1 && applySrc.includes('.pref-tile-title'),
+      'Phase 13.7: applyDemoRender target fallback chain includes .pref-tile-title so Preferences tiles get the badge');
+
+    // C. refresh() scans [data-plugin-card] so Preferences tiles update.
+    const refreshIdx = commSrc.indexOf('function refresh(options)');
+    // Phase 13.7 review fix — extend the slice to 2500 chars to cover the
+    // new pref-card scan block.
+    const refreshSrc = refreshIdx !== -1 ? commSrc.slice(refreshIdx, refreshIdx + 2500) : '';
+    t.assert(refreshIdx !== -1 && refreshSrc.includes('data-plugin-card'),
+      'Phase 13.7: refresh() walks [data-plugin-card] elements (Preferences tiles) — so key toggles repaint in both the dashboard and the open dialog');
+
+    // D. Component_Preferences.html — the hard-lock is removed and the
+    // rename token chain (`isKeyMissing`) is present.
+    t.assert(prefSrc.includes('isKeyMissing'),
+      'Phase 13.7: renderPluginCard tracks key-missing state via isKeyMissing (semantic rename)');
+    t.assert(!prefSrc.includes('isKeyLocked'),
+      'Phase 13.7: the old isKeyLocked guard token is fully removed from Component_Preferences.html');
+    // The switch-locked math now keys off isProLocked ALONE.
+    t.assert(prefSrc.includes('const switchLocked = isProLocked;') &&
+             !prefSrc.includes('const switchLocked = isProLocked || isKey'),
+      'Phase 13.7: switch is only locked when isProLocked (not when key is missing) — users can enable in Demo Mode');
+    // Phase 13.7 review fix — pin absence of the OLD `if (keyInfo && userPro)` guard.
+    // Without this negative pin, a future "make gate narrower" refactor would
+    // pass every positive assertion while silently re-locking basic users out
+    // of the Configure-key CTA.
+    t.assert(prefSrc.includes('if (keyInfo && !isProLocked)') &&
+             !prefSrc.includes('if (keyInfo && userPro)'),
+      'Phase 13.7: Configure-key CTA gates on !isProLocked (not userPro) AND the old userPro-only gate is fully removed');
+    // The new "Running in Demo Mode" footer variant for toggled-on
+    // key-missing plugins.
+    t.assert(prefSrc.includes('Running in Demo Mode') &&
+             prefSrc.includes('Key missing \u2014 falls back to Demo Mode'),
+      'Phase 13.7: renderPluginCard emits both the toggled-on ("Running in Demo Mode") AND the off ("Key missing — falls back to Demo Mode") footers');
+
+    // E. PluginsPresenter yellow DEMO chip wires the same handler
+    //    AND predicates the onclick attribute so an early-boot empty
+    //    handler doesn't render as `onclick=""` (CSP-restrictive sites
+    //    flag empty event handler attributes).
+    t.assert(presenterSrc.includes('window.PluginKeyAvailability.getBadgeClickHandler') &&
+             presenterSrc.includes('cursor: pointer'),
+      'Phase 13.7: PluginsPresenter.js DEMO chip wires PluginKeyAvailability.getBadgeClickHandler() with cursor:pointer');
+    t.assert(presenterSrc.includes('const onclickAttr = badgeClickHandler') &&
+             presenterSrc.includes('onclick="${badgeClickHandler}"'),
+      'Phase 13.7: PluginsPresenter.js predicates the onclick HTML attribute (omits `onclick=""` when the handler is unavailable)');
+
+    // F. Phase 13.7 OFF\u2192ON toast confirmation uses LIVE
+    //    computeStatus, NOT a cached data attribute. Pin both halves:
+    //   - The data-plugin-key-missing token is GONE (no stale hint
+    //     if the user saves an API key in the same session).
+    //   - The handler calls PluginKeyAvailability.computeStatus(id)
+    //     so the toast reflects the current key state at click time.
+    t.assert(!prefSrc.includes('data-plugin-key-missing'),
+      'Phase 13.7 fix: the stale-cached data-plugin-key-missing hint is REMOVED — click handler uses live PluginKeyAvailability.computeStatus() instead');
+    const dataPluginIdIdx = prefSrc.indexOf('button[data-plugin-id]');
+    // Slice the click-handler region generously. The handler spans a
+    // few thousand chars; we only need to verify the live computeStatus
+    // call is present inside it.
+    const handlerSlice = dataPluginIdIdx !== -1 ? prefSrc.slice(dataPluginIdIdx, dataPluginIdIdx + 3500) : '';
+    t.assert(dataPluginIdIdx !== -1 &&
+             handlerSlice.includes('PluginKeyAvailability.computeStatus') &&
+             handlerSlice.includes('.demo === true') &&
+             handlerSlice.includes("globalShowToast('Running in Demo Mode"),
+      'Phase 13.7: plugin-toggle click handler derives wasKeyMissing LIVE via PluginKeyAvailability.computeStatus(id).demo and fires the OFF\u2192ON toast with the correct demo-mode copy');
   });
 
   // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned

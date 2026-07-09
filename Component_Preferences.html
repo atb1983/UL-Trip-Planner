@@ -145,29 +145,39 @@
       ? (window.globalGetPluginKeysMap()[p.id] || null)
       : null;
     const hasKey = keyInfo ? ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0 : true;
-    // Three lock states, in priority order:
-    //   1. Pro-locked:  tier is pro and user is basic → grayed, "Upgrade to Pro" footer
-    //   2. Key-locked:  plugin needs a key and the user hasn't set it → yellow
-    //                   tint, "Add API key to enable" footer, switch forced off
-    //                   + disabled
-    //   3. Default:     user can toggle freely
-    // For key-locked we deliberately DO NOT write 'false' back to localStorage
-    // — the user's stored preference is preserved so adding the key later
-    // immediately re-enables the plugin (the switch flips on without a
-    // second click). This is the inverse of the pro-locked path, which DOES
-    // force-write 'false' because a pro plugin should never be ON for a
-    // basic user.
-    const isKeyLocked = !isProLocked && keyInfo && !hasKey;
-    const isChecked = (isProLocked || isKeyLocked) ? false : (stored !== 'false');
+    // Phase 13.7 — semantics change: a plugin whose key is missing is no
+    // longer HARD-locked (the prior hard-lock blocked the switch and
+    // forced the plugin off). Below we track the new variable as
+    // `isKeyMissing` to reflect that distinction.
+    // Users can now toggle it on and the plugin runs in Demo Mode
+    // (MockWeatherProvider / NASA DEMO_KEY / _getMockEvents) per
+    // PluginKeyAvailability.computeStatus returning demo:true. The
+    // "Configure key" CTA stays so users are nudged toward live data, and
+    // the Phase 13.7 PluginKeyAvailability.refresh() injects a yellow
+    // DEMO badge into the pref-tile-title once a key-missing plugin is
+    // flipped on, so the active demo state is visible at a glance.
+    //
+    // Lock states (priority order):
+    //   1. Pro-locked:    tier is pro and user is basic → switch forced
+    //                     off, switch disabled, "Upgrade to Pro" footer.
+    //   2. Key-missing:   plugin needs a key the user hasn't set. Switch
+    //                     is NOT disabled — toggling on still works. The
+    //                     tile gets a yellow dashed border + the
+    //                     Configure key CTA. The footer reflects the
+    //                     current demo state once toggled ("Running in
+    //                     Demo Mode") OR the un-toggled prompt ("Key
+    //                     missing — falls back to Demo Mode").
+    //   3. Default:       user can toggle freely.
+    const isKeyMissing = !isProLocked && keyInfo && !hasKey;
+    const isChecked = isProLocked ? false : (stored !== 'false');
 
     let keyBadgeHtml = '';
-    // Key CTAs only matter for pro users who *can* enable the plugin.
-    // Suppress for basic users (their pro plugin is locked anyway) and for
-    // plugins that don't require a key. The data-plugin-key-status wrapper
-    // is what globalUpdatePluginTileAfterKeySave swaps on a successful key
-    // save — keep the selector stable across the badge and the button so
-    // the targeted update can find either shape.
-    if (keyInfo && userPro) {
+    // Key CTAs now show whenever the user can toggle the plugin (i.e.
+    // NOT pro-locked). Previously suppressed for basic users, but the
+    // Configure-key prompt is universally meaningful — a basic user
+    // enabling Weather without an OPENWEATHER_KEY is exactly the case
+    // this CTA nudges toward a fix.
+    if (keyInfo && !isProLocked) {
       if (hasKey) {
         keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
       } else {
@@ -187,19 +197,26 @@
     const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
     const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
     const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
-    const switchLocked = isProLocked || isKeyLocked;
+    const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
+    // Phase 13.7 — no cached hint on the switch. The click handler
+    // derives demo-mode state live via window.PluginKeyAvailability.
+    // computeStatus which keeps it in sync after persistApiKey updates
+    // window.currentPluginsApiKeys (so when a user adds a key, then
+    // toggles a plugin OFF→ON, the toast correctly reads "available,
+    // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
-    else if (isKeyLocked) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Add API key to enable</div>`;
-    // Two visual lock states:
-    //   - Pro-locked:  opacity 0.55 (cold gray) — basic user, no escape.
-    //   - Key-locked:  yellow tint + dashed border — pro user, just needs
-    //                  a key; the warmer colour signals "fixable" rather
-    //                  than "blocked".
+    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f1c40f;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
+    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
+    // Visual states (Phase 13.7):
+    //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
+    //   - Key-missing:   yellow tint + dashed border — fixable signal,
+    //                    identical look whether or not the plugin is
+    //                    currently toggled on.
     let wrapStyle = '';
     if (isProLocked) wrapStyle = 'opacity: 0.55;';
-    else if (isKeyLocked) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
+    else if (isKeyMissing) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
     return renderPrefTile({
       icon: p.icon,
       title: p.label,
@@ -709,7 +726,7 @@
           <div class="pref-shell">
             ${renderSideNav()}
             <main class="pref-main" data-pref-main tabindex="-1">
-              <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+              <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
                 <div style="position: relative;">
                   <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
                   <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
@@ -1031,7 +1048,7 @@
       // the X. With margin-left:auto only the button + everything to its right
       // (the close X) get pushed to the right edge — exactly the "top right
       // corner, just before the X" placement requested.
-      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 34px; height: 34px; padding: 0; border-radius: 8px; cursor: pointer; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 10px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 24px; height: 24px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 6px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10; align-self: center;';
       fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.22)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.45)'; this.style.transform = 'scale(1.05)'; };
       fsBtn.onmouseout = function () { this.style.background = 'rgba(255,255,255,0.10)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.22)'; this.style.transform = 'scale(1)'; };
       fsBtn.onmousedown = function () { this.style.transform = 'scale(0.94)'; };
@@ -1408,6 +1425,18 @@
       cb.addEventListener('click', () => {
         const id = cb.getAttribute('data-plugin-id');
         const tier = cb.getAttribute('data-plugin-tier');
+        // Phase 13.7 — derive demo-mode state LIVE from
+        // PluginKeyAvailability.computeStatus. This is the single
+        // source of truth, so a persistApiKey write to
+        // window.currentPluginsApiKeys is reflected immediately: the
+        // user adding an API key, then toggling a previously-key-missing
+        // plugin OFF→ON, no longer receives a stale "Running in Demo
+        // Mode" toast. The fallback to null keeps the handler safe if
+        // PluginKeyAvailability hasn't loaded (test environments, etc).
+        const wasKeyMissing = (window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function')
+          ? window.PluginKeyAvailability.computeStatus(id).demo === true
+          : false;
         // Disabled switch clicks are no-ops at the handler level — the
         // CSS already paints them greyed out, so this is purely defensive
         // against disabled-button clicks firing in any browser.
@@ -1427,6 +1456,20 @@
         const desired = !wasChecked;
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        // Phase 13.7 confirmation toast — fires only on the OFF→ON
+        // transition AND only when the plugin needs a key the user
+        // hasn't set. The transition + key-missing conditions match
+        // the user's intent: "we can add a badge demo to those when
+        // you enable them and api key is still missing". Without this
+        // toast users toggling a key-missing plugin would notice the
+        // yellow tile + footer change but not realise the plugin is
+        // actually running in Demo Mode. The handler-side hint
+        // (`wasKeyMissing`) keeps this branch independent from
+        // window.PluginKeyAvailability — a second fetch / re-derive
+        // would risk a stale read right at the click moment.
+        if (!wasChecked && desired && wasKeyMissing && typeof globalShowToast === 'function') {
+          globalShowToast('Running in Demo Mode — add an API key in 🔑 for live data.', 'info');
+        }
         try {
           fetch('/api/auth/preferences', {
             method: 'POST',

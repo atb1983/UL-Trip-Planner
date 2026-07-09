@@ -598,14 +598,28 @@ window.PluginKeyAvailability = (function () {
     const badgeId = 'plugin-demo-badge-' + pluginId;
     if (cardEl.querySelector('#' + badgeId)) return;
     const opts = options || {};
+    // Phase 13.7 — extend the target chain to include .pref-tile-title
+    // so the plugin tile inside Component_Preferences.html receives the
+    // same DEMO badge as the dashboard cards. Order matters: the
+    // pref-tile-title sits adjacent to the boilerplate pref-tile-name
+    // span and is the safest injection point (won't truncate the icon
+    // or the title). The dashboard-card summary-wrapper is still the
+    // preferred path so existing card layouts are untouched.
     const target = cardEl.querySelector('.summary-wrapper')
+      || cardEl.querySelector('.pref-tile-title')
       || cardEl.querySelector('.map-header h3')
       || cardEl;
     const badge = document.createElement('span');
     badge.id = badgeId;
     badge.className = DEMO_BADGE_CLASS;
     badge.setAttribute('role', 'status');
-    badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. (' + (status.keyName || 'plugin') + ')');
+    // Phase 13.7 — wire the universal click handler. setAttribute keeps
+    // the routing string out of the innerHTML interpolation so a future
+    // CSP-driven addEventListener binding is still possible. The handler
+    // string comes from getBadgeClickHandler(), so every caller (card
+    // / plugin tile / future surface) shares the same routing.
+    badge.setAttribute('onclick', getBadgeClickHandler());
+    badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
     badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
     target.appendChild(badge);
   }
@@ -649,6 +663,20 @@ window.PluginKeyAvailability = (function () {
       { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
       { id: 'map', el: document.getElementById('map-view-modal') }
     ];
+    // Phase 13.7 — also walk every plugin tile inside the currently-open
+    // Preferences dialog (each pref-tile is rendered with
+    // data-plugin-card="<id>"). Without this scan, the dashboard cards
+    // flip to demo mode on key change but the Preferences tiles stay
+    // stale until the user manually reopens the dialog. Querying once
+    // here is cheap; removeDemoRender's classList tear-down ensures we
+    // don't duplicate badges on subsequent refresh() calls.
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const prefCards = document.querySelectorAll('[data-plugin-card]');
+      for (let i = 0; i < prefCards.length; i++) {
+        const id = prefCards[i].getAttribute('data-plugin-card');
+        if (id && PLUGIN_KEYS[id]) slots.push({ id: id, el: prefCards[i] });
+      }
+    }
     slots.forEach(function (slot) {
       if (!slot.el) return;
       const status = computeStatus(slot.id);
@@ -665,28 +693,70 @@ window.PluginKeyAvailability = (function () {
     applyDemoRender: applyDemoRender,
     removeDemoRender: removeDemoRender,
     refresh: refresh,
+    // Phase 13.7 — expose the badge click handler so PluginsPresenter.js
+    // can wire the same routing on its yellow div.plugin-status chip
+    // (which doesn't use the .plugin-demo-badge class). Returning the
+    // string from a getter keeps the handler logic in one place.
+    getBadgeClickHandler: getBadgeClickHandler,
     // Phase-13-naming alias — AstroEventsService.js:150 comment
     // references `PluginKeyAvailability.applyUnavailableToCard`. Keep
     // both names exported so future code can wire the helper without
     // the original method name drifting from the comment.
     applyUnavailableToCard: applyDemoRender
   };
-})();
+})();// Phase 13.7 — Universal badge click-handler string. Exposed so the
+  // PluginsPresenter.js path (which renders a DIFFERENT chip shape \u2014 a
+  // div.plugin-status, not the <span class="plugin-demo-badge"> created
+  // by applyDemoRender) can wire the same target behaviour (open API
+  // Keys preferences) without re-implementing the routing. If clicked
+  // when the Preferences dialog is already open, we scroll inside it
+  // rather than reopening the modal (which would cause a flash + lose
+  // the user's current section context). Returns a single-quoted inline
+  // handler string compatible with HTML onclick attributes.
+  function getBadgeClickHandler() {
+    return "event.stopPropagation(); event.preventDefault();"
+      + "var pref = this.closest('.pref-root');"
+      + "if (pref) {"
+      + "  var sec = document.getElementById('sec-apikeys');"
+      + "  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});"
+      + "  var nav = pref.querySelector('.pref-sidenav');"
+      + "  if (nav) {"
+      + "    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});"
+      + "    var link = nav.querySelector('[data-section-target=\"apikeys\"]');"
+      + "    if (link) link.classList.add('active');"
+      + "  }"
+      + "} else {"
+      + "  if (window.globalCloseWebAppModal) window.globalCloseWebAppModal();"
+      + "  setTimeout(function(){"
+      + "    if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys');"
+      + "  }, 60);"
+      + "}";
+  }
+  // NOTE: getBadgeClickHandler is intentionally NOT exposed on `window`
+  // (only via the PluginKeyAvailability IIFE return object). Reviewer
+  // flagged the dual export as a leaky abstraction — PluginsPresenter.js
+  // is loaded AFTER Global_Core.html in the script order, so by the time
+  // its render() runs the IIFE has already initialised and the IIFE export
+  // is reachable. Dropping the window export keeps the namespace clean.
 
-// Phase 13.5 — static stylesheet for the demo badge. Inlined as a
-// <style> block so it ships with the HTML parse (no document.head
-// timing dependency for HtmlService sub-iframes). Kept inside the
-// <script> tag so it ships alongside the helper that injects the
-// corresponding DOM nodes. The yellow palette matches `.mock-badge`
-// for muscle-memory consistency, the gradient stops are exact so a
-// designer can lift them into a token system later without whack-a-mole.
-(function () {
-  if (typeof document === 'undefined') return;
-  if (document.getElementById('plugin-demo-badge-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'plugin-demo-badge-styles';
-  style.textContent =
-    '.plugin-demo-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;background:rgba(241,196,15,0.18);color:#f1c40f;padding:2px 7px;border-radius:4px;font-weight:800;letter-spacing:0.5px;border:1px solid rgba(241,196,15,0.4);vertical-align:middle;text-transform:uppercase;margin-left:8px;cursor:help;user-select:none;transition:transform 0.15s ease,background 0.15s ease}' +
+  // Phase 13.5 — static stylesheet for the demo badge. Inlined as a
+  // <style> block so it ships with the HTML parse (no document.head
+  // timing dependency for HtmlService sub-iframes). Kept inside the
+  // <script> tag so it ships alongside the helper that injects the
+  // corresponding DOM nodes. The yellow palette matches `.mock-badge`
+  // for muscle-memory consistency, the gradient stops are exact so a
+  // designer can lift them into a token system later without whack-a-mole.
+  (function () {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('plugin-demo-badge-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'plugin-demo-badge-styles';
+    style.textContent =
+      // Phase 13.7 — cursor:pointer (was cursor:help) so the badge
+      // announces itself as actionable. The click handler is bound at
+      // apply time (see getBadgeClickHandler) — the cursor is the
+      // visual contract that tells the user "you can click this".
+      '.plugin-demo-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;background:rgba(241,196,15,0.18);color:#f1c40f;padding:2px 7px;border-radius:4px;font-weight:800;letter-spacing:0.5px;border:1px solid rgba(241,196,15,0.4);vertical-align:middle;text-transform:uppercase;margin-left:8px;cursor:pointer;user-select:none;transition:transform 0.15s ease,background 0.15s ease}' +
     '.plugin-demo-badge:hover{background:rgba(241,196,15,0.28);transform:translateY(-1px)}' +
     '.plugin-demo-badge-icon{font-size:11px;line-height:1}' +
     '.plugin-demo{position:relative}' +
