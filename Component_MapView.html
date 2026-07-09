@@ -267,11 +267,14 @@
 (function () {
   'use strict';
 
-  // Config is exposed on `window.MAP_CONFIG` by Config_App.js (which is in
-  // the client bundle). Config.js is server-only and is NOT inlined, so the
-  // `getMapConfig()` function isn't available in the browser — the previous
-  // implementation would silently fall through to an empty config and render
-  // a blank map with zero tiles + zero overlays.
+  // Config is exposed on `window.MAP_CONFIG` by Config.mjs (loaded as a
+  // root-level ESM module from Global_Core.html via
+  // `<script type="module" src="Config.mjs">`). Vite serves it from the
+  // project root in dev and copies it to public/Config.mjs in production
+  // (`staticFilesPlugin` in vite.config.mjs). Config.mjs's browser branch
+  // assigns the relevant window.* config objects synchronously during
+  // module evaluation, so `window.MAP_CONFIG` is guaranteed populated
+  // before any lazy-loaded HTML fragment reaches this IIFE.
   const config = (typeof window !== 'undefined' && window.MAP_CONFIG)
     || (typeof getMapConfig === 'function' ? getMapConfig() : null)
     || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };

@@ -199,7 +199,13 @@ const staticFilesPlugin = {
       });
     }
     // Root-level client scripts → public/
-    ['ApiKeyManager.js', 'PluginsPresenter.js'].forEach(file => {
+    // Config.mjs and Theme.mjs join the list in Phase 1D/2 so the
+    // production bundle's `<script type="module" src="Config.mjs">`
+    // tag (added in Global_Core.html) resolves at runtime to a real
+    // file in public/. In dev mode Vite's middleware already serves
+    // root-level files; staticFilesPlugin only matters for
+    // `vite build` → `public/`.
+    ['ApiKeyManager.js', 'PluginsPresenter.js', 'Config.mjs', 'Theme.mjs'].forEach(file => {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(PUBLIC_DIR, file));
     });
@@ -259,6 +265,18 @@ export default defineConfig({
         /^\/js\//,
         /^\/ApiKeyManager\.js$/,
         /^\/PluginsPresenter\.js$/,
+        // Phase 1D/2: Config.mjs and Theme.mjs are root-level ESM modules
+        // loaded as `<script type="module" src="Config.mjs">` from
+        // Global_Core.html. Vite's dev middleware serves them from the
+        // project root; `staticFilesPlugin` mirrors them into public/
+        // for production builds. Marking them external tells the Rollup
+        // build to leave the imports as raw `<script src>` references
+        // rather than bundling them — important because Config.mjs's
+        // Node-only `await import('./server/json5-loader.js')` branch
+        // (loadJson5 helper, guarded by `typeof window`) would otherwise
+        // pull server/json5-loader.js into the client bundle.
+        /^\/Config\.mjs$/,
+        /^\/Theme\.mjs$/,
         /^https?:/
       ],
       output: {

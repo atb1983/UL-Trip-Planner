@@ -1,3 +1,28 @@
+<!-- Phase 1D/2: Config.mjs is also a browser-side ESM module. It
+     publishes the window-side configs (window.MAP_CONFIG,
+     window.APP_CONSTANTS, window.getMapConfig, window.UNIFIED_ACTIVITIES,
+     etc.) that ~100+ classic-script call sites and the lazy-loaded
+     MapView fragment read.
+       • Vite's external regex (`/^\/Config\.mjs$/` in vite.config.mjs)
+         serves Config.mjs raw from the project root in dev mode and
+         copies it to public/Config.mjs in production via
+         staticFilesPlugin, so the `<script src>` below resolves
+         cleanly in both modes.
+       • Config.mjs's only static import is `import { THEME } from
+         './Theme.mjs'`; Theme.mjs is also externalised the same way.
+       • The `await import('./server/json5-loader.js')` inside
+         Config.mjs's loadJson5() helper is on the Node-only branch
+         (guarded by `typeof window`); the browser branch returns the
+         already-inlined `window.GEAR_WEIGHT_ESTIMATES` /
+         `window.SCORE_THRESHOLDS` JSON5 SOT globals, so the dynamic
+         import is never evaluated at runtime and Vite never has to
+         resolve any Node-only paths.
+     Load order matters only insofar as Config.mjs must finish before
+     the page reads `window.MAP_CONFIG`. Place it BEFORE the
+     api.service.mjs tag so the dependency is unambiguous in declaration
+     order (api.service.js does not read MAP_CONFIG, so the order is
+     purely a maintainability convention). -->
+<script type="module" src="Config.mjs"></script>
 <!-- Phase 1C: api.service was migrated to .mjs (ESM) in this release.
      The `.mjs` extension requires `type="module"` per the ESM spec.
      The file still publishes `window.API` for the existing 180+ call
