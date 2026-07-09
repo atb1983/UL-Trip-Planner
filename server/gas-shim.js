@@ -355,6 +355,30 @@ const context = {
   console, setTimeout, setInterval, Date, Math, JSON, Array, Object,
   String, Number, Boolean, RegExp, Error, Map, Set,
 
+  // Node `process` global (Phase 1D VM-context parity).
+  // AppGlobals.js's native compat-layer PropertiesService reads
+  // `process.env.MONGO_URI` for `MONGODB_API_KEY` directly (no
+  // `typeof process !== 'undefined'` guard on that specific line).
+  // When AppGlobals.js evaluates inside the VM via
+  // `vm.runInContext()`, the `process` identifier must resolve to
+  // the live Node `process` object so:
+  //   • reads see the real env vars (dotenv was loaded at server.js
+  //     startup, before gas-shim install);
+  //   • writes via `process.env.X = v` (used by
+  //     `PropertiesService.setProperty` here in the shim and by
+  //     `clearAllCaches` in AppGlobals.js for `LAST_SYNC_TIMESTAMP`)
+  //     round-trip back into the host process, mirroring the
+  //     pre-migration GAS runtime behavior.
+  // The full Node `process` is safe here — the VM context only runs
+  // server-side classic scripts loaded by `loadScripts()` from the
+  // project root, all of which are trusted first-party code (the
+  // RPC dispatcher's allowlist + Zod validation is the security
+  // boundary, not the VM sandbox). Restricting the surface (e.g.
+  // `{ env: process.env }`) would break write-through and would
+  // need to roll back the moment any other classic script reads a
+  // different `process.*` slot.
+  process,
+
   // The 8 GAS globals
   PropertiesService,
   CacheService,
