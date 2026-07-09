@@ -956,19 +956,35 @@
         const info = gearMeta[layerKey];
         const val = gear[layerKey];
 
-        if (val && val !== '-') {
-          hs.classList.add('active-hotspot');
-        } else {
-          // Phase 18 — empty-state: pulse-empty red stroke on the .preview-hotspot + append a ⚠ glyph next to it
-          hs.classList.add('empty');
-          const warn = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          warn.setAttribute('x', String(parseFloat(hs.getAttribute('cx')) + 9));
-          warn.setAttribute('y', String(parseFloat(hs.getAttribute('cy')) - 9));
-          warn.setAttribute('font-size', '9');
-          warn.setAttribute('class', 'preview-warning-marker');
-          warn.textContent = '⚠';
-          hs.ownerSVGElement.appendChild(warn);
-        }
+    if (val && val !== '-') {
+      hs.classList.add('active-hotspot');
+    } else {
+      // Phase 18 — empty-state: pulse-empty red stroke on the .preview-hotspot + append a ⚠ glyph next to it
+      hs.classList.add('empty');
+      // Phase 18.4 — warning marker ONLY attaches to the <circle> hotspots.
+      // The .preview-hotspot class also matches the companion <text>
+      // icon-label declarations rendered ON TOP of each circle (one per
+      // layer, used to surface the emoji + label overlay). <text> elements
+      // use x/y attributes for placement — NOT cx/cy — so the older
+      // unguarded code path ran `parseFloat(hs.getAttribute('cx'))` on a
+      // null attribute, which evaluates to NaN. The appended <text x="NaN"
+      // y="NaN">⚠</text> then surfaced as the two browser console
+      // warnings the user reported ("Unexpected value NaN parsing x/y
+      // attribute"). Guard on both tagName AND hasAttribute('cx'/'cy') so
+      // any future element type sharing the .preview-hotspot class (e.g.
+      // swapped-ellipse hotspots) is also safe — the .empty CSS class on
+      // the text icon-label still paints the dashed-red pulsing ring
+      // visually, so dropping the appended ⚠ glyph there has no UX cost.
+      if (hs.tagName === 'circle' && hs.hasAttribute('cx') && hs.hasAttribute('cy')) {
+        const warn = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        warn.setAttribute('x', String(parseFloat(hs.getAttribute('cx')) + 9));
+        warn.setAttribute('y', String(parseFloat(hs.getAttribute('cy')) - 9));
+        warn.setAttribute('font-size', '9');
+        warn.setAttribute('class', 'preview-warning-marker');
+        warn.textContent = '⚠';
+        hs.ownerSVGElement.appendChild(warn);
+      }
+    }
         hs.onclick = (e) => {
           e.stopPropagation();
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;

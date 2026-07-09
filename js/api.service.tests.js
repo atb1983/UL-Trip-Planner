@@ -1464,11 +1464,77 @@ async function runTests() {
     const path19 = require('path');
     const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'GearLogicManagerComponent.js'), 'utf8');
 
+    // String-/comment-aware bracket helper shared with the Phase 18.4
+    // group below. Walks forward from `openIdx` (which points at an
+    // opening bracket char), counting either `[…]` or `{…}` pairs while
+    // skipping over content inside `'…'`, `"…"`, `` `…` ``,
+    // `// …\n` line comments, and `/* … */` block comments. Returns
+    // the index AFTER the matching closing bracket, or -1 if unable to
+    // balance (truncated source). Needed because:
+    //   • Phase 19 step 2's selector `.glm-tab-btn[data-tab="clothing"]`
+    //     contains a literal `]` inside a STRING, so a naive
+    //     `\[([\s\S]*?)\]` regex stops at that `]` and only captures
+    //     step 1 + half of step 2.
+    //   • Phase 18.4 (e) needs to bound its inspection to the
+    //     updateSvgAndHotspots() function body so a parseFloat(cx) in
+    //     OTHER functions / comments doesn't leak the assertion.
+    function findBalancedEnd(src, openIdx, openChar, closeChar) {
+      let depth = 0;
+      let inSingle = false, inDouble = false, inBacktick = false;
+      let inLineComment = false, inBlockComment = false;
+      let escape = false;
+      for (let i = openIdx; i < src.length; i++) {
+        const ch = src[i];
+        if (inLineComment) {
+          if (ch === '\n') inLineComment = false;
+          continue;
+        }
+        if (inBlockComment) {
+          if (ch === '*' && src[i + 1] === '/') { inBlockComment = false; i++; }
+          continue;
+        }
+        if (inBacktick) {
+          if (escape) { escape = false; continue; }
+          if (ch === '\\') { escape = true; continue; }
+          if (ch === '`') inBacktick = false;
+          continue;
+        }
+        if (inSingle) {
+          if (escape) { escape = false; continue; }
+          if (ch === '\\') { escape = true; continue; }
+          if (ch === "'") inSingle = false;
+          continue;
+        }
+        if (inDouble) {
+          if (escape) { escape = false; continue; }
+          if (ch === '\\') { escape = true; continue; }
+          if (ch === '"') inDouble = false;
+          continue;
+        }
+        if (ch === '/' && src[i + 1] === '/') { inLineComment = true; i++; continue; }
+        if (ch === '/' && src[i + 1] === '*') { inBlockComment = true; i++; continue; }
+        if (ch === "'") { inSingle = true; continue; }
+        if (ch === '"') { inDouble = true; continue; }
+        if (ch === '`') { inBacktick = true; continue; }
+        if (ch === openChar) depth++;
+        else if (ch === closeChar) {
+          depth--;
+          if (depth === 0) return i + 1;
+        }
+      }
+      return -1;
+    }
+
     // A. Tour steps count: 3 entries (search, tab, pack rules).
-    const stepsMatch = glmSrc.match(/var\s+steps\s*=\s*\[([\s\S]*?)\]/);
-    t.assert(stepsMatch !== null, 'wireOnboardTour.steps array is present in GearLogicManagerComponent.js');
-    if (stepsMatch) {
-      const itemsInArray = (stepsMatch[1].match(/\{[\s\S]*?sel:/g) || []).length;
+    const stepsDeclIdx = glmSrc.indexOf('var steps = [');
+    // The opening `[` is the character immediately after the `=` and space.
+    const openBracketIdx = stepsDeclIdx !== -1 ? stepsDeclIdx + 'var steps = '.length : -1;
+    const closeBracketIdx = stepsDeclIdx !== -1 ? findBalancedEnd(glmSrc, openBracketIdx, '[', ']') : -1;
+    t.assert(stepsDeclIdx !== -1 && openBracketIdx !== -1 && closeBracketIdx !== -1,
+      '`var steps = [...]` array can be bracket-balanced (selector strings containing `[`/`]` no longer break the slice)');
+    if (closeBracketIdx !== -1) {
+      const stepsSlice = glmSrc.slice(openBracketIdx + 1, closeBracketIdx - 1);
+      const itemsInArray = (stepsSlice.match(/\{[\s\S]*?sel:/g) || []).length;
       t.assert(itemsInArray === 3,
         `wireOnboardTour.steps[] has exactly 3 entries (search, tab, pack rules) — found ${itemsInArray}`);
     }
@@ -1521,6 +1587,108 @@ async function runTests() {
     //    archaeologists can locate the change without grep archaeology.
     t.assert(/Phase 19/.test(glmSrc),
       'GearLogicManagerComponent.js carries at least one "Phase 19" marker comment for future code archaeologists');
+  });
+
+  // 18c. Phase 18.4 — warning-marker code is guarded against non-circle
+  // .preview-hotspot elements so parseFloat(null) cannot emit NaN SVG
+  // attribute warnings on the appended <text> element. Pins all three
+  // halves (tagName + hasAttribute + parseFloat-with-offset still present)
+  // + a parse guard. Without these pins, a future refactor that drops the
+  // guard could silently re-introduce the two SVG NaN warnings the user
+  // reported — the exact symptom that surfaced the larger "Logic Tuner
+  // unavailable" toast bug.
+  await tester.group('API.rpc — Phase 18.4 warning-marker NaN guard + parse safety', async (t) => {
+    const fs18 = require('fs');
+    const path18 = require('path');
+    const previewSrc = fs18.readFileSync(path18.join(__dirname, '..', 'Component_GearPreviewOverlay.html'), 'utf8');
+
+    // (a) tagName === 'circle' — explicit circle filter.
+    t.assert(
+      /hs\.tagName\s*===\s*['"]circle['"]/.test(previewSrc),
+      "Phase 18.4: warning-marker code path guards with hs.tagName === 'circle' (prevents .text icon-labels from emitting NaN SVG attribute warnings)"
+    );
+
+    // (b) hasAttribute('cx'/'cy') — second-degree defense against any
+    //     future element type sharing the .preview-hotspot class without
+    //     cx/cy (a hypothetical future ellipse-without-cx hotspot, for
+    //     example). The tagName guard already covers the current
+    //     <text> case; this is defense-in-depth so dropping one guard
+    //     in a future refactor doesn't re-introduce the NaN.
+    t.assert(
+      /hs\.hasAttribute\(['"]cx['"]\)/.test(previewSrc) &&
+      /hs\.hasAttribute\(['"]cy['"]\)/.test(previewSrc),
+      "Phase 18.4: warning-marker code path also calls hs.hasAttribute('cx') AND hs.hasAttribute('cy') (second-degree defense against future shared-class regressions)"
+    );
+
+    // (c) Positive behavior pin — parseFloat(cx) + 9 / parseFloat(cy) - 9
+    //     with String() coercion is STILL in the code (the visible ⚠
+    //     glyph next to empty circles is preserved). The fix is a guard
+    //     around an already-correct block, not a removal.
+    t.assert(
+      /parseFloat\(hs\.getAttribute\(['"]cx['"]\)\)\s*\+\s*9/.test(previewSrc) &&
+      /parseFloat\(hs\.getAttribute\(['"]cy['"]\)\)\s*-\s*9/.test(previewSrc),
+      "Phase 18.4: warning-marker still does parseFloat(cx) + 9 and parseFloat(cy) - 9 (the visible ⚠ glyph behavior is preserved for circle hotspots)"
+    );
+
+    // (d) Migration marker — Phase 18.4 must carry a marker so future
+    //     archaeologists can locate the change without grep archaeology.
+    t.assert(/Phase 18\.4/.test(previewSrc),
+      'Component_GearPreviewOverlay.html carries at least one "Phase 18.4" marker comment');
+
+    // (e) Surface-pattern pin — only the EXACT bug-surface code shape
+    //     `.setAttribute('x', String(parseFloat(hs.getAttribute('cx'))
+    //     + 9))` sits inside the tagName === 'circle' guard. The
+    //     narrower regex matches the precise production shape (not
+    //     comments): the Phase 18.4 marker comment in this file (and
+    //     any future file) is free to mention `parseFloat(hs.getAttribute
+    //     ('cx'))` in English text without leaking the assertion.
+    //     Counts of all matches in the FILE must be exactly 1 (the
+    //     warning marker code), and that match must be preceded by the
+    //     tagName guard within a generous 800-char lookback (covers the
+    //     multi-line Phase 18.4 comment + guard + brace open).
+    const warnSurfacePattern = /\.setAttribute\(\s*['"]x['"]\s*,\s*String\(\s*parseFloat\(/g;
+    const allWarnSurfaceMatches = [...previewSrc.matchAll(warnSurfacePattern)];
+    t.assert(
+      allWarnSurfaceMatches.length === 1,
+      `Phase 18.4: bug-surface .setAttribute('x', String(parseFloat(cx)+9)) pattern appears EXACTLY once in Component_GearPreviewOverlay.html \u2014 the warning marker code (0 = missing warning glyph; >1 = regression re-introduced the unguarded path). Found ${allWarnSurfaceMatches.length}`
+    );
+    if (allWarnSurfaceMatches.length >= 1) {
+      const m = allWarnSurfaceMatches[0];
+      const lookback = previewSrc.slice(Math.max(0, m.index - 800), m.index);
+      t.assert(
+        /hs\.tagName\s*===\s*['"]circle['"]/.test(lookback),
+        "Phase 18.4: the single .setAttribute('x', String(parseFloat(cx)+9)) call is preceded by the tagName === 'circle' guard within 800 chars (confirms the warning marker code path remains guarded)"
+      );
+    }
+
+    // (f) Parse guard — extract every <script>…</script> block in the
+    //     file and assert it parses as a JavaScript function body. The
+    //     Phase 14 guard (for Component_LogicTuner.html + GLM) was
+    //     motivated by a partial-replacement regression that left an
+    //     orphan `}` and blanked the page with no console signature.
+    //     Mirroring that pattern for Component_GearPreviewOverlay.html
+    //     catches the same failure mode here even before the user
+    //     reports it. GAS template-injection tags `<? !?>` are stripped
+    //     so the harness only validates genuine JS.
+    const scriptMatches = previewSrc.match(/<script>([\s\S]*?)<\/script>/g) || [];
+    t.assert(scriptMatches.length >= 1,
+      'Component_GearPreviewOverlay.html has at least one <script> block to parse-guard');
+    const parseFailures = [];
+    scriptMatches.forEach((block, idx) => {
+      const body = block.replace(/^<script>/, '').replace(/<\/script>$/, '');
+      // The file's template tags are all regular <script> blocks; strip
+      // any GAS <? incl/expr ?> tags defensively. Component_GearPreviewOverlay.html
+      // has none in practice, but the strip is harmless and keeps the
+      // guard compatible with future include additions.
+      const stripped = body.replace(/<\?[^>]+>/g, 'null');
+      try {
+        new Function(stripped);
+      } catch (e) {
+        parseFailures.push(`block #${idx + 1}: ${e.message}`);
+      }
+    });
+    t.assert(parseFailures.length === 0,
+      'Component_GearPreviewOverlay.html <script> blocks parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
   });
 
   // ─────────────────────────────────────────────────────────────────────

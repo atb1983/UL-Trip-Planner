@@ -3,6 +3,9 @@
 - make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 - take a good look to the app boot initaialization and give me your feedback
 
+- we need a json file that expose the logic used for optimizing the gear (due to weather conditions) so it is easier to change and audit and we have it in just 1 place (one source of truth)
+- can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
+
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 
@@ -11,7 +14,6 @@ bug:  dashboard´s tooltips sometimes they are shown behind other elements on th
  - do not use the DEV_DEV_to_email
 
 
-can we make the advice-content.js into a json structure? and move it to our config folder?, nutrition-config.json5 and also spain_camping_important_info.json
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
@@ -32,7 +34,9 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
- glm-stat-badge total-badge update when we delete or create a new rule, also update the 👕 Clothing Layout with the available temp and activities
+- the delete or add new rules take too much time, can we audit this and can you give me somes uggestions, especially when we are doing it in bulk ?
+
+ glm-stat-badge total-badge update when we delete or create a new rule
  when bulk deleting it takes a while, can we improve it? or at least inform the user of how many are left?
  - Visible Columns doesn´t show the checkbox or the text of each of those column names
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
@@ -72,10 +76,8 @@ Step 3
 
 
 🗺️ Advanced Maps & Security
-    Advanced Mapping: Open map with toggleable layers (Directions, Water sources, and Dog-friendly places).
     Custom Durations: Add support for custom trip duration parameters.
     Security Audit: Run a comprehensive security and vulnerability audit across the entire frontend app, API endpoints, and database configurations.
-    Make sure that plugins wmarked as disabled, that their options are hidden
 
   Gear inventory
   Add a new tab where we can add our base gear
