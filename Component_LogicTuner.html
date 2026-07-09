@@ -262,8 +262,8 @@
     const currentActivity = (lastApi && lastApi.activity) || 'hiking';
     const dogComing = !!(lastApi && lastApi.dogComing);
     console.log("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
+      .then(html => {
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
@@ -306,11 +306,10 @@
         }
         console.log("[LOGIC TUNER] loadGearLogicManager: refresh complete");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         console.error("[LOGIC TUNER] loadGearLogicManager: server fetch failed:", err);
-        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${err.message || err}</span></div>`;
-      })
-      .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${(err && err.message) || err}</span></div>`;
+      });
   }
 
   window.invalidateLogicCache = function () {
@@ -488,17 +487,16 @@
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof window.process === 'function') window.process(true);
         if (typeof globalShowToast === 'function') globalShowToast("Rule reset to default.");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
         console.error("Reset override error:", err);
-      })
-      .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+      });
   }
 
   /**
@@ -559,23 +557,21 @@
     };
 
     if (isSleep) {
-      google.script.run
-        .withSuccessHandler(handleRules)
-        .withFailureHandler(err => {
+      window.API.rpc('getSleepLogicData', clientOverrides, currentActivity)
+        .then(handleRules)
+        .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
           globalHandleGlobalError(err);
-        })
-        .getSleepLogicData(clientOverrides, currentActivity);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(handleRules)
-        .withFailureHandler(err => {
+      window.API.rpc('getClothingLogicData', clientOverrides)
+        .then(handleRules)
+        .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
           globalHandleGlobalError(err);
-        })
-        .getClothingLogicData(clientOverrides);
+        });
     }
   }
   window.editLogicRuleWithLayer = editLogicRuleWithLayer;
@@ -739,8 +735,8 @@
         const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
         const spinner = doc.getElementById('glm-loading-spinner');
         if (spinner) spinner.classList.remove('hidden');
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('deleteLogicRule', section, key)
+          .then(() => {
             if (spinner) spinner.classList.add('hidden');
             cachedLogicHtml = null;
 
@@ -779,11 +775,10 @@
             window.globalUpdateSelectAllState();
             if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             if (spinner) spinner.classList.add('hidden');
-            alert("Failed to delete rule: " + err.message);
-          })
-          .deleteLogicRule(section, key);
+            alert("Failed to delete rule: " + ((err && err.message) || err));
+          });
       }
     );
   };
@@ -907,19 +902,9 @@
               }
             }, 150);
 
-            await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler((addedCount) => {
-                  clearInterval(progressInterval);
-                  updateProgress(85, `Successfully processed ${addedCount} rules!`);
-                  resolve();
-                })
-                .withFailureHandler(err => {
-                  clearInterval(progressInterval);
-                  reject(err);
-                })
-                .importCSVRules(section, parsedRules);
-            });
+            const addedCount = await window.API.rpc('importCSVRules', section, parsedRules);
+            clearInterval(progressInterval);
+            updateProgress(85, `Successfully processed ${addedCount} rules!`);
 
             updateProgress(90, "Refreshing logic manager...");
             cachedLogicHtml = null;
@@ -1052,12 +1037,7 @@
       async (updateProgress) => {
         updateProgress(20, "Fetching rules from server...");
 
-        const values = await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(reject)
-            .exportLogicRules(section);
-        });
+        const values = await window.API.rpc('exportLogicRules', section);
 
         if (!values || values.length === 0) {
           throw new Error("No rules found to export.");
@@ -1097,8 +1077,8 @@
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('copyLogicRule', section, key)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
 
@@ -1116,11 +1096,10 @@
           window.parent.globalProcessMission(activeTab, true);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
-        alert("Failed to duplicate rule: " + err.message);
-      })
-      .copyLogicRule(section, key);
+        alert("Failed to duplicate rule: " + ((err && err.message) || err));
+      });
   };
 
   window.globalImportDefaultRules = function (section) {
@@ -1128,8 +1107,8 @@
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('importDefaultRules', section)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
         if (typeof loadGearLogicManager === 'function') {
@@ -1142,11 +1121,10 @@
           window.parent.globalProcessMission(activeTab, true);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
-        alert("Failed to import default rules: " + err.message);
-      })
-      .importDefaultRules(section);
+        alert("Failed to import default rules: " + ((err && err.message) || err));
+      });
   };
 
 
@@ -1205,15 +1183,15 @@
           if (spinner) spinner.classList.remove('hidden');
 
           const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
-          console.log("[LOGIC TUNER] Calling google.script.run.addLogicRule with payload:", JSON.stringify(rpcPayload));
+          console.log("[LOGIC TUNER] Calling window.API.rpc('addLogicRule') with payload:", JSON.stringify(rpcPayload));
 
           // Show the nice modal loading overlay (mirrors the bulk-delete UX).
           if (typeof window.globalShowGlmActionOverlay === 'function') {
             window.globalShowGlmActionOverlay('\u2795 Adding new rule...', 'glm-add-rule-loading-overlay');
           }
 
-          google.script.run
-            .withSuccessHandler(() => {
+          window.API.rpc('addLogicRule', ruleSection, rpcPayload)
+            .then(() => {
               console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               if (typeof window.globalHideGlmActionOverlay === 'function') {
@@ -1279,16 +1257,15 @@
               }
               console.log("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
             })
-            .withFailureHandler(err => {
+            .catch(err => {
               console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");
               console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               if (typeof window.globalHideGlmActionOverlay === 'function') {
                 window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
               }
-              alert("Failed to create rule: " + err.message);
-            })
-            .addLogicRule(ruleSection, rpcPayload);
+              alert("Failed to create rule: " + ((err && err.message) || err));
+            });
         }
       });
     } else {
@@ -2156,27 +2133,25 @@
     if (spinner) spinner.classList.remove('hidden');
 
     if (!finalRowIsModified) {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Reset override error:", err);
-        })
-        .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, cleanedClothingState)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Update override error:", err);
-        })
-        .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+        });
     }
   };
 
@@ -2389,29 +2364,27 @@
     if (spinner) spinner.classList.remove('hidden');
 
     if (!rowIsModified) {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof window.process === 'function') window.process(true);
           if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Reset override error:", err);
-        })
-        .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, cleanedClothingState)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof window.process === 'function') window.process(true);
           if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Update override error:", err);
-        })
-        .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+        });
     }
   };
 
@@ -2670,8 +2643,8 @@
             }
           }
 
-          google.script.run
-            .withSuccessHandler(() => {
+          window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, updatedGear)
+            .then(() => {
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
               if (typeof loadGearLogicManager === 'function') {
@@ -2684,11 +2657,10 @@
                 window.parent.globalProcessMission(activeTab, true);
               }
             })
-            .withFailureHandler(err => {
+            .catch(err => {
               if (spinner) spinner.classList.add('hidden');
-              alert("Failed to save changes: " + err.message);
-            })
-            .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, updatedGear);
+              alert("Failed to save changes: " + ((err && err.message) || err));
+            });
         }
       });
     } else {
@@ -3164,16 +3136,15 @@
         const promises = selectedCbs.map(cb => {
           const key = cb.getAttribute('data-key');
           return new Promise(resolve => {
-            google.script.run
-              .withSuccessHandler(() => {
+            window.API.rpc('deleteLogicRule', activeSection, key)
+              .then(() => {
                 successCount++;
                 resolve();
               })
-              .withFailureHandler(err => {
+              .catch(err => {
                 console.error("Bulk delete failed for key " + key + ":", err);
                 resolve();
-              })
-              .deleteLogicRule(activeSection, key);
+              });
           });
         });
 
@@ -3264,16 +3235,15 @@
     const promises = selectedCbs.map(cb => {
       const key = cb.getAttribute('data-key');
       return new Promise(resolve => {
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('copyLogicRule', activeSection, key)
+          .then(() => {
             successCount++;
             resolve();
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Bulk duplicate failed for key " + key + ":", err);
             resolve();
-          })
-          .copyLogicRule(activeSection, key);
+          });
       });
     });
 

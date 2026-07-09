@@ -674,8 +674,8 @@
       allGearItems = richLib;
       filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
     } else {
-      google.script.run
-        .withSuccessHandler(items => {
+      window.API.rpc('getGearLibraryFull')
+        .then(items => {
           const mapped = (items || []).map(i => {
             if (!i) return i;
             return {
@@ -689,12 +689,12 @@
           allGearItems = mapped;
           filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           console.error("Failed to load rich gear library:", err);
           allGearItems = [];
           filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .getGearLibraryFull();
+        );
     }
   }
 
@@ -805,8 +805,8 @@
       }
     };
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('updateGearOverride', currentLogicSection, currentLogicKey, cleanedClothingState)
+      .then(() => {
         // Update the Gear Logic Manager table row immediately
         try {
           const iframe = document.querySelector('#modal-body iframe');
@@ -833,12 +833,11 @@
         restoreBtn();
         globalCloseLogicTunerModal();
       })
-      .withFailureHandler(err => {
-        alert("Failed to update logic: " + err);
+      .catch(err => {
+        alert("Failed to update logic: " + (err && err.message || err));
         console.error("Logic Tuner Save Error:", err);
         restoreBtn();
-      })
-      .updateGearOverride(currentLogicSection, currentLogicKey, cleanedClothingState);
+      });
   }
 
 </script>

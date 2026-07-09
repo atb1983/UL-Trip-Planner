@@ -8265,15 +8265,14 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       const val = inputEl.value.trim();
       if (!val || val === "RESOLVING...") return;
 
-      // Resolve server bridge (GAS google.script.run) dynamically to support iframe calls
-      const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
-      if (!server) return console.warn("Location validation offline: API not found.");
+      // Use the new REST API wrapper (loaded via <script src="js/api.service.js">)
+      if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
 
       validateBtnEl.disabled = true;
       validateBtnEl.innerHTML = '<span class="btn-spinner" style="margin:0; width:10px; height:10px; border-width:1px;"></span>';
 
-      server
-        .withSuccessHandler(res => {
+      window.API.rpc('validateLocation', val)
+        .then(res => {
           validateBtnEl.disabled = false;
           if (res && res.success) {
             inputEl.value = res.name;
@@ -8287,14 +8286,13 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
             if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
           } else {
             validateBtnEl.innerText = 'VALIDATE';
-            if (window.globalShowToast) window.globalShowToast(res.error || "Lookup Failed", "error");
+            if (window.globalShowToast) window.globalShowToast((res && res.error) || "Lookup Failed", "error");
           }
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           validateBtnEl.disabled = false;
           validateBtnEl.innerText = 'VALIDATE';
-        })
-        .validateLocation(val);
+        });
     });
   }
 
@@ -13564,8 +13562,8 @@ if (typeof window !== 'undefined') {
     const currentActivity = (lastApi && lastApi.activity) || 'hiking';
     const dogComing = !!(lastApi && lastApi.dogComing);
     console.log("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
+      .then(html => {
         console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
@@ -13608,11 +13606,10 @@ if (typeof window !== 'undefined') {
         }
         console.log("[LOGIC TUNER] loadGearLogicManager: refresh complete");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         console.error("[LOGIC TUNER] loadGearLogicManager: server fetch failed:", err);
-        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${err.message || err}</span></div>`;
-      })
-      .getGearLogicHtml(clientOverrides, currentActivity, dogComing);
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center; font-weight:bold;">Failed to load logic rules.<br><span style="font-size:12px; font-weight:normal; opacity:0.8;">Error: ${(err && err.message) || err}</span></div>`;
+      });
   }
 
   window.invalidateLogicCache = function () {
@@ -13790,17 +13787,16 @@ if (typeof window !== 'undefined') {
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof window.process === 'function') window.process(true);
         if (typeof globalShowToast === 'function') globalShowToast("Rule reset to default.");
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
         console.error("Reset override error:", err);
-      })
-      .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+      });
   }
 
   /**
@@ -13861,23 +13857,21 @@ if (typeof window !== 'undefined') {
     };
 
     if (isSleep) {
-      google.script.run
-        .withSuccessHandler(handleRules)
-        .withFailureHandler(err => {
+      window.API.rpc('getSleepLogicData', clientOverrides, currentActivity)
+        .then(handleRules)
+        .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
           globalHandleGlobalError(err);
-        })
-        .getSleepLogicData(clientOverrides, currentActivity);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(handleRules)
-        .withFailureHandler(err => {
+      window.API.rpc('getClothingLogicData', clientOverrides)
+        .then(handleRules)
+        .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
           globalHandleGlobalError(err);
-        })
-        .getClothingLogicData(clientOverrides);
+        });
     }
   }
   window.editLogicRuleWithLayer = editLogicRuleWithLayer;
@@ -14041,8 +14035,8 @@ if (typeof window !== 'undefined') {
         const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
         const spinner = doc.getElementById('glm-loading-spinner');
         if (spinner) spinner.classList.remove('hidden');
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('deleteLogicRule', section, key)
+          .then(() => {
             if (spinner) spinner.classList.add('hidden');
             cachedLogicHtml = null;
 
@@ -14081,11 +14075,10 @@ if (typeof window !== 'undefined') {
             window.globalUpdateSelectAllState();
             if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             if (spinner) spinner.classList.add('hidden');
-            alert("Failed to delete rule: " + err.message);
-          })
-          .deleteLogicRule(section, key);
+            alert("Failed to delete rule: " + ((err && err.message) || err));
+          });
       }
     );
   };
@@ -14209,19 +14202,9 @@ if (typeof window !== 'undefined') {
               }
             }, 150);
 
-            await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler((addedCount) => {
-                  clearInterval(progressInterval);
-                  updateProgress(85, `Successfully processed ${addedCount} rules!`);
-                  resolve();
-                })
-                .withFailureHandler(err => {
-                  clearInterval(progressInterval);
-                  reject(err);
-                })
-                .importCSVRules(section, parsedRules);
-            });
+            const addedCount = await window.API.rpc('importCSVRules', section, parsedRules);
+            clearInterval(progressInterval);
+            updateProgress(85, `Successfully processed ${addedCount} rules!`);
 
             updateProgress(90, "Refreshing logic manager...");
             cachedLogicHtml = null;
@@ -14354,12 +14337,7 @@ if (typeof window !== 'undefined') {
       async (updateProgress) => {
         updateProgress(20, "Fetching rules from server...");
 
-        const values = await new Promise((resolve, reject) => {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(reject)
-            .exportLogicRules(section);
-        });
+        const values = await window.API.rpc('exportLogicRules', section);
 
         if (!values || values.length === 0) {
           throw new Error("No rules found to export.");
@@ -14399,8 +14377,8 @@ if (typeof window !== 'undefined') {
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('copyLogicRule', section, key)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
 
@@ -14418,11 +14396,10 @@ if (typeof window !== 'undefined') {
           window.parent.globalProcessMission(activeTab, true);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
-        alert("Failed to duplicate rule: " + err.message);
-      })
-      .copyLogicRule(section, key);
+        alert("Failed to duplicate rule: " + ((err && err.message) || err));
+      });
   };
 
   window.globalImportDefaultRules = function (section) {
@@ -14430,8 +14407,8 @@ if (typeof window !== 'undefined') {
     const spinner = doc.getElementById('glm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('importDefaultRules', section)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
         if (typeof loadGearLogicManager === 'function') {
@@ -14444,11 +14421,10 @@ if (typeof window !== 'undefined') {
           window.parent.globalProcessMission(activeTab, true);
         }
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
-        alert("Failed to import default rules: " + err.message);
-      })
-      .importDefaultRules(section);
+        alert("Failed to import default rules: " + ((err && err.message) || err));
+      });
   };
 
 
@@ -14507,15 +14483,15 @@ if (typeof window !== 'undefined') {
           if (spinner) spinner.classList.remove('hidden');
 
           const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
-          console.log("[LOGIC TUNER] Calling google.script.run.addLogicRule with payload:", JSON.stringify(rpcPayload));
+          console.log("[LOGIC TUNER] Calling window.API.rpc('addLogicRule') with payload:", JSON.stringify(rpcPayload));
 
           // Show the nice modal loading overlay (mirrors the bulk-delete UX).
           if (typeof window.globalShowGlmActionOverlay === 'function') {
             window.globalShowGlmActionOverlay('\u2795 Adding new rule...', 'glm-add-rule-loading-overlay');
           }
 
-          google.script.run
-            .withSuccessHandler(() => {
+          window.API.rpc('addLogicRule', ruleSection, rpcPayload)
+            .then(() => {
               console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
               if (spinner) spinner.classList.add('hidden');
               if (typeof window.globalHideGlmActionOverlay === 'function') {
@@ -14581,16 +14557,15 @@ if (typeof window !== 'undefined') {
               }
               console.log("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
             })
-            .withFailureHandler(err => {
+            .catch(err => {
               console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");
               console.error("[LOGIC TUNER] addLogicRule RPC failed:", err);
               if (spinner) spinner.classList.add('hidden');
               if (typeof window.globalHideGlmActionOverlay === 'function') {
                 window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
               }
-              alert("Failed to create rule: " + err.message);
-            })
-            .addLogicRule(ruleSection, rpcPayload);
+              alert("Failed to create rule: " + ((err && err.message) || err));
+            });
         }
       });
     } else {
@@ -15458,27 +15433,25 @@ if (typeof window !== 'undefined') {
     if (spinner) spinner.classList.remove('hidden');
 
     if (!finalRowIsModified) {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Reset override error:", err);
-        })
-        .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, cleanedClothingState)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof globalShowToast === 'function') globalShowToast(`Removed "${itemName}" successfully.`);
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Update override error:", err);
-        })
-        .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+        });
     }
   };
 
@@ -15691,29 +15664,27 @@ if (typeof window !== 'undefined') {
     if (spinner) spinner.classList.remove('hidden');
 
     if (!rowIsModified) {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof window.process === 'function') window.process(true);
           if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Reset override error:", err);
-        })
-        .resetGearOverride(isSleep ? 'sleep' : 'clothing', key);
+        });
     } else {
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, cleanedClothingState)
+        .then(() => {
           if (spinner) spinner.classList.add('hidden');
           if (typeof window.process === 'function') window.process(true);
           if (typeof globalShowToast === 'function') globalShowToast("Reset layer to default.");
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (spinner) spinner.classList.add('hidden');
           console.error("Update override error:", err);
-        })
-        .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, cleanedClothingState);
+        });
     }
   };
 
@@ -15972,8 +15943,8 @@ if (typeof window !== 'undefined') {
             }
           }
 
-          google.script.run
-            .withSuccessHandler(() => {
+          window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, updatedGear)
+            .then(() => {
               if (spinner) spinner.classList.add('hidden');
               cachedLogicHtml = null;
               if (typeof loadGearLogicManager === 'function') {
@@ -15986,11 +15957,10 @@ if (typeof window !== 'undefined') {
                 window.parent.globalProcessMission(activeTab, true);
               }
             })
-            .withFailureHandler(err => {
+            .catch(err => {
               if (spinner) spinner.classList.add('hidden');
-              alert("Failed to save changes: " + err.message);
-            })
-            .updateGearOverride(isSleep ? 'sleep' : 'clothing', key, updatedGear);
+              alert("Failed to save changes: " + ((err && err.message) || err));
+            });
         }
       });
     } else {
@@ -16466,16 +16436,15 @@ if (typeof window !== 'undefined') {
         const promises = selectedCbs.map(cb => {
           const key = cb.getAttribute('data-key');
           return new Promise(resolve => {
-            google.script.run
-              .withSuccessHandler(() => {
+            window.API.rpc('deleteLogicRule', activeSection, key)
+              .then(() => {
                 successCount++;
                 resolve();
               })
-              .withFailureHandler(err => {
+              .catch(err => {
                 console.error("Bulk delete failed for key " + key + ":", err);
                 resolve();
-              })
-              .deleteLogicRule(activeSection, key);
+              });
           });
         });
 
@@ -16566,16 +16535,15 @@ if (typeof window !== 'undefined') {
     const promises = selectedCbs.map(cb => {
       const key = cb.getAttribute('data-key');
       return new Promise(resolve => {
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('copyLogicRule', activeSection, key)
+          .then(() => {
             successCount++;
             resolve();
           })
-          .withFailureHandler(err => {
+          .catch(err => {
             console.error("Bulk duplicate failed for key " + key + ":", err);
             resolve();
-          })
-          .copyLogicRule(activeSection, key);
+          });
       });
     });
 
@@ -16868,8 +16836,8 @@ if (typeof window !== 'undefined') {
 
     const viewMode = localStorage.getItem('agm-view-mode') || 'list';
     const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getAllGearHtml', viewMode, weightUnit)
+      .then(html => {
         cachedAllGearHtml = html;
         container.innerHTML = html;
         window.globalSyncIframeContext(container);
@@ -16881,10 +16849,9 @@ if (typeof window !== 'undefined') {
         try { window.globalApplyAgmStickyHeadersState(); } catch (e) { }
         try { window.wireAgmOnboardTour(); } catch (e) { }
       })
-      .withFailureHandler(err => {
-        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${err.message}</div>`;
-      })
-      .getAllGearHtml(viewMode, weightUnit);
+      .catch(err => {
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${(err && err.message) || err}</div>`;
+      });
   };
 
   /**
@@ -16917,8 +16884,8 @@ if (typeof window !== 'undefined') {
     const viewMode = localStorage.getItem('agm-view-mode') || 'list';
     const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
     cachedAllGearHtml = null;
-    google.script.run
-      .withSuccessHandler(html => {
+    window.API.rpc('getAllGearHtml', viewMode, weightUnit)
+      .then(html => {
         cachedAllGearHtml = html;
         // Only replace DOM if it hasn't been modified by the user in the meantime
         const curContainer = document.getElementById('all-gear-manager-root') ||
@@ -16935,10 +16902,9 @@ if (typeof window !== 'undefined') {
           try { window.wireAgmOnboardTour(); } catch (e) { }
         }
       })
-      .withFailureHandler(err => {
-        console.warn('Background gear refresh failed:', err.message);
-      })
-      .getAllGearHtml(viewMode, weightUnit);
+      .catch(err => {
+        console.warn('Background gear refresh failed:', (err && err.message) || err);
+      });
   };
 
   /**
@@ -17322,12 +17288,7 @@ if (typeof window !== 'undefined') {
       const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
 
       if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
-      await new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(reject)
-          .seedCategoryServer('Master Gear', master2D);
-      });
+      await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
 
       if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
       await window.GearDataImporter.cacheData('Master Gear', masterData);
@@ -17739,16 +17700,15 @@ if (typeof window !== 'undefined') {
           progressStatus.innerText = `Uploaded ${currentIdx} of ${totalRows} items...`;
         }
 
-        google.script.run
-          .withSuccessHandler(() => {
+        window.API.rpc('importGearBatch', targetHeaders, batch, isFirst)
+          .then(() => {
             currentIdx += batchSize;
             uploadNextBatch();
           })
-          .withFailureHandler(err => {
-            alert(`Import failed at item ${currentIdx}: ${err.message}`);
+          .catch(err => {
+            alert(`Import failed at item ${currentIdx}: ${(err && err.message) || err}`);
             window.globalCloseImportDialog();
-          })
-          .importGearBatch(targetHeaders, batch, isFirst);
+          });
       }
 
       uploadNextBatch();
@@ -17790,10 +17750,9 @@ if (typeof window !== 'undefined') {
         window.globalCloseImportDialog();
       };
 
-      google.script.run
-        .withSuccessHandler(handleSuccess)
-        .withFailureHandler(handleFailure)
-        .importFullPackWizardLibrary(inputData);
+      window.API.rpc('importFullPackWizardLibrary', inputData)
+        .then(handleSuccess)
+        .catch(handleFailure);
     }
   };
 
@@ -17890,8 +17849,8 @@ if (typeof window !== 'undefined') {
       btnEl.classList.add('active');
     }
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+      .then(() => {
         console.log("Weight type updated for " + itemName + " to " + weightType);
         if (controlEl) {
           controlEl.setAttribute('data-original-val', weightType);
@@ -17907,15 +17866,14 @@ if (typeof window !== 'undefined') {
         }
         window.invalidateAllGearCache();
       })
-      .withFailureHandler(err => {
-        console.error("Failed to update weight type for " + itemName + ": " + err.message);
+      .catch(err => {
+        console.error("Failed to update weight type for " + itemName + ": " + ((err && err.message) || err));
         if (controlEl) {
           controlEl.querySelectorAll('.agm-segment-btn').forEach(btn => btn.classList.remove('active'));
           const originalBtn = controlEl.querySelectorAll('.agm-segment-btn')[originalVal];
           if (originalBtn) originalBtn.classList.add('active');
         }
-      })
-      .setGearWeightTypeServer(itemName, weightType);
+      });
   };
 
   window.globalSetGearWeightTypeInline = function (itemName, selectEl, event) {
@@ -17923,8 +17881,8 @@ if (typeof window !== 'undefined') {
     const weightType = parseInt(selectEl.value, 10);
     const originalVal = parseInt(selectEl.getAttribute('data-original-val') || '0', 10);
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+      .then(() => {
         console.log("Weight type updated for " + itemName + " to " + weightType);
         selectEl.setAttribute('data-original-val', weightType);
         const row = selectEl.closest('.agm-gear-row');
@@ -17940,11 +17898,10 @@ if (typeof window !== 'undefined') {
         }
         window.invalidateAllGearCache();
       })
-      .withFailureHandler(err => {
-        console.error("Failed to update weight type for " + itemName + ": " + err.message);
+      .catch(err => {
+        console.error("Failed to update weight type for " + itemName + ": " + ((err && err.message) || err));
         selectEl.value = originalVal;
-      })
-      .setGearWeightTypeServer(itemName, weightType);
+      });
   };
 
   window.globalBulkWeightTypeAction = function (weightType) {
@@ -17960,8 +17917,8 @@ if (typeof window !== 'undefined') {
       FloatingBulkActionsBar.setDisabled(true, 'agm-bulk-actions-bar');
     }
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, 'setWeightType:' + weightType)
+      .then(() => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
@@ -17970,14 +17927,13 @@ if (typeof window !== 'undefined') {
         window.invalidateAllGearCache();
         window.globalSoftRefreshAllGearManager();
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (spinner) spinner.classList.add('hidden');
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
         }
-        alert(`Bulk action failed: ${err.message}`);
-      })
-      .bulkModifyGearLibraryCsvServer(itemNames, 'setWeightType:' + weightType);
+        alert(`Bulk action failed: ${(err && err.message) || err}`);
+      });
   };
 
   window.globalSelectModalSegment = function (val, btnEl) {
@@ -18030,8 +17986,8 @@ if (typeof window !== 'undefined') {
         window.globalShowActionOverlay('\uD83D\uDDD1\uFE0F Deleting "' + itemName + '"...', 'agm-delete-loading-overlay');
       }
 
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('deleteGearItemServer', itemName)
+        .then(() => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-delete-loading-overlay');
           }
@@ -18059,18 +18015,17 @@ if (typeof window !== 'undefined') {
           window.globalFilterGearTable();
           window.globalUpdateBulkBarState();
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-delete-loading-overlay');
           }
-          console.error("Failed to delete " + itemName + ": " + err.message);
+          console.error("Failed to delete " + itemName + ": " + ((err && err.message) || err));
           if (row) {
             row.style.opacity = '1';
             row.style.pointerEvents = 'auto';
           }
-          alert("Failed to delete item: " + err.message);
-        })
-        .deleteGearItemServer(itemName);
+          alert("Failed to delete item: " + ((err && err.message) || err));
+        });
     };
 
     if (typeof window.globalShowDeleteConfirmModal === 'function') {
@@ -18146,8 +18101,8 @@ if (typeof window !== 'undefined') {
     const spinner = doc.getElementById('agm-loading-spinner');
     if (spinner) spinner.classList.remove('hidden');
 
-    google.script.run
-      .withSuccessHandler(function (items) {
+    window.API.rpc('getGearLibraryFull')
+      .then(items => {
         if (spinner) spinner.classList.add('hidden');
         if (!items || items.length === 0) {
           alert('No gear items found to export.');
@@ -18196,11 +18151,10 @@ if (typeof window !== 'undefined') {
         link.click();
         doc.body.removeChild(link);
       })
-      .withFailureHandler(function (err) {
+      .catch(function (err) {
         if (spinner) spinner.classList.add('hidden');
-        alert('Failed to retrieve gear library: ' + err.message);
-      })
-      .getGearLibraryFull();
+        alert('Failed to retrieve gear library: ' + ((err && err.message) || err));
+      });
   };
 
   /**
@@ -18339,8 +18293,8 @@ if (typeof window !== 'undefined') {
         window.globalShowActionOverlay(__bulkMsg, 'agm-bulk-action-loading-overlay');
       }
 
-      google.script.run
-        .withSuccessHandler(() => {
+      window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, action)
+        .then(() => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
           }
@@ -18383,7 +18337,7 @@ if (typeof window !== 'undefined') {
           window.globalClearBulkGearSelection();
           window.globalFilterGearTable();
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           if (typeof window.globalHideActionOverlay === 'function') {
             window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
           }
@@ -18391,9 +18345,8 @@ if (typeof window !== 'undefined') {
           if (typeof FloatingBulkActionsBar !== 'undefined') {
             FloatingBulkActionsBar.setDisabled(false);
           }
-          alert(`Bulk action failed: ${err.message}`);
-        })
-        .bulkModifyGearLibraryCsvServer(itemNames, action);
+          alert(`Bulk action failed: ${(err && err.message) || err}`);
+        });
     };
 
     if (action === 'delete') {
@@ -18942,21 +18895,20 @@ if (typeof window !== 'undefined') {
       weight: weight
     };
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('editGearItemServer', originalName, updatedItem)
+      .then(() => {
         if (saveSpinner) saveSpinner.remove();
         window.globalSoftRefreshAllGearManager();
       })
-      .withFailureHandler(err => {
+      .catch(err => {
         if (saveSpinner) saveSpinner.remove();
         // Re-show action buttons and re-enter edit mode on failure
         actionBtns.forEach(btn => { btn.style.display = ''; });
         cell.classList.add('agm-editing-cell');
         inputs.forEach(i => i.disabled = false);
         cell.style.opacity = '1';
-        globalShowToast(`Failed to save changes: ${err.message}`, 'error');
-      })
-      .editGearItemServer(originalName, updatedItem);
+        globalShowToast(`Failed to save changes: ${(err && err.message) || err}`, 'error');
+      });
   };
 </script>
 
@@ -22945,8 +22897,8 @@ if (typeof window !== 'undefined') {
       allGearItems = richLib;
       filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
     } else {
-      google.script.run
-        .withSuccessHandler(items => {
+      window.API.rpc('getGearLibraryFull')
+        .then(items => {
           const mapped = (items || []).map(i => {
             if (!i) return i;
             return {
@@ -22960,12 +22912,12 @@ if (typeof window !== 'undefined') {
           allGearItems = mapped;
           filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           console.error("Failed to load rich gear library:", err);
           allGearItems = [];
           filterGearAlternatives(document.getElementById('tuner-search-input').value.trim());
         })
-        .getGearLibraryFull();
+        );
     }
   }
 
@@ -23076,8 +23028,8 @@ if (typeof window !== 'undefined') {
       }
     };
 
-    google.script.run
-      .withSuccessHandler(() => {
+    window.API.rpc('updateGearOverride', currentLogicSection, currentLogicKey, cleanedClothingState)
+      .then(() => {
         // Update the Gear Logic Manager table row immediately
         try {
           const iframe = document.querySelector('#modal-body iframe');
@@ -23104,12 +23056,11 @@ if (typeof window !== 'undefined') {
         restoreBtn();
         globalCloseLogicTunerModal();
       })
-      .withFailureHandler(err => {
-        alert("Failed to update logic: " + err);
+      .catch(err => {
+        alert("Failed to update logic: " + (err && err.message || err));
         console.error("Logic Tuner Save Error:", err);
         restoreBtn();
-      })
-      .updateGearOverride(currentLogicSection, currentLogicKey, cleanedClothingState);
+      });
   }
 
 </script>

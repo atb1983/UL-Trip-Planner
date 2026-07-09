@@ -233,15 +233,14 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       const val = inputEl.value.trim();
       if (!val || val === "RESOLVING...") return;
 
-      // Resolve server bridge (GAS google.script.run) dynamically to support iframe calls
-      const server = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
-      if (!server) return console.warn("Location validation offline: API not found.");
+      // Use the new REST API wrapper (loaded via <script src="js/api.service.js">)
+      if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
 
       validateBtnEl.disabled = true;
       validateBtnEl.innerHTML = '<span class="btn-spinner" style="margin:0; width:10px; height:10px; border-width:1px;"></span>';
 
-      server
-        .withSuccessHandler(res => {
+      window.API.rpc('validateLocation', val)
+        .then(res => {
           validateBtnEl.disabled = false;
           if (res && res.success) {
             inputEl.value = res.name;
@@ -255,14 +254,13 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
             if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
           } else {
             validateBtnEl.innerText = 'VALIDATE';
-            if (window.globalShowToast) window.globalShowToast(res.error || "Lookup Failed", "error");
+            if (window.globalShowToast) window.globalShowToast((res && res.error) || "Lookup Failed", "error");
           }
         })
-        .withFailureHandler(err => {
+        .catch(err => {
           validateBtnEl.disabled = false;
           validateBtnEl.innerText = 'VALIDATE';
-        })
-        .validateLocation(val);
+        });
     });
   }
 

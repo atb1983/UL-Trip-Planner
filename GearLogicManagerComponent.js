@@ -2673,10 +2673,9 @@ const GearLogicManagerComponent = {
         if (!section || !key) continue;
         await new Promise((resolve) => {
           try {
-            google.script.run
-              .withSuccessHandler(() => { ok++; resolve(); })
-              .withFailureHandler((e) => { console.warn('[GLM] deleteLogicRule fail', section, key, e); resolve(); })
-              .deleteLogicRule(section, key);
+            window.API.rpc('deleteLogicRule', section, key)
+              .then(() => { ok++; resolve(); })
+              .catch((e) => { console.warn('[GLM] deleteLogicRule fail', section, key, e); resolve(); });
           } catch (e) { resolve(); }
         });
 

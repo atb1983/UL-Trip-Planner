@@ -1197,8 +1197,21 @@
       },
 
       get server() {
-        const s = (typeof google !== 'undefined' && google.script) ? google.script.run : (window.parent?.google?.script?.run || null);
-        return s;
+        // Legacy alias preserved for compatibility with any callers
+        // that still reference `this.server` as a boolean/null sentinel.
+        // The actual RPC calls now go through `this.api` (window.API.rpc).
+        return (typeof google !== 'undefined' && google.script) ? true : (window.parent?.google?.script ? true : false);
+      },
+
+      /**
+       * Bridge resolver for API.rpc (parent first, then local window).
+       * Replaces the previous google.script.run getter that this dialog
+       * used to chain on (Dialog_SavedLocation loads as a sandboxed
+       * HtmlService iframe, so it must delegate to the parent window's
+       * API instance when the local one is unavailable).
+       */
+      get api() {
+        return (window.parent && window.parent.API) || window.API || null;
       },
 
       _loadFromStorage() {
@@ -1274,10 +1287,10 @@
             } else if (cachedCoords && cachedCoords !== "null") {
               try {
                 const c = JSON.parse(cachedCoords);
-                this.server.withSuccessHandler(res => {
+                this.api.rpc('reverseGeocode', { lat: c.lat, lon: c.lon }).then(res => {
                   const name = (res && typeof res === 'object') ? res.name : res;
                   if (name) modalInput.value = name;
-                }).reverseGeocode({ lat: c.lat, lon: c.lon });
+                });
               } catch (e) { }
             }
           }
@@ -1378,8 +1391,8 @@
         // 1. Load from Local Storage (Primary source per UserProperties Policy)
         this.state.items = this._loadFromStorage();
 
-        if (this.server) {
-          this.server.withSuccessHandler(places => {
+        if (this.api) {
+          this.api.rpc('getFavoritePlaces', null, null, this.state.sortBy || 'title').then(places => {
             // The server RPC `getFavoritePlaces` returns `[]` on BOTH
             // "user has no favourites" AND on catch (so the client never
             // crashes on a transient DB error). We can only distinguish
@@ -1407,9 +1420,9 @@
             // 500) leaves the dialog silently showing stale localStorage
             // data with no console trace. Logging keeps the failure mode
             // visible to anyone debugging in DevTools.
-          }).withFailureHandler(err => {
+          }).catch(err => {
             console.warn('> [BUCKET] getFavoritePlaces RPC failed, keeping cached items:', err?.message || err);
-          }).getFavoritePlaces(null, null, this.state.sortBy || 'title');
+          });
         }
 
         if (!isUpdate) {
@@ -1460,7 +1473,7 @@
        */
       async globalBackgroundLandmarks(radius = 10000, forceCoords = null, category = 'all') {
         const listContainer = document.getElementById('discovery-picker-list');
-        const srv = this.server;
+        const srv = this.api;
         const btn = document.getElementById('modalBtnScan');
 
         if (!srv) {
@@ -1495,7 +1508,7 @@
         const cleanLat = Number(referenceCoords.lat);
         const cleanLon = Number(referenceCoords.lon);
 
-        srv.withSuccessHandler(nearby => {
+        srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius).then(nearby => {
           console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
           console.log("OSM scan found " + (nearby?.length || 0) + " landmarks.");
 
@@ -1515,11 +1528,11 @@
           }
           if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
         })
-          .withFailureHandler(err => {
+          .catch(err => {
             this.globalHandleRpcFailure(err, "Landmarks Scan");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ SERVER ERROR. CHECK CONSOLE.</div>`;
             if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
-          }).fetchNearbyLocations(cleanLat, cleanLon, false, radius);
+          });
       },
 
       /**
@@ -1582,7 +1595,7 @@
             : null;
 
           if (!formattedCurrent || refInput !== formattedCurrent) {
-            this.server.withSuccessHandler(res => {
+            this.api.rpc('reverseGeocode', { name: refInput }).then(res => {
               if (res && res.success && typeof res.lat === 'number') {
                 targetCoords = { lat: res.lat, lon: res.lon };
                 this.state.resolvedLocations[refInput] = targetCoords;
@@ -1597,11 +1610,11 @@
                 if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
                 if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ Location not identified.</div>`;
               }
-            }).withFailureHandler(e => {
+            }).catch(e => {
               this.globalShowToast("Lookup Failed");
               if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
               if (list) list.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: #ff7675; font-size: 11px;">⚠️ ${e.message || e}</div>`;
-            }).reverseGeocode({ name: refInput });
+            });
             return; // Exit and wait for handler
           } else {
             targetCoords = currentCoords;
@@ -1799,20 +1812,20 @@
           btn.innerHTML = `<span class="btn-spinner"></span> SAVING...`;
         }
 
-        this.server.withSuccessHandler(() => {
+        this.api.rpc('saveMultipleFavoritePlaces', selected).then(() => {
           this.globalShowToast(`✅ Successfully saved ${selected.length} spots.`);
           this.globalCloseDiscoveryPicker();
           this.state.items = [...selected, ...this.state.items];
           this._saveToStorage(this.state.items);
           this.globalSwitchTab('saved'); // Return to saved collection
           this.globalInit(); // Refresh the list
-        }).withFailureHandler(err => {
+        }).catch(err => {
           this.globalShowToast("Batch save failed.");
           if (btn) {
             btn.disabled = false;
             btn.innerText = "Add Selected";
           }
-        }).saveMultipleFavoritePlaces(selected);
+        });
       },
 
       /**
@@ -2192,7 +2205,7 @@
         const originalLabel = btn.innerText;
         btn.innerHTML = `<span class="btn-spinner"></span>`;
 
-        this.server.withSuccessHandler(res => {
+        this.api.rpc('addFavoritePlaceEnriched', val).then(res => {
           if (!res || !res.success) {
             this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
 
@@ -2228,11 +2241,11 @@
 
           btn.disabled = false;
           btn.innerText = originalLabel;
-        }).withFailureHandler(err => {
+        }).catch(err => {
           this.globalHandleRpcFailure(err, "Location Save");
           btn.disabled = false;
           btn.innerText = originalLabel;
-        }).addFavoritePlaceEnriched(val);
+        });
       },
 
       // Show or hide the clear (✕) button on the ADD NEW LOCATION input
@@ -2294,7 +2307,7 @@
         // proxies. The strict `typeof` gate was tripping the safety toast on
         // legitimate bridges and re-blocking the favourite toggle, so the
         // check is relaxed to a plain null-guard.
-        const srv = this.server;
+        const srv = this.api;
         if (!srv) {
           this.globalShowToast("System Link Error — please reload.", "error");
           return;
@@ -2305,7 +2318,7 @@
         // before the server round-trip lands.
         if (el) el.textContent = isFav ? '⭐' : '☆';
 
-        srv.withSuccessHandler(success => {
+        srv.rpc('updateFavoritePlace', name, { isFavorite: isFav }).then(success => {
           if (!success) {
             if (card) card.classList.remove('save-pulse');
             this.globalShowToast("Sync Error: Persistence failed.", "error");
@@ -2320,11 +2333,11 @@
           // and the user wouldn't see the highlight ripple.
           setTimeout(() => this.globalRender(), 600);
           this.globalShowToast(isFav ? "⭐ Starred" : "☆ Unstarred");
-        }).withFailureHandler(err => {
+        }).catch(err => {
           this.globalHandleRpcFailure(err, "Star Toggle");
           if (card) card.classList.remove('save-pulse');
           if (el) el.textContent = isFav ? '☆' : '⭐';
-        }).updateFavoritePlace(name, { isFavorite: isFav });
+        });
       },
 
       globalSaveNote(name, note, idx) {
@@ -2346,15 +2359,15 @@
           notesEl.classList.add('expanded');
         }
 
-        this.server.withSuccessHandler(() => {
+        this.api.rpc('updateFavoriteNote', name, note).then(() => {
           setTimeout(() => {
             if (card) card.classList.remove('save-pulse');
             this.globalRender();
           }, 400);
-        }).withFailureHandler(() => {
+        }).catch(() => {
           if (card) card.classList.remove('save-pulse');
           this.globalShowToast("Failed to save note.");
-        }).updateFavoriteNote(name, note);
+        });
       },
 
       globalSelect(name, lat = null, lon = null) {
@@ -2452,19 +2465,21 @@
       _confirmRemove(name, el) {
         const card = el ? el.closest('.place-card') : null;
         if (card) card.classList.add('deleting');
-        this.server.withSuccessHandler(() => {
-          setTimeout(() => {
-            this.state.items = this.state.items.filter(i => i.name !== name);
-            this.state.selectedItems.delete(name);
-            this._saveToStorage(this.state.items);
-            this.globalResetRenderedCount();
-            this.globalRender();
-            this.globalShowToast(`🗑️ Removed: ${name}`);
-          }, 400);
-        }).withFailureHandler(err => {
-          this.globalHandleRpcFailure(err, "Delete Favourite");
-          if (card) card.classList.remove('deleting');
-        }).deleteFavoritePlace(name);
+        this.api.rpc('deleteFavoritePlace', name)
+          .then(() => {
+            setTimeout(() => {
+              this.state.items = this.state.items.filter(i => i.name !== name);
+              this.state.selectedItems.delete(name);
+              this._saveToStorage(this.state.items);
+              this.globalResetRenderedCount();
+              this.globalRender();
+              this.globalShowToast(`🗑️ Removed: ${name}`);
+            }, 400);
+          })
+          .catch(err => {
+            this.globalHandleRpcFailure(err, "Delete Favourite");
+            if (card) card.classList.remove('deleting');
+          });
       },
 
       /* Utils */
@@ -2476,14 +2491,19 @@
             p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
             () => {
               console.log("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
-              this.server.withSuccessHandler(res => {
-                if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
-                else {
-                  // Last Fallback: Known user coords
+              this.api.rpc('getIpLocation')
+                .then(res => {
+                  if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
+                  else {
+                    // Last Fallback: Known user coords
+                    const last = localStorage.getItem('user_location_coords');
+                    resolve(last ? JSON.parse(last) : null);
+                  }
+                })
+                .catch(() => {
                   const last = localStorage.getItem('user_location_coords');
                   resolve(last ? JSON.parse(last) : null);
-                }
-              }).getIpLocation();
+                });
             },
             { timeout: 3500 }
           );
@@ -2711,11 +2731,12 @@
             return;
           }
           const n = names[idx++];
-          this.server.withSuccessHandler(ok => {
-            if (!ok) failed.push(n);
-            next();
-          }).withFailureHandler(() => { failed.push(n); next(); })
-            .deleteFavoritePlace(n);
+          this.api.rpc('deleteFavoritePlace', n)
+            .then(ok => {
+              if (!ok) failed.push(n);
+              next();
+            })
+            .catch(() => { failed.push(n); next(); });
         };
         next();
       },
@@ -2780,20 +2801,22 @@
             return;
           }
           this.globalShowToast(`Importing ${rows.length} favourite${rows.length === 1 ? '' : 's'}…${skipped > 0 ? ` (skipped ${skipped} duplicates)` : ''}`);
-          this.server.withSuccessHandler(ok => {
-            if (ok) {
-              this.state.items = [...rows, ...(this.state.items || [])];
-              this._saveToStorage(this.state.items);
-              this.globalResetRenderedCount();
-              this.globalRender();
-              this.globalShowToast(`✅ Imported ${rows.length} favourite${rows.length === 1 ? '' : 's'}${skipped > 0 ? `. ${skipped} skipped.` : '.'}`);
-            } else {
-              this.globalShowToast('Import failed — server rejected the batch.', 'error');
-            }
-          }).withFailureHandler(err => {
-            // Server-side uniqueness conflict is the most likely failure.
-            this.globalHandleRpcFailure(err, 'Import');
-          }).saveMultipleFavoritePlaces(rows);
+          this.api.rpc('saveMultipleFavoritePlaces', rows)
+            .then(ok => {
+              if (ok) {
+                this.state.items = [...rows, ...(this.state.items || [])];
+                this._saveToStorage(this.state.items);
+                this.globalResetRenderedCount();
+                this.globalRender();
+                this.globalShowToast(`✅ Imported ${rows.length} favourite${rows.length === 1 ? '' : 's'}${skipped > 0 ? `. ${skipped} skipped.` : '.'}`);
+              } else {
+                this.globalShowToast('Import failed — server rejected the batch.', 'error');
+              }
+            })
+            .catch(err => {
+              // Server-side uniqueness conflict is the most likely failure.
+              this.globalHandleRpcFailure(err, 'Import');
+            });
         } catch (e) {
           this.globalShowToast(`Import error: ${e.message || e}`, 'error');
         }
