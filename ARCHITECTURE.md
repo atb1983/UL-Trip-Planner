@@ -1,0 +1,716 @@
+# Architecture — Data, Theming, Fonts, i18n & Accessibility
+
+> **Status:** Planning document. Not implemented. Tracks the work needed to make the
+> app correct, efficient, and future-ready for themes / locales / fonts / a11y.
+> Last updated: Phase 6 (post-batch 2 GAS removal).
+
+---
+
+## 0. TL;DR
+
+The app has three layers of data that flow into the UI, and right now each layer
+has independent loading and caching logic that doesn't talk to the others. The
+theme, fonts, locale, and accessibility story is also ad-hoc — the pieces exist
+but they aren't first-class. This doc captures the concrete refactors that
+would tighten all of it.
+
+**Highest-leverage changes (do these first):**
+
+1. **Centralize JSON5 fixture loading** behind one `config-loader.mjs` that
+   validates + caches per-build. ~1 day of work, removes the "I forgot to
+   update Config.js when I changed a threshold" footgun.
+2. **Add a `theme.css` token layer** that maps `THEME.PALETTE` to CSS custom
+   properties, then rip the `rgba(...)` literals out of every HTML inline
+   style. Required for dark mode and for theming to be tractable.
+3. **Wrap localStorage access in a `storage.mjs` adapter** with TTLs and a
+   single API surface. Prevents the 20+ files that all do their own
+   `localStorage.getItem('trip_dialed_xyz')` from drifting.
+4. **Add a real `i18n` module** with message catalogs. Even with one
+   locale, the API surface makes the second locale a 1-day add instead of
+   a 1-month audit.
+5. **Audit a11y**: focus trap in modals, ARIA live regions for toasts,
+   skip-to-content link, reduced-motion support. The HTML already has
+   decent `aria-*` coverage but the interactive widgets are uneven.
+
+---
+
+## 1. Current State — What We Have
+
+### 1.1 Data sources
+
+| Source        | Where                                  | Loaded by                                | Cached how                       |
+| ------------- | -------------------------------------- | ---------------------------------------- | -------------------------------- |
+| MongoDB Atlas | `mongodb://.../trip-planner`           | `GearRepository.mjs`, `server.js`        | None (per-request)               |
+| JSON5 SOTs    | `fixtures/*.json5`                     | `server/json5-loader.mjs` (Node), build-time inline (browser) | None (re-read each import) |
+| `process.env` | `.env`                                 | `Config.mjs` (`readEnv`)                 | n/a (immutable per boot)         |
+| `PropertiesService` (GAS shim) | `gas-shim.js`           | 9 .mjs files still depend on this         | n/a                             |
+| `localStorage` (client) | Browser storage               | 20+ files in HTML views + GearLogic/AllGear/... | None (per-call read)    |
+| `sessionStorage` / `req.session` | Express session + browser | `server.js` (express-session)            | Built-in (mongo store)           |
+
+### 1.2 Pain points (today)
+
+- **JSON5 fixtures** are loaded with two different paths (Node: dynamic
+  import; browser: inlined by `server/build-html.js`). Drift between
+  the two is possible; the comment in `fixtures/score-thresholds.json5`
+  warns that the Config.js mirror must be regenerated manually.
+- **localStorage** has 20+ call sites with no central API. Names like
+  `trip_dialed_gear_draft_v3` are sprinkled across files; if a key
+  shape changes, every site has to be hunted down.
+- **No real i18n**. References to "locale" exist in 10+ files (e.g.
+  `AstroEvaluator.js`, `AdviceEngine.js`) but there's no message
+  catalog, no `t()` function, no locale detection.
+- **No theme tokens as CSS variables**. `THEME.PALETTE` is a JS object;
+  the HTML inline styles use `rgba(...)` literals that don't reference
+  the palette. Switching themes means a re-render of every component.
+- **Fonts are Google-Fonts `<link>` tags**. External dependency on
+  fonts.googleapis.com; FOUT is uncontrolled.
+- **a11y is ad-hoc**. `aria-*`, `role`, `tabindex` exist in some HTML
+  files but the modals don't trap focus, the toasts don't have a live
+  region, and there's no skip-to-content link.
+- **Cache is just an in-process Map** in `LunarPhasePresenter.mjs`. No
+  shared cache, no Redis, no CDN edge caching.
+- **No service worker**. The client never goes offline; every cold load
+  hits the server.
+
+---
+
+## 2. Target Data Loading Hierarchy
+
+```
+                  ┌──────────────────────────────────────────────┐
+                  │   Client (browser)                          │
+                  │                                              │
+   cold load ────►│  service worker cache ──► localStorage ──►  │  ◄── hot reload
+                  │  (HTML/CSS/JS bundles)  (user data)         │
+                  │                                              │
+                  │           ▲                                 │
+                  │           │ fetch                           │
+                  └───────────┼─────────────────────────────────┘
+                              │
+                              │  HTTPS
+                              ▼
+                  ┌──────────────────────────────────────────────┐
+                  │   Edge (Cloudflare / Vercel CDN)            │
+                  │   - static assets (immutable, 1y)           │
+                  │   - /api/* dynamic (no cache, or stale-     │
+                  │     while-revalidate for read-only RPCs)    │
+                  └──────────────┬───────────────────────────────┘
+                                 │
+                                 ▼
+                  ┌──────────────────────────────────────────────┐
+                  │   Server (Express on Node)                  │
+                  │                                              │
+                  │   server-side cache  ◄── in-process LRU      │
+                  │   (Redis-ready)        (30s-10min TTL)       │
+                  │           ▲                                 │
+                  │           │                                 │
+                  │   config-loader.mjs  (JSON5 SOT, validated) │
+                  │           ▲                                 │
+                  └───────────┼─────────────────────────────────┘
+                              │
+                              ▼
+                  ┌──────────────────────────────────────────────┐
+                  │   MongoDB Atlas                             │
+                  │   collections: trips, trip_logs,            │
+                  │   favorite_places, gear_logic_rules,        │
+                  │   feedbacks, users                          │
+                  └──────────────────────────────────────────────┘
+```
+
+### 2.1 Per-resource-type rules
+
+| Resource                  | Cache layer             | TTL      | Invalidation                |
+| ------------------------- | ----------------------- | -------- | --------------------------- |
+| User's saved trips        | localStorage (per-user) | 1 day    | on write                    |
+| User's favorites          | localStorage (per-user) | 1 day    | on write                    |
+| User's API keys           | req.session (server)    | session  | on write                    |
+| Weather forecast          | server cache + browser  | 15 min   | TTL + manual refresh button |
+| Astronomy events          | server cache            | 12 h     | TTL                         |
+| Lunar 60-day forecast     | server cache            | 10 min   | TTL                         |
+| Score thresholds          | build-time (frozen)     | infinite | on `npm run build`          |
+| Weather-gear config       | build-time (frozen)     | infinite | on `npm run build`          |
+| THEME tokens              | build-time CSS vars     | infinite | on `npm run build`          |
+| i18n message catalogs     | browser cache + SW      | 1 day    | on locale change            |
+
+### 2.2 The "single API per layer" rule
+
+Every cache layer exposes ONE function per resource type — no "fast path"
+that bypasses the cache, no "direct DB read" for emergencies. This means
+invalidation works (one place to bust) and the storage strategy can
+change underneath without rewriting call sites.
+
+```js
+// server-side: src/server/storage/trips.mjs (future)
+export async function getTripsForUser(userId) {
+  return cache.getOrLoad(`trips:${userId}`, 60_000, () =>
+    db.collection('trips').find({ userId }).toArray()
+  );
+}
+
+// client-side: src/client/storage/trips.mjs (future)
+export async function getTripsForUser(userId) {
+  return localFirst(`trips:${userId}`, 86_400_000, () =>
+    fetch(`/api/trips?userId=${userId}`).then(r => r.json())
+  );
+}
+```
+
+---
+
+## 3. JSON5 Configuration — Centralize
+
+### 3.1 Today
+
+```
+fixtures/
+├── score-thresholds.json5         (173L, advisory / safety thresholds)
+├── advice-content.json5           (129L, recommendation copy)
+├── weather-gear-config.json5      (338L, weather → gear rule engine)
+├── gear-weight-estimates.json5    (166L, per-item kg lookup)
+└── nutrition-config.json5         (133L, kcal / hydration rates)
+```
+
+Each is loaded by:
+- **Server (Node):** `server/json5-loader.mjs` dynamic-imports on first
+  read. `Config.mjs` does `await loadJson5()` at module top-level.
+- **Browser:** `server/build-html.js` inlines as
+  `<script>window.SCORE_THRESHOLDS = {...};</script>`. Vite handles
+  re-inlining in dev via `inlineJSON5Config` plugin.
+
+**The drift risk:** the comment in `score-thresholds.json5` says "this
+file is the source of truth; Config.js will be regenerated from it on
+the next refactor pass — do NOT edit both sides." That refactor hasn't
+happened, and `APP_CONSTANTS.SCORE_THRESHOLDS` is still in `Config.mjs`
+as a hard-coded mirror. Two sources of truth is a bug waiting to
+happen.
+
+### 3.2 Target: One loader, one path, one mirror
+
+Create `server/config-loader.mjs` (rename the existing
+`server/json5-loader.mjs`) that:
+
+1. Reads each fixture once at boot.
+2. Validates against a JSON Schema (use `ajv` — already in npm
+   ecosystem, ~50KB).
+3. Exposes a `getConfig(name)` function that returns the frozen object.
+4. Mirrors the validated config to `globalThis.X` AND `context.X` for
+   classic-script consumers (existing pattern from server.js's Phase 2
+   block).
+5. Drops the `APP_CONSTANTS.SCORE_THRESHOLDS` mirror from `Config.mjs`.
+   The fixtures become the only SOT; `APP_CONSTANTS` retains everything
+   else.
+
+### 3.3 Validation schema
+
+`fixtures/score-thresholds.json5` already has a `_meta` block with
+`schemaVersion`, `consumedBy`, and `units`. Promote this to a real JSON
+Schema file:
+
+```json5
+// fixtures/score-thresholds.schema.json
+{
+  "type": "object",
+  "required": ["WIND_ADVISORY", "WIND_CRITICAL", "RAIN_ADVISORY",
+               "THERMAL_CRITICAL_HIGH", "PACK_WEIGHT_LIMIT"],
+  "properties": {
+    "WIND_ADVISORY":   { "type": "number", "minimum": 0, "maximum": 200 },
+    "WIND_CRITICAL":   { "type": "number", "minimum": 0, "maximum": 200 },
+    "RAIN_ADVISORY":   { "type": "number", "minimum": 0, "maximum": 100 },
+    "RAIN_CRITICAL":   { "type": "number", "minimum": 0, "maximum": 100 },
+    "THERMAL_CRITICAL_HIGH": { "type": "number", "minimum": -50, "maximum": 60 },
+    "PACK_WEIGHT_LIMIT":     { "type": "number", "minimum": 0, "maximum": 50 },
+    "UL_TARGET_WEIGHT":      { "type": "number", "minimum": 0, "maximum": 50 }
+  }
+}
+```
+
+If a fixture fails validation at boot, the server should fail loudly
+(not silently fall back to defaults — the existing code's
+`console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal)')` is a
+footgun).
+
+### 3.4 Action items
+
+- [ ] Add `ajv` to dependencies.
+- [ ] Create `fixtures/*.schema.json` for each fixture.
+- [ ] Rename `server/json5-loader.mjs` → `server/config-loader.mjs` and
+      add validation.
+- [ ] Remove `APP_CONSTANTS.SCORE_THRESHOLDS` + `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES`
+      from `Config.mjs` (the JSON5 loader now owns them).
+- [ ] Add a `npm run validate-config` script that runs the loader in
+      `--validate-only` mode (no server start) — useful in CI.
+
+---
+
+## 4. Theme System — Tokens, Not Literals
+
+### 4.1 Today
+
+`Theme.mjs` exports a JS object with PALETTE, SEMANTIC, GEAR_CATEGORIES,
+ATMOSPHERE, VISUALIZATION. The HTML inline styles use `rgba(...)` literals
+that don't reference the palette. Switching to a dark theme would mean
+re-rendering every component.
+
+### 4.2 Target: CSS custom properties as the SOT
+
+Keep `THEME` in `Theme.mjs` for JS-side reads (the gear-category color
+picker needs the JS object), but ALSO emit a `theme.css` at build time
+that defines CSS custom properties:
+
+```css
+/* public/styles/theme.css (generated from Theme.mjs at build time) */
+:root {
+  --color-palette-white: #ffffff;
+  --color-palette-blue-main: #3498db;
+  --color-palette-orange: #e67e22;
+  /* ... one var per PALETTE entry ... */
+
+  --color-semantic-text-main: var(--color-palette-white);
+  --color-semantic-success: var(--color-palette-green);
+  --color-semantic-warning: var(--color-palette-orange);
+  --color-semantic-critical: var(--color-palette-red);
+  /* ... one var per SEMANTIC entry ... */
+
+  --color-gear-strategy: #f1c40f;
+  --color-gear-logistics: #e67e22;
+  --color-gear-environment: #1abc9c;
+  /* ... one var per GEAR_CATEGORIES entry ... */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* same vars, different values */
+  }
+}
+```
+
+Then `client.js` (or whichever component renders the inline style) does:
+
+```js
+// Before (today):
+style="background: rgba(46, 204, 113, 0.15); border: rgba(46, 204, 113, 0.4); color: #2ecc71;"
+
+// After (target):
+style="background: var(--color-gear-environment-15); border: var(--color-gear-environment-40); color: var(--color-gear-environment);"
+```
+
+The `THEME.GEAR_CATEGORIES['environment'].color` already exists in JS;
+the `theme.css` is the same data in a form CSS can use. A future
+`color-mix(in srgb, var(--color-gear-environment) 15%, transparent)`
+would let the alpha be parameterised without pre-baking `--15` / `--40`
+variants.
+
+### 4.3 Dark mode
+
+Two options:
+- **Respect OS preference** via `prefers-color-scheme`. Zero JS, zero
+  user config, just works for most users. Recommended for v1.
+- **Manual toggle** in the user preferences. Requires persisting the
+  choice in `users.preferences.theme = 'light' | 'dark' | 'auto'`.
+
+Recommendation: ship the `prefers-color-scheme` variant first, add the
+manual toggle in a follow-up.
+
+### 4.4 Action items
+
+- [ ] Add a `build-theme-css.mjs` script that reads `Theme.mjs` and
+      writes `public/styles/theme.css`. Wire it into `npm run build`
+      and Vite's dev plugin.
+- [ ] Add a `theme-tokens.mjs` that exposes a tiny helper:
+      `const style = tokens('gear-environment', { alpha: 0.15 })`
+      that returns `background: var(--color-gear-environment); opacity: 0.15;`
+      or `color-mix(...)`.
+- [ ] Sweep the HTML inline styles (20+ files) to replace `rgba(46, 204, 113, 0.15)`
+      with the token form. Use `code_searcher` to find all literal uses.
+- [ ] Add `prefers-color-scheme: dark` overrides in `theme.css`.
+- [ ] Add a theme toggle in `UserProfile` (follow-up — ship dark-mode
+      auto first).
+
+---
+
+## 5. Font System — Self-Hosted, FOUT-Controlled
+
+### 5.1 Today
+
+`public/landing.html` (and others) have:
+```html
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet">
+```
+
+External dependency. CLS during load. No preload, no fallbacks tuned
+for the actual metrics of the web fonts.
+
+### 5.2 Target: Self-host the variable fonts
+
+Inter and Outfit are both open-source variable fonts. Self-hosting:
+
+1. Download the variable woff2 (Inter: ~180KB, Outfit: ~120KB).
+2. Drop in `public/assets/fonts/Inter-Variable.woff2` and
+   `public/assets/fonts/Outfit-Variable.woff2`.
+3. Declare in `theme.css` with `font-display: swap` + a metric-adjusted
+   fallback (`size-adjust`, `ascent-override`, `descent-override`).
+4. Preload the critical font (Inter) in the `<head>` of every page.
+
+```css
+/* theme.css */
+@font-face {
+  font-family: 'Inter';
+  src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Outfit';
+  src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+```
+
+```html
+<link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
+```
+
+### 5.3 Why not just keep the Google Fonts link?
+
+- **External dependency** — fonts.googleapis.com can be slow / blocked
+  in some regions. The app's brand promise is "works offline-ish".
+- **Privacy** — Google sees every page load.
+- **Variable fonts** — Inter Variable is one file for all weights;
+  Google Fonts serves a separate file per weight, which is wasteful.
+
+### 5.4 Action items
+
+- [ ] Download Inter + Outfit variable woff2 files into
+      `public/assets/fonts/`.
+- [ ] Replace `<link rel="stylesheet" href="https://fonts.googleapis.com/...">`
+      with the local `@font-face` in `theme.css`.
+- [ ] Add the preload link in `index.html` and `landing.html`.
+- [ ] Drop the Google Fonts link from `landing.html`'s `<head>`.
+
+---
+
+## 6. Localization (i18n) — Plan, Don't Pain Later
+
+### 6.1 Why plan now, even with one locale
+
+Adding i18n to an app that hard-codes English strings in 50+ HTML
+files is a multi-week audit. Adding i18n BEFORE the strings are
+duplicated is a 1-day setup. The cost asymmetry is huge.
+
+### 6.2 Target: `i18n` module + message catalogs
+
+```js
+// src/i18n/index.mjs (future)
+const catalogs = {
+  en: await import('./locales/en.json', { with: { type: 'json' } }),
+  es: await import('./locales/es.json', { with: { type: 'json' } }),
+};
+
+let currentLocale = 'en';
+
+export function setLocale(loc) {
+  if (!catalogs[loc]) throw new Error(`Unknown locale: ${loc}`);
+  currentLocale = loc;
+  document.documentElement.lang = loc;
+  localStorage.setItem('trip_dialed_locale', loc);
+}
+
+export function t(key, vars = {}) {
+  const catalog = catalogs[currentLocale] || catalogs.en;
+  let str = catalog[key] || catalogs.en[key] || key;
+  return Object.entries(vars).reduce(
+    (s, [k, v]) => s.replaceAll(`{${k}}`, v),
+    str
+  );
+}
+```
+
+```json
+// src/i18n/locales/en.json
+{
+  "briefing.title": "Mission Briefing",
+  "briefing.subtitle": "Plan for {location} on {date}",
+  "gear.added": "{item} added to your pack",
+  "weather.alert.wind": "High winds expected ({wind} km/h) — pack a shell"
+}
+```
+
+### 6.3 Where the strings live
+
+Today: 50+ HTML files with hard-coded English. Target: every user-facing
+string goes through `t('key')`. Server-rendered strings (the briefing
+PDF, the email templates) go through the same catalog on the Node side.
+
+The audit to find every English string is mechanical:
+```bash
+grep -rE '>[A-Z][a-zA-Z ]{4,}<' public/*.html | head -50
+```
+
+A pragmatic 80/20 plan:
+1. Ship `i18n` module with `en` catalog only. Strings stay hard-coded
+   for now, but the API surface exists.
+2. Sweep the 20 most-trafficked strings (briefing titles, gear alerts,
+   error messages) into the catalog.
+3. Add `es` as the second locale to prove the system works.
+4. Sweep the remaining strings over time.
+
+### 6.4 Locale detection
+
+Three signals, in priority order:
+1. User preference (`users.preferences.locale` in MongoDB).
+2. `localStorage.trip_dialed_locale` (anonymous visitor).
+3. `navigator.language` (browser default, e.g. `en-US` → `en`).
+
+```js
+function detectLocale(user) {
+  if (user?.preferences?.locale) return user.preferences.locale;
+  const stored = localStorage.getItem('trip_dialed_locale');
+  if (stored) return stored;
+  const nav = navigator.language.split('-')[0]; // 'en-US' → 'en'
+  return catalogs[nav] ? nav : 'en';
+}
+```
+
+### 6.5 Action items
+
+- [ ] Create `src/i18n/` with `index.mjs`, `locales/en.json`.
+- [ ] Sweep the top-20 strings into `en.json` and replace inline with
+      `t('key')`.
+- [ ] Add `users.preferences.locale` to the MongoDB schema.
+- [ ] Add a locale switcher in `UserProfile` (UI).
+- [ ] Add `es` as the second locale (proof the system works).
+
+---
+
+## 7. Accessibility — Make It First-Class
+
+### 7.1 Current state (audit checklist)
+
+- [x] `aria-label` on icon-only buttons (mostly).
+- [x] `role="button"` on clickable non-button elements (mostly).
+- [x] `tabindex` on focusable elements (mostly).
+- [ ] Focus trap in modals — NOT IMPLEMENTED. Tab key currently
+      escapes the modal and goes to the page behind.
+- [ ] ARIA live region for toasts — NOT IMPLEMENTED. Toasts are
+      visually announced but screen readers don't see them.
+- [ ] Skip-to-content link — NOT IMPLEMENTED. Keyboard users have to
+      Tab through the entire nav.
+- [ ] Reduced-motion support — NOT IMPLEMENTED. The `pulse-border`
+      animation runs even when the user has `prefers-reduced-motion: reduce`.
+- [ ] Color contrast audit — PARTIAL. The amber/blue palette is OK
+      for AA on dark backgrounds but the gray-on-gray "dim" text
+      fails AA in some places.
+- [ ] Form labels — INCONSISTENT. Some inputs have `<label>`, others
+      have only `placeholder`.
+
+### 7.2 Focus trap in modals
+
+Every modal currently in the app (saved-locations, lunar-phase, astro-
+events, settings, etc.) needs:
+
+```js
+// pseudocode
+function trapFocus(modalEl) {
+  const focusable = modalEl.querySelectorAll(
+    'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  );
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  modalEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      if (e.shiftKey && document.activeElement === first) {
+        last.focus();
+        e.preventDefault();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        first.focus();
+        e.preventDefault();
+      }
+    }
+    if (e.key === 'Escape') {
+      closeModal();
+    }
+  });
+
+  first.focus(); // move focus into the modal on open
+}
+```
+
+Wrap the existing modal-render path with this and every modal gets
+focus trap for free.
+
+### 7.3 ARIA live region for toasts
+
+Add to every page:
+```html
+<div id="aria-live-polite" aria-live="polite" aria-atomic="true"
+     style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
+</div>
+<div id="aria-live-assertive" aria-live="assertive" aria-atomic="true"
+     style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
+</div>
+```
+
+Then the toast helper:
+```js
+function toast(message, severity = 'info') {
+  // visual toast
+  showVisualToast(message, severity);
+  // a11y toast
+  const region = severity === 'error' ? 'aria-live-assertive' : 'aria-live-polite';
+  document.getElementById(region).textContent = message;
+}
+```
+
+### 7.4 Skip-to-content link
+
+In every `<body>`:
+```html
+<a href="#main-content" class="skip-link">Skip to main content</a>
+```
+With CSS:
+```css
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  padding: 12px 16px;
+  background: var(--color-semantic-info);
+  color: white;
+  font-weight: bold;
+}
+.skip-link:focus {
+  left: 0;
+}
+```
+
+And mark the main content region: `<main id="main-content" tabindex="-1">`.
+
+### 7.5 Reduced motion
+
+In `theme.css`:
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+```
+
+The existing `pulse-border` animation on the stale-data-notice will
+honor this automatically.
+
+### 7.6 Action items
+
+- [ ] Audit + add focus trap to every modal (5 modals).
+- [ ] Add the two ARIA live regions to every page; wire the toast
+      helper to populate them.
+- [ ] Add the skip-to-content link in every page; mark the main region.
+- [ ] Add the `prefers-reduced-motion` block in `theme.css`.
+- [ ] Run a color-contrast audit with `axe-core` (or similar) — fix
+      the failing combinations.
+- [ ] Add `axe-core` to a Playwright test that fails CI on new
+      a11y regressions.
+
+---
+
+## 8. Service Worker (PWA / Offline)
+
+### 8.1 Why
+
+- **Cold load speed** — second visit is instant.
+- **Offline drafts** — the user can start a mission in the backcountry
+  with no signal, and it'll sync when they reconnect.
+- **Brand** — "Trip Dialed" implies a backcountry tool. PWA is the
+  right shape.
+
+### 8.2 Scope
+
+Phase 1 (ship after theme + i18n foundation):
+- Cache the HTML shell + JS bundles.
+- Network-first for `/api/*` (with offline fallback to a "you're
+  offline" page).
+- No background sync yet.
+
+Phase 2 (later):
+- Background sync for trip drafts.
+- Push notifications for weather alerts.
+
+### 8.3 Tooling
+
+- `vite-plugin-pwa` for build-time SW generation.
+- Workbox for the runtime caching strategies.
+- Or hand-rolled if the build is small enough — `service-worker.js` is
+  ~100 LOC.
+
+### 8.4 Action items
+
+- [ ] Decide: `vite-plugin-pwa` or hand-rolled.
+- [ ] Add a manifest.json with the brand colors + icons.
+- [ ] Add the SW registration in `index.html` and `landing.html`.
+- [ ] Test offline behavior with Chrome DevTools "Offline" toggle.
+
+---
+
+## 9. Implementation Roadmap
+
+| Phase | Deliverable                                                              | Effort | Blocker for        |
+| ----- | ------------------------------------------------------------------------ | ------ | ------------------ |
+| 6a    | Centralize JSON5 config loader + validation                              | 1 day  | i18n, theme tokens |
+| 6b    | CSS custom-property theme layer + `theme-tokens.mjs`                     | 2 days | Dark mode, i18n    |
+| 6c    | Sweep HTML inline styles to use tokens                                    | 2 days | Brand consistency  |
+| 6d    | Self-host Inter + Outfit variable fonts                                   | 0.5 d  | CLS, offline       |
+| 6e    | `i18n` module + `en.json` + top-20 string sweep                          | 2 days | Second locale      |
+| 6f    | A11y audit + focus trap + live regions + skip link + reduced motion      | 2 days | WCAG AA            |
+| 6g    | `localStorage` adapter (`storage.mjs`) with TTLs                         | 1 day  | PWA, offline       |
+| 6h    | PWA shell (SW + manifest)                                                | 1 day  | Offline            |
+| 7a    | Dark mode (auto via `prefers-color-scheme`)                              | 0.5 d  | User pref toggle   |
+| 7b    | Second locale (`es.json`) to prove i18n works                            | 1 day  | More locales       |
+| 7c    | Background sync for trip drafts                                          | 2 days | True offline UX    |
+
+**Total phase 6: ~10 days of focused work. The wins are large:**
+- One source of truth for config (no more "I forgot to update the
+  mirror").
+- Themes are tractable (add a palette, regenerate `theme.css`, done).
+- A11y is no longer a fire drill before each release.
+- i18n is a 1-day add per locale from here on.
+
+---
+
+## 10. Open Questions for the User
+
+1. **Is dark mode auto + manual toggle the right priority**, or do you
+   want the user-pref toggle from day one (and skip `prefers-color-scheme`)?
+2. **Which second locale** would prove i18n end-to-end — Spanish
+   (largest non-English UL/backpacking community) or something else?
+3. **PWA scope** — full offline trip drafts is a 2-day effort after
+   the i18n + theme foundation; do you want it in the same milestone?
+4. **Font hosting** — do you want to drop the Google Fonts link
+   entirely (privacy + offline) or keep it as a fallback for users who
+   have a slow first paint?
+5. **Config validation strictness** — fail-loud at boot (recommended
+   for production) or warn-loud and fall back to defaults (current
+   behavior, easier for dev iteration)?
+
+---
+
+## 11. Cross-References
+
+- `PROJECT_GUIDELINES.md` — project's coding style + testing rules.
+- `Config.mjs` — currently houses the JSON5 mirror that this doc says
+  to remove.
+- `Theme.mjs` / `Typography.mjs` — the JS SOT for design tokens.
+- `fixtures/*.json5` — the JSON5 SOTs.
+- `server/json5-loader.mjs` — to be renamed/expanded into
+  `server/config-loader.mjs`.
+- `server/gas-shim.js` — the 9 .mjs files that still depend on this
+  must be refactored before it can shrink to just the HtmlService
+  bridge.

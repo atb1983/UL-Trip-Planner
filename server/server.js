@@ -1183,6 +1183,32 @@ async function startServer() {
   context.dao = { gear: gearRepository };
   console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
 
+    // Phase 6: load `fixtures/nutrition-config.json5` server-side and
+    // mirror onto globalThis + context so `NutritionService.mjs` (loaded
+    // via the MIGRATED_FILES loop below) reads the real config instead
+    // of falling back to its hard-coded FALLBACK_CONFIG. The browser
+    // gets the same fixture via `server/build-html.js →
+    // inlineNutritionConfig` injecting `<script>window.NUTRITION_CONFIG
+    // = {...};</script>`. This is the server-side equivalent.
+    //
+    // We load here (before the MIGRATED_FILES loop) because
+    // `NutritionService.mjs` evaluates its `_hasRealConfig` check and
+    // logs the `⚠️ globalThis.NUTRITION_CONFIG is missing` warning AT
+    // MODULE-LOAD time — not at first call — so the global has to be
+    // set before the `await import('../NutritionService.mjs')` runs.
+    try {
+      const { getNutritionConfig } = require('./json5-loader');
+      const NUTRITION_CONFIG = getNutritionConfig();
+      globalThis.NUTRITION_CONFIG = NUTRITION_CONFIG;
+      context.NUTRITION_CONFIG = NUTRITION_CONFIG;
+      console.log(`[Phase 6] NUTRITION_CONFIG loaded from fixtures/nutrition-config.json5 (${Object.keys(NUTRITION_CONFIG).length} top-level keys)`);
+    } catch (e) {
+      // Loader failure is non-fatal: NutritionService.mjs will fall back
+      // to FALLBACK_CONFIG and log its own warning. We add a louder
+      // error here so the boot log makes the cause obvious.
+      console.error('[Phase 6] Failed to load NUTRITION_CONFIG (NutritionService will use FALLBACK_CONFIG):', e.message);
+    }
+
     // Phase 5: Full Sweep — mirror the remaining classic-script files
     // as ESM modules and surface their exports on the VM context +
     // globalThis so the un-migrated AppGlobals.js / MissionPlanner.js
@@ -1229,6 +1255,95 @@ async function startServer() {
 
     // Load remaining backend codebase (classic scripts via VM)
     loadScripts();
+
+    // ──────────────────────────────────────────────────────────────────────
+    //  Phase 6 safety net: stub known-missing RPC methods that AppGlobals.js
+    //  used to provide (now empty at HEAD) and that classic-script callers +
+    //  HTML template scriptlets still reach for.
+    //
+    //  Without these, the /api/rpc dispatcher logs
+    //    "Method 'X' is allowlisted but missing from VM context"
+    //  and template rendering logs
+    //    "Template evaluation failed for 'getLastUpdatedTimestamp()': … is not defined"
+    //  on every render that touches the synced-data banner.
+    //
+    //  Each stub is set on BOTH `context` (so the VM can read it) and
+    //  `globalThis` (so any .mjs file or renderTemplate can also see it).
+    //  The VM runs in `node:vm` with `shimContext` as the global object,
+    //  so the same property assignment lands on both surfaces.
+
+    // 1) getLastUpdatedTimestamp — called from HTML templates via
+    //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
+    //    read from a "last sync" PropertiesService entry. The legacy
+    //    loadScripts() try/catch block already had a stub for this, but it
+    //    only fired on top-level errors during the .js loop — the actual
+    //    call site is at TEMPLATE-RENDER time, not loadScripts time, so
+    //    that catch never ran. Adding the stub here makes the render-safe
+    //    path work regardless of when the missing reference is hit.
+    if (typeof context.getLastUpdatedTimestamp !== 'function') {
+      const getLastUpdatedTimestamp = () => 'Sync pending...';
+      context.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
+      globalThis.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
+      console.log('[Phase 6] Safety-net stub installed: getLastUpdatedTimestamp');
+    }
+
+    // 2) hasUserGearData — allowlisted in server/rpc-schemas.js (called
+    //    by the dashboard's first-run banner). The original queried the
+    //    gear repository for a (clothing, sleep, master) tuple. The repo
+    //    is already on `context.GearRepositoryInstance` (Phase 4), so we
+    //    implement the real check rather than a `false` stub. Keeping
+    //    it async-safe (the /api/rpc dispatcher awaits the result).
+    if (typeof context.hasUserGearData !== 'function') {
+      const hasUserGearData = async () => {
+        try {
+          if (!context.GearRepositoryInstance) return false;
+          // The three queries are independent — parallelize with
+          // Promise.all to halve the latency vs sequential awaits.
+          const [clothing, sleep, master] = await Promise.all([
+            context.GearRepositoryInstance.getClothingValues(),
+            context.GearRepositoryInstance.getSleepValues(),
+            context.GearRepositoryInstance.getMasterGearValues()
+          ]);
+          // Original logic: any of the three has more than the header row.
+          return (clothing?.length > 1) || (sleep?.length > 1) || (master?.length > 1);
+        } catch (e) {
+          console.warn('[Phase 6] hasUserGearData check failed:', e.message);
+          return false;
+        }
+      };
+      context.hasUserGearData = hasUserGearData;
+      globalThis.hasUserGearData = hasUserGearData;
+    }
+
+    // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
+    //    (called by the dashboard on first load to decide what to show).
+    //    The original returned a { params, result } shape sourced from
+    //    the user's session. Reaching the per-user session here would
+    //    require passing the request through this boot-time stub path,
+    //    which we don't have. The safe default — empty state — matches
+    //    the "fresh visitor" branch the dialog presenters already
+    //    handle (see AstroEventsPresenter / LunarPhasePresenter
+    //    .mjs which fall through to defaults when state.result?.weather
+    //    is null).
+    //
+    //  TODO Phase 7: the /api/rpc dispatcher should rebind
+    //  `context.getLastMissionState` per request to read from
+    //  `req.session.lastMission` (or a per-user Mongo collection).
+    //  Hook point: server.js ~line 1430, just before
+    //  `const result = await context[method](...validArgs)`.
+    //  Today every user gets the same default, so the "resume last
+    //  mission" UX is degraded for returning visitors — they always
+    //  see the fresh-visitor branch.
+    if (typeof context.getLastMissionState !== 'function') {
+      const getLastMissionState = () => ({
+        params: { weatherMode: 'live' },
+        result: { weather: null, briefing: null }
+      });
+      context.getLastMissionState = getLastMissionState;
+      globalThis.getLastMissionState = getLastMissionState;
+    }
+
+    console.log(`[Phase 6] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); the last is a Phase 7 follow-up for per-user state`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);
