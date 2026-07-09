@@ -1015,7 +1015,11 @@ function globalRefreshDashboardExtras() {
   //    flag; the X button still works for idle dashboards.
   const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
   const isLastAdventureDismissed = localStorage.getItem('lastAdventureDismissed') === 'true';
-  const hasActiveTrip = !!(lastApiResult && !window.isMissionCompleted);
+  // Reuse the `hasActiveTrip` already declared at the top of this
+  // function (line ~975) — redeclaring it as a const in the same
+  // function scope throws a SyntaxError at build time. The `!` in
+  // `!hasActiveTrip` already coerces the value to a boolean, so the
+  // `!!` from the Phase 13.8 draft is not needed.
   const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip;
   if (logs.length === 0 || !isLastAdventureEnabled || isHiddenByDismiss) {
     featuredContainer.style.display = 'none';

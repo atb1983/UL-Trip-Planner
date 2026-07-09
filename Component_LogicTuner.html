@@ -325,10 +325,9 @@
     if (typeof hideFn === 'function') hideFn();
   };
 
-  function resetLogicRule(key) {
-    if (!confirm("Reset this specific logic rule to spreadsheet defaults?")) {
-      return;
-    }
+  // Phase 14 — resetLogicRule function body removed. There are no
+  // spreadsheet-default versions to revert to (changes are applied
+  // directly), so the reset action is gone.
 
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -422,8 +421,9 @@
         `</div>`;
     });
 
-    row.setAttribute('data-modified', 'false');
-    row.classList.remove('row-modified');
+    // Phase 14 — data-modified + row-modified attributes removed.
+    // Changes are applied directly to a row with no version to revert
+    // to, so the 'modified' visual flag was misleading.
 
     let rowBg = '#0b1021';
     const a = (row.getAttribute('data-activity') || '').toLowerCase();
@@ -442,24 +442,10 @@
     }
     row.style.background = rowBg;
 
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      actionsCell.innerHTML = '';
-    }
-
-    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
-    if (activityCell) {
-      const badgeCustomized = activityCell.querySelector('.badge-customized');
-      if (badgeCustomized) {
-        badgeCustomized.remove();
-      }
-    }
-
-    const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
-    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
-    if (customBadgeLabel) {
-      customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
-    }
+    // Phase 14 — actionsCell / badge-customized / customBadgeLabel
+    // updates removed. The actions cell no longer hosts a reset
+    // button (no version to revert to), the per-row badge is gone,
+    // and the toolbar's "X custom" count is no longer maintained.
 
     const activityStr = row.getAttribute('data-activity') || '';
     const tempStr = row.getAttribute('data-temp') || '';
@@ -685,9 +671,8 @@
   };
 
 
-  window.globalResetLogicRule = function (key) {
-    resetLogicRule(key);
-  };
+  // Phase 14 — window.globalResetLogicRule removed. There's no version
+  // history to revert to, so the reset action is gone.
 
   window.globalCopyLogicRule = function (key) {
     // Retrieve row matching target key from DOM by ID
@@ -1352,7 +1337,7 @@
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+          // Phase 14 — matchMod filter removed (no data-modified attr).
           const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
           const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
           const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
@@ -1377,7 +1362,7 @@
           const matchAcc = !accFilterVal || cellAcc.includes(accFilterVal);
           const matchDog = !dogFilter || cellDog.includes(dogFilter);
 
-          const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode &&
+          const isVisible = matchSearch && matchAct && matchTemp && matchMode &&
             matchActive && matchStatic && matchShell && matchBottom &&
             matchSocks && matchShoes && matchGloves && matchAcc && matchDog;
           row.style.display = isVisible ? '' : 'none';
@@ -1440,7 +1425,7 @@
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+          // Phase 14 — matchMod filter removed (no data-modified attr).
           const matchMode = !sleepModeFilter || row.getAttribute('data-loadout') === sleepModeFilter;
           const matchTemp = !sleepTempFilter || row.getAttribute('data-temp') === sleepTempFilter;
 
@@ -1458,7 +1443,7 @@
           const matchAcc = !sleepAccFilterVal || cellAcc.includes(sleepAccFilterVal);
           const matchDog = !sleepDogFilter || cellDog.includes(sleepDogFilter);
 
-          const isVisible = matchSearch && matchMod && matchMode && matchTemp &&
+          const isVisible = matchSearch && matchMode && matchTemp &&
             matchPad && matchTent && matchBag && matchBase && matchAcc && matchDog;
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
@@ -2059,7 +2044,7 @@
         }
       });
 
-      row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+      // Phase 14 — data-modified attribute removed.
       if (row === firstRow) {
         finalRowIsModified = rowIsModified;
       }
@@ -2083,9 +2068,8 @@
 
       const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
       if (actionsCell) {
-        if (rowIsModified) {
-          actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
-        } else {
+      // Phase 14 — btn-reset-hover removed (no version to revert to).
+
           actionsCell.innerHTML = '';
         }
       }

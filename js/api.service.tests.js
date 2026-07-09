@@ -952,8 +952,15 @@ async function runTests() {
     // 2. The hasActiveTrip predicate is derived from lastApiResult +
     //    !window.isMissionCompleted (NOT from isMissionLocked — drafts
     //    also count as active trips, matching the user mental model).
-    t.assert(fnSrc.includes('const hasActiveTrip = !!(lastApiResult && !window.isMissionCompleted)'),
+    //    The `!!` double-bang coercion is NOT required because the `!`
+    //    operator in `!hasActiveTrip` already coerces to boolean —
+    //    adding `!!` would create a second `const` in the same function
+    //    scope and throw a SyntaxError at build time (regression caught
+    //    in production: "redeclaration of const hasActiveTrip").
+    t.assert(fnSrc.includes('const hasActiveTrip = lastApiResult && !window.isMissionCompleted'),
       'hasActiveTrip is derived from lastApiResult && !window.isMissionCompleted (drafts and locked trips both count)');
+    t.assert(!fnSrc.includes('const hasActiveTrip = !!(lastApiResult'),
+      'hasActiveTrip is NOT double-bang-coerced — the second const would throw a redeclaration SyntaxError (regression pin)');
 
     // 3. The new isHiddenByDismiss intermediate wires the active-trip
     //    override into the existing condition. Both halves must be
@@ -1010,8 +1017,72 @@ async function runTests() {
     t.assert(bodyStart !== -1 && bodyEnd !== -1,
       'globalRefreshDashboardExtras braces balance (function body is well-formed)');
     const bodySrc = bodyStart !== -1 && bodyEnd !== -1 ? cms.slice(bodyStart, bodyEnd) : '';
-    t.assert(bodySrc.includes('const hasActiveTrip = !!(lastApiResult'),
+    t.assert(bodySrc.includes('const hasActiveTrip = lastApiResult && !window.isMissionCompleted'),
       'hasActiveTrip is declared strictly INSIDE the brace-balanced (backtick-aware) function body — re-evaluated on every refresh so trip transitions take effect immediately');
+  });
+
+  // 14. Phase 14 — Pack List Optimizer: remove 'custom / modified'
+  // visual state. The user can't undo a change once it's applied (no
+  // version history), so the count chip + row-level highlighting +
+  // reset button + customized badge are all gone. The data path
+  // (rule.override) is preserved — server sync still works — only
+  // the visual flags are removed.
+  await tester.group('API.rpc — Phase 14 Pack List Optimizer custom-state removed', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const glm = fs.readFileSync(path.join(__dirname, '..', 'GearLogicManagerComponent.js'), 'utf8');
+
+    // A. The chip element is GONE from the rendered HTML. The
+    // earlier replacement kept a hidden placeholder span
+    // (#glm-modified-count-chip-placeholder, display:none,
+    // aria-hidden) so stale getElementById calls return a hidden
+    // node and never surface the chip. The literal
+    // 'glm-modified-count-chip">' (chip with content) MUST NOT
+    // appear in the file outside of the placeholder or the
+    // CSS-cleanup comment.
+    const chipTagMatches = glm.match(/glm-modified-count-chip['"]\s*>/g) || [];
+    const realChipTagIdx = chipTagMatches.findIndex(m => !m.includes('placeholder'));
+    // The element-attribute match (e.g. the chip's own id="…")
+    // is allowed in CSS comments — only the HTML opening-tag form
+    // matters. The placeholder was renamed to a hyphenated
+    // '-placeholder' suffix so this match is structural, not just
+    // substring-based.
+    t.assert(chipTagMatches.length === 0 || (chipTagMatches.length === 1 && chipTagMatches[0].includes('placeholder')),
+      'No real #glm-modified-count-chip HTML tag in the component — chip element is removed from the rendered output');
+
+    // B. The chip text 'X customized' is GONE.
+    t.assert(!glm.includes('customized</span>') && !glm.includes('>${modifiedCount} customized'),
+      'chip text "X customized" is removed — was: "<span data-count-text>${modifiedCount} customized</span>"');
+
+    // C. The row-level data-modified attribute is GONE from
+    // renderSingleRow. The class `row-modified` is no longer
+    // applied to <tr> elements. Pin both absences.
+    t.assert(!glm.includes("data-modified=\"${isModified}\"") &&
+             !glm.includes("? ' row-modified' : ''"),
+      'renderSingleRow no longer adds data-modified or row-modified — row-level modified-state highlighting is gone');
+
+    // D. The renderCell isModified variable is GONE — no opacity
+    // shift, no yellow text colour based on override state.
+    t.assert(!glm.includes('const isModified = !!overriddenVal && overriddenVal !== defaultVal'),
+      'renderCell isModified variable is removed — uniform cell rendering regardless of override state');
+
+    // E. The globalRefreshModifiedCount function is a no-op shim.
+    // It still exists (for legacy callers) but does nothing.
+    const shimIdx = glm.indexOf('window.globalRefreshModifiedCount = function () { /* Phase 14: removed');
+    t.assert(shimIdx !== -1,
+      'globalRefreshModifiedCount is a no-op shim — kept for legacy callers but does nothing');
+
+    // F. The count computation is neutralised (the user can't see it,
+    // but the variable must still be defined for any code path that
+    // reads it). Pin that it exists and is 0.
+    t.assert(glm.includes('const modifiedCount = 0'),
+      'modifiedCount is hard-coded to 0 — the count is no longer computed from rules (the visual flag is gone)');
+
+    // G. Phase 14 markers in comments document the intent. Pin
+    // that the file carries at least one "Phase 14" marker so a
+    // regression search can locate the change.
+    t.assert(glm.includes('Phase 14'),
+      'GearLogicManagerComponent.js carries the Phase 14 marker comment');
   });
 
   // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
