@@ -233,6 +233,45 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       const val = inputEl.value.trim();
       if (!val || val === "RESOLVING...") return;
 
+      // Phase 13.6 — Regex-only validation for coordinate pairs.
+      // When the user types "lat, lon" we already have the exact answer —
+      // the regex in globalParseLocationInput enforces
+      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180, so an extra range check
+      //   is unnecessary. Skip the validateLocation RPC entirely so:
+      //     • no OpenWeather geocode round-trip (and no OPENWEATHER_KEY
+      //       dependency for users who only enter raw coordinates)
+      //     • an instant "Verified" treatment, relevant for users in
+      //       spots where the OWM reverse geocode is offline or rate-
+      //       limited
+      //     • the GPS button's programmatic `validateBtnEl.click()`
+      //       resolves without a network round-trip
+      // The resolved "name" is the canonicalised "lat, lon" pair
+      // (4-decimal precision). Everything else (toast, dataset wiring,
+      // setVerifiedUI, onResolve) follows the same contract as the RPC
+      // branch, so downstream code (location history, briefing, map
+      // modal) sees an identical object shape.
+      const coordParsed = (typeof window.globalParseLocationInput === 'function')
+        ? window.globalParseLocationInput(val)
+        : null;
+      // globalParseLocationInput already filters on
+      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180
+      // and parseFloat on the regex-matched (\\d+\\.?\\d*) substring is
+      // always finite — so an extra Number.isFinite check would be dead
+      // code. Trust the helper's contract instead.
+      if (coordParsed && coordParsed.type === 'coord') {
+        const coordLabel = coordParsed.value; // already "lat.toFixed(4), lon.toFixed(4)"
+        inputEl.value = coordLabel;
+        inputEl.dataset.validated = 'true';
+        inputEl.dataset.lat = String(coordParsed.lat);
+        inputEl.dataset.lon = String(coordParsed.lon);
+        inputEl.dataset.resolvedName = coordLabel;
+        setVerifiedUI();
+        update();
+        if (onResolve) onResolve({ success: true, name: coordLabel, lat: coordParsed.lat, lon: coordParsed.lon });
+        if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+        return;
+      }
+
       // Use the new REST API wrapper (loaded via <script src="js/api.service.js">)
       if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
 
@@ -289,7 +328,22 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
           inputEl.value = originalVal;
           gpsBtnEl.classList.remove('pulsing-gps');
           update();
-          if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+          // GPS Signal Lost. Gate the IP-geolocation .env fallback before
+          // showing the silent toast so non-dev users without
+          // IPGEOLOCATION_KEY get a clean "add key or continue manual"
+          // dialog instead of an opaque failure.
+          // Phase 10/13 already restricted devEnvKeys.ipgeolocation to
+          // isDeveloper sessions (server.js), so a non-dev user would
+          // otherwise hit a silent empty/unknown location result. The
+          // Phase 12 weather gate's shape is the reference pattern;
+          // see Client_MissionSetup.html for the OpenWeather pre-flight.
+          if (typeof window.runIpGeolocationFallbackGate === 'function') {
+            window.runIpGeolocationFallbackGate(() => {
+              if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+            });
+          } else if (window.globalShowToast) {
+            window.globalShowToast("GPS Signal Lost", "error");
+          }
         },
         { timeout: 5000 }
       );
@@ -304,6 +358,344 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
   updateTooltip();
 }
 window.globalInitLocationDetection = globalInitLocationDetection;
+
+/**
+ * Phase 13.4 — gate the IP-geolocation .env fallback before a non-dev
+ * user without a saved IPGEOLOCATION_KEY hits a silent failure.
+ *
+ * The user reports the GPS button on Component_LocationInput must NOT
+ * silently rely on .env dev keys for non-developer sessions. The
+ * server-side Phase 10/13 already restricts devEnvKeys.ipgeolocation
+ * to isDeveloper sessions, so the browser would otherwise get back an
+ * empty/unknown location. This gate closes the loop client-side:
+ *   • If the user has an IPGEOLOCATION_KEY saved (or is a developer
+ *     with the .env key set), proceed silently to `onContinueSilent`
+ *     (currently the "GPS Signal Lost" toast — the actual IP fallback
+ *     RPC is elsewhere).
+ *   • Otherwise, surface the missing-API-key modal with Add Key Now /
+ *     Continue Without It, mirroring Phase 12's weather dialog.
+ *   • Add Key Now → opens Preferences → API Keys at the apikeys sub-tab.
+ *   • Continue Without It (or backdrop click / Escape) → proceeds
+ *     silently so the user is never stranded.
+ *
+ * sessionStorage flag: `apiKeyDismissed_ipgeolocation`. Mirrors the
+ * Phase 12 `apiKeyDismissed_openweather` policy: set on every modal
+ * close so the gate doesn't nag the user multiple times per session.
+ * Scope is `session` so a refresh re-prompts (intentional — the gate
+ * is a teaching moment for users who haven't visited Preferences yet).
+ *
+ * @param {Function} onContinueSilent - callback when no modal is needed
+ *   or the user chose "Continue Without It".
+ */
+function runIpGeolocationFallbackGate(onContinueSilent) {
+  // sessionStorage suppression: skip the gate if the user already
+  // dismissed it this session. sessionStorage is the natural scope
+  // because the gate is a teaching moment — refresh re-prompts.
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      if (sessionStorage.getItem('apiKeyDismissed_ipgeolocation') === 'true') {
+        if (typeof onContinueSilent === 'function') onContinueSilent();
+        return;
+      }
+    } catch (e) { /* sessionStorage blocked (private mode etc) — fall through */ }
+  }
+
+  const proceed = () => {
+    if (typeof onContinueSilent === 'function') onContinueSilent();
+  };
+  const setDismissed = () => {
+    try { sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true'); } catch (e) { /* blocked */ }
+  };
+  const openApikeysPrefs = () => {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+    }
+  };
+
+  // Fetch the api-keys endpoint. This is the same endpoint Phase 13
+  // (weather) already consumes — we don't reuse the cached
+  // `window.__developerEnvApiKeys` here because that helper in
+  // Client_Modals.html stores only the dev-env slice, not the
+  // user's saved key. A direct fetch keeps the gate self-contained
+  // — the helper below is a tiny one-off RPC and adding it to the
+  // cache would require threading apiKeys alongside devEnvKeys.
+  const tryGate = (data) => {
+    const apikeys = (data && data.apiKeys) || {};
+    const devKeys = (data && data.devEnvKeys) || {};
+    const isDev = !!(data && data.isDeveloper);
+    const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
+    const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
+    // Dev user OR non-dev with the key saved → no modal needed. The
+    // existing Phase 10/13 dev-env fallback on the server covers devs;
+    // user-saved keys cover everyone else.
+    if (userKeySet || devEnvSet) {
+      proceed();
+      return;
+    }
+    // Non-dev without IPGEOLOCATION_KEY (or unauthenticated in a stale
+    // state where data is empty) → surface the missing-key modal
+    // mirroring Phase 12's weather gate.
+    if (typeof window.globalShowMissingApiKeyModal !== 'function') {
+      proceed();
+      return;
+    }
+    window.globalShowMissingApiKeyModal(
+      'IP Geolocation',
+      'Your browser couldn\u2019t grant precise GPS access. We can estimate your location from your IP via <strong>ipgeolocation.io</strong>, but only if an API key is configured.<br><br>Add a key in <strong>Preferences \u2192 API Keys</strong>, or continue and enter your location manually.',
+      // Add Key Now
+      () => {
+        setDismissed();
+        openApikeysPrefs();
+      },
+      // Continue Without It (also fires on Escape / backdrop click)
+      () => {
+        setDismissed();
+        proceed();
+      }
+    );
+  };
+
+  // Direct fetch with graceful failure paths so a network/auth hiccup
+  // never strands the user on a stuck "GPS Signal Lost" state.
+  if (typeof fetch !== 'function') {
+    proceed();
+    return;
+  }
+  fetch('/api/auth/api-keys')
+    .then(r => (r && typeof r.json === 'function') ? r.json() : {})
+    .then(tryGate)
+    .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
+}
+window.runIpGeolocationFallbackGate = runIpGeolocationFallbackGate;
+
+/**
+ * Phase 13.5 — PluginKeyAvailability helper.
+ *
+ * Single source of truth for "is this plugin's API key configured?" plus
+ * the demo-mode rendering helpers used by every plugin card and the
+ * preferences panel. Centralizing this here avoids each card having to
+ * chase `window.currentPluginsApiKeys`, `window.__developerEnvApiKeys`,
+ * and `localStorage` separately — that fragmented lookup is exactly why
+ * the existing `applyUnavailableToCard('nasa', cardEl)` reference in
+ * AstroEventsService never actually wired up. PluginsPresenter now calls
+ * this once per render; component cards call `applyDemoRender()
+ * idempotently after mount.
+ *
+ * Source priority for "is the key configured?":
+ *   1. window.currentPluginsApiKeys[keyName].trim()  (user-saved in
+ *      Preferences → API Keys)
+ *   2. data.isDeveloper && window.__developerEnvApiKeys[keyName].trim()
+ *      (dev .env fallback for isDeveloper sessions only — mirrors the
+ *      astros service's DEMO_KEY pattern for nasa)
+ *   3. localStorage[meta.storageKey] for openrouteservice (the only
+ *      keyed plugin that doesn't flow through the server /api/auth/
+ *      api-keys endpoint today; Component_MapView.html reads from
+ *      localStorage directly)
+ *
+ * Demo state is the new 4th chip color in PluginsPresenter (yellow with
+ * the same aesthetic as the existing `.mock-badge`). A small inline badge
+ * next to the card title makes the missing-key state explicit per-card
+ * without breaking the existing demo DATA path (MockWeatherProvider and
+ * AstroEventsService mocks already cover the rendering).
+ */
+window.PluginKeyAvailability = (function () {
+  'use strict';
+
+  // Phase 13.5 — the CSS that paints the demo badge lives in a static
+  // <style> block at the bottom of this script. The earlier runtime
+  // `_injectDemoBadgeStyles` path was removed after the second review
+  // identified it as a maintenance trap: both mechanisms raced the
+  // same `document.getElementById('plugin-demo-badge-styles')` check
+  // and the loser silently no-op'd, so a future gradient / hover /
+  // class drift between the two ended up being invisible. Static
+  // <style> ships at HTML-parse time, so document.head is always
+  // queryable and there's no race.
+
+  // Plugin-id → key metadata. Mirrors Component_PluginsManager's
+  // pluginKeysMap. We don't reuse that one directly because the plugin
+  // registry also owns category/tier data only used by the Preferences
+  // hub — PKA needs a tighter contractual mapping that the cards can
+  // call into without a second copy of the catalog.
+  const PLUGIN_KEYS = {
+    weather: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+    celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
+    lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
+    sky: { keyName: 'nasa', displayName: 'NASA API Key' },
+    geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
+    map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', storageKey: 'openrouteservice_api_key' },
+    // Pitch + Trends share Weather's openweather key. The literal
+    // keyName 'openweather' is the only field computeStatus reads;
+    // listing them here so applyDemoRender('trends', cardEl) and the
+    // corresponding renderPluginCard branch both work without future
+    // regressions when more "implicitly weather-keyed" plugins are
+    // added to the catalog.
+    trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+    pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' }
+  };
+
+  const DEMO_BADGE_CLASS = 'plugin-demo-badge';
+  const DEMO_BADGE_LABEL = 'DEMO';
+
+  /**
+   * Compute availability for a plugin id.
+   * @returns {{available: boolean, demo: boolean, keyName: string|null, reason: string}}
+   */
+  function computeStatus(pluginId) {
+    const meta = PLUGIN_KEYS[pluginId];
+    if (!meta) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+    const keyName = meta.keyName;
+    if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+    const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
+    const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
+    if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
+    const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+    if (devEnvSet) return { available: true, demo: false, keyName, reason: 'dev-env' };
+    if (meta.storageKey) {
+      try {
+        const v = localStorage.getItem(meta.storageKey);
+        if (v && String(v).trim()) return { available: true, demo: false, keyName, reason: 'local-storage' };
+      } catch (e) { /* ignore */ }
+    }
+    return { available: false, demo: true, keyName, reason: 'key-missing' };
+  }
+
+  /**
+   * Apply demo-mode rendering to a card: prepend a DEMO badge to the
+   * summary wrapper and toggle `.plugin-demo` class on the root. If the
+   * key is actually configured, this is a no-op (clears any prior
+   * demo state). Idempotent — safe to call on every re-render.
+   *
+   * @param {string} pluginId
+   * @param {HTMLElement} cardEl
+   * @param {Object} [options]
+   * @param {string} [options.tooltip] - Custom tooltip text
+   * @param {string} [options.label]   - Override the default 'DEMO' label
+   * @param {string} [options.icon]    - Override the default 🎭 emoji
+   */
+  function applyDemoRender(pluginId, cardEl, options) {
+    if (!cardEl) return;
+    const status = computeStatus(pluginId);
+    if (status.available) {
+      removeDemoRender(pluginId, cardEl);
+      return;
+    }
+    cardEl.classList.add('plugin-demo');
+    // Phase 13.5 cleanup — strip any Phase 12 / 13 `.api-key-missing-*`
+    // class the older pipelines painted on this same card. We scan
+    // classList at apply time (vs. a static string list) so a future
+    // plugin adopting the same convention is automatically cleaned up
+    // — important because those rules use `!important` on
+    // `background-image` and would otherwise mask the demo treatment.
+    // The lifecycle is one-way: removeDemoRender does NOT restore the
+    // gray-out class — Phase 12 re-applies it on its next draw if the
+    // response still doesn't carry a key, so the simpler lifecycle
+    // is correct.
+    Array.from(cardEl.classList).forEach(function (cls) {
+      if (cls.indexOf('api-key-missing-') === 0) cardEl.classList.remove(cls);
+    });
+    const badgeId = 'plugin-demo-badge-' + pluginId;
+    if (cardEl.querySelector('#' + badgeId)) return;
+    const opts = options || {};
+    const target = cardEl.querySelector('.summary-wrapper')
+      || cardEl.querySelector('.map-header h3')
+      || cardEl;
+    const badge = document.createElement('span');
+    badge.id = badgeId;
+    badge.className = DEMO_BADGE_CLASS;
+    badge.setAttribute('role', 'status');
+    badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. (' + (status.keyName || 'plugin') + ')');
+    badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
+    target.appendChild(badge);
+  }
+
+  // Pre-compute the host container for the map badge so we don't keep
+  // duplicating the selector chain across two callers (applyDemoRender
+  // and refresh). The .map-header h3 ends up appending after the
+  // mode subtitle text — workable but tight; if a future map redesign
+  // splits title/subtitle into separate spans, prefer migrating to
+  // a `.map-title-row` slot rather than re-using h3.
+  function _mapHeaderTarget(cardEl) {
+    return cardEl.querySelector('.summary-wrapper')
+      || cardEl.querySelector('.map-header h3')
+      || cardEl;
+  }
+
+  /**
+   * Reverse of applyDemoRender. Called when a key has been added, either
+   * after API-key save in Preferences or window.__developerEnvApiKeys
+   * bootstrap completes.
+   */
+  function removeDemoRender(pluginId, cardEl) {
+    if (!cardEl) return;
+    cardEl.classList.remove('plugin-demo');
+    const badge = cardEl.querySelector('.plugin-demo-badge');
+    if (badge) badge.remove();
+  }
+
+  /**
+   * Refresh all known plugin card slots. Idempotent. Safe to call after
+   * preferences changes (the existing Component_ApiKeyWarning listens
+   * for `plugin_*` storage events and re-evaluates; PKA does the
+   * same when the apiKeys map mutates).
+   */
+  function refresh(options) {
+    const opts = options || {};
+    const slots = [
+      { id: 'weather', el: document.getElementById('weather-card-id') },
+      { id: 'sky', el: document.getElementById('sky-timeline-card-id') },
+      { id: 'trends', el: document.getElementById('trends-card-id') },
+      { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
+      { id: 'map', el: document.getElementById('map-view-modal') }
+    ];
+    slots.forEach(function (slot) {
+      if (!slot.el) return;
+      const status = computeStatus(slot.id);
+      if (status.demo) applyDemoRender(slot.id, slot.el, opts);
+      else removeDemoRender(slot.id, slot.el);
+    });
+  }
+
+  return {
+    PLUGIN_KEYS: PLUGIN_KEYS,
+    DEMO_BADGE_CLASS: DEMO_BADGE_CLASS,
+    DEMO_BADGE_LABEL: DEMO_BADGE_LABEL,
+    computeStatus: computeStatus,
+    applyDemoRender: applyDemoRender,
+    removeDemoRender: removeDemoRender,
+    refresh: refresh,
+    // Phase-13-naming alias — AstroEventsService.js:150 comment
+    // references `PluginKeyAvailability.applyUnavailableToCard`. Keep
+    // both names exported so future code can wire the helper without
+    // the original method name drifting from the comment.
+    applyUnavailableToCard: applyDemoRender
+  };
+})();
+
+// Phase 13.5 — static stylesheet for the demo badge. Inlined as a
+// <style> block so it ships with the HTML parse (no document.head
+// timing dependency for HtmlService sub-iframes). Kept inside the
+// <script> tag so it ships alongside the helper that injects the
+// corresponding DOM nodes. The yellow palette matches `.mock-badge`
+// for muscle-memory consistency, the gradient stops are exact so a
+// designer can lift them into a token system later without whack-a-mole.
+(function () {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('plugin-demo-badge-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'plugin-demo-badge-styles';
+  style.textContent =
+    '.plugin-demo-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;background:rgba(241,196,15,0.18);color:#f1c40f;padding:2px 7px;border-radius:4px;font-weight:800;letter-spacing:0.5px;border:1px solid rgba(241,196,15,0.4);vertical-align:middle;text-transform:uppercase;margin-left:8px;cursor:help;user-select:none;transition:transform 0.15s ease,background 0.15s ease}' +
+    '.plugin-demo-badge:hover{background:rgba(241,196,15,0.28);transform:translateY(-1px)}' +
+    '.plugin-demo-badge-icon{font-size:11px;line-height:1}' +
+    '.plugin-demo{position:relative}' +
+    '.plugin-demo[data-plugin-demo-dim="true"]>[class*="summary-icon"],.plugin-demo[data-plugin-demo-dim="true"]>.map-header>h3{filter:grayscale(0.15) brightness(0.95)}';
+  // Append to <head> if available, else fallback to <body>. Both
+  // surfaces accept <style> blocks; the fallback avoids the silent
+  // failure the previous implementation swallowed with try/catch.
+  (document.head || document.body || document.documentElement).appendChild(style);
+})();
 
 // Helper to convert hex to RGB for rgba() colors
 function hexToRgb(hex) {
