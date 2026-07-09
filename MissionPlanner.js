@@ -26,7 +26,26 @@ class MissionPlanner {
     const userOverrides = clientOverrides; // Use client-provided overrides
 
     // Pass numeric duration to the weather service
-    const weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+    let weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+    // Phase 13 — When the live forecast is unavailable (no OpenWeather
+    // key on a non-dev user, or a downstream API key that was just
+    // rotated out), WeatherInteractor returns null. We don't throw
+    // (that would surface as the red 🚨 SERVER ERROR / Communication
+    // Failure banner). Instead we transparently fall back to manual-mode
+    // synthesis so briefing generation still produces a valid result
+    // (gear/nutrition/advice work fine, the weather card renders in its
+    // grayed-out degraded state via PluginKeyAvailability on the
+    // client). We tag the synthesized object so the client can detect
+    // the fallback if it cares (and we'll surface it as `r.weather.
+    // synthesized` in the post-processor below too).
+    if (!weather) {
+      console.log("> [PLANNER] Live weather unavailable (" + weatherMode + " mode + no key). Falling back to manual bucket: " + manualTemp);
+      weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, 'manual', durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+      if (weather) {
+        weather.synthesized = true;
+        weather.synthesisReason = weatherMode === 'live' ? 'no-openweather-key' : (weatherMode + '-unavailable');
+      }
+    }
 
     // Calculate if forecast data is stale (e.g., older than 6 hours)
     const weatherTimestamp = weather?.dt * 1000; // Convert to milliseconds
