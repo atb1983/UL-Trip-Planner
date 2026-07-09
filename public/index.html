@@ -26872,34 +26872,20 @@ document.addEventListener('click', (event) => {
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
-        globalShowModalLoading("🔭 CELESTIAL OUTLOOK", "Scanning the skies...");
-        window.API.rpc('showAstroEventsDialog')
-          .then(html => {
-            if (html) {
-              globalShowWebAppModal(html, "🔭 CELESTIAL OUTLOOK");
-            } else {
-              globalCloseWebAppModal();
-            }
-          })
-          .catch(err => {
-            console.error("Failed to show astro events:", err);
-            globalCloseWebAppModal();
-          });
+        // Phase 9b — instant skeleton of 5 placeholder event rows, then
+        // iframe swap. Re-opens hit the html cache.
+        globalOpenLazyModal('astro', '🔭 CELESTIAL OUTLOOK',
+          () => window.API.rpc('showAstroEventsDialog'),
+          'astro_default'
+        );
         break;
       case 'lunar':
-        globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-        window.API.rpc('showLunarPhaseDialog')
-          .then(html => {
-            if (html) {
-              globalShowWebAppModal(html, "🌙 LUNAR FORECAST");
-            } else {
-              globalCloseWebAppModal();
-            }
-          })
-          .catch(err => {
-            console.error("Failed to show lunar forecast:", err);
-            globalCloseWebAppModal();
-          });
+        // Phase 9b — instant skeleton of 4 placeholder phase cards in the
+        // horizontal layout, then iframe swap. Re-opens hit the html cache.
+        globalOpenLazyModal('lunar', '🌙 LUNAR FORECAST',
+          () => window.API.rpc('showLunarPhaseDialog'),
+          'lunar_default'
+        );
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
@@ -26918,12 +26904,14 @@ document.addEventListener('click', (event) => {
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    globalShowModalLoading("📂 FAVOURITE LOCATIONS", "Retrieving Favourite Locations...");
-    window.API.rpc('globalOpenBucketListModal')
-      .then(html => {
-        if (html) globalShowWebAppModal(html, "📂 FAVOURITE LOCATIONS");
-      })
-      .catch(err => console.error('Bucket list modal failed:', err));
+    // Phase 9b: render a content-shaped skeleton (4 placeholder location
+    // cards) instantly, then swap the iframe when the rendered HTML
+    // arrives. Re-opens hit `globalDialogHtmlCache['bucketList']` for a
+    // zero-latency mount.
+    globalOpenLazyModal('bucketList', '📂 FAVOURITE LOCATIONS',
+      () => window.API.rpc('globalOpenBucketListModal'),
+      'bucketList_default'
+    );
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
@@ -27040,6 +27028,219 @@ document.addEventListener('click', (event) => {
     document.getElementById('webapp-modal-overlay').classList.remove('hidden');
   }
   window.globalShowModalLoading = globalShowModalLoading;
+
+  // ════════════════════════════════════════════════════════════════════════════
+  // LAZY-MODAL OPENER (Phase 9b)
+  // ════════════════════════════════════════════════════════════════════════════
+  // Before this helper existed, the three dialogs (bucket list / astro /
+  // lunar) showed a generic spinner-ring when the user first clicked the
+  // menu item. That spinner-ring is the same on every dialog and reads
+  // as "the dialog hasn't opened yet" — the user reported "we wait until
+  // the content of the dialog is loaded and then we present the dialog."
+  //
+  // `globalOpenLazyModal` flips that experience:
+  //   Phase A — instant cache hit (re-open): iframe mounts in <5ms.
+  //   Phase A — cache miss (cold open): a content-shaped skeleton matches
+  //             the dialog's actual layout, so the modal appears with
+  //             visible structure (2-4 placeholder cards) while the
+  //             network roundtrip is in flight.
+  //   Phase B — RPC resolves → iframe srcdoc swaps in with the real HTML
+  //             (still containing the dialog's own data fetched on
+  //             window.onload). The user sees the skeleton replaced by
+  //             real content in place — no second navigation flash.
+  //
+  // The skeleton variants below mirror each dialog's content shape:
+  //   • bucketList — 4 location cards (image-thumb + 2 text lines)
+  //   • astro      — 5 event rows (date + type + title)
+  //   • lunar      — 4 phase cards (date + emoji + illumination bar)
+  // Drawing the skeleton with the actual content shape prevents the
+  // user from perceiving it as "still loading" — it reads as "the
+  // dialog is open and content is filling in."
+  //
+  // The cache layer keys on `cacheKey` (default: the user's `key`). For
+  // the bucket list, callers pass `bucketList_default` so we bust the
+  // cache when the user navigates between bases or adds/removes a
+  // favourite. `globalInvalidateDialogCache(cacheKey)` lets the dialog
+  // flip the cache from inside (e.g. after a successful `globalAdd()`).
+
+  /**
+   * Skeleton renderer for the bucket-list dialog: 4 placeholder
+   * location cards. The animation timing lives in a local <style>
+   * tag injected alongside the markup so the shimmer runs without
+   * requiring global CSS coordination. Defining `@keyframes`
+   * per-call is harmless (browsers dedupe identical rules); the
+   * alternative — global CSS for `.skel-shimmer` — couples every
+   * modal skeleton update to Styles.html rebuilds.
+   */
+  function _skelForBucketList() {
+    return `
+      <div style="padding: 20px;">
+        <div style="margin-bottom: 18px;">
+          <div style="height: 12px; width: 30%; background: rgba(255,255,255,0.07); border-radius: 6px; margin-bottom: 10px;" class="skel-line"></div>
+          <div style="height: 40px; background: rgba(255,255,255,0.05); border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);" class="skel-line"></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          ${[1,2,3,4].map(() => `
+            <div style="display: flex; gap: 14px; padding: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px;">
+              <div style="width: 64px; height: 64px; flex-shrink: 0; background: rgba(255,255,255,0.06); border-radius: 10px;" class="skel-line"></div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="height: 13px; width: 60%; background: rgba(255,255,255,0.07); border-radius: 6px; margin-bottom: 9px;" class="skel-line"></div>
+                <div style="height: 10px; width: 88%; background: rgba(255,255,255,0.05); border-radius: 4px;" class="skel-line"></div>
+              </div>
+            </div>`).join('')}
+        </div>
+        <style>
+          @keyframes skelShimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+          .skel-line { animation: skelShimmer 1.5s ease-in-out infinite; }
+        </style>
+      </div>`;
+  }
+
+  /**
+   * Skeleton renderer for the astro-events dialog: 5 placeholder event
+   * rows with the same date-rail + title shape the rendered cards have.
+   * The colored left border is dropped from the skeleton (it's a brand
+   * identifier on real cards, no point animating it on a placeholder).
+   */
+  function _skelForAstro() {
+    return `
+      <div style="padding: 22px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          ${[1,2,3,4,5].map(() => `
+            <div style="display: flex; gap: 18px; padding: 14px 16px; background: rgba(52,152,219,0.04); border: 1px solid rgba(52,152,219,0.1); border-radius: 10px;">
+              <div style="min-width: 70px; text-align: center;">
+                <div style="height: 22px; width: 36px; margin: 0 auto 5px; background: rgba(255,255,255,0.08); border-radius: 4px;" class="skel-line"></div>
+                <div style="height: 10px; width: 42px; margin: 0 auto; background: rgba(255,255,255,0.06); border-radius: 4px;" class="skel-line"></div>
+              </div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="height: 13px; width: 70%; background: rgba(255,255,255,0.07); border-radius: 6px; margin-bottom: 9px;" class="skel-line"></div>
+                <div style="height: 9px; width: 32%; background: rgba(255,255,255,0.05); border-radius: 4px;" class="skel-line"></div>
+              </div>
+            </div>`).join('')}
+        </div>
+        <style>@keyframes skelShimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }  .skel-line { animation: skelShimmer 1.5s ease-in-out infinite; }</style>
+      </div>`;
+  }
+
+  /**
+   * Skeleton renderer for the lunar-phase dialog: 4 placeholder phase
+   * cards laid out in the same horizontal-scroll row as the real cards.
+   * Each card pre-prints one date label, the moon-emoji slot, and an
+   * illumination-bar slot so the user sees the orbital-tracking shape
+   * the moment the modal mounts.
+   */
+  function _skelForLunar() {
+    return `
+      <div style="padding: 22px;">
+        <div style="display: flex; gap: 14px;">
+          ${[1,2,3,4].map(() => `
+            <div style="flex: 0 0 145px; min-height: 360px; padding: 22px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px;">
+              <div style="height: 11px; width: 50%; background: rgba(255,255,255,0.07); border-radius: 4px; margin-bottom: 10px;" class="skel-line"></div>
+              <div style="height: 50px; width: 50px; background: rgba(255,255,255,0.06); border-radius: 50%; margin: 8px auto;" class="skel-line"></div>
+              <div style="height: 14px; background: rgba(255,255,255,0.07); border-radius: 4px; margin: 12px 0 6px;" class="skel-line"></div>
+              <div style="height: 10px; width: 60%; background: rgba(255,255,255,0.05); border-radius: 4px; margin: 4px auto 0;" class="skel-line"></div>
+            </div>`).join('')}
+        </div>
+        <style>@keyframes skelShimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }  .skel-line { animation: skelShimmer 1.5s ease-in-out infinite; }</style>
+      </div>`;
+  }
+
+  // Skeleton gallery — keyed by the dialog the caller identifies itself
+  // with in `globalOpenLazyModal(key, ...)`. Adding a dialog just means
+  // writing a `_skelForX()` pair above and registering it here.
+  window._DIALOG_SKELETONS = window._DIALOG_SKELETONS || {};
+  window._DIALOG_SKELETONS.bucketList = _skelForBucketList;
+  window._DIALOG_SKELETONS.astro = _skelForAstro;
+  window._DIALOG_SKELETONS.lunar = _skelForLunar;
+
+  // window-level rendered-HTML cache. Populated the first time each
+  // dialog is opened; subsequent opens skip the RPC entirely. We store
+  // strings, not DOM nodes — so a cached open can use the same
+  // `globalShowWebAppModal(content, title)` helper without bespoke
+  // re-extraction logic. Cleared by `globalInvalidateDialogCache`
+  // when an inner mutation (e.g. adding a favourite) invalidates it.
+  window.globalDialogHtmlCache = window.globalDialogHtmlCache || {};
+
+  /**
+   * Open a dialog with the lazy-loading UX:
+   *   1. If a cached HTML string exists for `cacheKey`, mount it instantly.
+   *   2. Otherwise, mint a content-shaped skeleton, mount it, and fire
+   *      `htmlRpcFn()` in parallel. When it resolves, swap the iframe
+   *      to the real HTML and store the string in the cache.
+   *   3. If the modal was closed mid-fetch (the user opened then
+   *      immediately re-closed it), skip the iframe swap — the next
+   *      open will hit the cache and render instantly.
+   *
+   * @param {string} key - dialog identifier ('bucketList', 'astro', 'lunar')
+   * @param {string} title - modal title text (also shown in the skeleton phase)
+   * @param {Function} htmlRpcFn - async fn returning the dialog's rendered HTML
+   * @param {string} [cacheKey] - cache slot name. Defaults to `key`. Pass a
+   *   different cache slot when the rendered HTML depends on input the user
+   *   can change (e.g. location, filter). The dialog itself should call
+   *   `globalInvalidateDialogCache(cacheKey)` after such mutations.
+   */
+  async function globalOpenLazyModal(key, title, htmlRpcFn, cacheKey) {
+    const effectiveKey = cacheKey || key;
+    const cached = window.globalDialogHtmlCache[effectiveKey];
+    if (cached) {
+      globalShowWebAppModal(cached, title);
+      return;
+    }
+
+    // Phase A: instant skeleton mount. We render into the existing
+    // modal-body via the same path `globalShowModalLoading` already
+    // exposes (`document.getElementById('webapp-modal-overlay').classList
+    // .remove('hidden')`). The modal-title is set immediately via the
+    // shared overload so the chrome header is visible before the
+    // skeleton swap completes inside.
+    const skelFn = (window._DIALOG_SKELETONS && window._DIALOG_SKELETONS[key]);
+    if (!skelFn) {
+      console.warn('[globalOpenLazyModal] no skeleton registered for', key); return;
+    }
+    document.getElementById('modal-title').innerText = title;
+    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    document.getElementById('modal-body').innerHTML = skelFn();
+
+    // Phase B: parallel fetch + iframe swap. We don't run two parallel
+    // RPCs because today the dialog HTML is server-templated with data
+    // baked in; pre-fetching the data separately would only help once
+    // we move the templated data to the dialog's own client-side fetch
+    // (see Phase 10 followup). For now: one RPC, one iframe, one swap.
+    let html = null;
+    try {
+      html = await htmlRpcFn();
+    } catch (err) {
+      console.error(`[globalOpenLazyModal:${key}] RPC failed:`, err && err.message ? err.message : err);
+      globalCloseWebAppModal();
+      return;
+    }
+    if (!html) return;
+    window.globalDialogHtmlCache[effectiveKey] = html;
+
+    // Only swap if the modal is still open. Without this guard, a
+    // user-initiated close mid-fetch could leave a stale iframe in the
+    // background — harmless visually, but wasteful.
+    const overlay = document.getElementById('webapp-modal-overlay');
+    if (overlay && !overlay.classList.contains('hidden')) {
+      globalShowWebAppModal(html, title);
+    }
+  }
+  window.globalOpenLazyModal = globalOpenLazyModal;
+
+  /**
+   * Bust the dialog HTML cache. Called from inside the dialog (e.g.
+   * `Dialog_SavedLocation.html`) after a `globalAdd()` / `globalRemove()`
+   * so the next open re-fetches the templated HTML with fresh data —
+   * matching the modeled behavior: the cache is a render shortcut,
+   * not a data shortcut. `cacheKey` MUST match the value the caller
+   * passed to `globalOpenLazyModal`.
+   */
+  function globalInvalidateDialogCache(cacheKey) {
+    if (window.globalDialogHtmlCache && cacheKey) {
+      delete window.globalDialogHtmlCache[cacheKey];
+    }
+  }
+  window.globalInvalidateDialogCache = globalInvalidateDialogCache;
 
   function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
     const modalTitle = document.getElementById('modal-title');
