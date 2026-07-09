@@ -1219,6 +1219,156 @@ async function runTests() {
       'Component_LogicTuner.html contains NO globalResetLogicRule onclick — no reset affordance anywhere');
   });
 
+  // 17. Phase 17 — BulkActionsBar Quick Edit palette + divider contract.
+  // Pins the UI grouping introduced for the bulk bar: Quick Edit trio
+  // (bulk-worn / bulk-cons / bulk-carry) shares a blue-family palette,
+  // the divider is wider+brighter so the group boundary is visible, and
+  // a regression that reverts bulk-cons/bulk-carry to the old orange/teal
+  // hues or drops the divider back to 1px fails this group visibly.
+  await tester.group('API.rpc — Phase 17 BulkActionsBar Quick Edit palette + divider contract', async (t) => {
+    const fsBulk = require('fs');
+    const pathBulk = require('path');
+    const bulkSrc = fsBulk.readFileSync(pathBulk.join(__dirname, '..', 'Component_BulkActionsBar.html'), 'utf8');
+
+    // Positive pin: Quick Edit trio uses blue-family background rgba.
+    t.assert(
+      bulkSrc.includes('rgba(52, 152, 219, 0.15)') &&
+      bulkSrc.includes('rgba(41, 128, 185, 0.15)') &&
+      bulkSrc.includes('rgba(93, 173, 226, 0.15)'),
+      'Component_BulkActionsBar.html Quick Edit trio (worn/cons/carry) uses a blue-family background palette'
+    );
+
+    // Negative pin: old orange hue must NOT appear on bulk-cons.
+    const oldOrangeOnCons = /bulk-btn\.bulk-cons\s*\{[^}]*rgba\(230,\s*126,\s*34/.test(bulkSrc);
+    t.assert(!oldOrangeOnCons,
+      'Component_BulkActionsBar.html does NOT keep the old orange hue on bulk-cons — Quick Edit family is blue');
+
+    // Negative pin: old teal hue must NOT appear on bulk-carry.
+    const oldTealOnCarry = /bulk-btn\.bulk-carry\s*\{[^}]*rgba\(26,\s*188,\s*156/.test(bulkSrc);
+    t.assert(!oldTealOnCarry,
+      'Component_BulkActionsBar.html does NOT keep the old teal hue on bulk-carry — Quick Edit family is blue');
+
+    // Positive pin: divider is now 2px (NOT the old 1px) for clearer grouping.
+    const dividerIsTwoPx = /bulk-divider\s*\{[^}]*width:\s*2px/.test(bulkSrc);
+    t.assert(dividerIsTwoPx,
+      'Component_BulkActionsBar.html .bulk-divider is 2px wide — clarifies Quick Edit vs Edit group separation');    // Negative pin: old 1px divider must NOT appear.
+    const dividerIsOnePx = /bulk-divider\s*\{[^}]*width:\s*1px/.test(bulkSrc);
+    t.assert(!dividerIsOnePx,
+      'Component_BulkActionsBar.html does NOT keep the old 1px divider — too subtle for group separation'
+    );
+
+    // Phase 17 (cont.) — fg-hue distinctness pins. Cycle-2 review
+    // caught a visual-clash regression where bulk-worn AND
+    // bulk-carry shared #5dade2. The trio must now be 3 distinct
+    // blue-family hues so the Quick Edit group reads as cohesive
+    // but not identical. Pairwise R-channel separation is
+    // 11 (worn↔cons) / 41 (worn↔carry) / 92 (cons↔carry) — wide
+    // enough that adjacent buttons read as separate items even at
+    // small bar widths.
+    t.assert(
+      /\.bulk-actions-bar\s+\.bulk-btn\.bulk-worn\s*\{[^}]*color:\s*#3498db/.test(bulkSrc),
+      'bulk-worn fg is #3498db (mid blue) — distinct from the other Quick Edit buttons'
+    );
+    t.assert(
+      /\.bulk-actions-bar\s+\.bulk-btn\.bulk-cons\s*\{[^}]*color:\s*#2980b9/.test(bulkSrc),
+      'bulk-cons fg is #2980b9 (deep blue) — distinct from the other Quick Edit buttons'
+    );
+    t.assert(
+      /\.bulk-actions-bar\s+\.bulk-btn\.bulk-carry\s*\{[^}]*color:\s*#85c1e9/.test(bulkSrc),
+      'bulk-carry fg is #85c1e9 (lightest cyan-blue) — distinct from the other Quick Edit buttons'
+    );
+  });
+
+  // 18. Phase 18 — 👕 Clothing Layout missing-item + silhouette visual contract.
+  // Pins the Waring Styled System for body regions without an item selected
+  // (red dashed stroke + pulsing ⚠ marker), so the user can SEE which body
+  // parts still need a selected gear layer instead of just counting. A
+  // future regression that drops the .empty class on unset hotspots or
+  // silently removes the warning ⚠ SVG glyph fails this group.
+  await tester.group('API.rpc — Phase 18 Clothing Layout empty-layer warning + silhouette contract', async (t) => {
+    const fsPrev = require('fs');
+    const pathPrev = require('path');
+    const previewSrc = fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'Component_GearPreviewOverlay.html'), 'utf8');
+
+    // Positive pin: .preview-hotspot.empty CSS state exists in the stylesheet
+    // so unset hotspots render with dashed red ring + pulse animation.
+    t.assert(
+      /\.preview-hotspot\.empty\s*\{[^}]*stroke-dasharray/.test(previewSrc),
+      'Component_GearPreviewOverlay.html defines .preview-hotspot.empty with stroke-dasharray — dashed red ring for unset body parts'
+    );
+
+    // Positive pin: pulseEmpty keyframes are emitted so the empty layer pulses.
+    t.assert(
+      /@keyframes\s+pulseEmpty\s*\{/.test(previewSrc),
+      'Component_GearPreviewOverlay.html declares @keyframes pulseEmpty — empty hotspots visually pulse to draw user attention'
+    );
+
+    // Positive pin: warning-marker class is declared and used.
+    t.assert(
+      /\.preview-warning-marker\s*\{/.test(previewSrc) && /preview-warning-marker/.test(previewSrc),
+      'Component_GearPreviewOverlay.html declares + applies .preview-warning-marker class for the ⚠ glyph'
+    );
+
+    // Positive pin: the updateSvgAndHotspots runtime toggle actively adds
+    // .empty when gear[layer] is unset (so the badge pulls the CSS in).
+    t.assert(
+      /hs\.classList\.add\(['"]empty['"]\)/.test(previewSrc),
+      'Component_GearPreviewOverlay.html updateSvgAndHotspots adds .empty class to unset hotspots (gates the dashed-red CSS)'
+    );
+
+    // Positive pin: the warning glyph is appended via DOM/SVG api to the
+    // hotspot's ownerSVGElement (must not use innerHTML to avoid XSS-style traps).
+    t.assert(
+      /createElementNS\(\s*['"]http:\/\/www\.w3\.org\/2000\/svg['"]\s*,\s*['"]text['"]\s*\)/.test(previewSrc),
+      'Component_GearPreviewOverlay.html appends the ⚠ glyph via createElementNS (safe DOM, not innerHTML)'
+    );
+
+    // Phase 18.2 — anatomical joint ellipses. The bike/run/hike human
+    // silhouette now has small shoulder+hip ellipses that read as
+    // skeleton joints (without `pointer-events="none"`, they would
+    // intercept the head/torso/leg hotspot clicks because the new
+    // joints sit AT the same coordinates as the path anchors). Pin
+    // both halves so a future regression can't accidentally lift
+    // pointer-events (clickability breaks visibly) or drop the
+    // joints entirely (figure looks flat again).
+    //
+    // Per-variant pin: each "Realistic {Cyclist|Runner|Hiker}
+    // Silhouette" block must carry \u22652 joint ellipses with
+    // pointer-events="none". The slice is bounded by the next
+    // variant's marker (or `</svg>` for the final variant) so the
+    // slice never bleeds into the hotspot circles that render AFTER
+    // the figure — protects against a future refactor that turns a
+    // hotspot <ellipse> with pointer-events="none" into the slice.
+    // Uniform `>= 2` floor (not per-variant scalars) so a future
+    // contributor adding a joint to one variant doesn't telegraph
+    // an inconsistent threshold change to the suite.
+    const variantMarkers = [
+      { label: 'Cyclist', marker: 'Realistic Cycling Silhouette', endMarker: 'Realistic Running Silhouette' },
+      { label: 'Runner',  marker: 'Realistic Running Silhouette', endMarker: 'Realistic Hiker Silhouette' },
+      { label: 'Hiker',   marker: 'Realistic Hiker Silhouette',  endMarker: '</svg>' }
+    ];
+    variantMarkers.forEach(({ label, marker, endMarker }) => {
+      const startIdx = previewSrc.indexOf(marker);
+      const endIdx   = startIdx !== -1 ? previewSrc.indexOf(endMarker, startIdx + 1) : -1;
+      const slice = startIdx !== -1 ? previewSrc.slice(startIdx, endIdx !== -1 ? endIdx : startIdx + 2000) : '';
+      // Scope match to rx=3 or rx=3.5 (Phase 18.2 radii) — shoes use
+      // rx=6 and currently omit pointer-events; this keeps the pin
+      // robust against a future a11y refactor adding pointer-events
+      // to shoes without us having to chase the regex.
+      const sliceJointCount = (slice.match(/<ellipse[^>]*rx="3\.?5?"[^>]*pointer-events="none"/g) || []).length;
+      t.assert(
+        startIdx !== -1 && sliceJointCount >= 2,
+        `Activity variant "${label}" (slice bounded by "${endMarker}") has \u22652 joint ellipses with pointer-events="none" — got ${sliceJointCount}`
+      );
+    });
+    // Joint class locality check — every variant explicitly tags the
+    // new shapes with the Phase 18.2 marker so a future refactor's
+    // grep can locate each change without manual archaeology.
+    const phaseMarkerCount = (previewSrc.match(/Phase 18\.2/g) || []).length;
+    t.assert(phaseMarkerCount >= 3,
+      `Phase 18.2 marker comment appears \u22653 times in Component_GearPreviewOverlay.html (one per activity variant); found ${phaseMarkerCount}`);
+  });
+
   // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }

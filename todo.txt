@@ -46,8 +46,6 @@ Preferences
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 
 
-👕 Tune Gear Suggestion
-    on the dialog we show "tune Gear Suggestion ACTIVE for Trip · activity icon and >18º ",  we should also mention the activity text  selected, perhaps insteadod of TRIP we can say ACTIVE for Cycling at 🔥 >18º
     - it seems we are getting the gear closet data from the CSV . this is not correct. we should do it from mongodb or cache.
 
  ✏️ Edit Gear Item
@@ -58,8 +56,6 @@ Preferences
 
 
 🎨 UI/UX Refinement & Layouts
-
-    Sticky Figure Visuals: Replace the stick-figure lines with a realistic human and companion silhouette.
     Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
 
 
