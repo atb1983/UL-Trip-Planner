@@ -2,12 +2,9 @@
 - appglobals is a god file. I wonder if we can apply solid principles there,  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
 - make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 - take a good look to the app boot initaialization and give me your feedback
--
 
 - warning, Feature Policy: Skipping unsupported feature name “popups”.
 - wanring ⚠️  Could not check gear data status: NetworkError when attempting to fetch resource. app.init.js:50:17
-
-- the celestial outlook/lunar phase, fav locations) has 2 loading phases ,s 1 before we open it , we wait until the ocntent of the dialog is loaded and then we present hte dialog. I think it would be better using lazy loading and load the dialog as soon as possible and then show some spinner while loading the data there
 
 
 bug: Inspiration card. if we are suggesting activities with a null location, do not show the plan button.
@@ -40,7 +37,7 @@ dashboard
 
 PAST TRIP LOGs
  - full screen button alignment
- -
+ 
 
 Preferences
   - correct place of the full screen icon
