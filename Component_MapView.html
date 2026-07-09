@@ -284,8 +284,8 @@
     if (typeof console === 'undefined' || !config) return;
     const tileCount = (config.tiles || []).length;
     const overlayCount = (config.overlays || []).length;
-    if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config_App.js and Config.js are in sync.');
-    if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config_App.js and Config.js are in sync.');
+    if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles.');
+    if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.');
     console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
   })();
 

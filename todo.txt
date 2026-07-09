@@ -1,8 +1,5 @@
 - take a look to the structure of the project. name of the files. and give me some suggestions to improve it
 - appglobals is a god file. I wonder if we can apply solid principles there,  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
-- take a good look to the app boot initaialization and give me your feedback
-- feedback on the json5 files. any improvements there?
-
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 
