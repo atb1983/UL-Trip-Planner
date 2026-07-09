@@ -886,7 +886,7 @@ async function globalImportSampleData(onProgress) {
   reportProgress(10, "Loading Clothing & Activities system...");
   await new Promise(r => setTimeout(r, 400));
 
-  const clothingCsvText = await fetch('UL Hiking System - Clothing & Activities.csv').then(res => {
+  const clothingCsvText = await fetch('/fixtures/UL Hiking System - Clothing & Activities.csv').then(res => {
     if (!res.ok) throw new Error("Failed to fetch clothing CSV");
     return res.text();
   });
@@ -902,7 +902,7 @@ async function globalImportSampleData(onProgress) {
   reportProgress(45, "Loading Sleep System...");
   await new Promise(r => setTimeout(r, 400));
 
-  const sleepCsvText = await fetch('UL Hiking System - Sleep System.csv').then(res => {
+  const sleepCsvText = await fetch('/fixtures/UL Hiking System - Sleep System.csv').then(res => {
     if (!res.ok) throw new Error("Failed to fetch sleep CSV");
     return res.text();
   });
@@ -954,7 +954,7 @@ async function globalImportMasterGearSample(onProgress) {
   reportProgress(10, "Loading atb1983's Master Gear Pack...");
   await new Promise(r => setTimeout(r, 400));
 
-  const masterCsvText = await fetch("atb1983's Pack.csv").then(res => {
+  const masterCsvText = await fetch("/fixtures/atb1983's Pack.csv").then(res => {
     if (!res.ok) throw new Error("Failed to fetch master gear CSV");
     return res.text();
   });

@@ -54,6 +54,7 @@ const port = process.env.PORT || 3000;
 app.use(express.json({ limit: '15mb' }));
 app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
+app.use('/fixtures', express.static(path.join(__dirname, '..', 'fixtures')));
 
 // Passport (Auth) Middleware
 app.use(passport.initialize());
@@ -210,7 +211,11 @@ const context = vm.createContext({
   },
   // GAS DriveApp - local filesystem emulation for CSV imports
   DriveApp: (() => {
-    const csvDir = path.join(__dirname, '..');
+    // CSVs and nutrition-config live in <project>/fixtures/, not at root. Keep this
+    // path in sync with /fixtures static mount above AND with the fetch URLs in the
+    // client (FirstRunHandler.html, Component_ImportDialog.html). Bumping these in
+    // lockstep is the single source of truth for the GAS-mock resolution layer.
+    const csvDir = path.join(__dirname, '..', 'fixtures');
     return {
       getFilesByName(fileName) {
         const filePath = path.join(csvDir, fileName);
