@@ -125,6 +125,7 @@ function loadScripts() {
     'Theme.js',          // Phase 1D: migrated to Theme.mjs
     'Typography.js',     // Phase 1D: migrated to Typography.mjs
     'EnvironmentUtils.js', // Phase 1D: migrated to EnvironmentUtils.mjs
+    'Config.js',         // Phase 2: migrated to Config.mjs (server-side)
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1023,20 +1024,48 @@ async function startServer() {
     // Setup authentication after DB is connected
     setupAuthentication();
 
-    // Phase 1D: load the 3 ESM-migrated root files via dynamic
-    // `import()` so the VM context has THEME, TYPOGRAPHY, and
-    // EnvironmentUtils available when the remaining classic scripts
-    // (Config.js, AppGlobals.js, etc.) are evaluated below.
-    // Without this, `Config.js`'s `get GEAR_CATEGORIES()` getter
-    // (which references `THEME.GEAR_CATEGORIES`) would throw
-    // `THEME is not defined` at classic-script load time.
-    const { THEME } = await import('../Theme.mjs');
-    const { TYPOGRAPHY } = await import('../Typography.mjs');
-    const { EnvironmentUtils } = await import('../EnvironmentUtils.mjs');
-    context.THEME = THEME;
-    context.TYPOGRAPHY = TYPOGRAPHY;
-    context.EnvironmentUtils = EnvironmentUtils;
-    console.log('[Phase 1D] Loaded 3 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs) into VM context');
+  // Phase 1D/2: load the ESM-migrated root files via dynamic
+  // `import()` so the VM context has THEME, TYPOGRAPHY,
+  // EnvironmentUtils, and the full CONFIG object available when
+  // the remaining classic scripts (AppGlobals.js, etc.) are
+  // evaluated below.
+  //
+  // Without this, `Config.js`'s `get GEAR_CATEGORIES()` getter
+  // (which references `THEME.GEAR_CATEGORIES`) would throw
+  // `THEME is not defined` at classic-script load time.
+  //
+  // Phase 2: Config is now ALSO loaded from its ESM form
+  // (Config.mjs) so the server doesn't depend on the legacy
+  // Config.js classic-script (which would otherwise re-declare
+  // CONFIG). The classic Config.js is still on disk for the
+  // BROWSER (which loads it as `<script src="Config.js">`), but
+  // is excluded from the VM loop below. The browser copy doesn't
+  // read process.env (its PropertiesService getter never fires in
+  // the browser because the browser never reads CONFIG.API_CONFIG).
+  const { THEME } = await import('../Theme.mjs');
+  const { TYPOGRAPHY } = await import('../Typography.mjs');
+  const { EnvironmentUtils } = await import('../EnvironmentUtils.mjs');
+  const configModule = await import('../Config.mjs');
+  const CONFIG = configModule.CONFIG;
+  const APP_URLS = configModule.APP_URLS;
+  const APP_CONSTANTS = configModule.APP_CONSTANTS;
+  const PLUGIN_TIERS = configModule.PLUGIN_TIERS;
+  const MAP_CONFIG = configModule.MAP_CONFIG;
+  const { SLEEP_MODE_ULTRALIGHT, SLEEP_MODE_COMFORT } = configModule;
+  const { getPluginTiers, getMapConfig } = configModule;
+  context.THEME = THEME;
+  context.TYPOGRAPHY = TYPOGRAPHY;
+  context.EnvironmentUtils = EnvironmentUtils;
+  context.CONFIG = CONFIG;
+  context.APP_URLS = APP_URLS;
+  context.APP_CONSTANTS = APP_CONSTANTS;
+  context.PLUGIN_TIERS = PLUGIN_TIERS;
+  context.MAP_CONFIG = MAP_CONFIG;
+  context.SLEEP_MODE_ULTRALIGHT = SLEEP_MODE_ULTRALIGHT;
+  context.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
+  context.getPluginTiers = getPluginTiers;
+  context.getMapConfig = getMapConfig;
+  console.log('[Phase 2] Loaded 4 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs, Config.mjs) into VM context');
 
     // Wire the HtmlService shim to this server.js's renderTemplate().
     // Must be called AFTER renderTemplate is defined (function

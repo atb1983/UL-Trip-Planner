@@ -1,3 +1,242 @@
+// ============================================================
+// Phase 2: Native compat layer
+// ------------------------------------------------------------
+// Replaces the 4 highest-frequency GAS-only globals (Utilities,
+// Session, CacheService, PropertiesService) with native Node
+// implementations. The shim continues to provide HtmlService,
+// SpreadsheetApp, UrlFetchApp, and DriveApp for the few remaining
+// call sites in this file (see note at the bottom of this block).
+//
+// This file is server-side-only — it's loaded into the Node VM by
+// `server.js` via `vm.runInContext()` and never reaches the browser
+// (the HTMLs don't `<script src>` it). So we can use Node built-ins
+// like `require('crypto')` freely without a browser-compat shim.
+//
+// MUST be at the very top of the file: the very first const
+// (APP_VERSION) references Utilities and Session, so these const
+// declarations must be processed first. If the layer were below
+// APP_VERSION, V8 would throw "Cannot access 'Utilities' before
+// initialization" because the const shadow is uninitialized when
+// the reference at line ~3 runs.
+// ============================================================
+
+// ── Utilities: native replacement ──────────────────────────────
+const Utilities = {
+  DigestAlgorithm: {
+    MD5: 'MD5', SHA_1: 'SHA-1', SHA_256: 'SHA-256', SHA_512: 'SHA-512'
+  },
+  // formatDate(date, _tz, format): supports the yyyy/MM/dd/HH/mm/ss
+  // tokens the rest of this file uses. `_tz` is ignored — Node
+  // formatting always runs in the process's local timezone, which
+  // matches the legacy `Session.getScriptTimeZone()` default of
+  // "Europe/Madrid" in the dev environment.
+  formatDate(date, _tz, format) {
+    const d = (date instanceof Date) ? date : new Date(date);
+    const pad = (n) => String(n).padStart(2, '0');
+    const tok = {
+      'yyyy': d.getFullYear(),
+      'MM':   pad(d.getMonth() + 1),
+      'dd':   pad(d.getDate()),
+      'HH':   pad(d.getHours()),
+      'mm':   pad(d.getMinutes()),
+      'ss':   pad(d.getSeconds())
+    };
+    return String(format).replace(/yyyy|MM|dd|HH|mm|ss/g, (m) => tok[m]);
+  },
+  // computeDigest(algorithm, value): Node crypto fallback. The only
+  // caller is SessionService._generateCacheKey() which runs server-
+  // side only, so we don't need a browser polyfill.
+  computeDigest(algorithm, value) {
+    try {
+      const algo = String(algorithm).toLowerCase().replace('_', '');
+      const hash = require('crypto').createHash(algo);
+      hash.update(value);
+      return Array.from(new Int8Array(hash.digest()));
+    } catch (_) { return []; }
+  },
+  // parseCsv(csvString): local CSV parser (parity with the legacy
+  // shim implementation). Handles quoted fields, escaped quotes,
+  // and empty lines per RFC 4180.
+  parseCsv(csvString) {
+    const rows = [];
+    const lines = String(csvString).split(/\r?\n/);
+    for (const line of lines) {
+      if (line.trim() === '') { rows.push([]); continue; }
+      const row = [];
+      let inQuote = false, cell = '';
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuote && line[i + 1] === '"') { cell += '"'; i++; }
+          else inQuote = !inQuote;
+        } else if (ch === ',' && !inQuote) {
+          row.push(cell); cell = '';
+        } else {
+          cell += ch;
+        }
+      }
+      row.push(cell);
+      rows.push(row);
+    }
+    return rows;
+  }
+};
+
+// ── Session: native replacement ────────────────────────────────
+//
+// GAS Session.getScriptTimeZone() returned the deployment's
+// configured timezone. In the Node + Express world the equivalent
+// is `Intl.DateTimeFormat().resolvedOptions().timeZone`, which
+// returns the process's local IANA zone. Both return strings like
+// "Europe/Madrid" / "UTC" / "America/New_York" — so the return
+// value is shape-compatible.
+const Session = {
+  getScriptTimeZone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch (_) { return 'UTC'; }
+  }
+};
+
+// ── CacheService: in-memory Map replacement ────────────────────
+//
+// The GAS CacheService provided cross-request, per-user caching
+// with TTL. The shim implemented this as a per-process Map (also
+// not cross-instance — the same in-process store would have
+// served the original GAS deployment on a single-instance GAS
+// runtime). The native implementation below is byte-equivalent
+// to the shim's; the per-process scope is fine because the server
+// is a single Node process and the cache is only used as a
+// short-lived "stash the last result" hint.
+const _appGlobalsCacheStore = new Map();
+function _appGlobalsMakeCacheHandle() {
+  return {
+    get(key) {
+      const entry = _appGlobalsCacheStore.get(key);
+      if (entry && entry.expiry > Date.now()) return entry.val;
+      if (entry) _appGlobalsCacheStore.delete(key);
+      return null;
+    },
+    put(key, val, ttl = 600) {
+      _appGlobalsCacheStore.set(key, { val, expiry: Date.now() + (ttl * 1000) });
+    },
+    removeAll() { _appGlobalsCacheStore.clear(); }
+  };
+}
+const CacheService = {
+  getScriptCache: _appGlobalsMakeCacheHandle,
+  getUserCache:   _appGlobalsMakeCacheHandle
+};
+
+// ── PropertiesService: process.env replacement ─────────────────
+//
+// Most config keys (MONGODB_API_KEY, LAST_SYNC_TIMESTAMP, etc.)
+// are read directly from `process.env` (sourced from `.env` at
+// boot via dotenv). The shim's write-through `setProperty` is
+// also preserved so the existing `setSyncTimestamp` caller
+// continues to work.
+//
+// The per-user API key paths (OPENWEATHER_KEY, NASA_API_KEY,
+// IPGEOLOCATION_KEY) require per-user lookup with a developer
+// fallback. The shim's implementation reads `currentUserRef.value`
+// (populated by the /api/rpc dispatcher in server.js). The native
+// version below mirrors that logic verbatim — it pulls the current
+// user from `globalThis.__currentUser` (set by the shim's
+// Object.defineProperty getter, which reads from the same
+// currentUserRef), then applies the userKeyMap + dev fallback.
+//
+// This delegation is what makes the native layer a true drop-in
+// replacement: validateLocation(), _generateCacheKey(),
+// getLastUpdatedTimestamp(), and setSyncTimestamp() all see
+// identical behavior to the shim's PropertiesService.
+function _appGlobalsNormalizeEnv(raw) {
+  let val = (raw == null ? '' : String(raw));
+  val = val.trim();
+  if (val.endsWith(';')) val = val.slice(0, -1).trim();
+  if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    val = val.slice(1, -1);
+  }
+  return val;
+}
+// Per-user API key mapping. Mirrors the shim's userKeyMap exactly:
+// the userKeyMap KEY is the GAS Script Property name; the VALUE is
+// the per-user apiKeys slot. The /api/rpc dispatcher in server.js
+// populates `globalThis.__currentUser.apiKeys` from the User
+// document (see server.js's context.currentUser assignment in the
+// /api/rpc handler).
+const _APP_GLOBALS_USER_KEY_MAP = {
+  'OPENWEATHER_KEY': 'openweather',
+  'NASA_API_KEY': 'nasa',
+  'IPGEOLOCATION_KEY': 'ipgeolocation'
+};
+const PropertiesService = {
+  getScriptProperties() {
+    return {
+      getProperty(key) {
+        // Per-user API key lookup: replicate the shim's logic exactly.
+        // Reading `globalThis.__currentUser` works because the shim
+        // defines it via Object.defineProperty with a getter that
+        // pulls from the same currentUserRef the /api/rpc dispatcher
+        // writes to. If the shim hasn't installed the getter (e.g. a
+        // future test environment without the shim), we fall back
+        // to process.env, which is what the old classic-script
+        // behavior was when no request was in flight.
+        if (Object.prototype.hasOwnProperty.call(_APP_GLOBALS_USER_KEY_MAP, key)) {
+          const user = (typeof globalThis !== 'undefined' && globalThis.__currentUser) || null;
+          if (user && !user.isDeveloper && user.apiKeys && user.apiKeys[_APP_GLOBALS_USER_KEY_MAP[key]]) {
+            return user.apiKeys[_APP_GLOBALS_USER_KEY_MAP[key]];
+          }
+          if (user && user.isDeveloper) {
+            return _appGlobalsNormalizeEnv(process.env[key]);
+          }
+          return '';
+        }
+        // Static config keys: read directly from process.env.
+        if (key === 'MONGODB_API_KEY') return process.env.MONGO_URI || '';
+        if (typeof process !== 'undefined' && process.env) {
+          return _appGlobalsNormalizeEnv(process.env[key]);
+        }
+        return '';
+      },
+      setProperty(key, val) {
+        if (typeof process !== 'undefined' && process.env) process.env[key] = val;
+      },
+      deleteProperty(key) {
+        if (typeof process !== 'undefined' && process.env) delete process.env[key];
+      },
+      getKeys() {
+        return (typeof process !== 'undefined' && process.env) ? Object.keys(process.env) : [];
+      }
+    };
+  },
+  getUserProperties() {
+    return {
+      getProperty(_k) { return ''; },
+      setProperty(_k, _v) { },
+      deleteProperty(_k) { }
+    };
+  }
+};
+
+// NOTE: HtmlService, SpreadsheetApp, UrlFetchApp, and DriveApp are
+// still sourced from the shim (server/gas-shim.js) for the few
+// remaining call sites in this file. The migration is staged:
+//   • HtmlService (used in `include()` + getSyncedGearNames)
+//     → next pass: replace with `fs.readFileSync` (Node) — the
+//     HTML includes are already resolved by renderTemplate() so
+//     this is dead code in the production path.
+//   • SpreadsheetApp (getSheetUrl, getSyncedGearNames,
+//     confirmAndMigrateToMongo, confirmAndClearAllCaches) → next
+//     pass: replace with no-op / MongoDB-only equivalents.
+//   • UrlFetchApp.fetch (used in validateLocation,
+//     globalEnrichLocationMetadata, fetchOSMNearby,
+//     fetchWikipediaNearby, fetchGooglePlacesNearby, getWikipedia
+//     PageImage, migrateToMongoDB) → next pass: replace with
+//     native `fetch` (Node 18+ has it built-in).
+//   • DriveApp.getFilesByName (getExcelSyncStatus, importDefault
+//     Rules) → next pass: replace with `fs.readFileSync` on the
+//     `fixtures/` directory.
+
 /**
  * Application Versioning
  */
