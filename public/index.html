@@ -7206,6 +7206,53 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
       font-size: 14px;
     }
     #weather-card-id[open] .summary-snapshot { margin-left: auto; }
+
+    /* Phase 12 — "API key missing" degradation state.
+       Applied by Client_ResultDisplay.html → globalRenderWeatherUnavailable
+       when r.weather === null (no OpenWeather key configured). The card
+       stays in the grid so the user can see WHY the data is missing,
+       but the visuals communicate "disabled": desaturated, dimmed,
+       hover lift suppressed, and the summary chevron click is locked
+       so the card can't be collapsed back into a less-informative state.
+       The inner "ADD API KEY" CTA (in the injection pane) remains
+       clickable so the user can recover in one tap. */
+    #weather-card-id.api-key-missing-weather {
+      --card-bg-img: linear-gradient(180deg, rgba(20,20,20,0.92), rgba(10,10,10,0.96)) !important;
+      /* !important on background-image is required because the base
+         #weather-card-id.sit-rep-details[open] rule already uses
+         !important on its own background-image. Without ours, the
+         expanded-state rule wins and the override is silently lost. */
+      background-image: var(--card-bg-img) !important;
+      /* Phase 12 (reviewer polish) — soften dim/filter from grayscale(0.85)
+         brightness(0.55) / opacity 0.45 to grayscale(0.6) brightness(0.7)
+         / opacity 0.7 so the minimized header ("WEATHER UNAVAILABLE",
+         "⚠️", "--°C") stays legible while still communicating "disabled". */
+      filter: grayscale(0.6) brightness(0.7);
+      opacity: 0.7;
+      border-left-color: rgba(241,196,15,0.4);
+      cursor: not-allowed;
+    }
+    #weather-card-id.api-key-missing-weather:hover {
+      /* Cancel the existing hover lift so the card doesn't pretend
+         to be interactive. CTA buttons inside the empty-state
+         injection still respond via direct click. */
+      transform: none;
+      filter: grayscale(0.6) brightness(0.7);
+      box-shadow: none;
+    }
+    #weather-card-id.api-key-missing-weather:hover .summary-icon {
+      transform: none;
+      filter: none;
+    }
+    #weather-card-id.api-key-missing-weather > summary {
+      /* Lock the <details> toggle so the card can't be collapsed back
+         into a less-informative closed state. The card is force-opened
+         programmatically by globalRenderWeatherUnavailable (otherwise
+         the warning CTA in the injection pane would never be visible
+         because <details> starts closed and clicks on summary are
+         blocked here). */
+      pointer-events: none;
+    }
   </style>
 </details>
 
@@ -28069,6 +28116,113 @@ document.addEventListener('click', (event) => {
   }
   window.globalShowSignOutConfirmModal = globalShowSignOutConfirmModal;
 
+  /**
+   * Generic missing-API-key modal (Phase 12). Replaces the Phase-10 toast
+   * with a blocking modal that offers a one-click path into Preferences
+   * → API Keys while still allowing the user to proceed without a
+   * configured key. Mirrors `globalShowSignOutConfirmModal`'s overlay
+   * / button / aria ergonomics but takes generic (pluginName, description)
+   * arguments so ORS / NASA / IPGeolocation can re-use it later without
+   * copy-pasting the modal markup.
+   *
+   * Behavior:
+   *   • "🔑 Add Key Now" → onAdd() callback fires. The CALLER is
+   *     responsible for opening Preferences AND awaiting the eventual
+   *     key-save result (see the doRpcCall-after-Promise pattern in
+   *     Client_MissionSetup.html). Without a Promise chain the user
+   *     could be stranded on stale layout.
+   *   • "Continue Without It" → onContinue() callback fires.
+   *   • Backdrop click + Escape are treated as onContinue() — the safest
+   *     fallback so the user is never blocked from completing the
+   *     flowing action.
+   *
+   * Note: This helper does NOT itself set a sessionStorage "dismissed"
+   * flag. The CALLER is in charge of that persistence (it decides the
+   * key name being asked about and the right sessionStorage key to
+   * use). Keeping sessionStorage manipulation in the caller means
+   * other plugins reusing this helper can opt into their own gating
+   * policy without us having to push plugin-specific state through a
+   * generic API.
+   *
+   * @param {string} pluginName - short label for the title (e.g. 'OpenWeather')
+   * @param {string} descriptionHTML - body copy (pre-escaped by caller)
+   * @param {Function} onAdd - fires on Add Key click
+   * @param {Function} onContinue - fires on Continue / Escape / backdrop
+   */
+  function globalShowMissingApiKeyModal(pluginName, descriptionHTML, onAdd, onContinue) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = topDoc.getElementById('missing-api-key-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'missing-api-key-modal-overlay';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'missing-api-key-modal-title');
+    overlay.setAttribute('aria-describedby', 'missing-api-key-modal-message');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(8,12,24,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px);font-family:"Inter",sans-serif;';
+
+    const coreName = String(pluginName || 'API Key').trim();
+    const desc = descriptionHTML || "Add a key to enable this feature, or continue without it.";
+    overlay.innerHTML = `
+      <div style="background:rgba(15,20,35,0.85);border:1px solid rgba(255,255,255,0.08);width:420px;max-width:95%;border-radius:16px;padding:28px;box-shadow:0 25px 60px rgba(0,0,0,0.65);color:#fff;box-sizing:border-box;animation:missing-api-key-slide-up 0.25s ease;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(241,196,15,0.12);border:1px solid rgba(241,196,15,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;">🔑</div>
+          <h3 id="missing-api-key-modal-title" style="margin:0;font-size:18px;font-weight:700;color:#fff;">${coreName} API Key Required</h3>
+          <div id="missing-api-key-modal-message" style="margin:10px 0 0;font-size:13px;color:#a3a3ad;line-height:1.5;text-align:left;">${desc}</div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button type="button" id="missing-api-key-continue-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Continue Without It</button>
+          <button type="button" id="missing-api-key-add-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">🔑 Add Key Now</button>
+        </div>
+      </div>
+      <style>@keyframes missing-api-key-slide-up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }</style>
+    `;
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus the "Continue" button by default to avoid highlighting a
+    // destructive action that leads to a downgrade. Users who want
+    // Add Key can Tab once to reach it.
+    const continueBtn = overlay.querySelector('#missing-api-key-continue-btn');
+    if (continueBtn) setTimeout(() => continueBtn.focus(), 50);
+
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    continueBtn.onclick = () => {
+      close();
+      if (typeof onContinue === 'function') onContinue();
+    };
+    const addBtn = overlay.querySelector('#missing-api-key-add-btn');
+    if (addBtn) {
+      addBtn.onclick = () => {
+        close();
+        if (typeof onAdd === 'function') onAdd();
+      };
+    }
+
+    // Backdrop click falls back to "Continue" (safer than blocking the
+    // user on a stray tap). The user can always re-trigger the gate
+    // by reloading / recomputing.
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+  }
+  window.globalShowMissingApiKeyModal = globalShowMissingApiKeyModal;
+
 
 </script>
 
@@ -34273,6 +34427,14 @@ window.globalHydrateBriefingGrid = globalHydrateBriefingGrid;
 function globalUpdateWeatherCard(r) {
   console.log("> [CLIENT] globalUpdateWeatherCard called.");
 
+  // Phase 12 (reviewer fix) — clear the "API key missing" degradation
+  // state on every successful render so the card recovers normally
+  // when the user adds a key between briefing sessions. Without this,
+  // once globalRenderWeatherUnavailable has added the class, it would
+  // stick for the life of the page (or until a full page reload).
+  const _weatherCardEl = document.getElementById('weather-card-id');
+  if (_weatherCardEl) _weatherCardEl.classList.remove('api-key-missing-weather');
+
   if (!r || !r.weather) {
     console.warn("> [CLIENT] globalUpdateWeatherCard: Missing 'r' or 'r.weather' object. Rendering unavailable state.");
     // The server returns r.weather === null when the user hasn't set an
@@ -34368,6 +34530,20 @@ function globalUpdateWeatherCard(r) {
 function globalRenderWeatherUnavailable(r) {
   const card = document.getElementById('weather-card-id');
   if (!card) return;
+  // Phase 12 — apply the "API key missing" grayed-out class so the card
+  // visually communicates "disabled" in the minimized state. The CSS
+  // hook in Component_WeatherCard.html handles desaturate/hover-lock/
+  // toggle-block. The expanded-state warning pane (CTA → Preferences)
+  // is left fully interactive so the user can recover in one tap.
+  card.classList.add('api-key-missing-weather');
+  // Phase 12 (reviewer fix) — force the <details> OPEN so the warning
+  // CTA in the injection pane is visible to the user. Without this,
+  // the card starts collapsed (no `open` attribute) and the CSS rule
+  // `pointer-events: none` on `> summary` would block the click that
+  // would otherwise expand it — leaving a grayed-out card with no
+  // visible recovery affordance. Now: expanded, summary locked, CTA
+  // panel + button remain clickable.
+  card.open = true;
   const gridIcon = document.getElementById('weather-icon-grid');
   if (gridIcon) gridIcon.innerText = '⚠️';
   const title = document.getElementById('weather-title');
@@ -34386,7 +34562,9 @@ function globalRenderWeatherUnavailable(r) {
         <div style="font-weight: 800; color: #f1c40f; font-size: 14px; margin-bottom: 6px;">Weather Data Unavailable</div>
         <div style="color: #aaa; font-size: 12px; line-height: 1.5; max-width: 320px; margin: 0 auto;">Live forecasts require an OpenWeather API key. The rest of the briefing (gear, nutrition, advice) is intact — add a key any time to enable the forecast card.</div>
         <button type="button" onclick="if(window.globalOpenPreferencesModal){window.globalOpenPreferencesModal('apikeys');}"
-          style="margin-top: 14px; background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.4); color: #f1c40f; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 800;">
+          style="margin-top: 14px; background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.4); color: #f1c40f; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 800;" title="Open Preferences → API Keys">
+          🔑 ADD API KEY
+        </button>
           🔑 ADD API KEY
         </button>
       </div>
@@ -37090,12 +37268,66 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // (neither user-saved nor dev-env).
         const userKeySet = !!(data.apiKeys && typeof data.apiKeys.openweather === 'string' && data.apiKeys.openweather.trim());
         const devEnvSet = !!(data.isDeveloper && data.devEnvKeys && typeof data.devEnvKeys.openweather === 'string' && data.devEnvKeys.openweather.trim());
-        if (!userKeySet && !devEnvSet) {
-          if (typeof globalShowToast === 'function') {
-            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable. Add it in Preferences → API Keys.', 'warn');
-          }
+        // Phase 12 — gate with a blocking modal in place of the
+        // Phase-10 soft-warn toast. Either of the two sources resolves
+        // the key — call doRpcCall() and exit. sessionStorage flag
+        // prevents the modal from re-gating on every subsequent
+        // process() call in the same session.
+        if (userKeySet || devEnvSet) {
+          doRpcCall();
+          return;
         }
-        doRpcCall();
+        const dismissed = (() => { try { return sessionStorage.getItem('apiKeyDismissed_openweather') === 'true'; } catch (e) { return false; } })();
+        if (dismissed) {
+          doRpcCall();
+          return;
+        }
+        // Defensive fallback: if the new modal helper isn't loaded,
+        // emit the Phase-10 toast and proceed rather than block the
+        // user. (Belt-and-braces against an outdated browser cache.)
+        if (typeof globalShowMissingApiKeyModal !== 'function') {
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable.', 'warn');
+          }
+          doRpcCall();
+          return;
+        }
+        globalShowMissingApiKeyModal(
+          'OpenWeather',
+          'Live weather forecasts and the FORECAST briefing card need an OpenWeather API key. The rest of the briefing (gear, nutrition, advice, journal) still works without one — the weather card will appear disabled.',
+          // Add Key: open Preferences (ApiKeyManager handles the save
+          // poll), then re-run process(true) on a successful save so the
+          // brief re-flows against the new key without a manual refresh.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            if (typeof ApiKeyManager !== 'undefined' && ApiKeyManager.showModal) {
+              ApiKeyManager.showModal().then((saved) => {
+                if (saved) {
+                  try { process(true); } catch (e) {}
+                } else {
+                  doRpcCall();
+                }
+              }).catch(() => { doRpcCall(); });
+            } else if (typeof globalOpenPreferencesModal === 'function') {
+              globalOpenPreferencesModal('apikeys');
+              doRpcCall();
+            } else {
+              doRpcCall();
+            }
+          },
+          // Continue Without It: just dispatch the RPC; the briefing
+          // renders with the weather card painted as
+          // #weather-card-id.plugin-disabled.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            doRpcCall();
+          }
+        );
+        // Note: doRpcCall() is intentionally NOT called here — the
+        // modal's onAdd / onContinue callbacks fire it. Backdrop click
+        // and Escape dismiss default to onContinue so the user is never
+        // blocked if the helper's listeners fail to attach.
+        return;
       })
       .catch(err => {
         console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
