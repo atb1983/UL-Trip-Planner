@@ -915,6 +915,12 @@
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
         }
+        // Defensive: in case loadGearLogicManager is a no-op or fails silently,
+        // force a stats + filter refresh so the total-badge and the filter
+        // <select> dropdowns pick up the duplicated rule's activity/temp.
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
+        }
         if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
         // Soft refresh parent calculations
         const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
@@ -942,6 +948,12 @@
         cachedLogicHtml = null;
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
+        }
+        // Defensive: even after a full reload, force the stats + filter
+        // refresh so the total-badge + filter <select> dropdowns reflect
+        // the freshly-imported rules' activity/temp set.
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
         }
         if (typeof globalShowToast === 'function') globalShowToast("Default rules imported successfully.");
         // Soft refresh parent calculations
@@ -1630,7 +1642,11 @@
         settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
       }
     }
-    if (settingsBtn) settingsBtn.classList.toggle('active', settingsOpen);
+    if (settingsBtn) {
+      settingsBtn.classList.toggle('active', settingsOpen);
+      // Keep aria-pressed in sync with the visual state.
+      settingsBtn.setAttribute('aria-pressed', String(settingsOpen));
+    }
 
     const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
     window.globalSwitchTab(savedTab);
@@ -1677,7 +1693,11 @@
           settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
         }
       }
-      if (settingsBtn) settingsBtn.classList.toggle('active', !isHidden);
+      if (settingsBtn) {
+        settingsBtn.classList.toggle('active', !isHidden);
+        // Also keep aria-pressed in sync so SR users hear "pressed/not pressed".
+        settingsBtn.setAttribute('aria-pressed', String(!isHidden));
+      }
     }
   };
 
