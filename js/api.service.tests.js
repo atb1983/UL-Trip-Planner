@@ -351,6 +351,60 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 11. Phase 8 — late-discovered methods added to the allowlist.
+  // Pins down that the three method names flagged at runtime
+  // ("RPC Method 'X' not found or not allowed") are present in
+  // server/rpc-schemas.js. Regression-protection: if a future Phase 6
+  // refactor accidentally drops any of these from the registry,
+  // production users will see the same allowlist error and this test
+  // will catch it in CI before the build ships.
+  await tester.group('API.rpc — Phase 8 allowlist additions', (t) => {
+    const { rpcSchemas, ALLOWLIST } = require(path.join(__dirname, '..', 'server', 'rpc-schemas.js'));
+    t.assert(typeof rpcSchemas.globalRenderInspirationCard !== 'undefined',
+      'globalRenderInspirationCard is registered in rpcSchemas');
+    t.assert(typeof rpcSchemas.showAstroEventsDialog !== 'undefined',
+      'showAstroEventsDialog is registered in rpcSchemas');
+    t.assert(typeof rpcSchemas.showLunarPhaseDialog !== 'undefined',
+      'showLunarPhaseDialog is registered in rpcSchemas');
+    t.assert(ALLOWLIST.indexOf('globalRenderInspirationCard') !== -1,
+      'globalRenderInspirationCard appears in ALLOWLIST (the keys of rpcSchemas)');
+    t.assert(ALLOWLIST.indexOf('showAstroEventsDialog') !== -1,
+      'showAstroEventsDialog appears in ALLOWLIST');
+    t.assert(ALLOWLIST.indexOf('showLunarPhaseDialog') !== -1,
+      'showLunarPhaseDialog appears in ALLOWLIST');
+
+    // Shape verification — the three schemas have different contracts.
+    //   • globalRenderInspirationCard: every observed call site passes
+    //     exactly 1 arg (the user's chosen `choice`). Tightened from
+    //     `permissive` to a typed tuple so a future caller that forgets
+    //     the arg gets a clean 400 instead of an opaque runtime crash
+    //     inside InspirationComponent.render.
+    //   • showAstroEventsDialog / showLunarPhaseDialog: their 15+
+    //     call sites pass 0/1/2 args inconsistently; permissive shape
+    //     accepts whatever the client sent and the server-side defaults
+    //     cover missing values at runtime.
+    const { z } = require('zod');
+
+    // Card renderer: exactly 1 arg, no more, no less.
+    t.assert(rpcSchemas.globalRenderInspirationCard.safeParse([]).success === false,
+      'globalRenderInspirationCard rejects 0 args (every caller passes the choice)');
+    t.assert(rpcSchemas.globalRenderInspirationCard.safeParse(['x']).success === true,
+      'globalRenderInspirationCard accepts exactly 1 arg');
+    t.assert(rpcSchemas.globalRenderInspirationCard.safeParse(['x', 'y']).success === false,
+      'globalRenderInspirationCard rejects 2 args (no overload exists)');
+
+    // Dialog openers: accept 0-3 args so legacy 0-arg and 2-arg call
+    // sites both work without forcing a global refactor.
+    const check0to3 = (schema, label) => {
+      [0, 1, 2, 3].forEach(n => {
+        t.assert(schema.safeParse(new Array(n).fill('x')).success === true,
+          `${label} accepts calls with ${n} args`);
+      });
+    };
+    check0to3(rpcSchemas.showAstroEventsDialog, 'showAstroEventsDialog');
+    check0to3(rpcSchemas.showLunarPhaseDialog, 'showLunarPhaseDialog');
+  });
+
   await tester.group('API.rpc — RPC_EXECUTION_ERROR code is surfaced', (t) => {
     setMockFetch(() => okJson({
       error: 'something blew up server-side',

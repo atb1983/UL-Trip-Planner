@@ -100,6 +100,16 @@ const getLunarForecastData = z.tuple([z.any()]);
 // ─────────────────────────────────────────────────────────────────────────
 const permissive = z.array(z.any());
 
+// Phase 8 (post-Phase 6 hot-fix): server functions missed when the
+// allowlist was first built. Card renderer uses a precise tuple (every
+// observed call passes exactly 1 arg); the two dialog openers stay
+// permissive because their 15+ call sites pass 0/1/2 args inconsistently
+// and the server-side defaults (location=null, mode=null) cover the
+// gaps. Tighten per call site in a followup.
+const globalRenderInspirationCard = z.tuple([z.any()]);
+const showAstroEventsDialog = permissive;
+const showLunarPhaseDialog = permissive;
+
 // ─────────────────────────────────────────────────────────────────────────
 // Master registry. The keys of this object ARE the allowlist — the
 // dispatcher in server.js consults this map directly. Adding a method
@@ -156,6 +166,12 @@ const rpcSchemas = {
   getAstroEventsData,
   addAstroEventToCalendar,
   getLunarForecastData,
+
+  // ── inspiration card + dialog openers (Phase 8) ────────────────────
+  globalRenderInspirationCard,
+  showAstroEventsDialog,
+  showLunarPhaseDialog,
+
   searchUnsplash: permissive,
   getInspirationData: permissive,
   getAdventureNarrative: permissive,
