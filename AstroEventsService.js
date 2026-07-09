@@ -50,11 +50,15 @@ const AstroEventsService = {
       return { events: mocks, lastUpdated: Date.now(), isMock: true };
     }
 
-    // Only attempt NASA if a key is provided or use DEMO_KEY as fallback
+    // Phase 13 — strip the OPENWEATHER_KEY fallback (it was a confusing
+    // hack: semantically unrelated keys). Use NASA_API_KEY || DEMO_KEY
+    // (DEMO_KEY is a legitimate free NASA test key and stays free for
+    // non-developer users). When NASA_API_KEY is missing, mark the
+    // response with `keyMissing: true` so the client can paint the Sky
+    // Timeline card in its degraded state via PluginKeyAvailability.
     const scriptProps = PropertiesService.getScriptProperties();
-    const nasaKey = scriptProps.getProperty("NASA_API_KEY") ||
-                    scriptProps.getProperty("OPENWEATHER_KEY") ||
-                    "DEMO_KEY";
+    const nasaKey = scriptProps.getProperty("NASA_API_KEY") || "DEMO_KEY";
+    const nasaKeyMissing = !scriptProps.getProperty("NASA_API_KEY");
 
     const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
 
@@ -140,7 +144,11 @@ const AstroEventsService = {
       .slice(0, 50);
 
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    const dataToCache = { events: combined, lastUpdated: Date.now() };
+    // Phase 13 — surface `keyMissing: true` so the client can detect
+    // whether the API call went via a real key or DEMO_KEY, and paint
+    // the Sky Timeline card in its degraded state via
+    // PluginKeyAvailability.applyUnavailableToCard('nasa', cardEl).
+    const dataToCache = { events: combined, lastUpdated: Date.now(), keyMissing: !!nasaKeyMissing };
     const serialized = JSON.stringify(dataToCache);
 
     // Store in short-term cache (Fast)

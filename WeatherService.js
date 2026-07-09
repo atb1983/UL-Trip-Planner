@@ -15,7 +15,25 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   constructor() {
     super();
     this.apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
-    if (!this.apiKey) throw new Error("OPENWEATHER_KEY is missing from Script Properties.");
+    if (!this.apiKey) {
+      // Phase 13 — graceful no-op. Earlier revisions threw here, which
+      // surfaced to the client as a red `🚨 SERVER ERROR /
+      // Communication Failure / OPENWEATHER_KEY is missing from Script
+      // Properties` overlay (via Global_Core.html → globalHandleGlobalError
+      // → AppGlobals.js getGearData's `return ErrorHandler.format(e)` path
+      // → server RPC wrapper → client globalDraw's `if (r.error)` branch).
+      //
+      // Marking the provider as `.disabled` short-circuits fetch() +
+      // reverseGeocode() to safe no-ops. MissionPlanner.plan() detects
+      // the null return from WeatherInteractor.getWeatherData and falls
+      // back to manual-mode synthesis so briefing generation still
+      // produces a valid result (gear/nutrition/advice work fine). The
+      // client-side PluginKeyAvailability helper paints the weather card
+      // in its grayed-out degraded state from r.weather.synthesized.
+      this.disabled = true;
+      this.apiKey = null;
+      return;
+    }
   }
 
   getGeocodingSuggestions(query) {
@@ -41,6 +59,11 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   fetch(locationParams) {
+    // Phase 13 — short-circuit when the provider is disabled (no API
+    // key configured). Returns null so MissionPlanner.plan() can detect
+    // the absence and fall back to manual-mode synthesis without
+    // throwing.
+    if (this.disabled) return null;
     console.log(`> [WEATHER] Fetching live data for: ${locationParams}`);
 
     const urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
@@ -120,6 +143,10 @@ class OpenWeatherMapProvider extends BaseWeatherProvider {
 
   reverseGeocode(lat, lon) {
     if (lat === null || lon === null || typeof lat !== 'number' || typeof lon !== 'number') return "Unknown Location";
+    // Phase 13 — short-circuit when the provider is disabled (no API key
+    // configured). Skips the OWM geocode call that would otherwise crash
+    // because `this.apiKey` is null.
+    if (this.disabled) return "Unknown Location";
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     const cache = CacheService.getScriptCache();
     const cached = cache.get(cacheKey);

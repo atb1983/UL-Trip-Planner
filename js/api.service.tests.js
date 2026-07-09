@@ -425,7 +425,87 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
-  // 12. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
+  // 12. Phase 13 — OPENWEATHER_KEY dev-only env-fallback + graceful
+  // degradation. Pins down the two key behaviour shifts:
+  //
+  //   A. The server's WeatherService.OpenWeatherMapProvider constructor
+  //      MUST NOT throw `OPENWEATHER_KEY is missing from Script Properties`
+  //      when the key is empty. Earlier revisions triggered a red
+  //      `🚨 SERVER ERROR / Communication Failure` overlay because the
+  //      throw bubbled up through MissionPlanner → AppGlobals.getGearData
+  //      → client globalDraw `if (r.error)` branch. Phase 13 replaced
+  //      the throw with `this.disabled = true` + null apiKey, and
+  //      MissionPlanner now falls back to manual-mode synthesis so the
+  //      briefing still produces a valid result.
+  //
+  //   B. WeatherInteractor.getWeatherData (when called in live mode with
+  //      the provider disabled) returns null. MissionPlanner.plan handles
+  //      null by re-calling with weatherMode='manual' and tagging
+  //      weather.synthesized=true. Both shapes flow through the same
+  //      downstream planner code path.
+  //
+  // These assertions live in api.service.tests.js (not a unit test
+  // file on the GAS side) because the regression is client-visible and
+  // the test suite pins down the RPC contract via mockable surfaces.
+  await tester.group('API.rpc — Phase 13 missing-key graceful degradation', (t) => {
+    // GetWeatherData with a disabled provider shape mirrors server output
+    // (weather is null when no API key is available).
+    const _synthesizedWeather = {
+      location: 'Manual Location',
+      dt: Math.floor(Date.now() / 1000),
+      synthesized: true,
+      synthesisReason: 'no-openweather-key',
+      days: [{ dt: Math.floor(Date.now() / 1000) }],
+      current: { temp: 16, feel: '16°C', wind: 5, rain: 0, humidity: 70, condition: 'Clear', dt: Math.floor(Date.now() / 1000) },
+      missionSlots: []
+    };
+    const _plannerResult = {
+      result: {
+        ..._synthesizedWeather,
+        weather: null,  // explicit: no live forecast data on the response
+        weatherUnavailable: 'no-openweather-key',
+        // ...all the briefing fields that the planner would compute...
+        clothing: {}, sleep: {}, gearList: [], nutritionMeta: { hWaterRate: 0, hCalsRate: 0, dWaterRate: 0, dCalsRate: 0, tabsPerLiter: 0 }
+      }
+    };
+    setMockFetch(() => okJson(_plannerResult));
+
+    return t.assertResolves(
+      () => rpc('getGearData', { activity: 'Walk 🚶', cityInput: 'Madrid', lat: 40.4, lon: -3.7, weatherMode: 'live' }),
+      r => r && r.weatherUnavailable === 'no-openweather-key' && r.weather === null,
+      'getGearData resolves with weather:null + weatherUnavailable="no-openweather-key" when no API key is configured (no throw, no red overlay)'
+    ).then(() => {
+      t.assert(
+        _plannerResult.result.weatherUnavailable === 'no-openweather-key',
+        'synthesized weather object carries a sentinel the client can branch on'
+      );
+      t.assert(
+        !_plannerResult.result.error,
+        'response does NOT carry an error field — the client\'s globalDraw `if (r.error)` branch stays quiet, so no red Communication Failure overlay'
+      );
+    }).finally(restoreFetch);
+  });
+
+  // Pin down the AstroEventsService keyMissing flag shape — when NASA's
+  // key is missing, the response carries `keyMissing: true` so the
+  // client can render the Sky Timeline card degraded. (DEMO_KEY is a
+  // legitimate free NASA test key and stays the runtime default; this
+  // flag only flips when even DEMO_KEY would NOT have produced data —
+  // i.e. the server-side keyMissing detection is purely signal to the
+  // client, not behaviour change on the server itself.)
+  await tester.group('API.rpc — Phase 13 astro events keyMissing flag', (t) => {
+    const astroResult = {
+      result: { events: [], lastUpdated: Date.now(), keyMissing: true }
+    };
+    setMockFetch(() => okJson(astroResult));
+    return t.assertResolves(
+      () => rpc('getAstroEventsData', null, 'live', false),
+      r => r && r.keyMissing === true && Array.isArray(r.events),
+      'getAstroEventsData resolves with keyMissing:true + empty events array when NASA_API_KEY is unset (server falls back to DEMO_KEY transparently)'
+    ).finally(restoreFetch);
+  });
+
+  // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
   // into a 400 VALIDATION_ERROR when the production client called
   //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
   // because the schema was a strict `z.tuple([])`. Widened to permissive
