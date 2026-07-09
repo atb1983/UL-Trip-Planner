@@ -302,13 +302,22 @@ window.NUTRITION_CONFIG = {
    * per-call is harmless (browsers dedupe identical rules); the
    * alternative — global CSS for `.skel-shimmer` — couples every
    * modal skeleton update to Styles.html rebuilds.
+   *
+   * The small `<span class="spinner-ring">` next to the search-bar
+   * placeholder is the "subtle spinning indicator" the user
+   * requested on top of the shimmer — a low-key cue that something
+   * is in flight, paired with the content-shaped skeleton so users
+   * see both shape AND activity instead of either alone.
    */
   function _skelForBucketList() {
     return `
       <div style="padding: 20px;">
         <div style="margin-bottom: 18px;">
           <div style="height: 12px; width: 30%; background: rgba(255,255,255,0.07); border-radius: 6px; margin-bottom: 10px;" class="skel-line"></div>
-          <div style="height: 40px; background: rgba(255,255,255,0.05); border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);" class="skel-line"></div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="height: 40px; flex: 1; background: rgba(255,255,255,0.05); border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);" class="skel-line"></div>
+            <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; flex-shrink: 0; opacity: 0.4;" aria-label="Loading favourite places" title="Loading favourite places"></span>
+          </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
           ${[1,2,3,4].map(() => `
@@ -332,10 +341,19 @@ window.NUTRITION_CONFIG = {
    * rows with the same date-rail + title shape the rendered cards have.
    * The colored left border is dropped from the skeleton (it's a brand
    * identifier on real cards, no point animating it on a placeholder).
+   *
+   * The leading row carries a thin title-placeholder + a subtle
+   * spinner so the modal shows activity above the row stack — matches
+   * the dialog's real "LOADING…" header treatment when the iframe
+   * eventually loads.
    */
   function _skelForAstro() {
     return `
       <div style="padding: 22px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
+          <div style="height: 12px; width: 24%; background: rgba(255,255,255,0.07); border-radius: 6px;" class="skel-line"></div>
+          <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; flex-shrink: 0; opacity: 0.4;" aria-label="Loading celestial events" title="Loading celestial events"></span>
+        </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
           ${[1,2,3,4,5].map(() => `
             <div style="display: flex; gap: 18px; padding: 14px 16px; background: rgba(52,152,219,0.04); border: 1px solid rgba(52,152,219,0.1); border-radius: 10px;">
@@ -359,10 +377,17 @@ window.NUTRITION_CONFIG = {
    * Each card pre-prints one date label, the moon-emoji slot, and an
    * illumination-bar slot so the user sees the orbital-tracking shape
    * the moment the modal mounts.
+   *
+   * The leading row carries a thin title-placeholder + a subtle
+   * spinner so the modal shows activity above the card row.
    */
   function _skelForLunar() {
     return `
       <div style="padding: 22px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+          <div style="height: 12px; width: 24%; background: rgba(255,255,255,0.07); border-radius: 6px;" class="skel-line"></div>
+          <span class="spinner-ring" style="display: inline-block; width: 14px; height: 14px; flex-shrink: 0; opacity: 0.4;" aria-label="Loading lunar forecast" title="Loading lunar forecast"></span>
+        </div>
         <div style="display: flex; gap: 14px;">
           ${[1,2,3,4].map(() => `
             <div style="flex: 0 0 145px; min-height: 360px; padding: 22px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px;">
