@@ -277,4 +277,9 @@
 </style>
 
 <!-- App Initialization Script -->
-<script src="js/app.init.js"></script>
+<!-- Phase 1C: app.init migrated to .mjs (ESM); must use type="module".
+     As a deferred module, this runs at document.readyState='interactive'
+     and DOMContentLoaded fires AFTER all deferred modules — so the
+     module's internal init() will see window.API (set by the also-deferred
+     api.service.mjs loaded via Global_Core.html's inlined <head>). -->
+<script type="module" src="js/app.init.mjs"></script>

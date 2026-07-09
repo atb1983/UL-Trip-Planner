@@ -318,9 +318,16 @@
     let categorizedItems = {}; // Store the categorized items
     let currentSettings = {};
 
-    // RPC bridge: use parent's API.rpc if available, otherwise local window.API.rpc
-    const api = (window.parent && window.parent.API) || (window.API);
+    // Phase 1C: api.service is now `<script type="module">` and is
+    // DEFERRED by default. A top-level `const api = ...window.API`
+    // would resolve to `undefined` because classic scripts run
+    // synchronously while the module is still loading. Resolve `api`
+    // lazily inside `callServer` (which is only called from event
+    // handlers that fire after DOMContentLoaded, i.e. after the
+    // module has finished loading) — same pattern as
+    // AstroEventsDialog.html's `get api()` getter.
     const callServer = (method, ...args) => {
+      const api = (window.parent && window.parent.API) || window.API;
       if (api && api.rpc) return api.rpc(method, ...args);
       return Promise.reject(new Error('API.rpc unavailable'));
     };

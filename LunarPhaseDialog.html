@@ -565,10 +565,15 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    /**
-     * RPC Bridge: Resolves API.rpc (parent first, then local) when running inside an iframe.
-     */
-    const api = (window.parent && window.parent.API) || window.API;
+    // Phase 1C: api.service is now loaded as `<script type="module">`,
+    // which is DEFERRED by default per the ESM spec. Classic scripts run
+    // synchronously as the HTML is parsed, so a top-level
+    // `const api = ...window.API` would capture `undefined` and the
+    // onload handler would fail the `api.rpc` guard. Resolving `api`
+    // lazily inside `window.onload` (which fires AFTER the module has
+    // loaded + executed) is the minimum-cost fix that matches the
+    // pattern already used in AstroEventsDialog.html's
+    // `AstroOutlook.api` getter.
 
     // State management for Load More
     let allLunarData = [];
@@ -583,6 +588,8 @@
     const initialForecast = <?!= (typeof forecast !== "undefined" && forecast && forecast.length) ? JSON.stringify(forecast) : "null" ?>;
 
     window.onload = function () {
+      // Lazy resolution — runs AFTER the deferred module has set window.API.
+      const api = (window.parent && window.parent.API) || window.API;
       if (!api || typeof api.rpc !== 'function') {
         showError("System link offline. Please reload the dashboard.");
         return;
