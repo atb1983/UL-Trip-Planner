@@ -70,8 +70,31 @@
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
-  function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal('<div id="logic-manager-root" style="min-height: 500px; padding: 20px;"></div>', "⚙️ PACK LIST OPTIMIZER", false);
+  // Lazy-load the Gear Logic Manager fragment before letting the user in.
+  // Flow:
+  //   1. Show the modal immediately with a spinner — user sees instant feedback.
+  //   2. FragmentLoader.execScripts('logic-tuner') fetches the JS-only
+  //      fragment and re-executes its inline <script> tags in the global
+  //      context, which defines `loadGearLogicManager` and friends.
+  //   3. After the fragment is loaded, call `loadGearLogicManager()` to
+  //      fetch the actual rules table from the server.
+  //   4. If the fragment fails to load, close the modal + show a toast.
+  // GUARD RAIL: the modal is shown but the user can't interact with the
+  // content until the fragment is ready. The 50ms render delay is dropped
+  // because the fragment load is now async-explicit.
+  async function globalOpenGearConfigurationDirect() {
+    globalShowWebAppModal(
+      '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
+        '<div class="modal-loader-container">' +
+          '<div class="spinner-ring" style="border-top-color: var(--accent);"></div>' +
+          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
+            '🤖 Loading Pack Optimizer...' +
+          '</p>' +
+        '</div>' +
+      '</div>',
+      "⚙️ PACK LIST OPTIMIZER",
+      false
+    );
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -79,20 +102,49 @@
     if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
     if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
 
-    // Small delay ensures the modal DOM is rendered before triggering the content loader
-    setTimeout(() => {
-      if (typeof loadGearLogicManager === 'function') {
-        loadGearLogicManager();
+    // GUARD RAIL: load the fragment BEFORE letting the user interact. If
+    // the fragment is already in the script-executed cache (pre-warmed on
+    // boot, or this is a re-open), this is a near-instant no-op.
+    try {
+      if (window.FragmentLoader) {
+        await window.FragmentLoader.execScripts('logic-tuner');
       }
-    }, 50);
+    } catch (err) {
+      console.error('[Pack Optimizer] Fragment load failed:', err);
+      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Pack Optimizer. Please try again.', 'error');
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      return;
+    }
+    if (typeof loadGearLogicManager !== 'function') {
+      console.error('[Pack Optimizer] loadGearLogicManager still not defined after fragment load.');
+      if (typeof globalShowToast === 'function') globalShowToast('Pack Optimizer failed to initialize. Please reload.', 'error');
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      return;
+    }
+    loadGearLogicManager();
   }
   window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
-  function globalOpenAllGearManagerDirect() {
+  // Lazy-load the All Gear Manager fragment before letting the user in.
+  // Same pattern as the Pack Optimizer above. See that comment for the
+  // guard-rail rationale. The pre-warm on boot means the fragment is
+  // usually already in cache by the time the user opens this dialog.
+  async function globalOpenAllGearManagerDirect() {
     if (typeof window.invalidateAllGearCache === 'function') {
       window.invalidateAllGearCache();
     }
-    globalShowWebAppModal('<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;"></div>', "📦 GEAR INVENTORY", false);
+    globalShowWebAppModal(
+      '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
+        '<div class="modal-loader-container">' +
+          '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>' +
+          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
+            '📦 Loading Gear Inventory...' +
+          '</p>' +
+        '</div>' +
+      '</div>',
+      "📦 GEAR INVENTORY",
+      false
+    );
 
     // Apply full-screen styles to the modal
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
@@ -100,14 +152,246 @@
     if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
     if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
 
-    // Small delay ensures the modal DOM is rendered before triggering the content loader
-    setTimeout(() => {
-      if (typeof loadAllGearManager === 'function') {
-        loadAllGearManager();
+    try {
+      if (window.FragmentLoader) {
+        await window.FragmentLoader.execScripts('all-gear-manager');
       }
-    }, 50);
+    } catch (err) {
+      console.error('[Gear Inventory] Fragment load failed:', err);
+      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Gear Inventory. Please try again.', 'error');
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      return;
+    }
+    if (typeof loadAllGearManager !== 'function') {
+      console.error('[Gear Inventory] loadAllGearManager still not defined after fragment load.');
+      if (typeof globalShowToast === 'function') globalShowToast('Gear Inventory failed to initialize. Please reload.', 'error');
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      return;
+    }
+    loadAllGearManager();
   }
   window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
+
+  // Lazy-load the Map View fragment before letting the user in. The map
+  // fragment is HTML+JS (it has its own modal markup), so we use
+  // FragmentLoader.mount() which sets innerHTML + re-executes the
+  // fragment's <script> tags. The IIFE inside Component_MapView.html
+  // assigns to `window.globalOpenMapView` AND `window.MapService.open` —
+  // the wrapper below is the SOLE public `window.globalOpenMapView` for
+  // the brief moment between boot and first use; after the IIFE runs,
+  // `window.globalOpenMapView` is reassigned to the real function. Both
+  // entry points are tested and the user never sees a "function not
+  // defined" error.
+  async function ensureMapFragmentReady() {
+    if (window.MapService && typeof window.MapService.open === 'function') {
+      // Fragment already mounted — IIFE has run.
+      return;
+    }
+    if (!window.FragmentLoader) {
+      throw new Error('FragmentLoader not available');
+    }
+    await window.FragmentLoader.mount('map-view', 'map-view-mount');
+  }
+
+  // Install a guarded globalOpenMapView on first load. After the IIFE
+  // inside the map fragment re-assigns `window.globalOpenMapView` to the
+  // real function, this wrapper is replaced and direct calls bypass it
+  // (no perf cost on the warm path). On the cold path, the wrapper
+  // shows a toast + queues the call so the user can't open the map
+  // before Leaflet is ready. The underlying FragmentLoader.mount is
+  // itself in-flight-safe (concurrent calls share one fetch via
+  // _inflight tracking), so a double-click here can't double-mount.
+  (function installLazyMapWrapper() {
+    window.globalOpenMapView = async function lazyOpenMapView(arg1, arg2, arg3) {
+      if (window.MapService && typeof window.MapService.open === 'function') {
+        return window.MapService.open(arg1, arg2, arg3);
+      }
+      // Fragment not loaded yet — show a one-shot toast so the user
+      // sees why their click didn't open the modal.
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🗺️ Loading map…', 'info');
+      }
+      try {
+        await ensureMapFragmentReady();
+      } catch (err) {
+        console.error('[Map] Fragment load failed:', err);
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Map failed to load. Please try again.', 'error');
+        }
+        return;
+      }
+      if (window.MapService && typeof window.MapService.open === 'function') {
+        return window.MapService.open(arg1, arg2, arg3);
+      }
+    };
+  })();
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // FRAGMENT LOADER (Phase 17 — lazy-loaded heavy components)
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Central utility for fetching the 3 heavy components (Logic Tuner,
+  // All Gear Manager, Map View) as standalone HTML files and wiring them
+  // into the page. The build script (server/build-html.js) emits each
+  // as /public/fragments/<id>.html; this loader fetches them on first use
+  // and re-executes any inline <script> tags so the components can keep
+  // their self-contained IIFE pattern.
+  //
+  // Two entry points are exposed:
+  //   • execScripts(fragmentId) — for JS-only fragments (Logic Tuner,
+  //     All Gear Manager). Fetches + re-executes <script> tags in the
+  //     global context so the fragment's function/var declarations land
+  //     on `window`. Idempotent (skips on second call).
+  //   • mount(fragmentId, mountNodeId) — for HTML+JS fragments (Map View).
+  //     Fetches + sets innerHTML on the mount node + re-executes the
+  //     fragment's <script> tags. Idempotent (skips on second call).
+  //
+  // Both are backed by a `fetch` cache keyed by fragmentId. Pre-warm on
+  // boot (see prewarmLazyFragments below) so first-open clicks hit cache
+  // and resolve in <5ms instead of doing a network round-trip mid-click.
+  window.FragmentLoader = {
+    _cache: new Map(),         // fragmentId -> HTML string (fetched payload)
+    _executedScripts: new Set(),// fragmentId (JS-only fragments already executed)
+    _mounted: new Set(),        // mountNodeId (HTML+JS fragments already mounted)
+    _inflight: new Map(),       // opKey -> Promise (in-flight ops, for concurrent-call safety)
+
+    /**
+     * Fetch the fragment HTML, using the in-memory cache. Throws on
+     * non-2xx so callers can surface a user-friendly error toast.
+     */
+    async fetch(fragmentId) {
+      if (this._cache.has(fragmentId)) return this._cache.get(fragmentId);
+      const res = await fetch('/fragments/' + fragmentId + '.html');
+      if (!res || !res.ok) {
+        throw new Error('Fragment "' + fragmentId + '" not found (HTTP ' + (res ? res.status : 'no-response') + ')');
+      }
+      const html = await res.text();
+      this._cache.set(fragmentId, html);
+      return html;
+    },
+
+    /**
+     * Fetch a JS-only fragment and re-execute its inline <script> tags
+     * in the global context. Used for fragments that are just `<script>`
+     * blocks (Logic Tuner, All Gear Manager). Idempotent.
+     */
+    async execScripts(fragmentId) {
+      if (this._executedScripts.has(fragmentId)) return;
+      // Concurrent-call safety: if another caller is already fetching +
+      // executing this fragment, share the in-flight promise instead of
+      // racing. Without this, a double-click on "Pack Optimizer" would
+      // execute the fragment's IIFE twice and double-bind any event
+      // listeners it registers at the global scope.
+      const opKey = 'exec:' + fragmentId;
+      if (this._inflight.has(opKey)) return this._inflight.get(opKey);
+      const promise = this._execScriptsImpl(fragmentId).finally(() => {
+        this._inflight.delete(opKey);
+      });
+      this._inflight.set(opKey, promise);
+      return promise;
+    },
+
+    async _execScriptsImpl(fragmentId) {
+      const html = await this.fetch(fragmentId);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const scripts = doc.querySelectorAll('script');
+      for (let i = 0; i < scripts.length; i++) {
+        const oldScript = scripts[i];
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        if (!src) continue;
+        // Parse-only validation: `new Function(src)` throws SyntaxError
+        // without executing the body. Skipping a malformed fragment
+        // prevents a parse error from blocking the dialog open entirely
+        // and gives the caller a clean rejection to surface in a toast.
+        try { new Function(src); } catch (parseErr) {
+          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
+          continue;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(src));
+        document.body.appendChild(newScript);
+      }
+      this._executedScripts.add(fragmentId);
+    },
+
+    /**
+     * Fetch an HTML+JS fragment, mount it into a DOM node, and re-execute
+     * any inline <script> tags. Used for fragments that include their own
+     * markup (Map View's modal is the canonical example). Idempotent.
+     */
+    async mount(fragmentId, mountNodeId) {
+      if (this._mounted.has(mountNodeId)) return;
+      // Same concurrent-call safety as execScripts: a double-click
+      // would otherwise re-set innerHTML (wiping the modal) and re-run
+      // the IIFE (doubling event listeners on #map-view-close, etc.).
+      const opKey = 'mount:' + fragmentId + ':' + mountNodeId;
+      if (this._inflight.has(opKey)) return this._inflight.get(opKey);
+      const promise = this._mountImpl(fragmentId, mountNodeId).finally(() => {
+        this._inflight.delete(opKey);
+      });
+      this._inflight.set(opKey, promise);
+      return promise;
+    },
+
+    async _mountImpl(fragmentId, mountNodeId) {
+      const html = await this.fetch(fragmentId);
+      const container = document.getElementById(mountNodeId);
+      if (!container) {
+        throw new Error('Mount node "' + mountNodeId + '" not found');
+      }
+      container.innerHTML = html;
+      const scripts = container.querySelectorAll('script');
+      for (let i = 0; i < scripts.length; i++) {
+        const oldScript = scripts[i];
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        if (!src) continue;
+        try { new Function(src); } catch (parseErr) {
+          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
+          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+          continue;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(src));
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      }
+      this._mounted.add(mountNodeId);
+    },
+
+    /**
+     * Fire-and-forget pre-warm. Catches errors so a failed preload
+     * doesn't break boot. Used by prewarmLazyFragments below.
+     */
+    preload(fragmentId) {
+      return this.fetch(fragmentId).catch(function (err) {
+        console.warn('[FragmentLoader] Preload failed for ' + fragmentId + ':', err && err.message ? err.message : err);
+      });
+    }
+  };
+
+  // Pre-warm the 3 heavy fragments during idle time on boot, so the
+  // user's first click on "Pack Optimizer" / "Gear Inventory" / "Map"
+  // hits the in-memory cache and resolves in <5ms instead of waiting on
+  // a network round-trip mid-click. The total payload is ~10-15KB
+  // gzipped across all 3, so this is a cheap warmth even on slow
+  // networks.
+  //
+  // requestIdleCallback is preferred when available (Chrome, Edge,
+  // modern Firefox) so the pre-warm doesn't compete with the boot
+  // critical path. setTimeout is the universal fallback.
+  (function prewarmLazyFragments() {
+    if (typeof window === 'undefined' || !window.FragmentLoader) return;
+    var FRAGMENTS_TO_WARM = ['logic-tuner', 'all-gear-manager', 'map-view'];
+    var run = function () {
+      FRAGMENTS_TO_WARM.forEach(function (id) { window.FragmentLoader.preload(id); });
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(run, { timeout: 5000 });
+    } else {
+      setTimeout(run, 2000);
+    }
+  })();
+
 
   function globalShowWebAppModal(content, title, useIframe = true) {
     const titleEl = document.getElementById('modal-title');

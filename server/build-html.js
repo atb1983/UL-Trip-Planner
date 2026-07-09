@@ -194,60 +194,102 @@ function resolveIncludes(content, baseDir) {
 }
 
 /**
- * Process a single HTML file
+ * Fragment definitions. Heavy components (Logic Tuner, All Gear Manager,
+ * Map View) are kept OUT of index.html and emitted as standalone files
+ * under /public/fragments/. The client-side FragmentLoader fetches them
+ * on first use and re-executes any inline <script> tags, so the dialog
+ * code can keep its self-contained IIFE pattern.
+ *
+ * Adding a new lazy-loaded fragment:
+ *   1. Add an entry to FRAGMENTS with { source, output }.
+ *   2. Add the stem to FRAGMENT_REPLACEMENTS in buildHtmlBundle (or
+ *      leave it as '' if the caller creates the mount div at open time).
+ *   3. Wire the open function to use FragmentLoader.execScripts (JS-only)
+ *      or FragmentLoader.mount (HTML+JS) in Client_Modals.html.
+ *   4. Done — FragmentLoader handles the rest.
  */
-function processHtmlFile(inputPath, outputPath, opts = {}) {
-  console.log(`\nProcessing: ${path.basename(inputPath)}`);
+const FRAGMENTS = [
+  { source: 'Component_LogicTuner.html',     output: 'fragments/logic-tuner.html' },
+  { source: 'Component_AllGearManager.html', output: 'fragments/all-gear-manager.html' },
+  { source: 'Component_MapView.html',        output: 'fragments/map-view.html' }
+];
 
+/**
+ * Build a single HTML bundle (the main app shell or one of the secondary
+ * pages) WITHOUT inlining the heavy components that are emitted as
+ * fragments. This replaces any `<?!= include('Component_LogicTuner') ?>`
+ * (and the other 2) directives in the source with the fragment's mount
+ * point div (or nothing, for JS-only fragments), so the bundle can be
+ * served as-is.
+ */
+function buildHtmlBundle(inputPath, outputPath, opts) {
+  console.log(`\nProcessing: ${path.basename(inputPath)}`);
   let content = fs.readFileSync(inputPath, 'utf8');
 
-  // Resolve includes first so the nutrition-config script sees the fully-flattened
-  // HTML for its <head>/<body> injection anchors.
+  // Replace each heavy-include directive BEFORE resolveIncludes runs so
+  // the include never gets inlined. Logic Tuner and All Gear Manager
+  // are JS-only fragments (their callers create the mount div in
+  // modal-body at open time), so we strip them with no replacement.
+  // Map View ships its own modal markup that FragmentLoader.mount
+  // needs a static parent for, so we insert `<div id="map-view-mount">`
+  // — the id FragmentLoader.mount('map-view', 'map-view-mount') looks
+  // for at runtime.
+  //
+  // Plain string substitution (not a RegExp) — the 3 stems are hardcoded
+  // identifiers with no regex special chars, so this is safe AND avoids
+  // the regex-escape foot-gun that bit us with the previous version.
+  const FRAGMENT_REPLACEMENTS = {
+    Component_LogicTuner:     '',
+    Component_AllGearManager: '',
+    Component_MapView:        '<div id="map-view-mount"></div>'
+  };
+  for (const frag of FRAGMENTS) {
+    const stem = path.basename(frag.source, '.html');
+    const directive = "<?!= include('" + stem + "'); ?>";
+    if (content.indexOf(directive) !== -1) {
+      const replacement = Object.prototype.hasOwnProperty.call(FRAGMENT_REPLACEMENTS, stem)
+        ? FRAGMENT_REPLACEMENTS[stem]
+        : '';
+      content = content.split(directive).join(replacement);
+      console.log("  ↪ Stripped include('" + stem + "') → " + (replacement || '(empty)'));
+    }
+  }
+
+  // Now resolve any remaining nested includes (Dialog → Wizard_TripSetup
+  // → Step_Dashboard etc.) so the bundle is fully flattened.
   content = resolveIncludes(content, COMPONENTS_DIR);
 
-  // Inline /nutrition-config.json5 as window.NUTRITION_CONFIG unless this
-  // output page doesn't need it (e.g. the Landing/marketing page).
   if (!opts.skipNutritionConfig) {
     content = inlineNutritionConfig(content, COMPONENTS_DIR);
-  }
-
-  // Inline /weather-gear-config.json5 as window.WEATHER_GEAR_CONFIG.
-  // Skipped only on pages where the planner/gear flow doesn't run, so the
-  // Landing/marketing page opts out (no mission planning on it).
-  if (!opts.skipNutritionConfig) {
     content = inlineWeatherGearConfig(content, COMPONENTS_DIR);
-  }
-
-  // Inline /advice-content.json5 as window.ADVICE_CONTENT. Same skip flag as
-  // nutrition + weather-gear — the Landing/marketing page opts out (no
-  // AdviceEngine consumer on it). AdviceEngine.getRandomULTip() has a typeof
-  // guard so a missing global degrades to a hard-coded fallback tip rather
-  // than throwing.
-  if (!opts.skipNutritionConfig) {
     content = inlineAdviceContentConfig(content, COMPONENTS_DIR);
-  }
-
-  // Inline /gear-weight-estimates.json5 as window.GEAR_WEIGHT_ESTIMATES.
-  // Same skip flag — the Landing/marketing page opts out (no planner
-  // consumer on it). MissionPlanner._getEstimatedWeight has a typeof
-  // guard that falls back to APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES so a
-  // missing global degrades to the pre-refactor behaviour.
-  if (!opts.skipNutritionConfig) {
     content = inlineGearWeightEstimatesConfig(content, COMPONENTS_DIR);
-  }
-
-  // Inline /score-thresholds.json5 as window.SCORE_THRESHOLDS. Same skip
-  // flag — the Landing/marketing page opts out (no planner/weather/advice
-  // consumer on it). Every consumer site has a typeof guard that falls
-  // back to APP_CONSTANTS.SCORE_THRESHOLDS so a missing global degrades to
-  // the pre-refactor behaviour.
-  if (!opts.skipNutritionConfig) {
     content = inlineScoreThresholdsConfig(content, COMPONENTS_DIR);
   }
 
-  // Write processed file
   fs.writeFileSync(outputPath, content, 'utf8');
   console.log(`  ✓ Output: ${outputPath}`);
+}
+
+/**
+ * Build a single fragment file. Fragments are emitted with their nested
+ * includes resolved but WITHOUT the JSON5 inlines (the dialogs don't
+ * need them — the main bundle already has them). This keeps each
+ * fragment self-contained while still avoiding the ~50KB JSON5 bloat
+ * being paid 3 times.
+ */
+function buildFragment(sourceRel, outputRel) {
+  const inputPath = path.join(COMPONENTS_DIR, sourceRel);
+  const outputPath = path.join(PUBLIC_DIR, outputRel);
+  if (!fs.existsSync(inputPath)) {
+    console.warn(`  ⚠️  Fragment source not found: ${sourceRel}`);
+    return;
+  }
+  let content = fs.readFileSync(inputPath, 'utf8');
+  content = resolveIncludes(content, COMPONENTS_DIR);
+  fs.writeFileSync(outputPath, content, 'utf8');
+  const sizeKb = (fs.statSync(outputPath).size / 1024).toFixed(1);
+  console.log(`  ✓ Fragment: ${outputRel} (${sizeKb} KB)`);
 }
 
 /**
@@ -256,25 +298,32 @@ function processHtmlFile(inputPath, outputPath, opts = {}) {
 function build() {
   console.log('🔨 Building HTML files...\n');
 
-  const filesToProcess = [
+  const bundles = [
     { input: 'Dialog.html', output: 'index.html' },
     { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
-    { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
     { input: 'Component_ImportDialog.html', output: 'import-dialog.html' }
   ];
 
-  filesToProcess.forEach(({ input, output, skipNutritionConfig }) => {
+  bundles.forEach(({ input, output, skipNutritionConfig }) => {
     const inputPath = path.join(COMPONENTS_DIR, input);
     const outputPath = path.join(PUBLIC_DIR, output);
-
     if (fs.existsSync(inputPath)) {
-      processHtmlFile(inputPath, outputPath, { skipNutritionConfig });
+      buildHtmlBundle(inputPath, outputPath, { skipNutritionConfig });
     } else {
-      console.warn(`⚠️  Source file not found: ${input}`);
+      console.warn(`⚠️  Bundle source not found: ${input}`);
     }
   });
+
+  // Emit the lazy-loaded fragments. /public/fragments/ is created on
+  // demand so a fresh checkout (no public/ yet) can still build clean.
+  const fragmentsDir = path.join(PUBLIC_DIR, 'fragments');
+  if (!fs.existsSync(fragmentsDir)) fs.mkdirSync(fragmentsDir, { recursive: true });
+  console.log('\n📦 Emitting lazy-loaded fragments...');
+  for (const frag of FRAGMENTS) {
+    buildFragment(frag.source, frag.output);
+  }
 
   // Copy other static assets
   console.log('\n📦 Copying static assets...');
