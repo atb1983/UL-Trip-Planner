@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const json5Loader = require('./json5-loader');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
@@ -30,29 +31,18 @@ function inlineJSON5Config(content, configPath, globalVar, tag) {
     return injection + content;
   }
 
-  let raw = fs.readFileSync(configPath, 'utf8');
-
-  // Strip JSON5-only syntax that JSON.parse would reject:
-  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');              // /* block comments */
-  raw = raw.replace(/^\s*\/\/.*$/gm, '');                 // // line comments */
-  raw = raw.replace(/,(\s*[}\]])/g, '$1');                // trailing commas */
-  const braceStart = raw.indexOf('{');
-  const braceEnd   = raw.lastIndexOf('}');
-  if (braceStart < 0 || braceEnd < 0) {
-    console.error(`  ❌ ${path.basename(configPath)}: no top-level { … } object found`);
-    return content;
-  }
-  raw = raw.slice(braceStart, braceEnd + 1);
-
+  let parsed;
   try {
-    // eslint-disable-next-line no-new-func
-    (new Function('return (' + raw + ');'))();
+    ({ parsed } = json5Loader.loadJson5Config(configPath));
   } catch (e) {
-    console.error(`  ❌ ${path.basename(configPath)} syntax error after stripping comments:`, e.message);
+    console.error(`  ❌ ${e.message}`);
     return content;
   }
 
-  const script = `\n<script>\nwindow.${globalVar} = ${raw};\n</script>\n`;
+  // Use JSON.stringify(parsed) for the script tag so the optional _meta
+  // block (stripped by the loader) doesn't leak into the browser bundle.
+  // JSON is a strict subset of JS, so the script tag is valid.
+  const script = `\n<script>\nwindow.${globalVar} = ${JSON.stringify(parsed)};\n</script>\n`;
   console.log(`  ✓ Inlined ${path.basename(configPath)} as window.${globalVar}`);
 
   if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
@@ -118,6 +108,48 @@ function inlineAdviceContentConfig(content, componentsDir) {
     path.join(componentsDir, 'fixtures', 'advice-content.json5'),
     'ADVICE_CONTENT',
     'advice-content'
+  );
+}
+
+/**
+ * Inline `/fixtures/gear-weight-estimates.json5` into the HTML as
+ * `<script>window.GEAR_WEIGHT_ESTIMATES = {...};</script>` so the bundle has
+ * the full per-item weight (kg) + icon (emoji) lookup table at runtime.
+ *
+ * Consumers (MissionPlanner._getEstimatedWeight, GearLogicService.getAlternatives)
+ * read `window.GEAR_WEIGHT_ESTIMATES` first and fall back to
+ * `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` (the server-side mirror in Config.js)
+ * for non-browser contexts. Same plumbing as the other SOT configs.
+ */
+function inlineGearWeightEstimatesConfig(content, componentsDir) {
+  return inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'gear-weight-estimates.json5'),
+    'GEAR_WEIGHT_ESTIMATES',
+    'gear-weight-estimates'
+  );
+}
+
+/**
+ * Inline `/fixtures/score-thresholds.json5` into the HTML as
+ * `<script>window.SCORE_THRESHOLDS = {...};</script>` so the bundle has the
+ * full advisory / safety-threshold spec at runtime. Every planner, weather
+ * processor, advice module, and situation-report view that consults a
+ * wind/rain/temp/UV/penalty threshold reads this global first and falls back
+ * to `APP_CONSTANTS.SCORE_THRESHOLDS` (the server-side mirror in Config.js)
+ * for non-browser contexts.
+ *
+ * The 22 thresholds in this file are the ONLY place to retune planner
+ * behaviour — the inlined JSON5 is consumed directly by every alert engine
+ * (see `consumedBy` in the JSON5 _meta for the exhaustive list). Same
+ * plumbing as the other SOT configs.
+ */
+function inlineScoreThresholdsConfig(content, componentsDir) {
+  return inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'score-thresholds.json5'),
+    'SCORE_THRESHOLDS',
+    'score-thresholds'
   );
 }
 
@@ -193,6 +225,24 @@ function processHtmlFile(inputPath, outputPath, opts = {}) {
   // than throwing.
   if (!opts.skipNutritionConfig) {
     content = inlineAdviceContentConfig(content, COMPONENTS_DIR);
+  }
+
+  // Inline /gear-weight-estimates.json5 as window.GEAR_WEIGHT_ESTIMATES.
+  // Same skip flag — the Landing/marketing page opts out (no planner
+  // consumer on it). MissionPlanner._getEstimatedWeight has a typeof
+  // guard that falls back to APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES so a
+  // missing global degrades to the pre-refactor behaviour.
+  if (!opts.skipNutritionConfig) {
+    content = inlineGearWeightEstimatesConfig(content, COMPONENTS_DIR);
+  }
+
+  // Inline /score-thresholds.json5 as window.SCORE_THRESHOLDS. Same skip
+  // flag — the Landing/marketing page opts out (no planner/weather/advice
+  // consumer on it). Every consumer site has a typeof guard that falls
+  // back to APP_CONSTANTS.SCORE_THRESHOLDS so a missing global degrades to
+  // the pre-refactor behaviour.
+  if (!opts.skipNutritionConfig) {
+    content = inlineScoreThresholdsConfig(content, COMPONENTS_DIR);
   }
 
   // Write processed file

@@ -90,82 +90,6 @@ const APP_CONSTANTS = {
   INTENSITY_MAP: { 'walk': 1, 'hike': 2, 'run': 3, 'cycling': 3 },
   SYSTEM_QUOTA_BYTES: 512000,
   AVG_ITEM_WEIGHT: 0.380, // kg
-  GEAR_WEIGHT_ESTIMATES: {
-    "01. Clothing - Layer 1 (Thermal)": {
-      "merino": { weight: 0.18, icon: "🐑" },
-      "baselayer": { weight: 0.16, icon: "👕" },
-      "sun hoodie": { weight: 0.15, icon: "☀️" },
-      "uv protection shirt": { weight: 0.15, icon: "☀️" },
-    },
-    "02. Clothing - Layer 2 (Insulation)": {
-      "thermal layer": { weight: 0.25, icon: "👔" },
-      "fleece": { weight: 0.3, icon: "🧥" },
-      "down jacket": { weight: 0.4, icon: "🧥" },
-      "puffy jacket": { weight: 0.4, icon: "🧥" },
-    },
-    "03. Clothing - Layer 3 (Outer)": {
-      "ul windbreaker": { weight: 0.09, icon: "🌬️" },
-      "windbreaker": { weight: 0.18, icon: "🌬️" },
-      "hardshell jacket": { weight: 0.48, icon: "🛡️" },
-      "technical shell jacket": { weight: 0.48, icon: "🛡️" },
-      "rain shell": { weight: 0.25, icon: "🧥" },
-    },
-    "04. Clothing - Bottoms": {
-      "shorts": { weight: 0.15, icon: "🩳" },
-      "hiking pants": { weight: 0.35, icon: "👖" },
-      "leggings": { weight: 0.18, icon: "👖" },
-      "rain pants": { weight: 0.2, icon: "☔" },
-    },
-    "05. Clothing - Extremities": {
-      "thick gloves": { weight: 0.12, icon: "🧤" },
-      "thin gloves": { weight: 0.03, icon: "🧤" },
-      "insulated gloves": { weight: 0.1, icon: "🧤" },
-      "gloves": { weight: 0.05, icon: "🧤" },
-      "socks": { weight: 0.03, icon: "🧦" },
-      "liners (gloves/socks)": { weight: 0.05, icon: "🧤" },
-      "insulated socks": { weight: 0.08, icon: "🧦" },
-      "beanie": { weight: 0.06, icon: "🧶" },
-      "cap": { weight: 0.05, icon: "🧢" },
-    },
-    "06. Footwear": {
-      "hiking shoes": { weight: 0.75, icon: "👟" },
-      "trail runners": { weight: 0.6, icon: "👟" },
-      "boots": { weight: 1.2, icon: "🥾" },
-      "camp shoes": { weight: 0.2, icon: "👡" },
-    },
-    "07. Essentials - Safety": {
-      "repellent": { weight: 0.05, icon: "🦟" },
-      "tick tweezers": { weight: 0.01, icon: "🕷️" },
-      "sunscreen": { weight: 0.05, icon: "🧴" },
-      "first aid kit": { weight: 0.12, icon: "🩹" },
-      "emergency bivy": { weight: 0.1, icon: "🆘" },
-    },
-    "08. Essentials - Electronics": {
-      "headlamp": { weight: 0.06, icon: "🔦" },
-      "powerbank": { weight: 0.22, icon: "🔋" },
-      "charging cables": { weight: 0.04, icon: "🔌" },
-      "satellite messenger": { weight: 0.1, icon: "🛰️" },
-    },
-    "09. Shelter & Sleep": {
-      "tent": { weight: 1.5, icon: "⛺" },
-      "tarp": { weight: 0.3, icon: "🏕️" },
-      "sleeping bag": { weight: 0.8, icon: "🛌" },
-      "sleeping pad": { weight: 0.5, icon: "📏" },
-      "pillow": { weight: 0.06, icon: "☁️" },
-    },
-    "10. Packs": {
-      "daypack": { weight: 0.35, icon: "👜" },
-      "backpack": { weight: 1.2, icon: "🎒" },
-      "pack cover": { weight: 0.08, icon: "☔" },
-    },
-    "11. Hydration & Cooking": {
-      "water filter": { weight: 0.09, icon: "💧" },
-      "stove": { weight: 0.2, icon: "🔥" },
-      "cook pot": { weight: 0.15, icon: "🍳" },
-      "spork": { weight: 0.01, icon: "🥄" },
-      "water bottle": { weight: 0.04, icon: "🍼" },
-    }
-  },
   MANUAL_TEMP_BUCKETS: {
     gt18: { label: ">18º", temp: 21 },
     range15_18: { label: "15–18°C", temp: 16 },
@@ -182,55 +106,6 @@ const APP_CONSTANTS = {
     { max: 18, label: "15–18°C" },
     { max: 99, label: ">18º" } // Ensure any high temp maps to the top gear tier
   ],
-  SCORE_THRESHOLDS: {
-    // Intensity
-    INTENSITY_PENALTY: 10,
-
-    // Unified Hazard Thresholds (Synced with Severity Logic)
-    WIND_ADVISORY: 15,
-    WIND_CRITICAL: 30,
-    WIND_PENALTY_FACTOR_NORMAL: 1,
-    WIND_PENALTY_FACTOR_HIGH: 1.5,
-
-    RAIN_ADVISORY: 20,
-    RAIN_CRITICAL: 40,
-    RAIN_PENALTY_FACTOR: 3.5, // divisor for rain %
-
-    // Temperature Shift Penalties (Overnight)
-    TEMP_SHIFT_THRESHOLD: 8, // °C
-    TEMP_SHIFT_PENALTY: 10,
-    WIND_SHIFT_THRESHOLD: 20, // km/h
-    WIND_SHIFT_PENALTY: 15,
-
-    // Severity Penalties
-    SEVERITY_RED_PENALTY: 35,
-    SEVERITY_YELLOW_PENALTY: 15,
-
-    // Thermal Thresholds
-    THERMAL_CRITICAL_HIGH: 35,
-    THERMAL_CRITICAL_LOW: 0,
-    THERMAL_FEEL_LOW: -2,
-    THERMAL_ADVISORY_LOW: 10,
-    THERMAL_ADVISORY_HIGH_NORMAL: 30,
-    THERMAL_ADVISORY_HIGH_INTENSITY: 25,
-
-    // UV Penalties
-    UVI_HIGH: 8, UVI_EXTREME: 11, UVI_PENALTY_HIGH: 10, UVI_PENALTY_EXTREME: 20,
-
-    // Radiant Heat Penalties
-    RADIANT_HEAT_TEMP: 28, // °C
-    RADIANT_HEAT_PENALTY: 10,
-
-    // Darkness & Visibility Penalties
-    DARK_START_PENALTY: 15,
-    OVERNIGHT_DARK_PENALTY: 5,
-    LOW_VISIBILITY_PENALTY: 10,
-    NO_HEADLAMP_PENALTY: 25,
-
-    // Pack Weight Limits
-    PACK_WEIGHT_LIMIT: 7.5, // kg - Threshold for the weight warning color
-    UL_TARGET_WEIGHT: 5.0  // kg - The target "Ultralight" goal
-  },
   NUTRITION: {
     KCAL_PER_KG: 4000,
     ELECTROLYTE_UNIT_WEIGHT: 0.005 // kg
@@ -284,6 +159,39 @@ const APP_CONSTANTS = {
     };
   }
 };
+
+// ── JSON5 single-source-of-truth loader ────────────────────────────────
+// `fixtures/gear-weight-estimates.json5` and `fixtures/score-thresholds.json5`
+// are the SOLE source of truth for these two configs — there is no
+// Config.js mirror, so there is no drift risk.
+//
+// In the BROWSER, the build script (`server/build-html.js →
+// inlineGearWeightEstimatesConfig + inlineScoreThresholdsConfig`) inlines
+// the JSON5 as `<script>window.GEAR_WEIGHT_ESTIMATES = {...};</script>`
+// and we copy that onto APP_CONSTANTS so every existing call site
+// (`APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES`, `APP_CONSTANTS.SCORE_THRESHOLDS`)
+// picks up the JSON5 values without per-file edits.
+//
+// In NODE (test paths, server-side scripts), we load the same JSON5 file
+// directly via the shared `server/json5-loader.js` helper. The `_meta`
+// block is stripped by the loader, so consumers see a clean data-only
+// object.
+//
+// The `typeof require !== "undefined"` guard ensures the Node branch
+// never runs in the browser (classic scripts don't have `require`).
+if (typeof window !== "undefined") {
+  if (window.GEAR_WEIGHT_ESTIMATES) {
+    APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = window.GEAR_WEIGHT_ESTIMATES;
+  }
+  if (window.SCORE_THRESHOLDS) {
+    APP_CONSTANTS.SCORE_THRESHOLDS = window.SCORE_THRESHOLDS;
+  }
+} else if (typeof require !== "undefined") {
+  // Node: load from the JSON5 fixture (single source of truth).
+  const { getGearWeightEstimates, getScoreThresholds } = require('./server/json5-loader');
+  APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = getGearWeightEstimates();
+  APP_CONSTANTS.SCORE_THRESHOLDS = getScoreThresholds();
+}
 
 const PLUGIN_TIERS = {
   celestial: 'pro',

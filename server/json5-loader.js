@@ -1,0 +1,111 @@
+/**
+ * json5-loader — Shared JSON5 loader for Node consumers + the build script.
+ *
+ * Why this exists:
+ *   The same JSON5-strip-comments-and-eval logic was previously duplicated in:
+ *     1. `server/build-html.js → inlineJSON5Config` (for the browser bundle)
+ *     2. Each *.tests.js file (for Node test paths)
+ *   Two copies of identical parsing logic is a drift hazard — a future bug
+ *   fix in one would silently miss the other. This module is the single
+ *   source of truth for JSON5 parsing in Node.
+ *
+ * Browser vs Node:
+ *   • In the BROWSER, the build script (`server/build-html.js`) uses
+ *     `loadJson5Config` to validate the file, then injects the parsed
+ *     object as `<script>window.X = JSON.stringify(parsed);</script>` so
+ *     the bundle has the full spec at runtime.
+ *   • In NODE (test paths, server-side scripts), consumers call
+ *     `getGearWeightEstimates()` / `getScoreThresholds()` to get the
+ *     parsed config directly. The JSON5 file is the single source of
+ *     truth — no hand-maintained JS mirror, no drift risk.
+ *
+ * `_meta` stripping:
+ *   The JSON5 fixtures carry an optional `_meta` block (description,
+ *   schemaVersion, consumedBy, etc.) for editor guidance. Consumers
+ *   iterate over the object's keys expecting DATA keys (e.g. gear
+ *   category labels), and an extra `_meta` key would leak into every
+ *   `for (const k of Object.keys(cfg))` loop. We strip it here so both
+ *   Node and browser consumers see a clean data-only object.
+ *
+ * Error handling:
+ *   A parse failure throws with the file path included in the message
+ *   so a bug in one config doesn't masquerade as another. The build
+ *   script catches this and surfaces it as a `❌` log line.
+ *
+ * Exports:
+ *   • `loadJson5Config(filePath)` — generic loader, returns
+ *     `{ objectLiteral, parsed }` (objectLiteral is the stripped source
+ *     for the build script's script-tag injection; parsed has _meta
+ *     stripped for consumers)
+ *   • `getGearWeightEstimates()` — convenience wrapper for
+ *     `fixtures/gear-weight-estimates.json5`
+ *   • `getScoreThresholds()` — convenience wrapper for
+ *     `fixtures/score-thresholds.json5`
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+/**
+ * Load and parse a JSON5 file. Returns both the raw object literal (for
+ * the build script's script-tag injection) and the parsed object (for
+ * consumers). The parsed object has the optional `_meta` block stripped.
+ */
+function loadJson5Config(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`json5-loader: file not found: ${filePath}`);
+  }
+
+  let raw = fs.readFileSync(filePath, 'utf8');
+
+  // Strip JSON5-only syntax that JSON.parse would reject:
+  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');              // /* block comments */
+  raw = raw.replace(/^\s*\/\/.*$/gm, '');                 // // line comments */
+  raw = raw.replace(/,(\s*[}\]])/g, '$1');                // trailing commas */
+
+  const braceStart = raw.indexOf('{');
+  const braceEnd = raw.lastIndexOf('}');
+  if (braceStart < 0 || braceEnd < 0) {
+    throw new Error(`json5-loader: no top-level { … } object found in ${filePath}`);
+  }
+  const objectLiteral = raw.slice(braceStart, braceEnd + 1);
+
+  let parsed;
+  try {
+    parsed = new Function('return (' + objectLiteral + ');')();
+  } catch (e) {
+    throw new Error(`json5-loader: parse failed in ${filePath}: ${e.message}`);
+  }
+
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && '_meta' in parsed) {
+    delete parsed._meta;
+  }
+
+  return { objectLiteral, parsed };
+}
+
+/**
+ * Convenience: load `fixtures/gear-weight-estimates.json5`.
+ * Resolves the path relative to the project root (one level up from `server/`).
+ */
+function getGearWeightEstimates() {
+  const filePath = path.join(__dirname, '..', 'fixtures', 'gear-weight-estimates.json5');
+  return loadJson5Config(filePath).parsed;
+}
+
+/**
+ * Convenience: load `fixtures/score-thresholds.json5`.
+ * Resolves the path relative to the project root (one level up from `server/`).
+ */
+function getScoreThresholds() {
+  const filePath = path.join(__dirname, '..', 'fixtures', 'score-thresholds.json5');
+  return loadJson5Config(filePath).parsed;
+}
+
+module.exports = {
+  loadJson5Config,
+  getGearWeightEstimates,
+  getScoreThresholds,
+};

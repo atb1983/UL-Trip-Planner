@@ -1,6 +1,5 @@
 - take a look to the structure of the project. name of the files. and give me some suggestions to improve it
 - appglobals is a god file. I wonder if we can apply solid principles there,  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
-- make sure that if the user is a non developer , we don´t use the .env api keys and we use the api key error handling method that informs the user of the missing api and an option or shortcut that opens the preferences dialog and goes directly to the api key option
 - take a good look to the app boot initaialization and give me your feedback
 
 
