@@ -805,15 +805,7 @@ const GearLogicManagerComponent = {
 
     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-      <div class="glm-info-banner" id="glm-info-banner" style="display: none;">
-        <span>💡</span>
-        <div class="glm-info-content">
-          <b>Item Pack Optimiser  Rules:</b> This manager defines the <b>👕 clothing layers</b> and <b>🛌 sleep system components</b> automatically recommended for your trip.<br><br>
-          Recommendations are triggered dynamically based on the <b>🥾 expected activity</b> and <b>🌡️ temperature range</b>.<br><br>
-          Click any item to <b>⚙️ override</b> it, click <b>&times;</b> to delete an item, or click <b>↩</b> to reset the cell back to its default value.
-        </div>
-        <button type="button" class="glm-info-close" id="glm-dismiss-banner-btn" onclick="this.style.display='none'; this.parentElement.style.display='none'; localStorage.setItem('hide_glm_info_banner','true');" title="Dismiss forever">&times;</button>
-      </div>
+      <!-- Item Pack Optimiser Rules banner removed in Phase 19 — content migrated to the onboarding Tour step ('Pack Optimiser Rules' in wireOnboardTour.steps). The legacy #glm-info-banner markup + localStorage 'hide_glm_info_banner' flag is also removed; existing users who previously dismissed the banner see the new Tour tip exactly once on first open, consistent with all other Tour tips. -->
       <!-- Sticky chrome (toolbar + tabs) — the gl-sticky-bar wrapper
            keeps search reachable when a long rule list is scrolled. -->
       <div class="glm-sticky-bar">
@@ -1155,6 +1147,8 @@ const GearLogicManagerComponent = {
         var steps = [
           { sel: '.glm-search-wrap', text: 'Search by activity, temp or gear' },
           { sel: '.glm-tab-btn[data-tab="clothing"]', text: 'Switch Clothing ↔ Sleep System' },
+          // Phase 19 — Item Pack Optimiser Rules migrated from the now-deprecated inline info banner (#glm-info-banner) to the onboarding Tour. Same content, same audience (first-time openers), same dismiss flow (localStorage 'glm_tour_v2' = 'done'). Keeping the multi-step tour (instead of a single banner) lets existing openers discover the manager through the canonical Tour flow.
+          { sel: '.glm-main-layout', text: 'Item Pack Optimiser Rules: This manager defines the 👕 clothing layers and 🛌 sleep system components automatically recommended for your trip. Recommendations are triggered dynamically based on the 🥾 expected activity and 🌡️ temperature range. Click any item to ⚙️ override it, click × to delete an item, or click ↩ to reset the cell back to its default value.' },
         ];
         var idx = parseInt(localStorage.getItem(KEY_STEP) || '0', 10);
         function dismiss() {
@@ -1436,57 +1430,15 @@ const GearLogicManagerComponent = {
         .col-sleep-acc { min-width:130px; }
         .col-sleep-dog { min-width:130px; }
         /* ── Info Banner ── */
-        .glm-info-banner {
-          background: rgba(52, 152, 219, 0.05) !important;
-          border: 1px solid rgba(52, 152, 219, 0.15) !important;
-          border-radius: 12px !important;
-          /* Increased left and right padding to 24px */
-          padding: 12px 24px !important;
-          margin-bottom: 16px !important;
-          color: #b0c4de !important;
-          font-size: 14.5px !important;
-          line-height: 1.5 !important;
-          font-family: var(--font-family) !important;
-          display: flex;
-          /* Aligns the icon to the top left instead of centering it */
-          align-items: flex-start !important;
-          gap: 12px !important;
-          box-sizing: border-box !important;
-        }
-
-        .glm-info-banner span {
-          font-size: 18px !important;
-          /* Small nudge to perfectly align the emoji vertically with the first line of text */
-          line-height: 1.3 !important;
-        }
-
-        .glm-info-content {
-          flex: 1 !important;
-        }
-        .glm-info-close {
-          background: rgba(255,255,255,0.05) !important;
-          border: 1px solid rgba(255,255,255,0.1) !important;
-          color: #aaa !important;
-          font-size: 14px !important;
-          font-weight: bold !important;
-          cursor: pointer !important;
-          opacity: 0.6 !important;
-          transition: all 0.2s ease !important;
-          line-height: 1 !important;
-          width: 22px !important;
-          height: 22px !important;
-          border-radius: 50% !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          flex-shrink: 0 !important;
-        }
-        .glm-info-close:hover {
-          opacity: 1 !important;
-          color: #ff7675 !important;
-        }
+        /* Phase 19 — .glm-info-banner + .glm-info-banner span + .glm-info-content
+           + .glm-info-close + .glm-info-close:hover CSS removed.
+           The inline info banner was deprecated; its content migrated to the
+           onboarding Tour step ('Pack Optimiser Rules' in wireOnboardTour.steps,
+           sel: '.glm-main-layout'). Note: the keep-the-class-names-as-general-
+           purpose naming rationale was reconsidered — both .glm-info-content
+           and .glm-info-close carried !important rules that would silently
+           cascade onto any future code reusing those names without intending
+           the banner look. Removed entirely. */
 
         /* ── GLM Toolbar ── */
         .glm-toolbar {
@@ -2624,12 +2576,18 @@ const GearLogicManagerComponent = {
   // ── Swap dialog ───────────────────────────────────────────────────────────
   window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
-    const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
+    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+      ? window.parent.openLogicTunerModal
+      : window.openLogicTunerModal;
     if (tunerFn) {
       const range = fullRuleObject.temp || fullRuleObject.minTemp || "";
       tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
     } else {
-      console.error("openLogicTunerModal not found");
+      if (window.globalShowToast) {
+        window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+      }
+      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 
@@ -2637,11 +2595,12 @@ const GearLogicManagerComponent = {
   const spinner = document.getElementById('glm-loading-spinner');
   if (spinner) { spinner.classList.remove('hidden'); }
 
-  // Hide info banner if setting is stored, otherwise show it
-  const banner = document.getElementById('glm-info-banner');
-  if (banner && localStorage.getItem('hide_glm_info_banner') !== 'true') {
-    banner.style.display = 'flex';
-  }
+  // Phase 19 — info banner hide/show guard removed (the #glm-info-banner
+  // element is deprecated; its content lives in the onboarding Tour steps
+  // array). Existing users who previously set the 'hide_glm_info_banner'
+  // localStorage flag are unaffected because nothing reads that flag anymore;
+  // the new Tour tip uses the canonical 'glm_tour_v2' dismiss contract, so
+  // every onboarding hint shares the same one-shot state.
 </script>
     `;
   }
