@@ -77,7 +77,13 @@ const GearLogicManagerComponent = {
     const baseColor = APP_CONSTANTS.GEAR_CATEGORIES['base'].color;
     const logisticsColor = APP_CONSTANTS.GEAR_CATEGORIES['logistics'].color;
     const safetyColor = APP_CONSTANTS.GEAR_CATEGORIES['safety'].color;
-    const modifiedCount = rules.filter(r => !!r.override).length + sleepRules.filter(r => !!r.override).length;
+    // Phase 14 — modifiedCount is no longer rendered in the UI. The
+    // override data path is unchanged (server still syncs `r.override`
+    // via globalPreferenceManager), but the count chip + row-level
+    // modified-state highlighting are gone because the user can't
+    // undo a change once it's applied — there's no version to revert
+    // to, so the visual 'modified' flag was misleading.
+    const modifiedCount = 0;
     const strategyColor = APP_CONSTANTS.GEAR_CATEGORIES['strategy'].color;
     const thermalColor = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
     const envColor = APP_CONSTANTS.GEAR_CATEGORIES['environment'].color;
@@ -298,7 +304,11 @@ const GearLogicManagerComponent = {
       if (!overrideKey) overrideKey = catKey;
       const defaultVal = (r[catKey] || "-").replace(/<[^>]*>?/gm, '').trim();
       const overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey].replace(/<[^>]*>?/gm, '').trim() : null;
-      const isModified = !!overriddenVal && overriddenVal !== defaultVal;
+      // Phase 14 — isModified removed from renderCell. The data path is
+      // unchanged (activeVal still reads from r.override then r[catKey])
+      // but the cell renders uniformly — no opacity shift, no yellow
+      // text colour. Changes are applied directly; there's no version
+      // to flag as "different from default".
       const activeVal = overriddenVal || defaultVal;
       const displayVal = activeVal || "-";
 
@@ -322,7 +332,7 @@ const GearLogicManagerComponent = {
       const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, ${JSON.stringify(r).replace(/"/g, '&quot;')}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
       return `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
-        `<span style="opacity:${isModified ? '1' : '0.7'}; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);${isModified ? ' color:' + logisticsColor + ';' : ''}">${parts}</span>` +
+        `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);">${parts}</span>` +
         `${plusBtn}` +
         `</div>`;
     };
@@ -351,7 +361,10 @@ const GearLogicManagerComponent = {
     });
 
     const renderSingleRow = (r, idx, isSleep, isGroupEnd = false) => {
-      const isModified = !!r.override;
+      // Phase 14 — isModified removed from renderSingleRow. The row no
+      // longer carries a `row-modified` class or `data-modified` attr.
+      // r.override is still read by renderCell (data path) but the row
+      // itself doesn't flag the override state.
       const tStyles = getStylesForTemp(r.temp);
 
       let rowBg = '#0b1021';
@@ -384,10 +397,9 @@ const GearLogicManagerComponent = {
           : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
 
         return `
-          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}${isModified ? ' row-modified' : ''}"
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}"
               id="sleep-logic-row-${r.key}"
               data-key="${r.key}"
-              data-modified="${isModified}"
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
               data-search="${(r.loadout + ' ' + r.temp + ' ' + r.pad + ' ' + r.tent + ' ' + r.bag + ' ' + r.base + ' ' + r.accessories + ' ' + r.dog).toLowerCase()}"
@@ -420,10 +432,9 @@ const GearLogicManagerComponent = {
         const cleanActivity = (r.activity || '').replace(emojiRegex, '').trim();
 
         return `
-          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}${isModified ? ' row-modified' : ''}"
+          <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}"
               id="logic-row-${r.key}"
               data-key="${r.key}"
-              data-modified="${isModified}"
               data-activity="${r.activity.toLowerCase()}"
               data-temp="${r.temp.toLowerCase()}"
               data-loadout="${r.loadout.toLowerCase()}"
@@ -818,10 +829,7 @@ const GearLogicManagerComponent = {
           </div>
           <div class="glm-stats-wrap" style="flex-shrink: 0;">
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" aria-label="Clear all column filters" title="Clear all column filters">✕ Clear Filters</button>
-            <span id="glm-modified-count-chip" data-modified-count="${modifiedCount}" role="status" aria-live="polite" class="${modifiedCount > 0 ? 'shown' : ''}">
-              <span class="dot"></span>
-              <span data-count-text>${modifiedCount} customized</span>
-            </span>
+            <span id="glm-modified-count-chip-placeholder" style="display:none" aria-hidden="true"></span><!-- Phase 14: removed chip; placeholder kept so any stale reference returns null cleanly -->
             <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" aria-label="Toggle settings panel" title="Toggle settings panel (font, layout, columns, CSV)" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ View &amp; Settings</button>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
             <!-- Unsaved pill (#8). Mirrors the globalUpdateRowFromTuner
@@ -1219,19 +1227,7 @@ const GearLogicManagerComponent = {
     // O(rows) scan after row mutations keep the chip in sync with
     // whatever handler touched the override state. Cheap because the
     // DOM never exceeds a few hundred rows.
-    window.globalRefreshModifiedCount = function () {
-      try {
-        var rows = document.querySelectorAll('.logic-row[data-modified="true"]');
-        var n = rows.length;
-        var chip = document.getElementById('glm-modified-count-chip');
-        if (chip) {
-          chip.classList.toggle('shown', n > 0);
-          var txt = chip.querySelector('[data-count-text]');
-          if (txt) txt.textContent = n + ' customized';
-          chip.setAttribute('data-modified-count', String(n));
-        }
-      } catch (e) {}
-    };
+    window.globalRefreshModifiedCount = function () { /* Phase 14: removed — see comment above */ };
 
     // ── Unsaved-pill driver (#8) ──
     // Call globalBeginSavedRpc() before an RPC, globalEndSavedRpc()
@@ -1248,7 +1244,7 @@ const GearLogicManagerComponent = {
       if (pill) pill.classList.remove('shown');
       var sp = document.getElementById('glm-loading-spinner');
       if (sp) sp.classList.add('hidden');
-      try { window.globalRefreshModifiedCount(); } catch (e) {}
+      try { window.globalRefreshModifiedCount && window.globalRefreshModifiedCount(); } catch (e) {}
     };
   })();
       </script>
