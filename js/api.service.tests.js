@@ -804,6 +804,29 @@ async function runTests() {
   //      isKeyLocked variable to isKeyMissing, and the new contract
   //      REMOVES the switch-locked behaviour for key-missing plugins
   //      (only isProLocked still locks the switch).
+  // 16. Phase 16 — addLogicRule server schema is a 2-position tuple (section
+  // string + looseObj rule). The 1-position version caused Zod to fail
+  // every add call with "Too big: expected array to have <=1 items"
+  // because the client sends TWO args. Pin the shape so a future
+  // refactor that drops the string slot re-introduces the failure
+  // visibly instead of silently.
+  await tester.group('API.rpc — Phase 16 addLogicRule schema shape pinned', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const schemaSrc = fs.readFileSync(path.join(__dirname, '..', 'server', 'rpc-schemas.js'), 'utf8');
+    // Positive pin: the addLogicRule schema is z.tuple([z.string(), looseObj])
+    // — exactly 2 positional args, matching AppGlobals.js addLogicRule(section, newRule).
+    t.assert(
+      /addLogicRule\s*=\s*z\.tuple\(\[\s*z\.string\(\)\.min\(1\)\s*,\s*looseObj\s*\]\)/.test(schemaSrc),
+      "server/rpc-schemas.js declares addLogicRule = z.tuple([z.string().min(1), looseObj]) — matches client API.rpc('addLogicRule', section, payload) shape"
+    );
+    // Negative pin: the OLD broken 1-position shape must NOT appear anywhere.
+    t.assert(
+      !/addLogicRule\s*=\s*z\.tuple\(\[\s*looseObj\s*\]\)/.test(schemaSrc),
+      "server/rpc-schemas.js does NOT contain the broken 1-position tuple shape addLogicRule = z.tuple([looseObj]) — that shape caused 'Too big: array expected <=1' on every add"
+    );
+  });
+
   await tester.group('API.rpc — Phase 13.7 clickable DEMO badges + unlocked plugin toggles', async (t) => {
     const fs = require('fs');
     const path = require('path');

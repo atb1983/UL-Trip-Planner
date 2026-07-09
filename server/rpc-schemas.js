@@ -35,7 +35,14 @@ const looseObj = z.object({}).passthrough();
 const duplicateLogicRule = z.tuple([stringKey, stringKey]);
 const copyLogicRule = z.tuple([stringKey, stringKey]);
 const deleteLogicRule = z.tuple([stringKey, stringKey]);
-const addLogicRule = z.tuple([looseObj]);
+// Phase 16 — addLogicRule takes TWO positional args (section string +
+// looseObj rule), matching AppGlobals.js addLogicRule(section, newRule).
+// Earlier this was z.tuple([looseObj]) which made Zod fail with
+// "Too big: expected array to have <=1 items" whenever the client
+// sent API.rpc('addLogicRule', ruleSection, rpcPayload). Pin the shape
+// here so a future regression that drops the string position would
+// re-introduce the failure on every add.
+const addLogicRule = z.tuple([z.string().min(1), looseObj]);
 const importCSVRules = z.tuple([z.array(looseObj)]);
 const exportLogicRules = z.tuple([z.string().optional()]);
 const importDefaultRules = z.tuple([]);

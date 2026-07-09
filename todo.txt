@@ -32,7 +32,6 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
- when Setting pnale is shown can we change the state of the glm-toggle-settings-btn (green) or the normal one when the panel is not shown
  glm-stat-badge total-badge update when we delete or create a new rule, also update the 👕 Clothing Layout with the available temp and activities
  when bulk deleting it takes a while, can we improve it? or at least inform the user of how many are left?
  - Visible Columns doesn´t show the checkbox or the text of each of those column names
