@@ -36,9 +36,9 @@
     white-space: nowrap;
   }
   .bulk-actions-bar .bulk-divider {
-    width: 1px;
-    height: 16px;
-    background: rgba(255, 255, 255, 0.12);
+    width: 2px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.20);
     flex-shrink: 0;
   }
   .bulk-actions-bar .bulk-btn {
@@ -86,28 +86,42 @@
   .bulk-actions-bar .bulk-btn.bulk-worn {
     background: rgba(52, 152, 219, 0.15);
     border: 1px solid rgba(52, 152, 219, 0.3);
-    color: #5dade2;
+    color: #3498db;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  /* Phase 17 — Quick Edit group: bulk-worn, bulk-cons, bulk-carry share a
+     blue-family palette (light/mid/deep shades) so the trio reads as a
+     cohesive group. The full ⟨✏️ Edit⟩ button (`.bulk-edit`, green)
+     stays in its own group — separated from the trio by
+     `.bulk-divider` (now 2px/20px/0.20-alpha, up from 1px/16px/0.12). */
+  .bulk-actions-bar .bulk-btn.bulk-worn {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #3498db;
   }
   .bulk-actions-bar .bulk-btn.bulk-worn:hover {
     background: rgba(52, 152, 219, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-cons {
-    background: rgba(230, 126, 34, 0.15);
-    border: 1px solid rgba(230, 126, 34, 0.3);
-    color: #e67e22;
+    background: rgba(41, 128, 185, 0.15);
+    border: 1px solid rgba(41, 128, 185, 0.3);
+    color: #2980b9;
   }
   .bulk-actions-bar .bulk-btn.bulk-cons:hover {
-    background: rgba(230, 126, 34, 0.3);
+    background: rgba(41, 128, 185, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-carry {
-    background: rgba(26, 188, 156, 0.15);
-    border: 1px solid rgba(26, 188, 156, 0.3);
-    color: #1abc9c;
+    background: rgba(93, 173, 226, 0.15);
+    border: 1px solid rgba(93, 173, 226, 0.3);
+    color: #85c1e9;
   }
   .bulk-actions-bar .bulk-btn.bulk-carry:hover {
-    background: rgba(26, 188, 156, 0.3);
+    background: rgba(93, 173, 226, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-edit {
