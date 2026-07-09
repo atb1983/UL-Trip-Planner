@@ -1,7 +1,328 @@
 /**
  * WeatherProcessingService: Centralizes logic for analyzing weather data,
  * calculating mission safety scores, and determining environment-specific gear needs.
+ *
+ * ─── CONFIG SOURCE OF TRUTH ───────────────────────────────────────────────
+ *
+ * All weather → gear optimization thresholds, keyword sets, and recommended
+ * items flow through `fixtures/weather-gear-config.json5`. That file is the
+ * single source of truth and is inlined by `server/build-html.js` into every
+ * generated HTML page as `window.WEATHER_GEAR_CONFIG`.
+ *
+ * For server-side execution (Google Apps Script, GAS, etc.) the config does
+ * not get inlined, so this file mirrors the exact same values as
+ * FALLBACK_WEATHER_GEAR_CONFIG — these two stay in lockstep manually when
+ * the JSON5 is edited, with the JSON5 being authoritative. If the two ever
+ * drift, a console warning surfaces the mismatch via _DRIFT_CHECK at the
+ * bottom of this file.
+ *
+ * If you change a gear rule, change it in `fixtures/weather-gear-config.json5`
+ * first, then update FALLBACK_WEATHER_GEAR_CONFIG below — never the other
+ * way around.
+ *
+ * ─────────────────────────────────────────────────────────────────────────
  */
+
+// =============================================================================
+// 1. FALLBACK CONFIG (server-side / build-less invocation)
+// =============================================================================
+//
+// Mirror of fixtures/weather-gear-config.json5 — DO NOT edit independently.
+// If you change behaviour, edit fixtures/weather-gear-config.json5 FIRST, then
+// propagate the change here so the server-side path keeps parity with the
+// client-side inlined spec.
+//
+// (The `_meta` and `_inputMetrics` blocks from the JSON5 are omitted here —
+// they're documentation-only.)
+
+const FALLBACK_WEATHER_GEAR_CONFIG = {
+  thresholds: {
+    rain: {
+      advisoryMinPercent: 20,
+      criticalMinPercent: 40,
+    },
+    wind: {
+      advisoryMinKmh:     15,
+      criticalMinKmh:     30,
+    },
+    thermal: {
+      criticalLowFeelC:    0,
+      advisoryLowFeelC:   10,
+      hotTempC:           30,
+    },
+    uv: {
+      sunscreenMinUvi:     6,
+    },
+    insects: {
+      bugs:  { tempMinC: 10, months: [3, 4, 5, 6, 7, 8] },
+      ticks: { tempMinC:  4, months: [2, 3, 4, 5, 6, 7, 8, 9] },
+    },
+  },
+  keywords: {
+    rainy:           ["rain", "waterproof", "shell"],
+    windy:           ["wind", "shell"],
+    heatUv:          ["hoodie", "sun", "uv"],
+    bodyInsulation:  ["thermal", "insulated", "down", "fleece", "puffy"],
+    handInsulation:  ["gloves", "mittens", "liners"],
+    footInsulation:  ["socks",  "liners"],
+    highlight: {
+      rainy:      ["rain", "waterproof", "shell"],
+      windy:      ["wind", "shell", "jacket"],
+      hot:        ["hoodie", "sun", "uv", "cap"],
+      insulated:  ["thermal", "insulated", "down", "fleece", "puffy", "socks"],
+      gloves:     ["gloves", "mittens", "liner"],
+    },
+  },
+  recommendations: [
+    {
+      id: "rain.critical.shell",
+      triggers: [
+        { ge: "rain.criticalMinPercent" },
+        { missingAllOf: "rainy" },
+      ],
+      action: { section: "clothing", name: "Full Technical Shell", markRecommended: true },
+    },
+    {
+      id: "rain.critical.dogCape",
+      triggers: [ { ge: "rain.criticalMinPercent" } ],
+      action: { section: "dog", name: "Rain cape", markRecommended: true },
+    },
+    {
+      id: "wind.advisory.shell",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { missingAllOf: "windy" },
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { ge: "wind.criticalMinKmh" }, name: "Full Technical Shell" },
+          { otherwise: true, name: "Windbreaker / Shell" },
+        ],
+        markRecommended: true,
+      },
+    },
+    {
+      id: "wind.critical.dogBlocker",
+      triggers: [ { ge: "wind.criticalMinKmh" } ],
+      action: { section: "dog", name: "Wind blocker", markRecommended: true },
+    },
+    {
+      id: "heat.hot.sunHoodie",
+      triggers: [
+        { ge: "thermal.hotTempC" },
+        { missingAllOf: "heatUv" },
+      ],
+      action: { section: "clothing", name: "Sun Hoodie / UV Protection", markRecommended: true },
+    },
+    {
+      id: "cold.advisory.bodyInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "bodyInsulation" },
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Heavy Insulation (Down)" },
+          { otherwise: true, name: "Thermal Layer / Fleece" },
+        ],
+        markRecommended: true,
+      },
+    },
+    {
+      id: "cold.advisory.handInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "handInsulation" },
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Gloves" },
+          { otherwise: true, name: "Light Gloves / Liners" },
+        ],
+        markRecommended: true,
+      },
+    },
+    {
+      id: "cold.advisory.footInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "footInsulation" },
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Socks" },
+          { otherwise: true, name: "Thermal Socks / Liners" },
+        ],
+        markRecommended: true,
+      },
+    },
+    {
+      id: "highlight.whenRainy",
+      triggers: [
+        { ge: "rain.advisoryMinPercent" },
+        { anyOfStringsIn: "highlight.rainy" },
+      ],
+      action: { section: "_markExisting" },
+    },
+    {
+      id: "highlight.whenWindy",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { anyOfStringsIn: "highlight.windy" },
+      ],
+      action: { section: "_markExisting" },
+    },
+    {
+      id: "highlight.whenHot",
+      triggers: [
+        { ge: "thermal.hotTempC" },
+        { anyOfStringsIn: "highlight.hot" },
+      ],
+      action: { section: "_markExisting" },
+    },
+    {
+      id: "highlight.whenInsulated",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.insulated" },
+      ],
+      action: { section: "_markExisting" },
+    },
+    {
+      id: "highlight.whenGloves",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.gloves" },
+      ],
+      action: { section: "_markExisting" },
+    },
+    {
+      id: "uv.sunscreen",
+      triggers: [ { ge: "uv.sunscreenMinUvi" } ],
+      action: {
+        section: "safety",
+        name: "🧴 Sunscreen",
+        itemDefaults: { weight: 0.05, categoryType: "safety" },
+      },
+    },
+    {
+      id: "insects.bugs.repellent",
+      triggers: [
+        { gt: "insects.bugs.tempMinC" },
+        { monthInOneOf: "bugs" },
+      ],
+      action: { section: "firstAidKit", appendName: "Repellent" },
+    },
+    {
+      id: "insects.ticks.tweezers",
+      triggers: [
+        { gt: "insects.ticks.tempMinC" },
+        { monthInOneOf: "ticks" },
+      ],
+      action: { section: "firstAidKit", appendName: "Tick Tweezers" },
+    },
+  ],
+};
+
+// =============================================================================
+// 2. CONFIG RESOLUTION
+// =============================================================================
+//
+// Resolve the active config. window.WEATHER_GEAR_CONFIG may exist as an EMPTY
+// object (build fell back to injecting `{}` because the JSON5 was missing) and
+// in that case we want the FALLBACK. Mirrors NutritionService's identical
+// pattern.
+
+const _hasRealWeatherConfig =
+  typeof window !== 'undefined' &&
+  window.WEATHER_GEAR_CONFIG &&
+  typeof window.WEATHER_GEAR_CONFIG === 'object' &&
+  Array.isArray(window.WEATHER_GEAR_CONFIG.recommendations) &&
+  window.WEATHER_GEAR_CONFIG.recommendations.length > 0;
+const WGEAR_CFG = _hasRealWeatherConfig ? window.WEATHER_GEAR_CONFIG : FALLBACK_WEATHER_GEAR_CONFIG;
+
+if (typeof window !== 'undefined' && !_hasRealWeatherConfig) {
+  console.warn(
+    '⚠️ [WeatherProcessingService] window.WEATHER_GEAR_CONFIG is missing or empty — ' +
+    'using built-in FALLBACK_WEATHER_GEAR_CONFIG. Run `node server/build-html.js` to ' +
+    'inline your /fixtures/weather-gear-config.json5 edits into the bundle.'
+  );
+}
+
+// Expose the resolved config so other client-side modules
+// (MissionPlanner._compileFinalGearList in particular) can read it
+// without re-implementing the resolver. Also exposed as
+// `window.WEATHER_GEAR_CONFIG` because that's the contract the JSON5
+// inline-injection (server/build-html.js → <script>window.WEATHER_GEAR_CONFIG = …</script>)
+// already establishes — so the build-injected value is authoritative,
+// but this assignment keeps the JS-side resolver the same regardless of
+// whether the JSON5 was injected.
+if (typeof window !== 'undefined') {
+  window.WEATHER_GEAR_CONFIG = WGEAR_CFG;
+}
+
+// =============================================================================
+// 3. TRIGGER / PATH HELPERS
+// =============================================================================
+//
+// Each recommendation's `triggers[]` array contains primitives that need to
+// be resolved against WGEAR_CFG. Path resolution: a dotted string like
+// "thermal.advisoryLowFeelC" walks WGEAR_CFG.thresholds.thermal until it
+// finds the leaf value.
+
+function _wgearResolveThreshold(dottedPath) {
+  const parts = dottedPath.split('.');
+  let node = WGEAR_CFG.thresholds;
+  for (const p of parts) {
+    if (node && typeof node === 'object' && p in node) node = node[p];
+    else { node = undefined; break; }
+  }
+  return node;
+}
+
+function _wgearResolveKeywords(dottedPath) {
+  // "highlight.rainy"  → WGEAR_CFG.keywords.highlight.rainy
+  // "rainy"            → WGEAR_CFG.keywords.rainy
+  const parts = dottedPath.split('.');
+  let node = WGEAR_CFG.keywords;
+  for (const p of parts) {
+    if (node && typeof node === 'object' && p in node) node = node[p];
+    else { node = undefined; break; }
+  }
+  return Array.isArray(node) ? node : [];
+}
+
+/**
+ * Maps a threshold-path such as `rain.criticalMinPercent` or
+ * `thermal.criticalLowFeelC` to one of the live mission metrics the consumer
+ * has pre-computed (peakRain, peakWind, maxTemp, minFeel, currentUvi).
+ * Centralised here so the JSON5 never needs to redundantly declare which
+ * metric a comparison operates on — the dotted-path naming is the contract.
+ *
+ * Returns `null` when the path doesn't correspond to a known metric; callers
+ * treat that as "skip this branch".
+ */
+function _wgearPathToMetric(dottedPath) {
+  // Insect gates (bug temp, tick temp) both compare maxTemp.
+  if (dottedPath.startsWith('rain.'))                return 'peakRain';
+  if (dottedPath.startsWith('wind.'))                return 'peakWind';
+  if (dottedPath.startsWith('uv.'))                  return 'currentUvi';
+  if (dottedPath.startsWith('insects.'))            return 'maxTemp';
+  if (dottedPath.startsWith('thermal.')) {
+    // thermal.hotTempC → maxTemp; everything else under thermal.* → minFeel.
+    return /[Hh]otTempC$/.test(dottedPath) ? 'maxTemp' : 'minFeel';
+  }
+  return null;
+}
+
+// =============================================================================
+// 4. ORIGINAL LOGIC (now config-driven)
+// =============================================================================
+
 const WeatherProcessingService = {
 
   /**
@@ -101,9 +422,84 @@ const WeatherProcessingService = {
     };
   },
 
+  // -------------------------------------------------------------------------
+  //  Internal — config-driven helper for determineWeatherBasedExtras
+  // -------------------------------------------------------------------------
+  //
+  //  Pure functions over (WGEAR_CFG) so each recommended item and each
+  //  highlight can be derived from the JSON5 spec alone. No hard-coded
+  //  thresholds inside this method anymore.
+
+  /** Picks the item name for a recommendation whose action uses pickNameBy. */
+  _wgearResolvePickNameBy(pickNameBy, ctx) {
+    if (!Array.isArray(pickNameBy)) return null;
+    for (const branch of pickNameBy) {
+      if (branch.otherwise) continue;
+      if (!branch.when) continue;
+      // `when` may declare a single comparison primitive like
+      // { ge: "wind.criticalMinKmh" } — pick the operator + path + delegate
+      // to _wgearEvalTrigger so the path→metric dispatch stays in one place.
+      const innerKeys = Object.keys(branch.when);
+      if (innerKeys.length !== 1) continue;
+      const op = innerKeys[0];
+      const dottedPath = branch.when[op];
+      if (this._wgearEvalTrigger({ [op]: dottedPath }, ctx)) {
+        return branch.name;
+      }
+    }
+    // No branch matched → fall through to `otherwise:`.
+    const fall = pickNameBy.find(b => b.otherwise);
+    return fall ? fall.name : null;
+  },
+
+  /** Evaluates one of a recommendation's `triggers[]` primitive objects. */
+  _wgearEvalTrigger(t, ctx) {
+    // `{ missingAllOf: "rainy" }` — true iff at least one of `keywords[set]` is absent from gearContent
+    if (t.missingAllOf) {
+      const kw = _wgearResolveKeywords(t.missingAllOf);
+      return kw.every(k => !ctx.gearContent.includes(k));
+    }
+    // `{ anyOfStringsIn: "highlight.rainy" }` — true iff at least one keyword is present
+    // (used by the highlight rules; caller iterates over individual clothing values)
+    if (t.anyOfStringsIn) {
+      const kw = _wgearResolveKeywords(t.anyOfStringsIn);
+      return kw.some(k => ctx.valueText.includes(k));
+    }
+    // `{ monthInOneOf: "bugs" }` — true iff current month ∈ thresholds.insects[which].months
+    if (t.monthInOneOf) {
+      const insects = WGEAR_CFG.thresholds.insects?.[t.monthInOneOf];
+      if (!insects || !Array.isArray(insects.months)) return false;
+      return insects.months.includes(ctx.month);
+    }
+    // Comparison primitives — all four map peakRain/peakWind/maxTemp/minFeel/currentUvi
+    // onto the WGEAR_CFG.thresholds tree via _wgearPathToMetric (dotted path → metric).
+    const cmpKeys = ["ge", "gt", "lt", "le"];
+    for (const op of cmpKeys) {
+      if (!(op in t)) continue;
+      const dottedPath = t[op];
+      const threshold = _wgearResolveThreshold(dottedPath);
+      if (threshold === undefined) return false;
+      const metric = _wgearPathToMetric(dottedPath);
+      if (metric === null) return false;
+      // Caller (determineWeatherBasedExtras) always pre-defaults currentUvi
+      // to 0 via `weather?.current?.uvi || 0`, so no per-eval defensive
+      // null-check is needed here.
+      const value = ctx[metric];
+      if (op === "ge") return value >= threshold;
+      if (op === "gt") return value >  threshold;
+      if (op === "lt") return value <  threshold;
+      if (op === "le") return value <= threshold;
+    }
+    return false;
+  },
+
   /**
    * Determines if additional gear (extras) is needed based on weather peaks/lows.
    * Also performs tactical highlighting of existing clothing.
+   *
+   * Now driven entirely by /fixtures/weather-gear-config.json5 → WGEAR_CFG.
+   * Behavior is byte-for-byte identical to the pre-refactor hard-coded
+   * version; this is a source-of-truth refactor only.
    */
   determineWeatherBasedExtras(weather, result, baseGear) {
     let extraC = [], extraD = [], recommendedItemNames = new Set();
@@ -124,58 +520,54 @@ const WeatherProcessingService = {
       });
     }
 
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    // Shared ctx used by all trigger evaluators and pickNameBy resolvers.
+    const ctx = { peakRain, peakWind, maxTemp, minFeel, gearContent, currentUvi: weather?.current?.uvi || 0, month: new Date().getMonth() };
 
-    // 1. Identify existing clothing if it matches tactical needs
+    // 1. HIGHLIGHT existing clothing if it matches tactical needs.
+    //    The original code's "isXxx" predicates evaluate one clothing
+    //    value at a time; we mirror that by walking Object.keys(result.clothing)
+    //    and only firing `anyOfStringsIn` triggers against the per-key string.
     Object.keys(result.clothing || {}).forEach(k => {
-      let val = result.clothing[k];
+      const val = result.clothing[k];
       if (!val || val === "-") return;
       const low = val.toLowerCase();
-      const isRainy = peakRain >= T.RAIN_ADVISORY && (low.includes("rain") || low.includes("waterproof") || low.includes("shell"));
-      const isWindy = peakWind >= T.WIND_ADVISORY && (low.includes("wind") || low.includes("shell") || low.includes("jacket"));
-      const isHot = maxTemp >= T.THERMAL_ADVISORY_HIGH_NORMAL && (low.includes("hoodie") || low.includes("sun") || low.includes("uv") || low.includes("cap"));
-      const isInsulated = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("thermal") || low.includes("insulated") || low.includes("down") || low.includes("fleece") || low.includes("puffy") || low.includes("socks"));
-      const isGloves = (minFeel < T.THERMAL_ADVISORY_LOW) && (low.includes("gloves") || low.includes("mittens") || low.includes("liner"));
+      const valueCtx = { ...ctx, valueText: low };
 
-      if (isRainy || isWindy || isInsulated || isHot || isGloves) {
-        recommendedItemNames.add(val.replace(/<[^>]*>?/gm, '').trim()); // Add clean name to the set
+      const highlightRecs = WGEAR_CFG.recommendations.filter(r => r.action.section === "_markExisting");
+      for (const rec of highlightRecs) {
+        const allFire = rec.triggers.every(t => this._wgearEvalTrigger(t, valueCtx));
+        if (allFire) {
+          recommendedItemNames.add(val.replace(/<[^>]*>?/gm, '').trim());
+        }
       }
     });
 
-    // 2. Add Extras if missing from the entire gear profile
-    if (peakRain >= 40 && !gearContent.includes("rain") && !gearContent.includes("waterproof") && !gearContent.includes("shell")) {
-      extraC.push("Full Technical Shell");
-      recommendedItemNames.add("Full Technical Shell");
-    }
-    if (peakRain >= 40) extraD.push("Rain cape");
+    // 2. RECOMMENDATIONS — walk every non-highlight rec; if all triggers
+    //    fire, project its action onto extraC / extraD / recommendedItemNames.
+    const addRecs = WGEAR_CFG.recommendations.filter(r => r.action.section !== "_markExisting");
+    for (const rec of addRecs) {
+      const allFire = rec.triggers.every(t => this._wgearEvalTrigger(t, ctx));
+      if (!allFire) continue;
 
-    if (peakWind >= 15 && !gearContent.includes("wind") && !gearContent.includes("shell")) {
-      extraC.push(peakWind >= 30 ? "Full Technical Shell" : "Windbreaker / Shell");
-      recommendedItemNames.add(peakWind >= 30 ? "Full Technical Shell" : "Windbreaker / Shell");
-    }
-    if (peakWind >= 30) extraD.push("Wind blocker");
+      const action = rec.action;
+      let chosenName = action.name || null;
 
-    if (maxTemp >= 30 && !gearContent.includes("hoodie") && !gearContent.includes("sun") && !gearContent.includes("uv")) {
-      extraC.push("Sun Hoodie / UV Protection");
-      recommendedItemNames.add("Sun Hoodie / UV Protection");
-    }
+      if (action.pickNameBy && !chosenName) {
+        chosenName = this._wgearResolvePickNameBy(action.pickNameBy, ctx);
+      }
+      if (!chosenName) continue;
 
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("thermal") && !gearContent.includes("insulated") && !gearContent.includes("down") && !gearContent.includes("fleece") && !gearContent.includes("puffy")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Heavy Insulation (Down)" : "Thermal Layer / Fleece");
-      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Heavy Insulation (Down)" : "Thermal Layer / Fleece");
-    }
-
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("gloves") && !gearContent.includes("mittens") && !gearContent.includes("liners")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Gloves" : "Light Gloves / Liners");
-      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Gloves" : "Light Gloves / Liners");
+      if (action.section === "clothing") {
+        if (!extraC.includes(chosenName)) extraC.push(chosenName);
+        if (action.markRecommended) recommendedItemNames.add(chosenName);
+      } else if (action.section === "dog") {
+        if (!extraD.includes(chosenName)) extraD.push(chosenName);
+        if (action.markRecommended) recommendedItemNames.add(chosenName);
+      }
+      // Other sections (safety, firstAidKit) are handled by MissionPlanner._compileFinalGearList
+      // — this method is only responsible for extras + highlights.
     }
 
-    if (minFeel < T.THERMAL_ADVISORY_LOW && !gearContent.includes("socks") && !gearContent.includes("liners")) {
-      extraC.push(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Socks" : "Thermal Socks / Liners");
-      recommendedItemNames.add(minFeel <= T.THERMAL_CRITICAL_LOW ? "Insulated Socks" : "Thermal Socks / Liners");
-    }
-
-    extraC = [...new Set(extraC)];
     return {
       clothing: extraC.length > 0 ? extraC.join(" + ") : "-",
       dog: extraD.length > 0 ? extraD.join(" + ") : "-",

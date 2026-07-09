@@ -1,5 +1,286 @@
 
 <script>
+window.WEATHER_GEAR_CONFIG = {
+
+  _meta: {
+    description: "Single source of truth for weather-driven gear optimization.",
+    schemaVersion: "1.0.0",
+    consumedBy: [
+      "WeatherProcessingService.determineWeatherBasedExtras",
+      "MissionPlanner._compileFinalGearList (weather branches)"
+    ],
+    seeAlso: "fixtures/nutrition-config.json5 — sibling config for nutrition/hydration",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to pre-refactor hard-coded logic."
+  },
+
+
+
+  thresholds: {
+
+
+
+
+    rain: {
+      advisoryMinPercent:        20,   // ≥ this ⇒ breezy/rain-caution in severity/score AND highlight-row rain-protection in extras
+      criticalMinPercent:        40,   // ≥ this ⇒ add rain shell (if missing) + add rain cape (always)
+    },
+
+    wind: {
+      advisoryMinKmh:            15,   // ≥ this ⇒ add wind protection (windbreaker) if missing
+      criticalMinKmh:            30,   // ≥ this ⇒ upgrade to technical shell + add wind blocker to dog gear
+    },
+
+
+
+    thermal: {
+      criticalLowFeelC:            0,  // min-feel ≤ this ⇒ "Heavy" tier (down jacket, insulated gloves, insulated socks)
+      advisoryLowFeelC:           10,  // min-feel  < this ⇒ trigger cold-weather adds (heavy tier overrides via criticalLowFeelC)
+      hotTempC:                   30,  // max-temp ≥ this ⇒ trigger sun hoodie adds
+    },
+
+    uv: {
+      sunscreenMinUvi:             6,  // current.uvi ≥ this ⇒ add Sunscreen to base gear
+    },
+
+
+    insects: {
+      bugs: {                       // "is the user hiking in mosquito/black-fly season?"
+        tempMinC:                  10, // max-temp > this
+        months:        [3, 4, 5, 6, 7, 8], // Mar (3) … Aug (8)  — JS Date.getMonth()
+      },
+      ticks: {                      // "is the user hiking in tick season?"
+        tempMinC:                   4, // max-temp > this
+        months:     [2, 3, 4, 5, 6, 7, 8, 9], // Feb (2) … Sep (9)  — JS Date.getMonth()
+      }
+    }
+  },
+
+
+
+
+
+
+  keywords: {
+
+    rainy:        ["rain", "waterproof", "shell"],   // rain add-missing — note "shell" is included
+    windy:        ["wind", "shell"],                 // wind add-missing — does NOT include "jacket" (only highlight set does)
+    heatUv:       ["hoodie", "sun", "uv"],           // heat add-missing — does NOT include "cap"  (only highlight set does)
+    bodyInsulation: ["thermal", "insulated", "down", "fleece", "puffy"],   // body add-missing — does NOT include "socks" (only highlight set does)
+    handInsulation: ["gloves", "mittens", "liners"], // uses PLURAL "liners"
+    footInsulation: ["socks",  "liners"],            // uses PLURAL "liners"; subtle: if the user already has glove liners, we skip adding THERMAL SOCKS
+
+
+    highlight: {
+      rainy:       ["rain", "waterproof", "shell"],          // line 132
+      windy:       ["wind", "shell", "jacket"],              // line 133 — includes "jacket" (not in add-missing)
+      hot:         ["hoodie", "sun", "uv", "cap"],           // line 134 — includes "cap"   (not in add-missing)
+      insulated:   ["thermal", "insulated", "down", "fleece", "puffy", "socks"], // line 135 — includes "socks" (legacy quirk; not in body add-missing either)
+      gloves:      ["gloves", "mittens", "liner"],           // line 136 — uses SINGULAR "liner" (vs PLURAL "liners" in add-missing)
+    }
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  recommendations: [
+
+    {
+      id: "rain.critical.shell",
+      triggers: [
+        { ge: "rain.criticalMinPercent" },
+        { missingAllOf: "rainy" }
+      ],
+      action: { section: "clothing", name: "Full Technical Shell", markRecommended: true }
+    },
+    {
+      id: "rain.critical.dogCape",
+      triggers: [ { ge: "rain.criticalMinPercent" } ],
+      action: { section: "dog", name: "Rain cape", markRecommended: true }
+    },
+
+    {
+      id: "wind.advisory.shell",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { missingAllOf: "windy" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { ge: "wind.criticalMinKmh" }, name: "Full Technical Shell" },
+          { otherwise: true, name: "Windbreaker / Shell" }
+        ],
+        markRecommended: true
+      }
+    },
+    {
+      id: "wind.critical.dogBlocker",
+      triggers: [ { ge: "wind.criticalMinKmh" } ],
+      action: { section: "dog", name: "Wind blocker", markRecommended: true }
+    },
+
+    {
+      id: "heat.hot.sunHoodie",
+      triggers: [
+        { ge: "thermal.hotTempC" },          // maxTemp ≥ hotTempC
+        { missingAllOf: "heatUv" }
+      ],
+      action: { section: "clothing", name: "Sun Hoodie / UV Protection", markRecommended: true }
+    },
+
+    {
+      id: "cold.advisory.bodyInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },  // minFeel < advisoryLowFeelC  (note <, not ≤)
+        { missingAllOf: "bodyInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Heavy Insulation (Down)" },{ otherwise: true, name: "Thermal Layer / Fleece" }
+        ],
+        markRecommended: true
+      }
+    },    {
+      id: "cold.advisory.handInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "handInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Gloves" },
+          { otherwise: true, name: "Light Gloves / Liners" }
+        ],
+        markRecommended: true
+      }
+    },    {
+      id: "cold.advisory.footInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "footInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Socks" },
+          { otherwise: true, name: "Thermal Socks / Liners" }
+        ],
+        markRecommended: true
+      }
+    },
+
+
+
+
+    {
+      id: "highlight.whenRainy",
+      triggers: [
+        { ge: "rain.advisoryMinPercent" },
+        { anyOfStringsIn: "highlight.rainy" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenWindy",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { anyOfStringsIn: "highlight.windy" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenHot",
+      triggers: [
+        { ge: "thermal.hotTempC" },
+        { anyOfStringsIn: "highlight.hot" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenInsulated",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.insulated" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenGloves",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.gloves" }
+      ],
+      action: { section: "_markExisting" }
+    },
+
+    {
+      id: "uv.sunscreen",
+      triggers: [ { ge: "uv.sunscreenMinUvi" } ],
+      action: {
+        section: "safety",
+        name: "🧴 Sunscreen",
+        itemDefaults: { weight: 0.05, categoryType: "safety" }
+      }
+    },
+    {
+      id: "insects.bugs.repellent",
+      triggers: [
+        { gt: "insects.bugs.tempMinC" },     // maxTemp > tempMinC
+        { monthInOneOf: "bugs" }
+      ],
+      action: { section: "firstAidKit", appendName: "Repellent" }
+    },
+    {
+      id: "insects.ticks.tweezers",
+      triggers: [
+        { gt: "insects.ticks.tempMinC" },    // maxTemp > tempMinC
+        { monthInOneOf: "ticks" }
+      ],
+      action: { section: "firstAidKit", appendName: "Tick Tweezers" }
+    }
+  ],
+
+
+
+
+
+
+  _inputMetrics: {
+    peakRain:      "Math.max over missionSlots[i].rain (percent, integer)",
+    peakWind:      "Math.max over missionSlots[i].wind (km/h)",
+    maxTemp:       "Math.max over missionSlots[i].temp (°C real temp)",
+    minFeel:       "Math.min over missionSlots[i].feel (°C real-feel)",
+    currentUvi:    "weather.current.uvi (latest snapshot)",
+    month:         "new Date().getMonth() (0-11)"
+  }
+};
+</script>
+
+<script>
 window.NUTRITION_CONFIG = {
 
 

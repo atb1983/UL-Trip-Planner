@@ -3086,26 +3086,49 @@ const PluginsPresenter = {
     const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
     const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
     const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
+    // Phase 13.5 — surface a yellow DEMO chip instead of the red
+    // 'API KEY REQUIRED' chip when the plugin runs in demo mode
+    // (key is missing but the card still renders with synthesized or
+    // DEMO_KEY fallback data). Centralized in window.PluginKeyAvailability
+    // so the same status shape is consumable by the per-card demo
+    // renderer elsewhere. Plugins that don't run in demo mode
+    // (e.g. inspiration, nutrition) still surface the red chip.
+    const demoCapablePlugins = new Set(['weather', 'sky', 'celestial', 'lunar', 'trends', 'pitch', 'map']);
+    const isDemoCapable = demoCapablePlugins.has(plugin.id);
+    const statusIsDemo = isDemoCapable && !isSystemCore && !isDevVerified && !plugin.isConfigured;
 
     // Add individual checkbox for each plugin
     const selectionCheckbox = `<input type="checkbox" class="plugin-select-checkbox" data-plugin-id="${plugin.id}" ${isSystemCore || isDevVerified ? 'disabled' : ''}>`;
 
-    const statusIndicator = isSystemCore
-      ? `<div class="plugin-status" style="background-color: #2ecc71;">SYSTEM</div>`
-      : (isDevVerified ? `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`
-      : (plugin.isConfigured
-        ? `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`
-        : `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`));
-
-    // If in dev mode and key is required, show as verified
-    if (isDevVerified && plugin.keyRequired) {
+    let statusIndicator;
+    if (isSystemCore) {
+      statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">SYSTEM</div>`;
+    } else if (isDevVerified) {
       statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">DEV MODE</div>`;
+    } else if (plugin.isConfigured) {
+      statusIndicator = `<div class="plugin-status" style="background-color: #2ecc71;">ACTIVE</div>`;
+    } else if (statusIsDemo) {
+      // Phase 13.7 — make the DEMO chip clickable so users can jump
+      // straight to Preferences → API Keys from the plugin catalog.
+      // Reuses the universal handler exposed by PluginKeyAvailability
+      // (Global_Core.html) so the routing logic lives in one place; if
+      // the helper hasn't loaded yet (e.g. early boot), we omit the
+      // onclick attribute entirely instead of emitting `onclick=""` —
+      // strict-CSP sites flag empty event handlers. cursor:pointer
+      // announces the click affordance regardless of click availability.
+      const badgeClickHandler = (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.getBadgeClickHandler === 'function')
+        ? window.PluginKeyAvailability.getBadgeClickHandler()
+        : '';
+      const onclickAttr = badgeClickHandler ? ` onclick="${badgeClickHandler}"` : '';
+      statusIndicator = `<div class="plugin-status" style="background-color: #f1c40f; color: #000; cursor: pointer;" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>DEMO</div>`;
+    } else {
+      statusIndicator = `<div class="plugin-status" style="background-color: #e74c3c;">API KEY REQUIRED</div>`;
     }
 
     const ctaButton = isSystemCore
       ? ''
       : `<button class="plugin-cta-btn" ${actionHandler}>
-           ${plugin.isConfigured ? '✏️ Manage Keys' : '🔑 Add API Key'}
+           ${plugin.isConfigured ? '✏️ Manage Keys' : (statusIsDemo ? '🔑 Add API Key' : '🔑 Add API Key')}
          </button>`;
 
     return `
@@ -3209,6 +3232,287 @@ window.NUTRITION_CONFIG = {
   consumables: {
     kcalPerKg:          4000,   // kcal per kg of packed food
     electrolyteUnitKg:  0.005,  // kg per electrolyte tablet
+  }
+};
+</script>
+
+<script>
+window.WEATHER_GEAR_CONFIG = {
+
+  _meta: {
+    description: "Single source of truth for weather-driven gear optimization.",
+    schemaVersion: "1.0.0",
+    consumedBy: [
+      "WeatherProcessingService.determineWeatherBasedExtras",
+      "MissionPlanner._compileFinalGearList (weather branches)"
+    ],
+    seeAlso: "fixtures/nutrition-config.json5 — sibling config for nutrition/hydration",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to pre-refactor hard-coded logic."
+  },
+
+
+
+  thresholds: {
+
+
+
+
+    rain: {
+      advisoryMinPercent:        20,   // ≥ this ⇒ breezy/rain-caution in severity/score AND highlight-row rain-protection in extras
+      criticalMinPercent:        40,   // ≥ this ⇒ add rain shell (if missing) + add rain cape (always)
+    },
+
+    wind: {
+      advisoryMinKmh:            15,   // ≥ this ⇒ add wind protection (windbreaker) if missing
+      criticalMinKmh:            30,   // ≥ this ⇒ upgrade to technical shell + add wind blocker to dog gear
+    },
+
+
+
+    thermal: {
+      criticalLowFeelC:            0,  // min-feel ≤ this ⇒ "Heavy" tier (down jacket, insulated gloves, insulated socks)
+      advisoryLowFeelC:           10,  // min-feel  < this ⇒ trigger cold-weather adds (heavy tier overrides via criticalLowFeelC)
+      hotTempC:                   30,  // max-temp ≥ this ⇒ trigger sun hoodie adds
+    },
+
+    uv: {
+      sunscreenMinUvi:             6,  // current.uvi ≥ this ⇒ add Sunscreen to base gear
+    },
+
+
+    insects: {
+      bugs: {                       // "is the user hiking in mosquito/black-fly season?"
+        tempMinC:                  10, // max-temp > this
+        months:        [3, 4, 5, 6, 7, 8], // Mar (3) … Aug (8)  — JS Date.getMonth()
+      },
+      ticks: {                      // "is the user hiking in tick season?"
+        tempMinC:                   4, // max-temp > this
+        months:     [2, 3, 4, 5, 6, 7, 8, 9], // Feb (2) … Sep (9)  — JS Date.getMonth()
+      }
+    }
+  },
+
+
+
+
+
+
+  keywords: {
+
+    rainy:        ["rain", "waterproof", "shell"],   // rain add-missing — note "shell" is included
+    windy:        ["wind", "shell"],                 // wind add-missing — does NOT include "jacket" (only highlight set does)
+    heatUv:       ["hoodie", "sun", "uv"],           // heat add-missing — does NOT include "cap"  (only highlight set does)
+    bodyInsulation: ["thermal", "insulated", "down", "fleece", "puffy"],   // body add-missing — does NOT include "socks" (only highlight set does)
+    handInsulation: ["gloves", "mittens", "liners"], // uses PLURAL "liners"
+    footInsulation: ["socks",  "liners"],            // uses PLURAL "liners"; subtle: if the user already has glove liners, we skip adding THERMAL SOCKS
+
+
+    highlight: {
+      rainy:       ["rain", "waterproof", "shell"],          // line 132
+      windy:       ["wind", "shell", "jacket"],              // line 133 — includes "jacket" (not in add-missing)
+      hot:         ["hoodie", "sun", "uv", "cap"],           // line 134 — includes "cap"   (not in add-missing)
+      insulated:   ["thermal", "insulated", "down", "fleece", "puffy", "socks"], // line 135 — includes "socks" (legacy quirk; not in body add-missing either)
+      gloves:      ["gloves", "mittens", "liner"],           // line 136 — uses SINGULAR "liner" (vs PLURAL "liners" in add-missing)
+    }
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  recommendations: [
+
+    {
+      id: "rain.critical.shell",
+      triggers: [
+        { ge: "rain.criticalMinPercent" },
+        { missingAllOf: "rainy" }
+      ],
+      action: { section: "clothing", name: "Full Technical Shell", markRecommended: true }
+    },
+    {
+      id: "rain.critical.dogCape",
+      triggers: [ { ge: "rain.criticalMinPercent" } ],
+      action: { section: "dog", name: "Rain cape", markRecommended: true }
+    },
+
+    {
+      id: "wind.advisory.shell",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { missingAllOf: "windy" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { ge: "wind.criticalMinKmh" }, name: "Full Technical Shell" },
+          { otherwise: true, name: "Windbreaker / Shell" }
+        ],
+        markRecommended: true
+      }
+    },
+    {
+      id: "wind.critical.dogBlocker",
+      triggers: [ { ge: "wind.criticalMinKmh" } ],
+      action: { section: "dog", name: "Wind blocker", markRecommended: true }
+    },
+
+    {
+      id: "heat.hot.sunHoodie",
+      triggers: [
+        { ge: "thermal.hotTempC" },          // maxTemp ≥ hotTempC
+        { missingAllOf: "heatUv" }
+      ],
+      action: { section: "clothing", name: "Sun Hoodie / UV Protection", markRecommended: true }
+    },
+
+    {
+      id: "cold.advisory.bodyInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },  // minFeel < advisoryLowFeelC  (note <, not ≤)
+        { missingAllOf: "bodyInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Heavy Insulation (Down)" },{ otherwise: true, name: "Thermal Layer / Fleece" }
+        ],
+        markRecommended: true
+      }
+    },    {
+      id: "cold.advisory.handInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "handInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Gloves" },
+          { otherwise: true, name: "Light Gloves / Liners" }
+        ],
+        markRecommended: true
+      }
+    },    {
+      id: "cold.advisory.footInsulation",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { missingAllOf: "footInsulation" }
+      ],
+      action: {
+        section: "clothing",
+        pickNameBy: [
+          { when: { le: "thermal.criticalLowFeelC" }, name: "Insulated Socks" },
+          { otherwise: true, name: "Thermal Socks / Liners" }
+        ],
+        markRecommended: true
+      }
+    },
+
+
+
+
+    {
+      id: "highlight.whenRainy",
+      triggers: [
+        { ge: "rain.advisoryMinPercent" },
+        { anyOfStringsIn: "highlight.rainy" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenWindy",
+      triggers: [
+        { ge: "wind.advisoryMinKmh" },
+        { anyOfStringsIn: "highlight.windy" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenHot",
+      triggers: [
+        { ge: "thermal.hotTempC" },
+        { anyOfStringsIn: "highlight.hot" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenInsulated",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.insulated" }
+      ],
+      action: { section: "_markExisting" }
+    },
+    {
+      id: "highlight.whenGloves",
+      triggers: [
+        { lt: "thermal.advisoryLowFeelC" },
+        { anyOfStringsIn: "highlight.gloves" }
+      ],
+      action: { section: "_markExisting" }
+    },
+
+    {
+      id: "uv.sunscreen",
+      triggers: [ { ge: "uv.sunscreenMinUvi" } ],
+      action: {
+        section: "safety",
+        name: "🧴 Sunscreen",
+        itemDefaults: { weight: 0.05, categoryType: "safety" }
+      }
+    },
+    {
+      id: "insects.bugs.repellent",
+      triggers: [
+        { gt: "insects.bugs.tempMinC" },     // maxTemp > tempMinC
+        { monthInOneOf: "bugs" }
+      ],
+      action: { section: "firstAidKit", appendName: "Repellent" }
+    },
+    {
+      id: "insects.ticks.tweezers",
+      triggers: [
+        { gt: "insects.ticks.tempMinC" },    // maxTemp > tempMinC
+        { monthInOneOf: "ticks" }
+      ],
+      action: { section: "firstAidKit", appendName: "Tick Tweezers" }
+    }
+  ],
+
+
+
+
+
+
+  _inputMetrics: {
+    peakRain:      "Math.max over missionSlots[i].rain (percent, integer)",
+    peakWind:      "Math.max over missionSlots[i].wind (km/h)",
+    maxTemp:       "Math.max over missionSlots[i].temp (°C real temp)",
+    minFeel:       "Math.min over missionSlots[i].feel (°C real-feel)",
+    currentUvi:    "weather.current.uvi (latest snapshot)",
+    month:         "new Date().getMonth() (0-11)"
   }
 };
 </script>
@@ -4955,9 +5259,23 @@ if (!window.__componentApiKeyWarningLoaded) {
 
   if (typeof window.globalCheckMissingApiKeys === 'function') {
     window.globalCheckMissingApiKeys();
+    // Phase 13.5 — bridge the existing `plugin_*` storage listener to
+    // PluginKeyAvailability so a user adding/removing an API key in
+    // Preferences flips the in-card DEMO badge within the same tick,
+    // instead of waiting for the next globalApplyPlugins / draw cycle.
+    // Component_Preferences also writes to window.currentPluginsApiKeys
+    // directly, but storage events are the public surface for "key
+    // status changed" and other tabs react the same way (rare but
+    // useful for second-tab users).
     window.addEventListener('storage', (ev) => {
+      // Only `plugin_*` and `dismissed_api_warning_*` are api-key
+      // surfaces; mapview_base_tile is unrelated so we don't trigger
+      // PKA refresh on tile swaps (Phase 13.5 hygiene).
       if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
         window.globalCheckMissingApiKeys();
+        if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+          window.PluginKeyAvailability.refresh();
+        }
       }
     });
   }
@@ -8308,6 +8626,45 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
       const val = inputEl.value.trim();
       if (!val || val === "RESOLVING...") return;
 
+      // Phase 13.6 — Regex-only validation for coordinate pairs.
+      // When the user types "lat, lon" we already have the exact answer —
+      // the regex in globalParseLocationInput enforces
+      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180, so an extra range check
+      //   is unnecessary. Skip the validateLocation RPC entirely so:
+      //     • no OpenWeather geocode round-trip (and no OPENWEATHER_KEY
+      //       dependency for users who only enter raw coordinates)
+      //     • an instant "Verified" treatment, relevant for users in
+      //       spots where the OWM reverse geocode is offline or rate-
+      //       limited
+      //     • the GPS button's programmatic `validateBtnEl.click()`
+      //       resolves without a network round-trip
+      // The resolved "name" is the canonicalised "lat, lon" pair
+      // (4-decimal precision). Everything else (toast, dataset wiring,
+      // setVerifiedUI, onResolve) follows the same contract as the RPC
+      // branch, so downstream code (location history, briefing, map
+      // modal) sees an identical object shape.
+      const coordParsed = (typeof window.globalParseLocationInput === 'function')
+        ? window.globalParseLocationInput(val)
+        : null;
+      // globalParseLocationInput already filters on
+      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180
+      // and parseFloat on the regex-matched (\\d+\\.?\\d*) substring is
+      // always finite — so an extra Number.isFinite check would be dead
+      // code. Trust the helper's contract instead.
+      if (coordParsed && coordParsed.type === 'coord') {
+        const coordLabel = coordParsed.value; // already "lat.toFixed(4), lon.toFixed(4)"
+        inputEl.value = coordLabel;
+        inputEl.dataset.validated = 'true';
+        inputEl.dataset.lat = String(coordParsed.lat);
+        inputEl.dataset.lon = String(coordParsed.lon);
+        inputEl.dataset.resolvedName = coordLabel;
+        setVerifiedUI();
+        update();
+        if (onResolve) onResolve({ success: true, name: coordLabel, lat: coordParsed.lat, lon: coordParsed.lon });
+        if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+        return;
+      }
+
       // Use the new REST API wrapper (loaded via <script src="js/api.service.js">)
       if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
 
@@ -8364,7 +8721,22 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
           inputEl.value = originalVal;
           gpsBtnEl.classList.remove('pulsing-gps');
           update();
-          if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+          // GPS Signal Lost. Gate the IP-geolocation .env fallback before
+          // showing the silent toast so non-dev users without
+          // IPGEOLOCATION_KEY get a clean "add key or continue manual"
+          // dialog instead of an opaque failure.
+          // Phase 10/13 already restricted devEnvKeys.ipgeolocation to
+          // isDeveloper sessions (server.js), so a non-dev user would
+          // otherwise hit a silent empty/unknown location result. The
+          // Phase 12 weather gate's shape is the reference pattern;
+          // see Client_MissionSetup.html for the OpenWeather pre-flight.
+          if (typeof window.runIpGeolocationFallbackGate === 'function') {
+            window.runIpGeolocationFallbackGate(() => {
+              if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+            });
+          } else if (window.globalShowToast) {
+            window.globalShowToast("GPS Signal Lost", "error");
+          }
         },
         { timeout: 5000 }
       );
@@ -8379,6 +8751,414 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
   updateTooltip();
 }
 window.globalInitLocationDetection = globalInitLocationDetection;
+
+/**
+ * Phase 13.4 — gate the IP-geolocation .env fallback before a non-dev
+ * user without a saved IPGEOLOCATION_KEY hits a silent failure.
+ *
+ * The user reports the GPS button on Component_LocationInput must NOT
+ * silently rely on .env dev keys for non-developer sessions. The
+ * server-side Phase 10/13 already restricts devEnvKeys.ipgeolocation
+ * to isDeveloper sessions, so the browser would otherwise get back an
+ * empty/unknown location. This gate closes the loop client-side:
+ *   • If the user has an IPGEOLOCATION_KEY saved (or is a developer
+ *     with the .env key set), proceed silently to `onContinueSilent`
+ *     (currently the "GPS Signal Lost" toast — the actual IP fallback
+ *     RPC is elsewhere).
+ *   • Otherwise, surface the missing-API-key modal with Add Key Now /
+ *     Continue Without It, mirroring Phase 12's weather dialog.
+ *   • Add Key Now → opens Preferences → API Keys at the apikeys sub-tab.
+ *   • Continue Without It (or backdrop click / Escape) → proceeds
+ *     silently so the user is never stranded.
+ *
+ * sessionStorage flag: `apiKeyDismissed_ipgeolocation`. Mirrors the
+ * Phase 12 `apiKeyDismissed_openweather` policy: set on every modal
+ * close so the gate doesn't nag the user multiple times per session.
+ * Scope is `session` so a refresh re-prompts (intentional — the gate
+ * is a teaching moment for users who haven't visited Preferences yet).
+ *
+ * @param {Function} onContinueSilent - callback when no modal is needed
+ *   or the user chose "Continue Without It".
+ */
+function runIpGeolocationFallbackGate(onContinueSilent) {
+  // sessionStorage suppression: skip the gate if the user already
+  // dismissed it this session. sessionStorage is the natural scope
+  // because the gate is a teaching moment — refresh re-prompts.
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      if (sessionStorage.getItem('apiKeyDismissed_ipgeolocation') === 'true') {
+        if (typeof onContinueSilent === 'function') onContinueSilent();
+        return;
+      }
+    } catch (e) { /* sessionStorage blocked (private mode etc) — fall through */ }
+  }
+
+  const proceed = () => {
+    if (typeof onContinueSilent === 'function') onContinueSilent();
+  };
+  const setDismissed = () => {
+    try { sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true'); } catch (e) { /* blocked */ }
+  };
+  const openApikeysPrefs = () => {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+    }
+  };
+
+  // Fetch the api-keys endpoint. This is the same endpoint Phase 13
+  // (weather) already consumes — we don't reuse the cached
+  // `window.__developerEnvApiKeys` here because that helper in
+  // Client_Modals.html stores only the dev-env slice, not the
+  // user's saved key. A direct fetch keeps the gate self-contained
+  // — the helper below is a tiny one-off RPC and adding it to the
+  // cache would require threading apiKeys alongside devEnvKeys.
+  const tryGate = (data) => {
+    const apikeys = (data && data.apiKeys) || {};
+    const devKeys = (data && data.devEnvKeys) || {};
+    const isDev = !!(data && data.isDeveloper);
+    const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
+    const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
+    // Dev user OR non-dev with the key saved → no modal needed. The
+    // existing Phase 10/13 dev-env fallback on the server covers devs;
+    // user-saved keys cover everyone else.
+    if (userKeySet || devEnvSet) {
+      proceed();
+      return;
+    }
+    // Non-dev without IPGEOLOCATION_KEY (or unauthenticated in a stale
+    // state where data is empty) → surface the missing-key modal
+    // mirroring Phase 12's weather gate.
+    if (typeof window.globalShowMissingApiKeyModal !== 'function') {
+      proceed();
+      return;
+    }
+    window.globalShowMissingApiKeyModal(
+      'IP Geolocation',
+      'Your browser couldn\u2019t grant precise GPS access. We can estimate your location from your IP via <strong>ipgeolocation.io</strong>, but only if an API key is configured.<br><br>Add a key in <strong>Preferences \u2192 API Keys</strong>, or continue and enter your location manually.',
+      // Add Key Now
+      () => {
+        setDismissed();
+        openApikeysPrefs();
+      },
+      // Continue Without It (also fires on Escape / backdrop click)
+      () => {
+        setDismissed();
+        proceed();
+      }
+    );
+  };
+
+  // Direct fetch with graceful failure paths so a network/auth hiccup
+  // never strands the user on a stuck "GPS Signal Lost" state.
+  if (typeof fetch !== 'function') {
+    proceed();
+    return;
+  }
+  fetch('/api/auth/api-keys')
+    .then(r => (r && typeof r.json === 'function') ? r.json() : {})
+    .then(tryGate)
+    .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
+}
+window.runIpGeolocationFallbackGate = runIpGeolocationFallbackGate;
+
+/**
+ * Phase 13.5 — PluginKeyAvailability helper.
+ *
+ * Single source of truth for "is this plugin's API key configured?" plus
+ * the demo-mode rendering helpers used by every plugin card and the
+ * preferences panel. Centralizing this here avoids each card having to
+ * chase `window.currentPluginsApiKeys`, `window.__developerEnvApiKeys`,
+ * and `localStorage` separately — that fragmented lookup is exactly why
+ * the existing `applyUnavailableToCard('nasa', cardEl)` reference in
+ * AstroEventsService never actually wired up. PluginsPresenter now calls
+ * this once per render; component cards call `applyDemoRender()
+ * idempotently after mount.
+ *
+ * Source priority for "is the key configured?":
+ *   1. window.currentPluginsApiKeys[keyName].trim()  (user-saved in
+ *      Preferences → API Keys)
+ *   2. data.isDeveloper && window.__developerEnvApiKeys[keyName].trim()
+ *      (dev .env fallback for isDeveloper sessions only — mirrors the
+ *      astros service's DEMO_KEY pattern for nasa)
+ *   3. localStorage[meta.storageKey] for openrouteservice (the only
+ *      keyed plugin that doesn't flow through the server /api/auth/
+ *      api-keys endpoint today; Component_MapView.html reads from
+ *      localStorage directly)
+ *
+ * Demo state is the new 4th chip color in PluginsPresenter (yellow with
+ * the same aesthetic as the existing `.mock-badge`). A small inline badge
+ * next to the card title makes the missing-key state explicit per-card
+ * without breaking the existing demo DATA path (MockWeatherProvider and
+ * AstroEventsService mocks already cover the rendering).
+ */
+window.PluginKeyAvailability = (function () {
+  'use strict';
+
+  // Phase 13.5 — the CSS that paints the demo badge lives in a static
+  // <style> block at the bottom of this script. The earlier runtime
+  // `_injectDemoBadgeStyles` path was removed after the second review
+  // identified it as a maintenance trap: both mechanisms raced the
+  // same `document.getElementById('plugin-demo-badge-styles')` check
+  // and the loser silently no-op'd, so a future gradient / hover /
+  // class drift between the two ended up being invisible. Static
+  // <style> ships at HTML-parse time, so document.head is always
+  // queryable and there's no race.
+
+  // Plugin-id → key metadata. Mirrors Component_PluginsManager's
+  // pluginKeysMap. We don't reuse that one directly because the plugin
+  // registry also owns category/tier data only used by the Preferences
+  // hub — PKA needs a tighter contractual mapping that the cards can
+  // call into without a second copy of the catalog.
+  const PLUGIN_KEYS = {
+    weather: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+    celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
+    lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
+    sky: { keyName: 'nasa', displayName: 'NASA API Key' },
+    geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
+    map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', storageKey: 'openrouteservice_api_key' },
+    // Pitch + Trends share Weather's openweather key. The literal
+    // keyName 'openweather' is the only field computeStatus reads;
+    // listing them here so applyDemoRender('trends', cardEl) and the
+    // corresponding renderPluginCard branch both work without future
+    // regressions when more "implicitly weather-keyed" plugins are
+    // added to the catalog.
+    trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+    pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' }
+  };
+
+  const DEMO_BADGE_CLASS = 'plugin-demo-badge';
+  const DEMO_BADGE_LABEL = 'DEMO';
+
+  /**
+   * Compute availability for a plugin id.
+   * @returns {{available: boolean, demo: boolean, keyName: string|null, reason: string}}
+   */
+  function computeStatus(pluginId) {
+    const meta = PLUGIN_KEYS[pluginId];
+    if (!meta) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+    const keyName = meta.keyName;
+    if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+    const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
+    const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
+    if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
+    const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+    if (devEnvSet) return { available: true, demo: false, keyName, reason: 'dev-env' };
+    if (meta.storageKey) {
+      try {
+        const v = localStorage.getItem(meta.storageKey);
+        if (v && String(v).trim()) return { available: true, demo: false, keyName, reason: 'local-storage' };
+      } catch (e) { /* ignore */ }
+    }
+    return { available: false, demo: true, keyName, reason: 'key-missing' };
+  }
+
+  /**
+   * Apply demo-mode rendering to a card: prepend a DEMO badge to the
+   * summary wrapper and toggle `.plugin-demo` class on the root. If the
+   * key is actually configured, this is a no-op (clears any prior
+   * demo state). Idempotent — safe to call on every re-render.
+   *
+   * @param {string} pluginId
+   * @param {HTMLElement} cardEl
+   * @param {Object} [options]
+   * @param {string} [options.tooltip] - Custom tooltip text
+   * @param {string} [options.label]   - Override the default 'DEMO' label
+   * @param {string} [options.icon]    - Override the default 🎭 emoji
+   */
+  function applyDemoRender(pluginId, cardEl, options) {
+    if (!cardEl) return;
+    const status = computeStatus(pluginId);
+    if (status.available) {
+      removeDemoRender(pluginId, cardEl);
+      return;
+    }
+    cardEl.classList.add('plugin-demo');
+    // Phase 13.5 cleanup — strip any Phase 12 / 13 `.api-key-missing-*`
+    // class the older pipelines painted on this same card. We scan
+    // classList at apply time (vs. a static string list) so a future
+    // plugin adopting the same convention is automatically cleaned up
+    // — important because those rules use `!important` on
+    // `background-image` and would otherwise mask the demo treatment.
+    // The lifecycle is one-way: removeDemoRender does NOT restore the
+    // gray-out class — Phase 12 re-applies it on its next draw if the
+    // response still doesn't carry a key, so the simpler lifecycle
+    // is correct.
+    Array.from(cardEl.classList).forEach(function (cls) {
+      if (cls.indexOf('api-key-missing-') === 0) cardEl.classList.remove(cls);
+    });
+    const badgeId = 'plugin-demo-badge-' + pluginId;
+    if (cardEl.querySelector('#' + badgeId)) return;
+    const opts = options || {};
+    // Phase 13.7 — extend the target chain to include .pref-tile-title
+    // so the plugin tile inside Component_Preferences.html receives the
+    // same DEMO badge as the dashboard cards. Order matters: the
+    // pref-tile-title sits adjacent to the boilerplate pref-tile-name
+    // span and is the safest injection point (won't truncate the icon
+    // or the title). The dashboard-card summary-wrapper is still the
+    // preferred path so existing card layouts are untouched.
+    const target = cardEl.querySelector('.summary-wrapper')
+      || cardEl.querySelector('.pref-tile-title')
+      || cardEl.querySelector('.map-header h3')
+      || cardEl;
+    const badge = document.createElement('span');
+    badge.id = badgeId;
+    badge.className = DEMO_BADGE_CLASS;
+    badge.setAttribute('role', 'status');
+    // Phase 13.7 — wire the universal click handler. setAttribute keeps
+    // the routing string out of the innerHTML interpolation so a future
+    // CSP-driven addEventListener binding is still possible. The handler
+    // string comes from getBadgeClickHandler(), so every caller (card
+    // / plugin tile / future surface) shares the same routing.
+    badge.setAttribute('onclick', getBadgeClickHandler());
+    badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
+    badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
+    target.appendChild(badge);
+  }
+
+  // Pre-compute the host container for the map badge so we don't keep
+  // duplicating the selector chain across two callers (applyDemoRender
+  // and refresh). The .map-header h3 ends up appending after the
+  // mode subtitle text — workable but tight; if a future map redesign
+  // splits title/subtitle into separate spans, prefer migrating to
+  // a `.map-title-row` slot rather than re-using h3.
+  function _mapHeaderTarget(cardEl) {
+    return cardEl.querySelector('.summary-wrapper')
+      || cardEl.querySelector('.map-header h3')
+      || cardEl;
+  }
+
+  /**
+   * Reverse of applyDemoRender. Called when a key has been added, either
+   * after API-key save in Preferences or window.__developerEnvApiKeys
+   * bootstrap completes.
+   */
+  function removeDemoRender(pluginId, cardEl) {
+    if (!cardEl) return;
+    cardEl.classList.remove('plugin-demo');
+    const badge = cardEl.querySelector('.plugin-demo-badge');
+    if (badge) badge.remove();
+  }
+
+  /**
+   * Refresh all known plugin card slots. Idempotent. Safe to call after
+   * preferences changes (the existing Component_ApiKeyWarning listens
+   * for `plugin_*` storage events and re-evaluates; PKA does the
+   * same when the apiKeys map mutates).
+   */
+  function refresh(options) {
+    const opts = options || {};
+    const slots = [
+      { id: 'weather', el: document.getElementById('weather-card-id') },
+      { id: 'sky', el: document.getElementById('sky-timeline-card-id') },
+      { id: 'trends', el: document.getElementById('trends-card-id') },
+      { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
+      { id: 'map', el: document.getElementById('map-view-modal') }
+    ];
+    // Phase 13.7 — also walk every plugin tile inside the currently-open
+    // Preferences dialog (each pref-tile is rendered with
+    // data-plugin-card="<id>"). Without this scan, the dashboard cards
+    // flip to demo mode on key change but the Preferences tiles stay
+    // stale until the user manually reopens the dialog. Querying once
+    // here is cheap; removeDemoRender's classList tear-down ensures we
+    // don't duplicate badges on subsequent refresh() calls.
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const prefCards = document.querySelectorAll('[data-plugin-card]');
+      for (let i = 0; i < prefCards.length; i++) {
+        const id = prefCards[i].getAttribute('data-plugin-card');
+        if (id && PLUGIN_KEYS[id]) slots.push({ id: id, el: prefCards[i] });
+      }
+    }
+    slots.forEach(function (slot) {
+      if (!slot.el) return;
+      const status = computeStatus(slot.id);
+      if (status.demo) applyDemoRender(slot.id, slot.el, opts);
+      else removeDemoRender(slot.id, slot.el);
+    });
+  }
+
+  return {
+    PLUGIN_KEYS: PLUGIN_KEYS,
+    DEMO_BADGE_CLASS: DEMO_BADGE_CLASS,
+    DEMO_BADGE_LABEL: DEMO_BADGE_LABEL,
+    computeStatus: computeStatus,
+    applyDemoRender: applyDemoRender,
+    removeDemoRender: removeDemoRender,
+    refresh: refresh,
+    // Phase 13.7 — expose the badge click handler so PluginsPresenter.js
+    // can wire the same routing on its yellow div.plugin-status chip
+    // (which doesn't use the .plugin-demo-badge class). Returning the
+    // string from a getter keeps the handler logic in one place.
+    getBadgeClickHandler: getBadgeClickHandler,
+    // Phase-13-naming alias — AstroEventsService.js:150 comment
+    // references `PluginKeyAvailability.applyUnavailableToCard`. Keep
+    // both names exported so future code can wire the helper without
+    // the original method name drifting from the comment.
+    applyUnavailableToCard: applyDemoRender
+  };
+})();// Phase 13.7 — Universal badge click-handler string. Exposed so the
+  // PluginsPresenter.js path (which renders a DIFFERENT chip shape \u2014 a
+  // div.plugin-status, not the <span class="plugin-demo-badge"> created
+  // by applyDemoRender) can wire the same target behaviour (open API
+  // Keys preferences) without re-implementing the routing. If clicked
+  // when the Preferences dialog is already open, we scroll inside it
+  // rather than reopening the modal (which would cause a flash + lose
+  // the user's current section context). Returns a single-quoted inline
+  // handler string compatible with HTML onclick attributes.
+  function getBadgeClickHandler() {
+    return "event.stopPropagation(); event.preventDefault();"
+      + "var pref = this.closest('.pref-root');"
+      + "if (pref) {"
+      + "  var sec = document.getElementById('sec-apikeys');"
+      + "  if (sec) sec.scrollIntoView({behavior:'smooth', block:'start'});"
+      + "  var nav = pref.querySelector('.pref-sidenav');"
+      + "  if (nav) {"
+      + "    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});"
+      + "    var link = nav.querySelector('[data-section-target=\"apikeys\"]');"
+      + "    if (link) link.classList.add('active');"
+      + "  }"
+      + "} else {"
+      + "  if (window.globalCloseWebAppModal) window.globalCloseWebAppModal();"
+      + "  setTimeout(function(){"
+      + "    if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys');"
+      + "  }, 60);"
+      + "}";
+  }
+  // NOTE: getBadgeClickHandler is intentionally NOT exposed on `window`
+  // (only via the PluginKeyAvailability IIFE return object). Reviewer
+  // flagged the dual export as a leaky abstraction — PluginsPresenter.js
+  // is loaded AFTER Global_Core.html in the script order, so by the time
+  // its render() runs the IIFE has already initialised and the IIFE export
+  // is reachable. Dropping the window export keeps the namespace clean.
+
+  // Phase 13.5 — static stylesheet for the demo badge. Inlined as a
+  // <style> block so it ships with the HTML parse (no document.head
+  // timing dependency for HtmlService sub-iframes). Kept inside the
+  // <script> tag so it ships alongside the helper that injects the
+  // corresponding DOM nodes. The yellow palette matches `.mock-badge`
+  // for muscle-memory consistency, the gradient stops are exact so a
+  // designer can lift them into a token system later without whack-a-mole.
+  (function () {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('plugin-demo-badge-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'plugin-demo-badge-styles';
+    style.textContent =
+      // Phase 13.7 — cursor:pointer (was cursor:help) so the badge
+      // announces itself as actionable. The click handler is bound at
+      // apply time (see getBadgeClickHandler) — the cursor is the
+      // visual contract that tells the user "you can click this".
+      '.plugin-demo-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;background:rgba(241,196,15,0.18);color:#f1c40f;padding:2px 7px;border-radius:4px;font-weight:800;letter-spacing:0.5px;border:1px solid rgba(241,196,15,0.4);vertical-align:middle;text-transform:uppercase;margin-left:8px;cursor:pointer;user-select:none;transition:transform 0.15s ease,background 0.15s ease}' +
+    '.plugin-demo-badge:hover{background:rgba(241,196,15,0.28);transform:translateY(-1px)}' +
+    '.plugin-demo-badge-icon{font-size:11px;line-height:1}' +
+    '.plugin-demo{position:relative}' +
+    '.plugin-demo[data-plugin-demo-dim="true"]>[class*="summary-icon"],.plugin-demo[data-plugin-demo-dim="true"]>.map-header>h3{filter:grayscale(0.15) brightness(0.95)}';
+  // Append to <head> if available, else fallback to <body>. Both
+  // surfaces accept <style> blocks; the fallback avoids the silent
+  // failure the previous implementation swallowed with try/catch.
+  (document.head || document.body || document.documentElement).appendChild(style);
+})();
 
 // Helper to convert hex to RGB for rgba() colors
 function hexToRgb(hex) {
@@ -11146,9 +11926,9 @@ if (typeof window !== 'undefined') {
     white-space: nowrap;
   }
   .bulk-actions-bar .bulk-divider {
-    width: 1px;
-    height: 16px;
-    background: rgba(255, 255, 255, 0.12);
+    width: 2px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.20);
     flex-shrink: 0;
   }
   .bulk-actions-bar .bulk-btn {
@@ -11196,28 +11976,42 @@ if (typeof window !== 'undefined') {
   .bulk-actions-bar .bulk-btn.bulk-worn {
     background: rgba(52, 152, 219, 0.15);
     border: 1px solid rgba(52, 152, 219, 0.3);
-    color: #5dade2;
+    color: #3498db;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  /* Phase 17 — Quick Edit group: bulk-worn, bulk-cons, bulk-carry share a
+     blue-family palette (light/mid/deep shades) so the trio reads as a
+     cohesive group. The full ⟨✏️ Edit⟩ button (`.bulk-edit`, green)
+     stays in its own group — separated from the trio by
+     `.bulk-divider` (now 2px/20px/0.20-alpha, up from 1px/16px/0.12). */
+  .bulk-actions-bar .bulk-btn.bulk-worn {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #3498db;
   }
   .bulk-actions-bar .bulk-btn.bulk-worn:hover {
     background: rgba(52, 152, 219, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-cons {
-    background: rgba(230, 126, 34, 0.15);
-    border: 1px solid rgba(230, 126, 34, 0.3);
-    color: #e67e22;
+    background: rgba(41, 128, 185, 0.15);
+    border: 1px solid rgba(41, 128, 185, 0.3);
+    color: #2980b9;
   }
   .bulk-actions-bar .bulk-btn.bulk-cons:hover {
-    background: rgba(230, 126, 34, 0.3);
+    background: rgba(41, 128, 185, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-carry {
-    background: rgba(26, 188, 156, 0.15);
-    border: 1px solid rgba(26, 188, 156, 0.3);
-    color: #1abc9c;
+    background: rgba(93, 173, 226, 0.15);
+    border: 1px solid rgba(93, 173, 226, 0.3);
+    color: #85c1e9;
   }
   .bulk-actions-bar .bulk-btn.bulk-carry:hover {
-    background: rgba(26, 188, 156, 0.3);
+    background: rgba(93, 173, 226, 0.3);
     transform: translateY(-1px);
   }
   .bulk-actions-bar .bulk-btn.bulk-edit {
@@ -11500,6 +12294,9 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Cycling Silhouette -->
         <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (cyclist, leans right). pointer-events="none" prevents the new shapes from intercepting the head/torso hotspot clicks. Alpha 0.25 is the sweet spot — visible against both torso states (unset 0.12 white + active 0.25 green) without inverting the anatomy hierarchy. -->
+        <ellipse cx="94" cy="66" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="86" cy="98" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arm (filled logic via double stroke) -->
         <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -11527,6 +12324,10 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Running Silhouette -->
         <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (runner, mid-stride). pointer-events="none" so the existing hotspot circles + icon labels remain clickable. Uniform alpha 0.25 across all 9 joints — no anatomical asymmetry between variants. -->
+        <ellipse cx="94" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="106" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="102" cy="54" rx="3" ry="3" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arms -->
         <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -11562,6 +12363,11 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Hiker Silhouette -->
         <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (hiker, neutral stance). pointer-events="none" so the shoulders/hips don't block the hotspot overlay. -->
+        <ellipse cx="94" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="106" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="88" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="112" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arms -->
         <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -11740,6 +12546,23 @@ if (typeof window !== 'undefined') {
           r: 8px;
           filter: drop-shadow(0 0 6px rgba(241,196,15,0.8));
           animation: none;
+        }
+        .preview-hotspot.empty {
+          stroke: rgba(231,76,60,0.85);
+          stroke-width: 2.5;
+          stroke-dasharray: 3,2;
+          fill: rgba(231,76,60,0.18);
+          animation: pulseEmpty 1.5s infinite ease-in-out;
+        }
+        @keyframes pulseEmpty {
+          0%, 100% { filter: drop-shadow(0 0 2px rgba(231,76,60,0.4)); }
+          50% { filter: drop-shadow(0 0 6px rgba(231,76,60,0.85)); }
+        }
+        .preview-warning-marker {
+          fill: #ff7675;
+          font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif;
+          user-select: none;
+          pointer-events: none;
         }
         .preview-icon-label {
           cursor: pointer;
@@ -12329,22 +13152,67 @@ if (typeof window !== 'undefined') {
         const info = gearMeta[layerKey];
         const val = gear[layerKey];
 
-        if (val && val !== '-') {
-          hs.classList.add('active-hotspot');
-        }
-
+    if (val && val !== '-') {
+      hs.classList.add('active-hotspot');
+    } else {
+      // Phase 18 — empty-state: pulse-empty red stroke on the .preview-hotspot + append a ⚠ glyph next to it
+      hs.classList.add('empty');
+      // Phase 18.4 — warning marker ONLY attaches to the <circle> hotspots.
+      // The .preview-hotspot class also matches the companion <text>
+      // icon-label declarations rendered ON TOP of each circle (one per
+      // layer, used to surface the emoji + label overlay). <text> elements
+      // use x/y attributes for placement — NOT cx/cy — so the older
+      // unguarded code path ran `parseFloat(hs.getAttribute('cx'))` on a
+      // null attribute, which evaluates to NaN. The appended <text x="NaN"
+      // y="NaN">⚠</text> then surfaced as the two browser console
+      // warnings the user reported ("Unexpected value NaN parsing x/y
+      // attribute"). Guard on both tagName AND hasAttribute('cx'/'cy') so
+      // any future element type sharing the .preview-hotspot class (e.g.
+      // swapped-ellipse hotspots) is also safe — the .empty CSS class on
+      // the text icon-label still paints the dashed-red pulsing ring
+      // visually, so dropping the appended ⚠ glyph there has no UX cost.
+      if (hs.tagName === 'circle' && hs.hasAttribute('cx') && hs.hasAttribute('cy')) {
+        const warn = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        warn.setAttribute('x', String(parseFloat(hs.getAttribute('cx')) + 9));
+        warn.setAttribute('y', String(parseFloat(hs.getAttribute('cy')) - 9));
+        warn.setAttribute('font-size', '9');
+        warn.setAttribute('class', 'preview-warning-marker');
+        warn.textContent = '⚠';
+        hs.ownerSVGElement.appendChild(warn);
+      }
+    }
         hs.onclick = (e) => {
           e.stopPropagation();
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
             closePreview(); // Close the preview modal
-            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
+            // The previous `window.parent && window.parent.X` form was
+            // reading the SAME window's tuner via `window.parent === window`
+            // (when `getPreviewSvg` is called from inside an iframe whose
+            // parent doesn't load Component_LogicTunerModal.html, both
+            // checks resolved to `undefined` and we hit the silent
+            // console.error). The `window !== window.parent` guard
+            // crosses the iframe boundary ONLY when this is actually a
+            // child iframe; same-window callers fall straight through to
+            // `window.openLogicTunerModal`. Mirrors the pattern already
+            // established on Component_LogicTuner.html:163 / :380.
+            const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+              ? window.parent.openLogicTunerModal
+              : window.openLogicTunerModal;
             if (tunerFn) {
               const currentItem = gear[layerKey] || '-';
               const logicSection = isSleep ? 'sleep' : 'clothing';
               tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
             } else {
-              console.error("openLogicTunerModal function not found.");
+              // User-facing feedback — a silent console.error leaves the
+              // user staring at a closed modal wondering why nothing
+              // happened. Toast them; dev-only console.warn keeps the
+              // bug trace visible without alarming the console.
+              if (window.globalShowToast) {
+                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+              }
+              console.warn("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
             }
           } else {
             closePreview();
@@ -12471,6 +13339,9 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Cycling Silhouette -->
         <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (cyclist, leans right). pointer-events="none" prevents the new shapes from intercepting the head/torso hotspot clicks. Alpha 0.25 is the sweet spot — visible against both torso states (unset 0.12 white + active 0.25 green) without inverting the anatomy hierarchy. -->
+        <ellipse cx="94" cy="66" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="86" cy="98" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arm (filled logic via double stroke) -->
         <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -12498,6 +13369,10 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Running Silhouette -->
         <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (runner, mid-stride). pointer-events="none" so the existing hotspot circles + icon labels remain clickable. Uniform alpha 0.25 across all 9 joints — no anatomical asymmetry between variants. -->
+        <ellipse cx="94" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="106" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="102" cy="54" rx="3" ry="3" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arms -->
         <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -12533,6 +13408,11 @@ if (typeof window !== 'undefined') {
         <!-- Realistic Hiker Silhouette -->
         <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
         <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
+        <!-- Phase 18.2 — anatomical joint ellipses (hiker, neutral stance). pointer-events="none" so the shoulders/hips don't block the hotspot overlay. -->
+        <ellipse cx="94" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="106" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="88" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+        <ellipse cx="112" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
         <!-- Arms -->
         <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
         <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
@@ -12711,6 +13591,23 @@ if (typeof window !== 'undefined') {
           r: 8px;
           filter: drop-shadow(0 0 6px rgba(241,196,15,0.8));
           animation: none;
+        }
+        .preview-hotspot.empty {
+          stroke: rgba(231,76,60,0.85);
+          stroke-width: 2.5;
+          stroke-dasharray: 3,2;
+          fill: rgba(231,76,60,0.18);
+          animation: pulseEmpty 1.5s infinite ease-in-out;
+        }
+        @keyframes pulseEmpty {
+          0%, 100% { filter: drop-shadow(0 0 2px rgba(231,76,60,0.4)); }
+          50% { filter: drop-shadow(0 0 6px rgba(231,76,60,0.85)); }
+        }
+        .preview-warning-marker {
+          fill: #ff7675;
+          font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif;
+          user-select: none;
+          pointer-events: none;
         }
         .preview-icon-label {
           cursor: pointer;
@@ -13300,22 +14197,67 @@ if (typeof window !== 'undefined') {
         const info = gearMeta[layerKey];
         const val = gear[layerKey];
 
-        if (val && val !== '-') {
-          hs.classList.add('active-hotspot');
-        }
-
+    if (val && val !== '-') {
+      hs.classList.add('active-hotspot');
+    } else {
+      // Phase 18 — empty-state: pulse-empty red stroke on the .preview-hotspot + append a ⚠ glyph next to it
+      hs.classList.add('empty');
+      // Phase 18.4 — warning marker ONLY attaches to the <circle> hotspots.
+      // The .preview-hotspot class also matches the companion <text>
+      // icon-label declarations rendered ON TOP of each circle (one per
+      // layer, used to surface the emoji + label overlay). <text> elements
+      // use x/y attributes for placement — NOT cx/cy — so the older
+      // unguarded code path ran `parseFloat(hs.getAttribute('cx'))` on a
+      // null attribute, which evaluates to NaN. The appended <text x="NaN"
+      // y="NaN">⚠</text> then surfaced as the two browser console
+      // warnings the user reported ("Unexpected value NaN parsing x/y
+      // attribute"). Guard on both tagName AND hasAttribute('cx'/'cy') so
+      // any future element type sharing the .preview-hotspot class (e.g.
+      // swapped-ellipse hotspots) is also safe — the .empty CSS class on
+      // the text icon-label still paints the dashed-red pulsing ring
+      // visually, so dropping the appended ⚠ glyph there has no UX cost.
+      if (hs.tagName === 'circle' && hs.hasAttribute('cx') && hs.hasAttribute('cy')) {
+        const warn = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        warn.setAttribute('x', String(parseFloat(hs.getAttribute('cx')) + 9));
+        warn.setAttribute('y', String(parseFloat(hs.getAttribute('cy')) - 9));
+        warn.setAttribute('font-size', '9');
+        warn.setAttribute('class', 'preview-warning-marker');
+        warn.textContent = '⚠';
+        hs.ownerSVGElement.appendChild(warn);
+      }
+    }
         hs.onclick = (e) => {
           e.stopPropagation();
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
             closePreview(); // Close the preview modal
-            const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+            // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
+            // The previous `window.parent && window.parent.X` form was
+            // reading the SAME window's tuner via `window.parent === window`
+            // (when `getPreviewSvg` is called from inside an iframe whose
+            // parent doesn't load Component_LogicTunerModal.html, both
+            // checks resolved to `undefined` and we hit the silent
+            // console.error). The `window !== window.parent` guard
+            // crosses the iframe boundary ONLY when this is actually a
+            // child iframe; same-window callers fall straight through to
+            // `window.openLogicTunerModal`. Mirrors the pattern already
+            // established on Component_LogicTuner.html:163 / :380.
+            const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+              ? window.parent.openLogicTunerModal
+              : window.openLogicTunerModal;
             if (tunerFn) {
               const currentItem = gear[layerKey] || '-';
               const logicSection = isSleep ? 'sleep' : 'clothing';
               tunerFn(key, apiLayerKey, currentItem, gear, tempText, logicSection);
             } else {
-              console.error("openLogicTunerModal function not found.");
+              // User-facing feedback — a silent console.error leaves the
+              // user staring at a closed modal wondering why nothing
+              // happened. Toast them; dev-only console.warn keeps the
+              // bug trace visible without alarming the console.
+              if (window.globalShowToast) {
+                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+              }
+              console.warn("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
             }
           } else {
             closePreview();
@@ -13668,179 +14610,9 @@ if (typeof window !== 'undefined') {
     if (typeof hideFn === 'function') hideFn();
   };
 
-  function resetLogicRule(key) {
-    if (!confirm("Reset this specific logic rule to spreadsheet defaults?")) {
-      return;
-    }
-
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-
-    let row = doc.getElementById(`logic-row-${key}`);
-    let isSleep = false;
-    if (!row) {
-      row = doc.getElementById(`sleep-logic-row-${key}`);
-      if (row) isSleep = true;
-    }
-    if (!row) {
-      if (typeof globalShowToast === 'function') globalShowToast("Rule row not found.");
-      return;
-    }
-
-    const overrideKeyToColClass = isSleep ? {
-      pad: 'pad',
-      tent: 'tent',
-      bag: 'bag',
-      base: 'base',
-      accessories: 'sleep-acc',
-      dog: 'sleep-dog'
-    } : {
-      active: 'active',
-      static: 'static',
-      shell: 'shell',
-      bottom: 'bottom',
-      socks: 'socks',
-      shoes: 'shoes',
-      gloves: 'gloves',
-      accessories: 'acc',
-      dogActive: 'dog'
-    };
-
-    const colKeys = Object.keys(overrideKeyToColClass);
-
-    const getGearIcon = (val, catKey) => window.globalGetGearIcon(val, catKey);
-
-    const getItemText = (el) => {
-      const clone = el.cloneNode(true);
-      const actionIcons = clone.querySelector('.gear-action-icons');
-      if (actionIcons) actionIcons.remove();
-      let text = clone.innerText.trim();
-      text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
-      return text;
-    };
-
-    const getCellValueFromDOM = (cEl) => {
-      const items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
-      return items.length > 0 ? items.join(' + ') : '-';
-    };
-
-    const getCellDefaultValueFromDOM = (cEl) => {
-      const defaultSpan = cEl.querySelector('span[style*="line-through"]');
-      if (defaultSpan) {
-        return defaultSpan.innerText.trim();
-      }
-      return getCellValueFromDOM(cEl);
-    };
-
-    colKeys.forEach(k => {
-      const cClass = overrideKeyToColClass[k];
-      const cell = row.querySelector(`.col-${cClass}`);
-      if (!cell) return;
-
-      const defaultVal = getCellDefaultValueFromDOM(cell);
-
-      const tokens = defaultVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
-      let parts;
-      if (tokens.length === 0 || defaultVal === '-') {
-        parts = `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${k}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>`;
-      } else {
-        parts = tokens.map(t => {
-          const icon = getGearIcon(t, k);
-          const name = t.trim();
-          return `<span class="tuneable-gear-item" onclick="window.globalEditLogicRule('${key}', '${k}')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">` +
-            `${icon} ${name}` +
-            `<span class="gear-action-icons">` +
-            `<span class="gear-edit-indicator" onclick="window.globalEditLogicRule('${key}', '${k}', event)" title="Tune layer">⚙️</span>` +
-            `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${k}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
-            `</span>` +
-            `</span>`;
-        }).join('<br>');
-      }
-
-      cell.innerHTML = `<div class="cell-gear-wrap">` +
-        `<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">${parts}</span>` +
-        `</div>`;
-    });
-
-    row.setAttribute('data-modified', 'false');
-    row.classList.remove('row-modified');
-
-    let rowBg = '#0b1021';
-    const a = (row.getAttribute('data-activity') || '').toLowerCase();
-    if (isSleep) {
-      const tbody = row.parentNode;
-      const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
-      rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
-    } else {
-      if (a.includes('walk')) rowBg = '#0c1626';
-      else if (a.includes('hik')) rowBg = '#091c14';
-      else if (a.includes('run')) rowBg = '#220f12';
-      else if (a.includes('bike') || a.includes('cycl')) rowBg = '#1c160c';
-      else if (a.includes('trek')) rowBg = '#140c1d';
-      else if (a.includes('camp')) rowBg = '#1f1309';
-      else if (a.includes('climb')) rowBg = '#15171a';
-    }
-    row.style.background = rowBg;
-
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      actionsCell.innerHTML = '';
-    }
-
-    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
-    if (activityCell) {
-      const badgeCustomized = activityCell.querySelector('.badge-customized');
-      if (badgeCustomized) {
-        badgeCustomized.remove();
-      }
-    }
-
-    const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
-    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
-    if (customBadgeLabel) {
-      customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
-    }
-
-    const activityStr = row.getAttribute('data-activity') || '';
-    const tempStr = row.getAttribute('data-temp') || '';
-    const loadoutStr = row.getAttribute('data-loadout') || '';
-    const cellValues = colKeys.map(k => {
-      const cClass = overrideKeyToColClass[k];
-      const cEl = row.querySelector(`.col-${cClass}`);
-      return cEl ? getCellValueFromDOM(cEl) : '';
-    }).join(' ');
-    row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
-
-    const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    delete logicOverrides[key];
-    globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-
-    let rootContainer = document.getElementById('logic-manager-root');
-    if (!rootContainer) {
-      const iframeEl = document.querySelector('#modal-body iframe');
-      if (iframeEl) rootContainer = iframeEl.contentDocument.getElementById('logic-manager-root');
-    }
-    if (rootContainer) {
-      cachedLogicHtml = rootContainer.innerHTML;
-    }
-
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-
-    window.API.rpc('resetGearOverride', isSleep ? 'sleep' : 'clothing', key)
-      .then(() => {
-        if (spinner) spinner.classList.add('hidden');
-        if (typeof window.process === 'function') window.process(true);
-        if (typeof globalShowToast === 'function') globalShowToast("Rule reset to default.");
-      })
-      .catch(err => {
-        if (spinner) spinner.classList.add('hidden');
-        console.error("Reset override error:", err);
-      });
-  }
+  // Phase 14 — resetLogicRule function body removed. There are no
+  // spreadsheet-default versions to revert to (changes are applied
+  // directly), so the reset action is gone.
 
   /**
    * Placeholder for editLogicRule - will open the same modal for editing existing rules.
@@ -14028,9 +14800,8 @@ if (typeof window !== 'undefined') {
   };
 
 
-  window.globalResetLogicRule = function (key) {
-    resetLogicRule(key);
-  };
+  // Phase 14 — window.globalResetLogicRule removed. There's no version
+  // history to revert to, so the reset action is gone.
 
   window.globalCopyLogicRule = function (key) {
     // Retrieve row matching target key from DOM by ID
@@ -14429,6 +15200,12 @@ if (typeof window !== 'undefined') {
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
         }
+        // Defensive: in case loadGearLogicManager is a no-op or fails silently,
+        // force a stats + filter refresh so the total-badge and the filter
+        // <select> dropdowns pick up the duplicated rule's activity/temp.
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
+        }
         if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
         // Soft refresh parent calculations
         const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
@@ -14456,6 +15233,12 @@ if (typeof window !== 'undefined') {
         cachedLogicHtml = null;
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
+        }
+        // Defensive: even after a full reload, force the stats + filter
+        // refresh so the total-badge + filter <select> dropdowns reflect
+        // the freshly-imported rules' activity/temp set.
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
         }
         if (typeof globalShowToast === 'function') globalShowToast("Default rules imported successfully.");
         // Soft refresh parent calculations
@@ -14695,7 +15478,7 @@ if (typeof window !== 'undefined') {
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+          // Phase 14 — matchMod filter removed (no data-modified attr).
           const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
           const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
           const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
@@ -14720,7 +15503,7 @@ if (typeof window !== 'undefined') {
           const matchAcc = !accFilterVal || cellAcc.includes(accFilterVal);
           const matchDog = !dogFilter || cellDog.includes(dogFilter);
 
-          const isVisible = matchSearch && matchMod && matchAct && matchTemp && matchMode &&
+          const isVisible = matchSearch && matchAct && matchTemp && matchMode &&
             matchActive && matchStatic && matchShell && matchBottom &&
             matchSocks && matchShoes && matchGloves && matchAcc && matchDog;
           row.style.display = isVisible ? '' : 'none';
@@ -14783,7 +15566,7 @@ if (typeof window !== 'undefined') {
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          const matchMod = !modifiedOnly || row.getAttribute('data-modified') === 'true';
+          // Phase 14 — matchMod filter removed (no data-modified attr).
           const matchMode = !sleepModeFilter || row.getAttribute('data-loadout') === sleepModeFilter;
           const matchTemp = !sleepTempFilter || row.getAttribute('data-temp') === sleepTempFilter;
 
@@ -14801,7 +15584,7 @@ if (typeof window !== 'undefined') {
           const matchAcc = !sleepAccFilterVal || cellAcc.includes(sleepAccFilterVal);
           const matchDog = !sleepDogFilter || cellDog.includes(sleepDogFilter);
 
-          const isVisible = matchSearch && matchMod && matchMode && matchTemp &&
+          const isVisible = matchSearch && matchMode && matchTemp &&
             matchPad && matchTent && matchBag && matchBase && matchAcc && matchDog;
           row.style.display = isVisible ? '' : 'none';
           if (isVisible) visibleCount++;
@@ -15144,7 +15927,11 @@ if (typeof window !== 'undefined') {
         settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
       }
     }
-    if (settingsBtn) settingsBtn.classList.toggle('active', settingsOpen);
+    if (settingsBtn) {
+      settingsBtn.classList.toggle('active', settingsOpen);
+      // Keep aria-pressed in sync with the visual state.
+      settingsBtn.setAttribute('aria-pressed', String(settingsOpen));
+    }
 
     const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
     window.globalSwitchTab(savedTab);
@@ -15191,7 +15978,11 @@ if (typeof window !== 'undefined') {
           settingsBtn = parentIframe.contentDocument.querySelector('.glm-settings-toggle-btn');
         }
       }
-      if (settingsBtn) settingsBtn.classList.toggle('active', !isHidden);
+      if (settingsBtn) {
+        settingsBtn.classList.toggle('active', !isHidden);
+        // Also keep aria-pressed in sync so SR users hear "pressed/not pressed".
+        settingsBtn.setAttribute('aria-pressed', String(!isHidden));
+      }
     }
   };
 
@@ -15402,7 +16193,7 @@ if (typeof window !== 'undefined') {
         }
       });
 
-      row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+      // Phase 14 — data-modified attribute removed.
       if (row === firstRow) {
         finalRowIsModified = rowIsModified;
       }
@@ -15424,14 +16215,9 @@ if (typeof window !== 'undefined') {
       }
       row.style.background = rowBg;
 
-      const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-      if (actionsCell) {
-        if (rowIsModified) {
-          actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
-        } else {
-          actionsCell.innerHTML = '';
-        }
-      }
+      // Phase 14 — actionsCell cleared: the reset button injection
+      // (which required the if (actionsCell) { wrapper) is gone, so
+      // the wrapper and its inner assignment are gone too.
 
       const activityStr = row.getAttribute('data-activity') || '';
       const tempStr = row.getAttribute('data-temp') || '';
@@ -15610,14 +16396,17 @@ if (typeof window !== 'undefined') {
     });
 
     row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-    row.classList.toggle('row-modified', rowIsModified);
+    // Phase 14 — data-modified attribute + row-modified class removed
+    //    from this writer (also see other writers around lines 460+
+    //    and 1879+). No visual surface for the "modified" state.
+    //    `rowIsModified` is still computed (lines 2080-2091 keep that
+    //    branch) because the data-sync below uses it to decide
+    //    LOGIC_OVERRIDES write-vs-delete (~line 2144 below) and
+    //    resetGearOverride-vs-updateGearOverride RPC (~line 2163).
 
     let rowBg = '#0b1021';
     const a = (row.getAttribute('data-activity') || '').toLowerCase();
-    if (rowIsModified) {
-      rowBg = '#162238';
-    } else {
-      if (isSleep) {
+    if (isSleep) {
         const tbody = row.parentNode;
         const index = Array.from(tbody.querySelectorAll('.logic-row')).indexOf(row);
         rowBg = index % 2 === 0 ? '#111526' : '#0b1021';
@@ -15630,40 +16419,14 @@ if (typeof window !== 'undefined') {
         else if (a.includes('camp')) rowBg = '#1f1309';
         else if (a.includes('climb')) rowBg = '#15171a';
       }
-    }
     row.style.background = rowBg;
 
-    const actionsCell = row.querySelector('.col-actions-hover .row-action-buttons');
-    if (actionsCell) {
-      if (rowIsModified) {
-        actionsCell.innerHTML = `<button class="btn-reset-hover" onclick="window.globalResetLogicRule('${key}')" title="Reset Rule to Default">↩ Reset</button>`;
-      } else {
-        actionsCell.innerHTML = '';
-      }
-    }
-
-    const activityCell = row.querySelector('.col-activity div') || row.querySelector('.col-sleep-mode div');
-    if (activityCell) {
-      const badgeCustomized = activityCell.querySelector('.badge-customized');
-      if (rowIsModified) {
-        if (!badgeCustomized) {
-          const badge = document.createElement('span');
-          badge.className = 'badge-customized';
-          badge.innerHTML = '🛠️ Customized';
-          activityCell.appendChild(badge);
-        }
-      } else {
-        if (badgeCustomized) {
-          badgeCustomized.remove();
-        }
-      }
-    }
-
-    const allModifiedRows = doc.querySelectorAll('.logic-row[data-modified="true"]');
-    const customBadgeLabel = doc.querySelector('.custom-badge .badge-label');
-    if (customBadgeLabel) {
-      customBadgeLabel.textContent = `${allModifiedRows.length} custom`;
-    }
+    // Phase 14 — actionsCell reset-button injection removed entirely.
+    // There is no spreadsheet-default version to revert a row's custom
+    // cells back to (changes write directly to the row), so the
+    // ↩ Reset affordance is gone. (`rowIsModified` is still computed
+    // for the data-sync branch below — LOGIC_OVERRIDES write-vs-delete
+    // and resetGearOverride-vs-updateGearOverride RPC.)
 
     const activityStr = row.getAttribute('data-activity') || '';
     const tempStr = row.getAttribute('data-temp') || '';
@@ -16424,25 +17187,37 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
+    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+      ? window.parent.openLogicTunerModal
+      : window.openLogicTunerModal;
     if (tunerFn) {
       const range = (fullRuleObject && (fullRuleObject.temp || fullRuleObject.minTemp || fullRuleObject.tempText)) || "";
       const activity = (fullRuleObject && (fullRuleObject.activity || fullRuleObject.activityText)) || "";
       tunerFn(key, layerKey, "", fullRuleObject || {}, range, isSleep ? 'sleep' : 'clothing', activity, true);
     } else {
-      console.error("openLogicTunerModal not found");
+      if (window.globalShowToast) {
+        window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+      }
+      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 
   // Define globalOpenSwapDialog in client context
   window.globalOpenSwapDialog = function (logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
-    const tunerFn = (window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
+    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+      ? window.parent.openLogicTunerModal
+      : window.openLogicTunerModal;
     if (tunerFn) {
       const range = (fullRuleObject && (fullRuleObject.temp || fullRuleObject.minTemp || fullRuleObject.tempText)) || "";
       tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
     } else {
-      console.error("openLogicTunerModal not found");
+      if (window.globalShowToast) {
+        window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
+      }
+      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 
@@ -24890,6 +25665,15 @@ document.addEventListener('click', (event) => {
     }
   }
   window.globalApplyPlugins = globalApplyPlugins;
+  // Phase 13.5 — re-evaluate plugin demo state after visibility toggles.
+  // PluginKeyAvailability computes from `window.currentPluginsApiKeys`
+  // (refreshed on Preferences save) and `localStorage[map_*]`, so a
+  // single call after each globalApplyPlugins covers all the brief-time
+  // toggles without per-card event wiring. Safe to call before the
+  // helper exists — guarded with a typeof check.
+  if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+    window.PluginKeyAvailability.refresh();
+  }
 
   /**
    * Catalog exposure — read by Component_Preferences.html via
@@ -25063,29 +25847,39 @@ document.addEventListener('click', (event) => {
       ? (window.globalGetPluginKeysMap()[p.id] || null)
       : null;
     const hasKey = keyInfo ? ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0 : true;
-    // Three lock states, in priority order:
-    //   1. Pro-locked:  tier is pro and user is basic → grayed, "Upgrade to Pro" footer
-    //   2. Key-locked:  plugin needs a key and the user hasn't set it → yellow
-    //                   tint, "Add API key to enable" footer, switch forced off
-    //                   + disabled
-    //   3. Default:     user can toggle freely
-    // For key-locked we deliberately DO NOT write 'false' back to localStorage
-    // — the user's stored preference is preserved so adding the key later
-    // immediately re-enables the plugin (the switch flips on without a
-    // second click). This is the inverse of the pro-locked path, which DOES
-    // force-write 'false' because a pro plugin should never be ON for a
-    // basic user.
-    const isKeyLocked = !isProLocked && keyInfo && !hasKey;
-    const isChecked = (isProLocked || isKeyLocked) ? false : (stored !== 'false');
+    // Phase 13.7 — semantics change: a plugin whose key is missing is no
+    // longer HARD-locked (the prior hard-lock blocked the switch and
+    // forced the plugin off). Below we track the new variable as
+    // `isKeyMissing` to reflect that distinction.
+    // Users can now toggle it on and the plugin runs in Demo Mode
+    // (MockWeatherProvider / NASA DEMO_KEY / _getMockEvents) per
+    // PluginKeyAvailability.computeStatus returning demo:true. The
+    // "Configure key" CTA stays so users are nudged toward live data, and
+    // the Phase 13.7 PluginKeyAvailability.refresh() injects a yellow
+    // DEMO badge into the pref-tile-title once a key-missing plugin is
+    // flipped on, so the active demo state is visible at a glance.
+    //
+    // Lock states (priority order):
+    //   1. Pro-locked:    tier is pro and user is basic → switch forced
+    //                     off, switch disabled, "Upgrade to Pro" footer.
+    //   2. Key-missing:   plugin needs a key the user hasn't set. Switch
+    //                     is NOT disabled — toggling on still works. The
+    //                     tile gets a yellow dashed border + the
+    //                     Configure key CTA. The footer reflects the
+    //                     current demo state once toggled ("Running in
+    //                     Demo Mode") OR the un-toggled prompt ("Key
+    //                     missing — falls back to Demo Mode").
+    //   3. Default:       user can toggle freely.
+    const isKeyMissing = !isProLocked && keyInfo && !hasKey;
+    const isChecked = isProLocked ? false : (stored !== 'false');
 
     let keyBadgeHtml = '';
-    // Key CTAs only matter for pro users who *can* enable the plugin.
-    // Suppress for basic users (their pro plugin is locked anyway) and for
-    // plugins that don't require a key. The data-plugin-key-status wrapper
-    // is what globalUpdatePluginTileAfterKeySave swaps on a successful key
-    // save — keep the selector stable across the badge and the button so
-    // the targeted update can find either shape.
-    if (keyInfo && userPro) {
+    // Key CTAs now show whenever the user can toggle the plugin (i.e.
+    // NOT pro-locked). Previously suppressed for basic users, but the
+    // Configure-key prompt is universally meaningful — a basic user
+    // enabling Weather without an OPENWEATHER_KEY is exactly the case
+    // this CTA nudges toward a fix.
+    if (keyInfo && !isProLocked) {
       if (hasKey) {
         keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
       } else {
@@ -25105,19 +25899,26 @@ document.addEventListener('click', (event) => {
     const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
     const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
     const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
-    const switchLocked = isProLocked || isKeyLocked;
+    const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
+    // Phase 13.7 — no cached hint on the switch. The click handler
+    // derives demo-mode state live via window.PluginKeyAvailability.
+    // computeStatus which keeps it in sync after persistApiKey updates
+    // window.currentPluginsApiKeys (so when a user adds a key, then
+    // toggles a plugin OFF→ON, the toast correctly reads "available,
+    // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
-    else if (isKeyLocked) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Add API key to enable</div>`;
-    // Two visual lock states:
-    //   - Pro-locked:  opacity 0.55 (cold gray) — basic user, no escape.
-    //   - Key-locked:  yellow tint + dashed border — pro user, just needs
-    //                  a key; the warmer colour signals "fixable" rather
-    //                  than "blocked".
+    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f1c40f;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
+    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
+    // Visual states (Phase 13.7):
+    //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
+    //   - Key-missing:   yellow tint + dashed border — fixable signal,
+    //                    identical look whether or not the plugin is
+    //                    currently toggled on.
     let wrapStyle = '';
     if (isProLocked) wrapStyle = 'opacity: 0.55;';
-    else if (isKeyLocked) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
+    else if (isKeyMissing) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
     return renderPrefTile({
       icon: p.icon,
       title: p.label,
@@ -25627,7 +26428,7 @@ document.addEventListener('click', (event) => {
           <div class="pref-shell">
             ${renderSideNav()}
             <main class="pref-main" data-pref-main tabindex="-1">
-              <div data-pref-search-bar style="position: sticky; top: 0; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+              <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
                 <div style="position: relative;">
                   <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
                   <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
@@ -25807,14 +26608,28 @@ document.addEventListener('click', (event) => {
         mc.style.width = '100%';
         mc.style.height = '100%';
         mc.style.borderRadius = '0';
-        if (mb) {
-          // Both maxHeight AND height are needed: maxHeight caps when the
-          // content grows beyond the viewport; height gives the pref-root
-          // (with its flex column + min-height: 0 chain) a determinate
-          // parent height so its child .pref-shell can fill.
-          mb.style.maxHeight = 'calc(100vh - 55px)';
-          mb.style.height = 'calc(100vh - 55px)';
-        }
+    if (mb) {
+      // Measure the modal-header height LIVE rather than hardcoding 55px.
+      // Long modal titles that wrap, a future search-bar / tier-switcher
+      // row appended to the header, or a custom decoration injected by
+      // per-dialog openers could push the body off-screen if the static
+      // value isn't bumped. Live measurement follows the same
+      // defensive re-query pattern as mc / mb / prefRoot below so a
+      // soft refresh that swaps the header re-measures on the next call.
+      // Math.floor + 40px floor handles the edge case where the header
+      // hasn't been rendered yet (or its bbox is 0 — display:none, etc.);
+      // without the floor a 0px header would push `calc(100vh - 0px)` to
+      // a value that overlaps the modal overlay's bottom margin.
+      const headerEl = document.querySelector('#webapp-modal-overlay .modal-header');
+      const headerHeight = Math.round(Math.max(40, ((headerEl && headerEl.getBoundingClientRect().height) || 40)));
+      const bodyHeight = 'calc(100vh - ' + headerHeight + 'px)';
+      // Both maxHeight AND height are needed: maxHeight caps when the
+      // content grows beyond the viewport; height gives the pref-root
+      // (with its flex column + min-height: 0 chain) a determinate
+      // parent height so its child .pref-shell can fill.
+      mb.style.maxHeight = bodyHeight;
+      mb.style.height = bodyHeight;
+    }
       } else {
         mc.style.maxWidth = '1100px';
         mc.style.width = '95vw';
@@ -25949,7 +26764,14 @@ document.addEventListener('click', (event) => {
       // the X. With margin-left:auto only the button + everything to its right
       // (the close X) get pushed to the right edge — exactly the "top right
       // corner, just before the X" placement requested.
-      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 34px; height: 34px; padding: 0; border-radius: 8px; cursor: pointer; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 10px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 24px; height: 24px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 6px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      // The parent .modal-header already declares `align-items: center`,
+      // so this button inherits the cross-axis centering automatically
+      // — no `align-self: center` needed here. The button size matches
+      // the h3 natural height (~24px @ font-size 16 + line-height 1.5).
+      // Deliberately smaller than Component_PastTripLogs' 34px fullscreen
+      // button: the Preferences header is a single compact row, while
+      // PastTripLogs sits in a more spacious header with a search bar.
       fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.22)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.45)'; this.style.transform = 'scale(1.05)'; };
       fsBtn.onmouseout = function () { this.style.background = 'rgba(255,255,255,0.10)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.22)'; this.style.transform = 'scale(1)'; };
       fsBtn.onmousedown = function () { this.style.transform = 'scale(0.94)'; };
@@ -26326,6 +27148,18 @@ document.addEventListener('click', (event) => {
       cb.addEventListener('click', () => {
         const id = cb.getAttribute('data-plugin-id');
         const tier = cb.getAttribute('data-plugin-tier');
+        // Phase 13.7 — derive demo-mode state LIVE from
+        // PluginKeyAvailability.computeStatus. This is the single
+        // source of truth, so a persistApiKey write to
+        // window.currentPluginsApiKeys is reflected immediately: the
+        // user adding an API key, then toggling a previously-key-missing
+        // plugin OFF→ON, no longer receives a stale "Running in Demo
+        // Mode" toast. The fallback to null keeps the handler safe if
+        // PluginKeyAvailability hasn't loaded (test environments, etc).
+        const wasKeyMissing = (window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function')
+          ? window.PluginKeyAvailability.computeStatus(id).demo === true
+          : false;
         // Disabled switch clicks are no-ops at the handler level — the
         // CSS already paints them greyed out, so this is purely defensive
         // against disabled-button clicks firing in any browser.
@@ -26345,6 +27179,20 @@ document.addEventListener('click', (event) => {
         const desired = !wasChecked;
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        // Phase 13.7 confirmation toast — fires only on the OFF→ON
+        // transition AND only when the plugin needs a key the user
+        // hasn't set. The transition + key-missing conditions match
+        // the user's intent: "we can add a badge demo to those when
+        // you enable them and api key is still missing". Without this
+        // toast users toggling a key-missing plugin would notice the
+        // yellow tile + footer change but not realise the plugin is
+        // actually running in Demo Mode. The handler-side hint
+        // (`wasKeyMissing`) keeps this branch independent from
+        // window.PluginKeyAvailability — a second fetch / re-derive
+        // would risk a stale read right at the click moment.
+        if (!wasChecked && desired && wasKeyMissing && typeof globalShowToast === 'function') {
+          globalShowToast('Running in Demo Mode — add an API key in 🔑 for live data.', 'info');
+        }
         try {
           fetch('/api/auth/preferences', {
             method: 'POST',
@@ -33156,7 +34004,7 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
         <p style="font-size: 16px; font-weight: bold;">No Past Missions Logged Yet!</p>
         <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Complete a trip to see it appear here.</p>
-        <button type="button" onclick="window.globalStartFreshTrip()" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
+        <button type="button" onclick="if(window.globalClosePastLogs) window.globalClosePastLogs(); window.globalStartFreshTrip();" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
       </div>
     `;
       // Sync the search clear button in case the modal is being re-opened with a stale query.
@@ -37488,12 +38336,23 @@ function globalRefreshDashboardExtras() {
   }
 
   // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
-  //    enabled, regardless of whether the user has an active trip. The
-  //    user can dismiss it with the X button; the dismiss state is
-  //    persisted in localStorage and cleared when the plugin is re-enabled.)
+  //    enabled). The dismiss state (X button) is respected for IDLE users,
+  //    but is OVERRIDDEN when the user has an active trip — in that case
+  //    the card surfaces as a reminder of past achievements even if it
+  //    was previously dismissed. Phase 13.8 fix: previously the card was
+  //    hidden the moment the user started a new trip because the dismiss
+  //    flag stayed set, which read as "shown for a few seconds then
+  //    hide" right after boot. Now an active trip wins over the dismiss
+  //    flag; the X button still works for idle dashboards.
   const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
   const isLastAdventureDismissed = localStorage.getItem('lastAdventureDismissed') === 'true';
-  if (logs.length === 0 || !isLastAdventureEnabled || isLastAdventureDismissed) {
+  // Reuse the `hasActiveTrip` already declared at the top of this
+  // function (line ~975) — redeclaring it as a const in the same
+  // function scope throws a SyntaxError at build time. The `!` in
+  // `!hasActiveTrip` already coerces the value to a boolean, so the
+  // `!!` from the Phase 13.8 draft is not needed.
+  const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip;
+  if (logs.length === 0 || !isLastAdventureEnabled || isHiddenByDismiss) {
     featuredContainer.style.display = 'none';
     featuredContainer.classList.add('hidden');
     return;

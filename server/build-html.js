@@ -15,21 +15,16 @@ if (!fs.existsSync(PUBLIC_DIR)) {
 }
 
 /**
- * Inline `/nutrition-config.json5` into the HTML as
- * `<script>window.NUTRITION_CONFIG = {...};</script>` so the bundle has the
- * full hydration/nutrition spec sheet at runtime, without a separate fetch.
- * Strips JSON5-only syntax (// line comments, /* block comments *\/, trailing
- * commas) before doing a JSON.parse sanity check.
+ * Inline `/nutrition-config.json5` similarly but for the gear-optimization
+ * config. The two files share exactly the same plumbing so we factor it out
+ * and pass `globalVar` + `tag` as parameters. The `tag` is what shows up in
+ * build output so a failure of one spec doesn't masquerade as the other.
  */
-function inlineNutritionConfig(content, componentsDir) {
-  // nutrition-config.json5 lives in <project>/fixtures/, alongside the rule CSVs.
-  // The DriveApp mock (server/server.js) and this build script must stay in
-  // lockstep so a future fixture move doesn't require picking through both.
-  const configPath = path.join(componentsDir, 'fixtures', 'nutrition-config.json5');
-  const injection = '\n<script>\nwindow.NUTRITION_CONFIG = {};\n</script>\n';
+function inlineJSON5Config(content, configPath, globalVar, tag) {
+  const injection = `\n<script>\nwindow.${globalVar} = {};\n</script>\n`;
 
   if (!fs.existsSync(configPath)) {
-    console.warn('  ⚠️  nutrition-config.json5 not found — injecting empty {}. NutritionService will use its built-in fallback.');
+    console.warn(`  ⚠️  ${path.basename(configPath)} not found — injecting empty {}. Consumer will fall back to its built-in defaults.`);
     if (content.includes('</head>'))      return content.replace('</head>', injection + '</head>');
     if (content.includes('</body>'))      return content.replace('</body>', injection + '</body>');
     return injection + content;
@@ -38,42 +33,71 @@ function inlineNutritionConfig(content, componentsDir) {
   let raw = fs.readFileSync(configPath, 'utf8');
 
   // Strip JSON5-only syntax that JSON.parse would reject:
-  //   • /* … */ block comments (necessarily non-greedy so we don't span past the first close)
-  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');
-  //   • // line comments (JSON5 forbids // inside string literals; the spec
-  //     sheet uses none, so a multiline /^…$/gm sweep is safe here).
-  raw = raw.replace(/^\s*\/\/.*$/gm, '');
-  //   • Trailing commas before } or ]
-  raw = raw.replace(/,(\s*[}\]])/g, '$1');
-
-  // Trim everything from the file down to its single top-level { … } expression.
-  // Comments and blank lines before/after collapse away when we slice.
+  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');              // /* block comments */
+  raw = raw.replace(/^\s*\/\/.*$/gm, '');                 // // line comments */
+  raw = raw.replace(/,(\s*[}\]])/g, '$1');                // trailing commas */
   const braceStart = raw.indexOf('{');
   const braceEnd   = raw.lastIndexOf('}');
   if (braceStart < 0 || braceEnd < 0) {
-    console.error('  ❌ nutrition-config.json5: no top-level { … } object found');
+    console.error(`  ❌ ${path.basename(configPath)}: no top-level { … } object found`);
     return content;
   }
   raw = raw.slice(braceStart, braceEnd + 1);
 
-  // Validate the SLICED object via JS-evaluation, not JSON.parse — JSON5 allows
-  // unquoted keys (`quickWindowMaxHrs:`) which strict JSON rejects. Since the
-  // file is local, dev-edited only, and never user-supplied, JS-eval here is
-  // safe in this build script's context.
   try {
     // eslint-disable-next-line no-new-func
     (new Function('return (' + raw + ');'))();
   } catch (e) {
-    console.error('  ❌ nutrition-config.json5 syntax error after stripping comments:', e.message);
+    console.error(`  ❌ ${path.basename(configPath)} syntax error after stripping comments:`, e.message);
     return content;
   }
 
-  const script = `\n<script>\nwindow.NUTRITION_CONFIG = ${raw};\n</script>\n`;
-  console.log('  ✓ Inlined nutrition-config.json5 as window.NUTRITION_CONFIG');
+  const script = `\n<script>\nwindow.${globalVar} = ${raw};\n</script>\n`;
+  console.log(`  ✓ Inlined ${path.basename(configPath)} as window.${globalVar}`);
 
   if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
   if (content.includes('</body>')) return content.replace('</body>', script + '</body>');
   return script + content;
+}
+
+/**
+ * Inline `/nutrition-config.json5` into the HTML as
+ * `<script>window.NUTRITION_CONFIG = {...};</script>` so the bundle has the
+ * full hydration/nutrition spec sheet at runtime, without a separate fetch.
+ *
+ * The actual JSON5-stripping + JS-evaluation plumbing now lives in
+ * `inlineJSON5Config` so the weather-gear-config (a sibling single-source-of-
+ * truth) shares exactly the same machinery.
+ */
+function inlineNutritionConfig(content, componentsDir) {
+  // nutrition-config.json5 lives in <project>/fixtures/, alongside the rule CSVs.
+  // The DriveApp mock (server/server.js) and this build script must stay in
+  // lockstep so a future fixture move doesn't require picking through both.
+  return inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'nutrition-config.json5'),
+    'NUTRITION_CONFIG',
+    'nutrition'
+  );
+}
+
+/**
+ * Inline `/fixtures/weather-gear-config.json5` into the HTML as
+ * `<script>window.WEATHER_GEAR_CONFIG = {...};</script>` so the bundle has the
+ * full weather→gear optimization spec at runtime. The two consuming JS services
+ * (WeatherProcessingService.determineWeatherBasedExtras in particular) read
+ * this single source of truth instead of relying on hard-coded magic numbers
+ * scattered across APP_CONSTANTS / WeatherProcessingService / MissionPlanner.
+ *
+ * Same plumbing as `inlineNutritionConfig` — both use `inlineJSON5Config`.
+ */
+function inlineWeatherGearConfig(content, componentsDir) {
+  return inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'weather-gear-config.json5'),
+    'WEATHER_GEAR_CONFIG',
+    'weather-gear'
+  );
 }
 
 /**
@@ -134,6 +158,13 @@ function processHtmlFile(inputPath, outputPath, opts = {}) {
     content = inlineNutritionConfig(content, COMPONENTS_DIR);
   }
 
+  // Inline /weather-gear-config.json5 as window.WEATHER_GEAR_CONFIG.
+  // Skipped only on pages where the planner/gear flow doesn't run, so the
+  // Landing/marketing page opts out (no mission planning on it).
+  if (!opts.skipNutritionConfig) {
+    content = inlineWeatherGearConfig(content, COMPONENTS_DIR);
+  }
+
   // Write processed file
   fs.writeFileSync(outputPath, content, 'utf8');
   console.log(`  ✓ Output: ${outputPath}`);
@@ -147,7 +178,7 @@ function build() {
 
   const filesToProcess = [
     { input: 'Dialog.html', output: 'index.html' },
-    { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no NutritionService
+    { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
     { input: 'Component_LogicTuner.html', output: 'logic-tuner.html' },
