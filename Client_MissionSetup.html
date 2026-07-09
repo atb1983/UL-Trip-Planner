@@ -785,12 +785,66 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // (neither user-saved nor dev-env).
         const userKeySet = !!(data.apiKeys && typeof data.apiKeys.openweather === 'string' && data.apiKeys.openweather.trim());
         const devEnvSet = !!(data.isDeveloper && data.devEnvKeys && typeof data.devEnvKeys.openweather === 'string' && data.devEnvKeys.openweather.trim());
-        if (!userKeySet && !devEnvSet) {
-          if (typeof globalShowToast === 'function') {
-            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable. Add it in Preferences → API Keys.', 'warn');
-          }
+        // Phase 12 — gate with a blocking modal in place of the
+        // Phase-10 soft-warn toast. Either of the two sources resolves
+        // the key — call doRpcCall() and exit. sessionStorage flag
+        // prevents the modal from re-gating on every subsequent
+        // process() call in the same session.
+        if (userKeySet || devEnvSet) {
+          doRpcCall();
+          return;
         }
-        doRpcCall();
+        const dismissed = (() => { try { return sessionStorage.getItem('apiKeyDismissed_openweather') === 'true'; } catch (e) { return false; } })();
+        if (dismissed) {
+          doRpcCall();
+          return;
+        }
+        // Defensive fallback: if the new modal helper isn't loaded,
+        // emit the Phase-10 toast and proceed rather than block the
+        // user. (Belt-and-braces against an outdated browser cache.)
+        if (typeof globalShowMissingApiKeyModal !== 'function') {
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable.', 'warn');
+          }
+          doRpcCall();
+          return;
+        }
+        globalShowMissingApiKeyModal(
+          'OpenWeather',
+          'Live weather forecasts and the FORECAST briefing card need an OpenWeather API key. The rest of the briefing (gear, nutrition, advice, journal) still works without one — the weather card will appear disabled.',
+          // Add Key: open Preferences (ApiKeyManager handles the save
+          // poll), then re-run process(true) on a successful save so the
+          // brief re-flows against the new key without a manual refresh.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            if (typeof ApiKeyManager !== 'undefined' && ApiKeyManager.showModal) {
+              ApiKeyManager.showModal().then((saved) => {
+                if (saved) {
+                  try { process(true); } catch (e) {}
+                } else {
+                  doRpcCall();
+                }
+              }).catch(() => { doRpcCall(); });
+            } else if (typeof globalOpenPreferencesModal === 'function') {
+              globalOpenPreferencesModal('apikeys');
+              doRpcCall();
+            } else {
+              doRpcCall();
+            }
+          },
+          // Continue Without It: just dispatch the RPC; the briefing
+          // renders with the weather card painted as
+          // #weather-card-id.plugin-disabled.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            doRpcCall();
+          }
+        );
+        // Note: doRpcCall() is intentionally NOT called here — the
+        // modal's onAdd / onContinue callbacks fire it. Backdrop click
+        // and Escape dismiss default to onContinue so the user is never
+        // blocked if the helper's listeners fail to attach.
+        return;
       })
       .catch(err => {
         console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);

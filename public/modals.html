@@ -1300,5 +1300,112 @@ window.NUTRITION_CONFIG = {
   }
   window.globalShowSignOutConfirmModal = globalShowSignOutConfirmModal;
 
+  /**
+   * Generic missing-API-key modal (Phase 12). Replaces the Phase-10 toast
+   * with a blocking modal that offers a one-click path into Preferences
+   * → API Keys while still allowing the user to proceed without a
+   * configured key. Mirrors `globalShowSignOutConfirmModal`'s overlay
+   * / button / aria ergonomics but takes generic (pluginName, description)
+   * arguments so ORS / NASA / IPGeolocation can re-use it later without
+   * copy-pasting the modal markup.
+   *
+   * Behavior:
+   *   • "🔑 Add Key Now" → onAdd() callback fires. The CALLER is
+   *     responsible for opening Preferences AND awaiting the eventual
+   *     key-save result (see the doRpcCall-after-Promise pattern in
+   *     Client_MissionSetup.html). Without a Promise chain the user
+   *     could be stranded on stale layout.
+   *   • "Continue Without It" → onContinue() callback fires.
+   *   • Backdrop click + Escape are treated as onContinue() — the safest
+   *     fallback so the user is never blocked from completing the
+   *     flowing action.
+   *
+   * Note: This helper does NOT itself set a sessionStorage "dismissed"
+   * flag. The CALLER is in charge of that persistence (it decides the
+   * key name being asked about and the right sessionStorage key to
+   * use). Keeping sessionStorage manipulation in the caller means
+   * other plugins reusing this helper can opt into their own gating
+   * policy without us having to push plugin-specific state through a
+   * generic API.
+   *
+   * @param {string} pluginName - short label for the title (e.g. 'OpenWeather')
+   * @param {string} descriptionHTML - body copy (pre-escaped by caller)
+   * @param {Function} onAdd - fires on Add Key click
+   * @param {Function} onContinue - fires on Continue / Escape / backdrop
+   */
+  function globalShowMissingApiKeyModal(pluginName, descriptionHTML, onAdd, onContinue) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = topDoc.getElementById('missing-api-key-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'missing-api-key-modal-overlay';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'missing-api-key-modal-title');
+    overlay.setAttribute('aria-describedby', 'missing-api-key-modal-message');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(8,12,24,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px);font-family:"Inter",sans-serif;';
+
+    const coreName = String(pluginName || 'API Key').trim();
+    const desc = descriptionHTML || "Add a key to enable this feature, or continue without it.";
+    overlay.innerHTML = `
+      <div style="background:rgba(15,20,35,0.85);border:1px solid rgba(255,255,255,0.08);width:420px;max-width:95%;border-radius:16px;padding:28px;box-shadow:0 25px 60px rgba(0,0,0,0.65);color:#fff;box-sizing:border-box;animation:missing-api-key-slide-up 0.25s ease;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(241,196,15,0.12);border:1px solid rgba(241,196,15,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;">🔑</div>
+          <h3 id="missing-api-key-modal-title" style="margin:0;font-size:18px;font-weight:700;color:#fff;">${coreName} API Key Required</h3>
+          <div id="missing-api-key-modal-message" style="margin:10px 0 0;font-size:13px;color:#a3a3ad;line-height:1.5;text-align:left;">${desc}</div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button type="button" id="missing-api-key-continue-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Continue Without It</button>
+          <button type="button" id="missing-api-key-add-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">🔑 Add Key Now</button>
+        </div>
+      </div>
+      <style>@keyframes missing-api-key-slide-up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }</style>
+    `;
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus the "Continue" button by default to avoid highlighting a
+    // destructive action that leads to a downgrade. Users who want
+    // Add Key can Tab once to reach it.
+    const continueBtn = overlay.querySelector('#missing-api-key-continue-btn');
+    if (continueBtn) setTimeout(() => continueBtn.focus(), 50);
+
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    continueBtn.onclick = () => {
+      close();
+      if (typeof onContinue === 'function') onContinue();
+    };
+    const addBtn = overlay.querySelector('#missing-api-key-add-btn');
+    if (addBtn) {
+      addBtn.onclick = () => {
+        close();
+        if (typeof onAdd === 'function') onAdd();
+      };
+    }
+
+    // Backdrop click falls back to "Continue" (safer than blocking the
+    // user on a stray tap). The user can always re-trigger the gate
+    // by reloading / recomputing.
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+  }
+  window.globalShowMissingApiKeyModal = globalShowMissingApiKeyModal;
+
 
 </script>

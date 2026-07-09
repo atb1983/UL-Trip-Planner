@@ -95,5 +95,52 @@
       font-size: 14px;
     }
     #weather-card-id[open] .summary-snapshot { margin-left: auto; }
+
+    /* Phase 12 — "API key missing" degradation state.
+       Applied by Client_ResultDisplay.html → globalRenderWeatherUnavailable
+       when r.weather === null (no OpenWeather key configured). The card
+       stays in the grid so the user can see WHY the data is missing,
+       but the visuals communicate "disabled": desaturated, dimmed,
+       hover lift suppressed, and the summary chevron click is locked
+       so the card can't be collapsed back into a less-informative state.
+       The inner "ADD API KEY" CTA (in the injection pane) remains
+       clickable so the user can recover in one tap. */
+    #weather-card-id.api-key-missing-weather {
+      --card-bg-img: linear-gradient(180deg, rgba(20,20,20,0.92), rgba(10,10,10,0.96)) !important;
+      /* !important on background-image is required because the base
+         #weather-card-id.sit-rep-details[open] rule already uses
+         !important on its own background-image. Without ours, the
+         expanded-state rule wins and the override is silently lost. */
+      background-image: var(--card-bg-img) !important;
+      /* Phase 12 (reviewer polish) — soften dim/filter from grayscale(0.85)
+         brightness(0.55) / opacity 0.45 to grayscale(0.6) brightness(0.7)
+         / opacity 0.7 so the minimized header ("WEATHER UNAVAILABLE",
+         "⚠️", "--°C") stays legible while still communicating "disabled". */
+      filter: grayscale(0.6) brightness(0.7);
+      opacity: 0.7;
+      border-left-color: rgba(241,196,15,0.4);
+      cursor: not-allowed;
+    }
+    #weather-card-id.api-key-missing-weather:hover {
+      /* Cancel the existing hover lift so the card doesn't pretend
+         to be interactive. CTA buttons inside the empty-state
+         injection still respond via direct click. */
+      transform: none;
+      filter: grayscale(0.6) brightness(0.7);
+      box-shadow: none;
+    }
+    #weather-card-id.api-key-missing-weather:hover .summary-icon {
+      transform: none;
+      filter: none;
+    }
+    #weather-card-id.api-key-missing-weather > summary {
+      /* Lock the <details> toggle so the card can't be collapsed back
+         into a less-informative closed state. The card is force-opened
+         programmatically by globalRenderWeatherUnavailable (otherwise
+         the warning CTA in the injection pane would never be visible
+         because <details> starts closed and clicks on summary are
+         blocked here). */
+      pointer-events: none;
+    }
   </style>
 </details>
