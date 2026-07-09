@@ -1618,7 +1618,7 @@
         <div style="font-size: 40px; margin-bottom: 15px;">🤷‍♂️</div>
         <p style="font-size: 16px; font-weight: bold;">No Past Missions Logged Yet!</p>
         <p style="font-size: 12px; color: #888; margin-bottom: 8px;">Complete a trip to see it appear here.</p>
-        <button type="button" onclick="window.globalStartFreshTrip()" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
+        <button type="button" onclick="if(window.globalClosePastLogs) window.globalClosePastLogs(); window.globalStartFreshTrip();" class="empty-state-cta">🆕 LOG YOUR FIRST MISSION</button>
       </div>
     `;
       // Sync the search clear button in case the modal is being re-opened with a stale query.

@@ -923,6 +923,97 @@ async function runTests() {
       'Phase 13.7: plugin-toggle click handler derives wasKeyMissing LIVE via PluginKeyAvailability.computeStatus(id).demo and fires the OFF\u2192ON toast with the correct demo-mode copy');
   });
 
+  // 13e. Phase 13.8 — Last Adventure card override: an ACTIVE trip
+  // takes priority over the dismiss state. The user reported that
+  // when they had an active trip, the Last Adventure card flashed
+  // for a few seconds on boot and then hid because the previously-
+  // saved `lastAdventureDismissed` flag was still set. The fix adds
+  // a `hasActiveTrip` override in `globalRefreshDashboardExtras` so
+  // the card surfaces as a reminder of past achievements even if it
+  // was previously dismissed, AS LONG AS the user has an active
+  // trip. Idle users (no active trip) still respect the dismiss
+  // flag, so the X button continues to work.
+  await tester.group('API.rpc — Phase 13.8 Last Adventure card active-trip override', async (t) => {
+    const fs = require('fs');
+    const path = require('path');
+    const cms = fs.readFileSync(path.join(__dirname, '..', 'Client_MissionSetup.html'), 'utf8');
+
+    // Locate the globalRefreshDashboardExtras function. Slice generously
+    // (4500 chars) to cover the comment header + the new isHiddenByDismiss
+    // assignment + the if-check rewrite.
+    const fnIdx = cms.indexOf('function globalRefreshDashboardExtras()');
+    t.assert(fnIdx !== -1, 'globalRefreshDashboardExtras is defined in Client_MissionSetup.html');
+    const fnSrc = fnIdx !== -1 ? cms.slice(fnIdx, fnIdx + 4500) : '';
+
+    // 1. Phase 13.8 marker — comment header documents the contract.
+    t.assert(fnSrc.includes('Phase 13.8'),
+      'globalRefreshDashboardExtras carries the Phase 13.8 marker comment');
+
+    // 2. The hasActiveTrip predicate is derived from lastApiResult +
+    //    !window.isMissionCompleted (NOT from isMissionLocked — drafts
+    //    also count as active trips, matching the user mental model).
+    t.assert(fnSrc.includes('const hasActiveTrip = !!(lastApiResult && !window.isMissionCompleted)'),
+      'hasActiveTrip is derived from lastApiResult && !window.isMissionCompleted (drafts and locked trips both count)');
+
+    // 3. The new isHiddenByDismiss intermediate wires the active-trip
+    //    override into the existing condition. Both halves must be
+    //    present: (a) the variable is computed, and (b) the if-check
+    //    references it INSTEAD of the raw isLastAdventureDismissed.
+    t.assert(fnSrc.includes('const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip'),
+      'isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip (active trip overrides dismiss)');
+    t.assert(fnSrc.includes('isHiddenByDismiss') &&
+             !fnSrc.includes('if (logs.length === 0 || !isLastAdventureEnabled || isLastAdventureDismissed)'),
+      'hide if-check now uses isHiddenByDismiss (not raw isLastAdventureDismissed) — active trip wins');
+
+    // 4. The other two hide conditions are UNCHANGED — the override is
+    //    scoped to the dismiss branch alone. A regression that moves
+    //    logs.length === 0 or !isLastAdventureEnabled behind the same
+    //    AND-clause would let active trips bypass the no-logs / no-
+    //    plugin empty-state, which is a separate UX problem.
+    t.assert(fnSrc.includes('logs.length === 0') && fnSrc.includes('!isLastAdventureEnabled'),
+      'logs.length === 0 + !isLastAdventureEnabled both remain as hide conditions (override is scoped to dismiss only)');
+
+    // 5. The override is computed on every call (not cached) so a
+    //    trip transition (idle → active) immediately re-shows the
+    //    card on the next refresh. Brace-count the function body
+    //    (not just a fixed slice) and assert the declaration falls
+    //    strictly INSIDE the matching `}` — a future refactor that
+    //    hoists `const hasActiveTrip` to module scope would leave
+    //    the declaration outside the brace-balanced region and
+    //    trip the pin.
+    //
+    // The walk is BACKTICK-AWARE: it skips `{` / `}` characters
+    // inside template literals (the `featuredContainer.innerHTML = …`
+    // block contains `${last.photoUrl || ADVENTURE_IMAGES[0]}` and
+    // friends, so a naive counter would terminate prematurely at
+    // the first `}` inside a `${…}` expression). Single/double
+    // quotes aren't tracked because the function body has no
+    // quoted string literals containing stray braces.
+    let bodyStart = cms.indexOf('{', fnIdx);
+    let depth = 1;
+    let bodyEnd = -1;
+    let inBacktick = false;
+    for (let i = bodyStart + 1; i < cms.length; i++) {
+      const ch = cms[i];
+      if (inBacktick) {
+        if (ch === '\\' && i + 1 < cms.length) { i++; continue; }
+        if (ch === '`') inBacktick = false;
+        continue;
+      }
+      if (ch === '`') { inBacktick = true; continue; }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) { bodyEnd = i; break; }
+      }
+    }
+    t.assert(bodyStart !== -1 && bodyEnd !== -1,
+      'globalRefreshDashboardExtras braces balance (function body is well-formed)');
+    const bodySrc = bodyStart !== -1 && bodyEnd !== -1 ? cms.slice(bodyStart, bodyEnd) : '';
+    t.assert(bodySrc.includes('const hasActiveTrip = !!(lastApiResult'),
+      'hasActiveTrip is declared strictly INSIDE the brace-balanced (backtick-aware) function body — re-evaluated on every refresh so trip transitions take effect immediately');
+  });
+
   // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
   // into a 400 VALIDATION_ERROR when the production client called
   //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
