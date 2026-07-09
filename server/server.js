@@ -13,6 +13,7 @@ const vm = require('vm');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const { Resend } = require('resend');
+const { rpcSchemas } = require('./rpc-schemas');
 
 const app = express();
 
@@ -1390,14 +1391,59 @@ app.get('/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
 });
 
 // POST endpoint to handle client-side RPC calls
+//
+// Phase 6 hardening: every method is now validated against the
+// allowlist in `server/rpc-schemas.js` BEFORE we attempt to dispatch
+// to the GAS VM context. Replaces the previous wildcard
+// `context[method](...args)` pattern which could be probed by any
+// client (or `curl` bot) that knew a function name registered by
+// `loadScripts()`.
 app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
-  const { method, args } = req.body;
+  const { method, args } = req.body || {};
   const userId = req.user._id.toString();
 
+  // 1. Allowlist lookup ──────────────────────────────────────────────
+  const schema = rpcSchemas[method];
+  if (!schema) {
+    return res.status(404).json({
+      error: `RPC Method '${method}' not found or not allowed.`,
+      code: 'METHOD_NOT_ALLOWED'
+    });
+  }
 
+  // 2. Argument validation ───────────────────────────────────────────
+  // `args` is the on-the-wire array. Some backed-in callers historically
+  // sent a single object; we coerce that into a one-element array so
+  // such shapes can be parsed against the (mostly positional) schemas
+  // without breaking the client contract.
+  const argsArray = Array.isArray(args) ? args : (args === undefined ? [] : [args]);
+  const parse = schema.safeParse(argsArray);
+  if (!parse.success) {
+    const firstIssue = parse.error.issues[0];
+    return res.status(400).json({
+      error: `Validation failed for '${method}': ${firstIssue ? firstIssue.message : 'invalid input'}`,
+      code: 'VALIDATION_ERROR',
+      issues: parse.error.issues
+    });
+  }
+  const validArgs = parse.data;
 
+  // 3. Hardcoded inline handler for `duplicateLogicRule` ─────────────
+  // The original handler lived in plaintext here because the migration
+  // stub from GAS did the Mongo work directly. We keep it inline but
+  // benefit from the schema validation in step 2.
   if (method === 'duplicateLogicRule') {
-    const [section, key] = args;
+    const [section, key] = validArgs;
+    // Mirror the dispatcher's `context.currentUser` setup so the two
+    // branches behave identically if a future refactor adds a call into
+    // a GAS helper that reads per-user state (e.g.
+    // `PropertiesService.getProperty` for openweather/nasa keys).
+    context.currentUser = {
+      id: userId,
+      email: req.user.email,
+      isDeveloper: req.user.isDeveloper || false,
+      apiKeys: req.user.apiKeys || {}
+    };
     try {
       const col = db.collection('gear_logic_rules');
       const original = await col.findOne({ userId, section, key });
@@ -1418,19 +1464,28 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       }
       return res.json({ result: true });
     } catch (e) {
-      return res.json({ error: e.message });
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
     }
   }
-  // ─────────────────────────────────────────────────────────────────────────
 
+  // 4. Function registration ─────────────────────────────────────────
+  // The schema registered the method but the VM context may still be
+  // missing it (e.g. a source `.js` file failed to evaluate at boot).
+  // That's a server bug, not a client error → 500.
   if (typeof context[method] !== 'function') {
-    return res.status(404).json({ error: `RPC Method '${method}' not found` });
+    console.error(`[RPC] Method '${method}' is allowlisted but missing from VM context`);
+    return res.status(500).json({
+      error: `RPC Method '${method}' not available on the server runtime`,
+      code: 'METHOD_NOT_REGISTERED'
+    });
   }
 
-  // For getGearData, allow access but the presenter will handle UI for unverified users
+  // 5. Dispatch ──────────────────────────────────────────────────────
+  // For `getGearData`, allow access but the presenter will handle UI
+  // for unverified users (the original commented guard is preserved).
   if (method === 'getGearData' && !(req.user.isEmailVerified || req.user.isDeveloper)) {
-    // The SituationReportPresenter will now correctly show a limited dashboard
-    // for unverified users, including the profile button.
+    // The SituationReportPresenter now correctly shows a limited
+    // dashboard for unverified users, including the profile button.
   }
 
   try {
@@ -1441,11 +1496,11 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       // Pass API keys into the context for PropertiesService to use
       apiKeys: req.user.apiKeys || {}
     };
-    const result = await context[method](...args);
+    const result = await context[method](...validArgs);
     res.json({ result });
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
-    res.json({ error: err.message });
+    res.json({ error: err.message, code: 'RPC_EXECUTION_ERROR' });
   }
 });
 

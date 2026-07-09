@@ -313,6 +313,59 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 10. Structured error codes from /api/rpc ─────────────────────────────
+  // Phase 6 hardening: the server attaches `code` and (for validation
+  // failures) `issues` to the JSON body. The wrapper must surface both
+  // on the thrown Error object so `.catch()` handlers can branch on
+  // err.code without breaking consumers that only read err.message.
+  await tester.group('API.rpc — structured error codes (METHOD_NOT_ALLOWED)', (t) => {
+    setMockFetch(() => errorStatus(404, {
+      error: "RPC Method 'eval' not found or not allowed.",
+      code: 'METHOD_NOT_ALLOWED'
+    }));
+
+    return t.assertThrows(
+      () => rpc('eval'),
+      err => err instanceof Error
+        && err.code === 'METHOD_NOT_ALLOWED'
+        && /not found/i.test(err.message),
+      '404 attaches err.code = METHOD_NOT_ALLOWED and preserves err.message'
+    ).finally(restoreFetch);
+  });
+
+  await tester.group('API.rpc — structured error codes (VALIDATION_ERROR)', (t) => {
+    setMockFetch(() => errorStatus(400, {
+      error: "Validation failed for 'deleteFavoritePlace': place name required",
+      code: 'VALIDATION_ERROR',
+      issues: [
+        { path: [0], message: 'place name required', code: 'too_small' }
+      ]
+    }));
+
+    return t.assertThrows(
+      () => rpc('deleteFavoritePlace', ''),
+      err => err instanceof Error
+        && err.code === 'VALIDATION_ERROR'
+        && Array.isArray(err.issues) && err.issues[0].message === 'place name required',
+      '400 attaches err.code = VALIDATION_ERROR + err.issues array'
+    ).finally(restoreFetch);
+  });
+
+  await tester.group('API.rpc — RPC_EXECUTION_ERROR code is surfaced', (t) => {
+    setMockFetch(() => okJson({
+      error: 'something blew up server-side',
+      code: 'RPC_EXECUTION_ERROR'
+    }));
+
+    return t.assertThrows(
+      () => rpc('getGearData'),
+      err => err instanceof Error
+        && err.code === 'RPC_EXECUTION_ERROR'
+        && err.message === 'something blew up server-side',
+      '200-OK-with-error body still attaches err.code (no issues field)'
+    ).finally(restoreFetch);
+  });
+
   // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }
