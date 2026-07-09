@@ -429,15 +429,7 @@ function loadScripts() {
     // The server uses Config.js (it has the GAS-only PropertiesService bits
     // the client doesn't need); the client loads Config_App.js in the
     // browser. They share a name by design, NOT by collision.
-    'Config_App.js',
-    // Browser-only auth page scripts — reference `window`/`document`/
-    // `fetch` directly and would crash the VM context. The Login/
-    // ForgotPassword/ResetPassword .html files now carry the same
-    // logic inline, so these files are effectively dead but we keep
-    // them on disk in case anyone wires them back up.
-    'login.js',
-    'forgot.js',
-    'reset.js'
+    'Config_App.js'
   ]);
   const sortedFiles = files.filter(f => f.endsWith('.js') && !excluded.has(f))
     .sort((a, b) => {
