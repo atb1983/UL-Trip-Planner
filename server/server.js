@@ -180,6 +180,14 @@ function loadScripts() {
     'NutritionService.js',            // → NutritionService.mjs
     'MissionWindowService.js',        // → MissionWindowService.mjs
     'VisualizationService.js',        // → VisualizationService.mjs
+    // Phase 6: classic-script files migrated to .mjs (Full Sweep batch 2).
+    // Same bridge pattern as batch 1: each .mjs is imported in startServer()
+    // and its top-level exports are mirrored onto context + globalThis so the
+    // remaining classic scripts (MissionPlanner.js, GearLogicService.js, etc.)
+    // keep reading the same bare identifiers.
+    'TacticalWindowEvaluator.js',     // → TacticalWindowEvaluator.mjs
+    'AstroEventsPresenter.js',        // → AstroEventsPresenter.mjs
+    'LunarPhasePresenter.js',         // → LunarPhasePresenter.mjs
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1200,6 +1208,9 @@ async function startServer() {
       'NutritionService',
       'MissionWindowService',
       'VisualizationService',
+      'TacticalWindowEvaluator',
+      'AstroEventsPresenter',
+      'LunarPhasePresenter',
     ];
     for (const name of MIGRATED_FILES) {
       const mod = await import(`../${name}.mjs`);
