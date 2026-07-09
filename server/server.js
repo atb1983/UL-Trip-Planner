@@ -1279,6 +1279,32 @@ function setupAuthentication() {
 // Start database client and listen
 async function startServer() {
   try {
+    // Vite dev server (Phase 2). In dev mode, Vite is mounted as Express
+    // middleware (same port → same origin → session cookies work natively,
+    // no `SameSite=None; Secure` workaround required). In prod, this
+    // block is skipped and the existing public/ static-asset flow takes
+    // over. `vite.transformIndexHtml` is the single chokepoint where
+    // `<?!= include() ?>` directives and JSON5 SOTs are resolved for
+    // every HTML response, replacing the build-time `inlineJSON5Config`
+    // + `resolveIncludes` chain with on-the-fly resolution.
+    let vite = null;
+    // Gate on EXACTLY 'development' (not just '!== production') so that
+    // `npm test` (which npm auto-sets to NODE_ENV=test) and any future
+    // test that imports server.js never tries to `import('vite')` and
+    // blow up. The dev scripts in package.json set NODE_ENV=development
+    // explicitly via the `dev:node` script. In production, NODE_ENV is
+    // 'production' (no Vite), and tests get 'test' (no Vite).
+    if (process.env.NODE_ENV === 'development') {
+      const { createServer: createViteServer } = await import('vite');
+      vite = await createViteServer({
+        configFile: path.join(__dirname, '..', 'vite.config.mjs'),
+        server: { middlewareMode: true },
+        appType: 'custom'
+      });
+      app.use(vite.middlewares);
+    }
+    global.__viteDevServer = vite; // exposed for routes that need to call vite.transformIndexHtml
+
     // Parse database name dynamically from MONGO_URI, default to trip-planner (matching Config.js)
     let dbName = "trip-planner";
     try {
@@ -1346,16 +1372,19 @@ const ensureAuthenticated = (req, res, next) => {
 };
 
 // serve local web application
-app.get('/', (req, res) => {
+app.get('/', async (req, res, next) => {
   try {
-    if (req.isAuthenticated()) {
-      let html = renderTemplate('Dialog');
-      res.send(html);
-    } else {
-      let html = renderTemplate('Landing');
-      res.send(html);
+    let html = req.isAuthenticated() ? renderTemplate('Dialog') : renderTemplate('Landing');
+    if (global.__viteDevServer) {
+      // Phase 2: route through Vite so `<?!= include() ?>` directives +
+      // JSON5 SOT inlines are resolved on-the-fly in dev mode. In prod
+      // (NODE_ENV=production) the build script has already produced the
+      // resolved static files in public/, so the raw source is fine.
+      html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     }
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
+    if (global.__viteDevServer) global.__viteDevServer.ssrFixStacktrace(err);
     res.status(500).send("Failed to render page: " + err.message);
   }
 });
@@ -1374,49 +1403,53 @@ app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
 });
 
 // Serve login page
-app.get('/login.html', (req, res) => {
+app.get('/login.html', async (req, res) => {
   if (req.isAuthenticated()) {
     return res.redirect('/');
   }
   try {
-    const html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
-    res.send(html);
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
+    if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
     res.status(500).send("Failed to render login page: " + err.message);
   }
 });
 
 // Serve forgot-password page
-app.get('/forgot-password.html', (req, res) => {
+app.get('/forgot-password.html', async (req, res) => {
   if (req.isAuthenticated()) {
     return res.redirect('/');
   }
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'ForgotPassword.html'), 'utf8');
-    res.send(html);
+    if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
     res.status(500).send("Failed to render forgot password page: " + err.message);
   }
 });
 
 // Serve reset-password page
-app.get('/reset-password.html', (req, res) => {
+app.get('/reset-password.html', async (req, res) => {
   if (req.isAuthenticated()) {
     return res.redirect('/');
   }
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'ResetPassword.html'), 'utf8');
-    res.send(html);
+    if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
     res.status(500).send("Failed to render reset password page: " + err.message);
   }
 });
 
 // Serve terms page
-app.get('/terms.html', (req, res) => {
+app.get('/terms.html', async (req, res) => {
   try {
     let html = fs.readFileSync(path.join(__dirname, '..', 'Terms.html'), 'utf8');
-    res.send(html);
+    if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
     res.status(500).send("Failed to render terms page: " + err.message);
   }
