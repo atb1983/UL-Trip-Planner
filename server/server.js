@@ -15,6 +15,18 @@ const crypto = require('crypto');
 const { Resend } = require('resend');
 const { rpcSchemas } = require('./rpc-schemas');
 
+// Phase 1D: GAS-to-Express migration. The legacy code built a GAS
+// emulation environment via `vm.createContext({...})` with 8 hard-coded
+// GAS globals (PropertiesService, CacheService, etc.). That block has
+// been extracted into `server/gas-shim.js`, which attaches the same 8
+// globals to BOTH `globalThis` (so ESM modules loaded via
+// `await import()` can find them) AND a returned `context` object
+// (so classic scripts loaded via `vm.runInContext()` can find them).
+// We still need `vm` for the `renderTemplate()` function below, which
+// evaluates `<?!= expr ?>` scriptlet tags via the VM (Phase 1E/1F
+// will replace that with a client-side state-injection pattern).
+const { context: shimContext, installHtmlServiceBackend } = require('./gas-shim');
+
 const app = express();
 
 const { MongoStore } = require('connect-mongo');
@@ -63,371 +75,15 @@ app.use(passport.session());
 let db;
 
 // 1. Google Apps Script emulation environment (VM Context)
-const context = vm.createContext({
-  // Template variable defaults (set by GAS template.xxx = ... before evaluate())
-  // Providing safe defaults here prevents "not defined" errors in local dev rendering.
-  initialLocation: '',
-  initialCoords: '{}',
-  events: '[]',
-  weatherMode: 'live',
-  initialData: '{}',
-  focusLogic: false,
-
-  console,
-  setTimeout,
-  setInterval,
-  Date,
-  Math,
-  JSON,
-  Array,
-  Object,
-  String,
-  Number,
-  Boolean,
-  RegExp,
-  Error,
-  Map,
-  Set,
-  // GAS PropertiesService
-  PropertiesService: {
-    getScriptProperties() {
-      return {
-        getProperty(key) {
-          // Special handling for MONGODB_API_KEY to directly use the environment variable
-          // This should be the actual MongoDB Atlas Data API Key.
-          if (key === "MONGODB_API_KEY") {
-            return process.env.MONGO_URI;
-          }
-          // Per-user API keys take precedence for non-dev sessions. (OPENROUTE_KEY
-          // is intentionally excluded from this dispatcher — there's no
-          // per-user schema field for openrouteservice today, so adding it
-          // would leak `process.env.OPEN_ROUTE_KEY` to GAS-side readers on
-          // non-dev sessions. OPEN_ROUTE_KEY is delivered only via the
-          // dev-only `devEnvKeys` slot on GET /api/auth/api-keys, mirroring
-          // the same dev-only policy below for OPENWEATHER_KEY /
-          // NASA_API_KEY / IPGEOLOCATION_KEY.)
-          const userKeyMap = { 'OPENWEATHER_KEY': 'openweather', 'NASA_API_KEY': 'nasa', 'IPGEOLOCATION_KEY': 'ipgeolocation' };
-          if (Object.prototype.hasOwnProperty.call(userKeyMap, key)) {
-            // 1. Per-user saved key wins for non-dev sessions.
-            if (context.currentUser && !context.currentUser.isDeveloper && context.currentUser.apiKeys && context.currentUser.apiKeys[userKeyMap[key]]) {
-              return context.currentUser.apiKeys[userKeyMap[key]];
-            }
-            // 2. Dev-env fallback ONLY when currentUser.isDeveloper → true.
-            //    Mirrors the OPEN_ROUTE_KEY dev-only delivery policy: a
-            //    non-dev session with no saved key must NOT leak the server's
-            //    .env value to GAS-side readers (WeatherService.
-            //    OpenWeatherMapProvider constructor would pick it up and
-            //    silently succeed, masking the missing user key from the UI).
-            //    Returning '' here forces the constructor to throw
-            //    OPENWEATHER_KEY is missing and the forecast card to render
-            //    its empty-state with a clear "add a key" CTA.
-            if (context.currentUser && context.currentUser.isDeveloper) {
-              let val = process.env[key] || "";
-              val = val.trim();
-              if (val.endsWith(';')) val = val.slice(0, -1).trim();
-              if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-                val = val.slice(1, -1);
-              }
-              if (val) return val;
-            }
-            // 3. Mapped key, but neither per-user nor dev-env matched → empty.
-            return "";
-          }
-          // Original logic for non-mapped properties (trimming, unquoting).
-          // Preserved unchanged so legacy code reading arbitrary process.env
-          // keys (LAST_SYNC_TIMESTAMP, etc.) keeps working.
-          let val = process.env[key] || "";
-          val = val.trim();
-          if (val.endsWith(';')) val = val.slice(0, -1).trim();
-          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-            val = val.slice(1, -1);
-          }
-          return val;
-        },
-        setProperty(key, val) { process.env[key] = val; },
-        deleteProperty(key) { delete process.env[key]; },
-        getKeys() { return Object.keys(process.env); }
-      };
-    },
-    getUserProperties() {
-      return {
-        getProperty(key) { return ""; },
-        setProperty(key, val) { },
-        deleteProperty(key) { }
-      };
-    }
-  },
-  // GAS CacheService
-  CacheService: (() => {
-    const localCache = {};
-    return {
-      getScriptCache() {
-        return {
-          get(key) {
-            const cached = localCache[key];
-            if (cached && cached.expiry > Date.now()) {
-              return cached.val;
-            }
-            delete localCache[key];
-            return null;
-          },
-          put(key, val, ttl = 600) {
-            localCache[key] = {
-              val: val,
-              expiry: Date.now() + (ttl * 1000)
-            };
-          },
-          removeAll() {
-            for (const k in localCache) {
-              delete localCache[k];
-            }
-          }
-        };
-      },
-      getUserCache() {
-        return this.getScriptCache();
-      }
-    };
-  })(),
-  db: null, // Placeholder for MongoDB database client
-  // GAS Session
-  Session: {
-    getScriptTimeZone() { return "Europe/Madrid"; }
-  },
-  // GAS Utilities
-  Utilities: {
-    formatDate(date, tz, format) {
-      return date.toISOString().split('T')[0];
-    },
-    DigestAlgorithm: {
-      MD5: 'MD5',
-      SHA_1: 'SHA-1',
-      SHA_256: 'SHA-256',
-      SHA_512: 'SHA-512'
-    },
-    computeDigest(algorithm, value) {
-      const crypto = require('crypto');
-      const hash = crypto.createHash(algorithm.toLowerCase().replace('_', ''));
-      hash.update(value);
-      const buffer = hash.digest();
-      return Array.from(new Int8Array(buffer));
-    },
-    parseCsv(csvString) {
-      const rows = [];
-      const lines = csvString.split(/\r?\n/);
-      for (const line of lines) {
-        if (line.trim() === '') { rows.push([]); continue; }
-        const row = [];
-        let inQuote = false, cell = '';
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') {
-            if (inQuote && line[i + 1] === '"') { cell += '"'; i++; }
-            else { inQuote = !inQuote; }
-          } else if (ch === ',' && !inQuote) {
-            row.push(cell); cell = '';
-          } else {
-            cell += ch;
-          }
-        }
-        row.push(cell);
-        rows.push(row);
-      }
-      return rows;
-    }
-  },
-  // GAS DriveApp - local filesystem emulation for CSV imports
-  DriveApp: (() => {
-    // CSVs and nutrition-config live in <project>/fixtures/, not at root. Keep this
-    // path in sync with /fixtures static mount above AND with the fetch URLs in the
-    // client (FirstRunHandler.html, Component_ImportDialog.html). Bumping these in
-    // lockstep is the single source of truth for the GAS-mock resolution layer.
-    const csvDir = path.join(__dirname, '..', 'fixtures');
-    return {
-      getFilesByName(fileName) {
-        const filePath = path.join(csvDir, fileName);
-        const exists = fs.existsSync(filePath);
-        let used = false;
-        return {
-          hasNext() { return exists && !used; },
-          next() {
-            used = true;
-            const content = fs.readFileSync(filePath, 'utf8');
-            return {
-              getBlob() {
-                return {
-                  getDataAsString() { return content; }
-                };
-              },
-              getLastUpdated() { return new Date(fs.statSync(filePath).mtime); }
-            };
-          }
-        };
-      }
-    };
-  })(),
-  // GAS UrlFetchApp using synchronous curl with direct MongoDB local interceptor
-  UrlFetchApp: {
-    fetch(url, options = {}) {
-      // Intercept MongoDB Atlas Data API calls and query local Mongo instance directly
-      if (url.includes('/action/findOne') || url.includes('/action/updateOne')) {
-        const action = url.includes('/action/findOne') ? 'findOne' : 'updateOne';
-        try {
-          const payload = typeof options.payload === 'string' ? JSON.parse(options.payload) : options.payload;
-          const category = payload.filter && payload.filter.category;
-          const rows = payload.update && payload.update.$set && payload.update.$set.rows;
-
-          const userId = context.currentUser ? context.currentUser.id : "";
-          const args = [
-            path.join(__dirname, '..', 'scripts/query-db.js'),
-            action,
-            category || "",
-            userId
-          ];
-          if (action === 'updateOne' && rows) {
-            args.push(JSON.stringify(rows));
-          }
-
-          const stdout = execFileSync('node', args, { encoding: 'utf8' });
-
-          let jsonLine = "";
-          const trimmedStdout = stdout.trim();
-
-          // Handle case where query-db.js finds no document and outputs "null"
-          if (trimmedStdout === 'null') {
-            jsonLine = 'null';
-          } else {
-            const lines = trimmedStdout.split('\n');
-            for (let i = lines.length - 1; i >= 0; i--) {
-              const line = lines[i].trim();
-              if (line.startsWith('[') || line.startsWith('{')) {
-                jsonLine = line;
-                break;
-              }
-            }
-          }
-
-          if (action === 'findOne' && !jsonLine) {
-            // Add more context to the error for easier debugging.
-            throw new Error(`Could not find valid JSON in child process output for action '${action}' with category '${category || "N/A"}'. Raw stdout: '${stdout || "<empty>"}'`);
-          }
-
-          let resBody = "";
-          if (action === 'findOne') {
-            const docObj = jsonLine && jsonLine !== "null" ? JSON.parse(jsonLine) : null;
-            resBody = JSON.stringify({ document: docObj ? { category, rows: docObj.rows, updatedAt: docObj.updatedAt } : null });
-          } else {
-            resBody = JSON.stringify({ matchedCount: 1, modifiedCount: 1 });
-          }
-
-          return {
-            getResponseCode() { return 200; },
-            getContentText() { return resBody; }
-          };
-        } catch (err) {
-          console.error(`Local MongoDB simulation interception failed for ${action}:`, err.message);
-          return {
-            getResponseCode() { return 500; },
-            getContentText() { return JSON.stringify({ error: err.message }); }
-          };
-        }
-      }
-
-      // Default fallback: make synchronous curl request
-      const args = ['-s', '-i', '-L', '--max-time', '10'];
-      const method = (options.method || 'GET').toUpperCase();
-      args.push('-X', method);
-
-      if (options.headers) {
-        for (const [key, value] of Object.entries(options.headers)) {
-          args.push('-H', `${key}: ${value}`);
-        }
-      }
-      if (options.contentType) {
-        args.push('-H', `Content-Type: ${options.contentType}`);
-      }
-      if (options.payload) {
-        args.push('--data-raw', typeof options.payload === 'string' ? options.payload : JSON.stringify(options.payload));
-      }
-      args.push(url);
-
-      try {
-        const output = execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
-        const parts = output.split('\r\n\r\n');
-        const body = parts[parts.length - 1] || "";
-        const headerLines = parts[parts.length - 2] ? parts[parts.length - 2].split('\r\n') : [];
-        const statusLine = headerLines[0] || "";
-        const statusCode = parseInt(statusLine.split(' ')[1]) || 200;
-
-        return {
-          getResponseCode() { return statusCode; },
-          getContentText() { return body; }
-        };
-      } catch (e) {
-        console.error(`Local sync fetch failed for ${url}:`, e.message);
-        throw e;
-      }
-    }
-  },
-  // GAS HtmlService - template renderer emulation
-  HtmlService: {
-    createTemplateFromFile(filename) {
-      const templateVars = {};
-      const template = new Proxy({
-        _vars: templateVars,
-        evaluate() {
-          return {
-            getContent() {
-              return renderTemplate(filename, templateVars);
-            },
-            setWidth(w) { return this; },
-            setHeight(h) { return this; },
-            setTitle(t) { return this; },
-            addMetaTag(name, content) { return this; },
-            setXFrameOptionsMode(mode) { return this; }
-          };
-        }
-      }, {
-        set(target, key, value) {
-          if (key !== '_vars' && key !== 'evaluate') {
-            templateVars[key] = value;
-          }
-          target[key] = value;
-          return true;
-        }
-      });
-      return template;
-    },
-    createHtmlOutputFromFile(filename) {
-      return {
-        getContent() {
-          return renderTemplate(filename);
-        }
-      };
-    },
-    XFrameOptionsMode: {
-      ALLOWALL: 'ALLOWALL'
-    }
-  },
-  // GAS SpreadsheetApp
-  SpreadsheetApp: {
-    getUi() {
-      return {
-        alert(title, prompt, buttons) {
-          console.log(`[SpreadsheetApp Alert] ${title}: ${prompt}`);
-          return "YES";
-        },
-        ButtonSet: { YES_NO: "YES_NO", OK: "OK" },
-        Button: { YES: "YES", NO: "NO", OK: "OK" }
-      };
-    },
-    getActiveSpreadsheet() {
-      return {
-        getSheetByName(name) { return null; }
-      };
-    }
-  }
-});
+// Phase 1D: the GAS globals (PropertiesService, CacheService, etc.)
+// are no longer inlined here. They're attached by `server/gas-shim.js`
+// (required at the top of this file), which provides:
+//   - globalThis.X → for ESM modules loaded via `await import()`
+//   - shimContext.X → for classic scripts loaded via `vm.runInContext()`
+// We wrap shimContext in `vm.createContext()` so the remaining ~35
+// classic-script root files (AppGlobals.js, MissionPlanner.js, etc.)
+// can still be evaluated with the same semantics as before.
+const context = vm.createContext(shimContext);
 
 // Load and evaluate Google Apps Script backend files into VM context
 function loadScripts() {
@@ -446,13 +102,29 @@ function loadScripts() {
   //      reference them, but we keep them on disk and just skip them
   //      here so a future refactor doesn't accidentally re-introduce
   //      the ReferenceError.)
+  // Phase 1D: the first 3 entries in `order` have been migrated to
+  // ESM and are now loaded via `await import()` in startServer()
+  // (see the ESM_LOADED_VIA_DYNAMIC_IMPORT set below). They are
+  // excluded from the classic-script VM loop so the VM doesn't try
+  // to redeclare THEME / TYPOGRAPHY / EnvironmentUtils. Config.js is
+  // still loaded as a classic script (it references THEME via the
+  // VM context, which is populated by the ESM import above).
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'Typography.js'];
+  // Phase 1D: the old classic-script versions of these 3 files are
+  // kept around for the BROWSER (which still loads them as
+  // `<script src="Theme.js">` etc.) but must NOT be evaluated in the
+  // VM — the ESM versions are loaded via `await import()` in
+  // startServer() and assigned to the VM context. Loading both
+  // would throw `Identifier 'THEME' has already been declared`.
   const excluded = new Set([
     'server.js',
     'LiveEditor.js',
     'ApiKeyManager.js',
     'PluginsPresenter.js',
     'UIController.js',
+    'Theme.js',          // Phase 1D: migrated to Theme.mjs
+    'Typography.js',     // Phase 1D: migrated to Typography.mjs
+    'EnvironmentUtils.js', // Phase 1D: migrated to EnvironmentUtils.mjs
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1351,7 +1023,28 @@ async function startServer() {
     // Setup authentication after DB is connected
     setupAuthentication();
 
-    // Load backend codebase
+    // Phase 1D: load the 3 ESM-migrated root files via dynamic
+    // `import()` so the VM context has THEME, TYPOGRAPHY, and
+    // EnvironmentUtils available when the remaining classic scripts
+    // (Config.js, AppGlobals.js, etc.) are evaluated below.
+    // Without this, `Config.js`'s `get GEAR_CATEGORIES()` getter
+    // (which references `THEME.GEAR_CATEGORIES`) would throw
+    // `THEME is not defined` at classic-script load time.
+    const { THEME } = await import('../Theme.mjs');
+    const { TYPOGRAPHY } = await import('../Typography.mjs');
+    const { EnvironmentUtils } = await import('../EnvironmentUtils.mjs');
+    context.THEME = THEME;
+    context.TYPOGRAPHY = TYPOGRAPHY;
+    context.EnvironmentUtils = EnvironmentUtils;
+    console.log('[Phase 1D] Loaded 3 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs) into VM context');
+
+    // Wire the HtmlService shim to this server.js's renderTemplate().
+    // Must be called AFTER renderTemplate is defined (function
+    // declarations are hoisted, so this works even though the call
+    // is in the middle of the file).
+    installHtmlServiceBackend(renderTemplate);
+
+    // Load remaining backend codebase (classic scripts via VM)
     loadScripts();
 
     app.listen(port, () => {
