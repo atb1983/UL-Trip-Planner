@@ -366,12 +366,16 @@ async function runTests() {
       'showAstroEventsDialog is registered in rpcSchemas');
     t.assert(typeof rpcSchemas.showLunarPhaseDialog !== 'undefined',
       'showLunarPhaseDialog is registered in rpcSchemas');
+    t.assert(typeof rpcSchemas.globalOpenBucketListModal !== 'undefined',
+      'globalOpenBucketListModal is registered in rpcSchemas (Phase 9 hot-fix)');
     t.assert(ALLOWLIST.indexOf('globalRenderInspirationCard') !== -1,
       'globalRenderInspirationCard appears in ALLOWLIST (the keys of rpcSchemas)');
     t.assert(ALLOWLIST.indexOf('showAstroEventsDialog') !== -1,
       'showAstroEventsDialog appears in ALLOWLIST');
     t.assert(ALLOWLIST.indexOf('showLunarPhaseDialog') !== -1,
       'showLunarPhaseDialog appears in ALLOWLIST');
+    t.assert(ALLOWLIST.indexOf('globalOpenBucketListModal') !== -1,
+      'globalOpenBucketListModal appears in ALLOWLIST');
 
     // Shape verification — the three schemas have different contracts.
     //   • globalRenderInspirationCard: every observed call site passes
@@ -403,6 +407,7 @@ async function runTests() {
     };
     check0to3(rpcSchemas.showAstroEventsDialog, 'showAstroEventsDialog');
     check0to3(rpcSchemas.showLunarPhaseDialog, 'showLunarPhaseDialog');
+    check0to3(rpcSchemas.globalOpenBucketListModal, 'globalOpenBucketListModal');
   });
 
   await tester.group('API.rpc — RPC_EXECUTION_ERROR code is surfaced', (t) => {
