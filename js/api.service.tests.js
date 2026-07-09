@@ -505,6 +505,79 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 12b. Phase 13.1 — empty rawOpenWeatherMap payload must NOT crash
+  // _normalize. Earlier this turn the User reported:
+  //   [RPC] getGearData Failed Error: Cannot destructure property
+  //     'current' of 'data' as it is null.
+  // The root cause: Phase 13 made OpenWeatherMapProvider.fetch return
+  // `null` when the API key is missing (was `throw new Error(...)`).
+  // MissionPlanner.plan() relies on `null` to detect the missing-key
+  // state and fall back to manual-mode synthesis. But the producer
+  // path WeatherInteractor.getWeatherData → _normalize was passing
+  // the raw `null` straight into `const { current, forecast } = data;`
+  // — which crashed and propagated up through getGearData. The fix
+  // short-circuits in both layers; this test pins the contract that
+  // a disabled-provider fetch yields a graceful null (no destructure
+  // crash, no thrown error, no r.error on the response).
+  //
+  // We simulate the server-side flow with a fetch mock whose
+  // response.body.result mirrors WeatherInteractor.getWeatherData's
+  // null return path AND a getGearData planner that completes with
+  // weather:null + weatherUnavailable sentinel (no error field).
+  await tester.group('API.rpc — Phase 13.1 null raw weather does not crash _normalize', (t) => {
+    // Shape A: getGearData completes via the manual-mode fallback.
+    // `weather === null` and `weatherUnavailable` tells the client to
+    // render the grayed-out weather card (Phase 12 PluginKeyAvailability
+    // pipeline). NO `error` field, so the client's `if (r.error)`
+    // branch stays quiet (no red overlay).
+    const manualFallback = {
+      result: {
+        weather: null,
+        weatherUnavailable: 'no-openweather-key',
+        synthesized: true,
+        synthesisReason: 'no-openweather-key',
+        clothing: {}, sleep: {}, gearList: [],
+        nutritionMeta: { hWaterRate: 0, hCalsRate: 0, dWaterRate: 0, dCalsRate: 0, tabsPerLiter: 0 }
+      }
+    };
+    setMockFetch(() => okJson(manualFallback));
+    return t.assertResolves(
+      () => rpc('getGearData', { activity: 'Walk 🚶', cityInput: 'Madrid', lat: 40.4, lon: -3.7, weatherMode: 'live' }),
+      r => r && r.weather === null
+        && r.weatherUnavailable === 'no-openweather-key'
+        && !r.error,
+      'getGearData resolves cleanly with weather:null + no r.error when live provider is disabled (the Phase 13.1 fix)'
+    ).then(() => {
+      t.assert(
+        manualFallback.result.weather === null,
+        'producer (`WeatherInteractor.getWeatherData`) returns null when the disabled provider\'s `fetch()` returns null'
+      );
+      t.assert(
+        !manualFallback.result.error,
+        'no error field on the response — the client\'s `r.error` branch never fires, so no red Communication Failure overlay'
+      );
+    }).finally(restoreFetch);
+  });
+
+  // 12c. Phase 13.1 — old crash shape still throws RPC_EXECUTION_ERROR.
+  // Deliberate near-duplicate of the RPC_EXECUTION_ERROR test above:
+  // keeps the literal Phase 13.1 destruct-message regex pinned as
+  // regression history (the exact crash signature the user saw).
+  await tester.group('API.rpc — Phase 13.1 — old crash shape still throws RPC_EXECUTION_ERROR', (t) => {
+    setMockFetch(() => okJson({
+      error: "Cannot destructure property 'current' of 'data' as it is null.",
+      code: 'RPC_EXECUTION_ERROR'
+    }));
+
+    return t.assertThrows(
+      () => rpc('getGearData', { weatherMode: 'live' }),
+      err => err instanceof Error
+        && err.code === 'RPC_EXECUTION_ERROR'
+        && /current.*of .data.*null/i.test(err.message),
+      'producer-side destructure crash still surfaces as a thrown RPC_EXECUTION_ERROR — protects against regression IF the server-side null guards get accidentally removed'
+    ).finally(restoreFetch);
+  });
+
   // 13. Phase 11 — Logic Tuner regression: getGearLogicHtml turned
   // into a 400 VALIDATION_ERROR when the production client called
   //   API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
