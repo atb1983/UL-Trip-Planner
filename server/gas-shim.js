@@ -1,7 +1,7 @@
 /**
  * server/gas-shim.js
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 1D: GAS-to-Express migration — Node VM retirement.
+ * Phase 1D + 4: GAS-to-Express migration — Node VM retirement.
  *
  * The legacy server.js (lines 66-413 in the pre-migration version) used
  * `vm.createContext({...})` to build a Google Apps Script emulation
@@ -27,16 +27,31 @@
  * module evaluates. CJS `require()` is synchronous, which is what we
  * need for the global attachment to happen at load time.
  *
+ * Phase 4 (Jul 2025): GearRepository.js migrated to GearRepository.mjs.
+ * The legacy `localMongoInterceptor` function below used to fork the
+ * UrlFetchApp shim so `/action/findOne` and `/action/updateOne` calls
+ * were routed through `scripts/query-db.js` (a child process that
+ * reshaped the request into a `mongodb` driver call). That whole chain
+ * is now DELETED — GearRepository.mjs uses `client.db('trip-planner')
+ * .collection('sheets')` directly via the live MongoDB driver. The
+ * `curlFetch` helper below is RETAINED because AppGlobals.js still
+ * calls `UrlFetchApp.fetch()` for external HTTPS services (OpenWeather
+ * reverse-geocode, Overpass, Wikipedia, DuckDuckGo, Google Places)
+ * where the response is JSON from a third-party REST API, not local
+ * DB traffic.
+ *
  * What it does NOT replace
  * ────────────────────────
  *   • The `renderTemplate()` function (server.js) which uses
  *     `vm.runInContext` to evaluate `<?!= expr ?>` scriptlet tags.
  *     That stays as a VM call for now — Phase 1E/1F will replace it
  *     with a client-side state-injection pattern.
- *   • The `loadScripts()` loop which evaluates ~35 remaining classic-
+ *   • The `loadScripts()` loop which evaluates ~30 remaining classic-
  *     script files. Those continue to use `vm.runInContext()` for
  *     now (they can't be imported via `await import()` because they're
- *     not ESM). Phase 1C will migrate them leaf-by-leaf.
+ *     not ESM). The next-pass targets are AppGlobals.js (2936 LOC,
+ *     still on infrastructure-port paths), JournalService.js, and
+ *     MissionPlanner.js.
  *
  * The shim is intentionally minimal: it ONLY attaches the 8 globals.
  * Template variables (`initialLocation`, `events`, etc.) stay in the VM
@@ -198,47 +213,16 @@ const DriveApp = {
 globalThis.DriveApp = DriveApp;
 
 // ── 6. UrlFetchApp ─────────────────────────────────────────────────
-function localMongoInterceptor(url, options) {
-  const action = url.includes('/action/findOne') ? 'findOne' : 'updateOne';
-  try {
-    const payload = typeof options.payload === 'string' ? JSON.parse(options.payload) : options.payload;
-    const category = payload.filter && payload.filter.category;
-    const rows = payload.update && payload.update.$set && payload.update.$set.rows;
-    const user = currentUserRef.value || { id: '' };
-    const args = [
-      path.join(__dirname, '..', 'scripts', 'query-db.js'),
-      action,
-      category || '',
-      user.id
-    ];
-    if (action === 'updateOne' && rows) args.push(JSON.stringify(rows));
-    const stdout = execFileSync('node', args, { encoding: 'utf8' });
-    let jsonLine = '';
-    const trimmed = stdout.trim();
-    if (trimmed === 'null') jsonLine = 'null';
-    else {
-      const lines = trimmed.split('\n');
-      for (let i = lines.length - 1; i >= 0; i--) {
-        const line = lines[i].trim();
-        if (line.startsWith('[') || line.startsWith('{')) { jsonLine = line; break; }
-      }
-    }
-    if (action === 'findOne' && !jsonLine) {
-      throw new Error(`Could not parse JSON from query-db.js for action '${action}' category '${category || "N/A"}'. Raw stdout: '${stdout || "<empty>"}'`);
-    }
-    let resBody;
-    if (action === 'findOne') {
-      const docObj = jsonLine && jsonLine !== 'null' ? JSON.parse(jsonLine) : null;
-      resBody = JSON.stringify({ document: docObj ? { category, rows: docObj.rows, updatedAt: docObj.updatedAt } : null });
-    } else {
-      resBody = JSON.stringify({ matchedCount: 1, modifiedCount: 1 });
-    }
-    return { getResponseCode() { return 200; }, getContentText() { return resBody; } };
-  } catch (err) {
-    console.error(`Local MongoDB simulation interception failed for ${action}:`, err.message);
-    return { getResponseCode() { return 500; }, getContentText() { return JSON.stringify({ error: err.message }); } };
-  }
-}
+// Phase 4: localMongoInterceptor DELETED. GearRepository.mjs talks
+// directly to the live MongoClient.db('trip-planner').collection('sheets')
+// via the Node driver — there is no longer any
+// `UrlFetchApp.fetch('/action/findOne')` path. Every
+// `UrlFetchApp.fetch()` call below is now either (a) external HTTPS
+// traffic to OpenWeather / Overpass / Wikipedia / DuckDuckGo / Google
+// Places, routed through `curlFetch` (which spawns the system `curl`
+// binary — Node 18+'s built-in `fetch` is also available, but `curl`
+// matches the prior behavior more fidelity-for-fidelity and keeps the
+// error mapping we already know works). curlFetch retained below.
 function curlFetch(url, options) {
   const args = ['-s', '-i', '-L', '--max-time', '10'];
   const method = (options.method || 'GET').toUpperCase();
@@ -264,9 +248,6 @@ function curlFetch(url, options) {
 }
 const UrlFetchApp = {
   fetch(url, options = {}) {
-    if (url.includes('/action/findOne') || url.includes('/action/updateOne')) {
-      return localMongoInterceptor(url, options);
-    }
     return curlFetch(url, options);
   }
 };
@@ -418,4 +399,4 @@ module.exports = {
   installHtmlServiceBackend(fn) { _htmlServiceBackend = fn; }
 };
 
-console.log('[gas-shim] Attached 8 GAS globals to globalThis + returned VM context for classic scripts');
+console.log('[gas-shim] Attached 8 GAS globals to globalThis + returned VM context for classic scripts (Phase 4: localMongoInterceptor removed)');

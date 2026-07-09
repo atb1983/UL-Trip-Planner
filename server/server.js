@@ -135,6 +135,15 @@ function loadScripts() {
   // to redeclare THEME / TYPOGRAPHY / EnvironmentUtils. Config.js is
   // still loaded as a classic script (it references THEME via the
   // VM context, which is populated by the ESM import above).
+  //
+  // Phase 4: GearRepository.js is excluded too — it migrated to
+  // GearRepository.mjs (native MongoDB driver, async). It now lives
+  // on `context.GearRepositoryInstance` (set in startServer()), and
+  // AppGlobals.js's `ServiceRegistry.getGearRepository()` returns
+  // that instance instead of constructing one locally. The legacy
+  // `UrlFetchApp.fetch('/action/findOne')` chain (and the
+  // `scripts/query-db.js` child-process proxy in gas-shim.js) is
+  // therefore no longer reachable from the VM.
   const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'Typography.js'];
   // Phase 1D: the old classic-script versions of these 3 files are
   // kept around for the BROWSER (which still loads them as
@@ -152,6 +161,7 @@ function loadScripts() {
     'Typography.js',     // Phase 1D: migrated to Typography.mjs
     'EnvironmentUtils.js', // Phase 1D: migrated to EnvironmentUtils.mjs
     'Config.js',         // Phase 2: migrated to Config.mjs (server-side)
+    'GearRepository.js', // Phase 4: migrated to GearRepository.mjs (server-side)
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1105,6 +1115,24 @@ async function startServer() {
   context.getMapConfig = getMapConfig;
   console.log('[Phase 2] Loaded 4 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs, Config.mjs) into VM context');
 
+  // Phase 4: load the gear-storage layer directly so it shares the live
+  // MongoClient.db('trip-planner') handle with the rest of the server.
+  // AppGlobals.js's `ServiceRegistry.getGearRepository()` reads
+  // `context.GearRepositoryInstance` instead of constructing one
+  // locally — this is the bridge that drops GearRepository.js out of
+  // the classic-script VM loop entirely.
+  //
+  // The `userId` defaults to '' because we instantiate before the request
+  // dispatcher is ready; the RPC dispatcher reassigns it on every
+  // `/api/rpc` call (see dispatchUser() below) so per-user scoping lands
+  // before any storage I/O happens in the new GearRepository instance.
+  const { default: GearRepositoryESM } = await import('../GearRepository.mjs');
+  const gearRepository = new GearRepositoryESM(db, '');
+  context.GearRepositoryInstance = gearRepository;
+  globalThis.GearRepositoryInstance = gearRepository;
+  context.dao = { gear: gearRepository };
+  console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
+
     // Wire the HtmlService shim to this server.js's renderTemplate().
     // Must be called AFTER renderTemplate is defined (function
     // declarations are hoisted, so this works even though the call
@@ -1331,6 +1359,17 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       // Pass API keys into the context for PropertiesService to use
       apiKeys: req.user.apiKeys || {}
     };
+    // Phase 4: re-bind the GearRepository instance to the request's user
+    // so storage I/O scopes per-user. This replaces the implicit
+    // `currentUserRef.value` lookup the legacy interceptor did inside
+    // `localMongoInterceptor`. The instance is the SAME object reference
+    // we already exposed to AppGlobals.js's ServiceRegistry, so any
+    // cached `Map` entries from prior requests on the SAME Node
+    // process survive across users (correct, since the cache key now
+    // includes the userId and won't collide).
+    if (context.GearRepositoryInstance) {
+      context.GearRepositoryInstance.userId = userId;
+    }
     const result = await context[method](...validArgs);
     res.json({ result });
   } catch (err) {
