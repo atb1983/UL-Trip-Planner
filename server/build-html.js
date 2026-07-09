@@ -22,7 +22,10 @@ if (!fs.existsSync(PUBLIC_DIR)) {
  * commas) before doing a JSON.parse sanity check.
  */
 function inlineNutritionConfig(content, componentsDir) {
-  const configPath = path.join(componentsDir, 'nutrition-config.json5');
+  // nutrition-config.json5 lives in <project>/fixtures/, alongside the rule CSVs.
+  // The DriveApp mock (server/server.js) and this build script must stay in
+  // lockstep so a future fixture move doesn't require picking through both.
+  const configPath = path.join(componentsDir, 'fixtures', 'nutrition-config.json5');
   const injection = '\n<script>\nwindow.NUTRITION_CONFIG = {};\n</script>\n';
 
   if (!fs.existsSync(configPath)) {
