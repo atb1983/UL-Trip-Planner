@@ -1005,12 +1005,19 @@ function globalRefreshDashboardExtras() {
   }
 
   // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
-  //    enabled, regardless of whether the user has an active trip. The
-  //    user can dismiss it with the X button; the dismiss state is
-  //    persisted in localStorage and cleared when the plugin is re-enabled.)
+  //    enabled). The dismiss state (X button) is respected for IDLE users,
+  //    but is OVERRIDDEN when the user has an active trip — in that case
+  //    the card surfaces as a reminder of past achievements even if it
+  //    was previously dismissed. Phase 13.8 fix: previously the card was
+  //    hidden the moment the user started a new trip because the dismiss
+  //    flag stayed set, which read as "shown for a few seconds then
+  //    hide" right after boot. Now an active trip wins over the dismiss
+  //    flag; the X button still works for idle dashboards.
   const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
   const isLastAdventureDismissed = localStorage.getItem('lastAdventureDismissed') === 'true';
-  if (logs.length === 0 || !isLastAdventureEnabled || isLastAdventureDismissed) {
+  const hasActiveTrip = !!(lastApiResult && !window.isMissionCompleted);
+  const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip;
+  if (logs.length === 0 || !isLastAdventureEnabled || isHiddenByDismiss) {
     featuredContainer.style.display = 'none';
     featuredContainer.classList.add('hidden');
     return;

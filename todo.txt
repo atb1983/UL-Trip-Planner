@@ -4,12 +4,7 @@
 - take a good look to the app boot initaialization and give me your feedback
 
 
-
-
-
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
-bug: trip history dialog, we have a button that allow us to create a new plan or trip from that dialog. but we need to close teh dialog after pressing the plan button
-
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -25,11 +20,6 @@ saved locations dialog
  - component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
  - bulk selection only works shows for discovery items
 
-
-
-
-dashboard
- - if we hae an active trip, the last trip section is shown for a few seconds and then hide.let´s show the last trip section if we have an active trip or we need to show it always _(with an X button that allow us to dismiss it) as long as the plugin is enabled of course
 
 PAST TRIP LOGs
  - full screen button alignment
