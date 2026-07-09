@@ -215,34 +215,53 @@ const FRAGMENTS = [
 ];
 
 /**
- * Build a single HTML bundle (the main app shell or one of the secondary
- * pages) WITHOUT inlining the heavy components that are emitted as
- * fragments. This replaces any `<?!= include('Component_LogicTuner') ?>`
- * (and the other 2) directives in the source with the fragment's mount
- * point div (or nothing, for JS-only fragments), so the bundle can be
- * served as-is.
+ * Fragment replacements for the 3 heavy components. Mirrored in the
+ * vite.config.mjs plugin so the Vite pipeline produces the same output
+ * as `node server/build-html.js`.
+ *
+ * Logic Tuner and All Gear Manager are JS-only fragments (their callers
+ * create the mount div in modal-body at open time), so we strip them
+ * with no replacement. Map View ships its own modal markup that
+ * FragmentLoader.mount needs a static parent for, so we insert
+ * `<div id="map-view-mount">` — the id FragmentLoader.mount('map-view',
+ * 'map-view-mount') looks for at runtime.
  */
-function buildHtmlBundle(inputPath, outputPath, opts) {
-  console.log(`\nProcessing: ${path.basename(inputPath)}`);
-  let content = fs.readFileSync(inputPath, 'utf8');
+const FRAGMENT_REPLACEMENTS = {
+  Component_LogicTuner:     '',
+  Component_AllGearManager: '',
+  Component_MapView:        '<div id="map-view-mount"></div>'
+};
+
+/**
+ * Resolve a single HTML bundle in memory. Used by both `buildHtmlBundle`
+ * (legacy script: writes the result to disk) and the Vite plugin
+ * (returns the string so Vite can hand it to Rollup). Doing the work in
+ * a single helper means there's exactly one implementation of the
+ * include-stripping / include-resolving / SOT-inlining pipeline — the
+ * two callers can't drift apart.
+ *
+ * `opts.skipSOTs`: skip the 5 JSON5 inlines (used by Landing, which
+ * doesn't consume any of them).
+ */
+function resolveBundleSync(inputPath, opts) {
+  const content = fs.readFileSync(inputPath, 'utf8');
+  return resolveBundleFromString(content, opts);
+}
+
+/**
+ * String-form variant of `resolveBundleSync`. The Vite plugin already
+ * has the source HTML in memory (Vite reads the file before calling
+ * `transformIndexHtml`), so we skip the redundant file-read and operate
+ * on the string directly. Same includes-stripping / include-resolving
+ * / SOT-inlining pipeline — just no readFileSync at the start.
+ */
+function resolveBundleFromString(content, opts) {
+  const skipSOTs = !!(opts && opts.skipSOTs);
 
   // Replace each heavy-include directive BEFORE resolveIncludes runs so
-  // the include never gets inlined. Logic Tuner and All Gear Manager
-  // are JS-only fragments (their callers create the mount div in
-  // modal-body at open time), so we strip them with no replacement.
-  // Map View ships its own modal markup that FragmentLoader.mount
-  // needs a static parent for, so we insert `<div id="map-view-mount">`
-  // — the id FragmentLoader.mount('map-view', 'map-view-mount') looks
-  // for at runtime.
-  //
-  // Plain string substitution (not a RegExp) — the 3 stems are hardcoded
-  // identifiers with no regex special chars, so this is safe AND avoids
-  // the regex-escape foot-gun that bit us with the previous version.
-  const FRAGMENT_REPLACEMENTS = {
-    Component_LogicTuner:     '',
-    Component_AllGearManager: '',
-    Component_MapView:        '<div id="map-view-mount"></div>'
-  };
+  // the include never gets inlined. Plain string substitution (not a
+  // RegExp) — the 3 stems are hardcoded identifiers with no regex
+  // special chars, so this is safe AND avoids the regex-escape foot-gun.
   for (const frag of FRAGMENTS) {
     const stem = path.basename(frag.source, '.html');
     const directive = "<?!= include('" + stem + "'); ?>";
@@ -259,7 +278,7 @@ function buildHtmlBundle(inputPath, outputPath, opts) {
   // → Step_Dashboard etc.) so the bundle is fully flattened.
   content = resolveIncludes(content, COMPONENTS_DIR);
 
-  if (!opts.skipNutritionConfig) {
+  if (!skipSOTs) {
     content = inlineNutritionConfig(content, COMPONENTS_DIR);
     content = inlineWeatherGearConfig(content, COMPONENTS_DIR);
     content = inlineAdviceContentConfig(content, COMPONENTS_DIR);
@@ -267,6 +286,24 @@ function buildHtmlBundle(inputPath, outputPath, opts) {
     content = inlineScoreThresholdsConfig(content, COMPONENTS_DIR);
   }
 
+  return content;
+}
+
+/**
+ * Build a single HTML bundle (the main app shell or one of the secondary
+ * pages) WITHOUT inlining the heavy components that are emitted as
+ * fragments. This replaces any `<?!= include('Component_LogicTuner') ?>`
+ * (and the other 2) directives in the source with the fragment's mount
+ * point div (or nothing, for JS-only fragments), so the bundle can be
+ * served as-is.
+ *
+ * Thin wrapper over `resolveBundleSync` — keeps the legacy
+ * `node server/build-html.js` invocation path working while letting the
+ * Vite plugin reuse the same logic via the helper above.
+ */
+function buildHtmlBundle(inputPath, outputPath, opts) {
+  console.log(`\nProcessing: ${path.basename(inputPath)}`);
+  const content = resolveBundleSync(inputPath, opts);
   fs.writeFileSync(outputPath, content, 'utf8');
   console.log(`  ✓ Output: ${outputPath}`);
 }
@@ -386,5 +423,35 @@ function build() {
   console.log(`📁 Output directory: ${PUBLIC_DIR}`);
 }
 
-// Run build
-build();
+// Export helpers for downstream consumers (e.g. vite.config.mjs).
+// `build()` is intentionally NOT exported — invoking it as a side-effect
+// when this module is required would surprise Vite and re-run the build
+// mid-config. Consumers should call `build()` directly (it's wrapped in
+// the `require.main === module` guard below) or copy the relevant
+// helpers into their own pipeline.
+module.exports = {
+  resolveIncludes,
+  inlineJSON5Config,
+  inlineNutritionConfig,
+  inlineWeatherGearConfig,
+  inlineAdviceContentConfig,
+  inlineGearWeightEstimatesConfig,
+  inlineScoreThresholdsConfig,
+  resolveBundleSync,
+  resolveBundleFromString,
+  buildHtmlBundle,
+  buildFragment,
+  build,
+  FRAGMENTS,
+  FRAGMENT_REPLACEMENTS,
+  COMPONENTS_DIR,
+  PUBLIC_DIR,
+};
+
+// Run build only when invoked as a script (`node server/build-html.js`),
+// not when required as a module. This guard is what lets
+// `vite.config.mjs` reuse the helpers above without triggering a build
+// at config-load time.
+if (require.main === module) {
+  build();
+}
