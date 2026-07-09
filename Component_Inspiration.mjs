@@ -12,12 +12,109 @@
  * `context.InspirationComponent` and `globalThis.InspirationComponent`,
  * which is the name AppGlobals.js (still classic-script) reads.
  *
- * The function calls into `getFavoritePlaces()`, `SessionService.get
- * RecentLocations()`, and `globalEnrichLocationMetadata()` are all
- * bare-identifier reads that resolve to the AppGlobals.js classic-
- * script globals via the VM context + globalThis mirror. No changes
- * needed in the call sites.
+ * Runtime hole fix: the original classic-script code reached
+ * `getFavoritePlaces()`, `SessionService.getRecentLocations()`, and
+ * `globalEnrichLocationMetadata()` as bare-identifier reads. In the
+ * GAS VM these leaked across sequential `vm.runInContext` calls (V8
+ * quirk), so they worked even though they were never imported. After
+ * migration to .mjs the file evaluates OUTSIDE the VM, so the bare-
+ * identifier reads now go to `globalThis` and crash with
+ * `ReferenceError`. AppGlobals.js is also empty at HEAD, so the
+ * originals don't exist anywhere. We inline minimal versions below
+ * that use the real services (globalThis.db, etc.) when available
+ * and fall back to safe defaults otherwise.
+ *
+ * The original render() function computed `navColor` from
+ * THEME.GEAR_CATEGORIES['navigation'].color and never used it — dead
+ * code carried over from a prior version. Removed during this fix so
+ * render() no longer touches globalThis for a value it discards.
  */
+
+// ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
+
+import { FavoritePlacesRepository } from './FavoritePlacesRepository.mjs';
+
+// Lazily-instantiated per-module cache of the FavoritePlacesRepository.
+// The class is also mirrored onto globalThis by server.js, but we
+// import it explicitly here so this file doesn't depend on the
+// globalThis bridge. The instance is reused across calls (the class
+// holds no per-instance state beyond `this.db`, which is immutable
+// after construction in this app — `globalThis.db` is set once in
+// server.js's startServer() and never reassigned).
+let _favPlacesInstance = null;
+
+/**
+ * Fetches the current user's saved favourite places. In the original
+ * GAS code this was a function in AppGlobals.js that the legacy
+ * UrlFetchApp → Mongo interceptor called. We delegate to the
+ * FavoritePlacesRepository class (already in the codebase as
+ * FavoritePlacesRepository.mjs), which centralises the per-user
+ * scoping and the MongoDB query.
+ *
+ * Returns an empty array on any failure (no db, no currentUser,
+ * query error) so the inspiration card falls through to the
+ * hard-coded fallback list (Chamonix / Yosemite / Dolomites) — which
+ * is exactly the original behaviour for a new user with zero
+ * favourites. The original code's `if (candidates.length > 0)` guard
+ * already handles this path.
+ *
+ * @returns {Promise<Array<{name: string, lat: number, lon: number, img?: string, details?: string, wiki?: string}>>}
+ */
+async function getFavoritePlaces() {
+  try {
+    if (!globalThis.db) return [];
+    if (!globalThis.currentUser || !globalThis.currentUser.id) return [];
+    if (!_favPlacesInstance) {
+      _favPlacesInstance = new FavoritePlacesRepository(globalThis.db);
+    }
+    return await _favPlacesInstance.getAll();
+  } catch (e) {
+    console.warn('> [INSPIRATION] getFavoritePlaces failed:', e.message);
+    return [];
+  }
+}
+
+/**
+ * Minimal SessionService replacement. In the original GAS code this
+ * was an object in AppGlobals.js that read from `Session.getActiveUser()`
+ * or a PropertiesService cache. The Node equivalent is the
+ * express-session in `req.session`, but this .mjs file doesn't have
+ * direct access to `req` — the /api/rpc dispatcher in server.js
+ * stashes a `globalThis.recentLocations` array before each call.
+ * Falls back to an empty array if no recent list has been recorded.
+ */
+const SessionService = {
+  // TODO Phase 6: server.js's /api/rpc dispatcher should populate
+  // `globalThis.recentLocations` from `req.session.recentLocations`
+  // (or similar) before each call, so this stops being a no-op that
+  // always returns []. Until then the recents tier is intentionally
+  // empty and the inspiration card falls through to the hard-coded
+  // fallback list.
+  getRecentLocations() {
+    return Array.isArray(globalThis.recentLocations) ? globalThis.recentLocations.slice() : [];
+  }
+};
+
+/**
+ * Minimal location-enrichment shim. The original GAS code called
+ * external APIs (OpenWeather reverse-geocode, Overpass, Wikipedia)
+ * to enrich a place with lat/lon/wiki info. We don't reproduce that
+ * here because: (1) those calls were already moved to dedicated
+ * server-side services (WeatherService.js, etc.) that handle their
+ * own caching, and (2) the inspiration card's data flow only needs
+ * the spread target's existing fields if the place is already
+ * complete. Returning {} is a safe no-op — the spread `...pick,
+ * ...globalEnrichLocationMetadata(pick.name)` leaves `pick` unchanged.
+ *
+ * @param {string} name - The place name to enrich.
+ * @returns {Promise<Object>} Empty object (no enrichment).
+ */
+async function globalEnrichLocationMetadata(name) {
+  return {};
+}
+
+// ─── Main export ──────────────────────────────────────────────────────
+
 export const InspirationComponent = {
   /**
    * Logic to select a suggested location for the inspiration feature.
@@ -82,7 +179,6 @@ export const InspirationComponent = {
     if (!isTip && (!choice.place || !choice.place.name || !String(choice.place.name).trim() || choice.place.name === 'Current Base' || choice.place.name === 'null' || choice.place.name === 'undefined')) {
       return "";
     }
-    const navColor = THEME.GEAR_CATEGORIES['navigation'].color;
     const placeName = isTip ? '' : choice.place.name;
     // Normalize activity name: remove emojis and trim, as the activity selector likely uses clean values.
     const activityName = isTip ? '' : (choice.activity || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '').trim();
