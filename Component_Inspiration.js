@@ -75,18 +75,63 @@ const InspirationComponent = {
     const escapedAct = activityName.replace(/'/g, "\\'");
     const travelHtml = choice.travelLabel || "";
 
-    const lat = isTip ? 'null' : (choice.place.lat || 'null');
-    const lon = isTip ? 'null' : (choice.place.lon || 'null');
+    // Sentinel chosen: JS `null` (not the string 'null') so isActionable
+    // can lean on the standard `!= null` idiom without an indirect
+    // string-vs-string comparison. `${lat}` in the template literal
+    // renders JS `null` as the string "null" anyway, so the observable
+    // HTML output is identical to earlier revisions. `??` (nullish
+    // coalescing) preserves a legitimate coordinate of 0; the `||`
+    // form would silently coerce 0 to the sentinel and lose it.
+    const lat = isTip ? null : (choice.place.lat ?? null);
+    const lon = isTip ? null : (choice.place.lon ?? null);
+
+    // isActionable drives every "does this card have a clickable Plan
+    // target?" decision: the Plan button, the card's click/keyboard
+    // handlers, the tooltip, and the a11y role. Centralizing the check
+    // keeps three behaviors in lockstep so a future refactor can't
+    // accidentally enable the Plan button on a card whose location has
+    // no real coordinates (e.g. the fallback `{ name: 'Dark Sky Area' }`
+    // that slips past __isUsablePlace in Component_Inspiration.html
+    // when the user has zero favorites + zero discovery places).
+    //
+    // The three "no Plan button" branches are:
+    //   1. TIP cards — had no click semantics to begin with
+    //   2. Non-tip cards missing lat OR lon — the bug fix the user just
+    //      asked for ("if we are suggesting activities with a null
+    //      location, do not show the plan button"). Without this guard,
+    //      `window.globalSelectLocation('Dark Sky Area', null, null, ...)`
+    //      fires and silently corrupts the user's next selection state.
+    //   3. Non-tip cards with lat=0/lon=0 — preserved by `??`;
+    //      isActionable stays TRUE here because the values are numbers.
+    const isActionable = !isTip && lat != null && lon != null;
 
     // Create a detailed tooltip for verification, escaping quotes for the HTML attribute.
-    const tooltipText = isTip ? 'This is an insight card with no specific location.' : `📍 Location: ${placeName}\n🗺️ Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}`;
-    const tooltipAttr = isTip ? '' : `title="${tooltipText.replace(/"/g, '&quot;')}"`;
+    const tooltipText = isActionable ? `📍 Location: ${placeName}\n🗺️ Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}` : (isTip ? 'This is an insight card with no specific location.' : '');
+    const tooltipAttr = isActionable ? `title="${tooltipText.replace(/"/g, '&quot;')}"` : '';
 
-    // Disable click-to-select for tips since there's no actionable location.
+    // Disable click-to-select for non-actionable cards (TIPs OR
+    // coords-missing). Earlier revisions used `!isTip` which let
+    // coords-missing cards keep their click handler AND a "null"
+    // tooltip — broken on click AND broken on hover.
     // Card is keyboard-accessible: role=button + tabindex + onkeydown handles Enter/Space.
-    const a11yAttrs = isTip ? '' : `role="button" tabindex="0" aria-label="Plan trip at ${placeName}"`;
-    const keydownAttr = isTip ? '' : `onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true);}"`;
-    const clickAttr = isTip ? '' : `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true)"`;
+    const a11yAttrs = isActionable ? `role="button" tabindex="0" aria-label="Plan trip at ${placeName}"` : '';
+    const keydownAttr = isActionable ? `onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true);}"` : '';
+    const clickAttr = isActionable ? `onclick="window.globalSelectLocation('${escapedName}', ${lat}, ${lon}, '${escapedAct}', '${choice.time}', true)"` : '';
+
+    // Always-on location subtitle: a small "📍 <place>" line that lives
+    // INSIDE the insp-text-container so non-actionable cards still
+    // surface where the suggestion is. Without it, the `sep-by-name`
+    // short-circuit at the start of render() means a non-actionable card
+    // shows ONLY the suggestion text + the UPPERCASE label + the badge,
+    // never the place name itself — defeating the user's intent of
+    // "the user still sees what the idea is, just can't Plan it."
+    // Gated only by placeName truthiness (which already implies !isTip
+    // because placeName='' for TIPs and is the real place name otherwise).
+    // We split on the first comma to keep the line short, matching the
+    // style of choice.text's highlight-loc spans elsewhere in the file.
+    const placeNameBadge = placeName
+      ? `<div style="font-size: 11px; color: rgba(255,255,255,0.75); font-weight: 700; margin-top: 2px; display: flex; align-items: center; gap: 4px;">📍 ${placeName.split(',')[0]}</div>`
+      : '';
 
     return `
       <div class="featured-inspiration-card"
@@ -101,11 +146,12 @@ const InspirationComponent = {
             <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2;">
               ${choice.icon} ${choice.text}
             </div>
+            ${placeNameBadge}
             <div style="display: flex; gap: 8px; align-items: center; margin-top: 2px;">
               ${travelHtml}
             </div>
           </div>
-          ${isTip ? '' : '<div class="insp-cta-btn">PLAN ⮕</div>'}
+          ${isActionable ? '<div class="insp-cta-btn">PLAN ⮕</div>' : ''}
         </div>
         <div onclick="if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration'); event.stopPropagation();" role="button" tabindex="0" aria-label="Open inspiration settings" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration');}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Settings (opens Preferences → Inspiration)">⚙️</div>
         <div onclick="window.globalRefreshInspiration(event); event.stopPropagation();" role="button" tabindex="0" aria-label="Refresh inspiration" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.globalRefreshInspiration(event);}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Refresh">🔄</div>
