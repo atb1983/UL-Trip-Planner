@@ -1,0 +1,189 @@
+/**
+ * Allowlist + Zod input validation for the `/api/rpc` dispatcher.
+ *
+ * Every key in `rpcSchemas` is an EXPLICITLY REGISTERED method. The
+ * dispatcher in `server.js` rejects any method that isn't a key in this
+ * file with HTTP 404 / `METHOD_NOT_ALLOWED`. This prevents clients (or
+ * `curl` bots) from invoking any of the ~150 functions that have been
+ * attached to the GAS VM context by `loadScripts()`. Before this file
+ * existed, the dispatcher was a wildcard: `context[method](...args)` ran
+ * ANY global function the codebase had ever declared.
+ *
+ * Each entry validates the `args` array sent in the JSON body. We always
+ * validate the array (the on-the-wire shape), even though some backend
+ * functions expect a single object — those callers wrap the object in a
+ * one-element array (`api.rpc('reverseGeocode', { lat, lon })` →
+ * `args = [{ lat, lon }]`). See `server.js` `/api/rpc` handler.
+ *
+ * Permissive default: use `z.array(z.any())` for methods whose exact
+ * signature isn't yet pinned down. Tighten as you audit each call site.
+ * Phase 6+ of the migration plan should turn the permissive ones into
+ * precise `z.tuple([...])` schemas once per-method typed wrappers exist.
+ */
+'use strict';
+
+const { z } = require('zod');
+
+// ─────────────────────────────────────────────────────────────────────────
+// Precise (positional) schemas — call site shape is known.
+// ─────────────────────────────────────────────────────────────────────────
+
+// Logic rules (server/section/keys are short non-empty strings)
+const stringKey = z.string().min(1);
+const looseObj = z.object({}).passthrough();
+
+const duplicateLogicRule = z.tuple([stringKey, stringKey]);
+const copyLogicRule = z.tuple([stringKey, stringKey]);
+const deleteLogicRule = z.tuple([stringKey, stringKey]);
+const addLogicRule = z.tuple([looseObj]);
+const importCSVRules = z.tuple([z.array(looseObj)]);
+const exportLogicRules = z.tuple([z.string().optional()]);
+const importDefaultRules = z.tuple([]);
+const getGearLogicHtml = z.tuple([]);
+const getSleepLogicData = z.tuple([]);
+const getClothingLogicData = z.tuple([]);
+const updateGearOverride = z.tuple([z.string(), z.string(), looseObj]);
+const resetGearOverride = z.tuple([z.string(), z.string()]);
+
+// Saved locations
+const reverseGeocode = z.tuple([
+  z.object({
+    lat: z.number().optional(),
+    lon: z.number().optional(),
+    name: z.string().optional()
+  }).passthrough()
+]);
+const validateLocation = z.tuple([z.string().min(1, 'location value required')]);
+const getIpLocation = z.tuple([]);
+const getFavoritePlaces = z.tuple([
+  z.number().nullable().optional(),
+  z.number().nullable().optional(),
+  z.string().optional()
+]);
+const deleteFavoritePlace = z.tuple([stringKey]);
+const deleteRecentLocation = z.tuple([stringKey]);
+const updateFavoriteNote = z.tuple([stringKey, z.string()]);
+const addFavoritePlaceEnriched = z.tuple([looseObj]);
+const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj)]);
+const getEnrichedRecentLocations = z.tuple([]);
+
+// Gear library
+const getAllGearHtml = z.tuple([z.string(), z.string()]);
+const getGearLibraryFull = z.tuple([]);
+const seedCategoryServer = z.tuple([stringKey, z.array(z.any())]);
+const importGearBatch = z.tuple([z.string(), z.array(z.any())]);
+const importFullPackWizardLibrary = z.tuple([z.array(z.any())]);
+const setGearWeightTypeServer = z.tuple([z.string()]);
+const bulkModifyGearLibraryCsvServer = z.tuple([z.array(z.any())]);
+const deleteGearItemServer = z.tuple([stringKey]);
+const editGearItemServer = z.tuple([stringKey, looseObj]);
+const addGearItemServer = z.tuple([looseObj]);
+const toggleMultipleItemsPacked = z.tuple([z.array(z.string()), z.array(z.boolean())]);
+
+// Mission state + user
+const getUserProfileStats = z.tuple([]);
+const setMissionLockState = z.tuple([z.any()]);
+const getLastMissionState = z.tuple([]);
+
+// Astro / calendar / weather / enrichments
+// Astro / calendar / weather / enrichments
+const getAstroEventsData = z.tuple([z.any(), z.any(), z.any()]);
+const addAstroEventToCalendar = z.tuple([looseObj]);
+const getLunarForecastData = z.tuple([z.any()]);
+
+// ──────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────────────────
+// Permissive catch-all — used for methods whose exact signature isn't
+// pinned yet. Optionally accept a single object OR an array for callers
+// that wrote either shape at the time of migration.
+// ─────────────────────────────────────────────────────────────────────────
+const permissive = z.array(z.any());
+
+// ─────────────────────────────────────────────────────────────────────────
+// Master registry. The keys of this object ARE the allowlist — the
+// dispatcher in server.js consults this map directly. Adding a method
+// here is the only thing required to make it callable.
+// ─────────────────────────────────────────────────────────────────────────
+const rpcSchemas = {
+  // ── user ───────────────────────────────────────────────────────────
+  getUserProfileStats,
+
+  // ── saved locations ────────────────────────────────────────────────
+  getFavoritePlaces,
+  getIpLocation,
+  validateLocation,
+  reverseGeocode,
+  deleteFavoritePlace,
+  deleteRecentLocation,
+  updateFavoriteNote,
+  addFavoritePlaceEnriched,
+  saveMultipleFavoritePlaces,
+  getEnrichedRecentLocations,
+
+  // ── gear library ────────────────────────────────────────────────────
+  getAllGearHtml,
+  getGearLibraryFull,
+  seedCategoryServer,
+  importGearBatch,
+  importFullPackWizardLibrary,
+  setGearWeightTypeServer,
+  bulkModifyGearLibraryCsvServer,
+  deleteGearItemServer,
+  editGearItemServer,
+  addGearItemServer,
+  toggleMultipleItemsPacked,
+
+  // ── gear logic rules ────────────────────────────────────────────────
+  getGearLogicHtml,
+  getSleepLogicData,
+  getClothingLogicData,
+  deleteLogicRule,
+  addLogicRule,
+  copyLogicRule,
+  duplicateLogicRule,
+  importCSVRules,
+  exportLogicRules,
+  importDefaultRules,
+  updateGearOverride,
+  resetGearOverride,
+
+  // ── mission state ───────────────────────────────────────────────────
+  setMissionLockState,
+  getLastMissionState,
+
+  // ── astro / calendar / enrichments / sidecars ───────────────────────
+  getAstroEventsData,
+  addAstroEventToCalendar,
+  getLunarForecastData,
+  searchUnsplash: permissive,
+  getInspirationData: permissive,
+  getAdventureNarrative: permissive,
+  getShortAdventureNarrative: permissive,
+
+  // ── pdf / exports / sharing ─────────────────────────────────────────
+  exportJournalOnlyPdf: permissive,
+  exportMissionPdf: permissive,
+  generateSocialShareHtml: permissive,
+
+  // ── imports sidecar (verified loose-shape methods + permissive) ─────
+  importFromExcelFallback: permissive,
+  getImportProgress: permissive,
+  getExcelSyncStatus: permissive,
+  getSheetUrl: permissive,
+  hasUserGearData: permissive,
+  getCategoryValuesServer: permissive,
+
+  // ── plugins ────────────────────────────────────────────────────────
+  getPluginTiers: permissive,
+
+  // ── widely-used legacy endpoints — keep permissive until audited ────
+  // TODO(phase-7): getGearData is the single most-called legacy endpoint.
+  // Tighten to a precise tuple once call sites are catalogued —
+  // until then we rely on the dispatcher's contents-of-context guard.
+  getGearData: permissive
+};
+
+const ALLOWLIST = Object.keys(rpcSchemas);
+
+module.exports = { rpcSchemas, ALLOWLIST };

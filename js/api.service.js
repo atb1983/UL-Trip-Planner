@@ -98,7 +98,15 @@ async function rpc(method, ...args) {
   }
 
   if (!response.ok || data.error) {
-    throw new Error(data.error || `API.rpc: ${method} failed with HTTP ${response.status}`);
+    const errorMessage = data.error || `API.rpc: ${method} failed with HTTP ${response.status}`;
+    const errObj = new Error(errorMessage);
+    // Attach structured error metadata from /api/rpc so `.catch()`
+    // handlers can branch on `err.code` (e.g. 'METHOD_NOT_ALLOWED',
+    // 'VALIDATION_ERROR', 'RPC_EXECUTION_ERROR') without breaking
+    // existing consumers that only read `err.message`.
+    if (data.code) errObj.code = data.code;
+    if (data.issues) errObj.issues = data.issues;
+    throw errObj;
   }
   return data.result;
 }
