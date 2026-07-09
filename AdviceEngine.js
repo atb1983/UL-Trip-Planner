@@ -658,14 +658,29 @@ function resolveColorKey(key) {
 }
 
 function getRandomULTip() {
-  // Tips live in ADVICE_CONTENT.ul_tips — add/remove/edit without touching this file.
-  // The fallback below kicks in only if the dictionary fails to load.
-  const tips = (typeof ADVICE_CONTENT !== "undefined" && Array.isArray(ADVICE_CONTENT.ul_tips) && ADVICE_CONTENT.ul_tips.length > 0)
-    ? ADVICE_CONTENT.ul_tips
+  // Tips live in `fixtures/advice-content.json5` — add/remove/edit without
+  // touching this file. The build script (`server/build-html.js →
+  // inlineAdviceContentConfig`) injects the parsed object into every
+  // served page as `<script>window.ADVICE_CONTENT = {...};</script>`, so
+  // the bare `ADVICE_CONTENT` global resolves to it. We resolve via
+  // `window.ADVICE_CONTENT` first (explicit source-of-truth) and then
+  // fall back to the bare global — the latter matters for Node.js test
+  // rigs (where `window` is undefined) and for any future path that
+  // declares the global without going through `window.`. The hard-coded
+  // fallback below only fires if BOTH lookups miss — i.e. the build
+  // script's injection was skipped or the page is running without the
+  // inlined bundle. NOTE: the fallback's `[["…"]]` nested-array shape
+  // is preserved from the original advice-content.js for byte-for-byte
+  // parity — a follow-up refactor can flatten it without changing the
+  // build path.
+  const _AC = (typeof window !== "undefined" && window.ADVICE_CONTENT)
+            || (typeof ADVICE_CONTENT !== "undefined" ? ADVICE_CONTENT : null);
+  const tips = (_AC && Array.isArray(_AC.ul_tips) && _AC.ul_tips.length > 0)
+    ? _AC.ul_tips
     : [
     ["Always tell someone your route and expected return time."],
   ];
-  const _meta = (typeof ADVICE_CONTENT !== "undefined" && ADVICE_CONTENT.ul_tips_meta) || {};
+  const _meta = (_AC && _AC.ul_tips_meta) || {};
   return {
     text: tips[Math.floor(Math.random() * tips.length)],
     type: _meta.type || 'tip',

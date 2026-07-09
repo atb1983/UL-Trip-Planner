@@ -101,6 +101,27 @@ function inlineWeatherGearConfig(content, componentsDir) {
 }
 
 /**
+ * Inline `/fixtures/advice-content.json5` into the HTML as
+ * `<script>window.ADVICE_CONTENT = {...};</script>` so the bundle has the full
+ * advice copy + tip pools spec at runtime. AdviceEngine.getRandomULTip() and
+ * the (currently undefined — see project TODO) `ctx.addFromDictionary` consumer
+ * read from this global instead of relying on a top-level `advice-content.js`
+ * that was previously auto-loaded by Google Apps Script HtmlService.
+ *
+ * Mirrors the SOT pattern of `inlineNutritionConfig` and `inlineWeatherGearConfig`
+ * — all three share the `inlineJSON5Config` helper, so a parse error in one
+ * config file surfaces clearly in build output without masquerading as another.
+ */
+function inlineAdviceContentConfig(content, componentsDir) {
+  return inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'advice-content.json5'),
+    'ADVICE_CONTENT',
+    'advice-content'
+  );
+}
+
+/**
  * Resolves include directives in HTML files. Iterates until no more
  * directives remain so nested includes (e.g. Dialog → Wizard_TripSetup →
  * Step_Dashboard) are resolved in a single build pass. Without this loop,
@@ -163,6 +184,15 @@ function processHtmlFile(inputPath, outputPath, opts = {}) {
   // Landing/marketing page opts out (no mission planning on it).
   if (!opts.skipNutritionConfig) {
     content = inlineWeatherGearConfig(content, COMPONENTS_DIR);
+  }
+
+  // Inline /advice-content.json5 as window.ADVICE_CONTENT. Same skip flag as
+  // nutrition + weather-gear — the Landing/marketing page opts out (no
+  // AdviceEngine consumer on it). AdviceEngine.getRandomULTip() has a typeof
+  // guard so a missing global degrades to a hard-coded fallback tip rather
+  // than throwing.
+  if (!opts.skipNutritionConfig) {
+    content = inlineAdviceContentConfig(content, COMPONENTS_DIR);
   }
 
   // Write processed file
