@@ -104,8 +104,26 @@ function getScoreThresholds() {
   return loadJson5Config(filePath).parsed;
 }
 
+/**
+ * Convenience: load `fixtures/nutrition-config.json5`.
+ * Resolves the path relative to the project root (one level up from `server/`).
+ *
+ * Server-side mirror of the inlined `window.NUTRITION_CONFIG` that
+ * `server/build-html.js → inlineNutritionConfig` injects into the
+ * browser bundle. Without this, `NutritionService.mjs` (loaded via the
+ * MIGRATED_FILES loop) logs a `⚠️ globalThis.NUTRITION_CONFIG is
+ * missing` warning on every server boot and falls back to its
+ * hard-coded FALLBACK_CONFIG. The fixture is the source of truth on
+ * both surfaces — this loader is the single Node entry point.
+ */
+function getNutritionConfig() {
+  const filePath = path.join(__dirname, '..', 'fixtures', 'nutrition-config.json5');
+  return loadJson5Config(filePath).parsed;
+}
+
 module.exports = {
   loadJson5Config,
   getGearWeightEstimates,
   getScoreThresholds,
+  getNutritionConfig,
 };
