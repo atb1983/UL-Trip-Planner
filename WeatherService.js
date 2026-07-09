@@ -482,6 +482,19 @@ const WeatherInteractor = {
         data = JSON.parse(data);
       } else {
         const rawData = provider.fetch(locKey, mockScenario);
+        // Phase 13.1 — guard against the OpenWeatherMapProvider's
+        // `if (this.disabled) return null;` short-circuit (added in
+        // Phase 13 to suppress the old `🚨 SERVER ERROR /
+        // Communication Failure / OPENWEATHER_KEY is missing from
+        // Script Properties` overlay for non-dev users without a key).
+        // MissionPlanner.plan() relies on a null return to detect the
+        // missing-key state and fall back to manual-mode synthesis. If
+        // we hand null to _normalize, it crashes inside `const {
+        // current, forecast } = data;`, which ends up propagating
+        // through getGearData's planner orchestration and surfaces
+        // client-side as `Cannot destructure property 'current' of
+        // 'data' as it is null` — the regression the user just hit.
+        if (!rawData) return null;
         data = this._normalize(rawData, provider);
         data.rawOpenWeatherMapData = rawData; // Store raw data for debugging
         if (weatherMode === 'mock') {
@@ -559,8 +572,12 @@ const WeatherInteractor = {
 
   /**
    * CORE DOMAIN LOGIC: Normalizes raw weather data into trip-planner days.
+   * Returns null when `data` is null (Phase 13's disabled-provider path);
+   * without this guard `const { current, forecast } = data;` throws and
+   * surfaces on the client as a red Communication Failure overlay.
    */
   _normalize(data, provider) {
+    if (!data) return null;
     const { current, forecast } = data;
     const tzOffset = (data.timezone_offset !== undefined) ? data.timezone_offset : (forecast.city && forecast.city.timezone !== undefined ? forecast.city.timezone : 0);
 
