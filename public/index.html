@@ -8057,7 +8057,11 @@ const globalPreferenceManager = {
 window.globalPreferenceManager = globalPreferenceManager;
 </script>
 
-  <script src="js/api.service.js"></script>
+  <!-- Phase 1C: api.service was migrated to .mjs (ESM) in this release.
+     The `.mjs` extension requires `type="module"` per the ESM spec.
+     The file still publishes `window.API` for the existing 180+ call
+     sites via a side-effect block at the bottom of the module. -->
+<script type="module" src="js/api.service.mjs"></script>
 <script>
 // Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
 if (typeof google === 'undefined') {
@@ -8331,7 +8335,7 @@ function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, o
         return;
       }
 
-      // Use the new REST API wrapper (loaded via <script src="js/api.service.js">)
+      // Use the new REST API wrapper (loaded via <script type="module" src="js/api.service.mjs">)
       if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
 
       validateBtnEl.disabled = true;

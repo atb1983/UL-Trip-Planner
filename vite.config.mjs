@@ -185,8 +185,14 @@ const staticFilesPlugin = {
     if (fs.existsSync(jsDir)) {
       const publicJsDir = path.join(PUBLIC_DIR, 'js');
       if (!fs.existsSync(publicJsDir)) fs.mkdirSync(publicJsDir, { recursive: true });
+      // js/*.js (minus *.tests.js) and js/*.mjs → public/js/. The .mjs
+      // extension was added in Phase 1C's first ESM migration
+      // (js/DesignTokens.mjs) so Node can import it from a CJS test
+      // via `await import('./DesignTokens.mjs')` without needing a
+      // sub-`package.json` to set `"type": "module"` for the `js/`
+      // directory. Vite handles both extensions natively.
       const jsFiles = fs.readdirSync(jsDir).filter(
-        f => f.endsWith('.js') && !f.endsWith('.tests.js')
+        f => (f.endsWith('.js') || f.endsWith('.mjs')) && !f.endsWith('.tests.js')
       );
       jsFiles.forEach(file => {
         fs.copyFileSync(path.join(jsDir, file), path.join(publicJsDir, file));

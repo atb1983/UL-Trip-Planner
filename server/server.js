@@ -446,7 +446,7 @@ function loadScripts() {
   //      reference them, but we keep them on disk and just skip them
   //      here so a future refactor doesn't accidentally re-introduce
   //      the ReferenceError.)
-  const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'DesignTokens.js', 'Typography.js'];
+  const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'Typography.js'];
   const excluded = new Set([
     'server.js',
     'LiveEditor.js',
