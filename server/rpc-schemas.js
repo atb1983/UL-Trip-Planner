@@ -39,7 +39,6 @@ const addLogicRule = z.tuple([looseObj]);
 const importCSVRules = z.tuple([z.array(looseObj)]);
 const exportLogicRules = z.tuple([z.string().optional()]);
 const importDefaultRules = z.tuple([]);
-const getGearLogicHtml = z.tuple([]);
 const getSleepLogicData = z.tuple([]);
 const getClothingLogicData = z.tuple([]);
 const updateGearOverride = z.tuple([z.string(), z.string(), looseObj]);
@@ -111,6 +110,22 @@ const globalRenderInspirationCard = z.tuple([z.any()]);
 const showAstroEventsDialog = permissive;
 const showLunarPhaseDialog = permissive;
 const globalOpenBucketListModal = permissive;
+
+// Phase 11 (Logic Tuner regression) — relocated here AFTER `const permissive`
+// so JS doesn't hit a TDZ ReferenceError on module load. Widened from
+// `z.tuple([])` after the runtime error
+// `Validation failed for 'getGearLogicHtml': Too big: expected array to have
+// <=0 items` showed up in the Logic Tuner when the client called
+// `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`.
+// Server-side signature is `function getGearLogicHtml(clientOverrides,
+// currentActivity = 'hiking')` (2 args with default on 2nd); the client
+// passes 3 (third — `dogComing` — is currently unused by the server but
+// lands in the args array). The previous strict schema produced a 400
+// VALIDATION_ERROR the user couldn't recover from. Permissive accepts any
+// shape; tighten to a precise tuple like
+// `z.tuple([looseObj, z.string().optional(), z.boolean().optional()])`
+// once the call sites are audited.
+const getGearLogicHtml = permissive;
 
 // ─────────────────────────────────────────────────────────────────────────
 // Master registry. The keys of this object ARE the allowlist — the

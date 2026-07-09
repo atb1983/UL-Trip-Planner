@@ -773,7 +773,19 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     fetch('/api/auth/api-keys')
       .then(r => r.json())
       .then(data => {
-        if (!data.isDeveloper && !data.apiKeys?.openweather) {
+        // Phase 10 — read BOTH the user's saved key AND the dev-only
+        // `devEnvKeys.openweather` slot (exposed by GET /api/auth/api-keys
+        // only for isDeveloper sessions, same policy as OPEN_ROUTE_KEY).
+        // The legacy gate `!data.isDeveloper && !data.apiKeys.openweather`
+        // produced a false-positive for any dev whose .env OPENWEATHER_KEY
+        // was set but who hadn't manually entered the key in Preferences —
+        // they'd see "key not set" toast even though the WeatherService.
+        // OpenWeatherMapProvider constructor resolved via the dev fallback.
+        // The mirrored symmetry is: warn only when no source is available
+        // (neither user-saved nor dev-env).
+        const userKeySet = !!(data.apiKeys && typeof data.apiKeys.openweather === 'string' && data.apiKeys.openweather.trim());
+        const devEnvSet = !!(data.isDeveloper && data.devEnvKeys && typeof data.devEnvKeys.openweather === 'string' && data.devEnvKeys.openweather.trim());
+        if (!userKeySet && !devEnvSet) {
           if (typeof globalShowToast === 'function') {
             globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable. Add it in Preferences → API Keys.', 'warn');
           }
