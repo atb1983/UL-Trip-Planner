@@ -195,41 +195,13 @@ function loadScripts() {
       // at boot since the MIGRATED_FILES loop below mirrors the .mjs
       // version onto context first.
       'GearLogicService.js',
-      // Phase 21a: Global_PDF_Service classic .js → .mjs. The .js stays
-      // on disk in "defensive-excluded" state (no filesystem readers
-      // today, but the pattern is byte-identical to the other Phase
-      // 5/6 migrations: classic .js preserved for byte-comparability,
-      // VM no longer evaluates it because the .mjs is the canonical).
+      //       // Phase 21 (a/b/c/d): Tier-1 server-side service modules. The .js
+      // siblings stay on disk in "excluded-from-VM" / defensive-mirror
+      // state — advice-content.tests.js (line 35) is the canonical
+      // fs.readFileSync consumer class that motivates this pattern.
       'Global_PDF_Service.js',      // → Global_PDF_Service.mjs
-      // Phase 21b: AdviceEngine classic .js → .mjs. Contains 3 named
-      // exports (WarningService, AdviceModules, getTripAdvice) +
-      // 2 module-scoped helpers (resolveColorKey, getRandomULTip kept
-      // private to avoid polluting globalThis — they're only used
-      // internally by WarningService.getTripInsights / getRandomULTip).
-      // The advice-content.tests.js file consumes AdviceEngine.js via
-      // `fs.readFileSync(path.join(PROJECT_ROOT, 'AdviceEngine.js'))`
-      // (line 35 of advice-content.tests.js — same path-join
-      // regression class as Component_Inspiration.tests.js was for
-      // Phase 5). Keeping the .js on disk preserves the test fixture;
-      // the .mjs is the new canonical for the VM loop.
       'AdviceEngine.js',            // → AdviceEngine.mjs
-      // Phase 21c: JournalService classic .js → .mjs. Bare-identifier
-      // consumer set: `TripLogsRepository` (Phase 5 .mjs, mirrored
-      // via MIGRATED_FILES), `globalThis.db` (set in startServer),
-      // `UrlFetchApp` + `PropertiesService` + `HtmlService` (gas-shim).
-      // All resolved at CALL-time inside method bodies, so module
-      // evaluation is safe even though the gas-shim globals aren't
-      // "themselves" attached until just before loadScripts().
       'JournalService.js',          // → JournalService.mjs
-      // Phase 21d: AstroEvaluator classic .js → .mjs. Bare-identifier
-      // consumer set: `SkyTimelineUI` (classic script, populated on
-      // globalThis by loadScripts AFTER the MIGRATED_FILES loop), and
-      // `globalGetWeatherEmoji` (auto-injected by serve-build.html's
-      // ResolvedConfig bridge — see vite.config.mjs's globalsPlugin).
-      // Both reads are inside AstroEvaluator.prepare()'s method body,
-      // so resolution happens at CALL time (after loadScripts has
-      // populated globalThis.SkyTimelineUI) rather than at module-
-      // evaluation time (when SkyTimelineUI would still be undefined).
       'AstroEvaluator.js',          // → AstroEvaluator.mjs
       // Phase 22: Server-side service modules migrated classic .js ➔ .mjs
       // (single atomic phase covering all remaining root-level classic-
