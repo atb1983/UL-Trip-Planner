@@ -1,38 +1,11 @@
 /**
- * JournalService.mjs — Phase 21c migration (classic script → ESM).
+ * JournalService: trip-logging, narrative generation, and external
+ * media integrations (Wikipedia / Unsplash).
  *
- * Replaces JournalService.js (the pre-migration classic script loaded
- * into the VM via loadScripts()). Migration is pure ESM renames:
- *
- *   1. `const JournalService = {...}` → `export const ...`. The
- *      object body is byte-identical — every bare-identifier read
- *      (TripLogsRepository, globalThis.db, UrlFetchApp,
- *      PropertiesService, HtmlService) stays inside method bodies,
- *      so resolution happens at CALL time when all of them are
- *      guaranteed on globalThis:
- *        - TripLogsRepository: mirrored via Phase-5 MIGRATED_FILES.
- *        - globalThis.db: set by server.js at the boot-time Mongo
- *          connection step.
- *        - UrlFetchApp, PropertiesService, HtmlService: gas-shim.js
- *          attaches all three to globalThis BEFORE startServer()
- *          starts the MIGRATED_FILES loop.
- *
- *   2. MIGRATED_FILES loop in server.js mirrors the named export
- *      `JournalService` onto both `context` AND `globalThis`, so
- *      the remaining classic-script consumers (TripLogsRepository
- *      .mjs's repo instantiation, AppGlobals.js's saveLog
- *      wrappers) + future .mjs code can read it interchangeably.
- *
- *   3. The classic JournalService.js KEEPS existing on disk in an
- *      "excluded-from-VM" state — same defensive pattern as the
- *      prior 15 Phase-5/6 migrations. No filesystem readers today
- *      (unlike AdviceEngine.js which has advice-content.tests.js
- *      reading it via fs.readFileSync), but the parallel pattern
- *      keeps the migration consistent + future-proof against any
- *      external fixture consumer.
- *
- * Net effect: zero functional change. The .mjs is the new VM
- * canonical; the .js is the defensive filesystem-reader mirror.
+ * Phase 21c ESM migration — single named export. Bare-identifier reads
+ * (TripLogsRepository.mjs, globalThis.db, UrlFetchApp, PropertiesService,
+ * HtmlService) stay in method bodies (call-time resolution). The classic
+ * .js stays on disk in "excluded-from-VM" / defensive-mirror state.
  */
 
 /**
