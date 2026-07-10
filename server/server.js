@@ -872,6 +872,34 @@ async function startServer() {
         server: { middlewareMode: true },
         appType: 'custom'
       });
+      // Phase 25 PR-N: Vite's middlewareMode serves root-level .mjs files
+      // (Config.mjs, Theme.mjs) without setting Content-Type, so the browser
+      // blocks ESM load with `disallowed MIME type ('')`. Set the correct
+      // MIME before `app.use(vite.middlewares)` so the header is set FIRST;
+      // wrap `res.writeHead` defensively so Vite's downstream transforms
+      // (which may write `writeHead(code, { 'Content-Type': ... })`) cannot
+      // clobber our setHeader. URL check below limits the override to .mjs
+      // / .js so .css / .json / .html / etc. flow through untouched.
+      app.use((req, res, next) => {
+        const url = (req.url || '').split('?')[0].split('#')[0];
+        if (url.endsWith('.mjs') || url.endsWith('.js')) {
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          // writeHead(code, headers) overrides earlier setHeader for any
+          // header present in the explicit `headers` object. Without this
+          // wrapper Vite's transform middleware could clobber our MIME.
+          const origWriteHead = res.writeHead;
+          res.writeHead = function (...args) {
+            const explicitHeaders = (args.length >= 2 && typeof args[1] === 'object')
+              ? args[1]
+              : (args.length === 1 && typeof args[0] === 'object') ? args[0] : null;
+            if (explicitHeaders && Object.prototype.hasOwnProperty.call(explicitHeaders, 'Content-Type')) {
+              explicitHeaders['Content-Type'] = 'application/javascript; charset=utf-8';
+            }
+            return origWriteHead.apply(this, args);
+          };
+        }
+        next();
+      });
       app.use(vite.middlewares);
     }
     global.__viteDevServer = vite; // exposed for routes that need to call vite.transformIndexHtml
@@ -1996,6 +2024,38 @@ async function startServer() {
       };
       context.getGearData = getGearData;
       globalThis.getGearData = getGearData;
+    }
+
+    // 12) fetchNearbyLocations — Phase 25 PR-N safety-net stub. Call
+    //     site: Dialog_SavedLocation.html:1511 in `globalBackgroundLandmarks`,
+    //     invoked with `(cleanLat, cleanLon, false, radius)` →
+    //     (lat:number, lon:number, forceRefresh:boolean, radius:number).
+    //     The bucket-list dialog USES this to drive the "Explore Nearby"
+    //     radar scan — absent a real impl, the scan failed with
+    //     `RPC Method 'fetchNearbyLocations' not found or not allowed`
+    //     (404 from the dispatcher). Returning [] keeps the dialog
+    //     mountable and degrades gracefully (`No new regional highlights
+    //     identified within ${radius/1000}km`) so the user can still
+    //     validate locations, browse saved favourites, and otherwise
+    //     interact with the dialog while the OSM Overpass backend is
+    //     pending. Real impl — an Overpass QL query against
+    //     `around(${radius},${lat},${lon})` filtered by `category`
+    //     (nature/historic/tourist — the dialog-side filter passed
+    //     through globalStartDiscoveryScan but NOT forwarded to the RPC)
+    //     — is deliberately out of scope here; this stub matches the
+    //     Phase 16 getFavoritePlaces precedent and follows the same
+    //     `typeof context.X !== 'function'` guard so a future real
+    //     .mjs impl can override without a server restart.
+    if (typeof context.fetchNearbyLocations !== 'function') {
+      // Phase 25 PR-N safety-net stub. Returns [] intentionally so the
+      // dialog's per-card happy-path (highlight newly-added, persist to
+      // localStorage, render card grid) is preserved even with no real
+      // backend. console.warn fires once at install time so it's not
+      // spammed on every scan.
+      console.warn('[Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.');
+      const fetchNearbyLocations = async (_lat = null, _lon = null, _forceRefresh = false, _radius = 10000) => [];
+      context.fetchNearbyLocations = fetchNearbyLocations;
+      globalThis.fetchNearbyLocations = fetchNearbyLocations;
     }
 
     }
