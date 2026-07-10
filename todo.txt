@@ -1,9 +1,9 @@
-- take a look to the structure of the project. name of the files. and give me some suggestions to improve it
+- take a look to the structure of the project. name of the files. and give me some suggestions to improve it. I know some filenames are old are they do not reflect the real funcitonality 
+
 - is there any more is a god file.s I wonder if we can apply solid principles there,  
 - if user is a developer, add some kind of badge at the bottom right right corner of the screen that allows me to know if you are fetching data from the DB, from cache, how long it took, how many items were collected etc. it must be visual and with icons, and subtle as well (compact)
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
-
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -11,12 +11,14 @@ bug:  dashboard´s tooltips sometimes they are shown behind other elements on th
 
 
 
-
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it
 
 
-"Item Pack Optimiser Rules: This manager defines the 👕 clothing layers and 🛌 sleep system components automatically recommended for your trip. Recommendations are triggered dynamically based on the 🥾 expected activity and 🌡️ temperature range. Click any item to ⚙️ override it, click × to delete an item, or click ↩ to reset the cell back to its default valu". break it down so it is easierfor the user to read"
+ource map error: No sources are declared in this source map.
+Resource URL: http://127.0.0.1:3000/js/focus-trap.mjs
+Source Map URL: data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IiJ9
+
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
@@ -39,6 +41,8 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
+- glm-bulk-actions-bar content of this bar is not vertically centered. only a few of the elements are .
+
 - the delete or add new rules take too much time, can we audit this and can you give me somes uggestions, especially when we are doing it in bulk ?
 
  glm-stat-badge total-badge update when we delete or create a new rule
@@ -46,6 +50,10 @@ Preferences
  - Visible Columns doesn´t show the checkbox or the text of each of those column names
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 - group the quick edit and edit options on the bulk bar with some similar colors and separations 
+
+👕 Clothing Layout
+   - we shouln´t be able to change the activity or temperature when editing mode (only when we add new rules)
+
 
  ✏️ Edit Gear Item
    - add the quick edit toggle so we can switch between those dialog

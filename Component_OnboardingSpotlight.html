@@ -78,4 +78,99 @@
       setTimeout(start, 2500);
     }
   })();
+
+  /**
+   * Gear Inventory tour step — shown once per browser when the user
+   * opens the Master Gear Library panel (the `.agm-main-layout` root).
+   * Dismissed via "GOT IT" → set localStorage `agm_tour_dismissed=1`.
+   * Auto-dismisses after 30s (a 3-sentence pitch needs more time than
+   * the 12s the pref-hub tour gives).
+   *
+   * Decoupled from AllGearManagerComponent.mjs via a MutationObserver
+   * on document.body so the banner fires whether the panel mounts
+   * immediately at page-load or lazily after a route change.
+   *
+   * Mirrors the pref-hub tour (same IIFE style, same dismiss UX) so
+   * the two tours feel like siblings rather than unrelated helpers.
+   */
+  (function mountGearInventoryTour() {
+    const STORAGE_KEY = 'agm_tour_dismissed';
+    const BANNER_ID  = 'agm-tour-banner';
+    const TARGET_SEL = '.agm-main-layout';
+    const AUTO_MS    = 30000;
+
+    const isDismissed = () => {
+      try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (_) { return false; }
+    };
+    if (isDismissed()) return;  // user has already seen the tour — don't even observe
+
+    const dismiss = (banner) => {
+      if (!banner || !banner.isConnected) return;
+      banner.style.opacity = '0';
+      banner.style.transform = 'translateY(8px)';
+      setTimeout(() => banner.remove(), 350);
+      try { localStorage.setItem(STORAGE_KEY, '1'); } catch (_) {}
+    };
+
+    const mount = () => {
+      if (isDismissed()) return;
+      if (document.getElementById(BANNER_ID)) return;   // dedupe: never stack two banners
+      if (!document.querySelector(TARGET_SEL)) return; // wait until the panel is on screen
+
+      const banner = document.createElement('div');
+      banner.id = BANNER_ID;
+      // Green/teal gradient mirrors the AllGearManager empty-state CTA palette
+      // so the banner reads as part of the panel, not as out-of-context chrome.
+      banner.style.cssText = `
+        position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 460px;
+        margin: 0 auto; padding: 14px 16px; z-index: 15000;
+        background: linear-gradient(135deg, rgba(46,204,113,0.18), rgba(52,152,219,0.18));
+        border: 1px solid rgba(46,204,113,0.35); border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+        color: #fff; font-family: system-ui, -apple-system, sans-serif;
+        display: flex; align-items: center; gap: 12px;
+        opacity: 0; transform: translateY(20px);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      `;
+      banner.innerHTML = `
+        <div style="font-size: 24px; flex-shrink: 0;">🎒</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;">Gear Inventory</div>
+          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;">This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-shrink: 0;">
+          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">GOT IT</button>
+        </div>
+      `;
+      document.body.appendChild(banner);
+
+      requestAnimationFrame(() => {
+        if (!banner.isConnected) return;
+        banner.style.opacity = '1';
+        banner.style.transform = 'translateY(0)';
+      });
+
+      document.getElementById('agm-tour-got-it-btn').addEventListener('click', () => dismiss(banner));
+
+      // Auto-dismiss after 30s.
+      setTimeout(() => dismiss(banner), AUTO_MS);
+    };
+
+    // 1) Immediate mount — handles the case where the panel is already on
+    //    screen when this script first runs (the common route landing).
+    mount();
+
+    // 2) Observe DOM for late mounting — handles route changes that swap
+    //    the panel into view after the initial paint. Single-shot: disconnect
+    //    after first successful mount so we never re-fire for the same user.
+    if (!document.getElementById(BANNER_ID) && !isDismissed()) {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector(TARGET_SEL)) {
+          mount();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  })();
 </script>
