@@ -235,7 +235,30 @@ function loadScripts() {
 }
 
 // 2. Apps Script HtmlService template renderer helper
-function renderTemplate(filename, templateVars = {}) {
+function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {
+  // Phase 12 fix: include-cycle detection. The include-matching regex
+  // below is NOT <script>/<style>-aware, so a literal `<?!= include(...)`
+  // substring anywhere in the file (e.g. inside a JS comment, the way
+  // the Phase-12 "let" fix comments in Component_AllGearManager.html
+  // / Component_LogicTuner.html / their public/fragments/* built
+  // bundles mention the directive) gets matched and triggers a recursive
+  // renderTemplate call. Without cycle tracking, that recursion bottoms
+  // out as `Maximum call stack size exceeded`, masking the real cause.
+  // We track the current ancestor chain via a Set (add on entry, delete
+  // on exit) and short-circuit re-entry with a clear cycle error.
+  // Legitimate SIBLING includes of the same fragment in different
+  // positions still work — we only fail when the SAME filename appears
+  // more than once in the *current* ancestor stack (e.g. A → B → A).
+  // The pattern mirrors `server/build-html.js → resolveIncludes` (which
+  // is iterative with a `safetyLimit = 8` cycle guard), just adapted
+  // to renderTemplate's recursive shape (it carries per-include
+  // VM-context templateVars that an iterative loop can't safely
+  // thread without re-entering the same VM context repeatedly).
+  if (_callStack.has(filename)) {
+    throw new Error(`Include cycle detected: ${[..._callStack, filename].join(' → ')}`);
+  }
+  _callStack.add(filename);
+
   try {
     // If filename already has an extension (e.g., .js), use it as-is; otherwise append .html
     const filePath = filename.includes('.')
@@ -243,57 +266,69 @@ function renderTemplate(filename, templateVars = {}) {
       : path.join(__dirname, '..', `${filename}.html`);
     let content = fs.readFileSync(filePath, 'utf8');
 
-    // Temporarily inject template variables into the VM context
+    // Temporarily inject template variables into the VM context. The
+    // restore loop is now in a `finally` block (was previously a
+    // sequential statement after the scriptlet replace calls) so the VM
+    // context is properly cleaned up even when an exception is thrown
+    // by a regex callback — e.g. the include-cycle throw above, a
+    // recursive renderTemplate further down the chain, or vm.runInContext
+    // firing on a malformed `<?!= expression ?>` scriptlet. Otherwise
+    // the injected templateVars would persist on `context` for the
+    // NEXT request's render, silently mis-polluting per-template state.
     const prevVars = {};
     for (const [k, v] of Object.entries(templateVars)) {
       prevVars[k] = context[k];
       context[k] = v;
     }
+    try {
+      // Replace <?!= include('Filename'); ?> or <?!= include("Filename"); ?>
+      content = content.replace(/<\?!=\s*include\(['"]([^'"]+)['"]\);?\s*\?>/g, (match, includeFile) => {
+        return renderTemplate(includeFile, templateVars, _callStack);
+      });
 
-    // Replace <?!= include('Filename'); ?> or <?!= include("Filename"); ?>
-    content = content.replace(/<\?!=\s*include\(['"]([^'"]+)['"]\);?\s*\?>/g, (match, includeFile) => {
-      return renderTemplate(includeFile, templateVars);
-    });
+      // Evaluate force-print scriptlet tags <?!= expression ?>
+      content = content.replace(/<\?!=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
+        try {
+          const result = vm.runInContext(code, context);
+          return result !== undefined && result !== null ? String(result) : '';
+        } catch (e) {
+          console.warn(`Template evaluation failed for "${code}":`, e.message);
+          return `<!-- Error evaluating "${code}": ${e.message} -->`;
+        }
+      });
 
-    // Evaluate force-print scriptlet tags <?!= expression ?>
-    content = content.replace(/<\?!=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
-      try {
-        const result = vm.runInContext(code, context);
-        return result !== undefined && result !== null ? String(result) : '';
-      } catch (e) {
-        console.warn(`Template evaluation failed for "${code}":`, e.message);
-        return `<!-- Error evaluating "${code}": ${e.message} -->`;
+      // Evaluate auto-escape scriptlet tags <?= expression ?>
+      content = content.replace(/<\?=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
+        try {
+          const result = vm.runInContext(code, context);
+          if (result === undefined || result === null) return '';
+          // HTML-escape the result (auto-escape behaviour)
+          return String(result)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        } catch (e) {
+          console.warn(`Template evaluation failed for "${code}":`, e.message);
+          return `<!-- Error evaluating "${code}": ${e.message} -->`;
+        }
+      });
+
+      return content;
+    } finally {
+      // Restore VM context (moved into finally to fix the latent
+      // templateVars leak that was previously skipped on exception paths).
+      for (const [k] of Object.entries(templateVars)) {
+        if (prevVars[k] === undefined) delete context[k];
+        else context[k] = prevVars[k];
       }
-    });
-
-    // Evaluate auto-escape scriptlet tags <?= expression ?>
-    content = content.replace(/<\?=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
-      try {
-        const result = vm.runInContext(code, context);
-        if (result === undefined || result === null) return '';
-        // HTML-escape the result (auto-escape behaviour)
-        return String(result)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      } catch (e) {
-        console.warn(`Template evaluation failed for "${code}":`, e.message);
-        return `<!-- Error evaluating "${code}": ${e.message} -->`;
-      }
-    });
-
-    // Restore VM context
-    for (const [k] of Object.entries(templateVars)) {
-      if (prevVars[k] === undefined) delete context[k];
-      else context[k] = prevVars[k];
     }
-
-    return content;
   } catch (e) {
     console.warn(`Include failed for ${filename}:`, e.message);
     return `<!-- Error including ${filename}: ${e.message} -->`;
+  } finally {
+    _callStack.delete(filename);
   }
 }
 
