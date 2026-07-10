@@ -22,7 +22,7 @@ Journal tab
  when we finish a trip we get 
  🏆 [SUCCESS] Adventure Archived!  
 🏆 [SUCCESS] Adventure Archived!    twice
-"and No trip plan available to download. Please generate a plan first." which is not correct. we should be able to generate a pdf from a plan regardless of the status of it
+
 
 Could not generate idea card.
 (Inspiration Card Server Stub
