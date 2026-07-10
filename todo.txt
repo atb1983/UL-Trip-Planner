@@ -2,6 +2,7 @@
 - appglobals is a god file. I wonder if we can apply solid principles there,  - the appglobal.js file has many functions that are related to maps and saved locations, is there the best place ? waht about solid priciples?
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
+if critical error dialog is shown, add a report bug feature
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -18,6 +19,8 @@ saved locations dialog
 
 
 PAST TRIP LOGs
+- create or adapt or modal dialog creation so we have a shared modal component that allow us to have an icon, tittle, a full screen button and a X button. and that modal is the one that we will use across
+
  - full screen button alignment
  
 
