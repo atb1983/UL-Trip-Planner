@@ -646,8 +646,16 @@ function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist
  * This provides a single point of entry for weather icons with "overlap" across the app.
  */
 function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
-  // Force daytime emoji for the base to allow the overlay (Moon or Stopwatch) to be distinct
-  const emoji = globalGetWeatherEmoji(condition, false, temp);
+  // Force daytime emoji for the base to allow the overlay (Moon or Stopwatch) to be distinct.
+  // Phase 25 PR-N hotfix: defensive `typeof` guard. The canonical definition
+  // lives in Global_Core.html (assigned to window at line 880 + redundantly
+  // at 903). If that script fails to register window.globalGetWeatherEmoji
+  // (cold include, hot-reload race, network blip), the page would crash
+  // here. Fall back to a static sun/moon split so weather rendering still
+  // paints something instead of throwing.
+  const emoji = (typeof globalGetWeatherEmoji === 'function')
+    ? globalGetWeatherEmoji(condition, false, temp)
+    : (isNight ? '🌙' : '☀️');
   let iconHtml = globalRenderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
 
   if (tooltipHtml) {

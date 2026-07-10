@@ -135,3 +135,10 @@ if (typeof window !== 'undefined') {
   // nested-modal regressions are easy to spot at a glance.
   window.__activeFocusTraps = _activeFocusTraps;
 }
+
+// Phase 25 PR-N follow-up: empty inline source map silences Firefox DevTools
+// source-map-loader warnings ("Stack in the worker: resolveSourceMapURL...").
+// Without this directive Firefox tries to fetch /js/focus-trap.mjs.map (404)
+// when DevTools opens, then prints the worker stack. The data URI is a minimal
+// valid source map v3 (empty) — Vite/Rollup ignore the comment at build time.
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IiJ9
