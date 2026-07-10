@@ -14,10 +14,26 @@ warnings:
 [MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.
 Ignoring unsupported entryTypes: longtask.
 
+
+[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context
+Bulk delete failed for key cycling🚴_>18º_t-shirt: Error: RPC Method 'deleteLogicRule' not available on the server runtime
+    rpc http://127.0.0.1:3000/js/api.service.mjs:131
+    promises http://127.0.0.1:3000/:16817
+    promises http://127.0.0.1:3000/:16816
+    globalBulkDeleteRules http://127.0.0.1:3000/:16814
+    fireConfirm http://127.0.0.1:3000/:21140
+    globalShowDeleteConfirmModal http://127.0.0.1:3000/:21145
+    globalBulkDeleteRules http://127.0.0.1:3000/:16798
+    onclick
+
+    
+
+
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it
 
 
+"Item Pack Optimiser Rules: This manager defines the 👕 clothing layers and 🛌 sleep system components automatically recommended for your trip. Recommendations are triggered dynamically based on the 🥾 expected activity and 🌡️ temperature range. Click any item to ⚙️ override it, click × to delete an item, or click ↩ to reset the cell back to its default valu". break it down so it is easierfor the user to read"
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
