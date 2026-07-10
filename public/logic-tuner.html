@@ -3733,12 +3733,46 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     if (!rule.key) rule.key = window.globalRuleKeyForRule(rule);
 
-    var renderFn = (window.parent && window.parent.GearLogicManagerComponent) ? window.parent.GearLogicManagerComponent
-                 : (window.GearLogicManagerComponent || (window.parent && window.parent.GearLogicManagerComponent));
-    if (typeof renderFn !== 'object' || typeof renderFn.renderSingleRow !== 'function') {
-      console.warn('[LOGIC TUNER] GearLogicManagerComponent.renderSingleRow not available; soft-insert aborted.');
+    // Phase 39 PR-N: hardened renderFn resolve. ESM exports don't auto-populate window, so try in order:
+
+
+    //   1. local GearLogicManagerComponent (when this script is itself type=module)
+
+
+    //   2. window.GearLogicManagerComponent (canonical post-bridge in GearLogicManagerComponent.mjs/.js)
+
+
+    //   3. window.parent.GearLogicManagerComponent (iframe -> parent)
+
+
+    //   4. window.top.GearLogicManagerComponent (deeply-nested iframe -> top)
+
+
+    var _glmResolveComp = (typeof GearLogicManagerComponent !== 'undefined' && GearLogicManagerComponent)
+
+
+                        || (typeof window !== 'undefined' && window.GearLogicManagerComponent)
+
+
+                        || (window.parent && window.parent.GearLogicManagerComponent)
+
+
+                        || (window.top && window.top.GearLogicManagerComponent);
+
+
+    if (typeof _glmResolveComp !== 'object' || typeof _glmResolveComp.renderSingleRow !== 'function') {
+
+
+      console.warn('[LOGIC TUNER] GearLogicManagerComponent.renderSingleRow not available; soft-insert aborted. (resolved=' + (typeof _glmResolveComp) + ')');
+
+
       return false;
+
+
     }
+
+
+    var renderFn = _glmResolveComp;
     var rowHtml = renderFn.renderSingleRow(rule, 0, !!isSleep, false);
     var tempDiv = doc.createElement('table');
     tempDiv.innerHTML = '<tbody>' + rowHtml + '</tbody>';

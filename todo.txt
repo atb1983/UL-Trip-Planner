@@ -5,6 +5,8 @@
 - why do we have js files and mjs ? 
 - create more tests before refactoring those god files
 
+> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).
+
 
 
  - verify domain (resend)
@@ -20,11 +22,10 @@ dashboard
 user profile 
   0 Engine Rules 
 
-Journal tab
- - make sure the data is stored on the MongoDB too, not just cache it
- 
 
- 
+ 📂 FAVOURITE LOCATIONS probably needs an apikey for discoverying location. we need to add teh demo badge and shortcut to preferences-> api key
+ - view on map option shows teh map behind the dialog.
+
 📲 SOCIAL GENERATOR 
  - it gets stuck 
 
@@ -33,8 +34,6 @@ Journal tab
 🏆 [SUCCESS] Adventure Archived!    twice
 
 
-trip_component_card
- - hide those pencil buttons unless we hover over the element 
 
 lifetime metrics
  - add a X button to dismiss 
