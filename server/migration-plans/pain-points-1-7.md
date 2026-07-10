@@ -11,7 +11,7 @@
 |---|------------|--------|---------|-------|----------|
 | 1 | Cache is just an in-process Map | ✅ **ADDRESSED** Phase 25 | ~15 doc | (this turn) | ship-now |
 | 2 | JSON5 fixtures drift risk | 📋 **DEFERRED-PLAN** | ~80 | PR-A | ship-now |
-| 3 | localStorage central API | 📋 **DEFERRED-MULTI-TURN** | ~600 across 20+ files | PR-B + PR-C | mid-pack |
+| 3 | localStorage central API | 📋 **DEFERRED-MULTI-TURN** | ~900 across 20+ files | PR-B + PR-C | mid-pack |
 | 4 | No theme tokens as CSS variables | 📋 **DEFERRED-MULTI-TURN** | ~400 HTML + ~80 JS | PR-D | mid-pack |
 | 5 | Self-host fonts (drop Google Fonts) | 📋 **DEFERRED-PLAN** | ~25 HTML + asset files | PR-E | ship-now |
 | 6 | a11y is ad-hoc (focus trap + live region + skip link) | 📋 **DEFERRED-PLAN** | ~250 HTML + ~150 utility | PR-F + PR-G | ship-now |
@@ -217,8 +217,7 @@ Visual markers: 🟢 trivial | 🟡 medium | 🟠 meaningful | 🔴 major.
 
 ---
 
-## Open questions
-
+6. **scripts/check-inline-json5-drift.mjs in Vite dev mode?** Vite fragmentsEmitPlugin re-emits  tags during HMR — drift-check should ideally skip Vite-served dev pages and only run against  + production-built . Worth adding a  flag or auto-detect via env.
 1. **localStorage migration strategy in PR-B/C.** Two patterns possible:
    - **Compatibility-first**: read both old key + new key on read; write both. Drop read from old key after a release cycle.
    - **Cold-cutover**: read only new key; on miss, check old key + migrate. Same result, less window of duplicate write traffic.
