@@ -15,7 +15,7 @@
        in the project (no .html wrappers). Omitting the extension triggers
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script>
-  <?!= include('ApiKeyManager.js'); ?>
+  <?!= include('ApiKeyManager.mjs'); ?>
   </script>
   <script>
   <?!= include('PluginsPresenter.js'); ?>
@@ -25,7 +25,7 @@
 <body>
   <script>
     // Configuration constants for local Node.js development
-    // Note: When deployed to Google Apps Script, these values are injected via <?= ?> tags
+    // Note: When deployed to Google Apps Script, these values are injected via < ?= ? > scriptlet tags.
     const APP_CONFIG = { SCORE_THRESHOLDS: {} };
     const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
     const THEME = {

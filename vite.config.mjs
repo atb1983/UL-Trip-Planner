@@ -257,8 +257,46 @@ export default defineConfig({
     // The `projectRoot` variable is defined at the top of this config
     // (const projectRoot = path.dirname(__filename);) so it's in scope
     // here — use it for cross-platform path correctness on Windows.
+    // Phase 38 PR-N: Vite's server.fs.allow was previously restricted to
+    // `public/js`, but the project's `<script type="module" src="Config.mjs">`
+    // tags (see Global_Core.html:25 and Dialog.html) reference `Config.mjs`
+    // and `Theme.mjs` directly from project root, NOT from `public/js`.
+    // That restriction triggered `Failed to load url /Config.mjs (resolved
+    // id: /<projectRoot>/Config.mjs). Does the file exist?` on every dev
+    // boot, because Vite's pre-transform pipeline tries to read the file
+    // to fingerprint it but fs.allow guards blocked the read.
+    //
+    // The `ul-dev-url-resolve` plugin (added in Phase 35 PR-N) maps
+    // `/js/*` + `/fragments/*` URLs to their real `public/` paths. That
+    // handles Config.mjs's RELATIVE imports (e.g. `./Theme.mjs`) once
+    // the entry point loads. But Config.mjs ITSELF, loaded directly
+    // as `/Config.mjs` from `<script type="module" src="Config.mjs">`,
+    // still needs fs.allow to permit the read.
+    //
+    // Fix (Phase 38 PR-N, reviewer-tightened): include ONLY the two
+    // specific project-root ESM entry points (Config.mjs, Theme.mjs)
+    // in fs.allow, NOT a blanket `projectRoot` entry. A previous draft
+    // of this PR widened the allowlist to `projectRoot` itself, which
+    // would have let Vite serve any project-root file via a crafted
+    // URL in dev (`/package.json`, `/.env` if present, `/.git/config`,
+    // `/scripts/...`, archived migration plans, etc.). The narrower
+    // allowlist below keeps the dev server blind to everything outside
+    // the three required entry points. If a future HTML entry point
+    // references another project-root file directly, ADD it to this
+    // list (and to the plugin's resolveId branch below) explicitly
+    // rather than widening to `projectRoot`. We also keep `public/js`
+    // so any `/js/*` requests that bypass the resolver plugin still
+    // work. The build's
+    // `rollupOptions.external: [/^\/js\//, /^\/fragments\//]` regex
+    // means the production bundle never reads through this dev-only
+    // allowlist (staticFilesPlugin mirrors the same files into
+    // public/ at build time).
     fs: {
-      allow: [path.resolve(projectRoot, 'public/js')]
+      allow: [
+        path.resolve(projectRoot, 'Config.mjs'),
+        path.resolve(projectRoot, 'Theme.mjs'),
+        path.resolve(projectRoot, 'public/js')
+      ]
     }
   },
 
@@ -345,6 +383,21 @@ export default defineConfig({
         const cleanUrl = source.split('?')[0].split('#')[0];
         if (cleanUrl.startsWith('/js/') || cleanUrl.startsWith('/fragments/')) {
           return path.resolve(projectRoot, 'public', cleanUrl.slice(1));
+        }
+        // Phase 38 PR-N: top-level project-root ESM modules referenced
+        // directly by HTML entry points. List them explicitly so the
+        // dev server only serves files the HTMLs actually request
+        // (NOT a blanket projectRoot-open, which would expose
+        // /package.json, /.env, /.git, /scripts/, archived migration
+        // plans, etc.). Each entry MUST mirror an fs.allow entry
+        // above, otherwise fs.allow will reject the read after resolveId
+        // returns the path. Phase 36's relative imports inside Config.mjs
+        // (e.g. `./Theme.mjs`) are handled by Vite's default resolver
+        // AFTER this plugin maps the entry to a real path; the
+        // matching resolveId calls for those relatives are produced
+        // by Vite itself once it knows the entry file's directory.
+        if (cleanUrl === '/Config.mjs' || cleanUrl === '/Theme.mjs') {
+          return path.resolve(projectRoot, cleanUrl.slice(1));
         }
         return null;
       }

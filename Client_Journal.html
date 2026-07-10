@@ -1978,6 +1978,21 @@
     const isActiveTrip = !!(logToDelete && cachedResult &&
       logToDelete.missionParams &&
       logToDelete.missionParams.timestamp === cachedResult.timestamp);
+    // Phase 38 PR-N instrumentation (journal-delete lifecycle trace).
+    // Mirrors the same instrumentation in Client_MissionSetup.html
+    // globalConfirmDeleteActiveTrip so the two delete paths can be
+    // compared side-by-side in DevTools. Uses the lastApiResult
+    // lexical (declared let in Global_Core.html:86) rather than
+    // window.lastApiResult to match every other read site in the
+    // codebase (e.g. Client_MissionSetup.html:203/359). Style
+    // mirrors the SYSTEM-DEL logs in Client_MissionSetup.html so the
+    // DevTools output reads consistently.
+    const _logTs = (ts) => (ts ? new Date(ts).toISOString() : '(none)');
+    console.log('> [JOURNAL-DEL]', 'Deleting journal log index=' + index + '. isActiveTrip=' + isActiveTrip);
+    if (logToDelete) console.log('> [JOURNAL-DEL]', '  log missionParams.timestamp=' + _logTs(logToDelete.missionParams && logToDelete.missionParams.timestamp));
+    console.log('> [JOURNAL-DEL]', '  cachedResult.timestamp=' + _logTs(cachedResult && cachedResult.timestamp));
+    console.log('> [JOURNAL-DEL]', '  lastApiResult lexical present=' + (typeof lastApiResult !== 'undefined' && !!lastApiResult));
+
 
     const logCardElement = document.querySelector(`[data-original-index="${index}"]`);
     const doDelete = () => {
