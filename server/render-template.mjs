@@ -1,5 +1,5 @@
 /**
- * server/render-template-string.mjs
+ * server/render-template.mjs
  * ─────────────────────────────────────────────────────────────────────────
  * Phase 24 / PR 1 of the renderTemplate migration (see
  * server/migration-plans/renderTemplate-scriptlet-VM.md).
@@ -115,7 +115,7 @@ function evalExpression(code, ctx) {
   } catch (e) {
     // Mirror server.js's renderTemplate warning style so logs are
     // grep-able across both code paths during a transitional period.
-    console.warn(`[render-template-string] expression failed: "${code}":`, e.message);
+    console.warn(`[render-template] expression failed: "${code}":`, e.message);
     return '';
   }
 }

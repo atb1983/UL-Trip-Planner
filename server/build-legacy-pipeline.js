@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const json5Loader = require('./json5-loader');
+const configLoader = require('./config-loader.mjs');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
@@ -33,7 +33,7 @@ function inlineJSON5Config(content, configPath, globalVar, tag) {
 
   let parsed;
   try {
-    ({ parsed } = json5Loader.loadJson5Config(configPath));
+    ({ parsed } = configLoader.loadJson5Config(configPath));
   } catch (e) {
     console.error(`  ❌ ${e.message}`);
     return content;

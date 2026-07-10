@@ -16,9 +16,11 @@ would tighten all of it.
 
 **Highest-leverage changes (do these first):**
 
-1. **Centralize JSON5 fixture loading** behind one `config-loader.mjs` that
-   validates + caches per-build. ~1 day of work, removes the "I forgot to
-   update Config.js when I changed a threshold" footgun.
+1. ✅ **Centralize JSON5 fixture loading** behind one `config-loader.mjs` that
+   validates + caches per-build. ~1 day of work originally; the file rename to
+   `config-loader.mjs` (plus `server/build-html.js` → `server/build-legacy-pipeline.js`)
+   SHIPPED (see §10 row 8k). Validation (`ajv`) and the
+   `APP_CONSTANTS.SCORE_THRESHOLDS` mirror removal from `Config.mjs` are still pending.
 2. **Add a `theme.css` token layer** that maps `THEME.PALETTE` to CSS custom
    properties, then rip the `rgba(...)` literals out of every HTML inline
    style. Required for dark mode and for theming to be tractable.
@@ -41,7 +43,7 @@ would tighten all of it.
 | Source        | Where                                  | Loaded by                                | Cached how                       |
 | ------------- | -------------------------------------- | ---------------------------------------- | -------------------------------- |
 | MongoDB Atlas | `mongodb://.../trip-planner`           | `GearRepository.mjs`, `server.js`        | None (per-request)               |
-| JSON5 SOTs    | `fixtures/*.json5`                     | `server/json5-loader.mjs` (Node), build-time inline (browser) | None (re-read each import) |
+| JSON5 SOTs    | `fixtures/*.json5`                     | `server/config-loader.mjs` (Node), build-time inline (browser) | None (re-read each import) |
 | `process.env` | `.env`                                 | `Config.mjs` (`readEnv`)                 | n/a (immutable per boot)         |
 | `localStorage` (client) | Browser storage               | 20+ files in HTML views + GearLogic/AllGear/... | None (per-call read)    |
 | `sessionStorage` / `req.session` | Express session + browser | `server.js` (express-session)            | Built-in (mongo store)           |
@@ -59,11 +61,13 @@ would tighten all of it.
   analysis, NOT caches — the docstring of `Utils/Cache.mjs` now has
   a `Cache vs session-state taxonomy` block to prevent future
   contributors from over-applying `createTtlCache()` to non-cache Maps).
-- 📋 `JSON5 fixtures` — **DEFERRED-PLAN** Phase 25 PR-A. The two
-  paths share `server/json5-loader.js` as a common parser; the
-  divergence is `server/build-html.js` inlining JSON5 to `<script>`
-  for browser pages that don't go through `Config.mjs`. Audit +
-  consolidation plan in `server/migration-plans/pain-points-1-7.md`.
+- ✅ `JSON5 fixtures` — **CENTRALIZED** Phase 24. The
+  former `server/json5-loader.js` is now `server/config-loader.mjs` (canonical,
+  ESM-form; the `.js`→`.mjs` extension flip landed together with the CJS→ESM
+  conversion); the former `server/build-html.js` is now `server/build-legacy-pipeline.js`.
+  Browser-side `<script>`-tag injection still happens through the legacy pipeline.
+  Validation (`ajv`) and removal of the `APP_CONSTANTS.SCORE_THRESHOLDS` mirror from
+  `Config.mjs` are still pending; full plan in `server/migration-plans/pain-points-1-7.md`.
 - 📋 `localStorage central API` — **DEFERRED-MULTI-TURN** Phase 25
   PR-B/C. 993 occurrences across 20+ files. Multi-PR effort scoped
   in the same migration plan.
@@ -179,9 +183,11 @@ fixtures/
 ```
 
 Each is loaded by:
-- **Server (Node):** `server/json5-loader.mjs` dynamic-imports on first
-  read. `Config.mjs` does `await loadJson5()` at module top-level.
-- **Browser:** `server/build-html.js` inlines as
+- **Server (Node):** `server/config-loader.mjs` dynamic-imports on first
+  read. `Config.mjs` does `await loadJson5()` at module top-level (the loader
+  is pure ESM after PR-2's CJS→ESM conversion; sync CJS callers reach it via
+  `require(esm)` interop, stable in Node 22.12+).
+- **Browser:** `server/build-legacy-pipeline.js` inlines as
   `<script>window.SCORE_THRESHOLDS = {...};</script>`. Vite handles
   re-inlining in dev via `inlineJSON5Config` plugin.
 
@@ -194,8 +200,10 @@ happen.
 
 ### 3.2 Target: One loader, one path, one mirror
 
-Create `server/config-loader.mjs` (rename the existing
-`server/json5-loader.mjs`) that:
+✅ Phase 24 delivered the file rename (precursor to all 5 steps below): `server/json5-loader.js` is now
+`server/config-loader.mjs` (with `.js` → `.mjs` extension flip and a full
+CJS → ESM conversion). Validation (`ajv`), frozen-object exposure, and
+`globalThis.X` mirroring (steps 2-5 below) are still pending for the full §3.2 ambition:
 
 1. Reads each fixture once at boot.
 2. Validates against a JSON Schema (use `ajv` — already in npm
@@ -241,8 +249,9 @@ footgun).
 
 - [ ] Add `ajv` to dependencies.
 - [ ] Create `fixtures/*.schema.json` for each fixture.
-- [ ] Rename `server/json5-loader.mjs` → `server/config-loader.mjs` and
-      add validation.
+- [x] ✅ Rename `server/json5-loader.mjs` → `server/config-loader.mjs` and
+      add validation. (SHIPPED — `git log --follow -- server/config-loader.mjs`
+      is the migration-history path. Validation still pending.)
 - [ ] Remove `APP_CONSTANTS.SCORE_THRESHOLDS` + `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES`
       from `Config.mjs` (the JSON5 loader now owns them).
 - [ ] Add a `npm run validate-config` script that runs the loader in
@@ -792,7 +801,7 @@ God files are the headline SRP violation, but the same diagnostic lens applies t
 | 7b    | Second locale (`es.json`) to prove i18n works                            | 1 day  | More locales       |
 | 7c    | Background sync for trip drafts                                          | 2 days | True offline UX    |
 | 8a    | Decompose `Component_AllGearManager.html` → 4 modules (+ drop 55-globals leak) | 3 days | unit-testability   |
-| 8b ✅ | Retire 5 legacy `.js` mirror files (Phase 22 retroactive cleanup) — `GearLogicManagerComponent.js` (2,706L), `AdviceEngine.js` (890L), `Component_Inspiration.js` (290L), `WeatherProcessingService.js` (664L), `server/render-template-string.js` (197L); migrated `JournalService.mjs:34` import from `.js` to `.mjs`; removed ~4,747 duplicate lines; `node scripts/check-mirror-pairs.mjs --strict` now exits 0 with only `PluginsPresenter.{js,mjs}` remaining (the `.js` variant is Vite-canonical per `vite.config.mjs` `staticFilesPlugin`); follow-up: retire `PluginsPresenter.mjs` (the actual mirror, since `.js` is browser-canonical); decompose GearLogicManagerComponent.mjs itself moves to Phase 8a god-file extraction row | **SHIPPED** | DRY + SRP materialized for 5 of 6 historical mirror pairs; `audit-window-namespace` drift count drops from 229 → lower (the `--exclude-dir=public/fragments` basename bug in §10 audit-bug fix is a separate Phase 8k follow-up) |
+| 8b ✅ | Retire 5 legacy `.js` mirror files (Phase 22 retroactive cleanup) — `GearLogicManagerComponent.js` (2,706L), `AdviceEngine.js` (890L), `Component_Inspiration.js` (290L), `WeatherProcessingService.js` (664L), `server/render-template-string.js` (197L); migrated `JournalService.mjs:34` import from `.js` to `.mjs`; removed ~4,747 duplicate lines; `node scripts/check-mirror-pairs.mjs --strict` now exits 0 with only `PluginsPresenter.{js,mjs}` remaining (the `.js` variant is Vite-canonical per `vite.config.mjs` `staticFilesPlugin`); **PR 8 freebies** (follow-up) retired `PluginsPresenter.mjs` (the actual mirror) + renamed `server/render-template-string.mjs` → `server/render-template.mjs` after Phase 8b's `renderTemplateString` → `renderTemplate` function rename landed; `check-mirror-pairs.mjs --strict` now exits 0 with **ZERO** mirror pairs remaining; decompose GearLogicManagerComponent.mjs itself moves to Phase 8a god-file extraction row | **SHIPPED** | DRY + SRP materialized for 5 of 6 historical mirror pairs; `PluginsPresenter.mjs` retired by PR 8 freebies; `audit-window-namespace` drift count drops from 229 → lower (the `--exclude-dir=public/fragments` basename bug in §10 audit-bug fix is a separate Phase 8k follow-up) |
 | 8c    | Decompose `server/server.js` → routes + RPC dispatcher + RPC handlers     | 2 days | SRP + handler tests|
 | 8d ✅ | `scripts/check-mirror-pairs.mjs` — fail CI on `.mjs`/`.js` mirror divergence | **SHIPPED** | §9.2 rule #3 materialized |
 | 8e ✅ | `eslint.config.mjs` `max-lines` per file-class (server: 800 · ESM Node: 1000 · GAS/browser: 2000) + `window.X` allowlist guard | **SHIPPED** | §9.2 rules #1 + #2 materialized |
@@ -834,8 +843,8 @@ God files are the headline SRP violation, but the same diagnostic lens applies t
   to remove.
 - `Theme.mjs` / `Typography.mjs` — the JS SOT for design tokens.
 - `fixtures/*.json5` — the JSON5 SOTs.
-- `server/json5-loader.mjs` — to be renamed/expanded into
-  `server/config-loader.mjs`.
+- `server/config-loader.mjs` ✅ RENAMED. The previous name `server/json5-loader.mjs`
+  no longer exists; migration history: `git log --follow -- server/config-loader.mjs`.
 - *(deleted in Phase 24 / PR 5)* `server/gas-shim.js` previously
   hosted a GAS emulation layer (8 globals: `PropertiesService`,
   `CacheService`, `UrlFetchApp`, `Session`, `Utilities`, `DriveApp`,
