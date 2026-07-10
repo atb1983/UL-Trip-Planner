@@ -3,10 +3,24 @@
  * media integrations (Wikipedia / Unsplash).
  *
  * Phase 21c ESM migration — single named export. Bare-identifier reads
- * (TripLogsRepository.mjs, globalThis.db, UrlFetchApp, PropertiesService,
- * HtmlService) stay in method bodies (call-time resolution). The classic
- * .js stays on disk in "excluded-from-VM" / defensive-mirror state.
+ * (TripLogsRepository, globalThis.db, HtmlService) stay on the classic
+ * shape for those we still need the shim's HtmlService to bridge.
+ *
+ * Phase 24 — searchWikipedia / searchUnsplash migrated off
+ * server/gas-shim.js entirely:
+ *   * UrlFetchApp.fetch → Utils/Net.mjs#httpFetch (sync surface
+ *     preserved, so the call sites below don't churn).
+ *   * PropertiesService.getScriptProperties().getProperty(...) →
+ *     Utils/EnvKey.mjs#getApiKey (per-user key override semantics
+ *     match the shim's old getProperty() exactly).
+ *
+ * generateSocialShareHtml() still uses HtmlService — that surface
+ * is retained on globalThis until Phase 1E/1F retires
+ * server.js renderTemplate's scriptlet-VM evaluator. See
+ * server/migration-plans/renderTemplate-scriptlet-VM.md.
  */
+import { getApiKey } from './Utils/EnvKey.mjs';
+import { httpFetch } from './Utils/Net.mjs';
 
 /**
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
@@ -253,12 +267,14 @@ export const JournalService = {
 
   /**
    * Wikipedia Search proxy.
+   * Phase 24: UrlFetchApp.fetch → httpFetch (Utils/Net.mjs). Sync
+   * surface preserved ({getResponseCode, getContentText} intact).
    */
   searchWikipedia(query) {
     try {
       const encodedQuery = encodeURIComponent(query);
       const url = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodedQuery}&limit=1&format=json`;
-      const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      const response = httpFetch(url, { muteHttpExceptions: true });
       const data = JSON.parse(response.getContentText());
       if (data && data[3] && data[3].length > 0) return data[3][0];
     } catch (e) { console.error("Wikipedia search failed: " + e.message); }
@@ -267,14 +283,18 @@ export const JournalService = {
 
   /**
    * Unsplash Search proxy.
+   * Phase 24: getApiKey('UNSPLASH_KEY') (Utils/EnvKey.mjs) replaces
+   * PropertiesService.getScriptProperties().getProperty('UNSPLASH_KEY').
+   * httpFetch (Utils/Net.mjs) replaces UrlFetchApp.fetch. Same sync
+   * surface, identical error shape.
    */
   searchUnsplash(query) {
-    const unsplashKey = PropertiesService.getScriptProperties().getProperty("UNSPLASH_KEY");
+    const unsplashKey = getApiKey("UNSPLASH_KEY");
     if (!unsplashKey) return "";
     try { // No change here
       const encodedQuery = encodeURIComponent(query);
       const url = `https://api.unsplash.com/search/photos?query=${encodedQuery}&per_page=1&client_id=${unsplashKey}`;
-      const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      const response = httpFetch(url, { muteHttpExceptions: true });
       const data = JSON.parse(response.getContentText());
       if (data && data.results && data.results.length > 0) return data.results[0].urls.regular;
     } catch (e) { console.error("Unsplash search failed: " + e.message); }
@@ -283,6 +303,17 @@ export const JournalService = {
 
   /**
    * Generates an HTML string for a social share card.
+   *
+   * STILL USES HtmlService. The trim target for Phase 1E/1F
+   * (server/migration-plans/renderTemplate-scriptlet-VM.md) will
+   * replace this with a small direct render-helper so that even
+   * HtmlService can be removed. SocialShareCard.html has a
+   * `<? var tagList = tags.split(' '); for ... ?>` loop that vm.runInContext
+   * currently evaluates against the context; that's why this method
+   * itself can't trivially be ported to a plain `replace()` until the
+   * template is restructured or the render helper supports scoped
+   * for-loop blocks.
+   *
    * @param {Object} journalData - The current journal draft.
    * @param {Object} missionData - The last mission result.
    * @returns {string} HTML content for the social share card.

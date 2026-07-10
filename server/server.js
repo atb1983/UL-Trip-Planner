@@ -14,6 +14,17 @@ const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const { Resend } = require('resend');
 const { rpcSchemas } = require('./rpc-schemas');
+// Phase 24 / PR 1 of the renderTemplate migration (see
+// server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
+// evaluator that used to live inline as a vm.runInContext call has been
+// extracted to server/render-template-string.js. The thin delegate
+// function further down in this file calls renderTemplateImpl.
+//
+// Required UP HERE (not inlined below) so the binding is initialized
+// before any top-level statement that might transitively invoke
+// renderTemplate through an awaited module load. CJS `require` is
+// synchronous and the binding is in scope for the rest of this file.
+const { renderTemplate: renderTemplateImpl } = require('./render-template-string');
 
 // Phase 1D: GAS-to-Express migration. The legacy code built a GAS
 // emulation environment via `vm.createContext({...})` with 8 hard-coded

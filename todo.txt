@@ -15,6 +15,9 @@ warnings:
 Ignoring unsupported entryTypes: longtask.
 Server Logic Error: 
 Object { error: "globalGetWeatherEmoji is not defined", message: "globalGetWeatherEmoji is not defined" }
+⚠️ RPC Method 'reverseGeocode' not available on the server runtime, Message: Validation failed for 'addFavoritePlaceEnriched': Invalid input: expected object, received string, [API.rpc] network failure for getPluginTiers: TypeError: NetworkError when atte
+
+
 
 
 saved locations dialog
