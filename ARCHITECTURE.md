@@ -202,8 +202,7 @@ happen.
 
 ✅ Phase 24 delivered the file rename (precursor to all 5 steps below): `server/json5-loader.js` is now
 `server/config-loader.mjs` (with `.js` → `.mjs` extension flip and a full
-CJS → ESM conversion). Validation (`ajv`), frozen-object exposure, and
-`globalThis.X` mirroring (steps 2-5 below) are still pending for the full §3.2 ambition:
+CJS → ESM conversion).Validation (`ajv`), frozen-object exposure, and `globalThis.X` mirroring are still pending for the full §3.2 ambition:
 
 1. Reads each fixture once at boot.
 2. Validates against a JSON Schema (use `ajv` — already in npm
@@ -810,6 +809,7 @@ God files are the headline SRP violation, but the same diagnostic lens applies t
 | 8h ✅ | File-namespace map for `localStorage` keys — `scripts/audit-localstorage-namespace.mjs` + `npm run audit:localstorage-namespace` + appended to `check:all` | **SHIPPED** | §9.5 category #3: first scan found 942 call sites, 140 distinct keys, 50 namespace-contract violators (`agm-*`, `glm-*`, bare form-state keys) |
 | 8i ✅ | Single-window-API signature doc — `scripts/audit-window-namespace.mjs` + `npm run audit:window-namespace` + appended to `check:all`; emits markdown catalog + TypeScript-style `interface Window { ... }` block | **SHIPPED** | meta-ISP enforceability: first scan found 556 distinct symbols, 1144 refs, 221 drift candidates (post-bundle-skip) |
 | 8j ✅ | File-coverage audit — `scripts/audit-test-coverage.mjs` + `npm run audit:test-coverage` + appended to `check:all`; emits markdown catalog with HIGH / MEDIUM / LOW risk ranks + pairing-convention drift section | **SHIPPED** | §9.5 category #1: first scan reveal: **50 source files in scope, 3 covered (6.0%), 47 missing `.tests.js` companions — 16 HIGH risk (Repos / Services / Utils), 30 MEDIUM (root + js/), 1 LOW (`app.init.mjs`)**. Vite-external mirrors (`Config.mjs`, `Theme.mjs`, `PluginsPresenter.js` at root) + same-dir `.js` / `.mjs` sibling mirrors auto-skipped via basename walk; without the skip the count would inflate to 53 and the % stat would drop ≈1pp. |
+| 8k ✅ | **PR-2 backend rewires** (Phase 24 follow-up, see PR 8 freebies predecessor in row 8b). Renamed `server/render-template-string.mjs` → `server/render-template.mjs`; `AdviceEngine.mjs` → `WarningService.mjs` (basename now leads with the dominant exported surface); `server/build-html.js` → `server/build-legacy-pipeline.js`; `server/json5-loader.js` → `server/config-loader.mjs` (full CJS→ESM conversion with `.js`→`.mjs` extension flip in the same PR). Cascade coordinated atomically across `server.js` MIGRATED_FILES array, `vite.config.mjs` require path, `package.json` build:legacy script, and 4 affected test files, plus 6 docblock narrative updates across the cascaded `.mjs` / `.tests.js` files. | **SHIPPED** | 4 file renames + 1 CJS→ESM content conversion landed in 1 atomic PR. `node scripts/check-mirror-pairs.mjs --strict` continues to exit 0 with zero pairs. |
 
 **Total phase 6: ~10 days of focused work. The wins are large:**
   mirror").

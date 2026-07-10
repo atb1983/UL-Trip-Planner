@@ -246,7 +246,7 @@ const FRAGMENTS = [
 /**
  * Fragment replacements for the 3 heavy components. Mirrored in the
  * vite.config.mjs plugin so the Vite pipeline produces the same output
- * as `node server/build-html.js`.
+ * as `node server/build-legacy-pipeline.js`.
  *
  * Logic Tuner and All Gear Manager are JS-only fragments (their callers
  * create the mount div in modal-body at open time), so we strip them
@@ -327,7 +327,7 @@ function resolveBundleFromString(content, opts) {
  * served as-is.
  *
  * Thin wrapper over `resolveBundleSync` — keeps the legacy
- * `node server/build-html.js` invocation path working while letting the
+ * `node server/build-legacy-pipeline.js` invocation path working while letting the
  * Vite plugin reuse the same logic via the helper above.
  */
 function buildHtmlBundle(inputPath, outputPath, opts) {
@@ -477,7 +477,7 @@ module.exports = {
   PUBLIC_DIR,
 };
 
-// Run build only when invoked as a script (`node server/build-html.js`),
+// Run build only when invoked as a script (`node server/build-legacy-pipeline.js`),
 // not when required as a module. This guard is what lets
 // `vite.config.mjs` reuse the helpers above without triggering a build
 // at config-load time.

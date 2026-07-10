@@ -3084,13 +3084,18 @@ const PluginsPresenter = {
     try {
       const res = await fetch('/api/auth/api-keys');
       const data = await res.json();
-      const userKeys = data.apiKeys || {};
+      // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
+      // into `effectiveApiKeys` (dev-priority, user-floor). Reading
+      // effectiveApiKeys removes the need for the per-consumer
+      // isDeveloper short-circuit below. Legacy `data.apiKeys` is the
+      // floor for pre-PR-N backends.
+      const userKeys = (data && (data.effectiveApiKeys || data.apiKeys)) || {};
       const isDeveloper = data.isDeveloper || false;
 
       return this._plugins.map(plugin => ({
         ...plugin,
-        isEnabled: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
-        isConfigured: plugin.keyRequired ? (isDeveloper || !!userKeys[plugin.keyRequired]) : true,
+        isEnabled: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
+        isConfigured: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
         isDeveloper: isDeveloper
       })).sort((a, b) => {
         if (a.category < b.category) return -1;
@@ -9712,10 +9717,15 @@ function runIpGeolocationFallbackGate(onContinueSilent) {
   // — the helper below is a tiny one-off RPC and adding it to the
   // cache would require threading apiKeys alongside devEnvKeys.
   const tryGate = (data) => {
+    // Phase 36 PR-N — server pre-merges; effectiveApiKeys is the new
+    // canonical truth source. Legacy apikeys / devKeys / isDev trio
+    // stays as the floor for pre-PR-N backends.
+    const effectiveKeys = (data && data.effectiveApiKeys) || {};
     const apikeys = (data && data.apiKeys) || {};
     const devKeys = (data && data.devEnvKeys) || {};
     const isDev = !!(data && data.isDeveloper);
-    const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
+    const userOrEnvIp = effectiveKeys.ipgeolocation || apikeys.ipgeolocation || (isDev ? devKeys.ipgeolocation : '');
+    const userKeySet = !!(userOrEnvIp && String(userOrEnvIp).trim());
     const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
     // Dev user OR non-dev with the key saved → no modal needed. The
     // existing Phase 10/13 dev-env fallback on the server covers devs;
@@ -19568,9 +19578,11 @@ if (document.readyState === 'loading') {
     // covered by the .catch() and the `res.json && ...` guard.
     if (typeof fetch !== 'function') return Promise.resolve({});
     return new Promise(resolve => {
+      // Phase 36 PR-N — prefer the server-merged effectiveApiKeys.
+      // Backward-compat floor for pre-PR-N backends: data.apiKeys.
       fetch('/api/auth/api-keys')
         .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
-        .then(data => resolve((data && data.apiKeys) || {}))
+        .then(data => resolve((data && (data.effectiveApiKeys || data.apiKeys)) || {}))
         .catch(() => resolve({}));
     });
   }
@@ -20270,7 +20282,14 @@ if (document.readyState === 'loading') {
           }
           return;
         }
-        window.currentPluginsApiKeys = { ...(window.currentPluginsApiKeys || {}), ...payload };
+        // Phase 36 PR-N — mirror of Component_Preferences.html:
+        // trust the server's freshly merged effectiveApiKeys for the
+        // runtime view, fall back to the local payload if pre-PR-N
+        // backend.
+        window.currentPluginsApiKeys = {
+          ...(window.currentPluginsApiKeys || {}),
+          ...((data && data.effectiveApiKeys) || payload)
+        };
         const pill = root.querySelector('[data-api-status="' + keyName + '"]');
         const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
         if (pill) {
