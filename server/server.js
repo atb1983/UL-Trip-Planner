@@ -186,16 +186,51 @@ function loadScripts() {
     // remaining classic scripts (MissionPlanner.js, GearLogicService.js, etc.)
     // keep reading the same bare identifiers.
     'TacticalWindowEvaluator.js',     // → TacticalWindowEvaluator.mjs
-    'AstroEventsPresenter.js',        // → AstroEventsPresenter.mjs
-    'LunarPhasePresenter.js',         // → LunarPhasePresenter.mjs
-    // Phase 20: GearLogicService.js deleted (zero browser consumers — it
-    // was pure server-side). Re-added to the VM `excluded` set
-    // defensively: a stale branch restore of the classic .js would
-    // re-introduce the top-level `const GearLogicService = {...}` and
-    // throw "Identifier 'GearLogicService' has already been declared"
-    // at boot since the MIGRATED_FILES loop below mirrors the .mjs
-    // version onto context first.
-    'GearLogicService.js',
+    'AstroEventsPresenter.js',        // → AstroEventsPresenter.mjs      'LunarPhasePresenter.js',         // → LunarPhasePresenter.mjs
+      // Phase 20: GearLogicService.js deleted (zero browser consumers — it
+      // was pure server-side). Re-added to the VM `excluded` set
+      // defensively: a stale branch restore of the classic .js would
+      // re-introduce the top-level `const GearLogicService = {...}` and
+      // throw "Identifier 'GearLogicService' has already been declared"
+      // at boot since the MIGRATED_FILES loop below mirrors the .mjs
+      // version onto context first.
+      'GearLogicService.js',
+      // Phase 21a: Global_PDF_Service classic .js → .mjs. The .js stays
+      // on disk in "defensive-excluded" state (no filesystem readers
+      // today, but the pattern is byte-identical to the other Phase
+      // 5/6 migrations: classic .js preserved for byte-comparability,
+      // VM no longer evaluates it because the .mjs is the canonical).
+      'Global_PDF_Service.js',      // → Global_PDF_Service.mjs
+      // Phase 21b: AdviceEngine classic .js → .mjs. Contains 3 named
+      // exports (WarningService, AdviceModules, getTripAdvice) +
+      // 2 module-scoped helpers (resolveColorKey, getRandomULTip kept
+      // private to avoid polluting globalThis — they're only used
+      // internally by WarningService.getTripInsights / getRandomULTip).
+      // The advice-content.tests.js file consumes AdviceEngine.js via
+      // `fs.readFileSync(path.join(PROJECT_ROOT, 'AdviceEngine.js'))`
+      // (line 35 of advice-content.tests.js — same path-join
+      // regression class as Component_Inspiration.tests.js was for
+      // Phase 5). Keeping the .js on disk preserves the test fixture;
+      // the .mjs is the new canonical for the VM loop.
+      'AdviceEngine.js',            // → AdviceEngine.mjs
+      // Phase 21c: JournalService classic .js → .mjs. Bare-identifier
+      // consumer set: `TripLogsRepository` (Phase 5 .mjs, mirrored
+      // via MIGRATED_FILES), `globalThis.db` (set in startServer),
+      // `UrlFetchApp` + `PropertiesService` + `HtmlService` (gas-shim).
+      // All resolved at CALL-time inside method bodies, so module
+      // evaluation is safe even though the gas-shim globals aren't
+      // "themselves" attached until just before loadScripts().
+      'JournalService.js',          // → JournalService.mjs
+      // Phase 21d: AstroEvaluator classic .js → .mjs. Bare-identifier
+      // consumer set: `SkyTimelineUI` (classic script, populated on
+      // globalThis by loadScripts AFTER the MIGRATED_FILES loop), and
+      // `globalGetWeatherEmoji` (auto-injected by serve-build.html's
+      // ResolvedConfig bridge — see vite.config.mjs's globalsPlugin).
+      // Both reads are inside AstroEvaluator.prepare()'s method body,
+      // so resolution happens at CALL time (after loadScripts has
+      // populated globalThis.SkyTimelineUI) rather than at module-
+      // evaluation time (when SkyTimelineUI would still be undefined).
+      'AstroEvaluator.js',          // → AstroEvaluator.mjs
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1412,6 +1447,19 @@ async function startServer() {
       // most of those globals are no longer needed by the migrated
       // code; see GearLogicService.mjs header for the full rationale).
       'GearLogicService',
+      // Phase 21a: Global_PDF_Service — single named export, mirrored
+      // onto `context` + `globalThis` by the loop below.
+      'Global_PDF_Service',
+      // Phase 21b: AdviceEngine — 3 named exports (WarningService,
+      // AdviceModules, getTripAdvice) mirrored individually by the
+      // loop below. The 2 module-scoped helpers (resolveColorKey,
+      // getRandomULTip) stay private — they're only used by
+      // WarningService.getTripInsights / getRandomULTip internally.
+      'AdviceEngine',
+      // Phase 21c: JournalService — single named export.
+      'JournalService',
+      // Phase 21d: AstroEvaluator — single named export.
+      'AstroEvaluator',
     ];
     for (const name of MIGRATED_FILES) {
       const mod = await import(`../${name}.mjs`);
