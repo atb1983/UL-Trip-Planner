@@ -108,8 +108,14 @@ function globalDownloadJournalOnlyPdf(event, planData) {
   // of bouncing the user with "No adventure data to export."
   let sourceResult = planData || lastApiResult;
   if (!sourceResult && window.journalRepo) {
+    // LocalJournalRepository.save uses `unshift` (Global_Journal_Utils.html:21),
+    // so the most-recently-saved entry is at index 0 and the oldest is at
+    // the tail. logs[0] is the "most recent" trip; logs.slice(-1)[0] would
+    // be the oldest. The earlier draft used the wrong index — fixed in
+    // Phase 37 PR-N closing pass after the code-reviewer caught the
+    // off-by-end bug.
     const logs = window.journalRepo.getAll();
-    if (logs.length > 0) sourceResult = logs[logs.length - 1];
+    if (logs.length > 0) sourceResult = logs[0];
   }
   if (!sourceResult) return alert("No journal data found. Please generate a plan or select one from your history.");
 
@@ -169,8 +175,14 @@ function globalDownloadTripSummary(event, planData) {
   // will need explicit per-call data — a follow-up refactor.
   let sourceResult = planData || lastApiResult;
   if (!sourceResult && window.journalRepo) {
+    // LocalJournalRepository.save uses `unshift` (Global_Journal_Utils.html:21),
+    // so the most-recently-saved entry is at index 0 and the oldest is at
+    // the tail. logs[0] is the "most recent" trip; logs.slice(-1)[0] would
+    // be the oldest. The earlier draft used the wrong index — fixed in
+    // Phase 37 PR-N closing pass after the code-reviewer caught the
+    // off-by-end bug.
     const logs = window.journalRepo.getAll();
-    if (logs.length > 0) sourceResult = logs[logs.length - 1];
+    if (logs.length > 0) sourceResult = logs[0];
   }
   if (!sourceResult) return alert("No trip plan found. Please generate a plan or select one from your history.");
 
