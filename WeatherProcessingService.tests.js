@@ -64,7 +64,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 
-const source = fs.readFileSync(path.join(__dirname, 'WeatherProcessingService.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, 'WeatherProcessingService.mjs'), 'utf8');
 // Append explicit globalThis assignment so the symbol survives the VM
 // boundary. The trigger-evaluator helpers live as METHODS on the
 // `WeatherProcessingService` object (not as top-level functions), so we

@@ -31,7 +31,7 @@ import { httpFetch } from './Utils/Net.mjs';
 // call site, which would cascade across the request handlers that
 // close over renderTemplate). The ESM interop via `import { ... } from`
 // reads the same `module.exports` binding Node set up at CJS load time.
-import { renderTemplate } from './server/render-template-string.js';
+import { renderTemplate } from './server/render-template-string.mjs';
 
 /**
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
