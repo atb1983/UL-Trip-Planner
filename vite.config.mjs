@@ -205,7 +205,7 @@ const staticFilesPlugin = {
     // file in public/. In dev mode Vite's middleware already serves
     // root-level files; staticFilesPlugin only matters for
     // `vite build` → `public/`.
-    ['ApiKeyManager.js', 'PluginsPresenter.js', 'Config.mjs', 'Theme.mjs'].forEach(file => {
+    ['PluginsPresenter.js', 'Config.mjs', 'Theme.mjs'].forEach(file => {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(PUBLIC_DIR, file));
     });
@@ -263,7 +263,6 @@ export default defineConfig({
       input: { '_noop': path.resolve(projectRoot, 'scripts', 'vite-noop.js') },
       external: [
         /^\/js\//,
-        /^\/ApiKeyManager\.js$/,
         /^\/PluginsPresenter\.js$/,
         // Phase 1D/2: Config.mjs and Theme.mjs are root-level ESM modules
         // loaded as `<script type="module" src="Config.mjs">` from
