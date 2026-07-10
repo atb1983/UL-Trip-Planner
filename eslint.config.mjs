@@ -16,6 +16,24 @@
 // Rules: empty by design. The recommended rule set surfaces ~1000 pre-existing
 // issues that would make `npm run check:all` always-fail and useless as a
 // gate. Add rules here as the codebase is audited (start with `no-undef`).
+//
+// LOC enforcement split (Phase 8e per ARCHITECTURE.md §9.4.B):
+//   - ESLint `max-lines` covers .js / .mjs files (where espree parses
+//     correctly). Per-env ceilings:
+//       * server/**/*.js + scripts/**/*.js → 800 lines
+//       * scripts/**/*.mjs + eslint.config.mjs → 1,000 lines
+//       * root *.js (GAS) + public/js/*.js → 2,000 lines
+//   - HTML LOC lives in `scripts/audit-god-files.mjs` (Phase 8f). ESLint
+//     10.6.0's espree parser does NOT understand HTML — a previous run
+//     with `max-lines` on `*.html` threw `Parsing error: Unexpected token
+//     <` at line 1 of every HTML file before the rule could even fire.
+//     audit-god-files.mjs uses `wc -l` + `grep -cE` so it works on HTML
+//     WITHOUT a parser. The two runners cover different surface areas
+//     intentionally — see ARCHITECTURE.md §9.4.B for the § 9.2 rule #1
+//     lineage and §9.4.C for the audit-script role.
+//   - Severity is `warn` so the existing god-tier files (server/server.js
+//     ≈ 3,500 LOC, ~6 dead-mirror GAS .js files of 1,000-2,000 LOC) show
+//     up as guidelines during extraction-in-progress, not hard-fails.
 
 import js from '@eslint/js';
 import globals from 'globals';
@@ -38,20 +56,35 @@ export default [
   },
 
   // 2. CommonJS Node files
+  //    `max-lines` ceiling: 800 LOC. Flags the god-tier
+  //    `server/server.js` (~3,500 LOC per §9.1) as a guideline
+  //    during Phase-8a decomposition; the smaller build/html/loader
+  //    helpers stay well under it.
+  //    Glob intentionally uses `*.{js,cjs}` so a future contributor
+  //    writing `scripts/foo.cjs` doesn't bypass the lint block; Node
+  //    treats `.cjs` as CommonJS regardless of package.json type.
   {
     files: [
-      'server/**/*.js',
-      'scripts/**/*.js',
+      'server/**/*.{js,cjs}',
+      'scripts/**/*.{js,cjs}',
     ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
       globals: { ...globals.node, ...projectGlobals },
     },
-    rules: {},
+    rules: {
+      'max-lines': [
+        'warn',
+        { max: 800, skipComments: true, skipBlankLines: true },
+      ],
+    },
   },
 
   // 3. ESM Node files
+  //    `max-lines` ceiling: 1,000 LOC. All current mjs scripts
+  //    (audit-god-files.mjs ≈ 150, check-mirror-pairs.mjs ≈ 120,
+  //    eslint.config.mjs ≈ 110) are well under the ceiling.
   {
     files: [
       'scripts/**/*.mjs',
@@ -62,11 +95,19 @@ export default [
       sourceType: 'module',
       globals: { ...globals.node, ...projectGlobals },
     },
-    rules: {},
+    rules: {
+      'max-lines': [
+        'warn',
+        { max: 1000, skipComments: true, skipBlankLines: true },
+      ],
+    },
   },
 
   // 4. GAS HtmlService scripts (root *.js) + browser code (public/js/*.js)
   //    — these use neither CommonJS nor ESM; sourceType is 'script'.
+  //    `max-lines` ceiling: 2,000 LOC. The remaining dead-mirror
+  //    classic .js GAS files (Component_Inspiration.js, etc.) sit
+  //    below this; new growth above it gets a warning.
   {
     files: [
       '*.js',
@@ -77,6 +118,22 @@ export default [
       sourceType: 'script',
       globals: { ...globals.browser, ...projectGlobals },
     },
-    rules: {},
+    rules: {
+      'max-lines': [
+        'warn',
+        { max: 2000, skipComments: true, skipBlankLines: true },
+      ],
+    },
   },
+
+  // 5. (HTML LOC enforcement lives in scripts/audit-god-files.mjs (Phase 8f).
+  //     See ARCHITECTURE.md §9.4.B for the rule split rationale and
+  //     §9.4.C for the audit-script role. ESLint's espree parser
+  //     cannot handle HTML — a previous attempt to gate `*.html`
+  //     here threw `Parsing error: Unexpected token <` at line 1 of
+  //     every HTML file, BEFORE the rule could even fire. The audit
+  //     script uses `wc -l` + `grep` so it works on HTML directly
+  //     without parsing. Two runners cover different surface areas
+  //     intentionally: ESLint for JS SHAPE, audit-god-files.mjs for
+  //     HTML SIZE. Wire into npm via `npm run audit:god-files`.)
 ];
