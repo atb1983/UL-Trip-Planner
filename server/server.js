@@ -1838,6 +1838,76 @@ async function startServer() {
       globalThis.hasUserGearData = hasUserGearData;
     }
 
+    // Phase 34 PR-N: bridge the 2 mission-state + gear-packing RPC
+    // methods that are allowlisted in server/rpc-schemas.js (lines 107,
+    // 100) but have NO server-side impl. User just reported:
+    //   [RPC] Method 'setMissionLockState' is allowlisted but missing
+    //         from VM context
+    //   [triggered from Client_Navigation.html:518,547 +
+    //    Client_MissionSetup.html:535,593]
+    //   Batch Packing Sync Failed: Error: RPC Method
+    //         'toggleMultipleItemsPacked' not available on the server
+    //         runtime
+    //   [triggered from Client_Packing.html:135 batch-pack-all /
+    //    batch-unpack-all clicks]
+    //
+    // SCHEMA PIN: do NOT change the stubs' signatures without
+    // updating server/rpc-schemas.js (allowlist) AND
+    // js/api.service.tests.js (test pins). The two schemas in play:
+    //   setMissionLockState        = z.tuple([z.any()])
+    //     → single arg; clients pass booleans
+    //   toggleMultipleItemsPacked  = z.union([
+    //     z.tuple([z.array(z.string()), z.array(z.boolean())]),
+    //     z.tuple([z.array(z.string()), z.boolean()])
+    //   ])
+    //     → Phase 37 PR-N added the union so a single broadcast
+    //       boolean is accepted alongside the per-item boolean array.
+    //       Server stub must accept BOTH shapes; we use
+    //       (items, targetStateOrArray) and the union covers the
+    //       arity.
+    //
+    // Decision (safe-default no-op success, NOT safe-default-empty):
+    // Same rationale as the Phase 31/32 logic-rule stubs: there's no
+    // canonical per-user mission-lock-state collection or
+    // per-user packing-state collection yet (GearRepository.mjs
+    // covers gear-library items but NOT custom rules or packing
+    // state). Client-side state lives in `globalPreferenceManager`
+    // localStorage today; canonical server-side persistence is a
+    // known follow-up.
+    //
+    // Until that lands, the most honest response shape is
+    // success-shaped so the client treats the operation as completed
+    // (success=true) but flags `persisted: false` so a future
+    // authoritative reconcile can detect no-op writes.
+    //
+    // Identical-shape 2-line guarded mirror block (matches the
+    // Phase 31 logic-rule stub convention). Each guard sets the SAME
+    // function on +context +globalThis per the Phase 6/18.2 mirror
+    // convention.
+    const _noOpMissionStateRPC = (lockState) => ({ success: true, persisted: false, lockState, note: 'Phase 34 no-op stub (no canonical per-user mission-lock state yet)' });
+    if (typeof context.setMissionLockState !== 'function') { const f = _noOpMissionStateRPC; context.setMissionLockState = f; globalThis.setMissionLockState = f; }
+    if (typeof context.toggleMultipleItemsPacked !== 'function') {
+      // Accept both union shapes (per-item boolean array OR single
+      // broadcast boolean). The stub normalizes to a single count +
+      // optional target-state echo so callers can show a status
+      // indicator if they want to.
+      const toggleMultipleItemsPacked = (items, targetStateOrArray) => {
+        const itemCount = Array.isArray(items) ? items.length : 0;
+        const targetState = Array.isArray(targetStateOrArray)
+          ? (targetStateOrArray[0] === true)
+          : (targetStateOrArray === true);
+        return {
+          success: true,
+          persisted: false,
+          toggled: itemCount,
+          target: targetState,
+          note: 'Phase 34 no-op stub (no canonical per-user packing state yet)'
+        };
+      };
+      context.toggleMultipleItemsPacked = toggleMultipleItemsPacked;
+      globalThis.toggleMultipleItemsPacked = toggleMultipleItemsPacked;
+    }
+
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).
     //    The original returned a { params, result } shape sourced from

@@ -1931,22 +1931,102 @@
 
   function globalConfirmDeleteTripLog() {
     const index = window._pendingDeleteIndex;
-    if (index !== undefined && index !== null) {
-      const logCardElement = document.querySelector(`[data-original-index="${index}"]`);
-      if (logCardElement) {
-        logCardElement.classList.add('deleting-log-card');
-        setTimeout(() => {
-          journalRepo.delete(index);
-          globalShowToast("🗑️ Trip log permanently deleted.");
-          globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
-          window._pendingDeleteIndex = null;
-        }, 300); // Matches the CSS animation duration
-      } else {
-        journalRepo.delete(index);
-        globalShowToast("🗑️ Trip log permanently deleted.");
-        globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
-        window._pendingDeleteIndex = null;
+    if (index === undefined || index === null) return;
+
+    // Phase 36: "Ghost Resume" bug fix.
+    //
+    // User-reported symptom: deleting a trip from the dashboard/journal
+    //   removes it from the visible list, but on page refresh the trip
+    //   reappears on the dashboard with invalid data (the journal entry
+    //   is gone but the cached MISSION_RESULT localStorage key still
+    //   holds the deleted trip's lastApiResult).
+    //
+    // Root cause: `globalConfirmDeleteTripLog` previously only called
+    //   `journalRepo.delete(index)` (removing the journal log) but never
+    //   cleared the cached MISSION_RESULT / MISSION_LOCKED /
+    //   MISSION_COMPLETED state that `Client_MissionSetup.html:210`
+    //   reads on every page load to render the
+    //   active-mission-summary-card. Compare to
+    //   `globalConfirmDeleteActiveTrip` (Client_MissionSetup.html) which
+    //   does the full cleanup — that path was always correct, but the
+    //   journal delete path was missing it.
+    //
+    // Fix: before deletion, check whether the trip being deleted is the
+    //   currently-active one (by comparing the journal log's
+    //   `missionParams.timestamp` to the cached `lastApiResult.timestamp`).
+    //   If they match, run the same cleanup block as
+    //   `globalConfirmDeleteActiveTrip` so the dashboard's
+    //   active-mission-summary-card disappears on next refresh.
+    //
+    // Edge cases:
+    //   - Deleting an OLD trip (not the active one) → isActiveTrip=false
+    //     → only the journal log is removed; the dashboard's cached
+    //     state is preserved (the user can still resume the current trip).
+    //   - No cached state → cachedResult is null → isActiveTrip=false.
+    //   - Stale index (e.g. another tab already deleted this log) → we
+    //     bail out gracefully below with `_pendingDeleteIndex = null`.
+    const allLogs = (typeof journalRepo !== 'undefined' && journalRepo && typeof journalRepo.getAll === 'function')
+      ? journalRepo.getAll()
+      : [];
+    if (index < 0 || index >= allLogs.length) {
+      window._pendingDeleteIndex = null;
+      return;
+    }
+    const logToDelete = allLogs[index];
+    const cachedResult = (typeof lastApiResult !== 'undefined' && lastApiResult)
+      || (() => { try { return JSON.parse(localStorage.getItem('lastApiResult') || 'null'); } catch (e) { return null; } })();
+    const isActiveTrip = !!(logToDelete && cachedResult &&
+      logToDelete.missionParams &&
+      logToDelete.missionParams.timestamp === cachedResult.timestamp);
+
+    const logCardElement = document.querySelector(`[data-original-index="${index}"]`);
+    const doDelete = () => {
+      journalRepo.delete(index);
+      globalShowToast("🗑️ Trip log permanently deleted.");
+      globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
+      window._pendingDeleteIndex = null;
+
+      // Phase 36: clear cached active-mission state if we just deleted
+      // the currently-active trip. Mirrors the cleanup in
+      // globalConfirmDeleteActiveTrip so the
+      // active-mission-summary-card disappears on next refresh (no
+      // more "ghost resume" — the deleted trip won't reappear with
+      // invalid data after a page refresh).
+      if (isActiveTrip) {
+        try {
+          window.isMissionLocked = false;
+          localStorage.removeItem('is_mission_locked');
+          window.isMissionCompleted = false;
+          localStorage.removeItem('is_mission_completed');
+          localStorage.removeItem('lastApiResult');
+          localStorage.removeItem('mission_deployed_at');
+          localStorage.removeItem('journal_draft');
+          localStorage.removeItem('gear_checklist_state');
+          localStorage.removeItem('active_mission_photo_url');
+          Object.keys(localStorage).forEach(key => {
+            if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+          });
+          lastApiResult = null;
+          if (typeof updateActiveMissionSummaryCard === 'function') {
+            updateActiveMissionSummaryCard(null);
+          }
+          if (typeof globalRefreshDashboardExtras === 'function') {
+            globalRefreshDashboardExtras();
+          }
+          if (window.API && typeof window.API.rpc === 'function') {
+            window.API.rpc('setMissionLockState', false).catch(() => {});
+          }
+        } catch (e) {
+          console.warn('[Phase 36] active-trip cleanup after journal delete failed:', e);
+        }
       }
+    };
+
+    if (logCardElement) {
+      logCardElement.classList.add('deleting-log-card');
+      setTimeout(doDelete, 300); // Matches the CSS animation duration
+    } else {
+      doDelete();
     }
   }
   window.globalConfirmDeleteTripLog = globalConfirmDeleteTripLog;
