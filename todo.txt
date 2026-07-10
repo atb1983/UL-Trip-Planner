@@ -3,8 +3,7 @@
 - if user is a developer, add some kind of badge at the top right of the screen that allows me to know if you are fetching data from the DB, from cache, how long it took, how many items were collected etc. it must be visual and with icons, and subtle as well (compact)
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
-if critical error dialog is shown, add a report bug feature
-if user is a developer , you can keep the current or similar error dialog
+
 
  - verify domain (resend)
  - do not allow to sign in without a verified account

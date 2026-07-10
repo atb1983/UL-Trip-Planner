@@ -319,12 +319,193 @@
           console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
           continue;
         }
-        const newScript = document.createElement('script');
-        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-        newScript.appendChild(document.createTextNode(src));
-        document.body.appendChild(newScript);
+        // Phase 33 PR-N2 — eval-preflight collision guard. The 3
+        // JS-only fragments (logic-tuner / all-gear-manager /
+        // map-view's inline scripts) are loaded TWICE in the page's
+        // lifecycle: once via Dialog.html's `<?!= include() ?>`
+        // scriptlet at page load, and once via
+        // FragmentLoader.execScripts('xxx') on first user click.
+        // Both copies declare the same top-level `var X = ...` (the
+        // Phase 12 fix unified `let` → `var` to permit redeclaration,
+        // but at some point between the two runs the global binding
+        // has been upgraded to non-configurable — via either a
+        // fragment-tag attribute upgrade to `type="module"` (whose
+        // top-level `var` lands on globalThis as non-configurable per
+        // ESM spec) or an intervening `Object.defineProperty(window,
+        // 'X', { configurable: false })` call). When the second
+        // copy's `var X = null` hits the resulting non-configurable
+        // globalThis binding, V8/SpiderMonkey throw `SyntaxError:
+        // redeclaration of non-configurable global property
+        // cachedLogicHtml` (last observed variant on the 3 logic-tuner
+        // top-level vars: `cachedLogicHtml` / `cachedMasterGearList` /
+        // `cachedRichGearLibrary` — see Component_LogicTuner.html:46).
+        //
+        // The throw happens at script-tag execution time which is
+        // **uncaught by surrounding try/catch** — only `window.onerror`
+        // sees it (the user's stacktrace ended at `<anonymous>
+        // injectedScript:1` with no enclosing catch). The only way to
+        // catch it pre-emptively is to evaluate the body via indirect
+        // `(1, eval)(src)` OURSELVES: indirect eval runs in the GLOBAL
+        // scope (Annex B ClassicScript), so a `var X` redeclaration
+        // hits the same SyntaxError, but unwinding through OUR
+        // try/catch lets us cleanly skip that block (the other copy
+        // already bound it). External scripts (`src=` attr) keep the
+        // original browser-fetch path because indirect eval can't
+        // fetch URLs across realms. Our 3 JS-only fragments have
+        // all-inlined `<script>` tags, so this is the canonical
+        // execution path for them today.
+        const isExternalScript = !!oldScript.src;
+        if (isExternalScript) {
+          // External path: unchanged from prior behavior. Browser
+          // fetches + executes; collision risk applies only if the
+          // fragment author wires the same var X in the external
+          // src — none of our 3 do.
+          const newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+          document.body.appendChild(newScript);
+          continue;
+        }
+        // INDIRECT-EVAL execution with collision guard. Catches the
+        // specific SyntaxError class that the prior document.body.
+        // appendChild path surfaced as an uncaught crash
+        // (injectedScript:1).
+        let collision = false;
+        try {
+          // Indirect eval `(1, eval)(src)` forces global-scope eval
+          // (vs direct `eval(src)` which would run inside this
+          // enclosing FragmentLoader method's scope — useless for
+          // testing global-scope redeclaration). When `src` declares
+          // top-level vars, V8 hits the same Annex B.3.4
+          // CreateGlobalVarBinding path we'd hit via document.body.
+          // appendChild, throws the same SyntaxError, and our
+          // try/catch intercepts BEFORE the crash can land on
+          // `injectedScript:1`.
+          (1, eval)(src);
+        } catch (evalErr) {
+          const msg = (evalErr && evalErr.message) || String(evalErr);
+          if (/redeclaration of non-configurable global property/i.test(msg)) {
+            // The other copy (Dialog.html's include OR an earlier
+            // FragmentLoader run) already bound this global; the
+            // fragment's function/var declarations from the first
+            // run are still on globalThis and reachable from
+            // loadGearLogicManager() / loadAllGearManager() below.
+            // Skip this script block — continuing would re-execute
+            // the body for nothing and risk duplicate side-effects
+            // (addEventListener double-fires, RPC double-fires).
+            collision = true;
+            if (!window.__flRedeclarationSkippedLogged) {
+              window.__flRedeclarationSkippedLogged = true;
+              console.debug('[FragmentLoader] PR-N2: skipped script block whose top-level `var` collides with a non-configurable global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
+            }
+          } else {
+            // Semantic errors propagate so the caller
+            // (globalOpenGearConfigurationDirect's catch) can surface
+            // them via toast — same contract as before the patch.
+            throw evalErr;
+          }
+        }
+        if (collision) continue;
+        // Eval already executed the body. Skip the redundant
+        // document.body.appendChild step that would *re-execute* the
+        // same statements and double-bind event listeners / repeat
+        // fetches. Track the executed-script count via the existing
+        // _executedScripts Set (added below, post-loop).
       }
       this._executedScripts.add(fragmentId);
+
+      // Phase 33 PR-N — defensive polyfill: ensure
+      // `window.openLogicTunerModal` is always a callable function,
+      // even when the fragment that defines the canonical opener
+      // (Component_LogicTunerModal.html, inlined into Dialog.html
+      // via `<?!= include() ?>`) hasn't loaded in the current
+      // context — e.g. an iframe-only fragment mount, an injected
+      // script context line that fires before the OP's HTML was
+      // parsed, or any future point-of-entry where the modal HTML
+      // is stripped. Mirrors the Phase 32 server-side stub pattern
+      // (idempotence guard + shape-consumer-safe default):
+      //   • typeof guard runs BEFORE any window.X assignment so a
+      //     canonical or previously-stubbed opener is never clobbered.
+      //   • Stub accepts (..._args) so callers passing the canonical
+      //     8-arg signature (logicKey, logicType, currentItem,
+      //     fullClothingObject, gearRange, logicSection, ruleActivity,
+      //     isAddMode) don't throw an arity mismatch — extra args
+      //     are simply ignored, matching JS call-site semantics.
+      //   • Once-per-doc debug log via `__phase33TunerStubLogged`
+      //     so the console isn't spammed by FragmentLoader.execScripts
+      //     firing on every fragment load (logic-tuner,
+      //     all-gear-manager, map-view). The flag persists across
+      //     fragment re-loads within the same document.
+      //   • globalThis mirror for any non-window consumer (tests,
+      //     ESM bundles via the build script, hypothetical future
+      //     consumers).
+      //   • Toast UX re-uses the Phase 18.3 fallback string so users
+      //     see the same message regardless of which call site
+      //     surfaced the missing modal — copy is preserved in ONE
+      //     place for future edits.
+      //   • All polyfill work is wrapped in try/catch so a malformed
+      //     fragment-loader environment can never abort the fragment
+      //     load path mid-mount.
+      try {
+        if (typeof window.openLogicTunerModal !== 'function') {
+          window.__phase33TunerStubLogged = window.__phase33TunerStubLogged || false;
+          window.openLogicTunerModal = function openLogicTunerModalStub(..._args) {
+            // Phase 33 PR-N3 — re-check the lookup ladder at call time.
+            // The canonical opener (Component_LogicTunerModal.html,
+            // inlined into Dialog.html via `<?!= include() ?>`) may
+            // have bound itself since the stub was installed at
+            // FragmentLoader time — e.g., a cross-frame Dialog loaded
+            // AFTER our polyfill ran, or an iframe re-mounted, or a
+            // legitimate dual-window context the lookup ladder on the
+            // call site didn't traverse into before checking
+            // `window.openLogicTunerModal` (which the polyfill shadowed
+            // with the stub). Mirrors the Phase 18.3 ladder from
+            // Component_LogicTuner.html:175 +
+            // Component_GearPreviewOverlay.html:999. Each scope lookup
+            // is wrapped in try/catch so a cross-origin DOMException
+            // (iframe parent on a different host) doesn't abort the
+            // lookup flow. Skip self (this stub function) so we don't
+            // infinite-loop on `window.openLogicTunerModal ===
+            // openLogicTunerModalStub`. If the canonical is found via
+            // any reachable scope, delegate (preserving all 8 args) and
+            // skip the toast/log — the canonical handles it normally.
+            let canonicalFn = null;
+            try {
+              const own = (typeof window.openLogicTunerModal === 'function') ? window.openLogicTunerModal : null;
+              if (own && own !== openLogicTunerModalStub) canonicalFn = own;
+            } catch (_) {}
+            if (!canonicalFn) {
+              try {
+                if (window !== window.parent
+                    && typeof window.parent.openLogicTunerModal === 'function'
+                    && window.parent.openLogicTunerModal !== openLogicTunerModalStub) {
+                  canonicalFn = window.parent.openLogicTunerModal;
+                }
+              } catch (_) {}
+            }
+            if (!canonicalFn) {
+              try {
+                if (window.top && typeof window.top.openLogicTunerModal === 'function'
+                    && window.top.openLogicTunerModal !== openLogicTunerModalStub) {
+                  canonicalFn = window.top.openLogicTunerModal;
+                }
+              } catch (_) {}
+            }
+            if (canonicalFn) {
+              return canonicalFn.apply(this, _args);
+            }
+            if (!window.__phase33TunerStubLogged) {
+              window.__phase33TunerStubLogged = true;
+              console.debug('[Phase 33 PR-N] openLogicTunerModal stub fired — modal not loaded in current context');
+            }
+            try {
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "info");
+              }
+            } catch (_) { /* toast helper missing — silent fallback */ }
+          };
+          try { globalThis.openLogicTunerModal = window.openLogicTunerModal; } catch (_) { /* cross-realm guard */ }
+        }
+      } catch (_) { /* polyfill failure must never abort the fragment-load path */ }
     },
 
     /**

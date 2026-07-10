@@ -1066,7 +1066,111 @@ function globalHandleGlobalError(err) {
   const miniLoader = document.getElementById('loadout-mini-loader');
   if (miniLoader) miniLoader.classList.add('hidden');
   globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
-};
+}
+window.globalHandleGlobalError = globalHandleGlobalError;
+
+// Phase — feature: critical-error dialog now branches on user role.
+// globalShowErrorOverlay (defined immediately above) is the renderer;
+// this file keeps a mirror so the canonical path works even when
+// Global_Core is loaded as the primary shell (mission control center).
+// The dev/user DIV here matches Component_Error.html — keep both in sync
+// when this block is touched.
+function globalShowErrorOverlay(r) {
+  const isDev = !!(window.currentUser && window.currentUser.isDeveloper);
+
+  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
+  const devDetails = document.getElementById('error-dev-details');
+  const devButtons = document.getElementById('error-dev-buttons');
+  const userButtons = document.getElementById('error-user-buttons');
+
+  if (isDev) {
+    document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+    document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+    if (devDetails) devDetails.style.display = 'block';
+    if (devButtons) devButtons.style.display = 'grid';
+    if (userButtons) userButtons.style.display = 'none';
+  } else {
+    if (devDetails) devDetails.style.display = 'none';
+    if (devButtons) devButtons.style.display = 'none';
+    if (userButtons) userButtons.style.display = 'grid';
+  }
+
+  document.getElementById('error-overlay').classList.remove('hidden');
+  if (typeof globalHideLoader === 'function') {
+    globalHideLoader({ skipMinDelay: true });
+  } else {
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  }
+}
+window.globalShowErrorOverlay = globalShowErrorOverlay;
+;
+
+/**
+ * Phase — feature: critical-error dialog Report Bug path. Mirror of
+ * Client_System.html's dialog opener + submit handler so the report-bug
+ * button wired by Component_Error.html's `error-overlay` is reachable
+ * even when Global_Core.html is loaded without Client_System.html
+ * (e.g. legacy landing-page bootstraps). Uses the existing
+ * /api/feedback endpoint with type='bug'. 401 responses surface an
+ * explicit toast so the user understands why the report didn't submit;
+ * success closes the modal but leaves the underlying error overlay
+ * open so the user can still copy/reload if desired.
+ */
+function globalShowReportBugDialog(errorContext) {
+  const modal = document.getElementById('report-bug-modal');
+  const textarea = document.getElementById('report-bug-text');
+  if (!modal || !textarea) return;
+  textarea.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+  modal.classList.remove('hidden');
+  // Defer focus to next tick so the modal's display:flex layout applies
+  // before .focus() reads dimensions; iOS Safari can throw the keyboard
+  // up before the modal centers otherwise.
+  setTimeout(() => { try { textarea.focus(); } catch (_) {} }, 0);
+}
+window.globalShowReportBugDialog = globalShowReportBugDialog;
+
+function globalSubmitBugReport() {
+  const textEl = document.getElementById('report-bug-text');
+  const text = textEl ? textEl.value.trim() : '';
+  if (!text) {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+    return;
+  }
+
+  const btn = document.getElementById('report-bug-submit-btn');
+  const origText = btn ? btn.innerText : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = "SENDING...";
+  }
+
+  fetch('/api/feedback', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, type: 'bug' })
+  })
+  .then(res => {
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+    if (res.ok) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+      const modal = document.getElementById('report-bug-modal');
+      if (modal) modal.classList.add('hidden');
+    } else if (res.status === 401) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+    } else {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+    }
+  })
+  .catch(_ => {
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+  });
+}
+window.globalSubmitBugReport = globalSubmitBugReport;
+
 function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
   if (!toast) {

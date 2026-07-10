@@ -267,18 +267,25 @@
 (function () {
   'use strict';
 
-  // Phase 27 PR-N: dropped the Phase 25 `new Proxy({}, ...)` wrapper. The
-  // runtime functions further below (ensureMap, createBaseLayer,
-  // renderOverlayToggles, toggleOverlay, refreshEnabledOverlays,
-  // renderSingleMarker, orsKey, fetchRoute, geocodeStart) all fire from
-  // USER INTERACTION — a map button click, an overlay toggle, a manual
-  // geocode — which happens long AFTER Config.mjs's `<script type="module">`
-  // body has executed (HTML spec: module scripts run AFTER parse, classic
-  // scripts run during parse, user interaction fires after both). So each
-  // function calls getConfig() at its entry and reads window.MAP_CONFIG
-  // fresh — populated data. The diagnostic IIFE further below defers via
-  // DOMContentLoaded so its console output reflects the post-Config.mjs
-  // state. No more Proxy, no more closure snapshot.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   function getConfig() {
     return (typeof window !== 'undefined' && window.MAP_CONFIG)
       || (typeof getMapConfig === 'function' ? getMapConfig() : null)
@@ -289,11 +296,11 @@
   
   
   
-  // Phase 27 PR-N: defer the check via DOMContentLoaded / setTimeout
-  // downgraded from the Phase 25 `setTimeout(0)`. DOMContentLoaded fires
-  // AFTER all <script type="module"> bodies have evaluated, which is
-  // exactly when window.MAP_CONFIG is populated. Falls back to setTimeout(0)
-  // for non-DOM environments (Node test runners, etc.).
+  
+  
+  
+  
+  
   (function sanityCheckMapConfig() {
     function run() {
       if (typeof console === 'undefined') return;
