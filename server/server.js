@@ -872,31 +872,64 @@ async function startServer() {
         server: { middlewareMode: true },
         appType: 'custom'
       });
-      // Phase 25 PR-N: Vite's middlewareMode serves root-level .mjs files
-      // (Config.mjs, Theme.mjs) without setting Content-Type, so the browser
-      // blocks ESM load with `disallowed MIME type ('')`. Set the correct
-      // MIME before `app.use(vite.middlewares)` so the header is set FIRST;
-      // wrap `res.writeHead` defensively so Vite's downstream transforms
-      // (which may write `writeHead(code, { 'Content-Type': ... })`) cannot
-      // clobber our setHeader. URL check below limits the override to .mjs
-      // / .js so .css / .json / .html / etc. flow through untouched.
+      // Phase 25 PR-N (refined): explicit per-file sendFile fallbacks
+      // for the three project-root ES modules. Vite's transform pipeline
+      // misfires on these:
+      //   • Config.mjs — top-level `await` + Node-only dynamic
+      //     `await import('./server/json5-loader.js')` confuses Vite's
+      //     resolver (the Node branch is dead in the browser, but the
+      //     static analyzer can't tell). Vite served returned 500 or a
+      //     broken transform that Chrome reports as "Loading failed".
+      //   • Theme.mjs — no top-level issue, but racing Vite's transform
+      //     alongside express.static was racy and intermittently 500d.
+      //   • PluginsPresenter.js — classic-script form, but Vite did not
+      //     always serve it with the right MIME and the inline html
+      //     `<script>` tag couldn't tell that.
+      // Sendfile-handlers mounted BEFORE vite.middlewares give the browser
+      // a clean, unmodified native ES module response. sendFile uses the
+      // `send` library under the hood; `send` consults mime-types 2.x for
+      // .mjs → application/javascript, so Content-Type is correct. The
+      // browser's native ESM resolver handles the relative
+      // `import './Theme.mjs'` from /Config.mjs by re-hitting the
+      // fallback mount for /Theme.mjs, no Vite rewriting required.
+      // Fallback order (file → mime → vite) preserved: vite never sees
+      // these three URLs.
+      const sendRootFile = (urlPath, absPath) => app.get(urlPath, (req, res) => {
+        // No-store: each reload should re-hit disk during dev iteration;
+        // matches the legacy staticFilesPlugin build output's behaviour
+        // where every server restart rewrites Config.mjs in public/.
+        res.setHeader('Cache-Control', 'no-store');
+        // dotfiles: 'deny' is irrelevant here (no .dotfile names) but
+        // keeps the option set explicit for future contributors; the
+        // `headers` option is omitted so sendFile's default Content-Type
+        // lookup (via mime-types 2.x) wins.
+        res.sendFile(absPath, { dotfiles: 'deny' }, (err) => {
+          if (err && !res.headersSent) {
+            // Defensive path: signature was resolved but disk read failed
+            // mid-stream. Avoid the default Express 500 HTML — Chrome
+            // would otherwise treat the 500 response as "Loading failed"
+            // and surface the same error the user just reported.
+            res.status(err.status || 500).end();
+          }
+        });
+      });
+      sendRootFile('/Config.mjs',         path.join(__dirname, '..', 'Config.mjs'));
+      sendRootFile('/Theme.mjs',          path.join(__dirname, '..', 'Theme.mjs'));
+      sendRootFile('/PluginsPresenter.js', path.join(__dirname, '..', 'PluginsPresenter.js'));
+
+      // Phase 25 PR-N: catch-all guard for any other .mjs/.js URL Vite
+      // does see (e.g. /@fs/<abs>/Theme.mjs?import rewrites, future
+      // static assets). Sets Content-Type only — no writeHead wrapper
+      // because mutating the caller's explicitHeaders object is a hazard
+      // if Vite caches a headers instance across requests. setHeader
+      // alone is sufficient: if Vite downstream also calls setHeader (it
+      // does, via mime-types 2.x application/javascript), Vite's value
+      // wins; otherwise ours wins. The three sendRootFile mounts above
+      // handle the high-risk files fully outside Vite's pipeline.
       app.use((req, res, next) => {
         const url = (req.url || '').split('?')[0].split('#')[0];
         if (url.endsWith('.mjs') || url.endsWith('.js')) {
           res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-          // writeHead(code, headers) overrides earlier setHeader for any
-          // header present in the explicit `headers` object. Without this
-          // wrapper Vite's transform middleware could clobber our MIME.
-          const origWriteHead = res.writeHead;
-          res.writeHead = function (...args) {
-            const explicitHeaders = (args.length >= 2 && typeof args[1] === 'object')
-              ? args[1]
-              : (args.length === 1 && typeof args[0] === 'object') ? args[0] : null;
-            if (explicitHeaders && Object.prototype.hasOwnProperty.call(explicitHeaders, 'Content-Type')) {
-              explicitHeaders['Content-Type'] = 'application/javascript; charset=utf-8';
-            }
-            return origWriteHead.apply(this, args);
-          };
         }
         next();
       });
