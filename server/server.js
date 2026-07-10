@@ -1908,6 +1908,103 @@ async function startServer() {
       globalThis.toggleMultipleItemsPacked = toggleMultipleItemsPacked;
     }
 
+    // Phase 39 PR-N: bridge 3 missing server-side RPC stubs for favourite
+    // locations. User reported from Dialog_SavedLocation.html:2212:
+    //   [RPC] Method 'addFavoritePlaceEnriched' is allowlisted but missing
+    //         from VM context
+    // Client call sites (Dialog_SavedLocation.html):
+    //   • addFavoritePlaceEnriched(place)        — line 2212 (live error)
+    //   • deleteFavoritePlace(name)               — lines 2472 + 2738
+    //   • saveMultipleFavoritePlaces(rows)        — lines 1815 + 2808
+    //
+    // SCHEMA PIN (server/rpc-schemas.js — do NOT change without also
+    // updating test pins in js/api.service.tests.js):
+    //   addFavoritePlaceEnriched     = z.tuple([looseObj])
+    //   deleteFavoritePlace          = z.tuple([stringKey])
+    //   saveMultipleFavoritePlaces   = z.tuple([z.array(looseObj)])
+    //
+    // Decision (HYBRID delegation to FavoritePlacesRepositoryInstance):
+    // favourite-places DO have a canonical per-user collection
+    // (FavoritePlacesRepository). Pattern mirrors the existing
+    // getFavoritePlaces hybrid stub at server/server.js:2395+. Repo methods:
+    //   - add(place)        — returns insertedId string, requires place.name
+    //   - deleteByName(name) — returns boolean (deletedCount > 0)
+    //   - addMany(places)    — returns {insertedCount}; bulk method exists
+    //
+    // Return-shape mapping: the repo returns raw strings/booleans/counts,
+    // but Dialog_SavedLocation.html consumers branch on specific shapes:
+    //   • globalAdd().then(res => ... res?.success / res?.error / res?.place
+    //   • globalSaveSelectedDiscovery doesn't read the response
+    //   • bulk delete iterates and asks individual deleteFavoritePlace calls
+    // The stubs below re-shape repo responses into the shapes the
+    // consumers expect, AND fall back to no-op-shaped responses (matching
+    // the Phase 31/32/34 convention — {success, persisted, note}) if
+    // the repo isn't ready (e.g. dev environments with no MongoDB).
+    if (typeof context.addFavoritePlaceEnriched !== 'function') {
+      const addFavoritePlaceEnriched = async (place) => {
+        const payload = place || {};
+        try {
+          if (context.FavoritePlacesRepositoryInstance && typeof context.FavoritePlacesRepositoryInstance.add === 'function') {
+            // Client expects { success: true, place: payload } shape
+            // (Dialog_SavedLocation.html:2245 uses res.place to optimistically
+            // push into state.items and res.success for the toast).
+            const id = await context.FavoritePlacesRepositoryInstance.add(payload);
+            return { success: true, place: { ...payload, _id: id } };
+          }
+          console.warn('[Phase 39] addFavoritePlaceEnriched: no repo, returning no-op success.');
+          return { success: true, persisted: false, place: payload, note: 'Phase 39 no-op stub (no repo)' };
+        } catch (e) {
+          console.warn('[Phase 39] addFavoritePlaceEnriched error:', e.message);
+          return { success: false, error: e.message, place: payload };
+        }
+      };
+      context.addFavoritePlaceEnriched = addFavoritePlaceEnriched;
+      globalThis.addFavoritePlaceEnriched = addFavoritePlaceEnriched;
+    }
+
+    if (typeof context.deleteFavoritePlace !== 'function') {
+      const deleteFavoritePlace = async (name) => {
+        try {
+          if (context.FavoritePlacesRepositoryInstance && typeof context.FavoritePlacesRepositoryInstance.deleteByName === 'function') {
+            // Client treats the return as boolean: `if (success === false)`
+            // re-applies the visual delete animation. Repo already returns
+            // a boolean (deletedCount > 0), so pass it through.
+            return await context.FavoritePlacesRepositoryInstance.deleteByName(name);
+          }
+          console.warn('[Phase 39] deleteFavoritePlace: no repo, returning true.');
+          return true;
+        } catch (e) {
+          console.warn('[Phase 39] deleteFavoritePlace error:', e.message);
+          return false;
+        }
+      };
+      context.deleteFavoritePlace = deleteFavoritePlace;
+      globalThis.deleteFavoritePlace = deleteFavoritePlace;
+    }
+
+    if (typeof context.saveMultipleFavoritePlaces !== 'function') {
+      const saveMultipleFavoritePlaces = async (rows) => {
+        try {
+          const list = Array.isArray(rows) ? rows : [];
+          if (context.FavoritePlacesRepositoryInstance && typeof context.FavoritePlacesRepositoryInstance.addMany === 'function') {
+            // addMany internally calls _assertUnique on every name — if any
+            // row already exists for this user the bulk aborts and throws.
+            // The client toast says "Batch save failed" on .catch, which
+            // matches the expected behaviour for accidental double-saves.
+            const res = await context.FavoritePlacesRepositoryInstance.addMany(list);
+            return { success: true, persisted: true, count: res.insertedCount || list.length, result: res };
+          }
+          console.warn('[Phase 39] saveMultipleFavoritePlaces: no repo, returning no-op.');
+          return { success: true, persisted: false, count: list.length, note: 'Phase 39 no-op stub (no repo)' };
+        } catch (e) {
+          console.warn('[Phase 39] saveMultipleFavoritePlaces error:', e.message);
+          return { success: false, persisted: false, count: (Array.isArray(rows) ? rows.length : 0), error: e.message };
+        }
+      };
+      context.saveMultipleFavoritePlaces = saveMultipleFavoritePlaces;
+      globalThis.saveMultipleFavoritePlaces = saveMultipleFavoritePlaces;
+    }
+
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).
     //    The original returned a { params, result } shape sourced from

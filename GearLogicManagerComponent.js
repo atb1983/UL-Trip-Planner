@@ -2704,3 +2704,16 @@ var GearLogicManagerComponent = {
     };
   }
 })();
+
+// Phase 39 PR-N: bridge ESM / classic-script export to window for legacy callers.
+// Component_LogicTuner.html's globalSoftInsertRuleRow / globalSoftCloneRuleRow
+// check `window.GearLogicManagerComponent.renderSingleRow`; without this bridge
+// the soft-insert path falls back to a full reload (degraded UX). Idempotent
+// + non-throwing in non-DOM contexts (e.g. SSR where `window` is undefined).
+try {
+  if (typeof GearLogicManagerComponent !== 'undefined'
+      && (typeof window === 'undefined' || !window.GearLogicManagerComponent)) {
+    window.GearLogicManagerComponent = GearLogicManagerComponent;
+  }
+} catch (_) { /* ignore — non-DOM context is fine. */ }
+
