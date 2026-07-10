@@ -251,6 +251,20 @@
       window.globalRestoreAllFilters();
       window.globalSortLogicTableByDefault();
       hideGlmOverlayAndSpinner();
+      if (typeof window.__PHASE_38_GHOST_ROW_FIX__ !== 'undefined' && window.__PHASE_38_GHOST_ROW_FIX__ === false) {
+        // Phase 38 PR-N (ghost-row fix) opt-out: legacy Phase 37 pre-tombstone behaviour.
+      } else {
+        try {
+          const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+          const _tomb = Object.keys(_po || {}).filter(k => _po && _po[k] && _po[k].__deleted === true);
+          if (_tomb.length) {
+            console.log('> [PHASE38] loadGearLogicManager [cached re-open]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
+            _tomb.forEach(k => { const rows = container.querySelectorAll('[data-key="' + k + '"]'); rows.forEach(r => r.remove()); });
+            if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
+          }
+        } catch (e) { console.warn('> [PHASE38] cached-reopen tombstone filter failed', e); }
+      }
+
       try {
         const spCache = container.querySelector('#glm-loading-spinner');
         if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
@@ -311,9 +325,20 @@
           oldScript.parentNode.replaceChild(newScript, oldScript);
         });
 
-        window.globalRestoreAllFilters();
-        window.globalSortLogicTableByDefault();
-        hideGlmOverlayAndSpinner();
+        if (typeof window.__PHASE_38_GHOST_ROW_FIX__ !== 'undefined' && window.__PHASE_38_GHOST_ROW_FIX__ === false) {
+          // Phase 38 PR-N (ghost-row fix) opt-out: legacy Phase 37 pre-tombstone behaviour.
+        } else {
+          // Phase 38 PR-N (ghost-row fix): post-hydrate filter.
+          try {
+            const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
+            const _tomb = Object.keys(_po || {}).filter(k => _po && _po[k] && _po[k].__deleted === true);
+            if (_tomb.length) {
+              console.log('> [PHASE38] loadGearLogicManager [server-fetch]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
+              _tomb.forEach(k => { const rows = container.querySelectorAll('[data-key="' + k + '"]'); rows.forEach(r => r.remove()); });
+              if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
+            }
+          } catch (e) { console.warn('> [PHASE38] server-fetch tombstone filter failed', e); }
+        }
 
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
@@ -590,17 +615,17 @@
             // Clean up override in localStorage
             if (window.globalPreferenceManager) {
               const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-              delete logicOverrides[key];
-              window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+              logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] tombstoning rule key=' + key);window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
             } else if (window.parent && window.parent.globalPreferenceManager) {
               const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-              delete logicOverrides[key];
-              window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+              logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] tombstoning rule key=' + key);window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
             } else {
               try {
                 const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-                delete current[key];
-                localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+                current[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] (raw localStorage) tombstoning rule key=' + key);localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
               } catch (e) {
                 console.error("Failed to delete from localStorage:", e);
               }
@@ -1970,12 +1995,10 @@
       }
     });
 
+    // Phase 38 PR-N (ghost-row fix). Always persist cleanedClothingState.
     const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-    if (!finalRowIsModified) {
-      delete logicOverrides[key];
-    } else {
-      logicOverrides[key] = cleanedClothingState;
-    }
+    console.log('> [PHASE38] globalDeleteGearItemFromRule: persisting override key=' + key + ' | cleanedClothingState=' + JSON.stringify(cleanedClothingState));
+    logicOverrides[key] = cleanedClothingState;
     globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
 
     let rootContainer = document.getElementById('logic-manager-root');
@@ -2180,8 +2203,8 @@
 
     const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     if (!rowIsModified) {
-      delete logicOverrides[key];
-    } else {
+      logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] tombstoning rule key=' + key);} else {
       logicOverrides[key] = cleanedClothingState;
     }
     globalPreferenceManager.set(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
@@ -3013,17 +3036,17 @@
           // Clean up override in localStorage
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-            delete logicOverrides[key];
-            window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] tombstoning rule key=' + key);window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
           } else if (window.parent && window.parent.globalPreferenceManager) {
             const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-            delete logicOverrides[key];
-            window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+            logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] tombstoning rule key=' + key);window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
           } else {
             try {
               const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-              delete current[key];
-              localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+              current[key] = { __deleted: true, __deletedAt: "PHASE38" };
+              console.log('> [PHASE38] (raw localStorage) tombstoning rule key=' + key);localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
             } catch (e) {
               console.error("Failed to delete from localStorage:", e);
             }
