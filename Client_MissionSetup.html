@@ -852,24 +852,24 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     fetch('/api/auth/api-keys')
       .then(r => r.json())
       .then(data => {
-        // Phase 10 — read BOTH the user's saved key AND the dev-only
-        // `devEnvKeys.openweather` slot (exposed by GET /api/auth/api-keys
-        // only for isDeveloper sessions, same policy as OPEN_ROUTE_KEY).
-        // The legacy gate `!data.isDeveloper && !data.apiKeys.openweather`
-        // produced a false-positive for any dev whose .env OPENWEATHER_KEY
-        // was set but who hadn't manually entered the key in Preferences —
-        // they'd see "key not set" toast even though the WeatherService.
-        // OpenWeatherMapProvider constructor resolved via the dev fallback.
-        // The mirrored symmetry is: warn only when no source is available
-        // (neither user-saved nor dev-env).
-        const userKeySet = !!(data.apiKeys && typeof data.apiKeys.openweather === 'string' && data.apiKeys.openweather.trim());
-        const devEnvSet = !!(data.isDeveloper && data.devEnvKeys && typeof data.devEnvKeys.openweather === 'string' && data.devEnvKeys.openweather.trim());
+        // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
+        // into `effectiveApiKeys` (dev-priority, user-floor). A single
+        // check here is enough; the legacy split (userKeySet || devEnvSet)
+        // existed because the server didn't do the merge, and any new
+        // consumer would have to know the rule. The merge contract makes
+        // effectiveApiKeys guaranteed-shaped `{ ..., openweather: '' }`
+        // (never undefined) so the trim check below is type-safe even
+        // when both sources are empty.
+        const weatherKeySet = !!(data.effectiveApiKeys && typeof data.effectiveApiKeys.openweather === 'string' && data.effectiveApiKeys.openweather.trim());
         // Phase 12 — gate with a blocking modal in place of the
         // Phase-10 soft-warn toast. Either of the two sources resolves
         // the key — call doRpcCall() and exit. sessionStorage flag
         // prevents the modal from re-gating on every subsequent
         // process() call in the same session.
-        if (userKeySet || devEnvSet) {
+        // Phase 12 gate uses weatherKeySet (post-merge). The devEnvSet
+        // branch is no longer needed because effectiveApiKeys already
+        // encodes the dev .env contribution for isDeveloper sessions.
+        if (weatherKeySet) {
           doRpcCall();
           return;
         }

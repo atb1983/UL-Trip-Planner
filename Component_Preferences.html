@@ -1113,15 +1113,18 @@
   }
 
   function fetchUserApiKeys() {
-    // Failure-tolerant: any throw / non-2xx / non-JSON response falls back
-    // to {}. The promise resolution path itself acts as the safety net;
-    // there's no outer try/catch because every failure mode is already
-    // covered by the .catch() and the `res.json && ...` guard.
+    // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys into
+    // `effectiveApiKeys` (dev-priority, user-floor). Prefer it; legacy
+    // `data.apiKeys` is the floor for old backends that haven't shipped
+    // the merge yet. The returned shape stays
+    // `{ openweather, nasa, ipgeolocation, openrouteservice }` on every
+    // path (never `undefined`), so consumers like renderPluginsPanel
+    // can index straight in.
     if (typeof fetch !== 'function') return Promise.resolve({});
     return new Promise(resolve => {
       fetch('/api/auth/api-keys')
         .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
-        .then(data => resolve((data && data.apiKeys) || {}))
+        .then(data => resolve((data && (data.effectiveApiKeys || data.apiKeys)) || {}))
         .catch(() => resolve({}));
     });
   }
@@ -1821,7 +1824,17 @@
           }
           return;
         }
-        window.currentPluginsApiKeys = { ...(window.currentPluginsApiKeys || {}), ...payload };
+        // Phase 36 PR-N — trust the server's freshly merged
+        // `effectiveApiKeys` for the runtime view of
+        // `currentPluginsApiKeys` instead of locally merging the
+        // just-sent payload. Dev users get their .env key back as the
+        // effective runtime key, even if the just-sent
+        // user.apiKeys.<key> is blank. Fall back to the local payload
+        // for pre-PR-N backends.
+        window.currentPluginsApiKeys = {
+          ...(window.currentPluginsApiKeys || {}),
+          ...((data && data.effectiveApiKeys) || payload)
+        };
         const pill = root.querySelector('[data-api-status="' + keyName + '"]');
         const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
         if (pill) {

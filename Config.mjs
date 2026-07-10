@@ -21,7 +21,7 @@
  * The JSON5 single-source-of-truth (GEAR_WEIGHT_ESTIMATES + SCORE_THRESHOLDS)
  * is loaded via the same dual-mode pattern as the old Config.js:
  *   • Browser: `window.GEAR_WEIGHT_ESTIMATES` / `window.SCORE_THRESHOLDS`,
- *     inlined at build time by `server/build-html.js` + `vite.config.mjs`.
+ *     inlined at build time by `server/build-legacy-pipeline.js` + `vite.config.mjs`.
  *   • Node: `await import('./server/config-loader.mjs')` (lazy import so the
  *     JSON5 file is only parsed on first read; ESM dynamic import keeps
  *     the .mjs file loadable from the browser bundle too, which simply
@@ -212,7 +212,7 @@ export const APP_CONSTANTS = {
 //
 // In the BROWSER, the build script inlines the JSON5 as
 // `<script>window.GEAR_WEIGHT_ESTIMATES = {...};</script>` (see
-// `server/build-html.js` + `vite.config.mjs`), and we copy that onto
+// `server/build-legacy-pipeline.js` + `vite.config.mjs`), and we copy that onto
 // APP_CONSTANTS so the existing call sites
 // (`APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES`) keep working.
 //

@@ -30,6 +30,13 @@ const { rpcSchemas } = require('./rpc-schemas');
 // interop loads it cleanly. The .js mirror of this file was retired
 // in Phase 8b; the .mjs is now the canonical impl.
 const { renderTemplate: renderTemplateImpl } = require('./render-template.mjs');
+// Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
+// endpoint now returns a pre-merged `effectiveApiKeys` field
+// (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
+// re-implement the merge for every new plugin or surface. Helpers live in
+// server/utils/api-keys.js so the merge can be unit-tested without
+// Express + Mongo — see api-keys.tests.js.
+const { getDevEnvKeys, buildEffectiveApiKeys } = require('./utils/api-keys');
 
 const app = express();
 
@@ -494,52 +501,28 @@ function setupAuthentication() {
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
-      // No need to select apiKeys as it's not default false in the schema
+      // Phase 36 PR-N — server-side merge. effectiveApiKeys is the new
+      // canonical surface: devEnvKeys priority, user.apiKeys as floor,
+      // security gate via `devEnvKeys = {}` for non-developers so .env
+      // values never leak through to non-dev callers. Consumers should
+      // read effectiveApiKeys and ignore the legacy apiKeys / isDeveloper
+      // / devEnvKeys trio (kept on the response for backward compat until
+      // a follow-up PR drops them).
       //
-      // devEnvKeys: opt-in developer-only override sourced from the server
-      // environment (currently `OPEN_ROUTE_KEY` → `openrouteservice`). The
-      // client in-app map reads `data.devEnvKeys.openrouteservice` on boot
-      // (cache: `window.__developerEnvApiKeys`) and uses it as a fallback
-      // for the OpenRouteService API key when no localStorage key is set
-      // for the dev session. We deliberately leave this empty for
-      // non-developers — a non-dev user shouldn't be able to sniff whether
-      // the server has an `OPEN_ROUTE_KEY` configured at all.
-      //
-      // The env-var pull mirrors the `getProperty` normalization just above
-      // (trim → strip trailing `;` → unquote matched-wrapped `"` or `'`).
-      // Failing to normalize here would mean the client sees a key like
-      // `"abc123"` with literal quote characters while GAS-side readers of
-      // the same env var would see `abc123`. Both consumers should agree on
-      // the unquoted value.
-      const devEnvKeys = (() => {
-        // Phase 10 — expose the same env-key set that getProperty() can
-        // resolve for dev sessions. Previously this slot only contained
-        // `openrouteservice` (the only client-side consumer was
-        // Component_MapView.html). Adding openweather / nasa / ipgeolocation
-        // here gives Client_MissionSetup.html a client-side truth source
-        // for the "do I have a key available?" gate, so the warning toast
-        // no longer lies when a dev's .env OPENWEATHER_KEY is in play.
-        // Empty strings are still emitted for unset keys so the slot
-        // shape stays stable for client consumers (Component_MapView
-        // reads devEnvKeys.openrouteservice and expects '' not undefined).
-        if (!user.isDeveloper) return {};
-        const unquoteEnv = (envKey) => {
-          let val = process.env[envKey] || '';
-          val = val.trim();
-          if (val.endsWith(';')) val = val.slice(0, -1).trim();
-          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-            val = val.slice(1, -1);
-          }
-          return val;
-        };
-        return {
-          openrouteservice: unquoteEnv('OPEN_ROUTE_KEY'),
-          openweather: unquoteEnv('OPENWEATHER_KEY'),
-          nasa: unquoteEnv('NASA_API_KEY'),
-          ipgeolocation: unquoteEnv('IPGEOLOCATION_KEY')
-        };
-      })();
-      res.json({ apiKeys: user.apiKeys || {}, isDeveloper: user.isDeveloper, devEnvKeys });
+      // The env-var pull mirrors the `getProperty` normalization that has
+      // lived in this file for years (trim → strip trailing `;` →
+      // unquote matched-wrapped `"` or `'`). Failing to normalize would
+      // mean the client sees a key like `"abc123"` with literal quote
+      // characters while GAS-side readers of the same env var would see
+      // `abc123`. Both consumers should agree on the unquoted value.
+      const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
+      const effectiveApiKeys = buildEffectiveApiKeys(user.apiKeys || {}, devEnvKeys);
+      res.json({
+        apiKeys: user.apiKeys || {},
+        isDeveloper: user.isDeveloper,
+        devEnvKeys,
+        effectiveApiKeys
+      });
     } catch (err) {
       console.error('Get API keys error:', err);
       res.status(500).json({ error: 'Failed to retrieve API keys.' });
@@ -561,7 +544,16 @@ function setupAuthentication() {
       };
       user.markModified('apiKeys');
       await user.save();
-      res.json({ success: true, message: 'API keys saved successfully.' });
+      // Phase 36 PR-N — return the freshly merged effectiveApiKeys so
+      // client callers (Component_Preferences.persistApiKey + its
+      // mirror in public/index.html) can update window.currentPluginsApiKeys
+      // without a follow-up GET round-trip. Devs get .env keys back as
+      // the effective runtime key; non-devs get just their saved keys.
+      const effectiveApiKeys = buildEffectiveApiKeys(
+        user.apiKeys,
+        user.isDeveloper ? getDevEnvKeys() : {}
+      );
+      res.json({ success: true, message: 'API keys saved successfully.', effectiveApiKeys });
     } catch (err) {
       console.error('Save API keys error:', err);
       res.status(500).json({ error: 'Failed to save API keys.' });
@@ -882,7 +874,7 @@ async function startServer() {
       // for the three project-root ES modules. Vite's transform pipeline
       // misfires on these:
       //   • Config.mjs — top-level `await` + Node-only dynamic
-      //     `await import('./server/json5-loader.js')` confuses Vite's
+      //     `await import('./server/config-loader.mjs')` confuses Vite's
       //     resolver (the Node branch is dead in the browser, but the
       //     static analyzer can't tell). Vite served returned 500 or a
       //     broken transform that Chrome reports as "Loading failed".
@@ -1196,7 +1188,7 @@ async function startServer() {
     // mirror onto globalThis + context so `NutritionService.mjs` (loaded
     // via the MIGRATED_FILES loop below) reads the real config instead
     // of falling back to its hard-coded FALLBACK_CONFIG. The browser
-    // gets the same fixture via `server/build-html.js →
+    // gets the same fixture via `server/build-legacy-pipeline.js →
     // inlineNutritionConfig` injecting `<script>window.NUTRITION_CONFIG
     // = {...};</script>`. This is the server-side equivalent.
     //
