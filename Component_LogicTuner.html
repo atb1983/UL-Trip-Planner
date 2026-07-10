@@ -168,8 +168,13 @@
     const currentItem = element.querySelector('.strike-label').innerText;
 
     // Open the new modal for a prettier and more functional experience
-    // Route through parent window so it opens above the Gear Manager dialog/iframe
-    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
+    // Route through parent window so it opens above the Gear Manager dialog/iframe    // Phase 18.3 iframe-aware lookup widened to top window so the
+    // modal-opener surfaces even when called from a doubly-nested
+    // iframe where the immediate parent's tuner is undefined.
+    let tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+      ? window.parent.openLogicTunerModal
+      : window.openLogicTunerModal;
+    if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
     tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
   }
 
@@ -2923,7 +2928,8 @@
       if (window.globalShowToast) {
         window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
       }
-      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
+      // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
+      console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 
@@ -2941,7 +2947,8 @@
       if (window.globalShowToast) {
         window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
       }
-      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
+      // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
+      console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 

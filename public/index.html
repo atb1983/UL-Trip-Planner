@@ -12765,20 +12765,29 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
           const apiLayerKey = (layerKey === 'dog' && !isSleep) ? 'dogActive' : layerKey;
           if (isEditable) {
             closePreview(); // Close the preview modal
-            // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup.
-            // The previous `window.parent && window.parent.X` form was
-            // reading the SAME window's tuner via `window.parent === window`
-            // (when `getPreviewSvg` is called from inside an iframe whose
-            // parent doesn't load Component_LogicTunerModal.html, both
-            // checks resolved to `undefined` and we hit the silent
-            // console.error). The `window !== window.parent` guard
-            // crosses the iframe boundary ONLY when this is actually a
-            // child iframe; same-window callers fall straight through to
-            // `window.openLogicTunerModal`. Mirrors the pattern already
-            // established on Component_LogicTuner.html:163 / :380.
-            const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-              ? window.parent.openLogicTunerModal
-              : window.openLogicTunerModal;
+            // Phase 18.3 (widened) — iframe-aware openLogicTunerModal lookup with
+            // window.top fallback. Mirrors the safeGetPreviewFn() helper at
+            // Component_LogicTuner.html:18 which uses the same try/catch
+            // ladder for `globalShowGearPreview`. Each scope lookup is
+            // wrapped in try/catch so a cross-origin DOMException (iframe
+            // parent on a different host) doesn't abort the script.
+            let tunerFn = null;
+            try { if (typeof window.openLogicTunerModal === 'function') tunerFn = window.openLogicTunerModal; } catch (_) {}
+            if (!tunerFn) {
+              try {
+                // Phase 18.3 — wider iframe-aware lookup with self-vs-parent guard.
+                // Mirrors the GLM.html twin handler / GLM.js globalOpenSwapDialog
+                // shape so the Phase 18.3 safety-contract test (`window !== window.parent && window.parent.openLogicTunerModal`)
+                // pins the SAME literal across all 3 sources. Per-step try/catch
+                // isolates cross-origin failures so a single opaque frame doesn't
+                // abort the subsequent lookups.
+                tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+                  ? window.parent.openLogicTunerModal
+                  : null;
+                if (typeof tunerFn !== 'function') tunerFn = null;
+              } catch (_) {}
+            }
+            if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
             if (tunerFn) {
               const currentItem = gear[layerKey] || '-';
               const logicSection = isSleep ? 'sleep' : 'clothing';
@@ -12791,7 +12800,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
               if (window.globalShowToast) {
                 window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
               }
-              console.warn("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
+              console.debug("[GearPreviewOverlay] openLogicTunerModal not found — modal not loaded in current context");
             }
           } else {
             closePreview();
