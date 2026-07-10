@@ -2,6 +2,21 @@
 /**
  * Global_PDF_Utils.html
  * Centralized utilities for PDF generation and downloading.
+ *
+ * ── Phase 36 PR-N ───────────────────────────────────────────────────
+ * Two response-shape helpers + a network-error translator were added so
+ * the 3 export callers below handle the Phase 32 server-side stub
+ * envelope (`{ url: null, filename, skipped: true, note }`) AND the raw
+ * fetch `TypeError: NetworkError` cleanly. Previously:
+ *   1. NetworkError surfaced verbatim to the user as a popup with no
+ *      actionable guidance ("PDF Export failed: NetworkError when
+ *      attempting to fetch resource.").
+ *   2. The stub response fell through to _downloadPdfFromBase64(undefined)
+ *      which throws on atob(undefined).
+ *
+ * Both bugs are closed by routing every consumer through
+ * __decodePdfResponse + __pdfRpcErrorMessage, with the button-restore
+ * moved into .finally() so it runs on every path.
  */
 
 /**
@@ -24,7 +39,66 @@ function _downloadPdfFromBase64(base64, fileName) {
 window._downloadPdfFromBase64 = _downloadPdfFromBase64;
 
 /**
+ * Phase 36 PR-N: shared PDF response-shape decoder.
+ *
+ * The 3 callers below (globalDownloadJournalOnlyPdf, globalDownloadTripSummary,
+ * globalDownloadHistoryLogPdf) historically expected the RPC payload to be a
+ * base64 PDF string. After Phase 32 the `exportJournalOnlyPdf` and
+ * `exportMissionPdf` server stubs return
+ * `{ url: null, filename, skipped: true, note }` envelopes instead, which
+ * would fall through to `atob(undefined)` and throw — a SEPARATE bug from
+ * the NetworkError path.
+ *
+ * __decodePdfResponse groups all 4 envelope shapes that need different UX:
+ *   1. string             → success, base64 PDF payload to download
+ *   2. object + skipped   → server has no PDF impl yet, teach user to fall
+ *                           back to the browser Print dialog (Ctrl/Cmd+P)
+ *   3. object + .error    → server-side rejection, surface message
+ *   4. anything else      → unexpected shape (defensive guard)
+ *
+ * Returns the base64 string on success, `false` after showing an alert on
+ * any failure. Callers branch on truthiness: truthy = base64 to download,
+ * falsy = failure already alerted, do nothing further.
+ */
+function __decodePdfResponse(response) {
+  if (response && typeof response === 'object') {
+    if (response.skipped === true) {
+      alert('PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.');
+      return false;
+    }
+    if (response.error) {
+      console.error('PDF Generation Error:', response);
+      alert('PDF Export failed: ' + response.error);
+      return false;
+    }
+  }
+  if (typeof response !== 'string' || response.length === 0) {
+    alert('PDF Export failed: unexpected response shape from server.');
+    return false;
+  }
+  return response;
+}
+/**
+ * Phase 36 PR-N: translate a raw RPC error from the 3 PDF callers into an
+ * actionable user-facing message. Differentiates `TypeError: NetworkError`
+ * (server unreachable, DNS, offline, CORS gate, etc.) from server-side
+ * rejections (which already carry meaningful err.message).
+ */
+function __pdfRpcErrorMessage(err) {
+  const msg = (err && err.message) || String(err);
+  if (err instanceof TypeError || /^TypeError:\s*NetworkError/.test(msg)) {
+    return 'PDF Export failed: server unreachable. Check your connection and retry.';
+  }
+  return 'PDF Export failed: ' + msg;
+}
+
+/**
  * Exports only the journal report as a PDF.
+ *
+ * Phase 36 PR-N: refactored to use __decodePdfResponse + __pdfRpcErrorMessage
+ * + a .finally() button-restore. Previously the button-restoration logic was
+ * duplicated three times (success / error / network-failure) and easily
+ * drifted out of sync.
  */
 function globalDownloadJournalOnlyPdf(event) {
   if (!lastApiResult) return alert("No adventure data to export.");
@@ -40,27 +114,22 @@ function globalDownloadJournalOnlyPdf(event) {
 
   window.API.rpc('exportJournalOnlyPdf', cleanResult)
     .then(base64 => {
-      if (typeof base64 === 'object' && base64 && base64.error) {
-        console.error("PDF Generation Error:", base64);
-        alert("PDF Export failed: " + base64.error);
-        btn.innerText = originalText;
-        btn.disabled = false;
-        return;
-      }
-
+      const decoded = __decodePdfResponse(base64);
+      if (!decoded) return;
       const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
       const title = cleanResult.journal.title || (lastApiResult.weather?.location || "Adventure");
-      _downloadPdfFromBase64(base64, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
-      btn.innerText = originalText;
-      btn.disabled = false;
+      _downloadPdfFromBase64(decoded, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
     })
-    .catch(err => { alert("PDF Export failed: " + (err && err.message || err)); btn.innerText = originalText; btn.disabled = false; });
+    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .finally(() => { btn.innerText = originalText; btn.disabled = false; });
 }
 window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
 
 /**
  * Global handler for downloading the Trip Summary as a PDF.
  * Refactored to use shared Base64 download utility and unified preference management.
+ *
+ * Phase 36 PR-N: same shape-robustness refactor as globalDownloadJournalOnlyPdf.
  */
 function globalDownloadTripSummary(event) {
   if (!lastApiResult) return alert("No trip plan available to download. Please generate a plan first.");
@@ -82,22 +151,14 @@ function globalDownloadTripSummary(event) {
 
   window.API.rpc('exportMissionPdf', cleanResult)
     .then(base64 => {
-      if (typeof base64 === 'object' && base64 && base64.error) {
-        console.error("PDF Generation Error:", base64);
-        alert("PDF Export failed: " + base64.error);
-        if (btn) { btn.innerText = originalText; btn.disabled = false; }
-        return;
-      }
-
+      const decoded = __decodePdfResponse(base64);
+      if (!decoded) return;
       const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
-      const actName = (lastApiResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
-      _downloadPdfFromBase64(base64, `Trip_Report_${actName}_${dateStr}.pdf`);
-      if (btn) { btn.innerText = originalText; btn.disabled = false; }
+      const actName = (cleanResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
+      _downloadPdfFromBase64(decoded, `Trip_Report_${actName}_${dateStr}.pdf`);
     })
-    .catch(err => {
-      alert("PDF Export failed: " + (err && err.message || err));
-      if (btn) { btn.innerText = originalText; btn.disabled = false; }
-    });
+    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .finally(() => { if (btn) { btn.innerText = originalText; btn.disabled = false; } });
 }
 window.globalDownloadTripSummary = globalDownloadTripSummary;
 
@@ -105,6 +166,9 @@ window.globalDownloadTripSummary = globalDownloadTripSummary;
  * Downloads the PDF report for a specific log entry from the history.
  * Consolidated into the global PDF utility class for technical consistency.
  * Handles both icon buttons and text buttons gracefully.
+ *
+ * Phase 36 PR-N: same shape-robustness refactor; uses innerHTML (not innerText)
+ * to preserve icon rendering for history-btn-icon buttons.
  */
 function globalDownloadHistoryLogPdf(index, event) {
   if (event) event.stopPropagation();
@@ -125,22 +189,13 @@ function globalDownloadHistoryLogPdf(index, event) {
 
   window.API.rpc('exportJournalOnlyPdf', logEntry)
     .then(base64 => {
-      if (typeof base64 === 'object' && base64 && base64.error) {
-        console.error("PDF Generation Error:", base64);
-        alert("PDF Export failed: " + base64.error);
-      } else {
-        const fileName = `Journal_Report_${(logEntry.title || logEntry.missionParams?.locationLabel || "Adventure").replace(/\s+/g, '_')}.pdf`;
-        _downloadPdfFromBase64(base64, fileName);
-      }
-      if (btn) {
-        btn.innerHTML = originalContent;
-        btn.disabled = false;
-      }
+      const decoded = __decodePdfResponse(base64);
+      if (!decoded) return;
+      const fileName = `Journal_Report_${(logEntry.title || logEntry.missionParams?.locationLabel || "Adventure").replace(/\s+/g, '_')}.pdf`;
+      _downloadPdfFromBase64(decoded, fileName);
     })
-    .catch(err => {
-      alert("PDF Export failed: " + (err && err.message || err));
-      if (btn) { btn.innerHTML = originalContent; btn.disabled = false; }
-    });
+    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .finally(() => { if (btn) { btn.innerHTML = originalContent; btn.disabled = false; } });
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;
 </script>

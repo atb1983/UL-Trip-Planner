@@ -84,7 +84,23 @@ const bulkModifyGearLibraryCsvServer = z.tuple([z.array(z.any())]);
 const deleteGearItemServer = z.tuple([stringKey]);
 const editGearItemServer = z.tuple([stringKey, looseObj]);
 const addGearItemServer = z.tuple([looseObj]);
-const toggleMultipleItemsPacked = z.tuple([z.array(z.string()), z.array(z.boolean())]);
+// Phase 37 PR-N: accept either a per-item boolean array (every item has
+// its own packed state) OR a single broadcast boolean (all items share the
+// same target packed state). The legacy client-side batch-sync path sends
+// `[keys[], true|false]` because the UI only knows the section-level
+// intent ('pack all' / 'unpack all'), not per-item states — building a
+// parallel array of identical booleans would be redundant. The previous
+// strict tuple crashed with Zod "Invalid input: expected array, received
+// boolean" on every Pack-All / Unpack-All click. Server-side handler
+// (when one eventually lands) must read the boolean position 2 and either
+// `args[1]` is the broadcast value or use it as length-N expansion source.
+// Permissive alternate (allowlist fallback) accepts both shapes.
+// Todo Phase 7 audit: tighten schema once every call site confirms which
+// shape it sends; until then the union preserves the legacy behaviour.
+const toggleMultipleItemsPacked = z.union([
+  z.tuple([z.array(z.string()), z.array(z.boolean())]),
+  z.tuple([z.array(z.string()), z.boolean()])
+]);
 
 // Mission state + user
 const getUserProfileStats = z.tuple([]);
