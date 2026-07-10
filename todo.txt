@@ -6,12 +6,6 @@
 - create more tests before refactoring those god files
 
 
-bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
-dashboard when I remove a trip. It is deleted from the dashboard but if I refresh it is there again but with invalid data
-[RPC] Method 'setMissionLockState' is allowlisted but missing from VM contex
-Batch Packing Sync Failed: Error: RPC Method 'toggleMultipleItemsPacked' not available on the server runtime
-
-
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -28,7 +22,9 @@ user profile
 
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it
+ 
 
+ 
 📲 SOCIAL GENERATOR 
  - it gets stuck 
 

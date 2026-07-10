@@ -163,13 +163,33 @@
     .tooltip-red::after { border-top-color: #e74c3c !important; }
     .tooltip-red-below::after { border-bottom-color: #e74c3c !important; } /* For Mission Score */
 
-    .has-tooltip { position: relative; }
-    .has-tooltip:hover .custom-tooltip,
-    .has-tooltip.tooltip-open .custom-tooltip {
-      visibility: visible;
-      opacity: 1;
-      bottom: 125%;
-    }
+  .has-tooltip { position: relative; }
+  .has-tooltip:hover .custom-tooltip,
+  .has-tooltip.tooltip-open .custom-tooltip {
+    visibility: visible;
+    opacity: 1;
+    bottom: 125%;
+  }
+
+  /* Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix
+     (mirror of Styles.html). See Styles.html comment for the full
+     rationale. Both files are kept in sync by the build pipeline;
+     edit one, mirror the change here. All inline tooltip
+     descendants inside #active-mission-summary-card are hidden
+     unconditionally (covering both `:hover` and `.tooltip-open`
+     paths) so the JS hover handler in Client_Tooltips.html
+     (`globalAttachTripCardHoverTooltip`) and the click pipeline
+     (`globalToggleCustomTooltip` → `globalShowFloatingTooltip`)
+     render the tooltip as a body-appended floating div with
+     z-index 99999 — the floating pipeline can't be clipped by the
+     card's overflow:hidden or backdrop-filter stacking context. */
+  #active-mission-summary-card .has-tooltip .custom-tooltip,
+  #active-mission-summary-card .has-tooltip .location-tooltip,
+  #active-mission-summary-card .has-tooltip .score-tooltip,
+  #active-mission-summary-card .mission-score-badge .score-tooltip {
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
 
     /* Global Floating Tooltip System Support */
     .floating-tooltip {

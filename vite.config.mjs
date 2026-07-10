@@ -314,6 +314,40 @@ export default defineConfig({
   plugins: [
     htmlEmitPlugin,
     fragmentsEmitPlugin,
-    staticFilesPlugin
+    staticFilesPlugin,
+    // Phase 35 PR-N: URL→file resolver for `/js/*` and `/fragments/*`.
+    // Vite's pre-transform pipeline tries to resolve `<script
+    // type="module" src="/js/focus-trap.mjs">` references against the
+    // project root, which doesn't have a `/js/` directory (the real
+    // files live at `<projectRoot>/public/js/`). The earlier
+    // `server.fs.allow: [public/js]` fix in `server:` above permits
+    // the read but doesn't change the URL→file mapping, so Vite
+    // still fires `Failed to load url /js/focus-trap.mjs (resolved
+    // id: /js/focus-trap.mjs). Does the file exist?` on every dev
+    // boot. A `resolveId` plugin with `enforce: 'pre'` intercepts
+    // the resolution chain before Vite's default resolver, mapping
+    // `/js/*` and `/fragments/*` URLs to their real paths in
+    // `public/`. `apply: 'serve'` keeps the plugin dev-only (the
+    // build's `rollupOptions.external: [/^\/js\//, ...]` regex
+    // already handles the production case). Query strings (?v=123)
+    // and hash fragments (#foo) are stripped before the match so
+    // Vite's cache-busting suffixes resolve correctly. Relative
+    // imports inside `/js/*` files (e.g. `./live-region.mjs`) are
+    // NOT matched here (no leading `/js/`) — Vite's default
+    // resolver handles them relative to the just-resolved file.
+    // Path resolution uses `path.resolve` for cross-platform safety
+    // (Windows backslash normalization).
+    {
+      name: 'ul-dev-url-resolve',
+      apply: 'serve',
+      enforce: 'pre',
+      resolveId(source) {
+        const cleanUrl = source.split('?')[0].split('#')[0];
+        if (cleanUrl.startsWith('/js/') || cleanUrl.startsWith('/fragments/')) {
+          return path.resolve(projectRoot, 'public', cleanUrl.slice(1));
+        }
+        return null;
+      }
+    }
   ]
 });

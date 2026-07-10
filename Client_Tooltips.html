@@ -112,4 +112,119 @@ window.globalCloseAllTooltips = globalCloseAllTooltips;
 document.addEventListener('click', (event) => {
   if (activeFloatingTooltip && !event.target.closest('.has-tooltip') && !event.target.closest('.mission-score-badge') && !event.target.closest('.floating-tooltip')) globalCloseAllTooltips();
 });
+
+/**
+ * Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix.
+ *
+ * User-reported symptom: dashboard tooltips are sometimes shown
+ *   "behind" other UI elements, especially the trip component card
+ *   (i.e. `#active-mission-summary-card`).
+ *
+ * Root cause: the trip-card wrapper #active-mission-summary-card has
+ *   `overflow: hidden` inline AND `backdrop-filter: blur(10px)` in
+ *   Step_Dashboard.html. Both contribute to a stacking/o-clipping
+ *   problem for the inline `.custom-tooltip`/`.location-tooltip`/
+ *   `.score-tooltip` children of `.has-tooltip` triggers inside the
+ *   card. The CSS rule `.has-tooltip:hover .custom-tooltip` makes
+ *   the inline tooltip visible at `bottom: 125%` (i.e. above the
+ *   trigger). Because the card clips overflow and creates a stacking
+ *   context via backdrop-filter, the tooltip is either partially
+ *   clipped at the card boundary (looks "behind" the card chrome) or
+ *   stacked below other card siblings that win the in-card z-index
+ *   competition. The card's `transform: scale(1.01)` hover lift
+ *   (Wizard_TripSetup.html:82) and the standard `.card:hover`
+ *   translateY(-2px) further reinforce this stacking context.
+ *
+ * Fix: on hover of any `.has-tooltip` (or `.mission-score-badge`)
+ *   inside `#active-mission-summary-card`, defer to the existing
+ *   floating tooltip pipeline (`globalShowFloatingTooltip`). The
+ *   floating tooltip is appended to `document.body` with
+ *   `z-index: 99999`, so it sits above every parent stacking context
+ *   and overflow boundary. We deliberately scope this to the trip
+ *   card (vs wiring it document-wide) so other dashboard tooltips
+ *   keep their CSS-driven hover fallback for non-JS paths.
+ *
+ * Pair with the CSS override in `Styles.html` /
+ *   `public/Styles.html` that suppresses the inline tooltip's
+ *   `:hover` visibility specifically inside
+ *   `#active-mission-summary-card`. That rule prevents dual-render
+ *   (inline + floating showing simultaneously) once this JS handler
+ *   fires.
+ *
+ * Edge cases handled:
+ *   - Click-toggled pins (`tooltip-open` class on the trigger):
+ *     always respect them — both on enter and leave — so a click
+ *     that pins a tooltip stays open even if the mouse moves.
+ *   - Mouse moving inside the same trigger (`relatedTarget` still
+ *     inside `trigger`): skip both enter and leave to avoid
+ *     flicker as the cursor crosses child spans.
+ *   - `getBoundingClientRect` on the floating tooltip parent uses
+ *     viewport coords and is offset by scroll, so repositioned
+ *     tooltips remain correct after scroll. (Same pipeline the
+ *     click path uses.)
+ *   - Idempotent: we set a `data-` flag so re-running this script
+ *     (e.g. after a soft re-render) doesn't double-bind listeners.
+ */
+function globalAttachTripCardHoverTooltip() {
+  const card = document.getElementById('active-mission-summary-card');
+  if (!card || card.dataset.hoverTooltipDelegationBound === '1') return;
+  card.dataset.hoverTooltipDelegationBound = '1';
+
+  const resolveBaseClass = (content) => {
+    if (content.classList.contains('score-tooltip')) return 'score-tooltip';
+    if (content.classList.contains('location-tooltip')) return 'location-tooltip';
+    return 'custom-tooltip';
+  };
+
+  const handleOver = (event) => {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest('.has-tooltip, .mission-score-badge')
+      : null;
+    if (!trigger || !card.contains(trigger)) return;
+    // Mouse moved WITHIN the same trigger (e.g. from title span to
+    // pencil icon inside the .has-tooltip parent): skip so we don't
+    // re-show/hide and flicker the floating tooltip.
+    const related = event.relatedTarget;
+    if (related && (trigger === related || trigger.contains(related))) return;
+    // Respect click-pinned tooltips: don't replace them with a
+    // hover-only ephemeral re-show.
+    if (trigger.classList.contains('tooltip-open')) return;
+    // Only handle triggers whose inner tooltip content lives inside
+    // the trigger (the existing convention from
+    // globalToggleCustomTooltip — every .has-tooltip in
+    // Component_TripCommonCard.html puts the tooltip as a direct
+    // child, so `:scope >` is both correct and precise).
+    const content = trigger.querySelector(':scope > .custom-tooltip, :scope > .score-tooltip, :scope > .location-tooltip');
+    if (!content) return;
+    if (typeof globalHideFloatingTooltip !== 'function' || typeof globalShowFloatingTooltip !== 'function') return;
+    globalHideFloatingTooltip();
+    globalShowFloatingTooltip(trigger, content.innerHTML, resolveBaseClass(content));
+  };
+
+  const handleOut = (event) => {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest('.has-tooltip, .mission-score-badge')
+      : null;
+    if (!trigger || !card.contains(trigger)) return;
+    const related = event.relatedTarget;
+    if (related && (trigger === related || trigger.contains(related))) return;
+    // Keep click-pinned tooltips open until the user clicks elsewhere.
+    if (trigger.classList.contains('tooltip-open')) return;
+    if (typeof globalHideFloatingTooltip === 'function') globalHideFloatingTooltip();
+  };
+
+  card.addEventListener('mouseover', handleOver);
+  card.addEventListener('mouseout', handleOut);
+}
+window.globalAttachTripCardHoverTooltip = globalAttachTripCardHoverTooltip;
+
+// Auto-bind when the trip card first appears in the DOM. `defer`-ish
+// scripts in this GAS-include pipeline typically execute in <head>-
+// adjacent positions before the dashboard step renders, so we cover
+// both states.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', globalAttachTripCardHoverTooltip);
+} else {
+  globalAttachTripCardHoverTooltip();
+}
 </script>
