@@ -1225,9 +1225,23 @@ async function startServer() {
     // reads globalThis.currentUser (set per request by the /api/rpc
     // dispatcher in server.js). The instance is shared across users;
     // every read/write filters via _scopeFilter() so rows never leak
-    // across userId boundaries. The class itself was mirrored onto
-    // context + globalThis by the Phase-5 MIGRATED_FILES loop above.
-    const favoritePlacesRepository = new context.FavoritePlacesRepository(db);
+    // across userId boundaries.
+    //
+    // CAUTION — explicit `await import` rather than reading
+    // `context.FavoritePlacesRepository`: this Phase-16 block runs
+    // BEFORE the Phase-5 MIGRATED_FILES loop that mirrors each .mjs
+    // export onto context + globalThis, so reading
+    // `context.FavoritePlacesRepository` here throws
+    // `TypeError: context.FavoritePlacesRepository is not a constructor`
+    // because the class hasn't been mirrored yet (the user's Phase-17+
+    // boot crash exactly mirrored this). The explicit `await import`
+    // sidesteps the ordering dependency without rearranging the boot
+    // sequence — and it costs one extra dynamic import at boot (cheap).
+    // Module-cache dedup means the Phase-5 MIGRATED_FILES loop's later
+    // `import('../FavoritePlacesRepository.mjs')` gets the same module
+    // instance, so there's no double-eval.
+    const { FavoritePlacesRepository } = await import('../FavoritePlacesRepository.mjs');
+    const favoritePlacesRepository = new FavoritePlacesRepository(db);
     context.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
     globalThis.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
 
@@ -1476,23 +1490,63 @@ async function startServer() {
     //    Stub mirrors onto context + globalThis and returns a small
     //    wrapped placeholder so the dialog mounts gracefully.
     if (typeof context.getGearLogicHtml !== 'function') {
-      const getGearLogicHtml = async (clientOverrides, currentActivity, dogComing) => {
-        return [
-          '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
-            '<div style="font-size:44px; margin-bottom:16px;">⚙️</div>',
-            '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Pack List Optimizer</h3>',
-            '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
-              'The recommendation-rule engine is reserved for an upcoming release. ',
-              'A placeholder is shown so the dialog mounts without a 500. ',
-              'Activity: <code>' + (currentActivity || 'hiking') + '</code>',
-              (dogComing ? ' &middot; Dog gear: enabled' : ''),
-            '</p>',
-            '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 14 hot-fix &middot; getGearLogicHtml stub</p>',
-          '</div>'
-        ].join('');
+      // Styled inline placeholder for the catch path. The consumer
+      // injects the returned string via `container.innerHTML = html`,
+      // which means an `<!-- ... -->` HTML-comment response would be
+      // stripped by the browser and the user would see a blank dialog
+      // with no UX signal. Returning a styled div (matching the Phase
+      // 15/16 renderErrorHtml pattern) preserves the affordance that
+      // something failed so the user can dismiss the modal and retry.
+      const renderErrorHtml = (msg) => [
+        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+          '<div style="font-size:44px; margin-bottom:16px;">⚙️</div>',
+          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Pack List Optimizer</h3>',
+          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+            msg,
+          '</p>',
+          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 17 &middot; real server-side impl</p>',
+        '</div>'
+      ].join('');
+      const getGearLogicHtml = async (clientOverrides = null, currentActivity = 'hiking', dogComing = false) => {
+        try {
+          // Defensive arg coercion — matches the GearLogicService.js
+          // contract (it expects `overrides` to be an object,
+          // `currentActivity` to be a string). Permissive schema lets
+          // any shape through; we normalize here so an `undefined`
+          // from a 0-arg call (`validArgs=[]`) doesn't trip
+          // GearLogicService.getClothingLogicData's `header.findIndex`
+          // chain on a missing array.
+          const overrides = (clientOverrides && typeof clientOverrides === 'object' && !Array.isArray(clientOverrides)) ? clientOverrides : {};
+          const cleanActivity = (currentActivity || 'hiking').toString().toLowerCase().trim();
+          const dog = !!dogComing;
+          // Parallelize — clothing and sleep sheets are independent
+          // queries against different gear_repository collections. If
+          // one rejects, the whole Promise.all rejects and the outer
+          // try/catch returns renderErrorHtml. A future Phase-17.1
+          // could swap this for Promise.allSettled with a per-table
+          // fallback so a clothing-only render still ships if sleep
+          // load fails — TBD on whether partial rendering is
+          // semantically meaningful for the Logic Tuner.
+          const [clothingRules, sleepRules] = await Promise.all([
+            context.GearLogicService.getClothingLogicData(overrides),
+            context.GearLogicService.getSleepLogicData(overrides, cleanActivity)
+          ]);
+          // GearLogicManagerComponent.emit JSON-stringified rules into
+          // `#glm-rules-data[data-logic-rules]` and
+          // `#dsm-rules-data[data-sleep-rules]` divs INSIDE the rendered
+          // HTML so the consumer's loadGearLogicManager() can later
+          // `JSON.parse(dataEl.getAttribute('data-logic-rules'))`.
+          return context.GearLogicManagerComponent.render(clothingRules, sleepRules, dog);
+        } catch (e) {
+          console.warn('[Phase 17] getGearLogicHtml render failed:', e.message);
+          // Generic message — internal errors can leak file paths /
+          // Mongo hostnames. Detail is in the console.warn above.
+          return renderErrorHtml('Could not load the pack list optimizer. Please try again.');
+        }
       };
       context.getGearLogicHtml = getGearLogicHtml;
       globalThis.getGearLogicHtml = getGearLogicHtml;
+      console.log('[Phase 17] getGearLogicHtml: real server-side impl wired (GearLogicService + GearLogicManagerComponent.render)');
     }
 
     // 6) showAstroEventsDialog — Phase 15: converted from the Phase 14
@@ -1712,21 +1766,63 @@ async function startServer() {
     //    inventory-shaped placeholder so the modal mounts without
     //    `Failed to load Gear Library: ...`.
     if (typeof context.getAllGearHtml !== 'function') {
-      const getAllGearHtml = async (viewMode, weightUnit) => {
-        return [
-          '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
-            '<div style="font-size:44px; margin-bottom:16px;">📦</div>',
-            '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Gear Inventory</h3>',
-            '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
-              'The gear library renderer is reserved for an upcoming release. ',
-              'View: <code>' + (viewMode || 'list') + '</code> &middot; Unit: <code>' + (weightUnit || 'g') + '</code>',
-            '</p>',
-            '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 14 hot-fix &middot; getAllGearHtml stub</p>',
-          '</div>'
-        ].join('');
+      // Styled inline placeholder for the catch path. The consumer
+      // injects the returned string via `container.innerHTML = html`,
+      // which means an `<!-- ... -->` HTML-comment response would be
+      // stripped by the browser and the user would see a blank dialog
+      // with no UX signal. Returning a styled div (matching the Phase
+      // 15/16 renderErrorHtml pattern) preserves the affordance that
+      // something failed so the user can dismiss the modal and retry.
+      const renderErrorHtml = (msg) => [
+        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+          '<div style="font-size:44px; margin-bottom:16px;">📦</div>',
+          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Gear Inventory</h3>',
+          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+            msg,
+          '</p>',
+          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 17 &middot; real server-side impl</p>',
+        '</div>'
+      ].join('');
+      const getAllGearHtml = async (viewMode = 'list', weightUnit = 'g') => {
+        try {
+          // Schema is `z.tuple([z.string(), z.string()])` so validArgs
+          // is exactly 2 strings by the time `(...validArgs)` spreads
+          // them at the dispatch site. The schema is currently `.min(0)`
+          // (no min-length constraint), so validArgs[0]=`''` IS a valid
+          // shape — but JS function-parameter defaults ONLY fire for
+          // `undefined`, not `''`. A caller passing `validArgs=['', '']`
+          // would otherwise propagate `''` into
+          // AllGearManagerComponent.render() and bypass its
+          // `viewMode='list'`/`currentWeightUnit='g'` signature
+          // defaults (the `async (viewMode = 'list', ...)` default
+          // wouldn't kick in for empty-string args). The defensive
+          // `||` here is therefore NOT redundant — it covers the
+          // empty-string path. A future schema tightening to
+          // `z.string().min(1)` would make this dead code; until then
+          // it self-heals.
+          const safeViewMode = viewMode || 'list';
+          const safeWeightUnit = weightUnit || 'g';
+          // fetch the per-user scoped gear library via the
+          // GearRepository.mjs instance constructed at boot (mirror of
+          // the Phase-4 pattern). The repo's getGearLibraryFull()
+          // respects globalThis.currentUser.id via _scopeFilter-style
+          // filtering on the userId column.
+          const items = await context.GearRepositoryInstance.getGearLibraryFull();
+          // AllGearManagerComponent.render(items, viewMode, weightUnit)
+          // returns the full gear inventory HTML (table for list
+          // mode, card-grid for grid mode). Empty items list →
+          // onboarding overlay per its own render branch.
+          return context.AllGearManagerComponent.render(items, safeViewMode, safeWeightUnit);
+        } catch (e) {
+          console.warn('[Phase 17] getAllGearHtml render failed:', e.message);
+          // Generic message — internal errors can leak file paths /
+          // Mongo hostnames. Detail is in the console.warn above.
+          return renderErrorHtml('Could not load your gear inventory. Please try again.');
+        }
       };
       context.getAllGearHtml = getAllGearHtml;
       globalThis.getAllGearHtml = getAllGearHtml;
+      console.log('[Phase 17] getAllGearHtml: real server-side impl wired (GearRepositoryInstance.getGearLibraryFull + AllGearManagerComponent.render)');
     }
 
     // 9) getFavoritePlaces — Phase 16 backfill for the favourite-
@@ -1777,7 +1873,7 @@ async function startServer() {
       console.log('[Phase 16] getFavoritePlaces: real server-side impl wired (FavoritePlacesRepository.mjs.getAll — user-scoped via globalThis.currentUser)');
     }
 
-    console.log(`[Phase 6/13/14/15/16] Installed 5 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState, getGearLogicHtml, getAllGearHtml); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate); getFavoritePlaces backfill (Phase 16: FavoritePlacesRepository.getAll) so the bucket-list dialog's read endpoint works end-to-end — 5 stubs + 3 real impls total`);
+    console.log(`[Phase 6/13/14/15/16/17] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17: GearLogicService + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + AllGearManagerComponent.render) — 3 stubs + 5 real impls total`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);
