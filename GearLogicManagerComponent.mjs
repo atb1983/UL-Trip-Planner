@@ -2,6 +2,12 @@
  * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
  */
 export var GearLogicManagerComponent = {
+  renderSingleRow(r, idx, isSleep, isGroupEnd = false) {
+    if (!this._renderSingleRowBound) {
+      this.render([], [], false);
+    }
+    return this._renderSingleRowBound ? this._renderSingleRowBound(r, idx, isSleep, isGroupEnd) : '';
+  },
   /**
    * Renders the Gear Logic Manager table for the Settings UI.
    * @param {Array<Object>} rules - An array of gear logic rules.
@@ -801,6 +807,7 @@ export var GearLogicManagerComponent = {
     // so the soft-insert / soft-delete utilities in Component_LogicTuner.html can
     // build fresh rows without rebuilding the entire modal. The closure keeps all
     // local state alive even after render() returns.
+    GearLogicManagerComponent._renderSingleRowBound = renderSingleRow;
     GearLogicManagerComponent.renderSingleRow = renderSingleRow;
 
     return `
