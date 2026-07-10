@@ -15,9 +15,11 @@ const { rpcSchemas } = require('./rpc-schemas');
 // Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
 // evaluator that lived inline as `vm.runInContext` for ~5 years has been
-// extracted to server/render-template-string.mjs (PR 1; .js mirror
-// retired in Phase 8b). The thin delegate function further down in
-// this file calls renderTemplateImpl.
+// extracted to server/render-template.mjs (PR 1; .js mirror
+// retired in Phase 8b; filename `-string` suffix dropped in PR 8 freebies
+// after the function rename `renderTemplateString` → `renderTemplate`
+// landed in Phase 8b's ship-blocker fix). The thin delegate function
+// further down in this file calls renderTemplateImpl.
 //
 // Required UP HERE (not inlined below) so the binding is initialized
 // before any top-level statement that might transitively invoke
@@ -27,7 +29,7 @@ const { rpcSchemas } = require('./rpc-schemas');
 // is sync (only fs/path side effects, no awaits) so the require()
 // interop loads it cleanly. The .js mirror of this file was retired
 // in Phase 8b; the .mjs is now the canonical impl.
-const { renderTemplate: renderTemplateImpl } = require('./render-template-string.mjs');
+const { renderTemplate: renderTemplateImpl } = require('./render-template.mjs');
 
 const app = express();
 
@@ -111,11 +113,10 @@ const context = new Proxy({}, {
 
 
 // 2. Apps Script HtmlService template renderer helper
-function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {
-  // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md: thin delegate.
-  // The scriptlet-eval + include-resolution + escape work that lived inline
-  // (via vm.runInContext against a GAS-shaped VM context) has moved to
-  // server/render-template-string.js. That module reads globalThis directly
+function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {    // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md: thin delegate.
+    // The scriptlet-eval + include-resolution + escape work that lived inline
+    // (via vm.runInContext against a GAS-shaped VM context) has moved to
+    // server/render-template.mjs. That module reads globalThis directly
   // and supports recursive include with cycle detection — semantics
   // identical to the inline version for every pattern this codebase uses:
   // <?!= include ?>, <?!= expr ?>, <?= expr ?> (with typeof guards inside
@@ -1205,7 +1206,7 @@ async function startServer() {
     // MODULE-LOAD time — not at first call — so the global has to be
     // set before the `await import('../NutritionService.mjs')` runs.
     try {
-      const { getNutritionConfig } = require('./json5-loader');
+      const { getNutritionConfig } = require('./config-loader.mjs');
       const NUTRITION_CONFIG = getNutritionConfig();
       globalThis.NUTRITION_CONFIG = NUTRITION_CONFIG;
       context.NUTRITION_CONFIG = NUTRITION_CONFIG;
@@ -1257,12 +1258,16 @@ async function startServer() {
       // Phase 21a: Global_PDF_Service — single named export, mirrored
       // onto `context` + `globalThis` by the loop below.
       'Global_PDF_Service',
-      // Phase 21b: AdviceEngine — 3 named exports (WarningService,
+      // Phase 21b: WarningService — 3 named exports (WarningService,
       // AdviceModules, getTripAdvice) mirrored individually by the
       // loop below. The 2 module-scoped helpers (resolveColorKey,
       // getRandomULTip) stay private — they're only used by
       // WarningService.getTripInsights / getRandomULTip internally.
-      'AdviceEngine',
+      // Phase 24 / PR 2 backend rewires: file renamed
+      // AdviceEngine.mjs → WarningService.mjs (the file basename now
+      // leads with the dominant exported surface per ARCHITECTURE.md
+      // §10 row 9a). Migration history: see git log --follow -- WarningService.mjs.
+      'WarningService',
       // Phase 21c: JournalService — single named export.
       'JournalService',
       // Phase 21d: AstroEvaluator — single named export.
@@ -1284,7 +1289,6 @@ async function startServer() {
       'ApiKeyManager',
       'GearLogicManagerComponent',
       'MissionPlanner',
-      'PluginsPresenter',
       'SituationReportPresenter',
       'SituationReportView',
       'SkyTimelineUI',
@@ -1531,7 +1535,7 @@ async function startServer() {
                 try {
                   // renderTemplate is hoisted at the top of server.js —
                   // closes over renderTemplateImpl from
-                  // server/render-template-string.js, which reads
+                  // server/render-template.mjs, which reads
                   // globalThis and supports recursive
                   // `<?!= include('X') ?>` directives.
                   return renderTemplate(name, vars);

@@ -36,7 +36,7 @@ const vm = require('vm');
 const PROJECT_ROOT = __dirname;
 const ST_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'score-thresholds.json5');
 const CONFIG_JS_PATH = path.join(PROJECT_ROOT, 'Config.js');
-const BUILD_HTML_PATH = path.join(PROJECT_ROOT, 'server', 'build-html.js');
+const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─
 
@@ -94,10 +94,10 @@ function loadConfigJsSandbox({ windowGlobal } = {}) {
   // practice, but the strip matches the parse-guard pattern in
   // api.service.tests.js.
   const stripped = src.replace(/<\\?[\\s\\S]*?\\?>/g, 'null');
-  // Config.js's Node branch calls `require('./server/json5-loader')` in a
+  // Config.js's Node branch calls `require('./server/config-loader.mjs')` in a
   // vm context. vm contexts don't have `require` by default, so we create
   // one tied to Config.js's location and inject it into the sandbox. This
-  // way `require('./server/json5-loader')` resolves relative to Config.js,
+  // way `require('./server/config-loader.mjs')` resolves relative to Config.js,
   // matching the exact call site in the production overlay block.
   const Module = require('module');
   const configRequire = Module.createRequire(path.join(PROJECT_ROOT, 'Config.js'));
@@ -236,7 +236,7 @@ async function runTests() {
 
   // ─── 6. Build script wires inlineScoreThresholdsConfig ───────────────────
   await tester.group('build script wires the inlined config', (t) => {
-    const buildSrc = fs.readFileSync(BUILD_HTML_PATH, 'utf8');
+    const buildSrc = fs.readFileSync(BUILD_LEGACY_PIPELINE_PATH, 'utf8');
     t.assert(/function\s+inlineScoreThresholdsConfig\s*\(/.test(buildSrc),
       'server/build-html.js declares an `inlineScoreThresholdsConfig` helper (mirrors inlineNutritionConfig + inlineWeatherGearConfig + inlineAdviceContentConfig + inlineGearWeightEstimatesConfig)');
     t.assert(/inlineScoreThresholdsConfig\(/.test(buildSrc),
@@ -268,12 +268,12 @@ async function runTests() {
   // ─── 8. Config.js overlay (behavioral verification, no window) ──────────
   // In a Node test context (no `window`), the overlay's typeof guard skips
   // and the Node branch loads from `fixtures/score-thresholds.json5`
-  // via the shared `server/json5-loader` helper. This is the path the
+  // via the shared `server/config-loader.mjs` helper. This is the path the
   // WeatherProcessingService unit tests exercise today.
-  await tester.group('Config.js overlay: no-window path loads from JSON5 via server/json5-loader', (t) => {
+  await tester.group('Config.js overlay: no-window path loads from JSON5 via server/config-loader.mjs', (t) => {
     const sandbox = loadConfigJsSandbox({ windowGlobal: null });
     t.assert(sandbox.APP_CONSTANTS && sandbox.APP_CONSTANTS.SCORE_THRESHOLDS,
-      'APP_CONSTANTS.SCORE_THRESHOLDS is defined in the no-window sandbox (loaded from JSON5 via server/json5-loader)');
+      'APP_CONSTANTS.SCORE_THRESHOLDS is defined in the no-window sandbox (loaded from JSON5 via server/config-loader.mjs)');
     t.assert(sandbox.APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY === 15,
       `APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY equals the JSON5 value 15 (got: ${sandbox.APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY})`);
     t.assert(sandbox.APP_CONSTANTS.SCORE_THRESHOLDS.PACK_WEIGHT_LIMIT === 7.5,
@@ -314,8 +314,8 @@ async function runTests() {
   //   3. Return an object that matches the JSON5 content (after _meta stripping)
   // This replaces the previous parity test (which was a tautology once
   // Config.js no longer carried a mirror — the JSON5 IS the only SOT).
-  await tester.group('server/json5-loader: getScoreThresholds() returns clean data', (t) => {
-    const { getScoreThresholds } = require('./server/json5-loader');
+  await tester.group('server/config-loader.mjs: getScoreThresholds() returns clean data', (t) => {
+    const { getScoreThresholds } = require('./server/config-loader.mjs');
     const loaded = getScoreThresholds();
     const raw = parseStJson5(ST_JSON5_PATH);
 

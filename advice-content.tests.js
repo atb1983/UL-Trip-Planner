@@ -6,7 +6,7 @@
  *   1. The JSON5 file parses cleanly and matches the schema documented at the
  *      top of the file (top-level keys, `ul_tips_meta` shape, per-dictionary-
  *      entry shape, `{var}` placeholder correctness).
- *   2. The `server/build-html.js → inlineAdviceContentConfig` helper resolves
+ *   2. The `server/build-legacy-pipeline.js → inlineAdviceContentConfig` helper resolves
  *      the inlined `<script>window.ADVICE_CONTENT = {...};</script>` block to
  *      a JS-evaluable expression (no orphan braces, no undefined keys).
  *   3. `AdviceEngine.getRandomULTip` reads the inlined `window.ADVICE_CONTENT`
@@ -32,8 +32,8 @@ const vm = require('vm');
 const PROJECT_ROOT = __dirname;
 const ADVICE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'advice-content.json5');
 const ADVICE_JS_LEGACY_PATH = path.join(PROJECT_ROOT, 'advice-content.js');
-const ADVICE_ENGINE_PATH = path.join(PROJECT_ROOT, 'AdviceEngine.mjs');
-const BUILD_HTML_PATH = path.join(PROJECT_ROOT, 'server', 'build-html.js');
+const WARNING_SERVICE_PATH = path.join(PROJECT_ROOT, 'WarningService.mjs');
+const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─
 
@@ -61,7 +61,7 @@ class SimpleTester {
 // ─── Helpers: load + parse the JSON5 fixture ─────────────────────────────────
 //
 // Mirrors the strip-Comments + slice-from-first-{ -to-last-} pattern in
-// `server/build-html.js → inlineJSON5Config` so the harness parses the file
+// `server/build-legacy-pipeline.js → inlineJSON5Config` so the harness parses the file
 // the same way the build does. The test is allowed to be slightly stricter —
 // it surfaces key/syntax errors that would silently land in the production
 // bundle otherwise.
@@ -188,7 +188,7 @@ async function runTests() {
 
   // ─── 6. Legacy advice-content.js is gone ───────────────────────────────
   // The structural refactor: the .js file is replaced by the JSON5 fixture
-  // (inlined by server/build-html.js). If the .js file reappears (e.g. a
+  // (inlined by server/build-legacy-pipeline.js). If the .js file reappears (e.g. a
   // future refactor reverts the change), the GAS HtmlService auto-include
   // path would silently re-introduce the duplicate-source-of-truth state.
   await tester.group('legacy advice-content.js is deleted', (t) => {
@@ -198,13 +198,13 @@ async function runTests() {
 
   // ─── 7. Build script wires inlineAdviceContentConfig ───────────────────
   await tester.group('build script wires the inlined config', (t) => {
-    const buildSrc = fs.readFileSync(BUILD_HTML_PATH, 'utf8');
+    const buildSrc = fs.readFileSync(BUILD_LEGACY_PIPELINE_PATH, 'utf8');
     t.assert(/function\s+inlineAdviceContentConfig\s*\(/.test(buildSrc),
-      'server/build-html.js declares an `inlineAdviceContentConfig` helper (mirrors inlineNutritionConfig + inlineWeatherGearConfig)');
+      'server/build-legacy-pipeline.js declares an `inlineAdviceContentConfig` helper (mirrors inlineNutritionConfig + inlineWeatherGearConfig)');
     t.assert(/inlineAdviceContentConfig\(/.test(buildSrc),
-      'server/build-html.js calls `inlineAdviceContentConfig(` from processHtmlFile (so every served page gets the script tag)');
+      'server/build-legacy-pipeline.js calls `inlineAdviceContentConfig(` from processHtmlFile (so every served page gets the script tag)');
     t.assert(/'ADVICE_CONTENT'/.test(buildSrc),
-      'server/build-html.js exposes the inlined object as window.ADVICE_CONTENT (matches the consumer lookup in AdviceEngine.getRandomULTip)');
+      'server/build-legacy-pipeline.js exposes the inlined object as window.ADVICE_CONTENT (matches the consumer lookup in AdviceEngine.getRandomULTip)');
   });
 
   // ─── 8. AdviceEngine reads window.ADVICE_CONTENT first ────────────────
@@ -214,7 +214,7 @@ async function runTests() {
   // truth contract: the data flow is `<script>window.ADVICE_CONTENT =
   // {...};</script>` → `window.ADVICE_CONTENT` → `getRandomULTip()`.
   await tester.group('AdviceEngine.getRandomULTip prefers window.ADVICE_CONTENT', async (t) => {
-    const engineSrc = fs.readFileSync(ADVICE_ENGINE_PATH, 'utf8');
+    const engineSrc = fs.readFileSync(WARNING_SERVICE_PATH, 'utf8');
     t.assert(/typeof\s+window\s*!==\s*["']undefined["']\s*&&\s*window\.ADVICE_CONTENT/.test(engineSrc),
       'getRandomULTip body checks `typeof window !== "undefined" && window.ADVICE_CONTENT` first (source-of-truth: inlined script tag)');
     t.assert(/typeof\s+ADVICE_CONTENT\s*!==\s*["']undefined["']\s*\?\s*ADVICE_CONTENT/.test(engineSrc),
@@ -270,7 +270,7 @@ async function runTests() {
   // that aggressively removes the typeof guard doesn't break the
   // pre-build auto-include path.
   await tester.group('AdviceEngine.getRandomULTip bare-global fallback', async (t) => {
-    const engineSrc = fs.readFileSync(ADVICE_ENGINE_PATH, 'utf8');
+    const engineSrc = fs.readFileSync(WARNING_SERVICE_PATH, 'utf8');
     const sandbox = {
       console,
       THEME: { SEMANTIC: { HIGHLIGHT: '#abcdef' } },
@@ -300,7 +300,7 @@ async function runTests() {
   // returns a valid alert object — not the exact tip type, which would
   // conflict with the deliberate parity preservation.
   await tester.group('AdviceEngine.getRandomULTip hard-coded fallback (both lookups miss)', async (t) => {
-    const engineSrc = fs.readFileSync(ADVICE_ENGINE_PATH, 'utf8');
+    const engineSrc = fs.readFileSync(WARNING_SERVICE_PATH, 'utf8');
     const sandbox = {
       console,
       THEME: { SEMANTIC: { HIGHLIGHT: '#abcdef' } },

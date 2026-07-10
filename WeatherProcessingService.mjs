@@ -6,7 +6,7 @@
  *
  * All weather → gear optimization thresholds, keyword sets, and recommended
  * items flow through `fixtures/weather-gear-config.json5`. That file is the
- * single source of truth and is inlined by `server/build-html.js` into every
+ * single source of truth and is inlined by `server/build-legacy-pipeline.js` into every
  * generated HTML page as `window.WEATHER_GEAR_CONFIG`.
  *
  * For server-side execution (Google Apps Script, GAS, etc.) the config does
@@ -248,7 +248,7 @@ const WGEAR_CFG = _hasRealWeatherConfig ? window.WEATHER_GEAR_CONFIG : FALLBACK_
 if (typeof window !== 'undefined' && !_hasRealWeatherConfig) {
   console.warn(
     '⚠️ [WeatherProcessingService] window.WEATHER_GEAR_CONFIG is missing or empty — ' +
-    'using built-in FALLBACK_WEATHER_GEAR_CONFIG. Run `node server/build-html.js` to ' +
+    'using built-in FALLBACK_WEATHER_GEAR_CONFIG. Run `node server/build-legacy-pipeline.js` to ' +
     'inline your /fixtures/weather-gear-config.json5 edits into the bundle.'
   );
 }
@@ -257,7 +257,7 @@ if (typeof window !== 'undefined' && !_hasRealWeatherConfig) {
 // (MissionPlanner._compileFinalGearList in particular) can read it
 // without re-implementing the resolver. Also exposed as
 // `window.WEATHER_GEAR_CONFIG` because that's the contract the JSON5
-// inline-injection (server/build-html.js → <script>window.WEATHER_GEAR_CONFIG = …</script>)
+// inline-injection (server/build-legacy-pipeline.js → <script>window.WEATHER_GEAR_CONFIG = …</script>)
 // already establishes — so the build-injected value is authoritative,
 // but this assignment keeps the JS-side resolver the same regardless of
 // whether the JSON5 was injected.

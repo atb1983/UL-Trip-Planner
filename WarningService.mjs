@@ -1,5 +1,5 @@
 /**
- * AdviceEngine: centralised mission alert + safety-score source-of-truth.
+ * WarningService: centralised mission alert + safety-score source-of-truth.
  *
  * Phase 21b ESM migration — 3 named exports: WarningService (consumed by
  * MissionPlanner.js + SituationReportPresenter.js + Client ScoreBadge),
@@ -12,10 +12,13 @@
  * them un-exported prevents the MIGRATED_FILES loop from polluting
  * globalThis with identifiers no consumer needs.
  *
- * The classic .js stays on disk in "excluded-from-VM" state because
- * advice-content.tests.js (line 35) reads it via fs.readFileSync to
- * validate getRandomULTip against the live ADVICE_CONTENT shape (the
- * canonical audit-miss defensive-mirror case).
+ * Migration history:
+ *   * AdviceEngine.js mirror retired in Phase 8b's legacy-`.js`-purge.
+ *     This .mjs is the only on-disk copy; advice-content.tests.js reads
+ *     it via fs.readFileSync (see the WARNING_SERVICE_PATH constant).
+ *   * File renamed AdviceEngine.mjs → WarningService.mjs in the
+ *     backend-rewires so the basename leads with the dominant exported
+ *     surface. Follow: `git log --follow -- WarningService.mjs`.
  */
 
 /**

@@ -57,7 +57,7 @@ const {
   FRAGMENTS,
   COMPONENTS_DIR,
   PUBLIC_DIR
-} = require('./server/build-html.js');
+} = require('./server/build-legacy-pipeline.js');
 
 // 5 entry HTMLs. Each is read at build start, run through
 // resolveBundleFromString, and emitted as an asset with the desired
@@ -324,9 +324,9 @@ export default defineConfig({
         // for production builds. Marking them external tells the Rollup
         // build to leave the imports as raw `<script src>` references
         // rather than bundling them — important because Config.mjs's
-        // Node-only `await import('./server/json5-loader.js')` branch
+        // Node-only `await import('./server/config-loader.mjs')` branch
         // (loadJson5 helper, guarded by `typeof window`) would otherwise
-        // pull server/json5-loader.js into the client bundle.
+        // pull server/config-loader.mjs into the client bundle.
         /^\/Config\.mjs$/,
         /^\/Theme\.mjs$/,
         /^https?:/

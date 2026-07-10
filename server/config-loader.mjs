@@ -1,16 +1,27 @@
 /**
- * json5-loader — Shared JSON5 loader for Node consumers + the build script.
+ * config-loader — Shared JSON5 config loader for Node consumers + the build script.
+ *
+ * Phase 24 / PR 2 backend rewires (see ARCHITECTURE.md §3.2 + §10 row 9a):
+ * renamed from server/json5-loader.js → server/config-loader.mjs. The
+ * .js → .mjs extension flip puts this on the ESM canonical surface so it
+ * composes cleanly with Config.mjs's existing `await import('./server/...')`
+ * pattern and with the .mjs files loaded via the server.js MIGRATED_FILES
+ * loop (render-template.mjs, WarningService.mjs, etc.). Sync CJS consumers
+ * (server.js + server/build-legacy-pipeline.js + gear-weight-estimates
+ * .tests.js) keep using `require(...)` which works for synchronous .mjs
+ * modules in Node 22.12+ (`require(esm)` stable in 25.9, which this
+ * project runs).
  *
  * Why this exists:
  *   The same JSON5-strip-comments-and-eval logic was previously duplicated in:
- *     1. `server/build-html.js → inlineJSON5Config` (for the browser bundle)
+ *     1. `server/build-legacy-pipeline.js → inlineJSON5Config` (for the browser bundle)
  *     2. Each *.tests.js file (for Node test paths)
  *   Two copies of identical parsing logic is a drift hazard — a future bug
  *   fix in one would silently miss the other. This module is the single
  *   source of truth for JSON5 parsing in Node.
  *
  * Browser vs Node:
- *   • In the BROWSER, the build script (`server/build-html.js`) uses
+ *   • In the BROWSER, the build script (`server/build-legacy-pipeline.js`) uses
  *     `loadJson5Config` to validate the file, then injects the parsed
  *     object as `<script>window.X = JSON.stringify(parsed);</script>` so
  *     the bundle has the full spec at runtime.
@@ -41,12 +52,20 @@
  *     `fixtures/gear-weight-estimates.json5`
  *   • `getScoreThresholds()` — convenience wrapper for
  *     `fixtures/score-thresholds.json5`
+ *   • `getNutritionConfig()` — convenience wrapper for
+ *     `fixtures/nutrition-config.json5`
  */
 
-'use strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const fs = require('fs');
-const path = require('path');
+// In ESM (.mjs) files `__dirname` is NOT defined implicitly like in CJS.
+// `import.meta.dirname` (Node 20.11+, stable in 22.12+ — project runs
+// 25.9) gives the directory of the current module directly so the
+// relative `../fixtures/*.json5` paths below resolve identically to
+// the pre-conversion CJS behaviour. Matches the pattern in
+// server/render-template.mjs (PR 1 established this convention).
+const __dirname = import.meta.dirname;
 
 /**
  * Load and parse a JSON5 file. Returns both the raw object literal (for
@@ -55,7 +74,7 @@ const path = require('path');
  */
 function loadJson5Config(filePath) {
   if (!fs.existsSync(filePath)) {
-    throw new Error(`json5-loader: file not found: ${filePath}`);
+    throw new Error(`config-loader: file not found: ${filePath}`);
   }
 
   let raw = fs.readFileSync(filePath, 'utf8');
@@ -68,7 +87,7 @@ function loadJson5Config(filePath) {
   const braceStart = raw.indexOf('{');
   const braceEnd = raw.lastIndexOf('}');
   if (braceStart < 0 || braceEnd < 0) {
-    throw new Error(`json5-loader: no top-level { … } object found in ${filePath}`);
+    throw new Error(`config-loader: no top-level { … } object found in ${filePath}`);
   }
   const objectLiteral = raw.slice(braceStart, braceEnd + 1);
 
@@ -76,7 +95,7 @@ function loadJson5Config(filePath) {
   try {
     parsed = new Function('return (' + objectLiteral + ');')();
   } catch (e) {
-    throw new Error(`json5-loader: parse failed in ${filePath}: ${e.message}`);
+    throw new Error(`config-loader: parse failed in ${filePath}: ${e.message}`);
   }
 
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && '_meta' in parsed) {
@@ -109,7 +128,7 @@ function getScoreThresholds() {
  * Resolves the path relative to the project root (one level up from `server/`).
  *
  * Server-side mirror of the inlined `window.NUTRITION_CONFIG` that
- * `server/build-html.js → inlineNutritionConfig` injects into the
+ * `server/build-legacy-pipeline.js → inlineNutritionConfig` injects into the
  * browser bundle. Without this, `NutritionService.mjs` (loaded via the
  * MIGRATED_FILES loop) logs a `⚠️ globalThis.NUTRITION_CONFIG is
  * missing` warning on every server boot and falls back to its
@@ -121,7 +140,7 @@ function getNutritionConfig() {
   return loadJson5Config(filePath).parsed;
 }
 
-module.exports = {
+export {
   loadJson5Config,
   getGearWeightEstimates,
   getScoreThresholds,

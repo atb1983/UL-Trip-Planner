@@ -22,7 +22,7 @@
  * is loaded via the same dual-mode pattern as the old Config.js:
  *   • Browser: `window.GEAR_WEIGHT_ESTIMATES` / `window.SCORE_THRESHOLDS`,
  *     inlined at build time by `server/build-html.js` + `vite.config.mjs`.
- *   • Node: `await import('./server/json5-loader.mjs')` (lazy import so the
+ *   • Node: `await import('./server/config-loader.mjs')` (lazy import so the
  *     JSON5 file is only parsed on first read; ESM dynamic import keeps
  *     the .mjs file loadable from the browser bundle too, which simply
  *     resolves to nothing on the browser side).
@@ -218,7 +218,7 @@ export const APP_CONSTANTS = {
 //
 // In NODE, we lazily `await import()` the JSON5 loader (which parses
 // fixtures/gear-weight-estimates.json5 + fixtures/score-thresholds.json5
-// via the shared `json5-loader` helper). The lazy import is wrapped in
+// via the shared `config-loader.mjs` helper). The lazy import is wrapped in
 // a top-level `await` so the module body resolves before the first
 // consumer reads APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES.
 //
@@ -239,7 +239,7 @@ async function loadJson5() {
     // Node: dynamic import the shared JSON5 loader.
     // The .js extension + relative path keeps the .mjs file parseable
     // by Node's ESM loader (which requires explicit extensions).
-    const mod = await import('./server/json5-loader.js');
+    const mod = await import('./server/config-loader.mjs');
     _json5LoaderPromise = Promise.resolve({
       GEAR_WEIGHT_ESTIMATES: mod.getGearWeightEstimates(),
       SCORE_THRESHOLDS: mod.getScoreThresholds()
