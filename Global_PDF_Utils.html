@@ -100,8 +100,19 @@ function __pdfRpcErrorMessage(err) {
  * duplicated three times (success / error / network-failure) and easily
  * drifted out of sync.
  */
-function globalDownloadJournalOnlyPdf(event) {
-  if (!lastApiResult) return alert("No adventure data to export.");
+function globalDownloadJournalOnlyPdf(event, planData) {
+  // Phase 37 PR-N: same plan-data source-resolution chain as
+  // globalDownloadTripSummary — see that function for the full
+  // rationale. Mirrored here so the journal export also works for
+  // completed/archived trips (where lastApiResult is null) instead
+  // of bouncing the user with "No adventure data to export."
+  let sourceResult = planData || lastApiResult;
+  if (!sourceResult && window.journalRepo) {
+    const logs = window.journalRepo.getAll();
+    if (logs.length > 0) sourceResult = logs[logs.length - 1];
+  }
+  if (!sourceResult) return alert("No journal data found. Please generate a plan or select one from your history.");
+
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
 
@@ -109,15 +120,15 @@ function globalDownloadJournalOnlyPdf(event) {
   btn.innerText = "⏳ GENERATING PDF...";
   btn.disabled = true;
 
-  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  const cleanResult = JSON.parse(JSON.stringify(sourceResult));
   cleanResult.journal = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
 
   window.API.rpc('exportJournalOnlyPdf', cleanResult)
     .then(base64 => {
       const decoded = __decodePdfResponse(base64);
       if (!decoded) return;
-      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
-      const title = cleanResult.journal.title || (lastApiResult.weather?.location || "Adventure");
+      const dateStr = new Date(sourceResult.timestamp || Date.now()).toISOString().split('T')[0];
+      const title = cleanResult.journal.title || (sourceResult.weather?.location || "Adventure");
       _downloadPdfFromBase64(decoded, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
     })
     .catch(err => { alert(__pdfRpcErrorMessage(err)); })
@@ -131,8 +142,37 @@ window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
  *
  * Phase 36 PR-N: same shape-robustness refactor as globalDownloadJournalOnlyPdf.
  */
-function globalDownloadTripSummary(event) {
-  if (!lastApiResult) return alert("No trip plan available to download. Please generate a plan first.");
+function globalDownloadTripSummary(event, planData) {
+  // Phase 37 PR-N: relax the plan-data guard to source from multiple
+  // places, not just `lastApiResult`. `lastApiResult` only holds the
+  // CURRENTLY ACTIVE plan and is set to null whenever a mission
+  // completes (Client_Journal.html:1544, Client_MissionSetup.html:523/583),
+  // so users on the Completed tab or history gallery (where the active
+  // plan data is empty) were getting blocked with the misleading
+  // "Please generate a plan first" message even though they had a
+  // perfectly valid plan to download.
+  //
+  // Source resolution chain (first non-null wins):
+  //   1. planData        — explicit data passed by the caller (the
+  //                        correct path for call sites that know which
+  //                        specific plan they want to export)
+  //   2. lastApiResult   — currently active plan (Summary tab, briefing
+  //                        view, journal — the most common case)
+  //   3. journalRepo[?]  — most recent history log entry, for contexts
+  //                        that have neither #1 nor #2 (e.g. the user
+  //                        lands on the Completed tab after a refresh
+  //                        and the active plan has been cleared)
+  //
+  // The server-side exportMissionPdf stub is permissive (returns
+  // { url: null, filename, skipped: true, note } for any input shape),
+  // so any of these sources works for now. Future real PDF generation
+  // will need explicit per-call data — a follow-up refactor.
+  let sourceResult = planData || lastApiResult;
+  if (!sourceResult && window.journalRepo) {
+    const logs = window.journalRepo.getAll();
+    if (logs.length > 0) sourceResult = logs[logs.length - 1];
+  }
+  if (!sourceResult) return alert("No trip plan found. Please generate a plan or select one from your history.");
 
   const btn = (event && event.target) || document.querySelector('button[onclick*="globalDownloadTripSummary"]');
   if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
@@ -144,7 +184,7 @@ function globalDownloadTripSummary(event) {
   }
 
   // Inject latest journal draft for PDF inclusion
-  const cleanResult = JSON.parse(JSON.stringify(lastApiResult));
+  const cleanResult = JSON.parse(JSON.stringify(sourceResult));
   const draft = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
   cleanResult.journal = draft;
   cleanResult.photoUrl = draft.photoUrl || globalPreferenceManager.get(globalPreferenceManager.KEYS.ACTIVE_PHOTO);
@@ -153,7 +193,7 @@ function globalDownloadTripSummary(event) {
     .then(base64 => {
       const decoded = __decodePdfResponse(base64);
       if (!decoded) return;
-      const dateStr = new Date(lastApiResult.timestamp || Date.now()).toISOString().split('T')[0];
+      const dateStr = new Date(sourceResult.timestamp || Date.now()).toISOString().split('T')[0];
       const actName = (cleanResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
       _downloadPdfFromBase64(decoded, `Trip_Report_${actName}_${dateStr}.pdf`);
     })

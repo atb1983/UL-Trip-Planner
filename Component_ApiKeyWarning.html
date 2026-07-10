@@ -15,7 +15,61 @@ if (!window.__componentApiKeyWarningLoaded) {
     return String(s == null ? '' : s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
   }
 
+  // Phase 36 PR-N — same-tab re-render helper for the dashboard trip card.
+  // Exposed once on window so Component_Preferences.html's 5 save handlers
+  // (and the cross-tab storage listener below) can re-render the card
+  // without each site duplicating the `typeof + lastApiResult` guard.
+  // No-op when updateActiveMissionSummaryCard hasn't loaded yet or
+  // lastApiResult isn't populated (initial paint pre-card). Wrapped in
+  // try/catch as best-effort — a failed re-render must not break the
+  // key-save flow.
+  window.__refreshDashboardTripCardIfAvailable = function () {
+    try {
+      if (typeof window.updateActiveMissionSummaryCard === 'function' && window.lastApiResult) {
+        window.updateActiveMissionSummaryCard(window.lastApiResult);
+      }
+    } catch (_) { /* best-effort */ }
+  };
+
   window.globalCheckMissingApiKeys = function () {
+    // Phase 36 PR-N — fingerprint-guarded re-render of the dashboard
+    // mission card. Closes the same-tab save gap (the `storage` event
+    // only fires in OTHER tabs, not the tab that wrote the key) so the
+    // DEMO badge on the dashboard trip card flips within the same tick
+    // whenever the user adds/removes an API key in Preferences. The
+    // fingerprint covers the inputs PluginKeyAvailability.computeStatus
+    // reads (currentPluginsApiKeys + per-plugin enable flags) so the
+    // re-render only fires on actual state change, not on every no-op
+    // call (e.g. initial page load, scroll, or a click that didn't
+    // mutate state). Single source of truth — every caller of
+    // globalCheckMissingApiKeys (5 sites in Component_Preferences.html
+    // + the cross-tab storage listener in this file) gets the re-render
+    // for free, with no per-callsite wiring.
+    try {
+      // Fingerprint covers ONLY the inputs computeStatus('weather') reads:
+      //   - currentPluginsApiKeys.openweather (via .keys)
+      //   - localStorage.plugin_weather (the weather plugin's own enable flag)
+      //   - plugin_trends / plugin_pitch (siblings that share the openweather
+      //     keyName per Global_Core.html:555-562, so a user toggling one of
+      //     them off can also flip the weather demo state)
+      // celestial / sky / lunar use the nasa key, and map uses openrouteservice
+      // — none of those affect the openweather-key demo badge, so they're
+      // omitted to keep the fingerprint tight (fewer false-positive
+      // re-renders on unrelated plugin toggles).
+      const fp = JSON.stringify({
+        keys:    window.currentPluginsApiKeys || {},
+        weather: localStorage.getItem('plugin_weather') !== 'false',
+        trends:  localStorage.getItem('plugin_trends')  !== 'false',
+        pitch:   localStorage.getItem('plugin_pitch')   !== 'false'
+      });
+      if (fp !== window.__tripCardBadgeFingerprint) {
+        window.__tripCardBadgeFingerprint = fp;
+        if (typeof window.__refreshDashboardTripCardIfAvailable === 'function') {
+          window.__refreshDashboardTripCardIfAvailable();
+        }
+      }
+    } catch (_) { /* best-effort — re-render is a UX nicety, not a contract */ }
+
     const container = document.getElementById('dashboard-api-warnings');
     if (!container) return;
     const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
@@ -158,6 +212,22 @@ if (!window.__componentApiKeyWarningLoaded) {
         window.globalCheckMissingApiKeys();
         if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
           window.PluginKeyAvailability.refresh();
+        }
+        // Phase 36 PR-N — re-render the dashboard mission card so the
+        // DEMO badge (rendered by globalGenerateMissionCardHtml via
+        // PluginKeyAvailability.computeStatus('weather').demo) flips
+        // within the same tick. The `storage` event only fires in OTHER
+        // tabs (not the writer), so this listener covers cross-tab; the
+        // same-tab case is handled by Component_Preferences.html calling
+        // the same helper after its 5 save handlers write to localStorage.
+        // Order: PKA.refresh() first so the card re-render reads the
+        // freshest demo state.
+        if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+          window.PluginKeyAvailability.refresh();
+        }
+        window.globalCheckMissingApiKeys();
+        if (typeof window.__refreshDashboardTripCardIfAvailable === 'function') {
+          window.__refreshDashboardTripCardIfAvailable();
         }
       }
     });

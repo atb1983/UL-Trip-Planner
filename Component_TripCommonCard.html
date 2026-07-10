@@ -38,6 +38,21 @@ function globalGenerateMissionCardHtml(r, options = {}) {
   const criticalClass = s.isCritical ? 'mission-card-critical-glow' : '';
   const mockBadge = s.isMock ? `<span class="mock-badge" style="font-size: 9px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid rgba(241, 196, 15, 0.3); vertical-align: middle;">MOCK</span>` : '';
 
+  // Phase 36 PR-N — dashboard-only DEMO badge.
+  // The dashboard's mission card is the one place the user sees the live
+  // weather forecast for an active mission at-a-glance, so it's the right
+  // (and only) place to surface "your OpenWeather key isn't set — we're
+  // serving DEMO_KEY fallback data" as a clickable affordance. Gated on
+  // isDashboard so the Journal/History/Briefing variants stay clean.
+  // Semantic source: window.PluginKeyAvailability.computeStatus('weather'),
+  // which already resolves the user key + dev-env fallback + DEMO_KEY
+  // fallback correctly. demo:true is the canonical "we're showing demo
+  // data because no validated key" signal — used identically by the
+  // PluginsPresenter yellow DEMO chip (Phase 13.5) and the missing-key
+  // banner in Component_ApiKeyWarning.html. Click handler routes to
+  // Preferences → API Keys via the same PluginKeyAvailability helper.
+  const demoBadgeHtml = !isDashboard ? _renderDemoBadgeIfWeatherDemo() : '';
+
   // Status Pill Customization: Resolve labels and thermal/interactive glows
   let pillText = s.status.label;
   let pillIcon = s.status.isLive ? '🛰️' : '⏳';
@@ -84,6 +99,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
         <div style="display: flex; align-items: center; gap: 8px; margin-left: auto;">
           ${actionButtonsHtml}
           ${pillLabel}
+          ${demoBadgeHtml}
           ${shuffleBtn}
           ${deleteBtn}
         </div>
@@ -125,6 +141,39 @@ function _renderEditable(value, handler, id = "", tooltip = "Tap to edit", isLoc
       <div class="custom-tooltip" style="width: 120px;">${tooltip}</div>
     </span>`;
 }
+
+/**
+ * Sub-Renderer: DEMO Badge (dashboard only).
+ *
+ * Returns the yellow DEMO chip HTML when the OpenWeather/weather plugin is
+ * currently serving demo data because the user has not validated an API
+ * key. Returns '' otherwise. Mirrors the visual treatment in
+ * PluginsPresenter.js (Phase 13.5 chip + Phase 13.7 clickable) so the
+ * same affordance surfaces in the same place users already click for
+ * plugin state.
+ *
+ * Guarded against PluginKeyAvailability being undefined (e.g. early boot
+ * or test environments where Global_Core.html hasn't loaded yet) — the
+ * badge simply doesn't render in that window, and re-renders pick it
+ * up the next time the card is rebuilt.
+ */
+function _renderDemoBadgeIfWeatherDemo() {
+  const PKA = window.PluginKeyAvailability;
+  if (!PKA || typeof PKA.computeStatus !== 'function') return '';
+  let status;
+  try {
+    status = PKA.computeStatus('weather');
+  } catch (_) {
+    return '';
+  }
+  if (!status || status.demo !== true) return '';
+  const badgeClickHandler = (typeof PKA.getBadgeClickHandler === 'function')
+    ? PKA.getBadgeClickHandler()
+    : '';
+  const onclickAttr = badgeClickHandler ? ` onclick="${badgeClickHandler}"` : '';
+  return `<span class="mission-card-demo-badge" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}>🎭 DEMO</span>`;
+}
+window._renderDemoBadgeIfWeatherDemo = _renderDemoBadgeIfWeatherDemo;
 
 /**
  * Sub-Renderer: Location Section
@@ -510,6 +559,39 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     font-size: 8px !important;
     padding: 1px 4px !important;
     margin-left: 5px !important;
+  }
+
+  /* Phase 36 PR-N — DEMO badge (dashboard mission card).
+     Same visual treatment as the PluginsPresenter yellow chip so the
+     "API key not validated → showing demo data" affordance reads the
+     same wherever the user encounters it. cursor:pointer + the inline
+     onclick from PluginKeyAvailability.getBadgeClickHandler() route the
+     user straight to Preferences → API Keys. */
+  .mission-card-demo-badge {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    background-color: #f1c40f;
+    color: #000;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    white-space: nowrap;
+    transition: transform 0.2s ease, filter 0.2s ease;
+    text-decoration: none;
+  }
+  .mission-card-demo-badge:hover {
+    transform: scale(1.05);
+    filter: brightness(1.1);
+  }
+  .mission-card-compact .mission-card-demo-badge {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
   }
 
   /* Narrow the container that holds a compact card. :has() is supported
