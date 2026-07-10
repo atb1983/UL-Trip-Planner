@@ -3763,6 +3763,27 @@
                         || (window.top && window.top.GearLogicManagerComponent);
 
 
+    // ─── Phase 39 PR-N — bootstrap the soft-insert renderer on the client. ───
+    // The server pre-renders the GLM HTML via `context.GearLogicManagerComponent
+    // .render(...)`, so the client never calls `render()` and `_renderSingleRowBound`
+    // (assigned inside `render()`) stays undefined. If the .render helper is on
+    // the resolved component but the static binding is missing, invoke render()
+    // once with empty arrays to attach the closure for future soft-inserts.
+    // Idempotent (only fires when binding is missing). Try/catch swallows any
+    // APP_CONSTANTS ReferenceError on client contexts where globals are unwired.
+    if (_glmResolveComp && typeof _glmResolveComp.render === 'function'
+        && (typeof _glmResolveComp.renderSingleRow !== 'function'
+            || typeof _glmResolveComp._renderSingleRowBound !== 'function')
+        && ((window.cachedLogicRules && window.cachedLogicRules.length > 0)
+            || (window.cachedSleepRules && window.cachedSleepRules.length > 0))) {
+      try {
+        var _glmLiveApi = window.lastApiResult || {};
+        _glmResolveComp.render(window.cachedLogicRules || [], window.cachedSleepRules || [], !!_glmLiveApi.dogComing);
+      } catch (e) {
+        console.warn('[LOGIC TUNER] Failed to bootstrap GearLogicManagerComponent.render for soft-insert:', e);
+      }
+    }
+
     if (typeof _glmResolveComp !== 'object' || typeof _glmResolveComp.renderSingleRow !== 'function') {
 
 

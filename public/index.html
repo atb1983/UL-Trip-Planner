@@ -4071,22 +4071,31 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   }
 
   .insp-cta-btn {
-    background: rgba(52, 152, 219, 0.22);
+    background: rgba(52, 152, 219, 0.32);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     white-space: nowrap;
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     color: #fff;
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 10px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 11px;
     font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1px solid rgba(52, 152, 219, 0.5);
-    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.18);
+    border: 1px solid rgba(52, 152, 219, 0.55);
+    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.22);
+    align-self: center;
+    min-width: 140px;
+    max-width: 80%;
+    margin-top: 2px;
+  }
+  .insp-cta-btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 
   .featured-inspiration-card:hover .insp-cta-btn {
@@ -4105,7 +4114,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    min-height: 180px;
+    min-height: 200px;
     border-radius: 12px;
     padding: 0;
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -4115,7 +4124,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     background-size: cover;
     background-position: center;
     cursor: pointer;
-    text-align: left;
+    text-align: center;
     animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -4126,10 +4135,22 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     box-sizing: border-box;
     z-index: 1;
     display: flex;
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 15px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .insp-text-block {
+    width: 100%;
+    text-align: center;
+  }
+  .insp-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
   }
 
   .insp-badge {
@@ -4372,14 +4393,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
         '<div class="insp-badge">' + badge + '</div>' +
         '<div class="insp-text-container">' +
-          '<div style="flex: 1; min-width: 0;">' +
-            '<div style="font-size: 15px; line-height: 1.4; color: #fff; margin-bottom: 6px;">' + (choice.text || '') + '</div>' +
-            (fromTo ? '<div style="font-size: 9px; opacity: 0.65; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; color: #c8d3e1;">' + fromTo + '</div>' : '') +
-            '<div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px;">' +
-              travelLabel +
-              '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
-              '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
-            '</div>' +
+          '<div class="insp-text-block" style="font-size: 15px; line-height: 1.4; color: #fff;">' + (choice.text || '') + '</div>' +
+          (fromTo ? '<div class="insp-text-block" style="font-size: 9px; opacity: 0.65; letter-spacing: 1px; text-transform: uppercase; color: #c8d3e1;">' + fromTo + '</div>' : '') +
+          '<div class="insp-pill-row">' +
+            travelLabel +
+            '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
+            '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
           '</div>' +
           '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>' +
         '</div>' +
