@@ -188,6 +188,14 @@ function loadScripts() {
     'TacticalWindowEvaluator.js',     // → TacticalWindowEvaluator.mjs
     'AstroEventsPresenter.js',        // → AstroEventsPresenter.mjs
     'LunarPhasePresenter.js',         // → LunarPhasePresenter.mjs
+    // Phase 20: GearLogicService.js deleted (zero browser consumers — it
+    // was pure server-side). Re-added to the VM `excluded` set
+    // defensively: a stale branch restore of the classic .js would
+    // re-introduce the top-level `const GearLogicService = {...}` and
+    // throw "Identifier 'GearLogicService' has already been declared"
+    // at boot since the MIGRATED_FILES loop below mirrors the .mjs
+    // version onto context first.
+    'GearLogicService.js',
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1217,6 +1225,51 @@ async function startServer() {
       context.dao = { gear: gearRepository };
     console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
 
+    // Phase 18: Bridge a minimal `ServiceRegistry` onto the VM context.
+    // Boot-crash chain that this fixes:
+    //   1. GearLogicService.js is a CLASSIC SCRIPT (still on disk in its
+    //      pre-migration .js shape — it's referenced by legacy callers
+    //      throughout the codebase, so the ESM conversion is out of scope
+    //      for this fix). It gets loaded into the VM by loadScripts() below.
+    //   2. GearLogicService.js's top-level methods call `ServiceRegistry
+    //      .getGearRepository()` (line 30, 90, 154) and `ServiceRegistry
+    //      .getMissionPlanner({})` (line 225) as bare-identifier reads —
+    //      those resolve via the VM realm's global object, i.e. `context`.
+    //   3. AppGlobals.js USED to define `ServiceRegistry` but did not
+    //      survive the GAS-to-Express migration (the file is no longer in
+    //      the project tree). No other file sets it. gas-shim.js doesn't
+    //      touch it. The MIGRATED_FILES loop above only mirrors .mjs shape
+    //      exports, not bare classic-script identifiers.
+    //   4. Result: when `/api/rpc getGearLogicHtml` fires, the inner
+    //      ServiceRegistry read throws `TypeError: Cannot read properties
+    //      of undefined (reading 'getGearRepository')`. The outer
+    //      try/catch in getGearLogicHtml swallows it and the UI sees the
+    //      "Could not load the pack list optimizer" placeholder HTML on
+    //      every Logic Tuner dialog open post-Phase-17.
+    //
+    // Fix: define a minimal `ServiceRegistry` on `context` + `globalThis`
+    // BEFORE the first /api/rpc request can fire. getGearRepository()
+    // returns the live Phase-4 GearRepository.mjs instance (already on
+    // context.GearRepositoryInstance via the block above). Every read is
+    // scoped via _scopeFilter() so rows never leak across userId
+    // boundaries. getMissionPlanner() returns the loaded classic-script
+    // context.MissionPlanner if it self-registers via loadScripts(), else
+    // a tiny stub — the stub is only reachable from getAlternatives'
+    // _getEstimatedWeight call (line 225 of GearLogicService.js), which
+    // today's dialog consumer never exercises through this code path.
+    // Null-weight fallback is safe.
+    //
+    // Mirrors the Phase-4 "context.GearRepositoryInstance is the bridge
+    // replacement for what AppGlobals.js used to expose locally" pattern;
+    // see the Phase 4 block above for the matching long-form comment.
+    const ServiceRegistry = {
+      getGearRepository: () => context.GearRepositoryInstance,
+      getMissionPlanner: (_opts) => context.MissionPlanner || { _getEstimatedWeight: (_name, _estimates) => ({ weight: 0 }) }
+    };
+    context.ServiceRegistry = ServiceRegistry;
+    globalThis.ServiceRegistry = ServiceRegistry;
+    console.log('[Phase 18] ServiceRegistry bridge wired: getGearRepository → context.GearRepositoryInstance, getMissionPlanner → context.MissionPlanner || stub — unblocks GearLogicService.js / MissionPlanner.js / SituationReportPresenter.js classic-script consumers');
+
     // Phase 16: mirror the Phase-4 GearRepository instance pattern for
     // FavoritePlacesRepository so the new globalOpenBucketListModal +
     // getFavoritePlaces real impls (added in the safety-net block below)
@@ -1299,6 +1352,15 @@ async function startServer() {
       'TacticalWindowEvaluator',
       'AstroEventsPresenter',
       'LunarPhasePresenter',
+      // Phase 20: GearLogicService migrated from classic .js to .mjs.
+      // The .mjs named export `GearLogicService` lands on context +
+      // globalThis via the mirror loop below, and replaces the
+      // previous VM-loaded classic .js version (which read
+      // ServiceRegistry, APP_CONSTANTS, SLEEP_MODE_COMFORT,
+      // GearLogicManagerComponent, ErrorHandler as bare identifiers —
+      // most of those globals are no longer needed by the migrated
+      // code; see GearLogicService.mjs header for the full rationale).
+      'GearLogicService',
     ];
     for (const name of MIGRATED_FILES) {
       const mod = await import(`../${name}.mjs`);
@@ -1808,11 +1870,20 @@ async function startServer() {
           // respects globalThis.currentUser.id via _scopeFilter-style
           // filtering on the userId column.
           const items = await context.GearRepositoryInstance.getGearLibraryFull();
-          // AllGearManagerComponent.render(items, viewMode, weightUnit)
-          // returns the full gear inventory HTML (table for list
-          // mode, card-grid for grid mode). Empty items list →
-          // onboarding overlay per its own render branch.
-          return context.AllGearManagerComponent.render(items, safeViewMode, safeWeightUnit);
+          // AllGearManagerComponent.js (the classic-script file)
+          // declares its top-level identifier as `Component_AllGearManager`
+          // — an old name kept for AppGlobals.js's pre-GAS-migration
+          // references. The VM-context binding matches the file's
+          // declared const name, so we read it as
+          // `context.Component_AllGearManager`, NOT
+          // `context.AllGearManagerComponent` (the file name).
+          // Reading the wrong name lands `undefined`, which made the
+          // original `context.AllGearManagerComponent.render(...)` call
+          // throw and surface the catch-path renderErrorHtml on every
+          // gear-library dialog open (user-visible post-Phase-17).
+          // Phase 18 ships the rename; the comment documents why
+          // to prevent future regression.
+          return context.Component_AllGearManager.render(items, safeViewMode, safeWeightUnit);
         } catch (e) {
           console.warn('[Phase 17] getAllGearHtml render failed:', e.message);
           // Generic message — internal errors can leak file paths /
@@ -1822,7 +1893,7 @@ async function startServer() {
       };
       context.getAllGearHtml = getAllGearHtml;
       globalThis.getAllGearHtml = getAllGearHtml;
-      console.log('[Phase 17] getAllGearHtml: real server-side impl wired (GearRepositoryInstance.getGearLibraryFull + AllGearManagerComponent.render)');
+      console.log('[Phase 17] getAllGearHtml: real server-side impl wired (GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier, see comment])');
     }
 
     // 9) getFavoritePlaces — Phase 16 backfill for the favourite-
@@ -1873,7 +1944,106 @@ async function startServer() {
       console.log('[Phase 16] getFavoritePlaces: real server-side impl wired (FavoritePlacesRepository.mjs.getAll — user-scoped via globalThis.currentUser)');
     }
 
-    console.log(`[Phase 6/13/14/15/16/17] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17: GearLogicService + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + AllGearManagerComponent.render) — 3 stubs + 5 real impls total`);
+    // 10) getUserProfileStats — Phase 19 backfill: convert from a
+    //     "missing from VM context" 500 to a real server-side impl.
+    //
+    //     Allowlisted in server/rpc-schemas.js line 90 as `z.tuple([])`
+    //     — i.e. no args. Called from public/index.html (~line 20184)
+    //     via `window.API.rpc('getUserProfileStats').then(stats =>
+    //     window._renderProfileStats(stats))`, with the result also
+    //     cached at `window._cachedProfileStats` for re-renders on
+    //     filter changes. The dashboard's `#stats-container` DOM is
+    //     the mount point.
+    //
+    //     The consumer (window._renderProfileStats) reads exactly
+    //     FOUR fields: engineRulesCount / tripsCount / favoritesCount /
+    //     gearCount. Missing fields would surface as NaN-clamped
+    //     "undefined" strings in the stats badge row, so we MUST
+    //     always include all four keys (zero defaults everywhere on
+    //     the failure path — graceful degradation over a 500).
+    //
+    //     Real impl (not a stub) because the query set is independent,
+    //     parallelizable, and all 4 data sources are already wired:
+    //     GearRepository (Phase 4) / FavoritePlacesRepository
+    //     (Phase 16) / raw db.collection. Matches the precedent of
+    //     hasUserGearData (Item 2 above) which is also a real impl
+    //     rather than a stub.
+    //
+    //     Arc (one Promise.all of 4 parallel reads):
+    //       a) engineRulesCount — `db.collection('gear_logic_rules')
+    //          .countDocuments({ userId, section: { $in: ['clothing',
+    //          'sleep'] } })`. Filter excludes `${section}_overrides`
+    //          packs so each user is counted per ACTUAL rule row —
+    //          the duplicateLogicRule handler (~line 2098) stores
+    //          both individual rule rows AND section-level override
+    //          packs in the same collection; we want only the
+    //          individual rules for the count. (Counting `key`-unique
+    //          rows wasn't possible without a stage-1 aggregation
+    //          because the same rule key appears once per sheet; the
+    //          $in:['clothing','sleep'] filter is the cheapest
+    //          equivalent that maps to "rule" rows in the live data.)
+    //       b) tripsCount — `db.collection('trip_logs')
+    //          .countDocuments({ userId })`. TripLogsRepository.mjs
+    //          itself is in the Phase-5 MIGRATED_FILES list but has
+    //          no count method today, so a raw countDocuments is the
+    //          cheapest user-scoped path. A future repo.countForUser
+    //          would be a 1-line drop-in replacement.
+    //       c) favoritesCount — `FavoritePlacesRepositoryInstance
+    //          .getAll()` is already user-scoped via _scopeFilter();
+    //          return `.length` of the array.
+    //       d) gearCount — `GearRepositoryInstance.getGearLibraryFull()`
+    //          returns the master-gear items post-filter (non-blank
+    //          names); `.length` of that array.
+    //
+    //     Per-user scope: read `globalThis.currentUser.id` (written
+    //     per request by the /api/rpc dispatcher's auth/scope step).
+    //     If unset (unauth probe or pre-dispatch path), return zeros
+    //     so the renderer sees the empty-stats UX rather than a throw.
+    //
+    //     Catch behavior: zero-everything on error (graceful). Matches
+    //     hasUserGearData's false-on-error pattern (Item 2). Throwing
+    //     here would surface as the catch-path "(...) not available
+    //     on the server runtime" toast in the dashboard, which is
+    //     worse UX than silently empty stats.
+    if (typeof context.getUserProfileStats !== 'function') {
+      const ZERO_STATS = { engineRulesCount: 0, tripsCount: 0, favoritesCount: 0, gearCount: 0 };
+      const getUserProfileStats = async () => {
+        try {
+          const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+          if (!userId) {
+            // Unauthenticated / pre-dispatch path — return the zeros
+            // object so any future caller that destructures these four
+            // fields gets stable 0 values, not TypeError-on-undefined.
+            return { ...ZERO_STATS };
+          }
+          const [rules, trips, favorites, gear] = await Promise.all([
+            context.db.collection('gear_logic_rules').countDocuments({
+              userId,
+              section: { $in: ['clothing', 'sleep'] }
+            }),
+            context.db.collection('trip_logs').countDocuments({ userId }),
+            context.FavoritePlacesRepositoryInstance.getAll(),
+            context.GearRepositoryInstance.getGearLibraryFull()
+          ]);
+          return {
+            engineRulesCount: typeof rules === 'number' ? rules : 0,
+            tripsCount: typeof trips === 'number' ? trips : 0,
+            favoritesCount: Array.isArray(favorites) ? favorites.length : 0,
+            gearCount: Array.isArray(gear) ? gear.length : 0
+          };
+        } catch (e) {
+          console.warn('[Phase 19] getUserProfileStats error:', e.message);
+          // Graceful degradation — see the catch-behavior comment
+          // above for why we don't rethrow.
+          return { ...ZERO_STATS };
+        }
+      };
+      context.getUserProfileStats = getUserProfileStats;
+      globalThis.getUserProfileStats = getUserProfileStats;
+      console.log('[Phase 19] getUserProfileStats: real server-side impl wired (4 parallel counts: engineRulesCount via gear_logic_rules.countDocuments({section: $in: clothing/sleep}), tripsCount via trip_logs.countDocuments, favoritesCount via FavoritePlacesRepositoryInstance.getAll().length, gearCount via GearRepositoryInstance.getGearLibraryFull().length)');
+    }
+
+    console.log(`[Phase 6/13/14/15/16/17/19/20] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17/18/20: GearLogicService.mjs + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier]); getUserProfileStats (Phase 19: 4 parallel counts)); GearLogicService migrated classic.js → .mjs (Phase 20: SLEEP_MODE_COMFORT imported from Config.mjs, getAlternatives + getLogicManagerHtml dropped as dead code) — 3 stubs + 7 real impls total`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);
