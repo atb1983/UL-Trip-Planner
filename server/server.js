@@ -231,6 +231,44 @@ function loadScripts() {
       // populated globalThis.SkyTimelineUI) rather than at module-
       // evaluation time (when SkyTimelineUI would still be undefined).
       'AstroEvaluator.js',          // → AstroEvaluator.mjs
+      // Phase 22: Server-side service modules migrated classic .js ➔ .mjs
+      // (single atomic phase covering all remaining root-level classic-
+      // script server-side modules — the final sweep). Pattern: same
+      // as Phases 5/6/20/21: .mjs is the canonical; classic .js is kept
+      // on disk in defensive-excluded state. The MIGRATED_FILES loop
+      // below mirrors each .mjs's named export(s) onto context +
+      // globalThis so any other .mjs file can use them via bare
+      // globalThis reads AND any future undiscovered classic-script
+      // caller would still find them on context (defensive against
+      // the Phase-17 audit-miss class). Bare-identifier consumers for
+      // each: AllGearManagerComponent→none (pure render fn),
+      // ApiKeyManager→window.ApiKeyManager (browser-only — already
+      // excluded pre-Phase-22), GearLogicManagerComponent→APP_CONSTANTS,
+      // MissionPlanner→MissionWindowService (Phase 5 .mjs),
+      // ServiceRegistry (Phase 18 bridge), CommonUtils (Phase 18.2
+      // bridge), WarningService (Phase 21b .mjs, mirrored as
+      // globalThis.WarningService via the same loop), AstroEventsService,
+      // WeatherInteractor, EnvironmentUtils, etc. — all resolved at
+      // CALL time inside method bodies (not at module evaluation time),
+      // so the order in which loadScripts() runs vs the MIGRATED_FILES
+      // loop completes is irrelevant.
+      //
+      // ApiKeyManager.js + PluginsPresenter.js were ALREADY in the
+      // excluded Set before Phase 22 (they reference `window.*` for
+      // browser exposure, were excluded pre-GAS-removal so the VM
+      // didn't try to evaluate them). Phase 22 adds the .mjs as the
+      // canonical and leaves the old excluded entries in place —
+      // they're harmless duplicates of the new commented entries
+      // below (Set dedup makes them a single skip-rule either way).
+      'AllGearManagerComponent.js',
+      'GearLogicManagerComponent.js',
+      'MissionPlanner.js',
+      'SituationReportPresenter.js',
+      'SituationReportView.js',
+      'SkyTimelineUI.js',
+      'WeatherCoordinator.js',
+      'WeatherProcessingService.js',
+      'WeatherService.js',
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
@@ -1460,6 +1498,44 @@ async function startServer() {
       'JournalService',
       // Phase 21d: AstroEvaluator — single named export.
       'AstroEvaluator',
+      // Phase 22: Server-side service modules (the final sweep).
+      // Each library below contributes 1+ named exports that the
+      // mirror loop mirrors onto context + globalThis.
+      //   AllGearManagerComponent → exports `var Component_AllGearManager`
+      //     (legacy identifier kept for AppGlobals.js's pre-GAS refs;
+      //     read as `context.Component_AllGearManager.render(...)`).
+      //   ApiKeyManager → exports `const ApiKeyManager` (browser
+      //     shim, exposed via window.ApiKeyManager at runtime via
+      //     consumers; the .mjs export is what the MIGRATED_FILES
+      //     loop carries).
+      //   GearLogicManagerComponent → exports `var GearLogicManagerComponent`
+      //   MissionPlanner → exports `var MissionPlanner` (class) +
+      //     `function calculateMissionScore` (top-level fn).
+      //   PluginsPresenter → exports `const PluginsPresenter`.
+      //   SituationReportPresenter → exports `const SituationReportPresenter`.
+      //   SituationReportView → exports `const SituationReportView`.
+      //   SkyTimelineUI → exports `const SkyTimelineUI`.
+      //   WeatherCoordinator → exports `const WeatherCoordinator`.
+      //   WeatherProcessingService → exports
+      //     `const FALLBACK_WEATHER_GEAR_CONFIG` (data) +
+      //     `const WeatherProcessingService` (3 helpers
+      //     _wgearResolveThreshold/_wgearResolveKeywords/_wgearPathToMetric
+      //     stay module-scoped private to the .mjs).
+      //   WeatherService → exports 3 classes
+      //     (BaseWeatherProvider / OpenWeatherMapProvider /
+      //     MockWeatherProvider) + 2 consts (MANUAL_TEMP_BUCKETS,
+      //     WeatherInteractor).
+      'AllGearManagerComponent',
+      'ApiKeyManager',
+      'GearLogicManagerComponent',
+      'MissionPlanner',
+      'PluginsPresenter',
+      'SituationReportPresenter',
+      'SituationReportView',
+      'SkyTimelineUI',
+      'WeatherCoordinator',
+      'WeatherProcessingService',
+      'WeatherService',
     ];
     for (const name of MIGRATED_FILES) {
       const mod = await import(`../${name}.mjs`);
