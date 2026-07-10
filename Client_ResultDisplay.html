@@ -728,7 +728,17 @@ function globalUpdateTrendsCard(r) {
  * and background footer updates.
  */
 function _getGearSectionsConfig(r) {
-  const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+  // Phase 34 — defensive `.toLowerCase()` coercion. The prior
+  // `(r.duration || "").toLowerCase()` only handled FALSY values;
+  // a TRUTHY non-string server response (number, object, boolean)
+  // bypasses the `||` fallback and throws TypeError mid-render.
+  // `String(...)` coerces any JSON-shaped value to a stable
+  // string primitive (`'6'`, `'[object Object]'`, etc.), then
+  // lowercases — preserves the `'overnight'` → true semantic for
+  // valid string responses and degrades unrecognized shapes to
+  // false (the Sleep System section just doesn't render) instead
+  // of crashing the entire Briefing/Gear render path.
+  const isOvernight = String(r.duration || "").toLowerCase() === 'overnight';
   return [
     {
       id: 'out-cloth', cardId: 'clothing-card', key: 'clothing', visible: true,
