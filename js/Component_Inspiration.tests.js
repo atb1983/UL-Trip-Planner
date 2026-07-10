@@ -75,7 +75,7 @@ const sandbox = {
   THEME: { GEAR_CATEGORIES: { 'navigation': { color: '#3498db' } } }
 };
 vm.createContext(sandbox);
-const source = fs.readFileSync(path.join(__dirname, '..', 'Component_Inspiration.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'Component_Inspiration.mjs'), 'utf8');
 // The source declares `InspirationComponent` with `const`, which is
 // captured by the SCRIPT's lexical scope only (per Node's vm semantics);
 // it does NOT propagate to the contextObject (sandbox). To make the

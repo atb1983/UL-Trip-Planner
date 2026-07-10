@@ -1061,7 +1061,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 Pack List Optimizer custom-state removed', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const glm = fs.readFileSync(path.join(__dirname, '..', 'GearLogicManagerComponent.js'), 'utf8');
+    const glm = fs.readFileSync(path.join(__dirname, '..', 'GearLogicManagerComponent.mjs'), 'utf8');
 
     // A. The chip element is GONE from the rendered HTML. The
     // earlier replacement kept a hidden placeholder span
@@ -1197,14 +1197,25 @@ async function runTests() {
     } else {
       parseFailures.push('Component_LogicTuner.html (no <script> block found — file was emptied?)');
     }
-    // 2. GearLogicManagerComponent.js — the JS file also touched by
-    //    Phase 14. Parse it as a whole unit; it's plain JS, no
-    //    template-literal HTML concerns.
-    const glmSrc = fs.readFileSync(path.join(projectRoot, 'GearLogicManagerComponent.js'), 'utf8');
-    try {
-      new Function(glmSrc);
-    } catch (e) {
-      parseFailures.push('GearLogicManagerComponent.js (' + e.message + ')');
+    // 2. GearLogicManagerComponent.mjs — the canonical gear-manager
+    //    file (Phase 8b retired the .js mirror; this is the ESM
+    //    canonical). `new Function()` cannot parse ESM `export` /
+    //    `import` keywords, so we shell out to `node --check` which
+    //    uses Node's real ESM parser. spawnSync avoids a full module
+    //    load (no transitive imports), so the guard stays fast.
+    const { spawnSync } = require('child_process');
+    const glmCheck = spawnSync(
+      process.execPath,
+      ['--check', 'GearLogicManagerComponent.mjs'],
+      { cwd: projectRoot, encoding: 'utf8' }
+    );
+    if (glmCheck.status !== 0 || glmCheck.error) {
+      const errMsg = glmCheck.error
+        ? `spawn failed: ${glmCheck.error.code || glmCheck.error.message || 'unknown'}`
+        : glmCheck.signal
+          ? `signal ${glmCheck.signal}`
+          : (glmCheck.stderr || glmCheck.stdout || '').trim() || `exit ${glmCheck.status}`;
+      parseFailures.push('GearLogicManagerComponent.mjs (parse error: ' + errMsg + ')');
     }
     t.assert(parseFailures.length === 0,
       'Phase-14-touched files parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
@@ -1394,7 +1405,7 @@ async function runTests() {
     const projRoot3 = path3.join(__dirname, '..');
     const sources = [
       { rel: 'Component_GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
-      { rel: 'GearLogicManagerComponent.js',      minOccurrences: 1 }, // 1 call site
+      { rel: 'GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
       { rel: 'Component_LogicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
     ];
 
@@ -1475,7 +1486,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 19 Item Pack Optimiser Tour migration', async (t) => {
     const fs19 = require('fs');
     const path19 = require('path');
-    const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'GearLogicManagerComponent.js'), 'utf8');
+    const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'GearLogicManagerComponent.mjs'), 'utf8');
 
     // String-/comment-aware bracket helper shared with the Phase 18.4
     // group below. Walks forward from `openIdx` (which points at an

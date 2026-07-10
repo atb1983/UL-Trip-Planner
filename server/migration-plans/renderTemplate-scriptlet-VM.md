@@ -130,3 +130,17 @@ Each PR is independently mergeable — the shim still works at every step, so ro
 - `server/server.js`'s `renderTemplate` function declaration (top of file, ~80 LOC).
 - `JournalService.mjs#generateSocialShareHtml` (the lone runtime consumer of `HtmlService`).
 - `SocialShareCard.html` (the lone template that has a `<? var … for … ?>` loop block).
+
+---
+
+## Phase 8b update (2026-07-10) — `.js` mirror retired
+
+The Phase 22 retroactive-cleanup left `server/render-template-string.js` as a mirror of `server/render-template-string.mjs`. Phase 8b retires the `.js` mirror:
+
+- **Deleted**: `server/render-template-string.js` (197 LOC mirror)
+- **Migrated**: `JournalService.mjs:34` `from './server/render-template-string.js'` → `from './server/render-template-string.mjs'`
+- **Verified**: zero orphan refs after deletion; `node --check JournalService.mjs` passes
+
+The Step A + B implementation in `server/render-template-string.mjs` referenced by this plan is now the canonical surface, and the future Step D work (drop `HtmlService`) continues against the `.mjs` alone. The mirror-pair detector `scripts/check-mirror-pairs.mjs --strict` now exits 0 with only `PluginsPresenter.{js,mjs}` remaining (the `.js` is Vite-canonical per `vite.config.mjs` `staticFilesPlugin`). Follow-up: `PluginsPresenter.mjs` retirement is out of scope for Phase 8b (it's a separate decision because the `.js` is the canonical browser form, not a mirror).
+
+See ARCHITECTURE.md §10 row 8b (now ✅ SHIPPED) for the parallel/co-located roster of `GearLogicManagerComponent.js`, `AdviceEngine.js`, `Component_Inspiration.js`, and `WeatherProcessingService.js` retirements in the same Phase 8b pass (~4,747 lines total duplication removed across the 5 files).

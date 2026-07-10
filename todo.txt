@@ -2,12 +2,8 @@
 
 - audit every single page and see if we can mark them as complete finally
 - audit the json5 files can we improve the calculations or add more information there?
-- why do we have js files and mjs ? 
 - create more tests before refactoring those god files
 
-
-
-[node] (node:21035) Warning: `--localstorage-file` was provided without a valid path
 
  - verify domain (resend)
  - do not allow to sign in without a verified account

@@ -266,6 +266,47 @@
    *   Step 3 (Details): Product URL, Image URL, Description, Tags
    */
 
+  /**
+   * Phase 43 PR-N — Activate a FocusTrap on the gear-edit modal so it climbs
+   * to the top of the FocusTrap LIFO stack. Without this, a parent modal's
+   * already-active trap (e.g. All Gear Manager) yanks focus back from this
+   * modal's inputs via its capture-phase focusin listener, blocking typing.
+   * The console.warn calls surface the silent-failure modes that hid this
+   * bug originally — anyone seeing typing regress can find the root cause
+   * in DevTools without bisecting the code.
+   *
+   * Defined on `window` to match this file's `window.foo = function...` pattern
+   * so readers don't assume false privacy. The once-per-session flags prevent
+   * log spam when `focus-trap.mjs` genuinely fails to load (50 modal opens
+   * would otherwise emit 50 identical warnings).
+   */
+  window._setupGearModalFocusTrap = function (overlay) {
+    if (!overlay || overlay.__focusTrap) return;
+    try {
+      if (typeof window.FocusTrap === 'function') {
+        overlay.__focusTrap = new window.FocusTrap(overlay);
+        overlay.__focusTrap.activate();
+      } else if (!window._phase43FocusTrapMissingWarned) {
+        window._phase43FocusTrapMissingWarned = true;
+        // focus-trap.mjs is an ESM module; on rare async loads it may not
+        // be ready when this modal opens. Surface once so future regressions
+        // are debuggable instead of silently broken.
+        console.warn('[gear-modal] FocusTrap not loaded — focus-conflict may reappear on parent modal');
+      }
+    } catch (e) {
+      if (!window._phase43FocusTrapActivateFailedWarned) {
+        window._phase43FocusTrapActivateFailedWarned = true;
+        console.warn('[gear-modal] FocusTrap activate failed; typing may regress', e);
+      }
+    }
+  };
+
+  /** Phase 43 PR-N — Pop the FocusTrap and restore parent control. */
+  window._releaseGearModalFocusTrap = function (overlay) {
+    if (!overlay || !overlay.__focusTrap) return;
+    try { overlay.__focusTrap.deactivate(); } catch (_e) { /* already detached */ }
+    delete overlay.__focusTrap;
+  };
   const GEAR_EDIT_CATEGORIES = [
     "Active Layer (Moving) 🏃",
     "Carry (Stops / Static) ⛺",
@@ -954,6 +995,7 @@
     }
 
     topDoc.body.appendChild(overlay);
+    _setupGearModalFocusTrap(overlay);
 
     // Respect dismissed hint preference
     if (typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('emc-hint-dismissed') === '1') {
@@ -993,6 +1035,7 @@
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-edit-modal-overlay');
     if (!overlay) return;
+    _releaseGearModalFocusTrap(overlay);
     overlay.style.opacity = '0';
     overlay.style.pointerEvents = 'none';
     setTimeout(() => overlay.remove(), 300);
@@ -1305,6 +1348,7 @@
     }
 
     topDoc.body.appendChild(overlay);
+    _setupGearModalFocusTrap(overlay);
     setTimeout(function () {
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
@@ -1453,6 +1497,7 @@
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
     if (!overlay) return;
+    _releaseGearModalFocusTrap(overlay);
     overlay.style.opacity = '0';
     overlay.style.pointerEvents = 'none';
     setTimeout(function () { overlay.remove(); }, 300);

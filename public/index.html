@@ -4070,6 +4070,278 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     gap: 4px;
   }
 
+
+  /* Phase 41 PR-N — Settings gear + refresh button + demo badge.
+     Settings is absolute top-right of the card (mirrors the existing
+     .insp-badge asymmetric identity accent at top-left). Refresh is a
+     quiet action pill below the card. Demo badge reuses the same
+     yellow tint vocabulary as the existing "missing key" UI. */
+  .insp-settings-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .insp-settings-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08) rotate(35deg);
+  }
+  .insp-settings-btn:active { transform: scale(0.95); }
+  .insp-settings-btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.7);
+    outline-offset: 2px;
+  }
+  .insp-demo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: rgba(241, 196, 15, 0.18);
+    border: 1px solid rgba(241, 196, 15, 0.45);
+    color: #f1c40f;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    z-index: 2;
+    cursor: help;
+    align-self: center;
+    margin-top: 2px;
+  }
+  .insp-action-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .insp-refresh-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ccc;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    font-family: inherit;
+  }
+  .insp-refresh-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.32);
+    transform: translateY(-1px);
+  }
+  .insp-refresh-btn:disabled,
+  .insp-refresh-btn[aria-busy="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .insp-refresh-btn:focus-visible {
+    outline: 2px solid var(--accent, #3498db);
+    outline-offset: 2px;
+  }
+
+  /* Phase 42 PR-N — Long-press category popover. Anchored above the
+     refresh button via position:absolute on a body-appended element
+     (created lazily by _inspirationEnsurePopoverEl). z-index 9999 sits
+     above card chrome but below web-app modals (10002), respecting
+     modal-stacking invariants. The refresh button itself gets touch-
+     action + user-select hardening so the native long-press / system
+     magnifier doesn't hijack the gesture on iOS Safari. */
+  .insp-refresh-btn {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .insp-cat-popover {
+    position: absolute;
+    z-index: 9999;
+    min-width: 220px;
+    background: rgba(20, 20, 20, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    animation: inspPopoverIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  @keyframes inspPopoverIn {
+    from { opacity: 0; transform: translateY(6px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .insp-cat-popover-title {
+    font-size: 9px;
+    font-weight: 900;
+    color: #aaa;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 6px 10px 4px 10px;
+  }
+  .insp-cat-popover-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    color: #eee;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    transition: background 0.15s ease;
+  }
+  .insp-cat-popover-item:hover,
+  .insp-cat-popover-item:focus-visible {
+    background: rgba(52, 152, 219, 0.22);
+    color: #fff;
+    outline: none;
+  }
+  .insp-cat-popover-item-icon {
+    font-size: 16px;
+    width: 22px;
+    text-align: center;
+  }
+  .insp-cat-popover-item-label {
+    flex: 1;
+  }
+  .insp-cat-popover-sep {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 4px 2px;
+  }
+  /* Phase 40 PR-N — slightly larger + width-bounded so the CTA
+     reads as a real primary action under centered copy. Width caps
+     at 80% so 3-line copy doesn't push it off-card. */
+
+  /* Phase 41 PR-N — Settings gear + refresh button + demo badge.
+     Settings: absolute top-right of the card (mirrors the existing
+     .insp-badge asymmetric identity accent at top-left). Refresh:
+     quiet action pill below the card. Demo badge: same yellow tint
+     vocabulary as the existing "missing key" UI. */
+  .insp-settings-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .insp-settings-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08) rotate(35deg);
+  }
+  .insp-settings-btn:active { transform: scale(0.95); }
+  .insp-settings-btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.7);
+    outline-offset: 2px;
+  }
+  .insp-demo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: rgba(241, 196, 15, 0.18);
+    border: 1px solid rgba(241, 196, 15, 0.45);
+    color: #f1c40f;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    z-index: 2;
+    cursor: help;
+    align-self: center;
+    margin-top: 2px;
+  }
+  .insp-action-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .insp-refresh-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ccc;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    font-family: inherit;
+  }
+  .insp-refresh-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.32);
+    transform: translateY(-1px);
+  }
+  .insp-refresh-btn:disabled,
+  .insp-refresh-btn[aria-busy="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .insp-refresh-btn:focus-visible {
+    outline: 2px solid var(--accent, #3498db);
+    outline-offset: 2px;
+  }
+
   .insp-cta-btn {
     background: rgba(52, 152, 219, 0.32);
     backdrop-filter: blur(8px);
@@ -4093,10 +4365,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     max-width: 80%;
     margin-top: 2px;
   }
-  .insp-cta-btn:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-  }
 
   .featured-inspiration-card:hover .insp-cta-btn {
     background: var(--accent);
@@ -4105,6 +4373,15 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
   }
 
+  /* Phase 40 PR-N — Centered hero layout.
+     Rationale: the previous row layout anchored text left and the
+     CTA far-right, which read as "everything moved to the left"
+     on cards with shorter copy (e.g. CE Iberian trips). This block
+     flips the text container to a centered column, drops the
+     parallel row gap, and promotes the InspCta into a wider
+     stacked pill below the copy. The badge stays absolute
+     top-left as a deliberate asymmetric identity accent — moving
+     it would erode it as a recognition marker. */
   .featured-inspiration-card {
     width: 100%;
     box-sizing: border-box;
@@ -4140,6 +4417,11 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     justify-content: flex-end;
     gap: 10px;
   }
+
+  /* Phase 40 PR-N — inner stacked blocks (text + fromTo) and the
+     pill row always render centered/tight, regardless of pill
+     count. flex-wrap lets long pill lists corner-wrap to a second
+     row without overflowing horizontally. */
   .insp-text-block {
     width: 100%;
     text-align: center;
@@ -4354,6 +4636,278 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
    * (badges, text container, CTA button, travel pills) so the card visually
    * matches the original server-rendered design.
    */
+
+  // ─── Phase 41 PR-N: permission checks for the demo badge ───────────────
+  // Run at render time so the badge always tracks the latest state.
+  function _inspirationCheckHasNasaKey() {
+    if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+      // The astro plugin's catalog id varies; probe likely candidates so
+      // the demo badge disappears the moment any one reports demo:false.
+      const candidates = ['astronomy', 'celestial', 'nasa', 'astro'];
+      for (let i = 0; i < candidates.length; i++) {
+        const s = window.PluginKeyAvailability.computeStatus(candidates[i]);
+        if (s && typeof s === 'object' && s.demo === false) return true;
+      }
+      return false;
+    }
+    const cached = window.currentPluginsApiKeys || {};
+    return !!(cached.nasa || cached.astronomy);
+  }
+
+  function _inspirationCheckHasGeoCoords() {
+    // Canonical write path: Component_LocationInput writes JSON to
+    // localStorage.user_location_coords. Any object with two in-range
+    // numeric fields (typeof number already excludes null) counts as
+    // "has geo".
+    try {
+      const raw = localStorage.getItem('user_location_coords');
+      if (!raw || raw === 'null') return false;
+      const c = JSON.parse(raw);
+      if (!c || typeof c !== 'object') return false;
+      return typeof c.lat === 'number'
+        && typeof c.lon === 'number'
+        && Math.abs(c.lat) <= 90
+        && Math.abs(c.lon) <= 180;
+    } catch (_e) { return false; }
+  }
+
+  // ─── Phase 42 PR-N: long-press category picker on the refresh button ──
+  // Phase 41 wired the refresh button. Phase 42 makes it gesture-aware:
+  // 600ms hold = open a category picker that constrains the next re-roll.
+  // Quick click preserves existing behaviour (full-pool re-roll). Right-
+  // click and Shift+Enter are keyboard / non-touch-pointer fallbacks.
+
+  // Canonical category table. Single source of truth for both the picker
+  // menu AND the generation filter — edits here rewire both at once.
+  const _InspirationCategories = [
+    { key: 'celestial', label: 'Celestial Windows', icon: '🌌',
+      badges: ['CELESTIAL WINDOW'],
+      isEnabled: function () { return localStorage.getItem('insp_celestial') !== 'false'; } },
+    { key: 'moon', label: 'Moon Phases', icon: '🌙',
+      badges: ['NEW MOON', 'FULL MOON', 'QUARTER MOON'],
+      isEnabled: function () { return localStorage.getItem('insp_moon') !== 'false'; } },
+    { key: 'discover', label: 'Discover Places', icon: '🚀',
+      badges: ['NEW FRONTIER', 'RURAL AWARENESS'],
+      isEnabled: function () { return localStorage.getItem('insp_discovery') !== 'false'; } },
+    { key: 'adventure', label: 'Adventure', icon: '🏔',
+      badges: ['MOUNTAIN MISSION', 'LOCAL EXPLORATION'],
+      isEnabled: function () { return localStorage.getItem('insp_activities') !== 'false'; } },
+    { key: 'photo', label: 'Photography', icon: '📸',
+      badges: ['GOLDEN HOUR', 'BLUE HOUR', 'SPRING BLOOMS', 'SUMMER LIGHT', 'AUTUMN COLOURS', 'WINTER CONTRAST'],
+      // No dedicated `insp_photo` flag — photo is enabled whenever there's
+      // any cached place for the inspiration system to point at.
+      isEnabled: function () {
+        try {
+          const keys = ['insp_cache_favorites', 'insp_cache_nearby'];
+          for (let i = 0; i < keys.length; i++) {
+            const arr = JSON.parse(localStorage.getItem(keys[i]) || '[]');
+            if (Array.isArray(arr) && arr.length > 0) return true;
+          }
+        } catch (_e) {}
+        return false;
+      } },
+    { key: 'wisdom', label: 'Wisdom', icon: '💡',
+      badges: ['ULTRALIGHT WISDOM'],
+      isEnabled: function () { return localStorage.getItem('insp_tips') !== 'false'; } },
+  ];
+
+  function _inspirationCategoryByKey(key) {
+    return _InspirationCategories.find(function (c) { return c.key === key; }) || null;
+  }
+
+  function _inspirationGetEnabledCategories() {
+    return _InspirationCategories.filter(function (c) {
+      try { return c.isEnabled(); } catch (_e) { return false; }
+    });
+  }
+
+  // Lazily creates a singleton body-appended popover. The element is
+  // reused across opens so we don't leak DOM nodes across re-renders.
+  function _inspirationEnsurePopoverEl() {
+    let el = document.getElementById('insp-cat-popover');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'insp-cat-popover';
+    el.className = 'insp-cat-popover';
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', 'Inspiration category picker');
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function _inspirationShowCategoryPopover(anchorBtn) {
+    const enabledCats = _inspirationGetEnabledCategories();
+    if (enabledCats.length < 2) {
+      // Degenerate case: <2 categories enabled → pick is meaningless.
+      // Emit a discrete toast so the user knows the gesture registered
+      // but the menu state is too narrow.
+      if (window.globalShowToast) window.globalShowToast('Long-press is enabled but only 1 idea type is on — try Preferences → Inspiration', 'info');
+      return;
+    }
+    const pop = _inspirationEnsurePopoverEl();
+    pop.innerHTML =
+      '<div class="insp-cat-popover-title">Roll a specific idea</div>' +
+      enabledCats.map(function (c) {
+        return '<button type="button" role="menuitem" class="insp-cat-popover-item" data-cat="' + c.key + '">' +
+               '<span class="insp-cat-popover-item-icon">' + c.icon + '</span>' +
+               '<span class="insp-cat-popover-item-label">' + c.label + '</span>' +
+               '</button>';
+      }).join('') +
+      '<div class="insp-cat-popover-sep"></div>' +
+      '<button type="button" role="menuitem" class="insp-cat-popover-item" data-cat="random">' +
+      '<span class="insp-cat-popover-item-icon">🎲</span>' +
+      '<span class="insp-cat-popover-item-label">Any idea type</span>' +
+      '</button>';
+    // Position above the anchor button (10px gap, centred horizontally
+    // with viewport-left clamping so we don't overflow on small screens).
+    // Phase 42 PR-N (patch v2): pull the element out of display:none FIRST
+    // so offsetWidth/offsetHeight resolve to real pixel values (the v1
+    // sequence returned 0×0 because measurements ran while the popover was
+    // still hidden, then never recomputed before show). visibility:hidden
+    // keeps the box painted off-screen so no flash is visible.
+    pop.style.display = 'flex';
+    pop.style.visibility = 'hidden';
+    const popWidth = pop.offsetWidth || 220;
+    const popHeight = pop.offsetHeight;
+    const rect = anchorBtn.getBoundingClientRect();
+    const viewportW = document.documentElement.clientWidth || window.innerWidth;
+    // Horizontal: centre on the button, but clamp inside [8, viewportW - popWidth - 8].
+    const leftPx = Math.max(8, Math.min(viewportW - popWidth - 8, Math.round(rect.left + rect.width / 2 - popWidth / 2)));
+    const topPx = Math.max(8, Math.round(window.scrollY + rect.top - popHeight - 10));
+    pop.style.visibility = 'visible';
+    pop.style.left = leftPx + 'px';
+    pop.style.top = topPx + 'px';
+    // Wire item click handlers (rebound per open since innerHTML is regenerated).
+    // Phase 42 PR-N (patch v2): NodeList supports forEach directly now
+    // (drops the legacy `Array.prototype.forEach.call` boilerplate).
+    pop.querySelectorAll('.insp-cat-popover-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const catKey = btn.getAttribute('data-cat');
+        _inspirationCloseCategoryPopover();
+        // Mirror the inline-onclick aria-busy toggle so long-press picks
+        // ALSO show the visual disabled state (the inline onclick path
+        // sets aria-busy on the button that fires the click; programmatic
+        // globalRefreshInspiration bypasses that wiring entirely).
+        const _refreshBtn = document.querySelector('.insp-refresh-btn');
+        if (_refreshBtn) {
+          _refreshBtn.setAttribute('aria-busy', 'true');
+          setTimeout(function () { _refreshBtn.removeAttribute('aria-busy'); }, 2500);
+        }
+        if (window.globalRefreshInspiration) {
+          window.globalRefreshInspiration(null, catKey === 'random' ? null : catKey);
+        }
+      });
+    });
+    // Trap focus to first menu item for keyboard users.
+    setTimeout(function () {
+      const first = pop.querySelector('.insp-cat-popover-item');
+      if (first) first.focus();
+    }, 0);
+  }
+
+  function _inspirationCloseCategoryPopover() {
+    const el = document.getElementById('insp-cat-popover');
+    if (el) el.style.display = 'none';
+  }
+
+  // Bind gesture handlers ONCE on #inspiration-slot. Delegation lets the
+  // refresh button render fresh on every inspiration refresh without us
+  // needing to re-bind each time.
+  function _inspirationInitLongPressHandlers() {
+    const slot = document.getElementById('inspiration-slot');
+    if (!slot || slot._inspLpBound) return;
+    slot._inspLpBound = true;
+
+    let pressTimer = null;
+    let pressOrigin = null;
+    const cancelPress = function () {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      pressOrigin = null;
+    };
+
+    // pointerdown: primary-only, store origin, start 600ms timer.
+    slot.addEventListener('pointerdown', function (e) {
+      const btn = e.target && e.target.closest && e.target.closest('.insp-refresh-btn');
+      if (!btn) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return; // primary only
+      // Phase 42 PR-N (patch v2): drop passive:true on pointerdown so we
+      // can preventDefault the browser's long-press overlay (text-selection
+      // magnifier on Android, etc.). CSS `touch-action: manipulation` +
+      // `-webkit-touch-callout: none` already cover iOS Safari.
+      e.preventDefault();
+      cancelPress();
+      // Phase 42 PR-N (patch v2): live-button refresh in the timer —
+      // if the captured `btn` was detached during the 600ms hold (rare
+      // re-render race from another action), re-query the live refresh
+      // button before opening.
+      pressOrigin = { x: e.clientX, y: e.clientY };
+      pressTimer = setTimeout(function () {
+        pressTimer = null;
+        pressOrigin = null;
+        let liveBtn = btn;
+        if (!liveBtn.isConnected) {
+          liveBtn = slot.querySelector('.insp-refresh-btn');
+          if (!liveBtn) return;
+        }
+        _inspirationShowCategoryPopover(liveBtn);
+      }, 600);
+    }, { passive: false });
+
+    // End / cancel / leave: clean up timer so quick click stays a click.
+    slot.addEventListener('pointerup', cancelPress);
+    slot.addEventListener('pointercancel', cancelPress);
+    slot.addEventListener('pointerleave', cancelPress);
+
+    // Moving >10px = scrolling, not a long-press intent.
+    slot.addEventListener('pointermove', function (e) {
+      if (!pressOrigin) return;
+      const dx = e.clientX - pressOrigin.x;
+      const dy = e.clientY - pressOrigin.y;
+      if (dx * dx + dy * dy > 100) cancelPress(); // 10px threshold
+    }, { passive: true });
+
+    // Right-click (desktop) / two-finger tap (Mac) on the refresh button
+    // opens the same popover. preventDefault stops the native context menu.
+    slot.addEventListener('contextmenu', function (e) {
+      const btn = e.target && e.target.closest && e.target.closest('.insp-refresh-btn');
+      if (!btn) return;
+      e.preventDefault();
+      _inspirationShowCategoryPopover(btn);
+    });
+
+    // Keyboard escape hatch: Shift+Enter or Alt+Enter on focused refresh
+    // button opens the popover. Plain Enter still triggers a normal re-roll.
+    slot.addEventListener('keydown', function (e) {
+      const btn = e.target && e.target.closest && e.target.closest('.insp-refresh-btn');
+      if (!btn) return;
+      if (e.key === 'Enter' && (e.shiftKey || e.altKey)) {
+        e.preventDefault();
+        _inspirationShowCategoryPopover(btn);
+      }
+    });
+
+    // Click outside the popover dismisses it.
+    document.addEventListener('mousedown', function (e) {
+      const el = document.getElementById('insp-cat-popover');
+      if (!el || el.style.display === 'none') return;
+      if (el.contains(e.target)) return;
+      _inspirationCloseCategoryPopover();
+    }, true);
+
+    // Escape key dismisses an open popover.
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') _inspirationCloseCategoryPopover();
+    });
+  }
+
+  // Init at boot OR after DOM ready, whichever fires first.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _inspirationInitLongPressHandlers);
+  } else {
+    _inspirationInitLongPressHandlers();
+  }
+
   function _renderInspirationCardHtml(choice) {
     if (!choice) return '';
     // Phase 39 PR-N (closing pass): escape user-facing fields to prevent
@@ -4389,9 +4943,32 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     // window stash is the pragmatic bridge. The choice is overwritten on
     // every render so a stale value can't survive a new card generation.
     window.__lastInspirationChoice = choice;
+    const _needsNasa = !!choice.requiresNasa;
+    const _needsGeo = !!choice.requiresGeo;
+    const _hasNasa = _inspirationCheckHasNasaKey();
+    const _hasGeo = _inspirationCheckHasGeoCoords();
+    const _showDemo = (_needsNasa && !_hasNasa) || (_needsGeo && !_hasGeo);
+    const _demoReason = (_needsNasa && !_hasNasa) ? 'Missing NASA API key'
+                       : (_needsGeo && !_hasGeo) ? 'Missing geolocation'
+                       : '';
+    // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
+    // onclick attribute are safe because the attribute is double-quoted.
+    const _settingsBtnHtml = '<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>';
+    const _demoBadgeHtml = _showDemo
+      ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
+      : '';
+
+    // Phase 40 PR-N — centered-hero markup. Stacked column:
+    //   1. text copy (15px, centered)
+    //   2. from-to microcopy (9px uppercase, centered, conditional)
+    //   3. centered pill row (wraps cleanly on narrow viewports)
+    //   4. prominent CTA pill below (140-80% width, justified-center)
+    // The previous row layout anchored copy left + CTA right which
+    // read as "everything moved left" on cards with short copy.
     return (
       '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
-        '<div class="insp-badge">' + badge + '</div>' +
+        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml +
+          '<div class="insp-badge-spacer" style="height: 4px;"></div>' +
         '<div class="insp-text-container">' +
           '<div class="insp-text-block" style="font-size: 15px; line-height: 1.4; color: #fff;">' + (choice.text || '') + '</div>' +
           (fromTo ? '<div class="insp-text-block" style="font-size: 9px; opacity: 0.65; letter-spacing: 1px; text-transform: uppercase; color: #c8d3e1;">' + fromTo + '</div>' : '') +
@@ -4401,8 +4978,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
             '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
           '</div>' +
           '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>' +
+        _demoBadgeHtml +
         '</div>' +
-      '</div>'
+      '</div>' +
+      '<div class="insp-action-bar"'+">' +
+        '<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>' +
+      '</div>' +
     );
   }
 
@@ -4458,7 +5039,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   // The gear icon in Component_Inspiration.js now opens Preferences and lands
   // on sec-inspiration instead of mounting this dialog.
 
-  window.globalGenerateInspiration = function(hasLastAdventure, force = false) {
+  window.globalGenerateInspiration = function(hasLastAdventure, force = false, forceCategory = null) {
+    // Phase 42 PR-N — forward forceCategory through the helper that
+    // consults the cache. Mirrors `_inspirationCategoryByKey` filtering in
+    // the picker. Existing callers (1-2 args) see forceCategory === null
+    // and continue with full-pool re-rolls as before.
+
     const container = document.getElementById('dashboard-inspiration-container');
     const inspSlot = document.getElementById('inspiration-slot');
     if (!container || !inspSlot) return;
@@ -4564,7 +5150,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           badge: '🔥 CELESTIAL WINDOW', icon: '🌌', time: '1', activity: actType,
           img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
           text: `Hey! Wanna try to view ${imminentAstro.name}? Let's plan a <span class="insp-highlight-val">${randomDist}km</span> session near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>!`,
-          place: target, weight: astroWeight
+          place: target, weight: astroWeight, requiresNasa: true
         });
       }
 
@@ -4593,7 +5179,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
             badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
             img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
             text: `Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">${randomDist}km</span> starlight walk near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
-            place: target, weight: moonWeight
+            place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isFullMoon) {
           const actType = 'Hiking 🏔️';
@@ -4608,7 +5194,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
             badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
             img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
             text: `Hey! The full moon is perfect for a <span class="insp-highlight-val">${randomDist}km</span> night hike near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>! No headlamp needed.`,
-            place: target, weight: moonWeight
+            place: target, weight: moonWeight, requiresNasa: true
           });
         } else if (isQuarterMoon) {
           const actType = 'Cycling 🚴';
@@ -4623,7 +5209,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
             badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
             img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
             text: `Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">${randomDist}km</span> ride near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>.`,
-            place: target, weight: moonWeight
+            place: target, weight: moonWeight, requiresNasa: true
           });
         }
       }
@@ -4644,7 +5230,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           badge: '🏹 RURAL AWARENESS', icon: '🟠', time: '2', activity: 'Hiking 🏔️',
           img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
           text: `Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">${randomDist}km</span> hike around <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? Just stay alert for active hunting.`,
-          place: target, weight: ruralWeight
+          place: target, weight: ruralWeight, requiresGeo: true
         });
       }
 
@@ -4663,7 +5249,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           badge: '🚀 NEW FRONTIER', icon: '🗺️', time: '1', activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
           text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
-          place: target, weight: frontierWeight
+          place: target, weight: frontierWeight, requiresGeo: true
         });
       }
 
@@ -4702,7 +5288,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           text: `Hey! Do you wanna try to go for a ${act.label.toLowerCase()} of <span class="insp-highlight-val">${randomDist}km</span> near <span class="insp-highlight-loc">${randPlace.name.split(',')[0]}</span>?`,
           place: randPlace,
           routeDist: randomDist,
-          weight: activityWeight
+          weight: activityWeight, requiresGeo: true
         });
       }
 
@@ -4791,7 +5377,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
           img: magicImg,
           text: `Hey! Wanna try a <span class="insp-highlight-val">${randomDist}km</span> walk and snap ${motif.desc} near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>? ${seasonCap} light is magic right now.`,
-          place: target, weight: photoWeight
+          place: target, weight: photoWeight, requiresGeo: true
         });
       } else if (places.length > 0) {
         // Season-themed fallback: still a photography idea, but timed for the
@@ -4832,7 +5418,24 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       if (n === 'Current Base' || n === 'null' || n === 'undefined') return false;
       return true;
     }
-    const filteredPool = selectionPool.filter(item => item.type === 'TIP' || __isUsablePlace(item.place));
+    let filteredPool = selectionPool.filter(item => item.type === 'TIP' || __isUsablePlace(item.place));
+    // Phase 42 PR-N: constraining the pool to a long-press-picked category.
+    // Empty filtered pool → friendly inline message (no TIP seed fallback,
+    // because that would mislead a user who explicitly asked for a specific
+    // idea family and got something else).
+    if (forceCategory) {
+      const _cat = _inspirationCategoryByKey(forceCategory);
+      if (_cat) {
+        filteredPool = filteredPool.filter(function (item) {
+          const b = (item && item.badge) || '';
+          return _cat.badges.some(function (kw) { return b.indexOf(kw) !== -1; });
+        });
+        if (filteredPool.length === 0) {
+          inspSlot.innerHTML = '<div class="insp-loader"><div style="font-size:11px; opacity:0.7; max-width:280px; margin:0 auto; line-height:1.4;">No ' + _cat.label + ' ideas match your current conditions.<br><span style="opacity:0.7;">Try a normal refresh to re-roll the full pool.</span></div></div>';
+          return;
+        }
+      }
+    }
     // If the filter ate every idea (typical for a just-signed-in user with
     // no basecamp + no favourites), drop a single seed TIP into the pool so
     // the user still sees something rather than the empty-pool fallback.
@@ -4966,9 +5569,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     }
   };
 
-  window.globalRefreshInspiration = function(event) {
+  window.globalRefreshInspiration = function(event, forceCategory) {
+    // Phase 42 PR-N: long-press in the picker routes a category here so
+    // the inline `onclick` (full-pool re-roll) and the picker (filtered)
+    // share one downstream entry-point.
     if (event) event.stopPropagation();
-    window.globalGenerateInspiration(!!window.lastApiResult, false);
+    window.globalGenerateInspiration(!!window.lastApiResult, false, forceCategory);
   };
 
   /**
@@ -13828,6 +14434,47 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
    *   Step 3 (Details): Product URL, Image URL, Description, Tags
    */
 
+  /**
+   * Phase 43 PR-N — Activate a FocusTrap on the gear-edit modal so it climbs
+   * to the top of the FocusTrap LIFO stack. Without this, a parent modal's
+   * already-active trap (e.g. All Gear Manager) yanks focus back from this
+   * modal's inputs via its capture-phase focusin listener, blocking typing.
+   * The console.warn calls surface the silent-failure modes that hid this
+   * bug originally — anyone seeing typing regress can find the root cause
+   * in DevTools without bisecting the code.
+   *
+   * Defined on `window` to match this file's `window.foo = function...` pattern
+   * so readers don't assume false privacy. The once-per-session flags prevent
+   * log spam when `focus-trap.mjs` genuinely fails to load (50 modal opens
+   * would otherwise emit 50 identical warnings).
+   */
+  window._setupGearModalFocusTrap = function (overlay) {
+    if (!overlay || overlay.__focusTrap) return;
+    try {
+      if (typeof window.FocusTrap === 'function') {
+        overlay.__focusTrap = new window.FocusTrap(overlay);
+        overlay.__focusTrap.activate();
+      } else if (!window._phase43FocusTrapMissingWarned) {
+        window._phase43FocusTrapMissingWarned = true;
+        // focus-trap.mjs is an ESM module; on rare async loads it may not
+        // be ready when this modal opens. Surface once so future regressions
+        // are debuggable instead of silently broken.
+        console.warn('[gear-modal] FocusTrap not loaded — focus-conflict may reappear on parent modal');
+      }
+    } catch (e) {
+      if (!window._phase43FocusTrapActivateFailedWarned) {
+        window._phase43FocusTrapActivateFailedWarned = true;
+        console.warn('[gear-modal] FocusTrap activate failed; typing may regress', e);
+      }
+    }
+  };
+
+  /** Phase 43 PR-N — Pop the FocusTrap and restore parent control. */
+  window._releaseGearModalFocusTrap = function (overlay) {
+    if (!overlay || !overlay.__focusTrap) return;
+    try { overlay.__focusTrap.deactivate(); } catch (_e) { /* already detached */ }
+    delete overlay.__focusTrap;
+  };
   const GEAR_EDIT_CATEGORIES = [
     "Active Layer (Moving) 🏃",
     "Carry (Stops / Static) ⛺",
@@ -14516,6 +15163,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     }
 
     topDoc.body.appendChild(overlay);
+    _setupGearModalFocusTrap(overlay);
 
     // Respect dismissed hint preference
     if (typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('emc-hint-dismissed') === '1') {
@@ -14555,6 +15203,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-edit-modal-overlay');
     if (!overlay) return;
+    _releaseGearModalFocusTrap(overlay);
     overlay.style.opacity = '0';
     overlay.style.pointerEvents = 'none';
     setTimeout(() => overlay.remove(), 300);
@@ -14867,6 +15516,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     }
 
     topDoc.body.appendChild(overlay);
+    _setupGearModalFocusTrap(overlay);
     setTimeout(function () {
       overlay.style.opacity = '1';
       overlay.style.pointerEvents = 'auto';
@@ -15015,6 +15665,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
     if (!overlay) return;
+    _releaseGearModalFocusTrap(overlay);
     overlay.style.opacity = '0';
     overlay.style.pointerEvents = 'none';
     setTimeout(function () { overlay.remove(); }, 300);
