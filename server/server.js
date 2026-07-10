@@ -1213,10 +1213,23 @@ async function startServer() {
   // before any storage I/O happens in the new GearRepository instance.
   const { default: GearRepositoryESM } = await import('../GearRepository.mjs');
   const gearRepository = new GearRepositoryESM(db, '');
-  context.GearRepositoryInstance = gearRepository;
-  globalThis.GearRepositoryInstance = gearRepository;
-  context.dao = { gear: gearRepository };
-  console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
+  context.GearRepositoryInstance = gearRepository;      globalThis.GearRepositoryInstance = gearRepository;
+      context.dao = { gear: gearRepository };
+    console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
+
+    // Phase 16: mirror the Phase-4 GearRepository instance pattern for
+    // FavoritePlacesRepository so the new globalOpenBucketListModal +
+    // getFavoritePlaces real impls (added in the safety-net block below)
+    // share a single live instance wired to MongoDB at boot. Per-user
+    // scoping still works correctly because FavoritePlacesRepository
+    // reads globalThis.currentUser (set per request by the /api/rpc
+    // dispatcher in server.js). The instance is shared across users;
+    // every read/write filters via _scopeFilter() so rows never leak
+    // across userId boundaries. The class itself was mirrored onto
+    // context + globalThis by the Phase-5 MIGRATED_FILES loop above.
+    const favoritePlacesRepository = new context.FavoritePlacesRepository(db);
+    context.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
+    globalThis.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
 
     // Phase 6: load `fixtures/nutrition-config.json5` server-side and
     // mirror onto globalThis + context so `NutritionService.mjs` (loaded
@@ -1378,7 +1391,393 @@ async function startServer() {
       globalThis.getLastMissionState = getLastMissionState;
     }
 
-    console.log(`[Phase 6] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); the last is a Phase 7 follow-up for per-user state`);
+    // 4) globalOpenBucketListModal — Phase 16: converted from the Phase-13
+    //    safety-net stub to a real server-side implementation. Renders the
+    //    Dialog_SavedLocation.html template (the canonical "favourite
+    //    locations" dialog shell — 3,196 lines with 2 include directives).
+    //
+    //    Allowlisted in server/rpc-schemas.js line ~158 as `permissive`.
+    //    Called from 3 client sites (all 0-arg today):
+    //      • global_menu 'bucketList' case (Client_Modals.html + public/modals.html)
+    //      • Step_Dashboard "Favourite Locations" mgmt-card onclick
+    //      • Step_Environment saved-locations shortcut button
+    //    Permissive schema accepts any args; we use (...args) so future
+    //    callers can forward a location-filter / sort-mode hint through
+    //    renderVars and the dialog template's <?!= … ?> scriptlets can
+    //    pick them up.
+    //
+    //    Arc (real impl):
+    //      a) renderTemplate('Dialog_SavedLocation', { isSelectionDisabled:
+    //         false }) — renderTemplate is hoisted at the top of server.js
+    //         so we close over it. The dialog reads `isSelectionDisabled`
+    //         via the <?= … ?> auto-escape scriptlet that wraps a hidden
+    //         input. Passing `false` matches the menu's selection-enabled
+    //         normal-mode intent.
+    //      b) The template recurses into <?!= include('Global_Core') ?>
+    //         and <?!= include('Component_LocationInput') ?> (around line
+    //         946–947). Those resolve via renderTemplate's recursive call;
+    //         the Phase-12 cycle-detection protects against malformed
+    //         recursion. Both include targets live at the project root
+    //         and resolve cleanly today.
+    //      c) The dialog's globalInit() (DOMContentLoaded handler) wires
+    //         up the UI. Data-fetching RPCs (e.g. getFavoritePlaces)
+    //         happen on user-triggered actions, not on mount — so the
+    //         shell renders even before the read-endpoint backfill in
+    //         item 9 lands. The read endpoint (item 9) lands in the same
+    //         Phase-16 batch so data actually appears when the user
+    //         interacts with the list.
+    //       — Generic catch: renderErrorHtml on renderTemplate failure.
+    //       — Detail is in console.warn only (no e.message leak).
+    if (typeof context.globalOpenBucketListModal !== 'function') {
+      const renderErrorHtml = (msg) => [
+        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+          '<div style="font-size:44px; margin-bottom:16px;">📂</div>',
+          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Favourite Locations</h3>',
+          '<p style="font-size:12px; line-height:1.6; max-width:460px; margin:0 auto 12px; opacity:0.85;">',
+            msg,
+          '</p>',
+          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 16 &middot; real server-side impl</p>',
+        '</div>'
+      ].join('');
+      const globalOpenBucketListModal = async (...args) => {
+        try {
+          // Forward any optional args (current callers pass 0). The
+          // dialog template currently only reads `isSelectionDisabled`,
+          // so unrecognized args are silently dropped — same shape as
+          // the legacy GAS getLastMissionState parameter bag.
+          const renderVars = {
+            isSelectionDisabled: false
+          };
+          return renderTemplate('Dialog_SavedLocation', renderVars);
+        } catch (e) {
+          console.warn('[Phase 16] globalOpenBucketListModal render failed:', e.message);
+          // Generic message — include-resolution failures can leak
+          // absolute paths. Detail is in the console.warn above.
+          return renderErrorHtml('Could not load favourite locations. Please try again.');
+        }
+      };
+      context.globalOpenBucketListModal = globalOpenBucketListModal;
+      globalThis.globalOpenBucketListModal = globalOpenBucketListModal;
+      console.log('[Phase 16] globalOpenBucketListModal: real server-side impl wired (Dialog_SavedLocation.html + renderTemplate)');
+    }
+
+    // 5) getGearLogicHtml — allowlisted in server/rpc-schemas.js since
+    //    Phase 11 (widened from z.tuple([]) to permissive after the
+    //    Logic Tuner fired `Validation failed for 'getGearLogicHtml':
+    //    Too big: expected array to have <=0 items` when the client
+    //    called `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`).
+    //    Called by Component_LogicTuner.html / public/fragments/logic-tuner.html
+    //    `loadGearLogicManager()` after the fragment + FragmentLoader have
+    //    mounted, and the response HTML is injected into #logic-manager-root.
+    //    No VM-context function matches the dispatcher lookup, so the
+    //    RPC 500s with `RPC Method 'getGearLogicHtml' not available on
+    //    the server runtime` — surfaced in the UI as
+    //    `[LOGIC TUNER] loadGearLogicManager: server fetch failed`.
+    //    Stub mirrors onto context + globalThis and returns a small
+    //    wrapped placeholder so the dialog mounts gracefully.
+    if (typeof context.getGearLogicHtml !== 'function') {
+      const getGearLogicHtml = async (clientOverrides, currentActivity, dogComing) => {
+        return [
+          '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+            '<div style="font-size:44px; margin-bottom:16px;">⚙️</div>',
+            '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Pack List Optimizer</h3>',
+            '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+              'The recommendation-rule engine is reserved for an upcoming release. ',
+              'A placeholder is shown so the dialog mounts without a 500. ',
+              'Activity: <code>' + (currentActivity || 'hiking') + '</code>',
+              (dogComing ? ' &middot; Dog gear: enabled' : ''),
+            '</p>',
+            '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 14 hot-fix &middot; getGearLogicHtml stub</p>',
+          '</div>'
+        ].join('');
+      };
+      context.getGearLogicHtml = getGearLogicHtml;
+      globalThis.getGearLogicHtml = getGearLogicHtml;
+    }
+
+    // 6) showAstroEventsDialog — Phase 15: converted from the Phase 14
+    //    safety-net stub to a real server-side implementation. Still
+    //    guarded by `typeof context.showAstroEventsDialog !== 'function'`
+    //    so a future contributor can override it via a real `.js` classic
+    //    script (matching the pattern the other safety-net stubs use to
+    //    yield to a real implementation when one lands).
+    //
+    //    Allowlisted in server/rpc-schemas.js line ~117 as `permissive`.
+    //    Called from the global_menu 'astro' case (Client_Modals.html:34-39 +
+    //    public/modals.html:54-59) and from Client_Environment_UI.html:104
+    //    / public/environment.html:124. All observed call sites fire
+    //    `globalOpenLazyModal('astro', '🔭 CELESTIAL OUTLOOK',
+    //     () => window.API.rpc('showAstroEventsDialog'), 'astro_default')`
+    //    — i.e. 0 args. Permissive schema accepts any args, so we forward
+    //    `(locationInfo, mode, forceRefresh)` through to the presenter
+    //    for future callers that want to override the location / force
+    //    a refresh (e.g. a refresh button inside the dialog).
+    //
+    //    Arc (real impl):
+    //      a) AstroEventsPresenter.getForecast(locationInfo, mode,
+    //         forceRefresh) — Phase 5 MIGRATED_FILES loaded
+    //         AstroEventsPresenter.mjs and mirrored it onto context. The
+    //         presenter internally reads its location from
+    //         getLastMissionState(), which today is a Phase-6 stub
+    //         returning empty defaults. So `forecast.location` falls back
+    //         to "Current Location" and `forecast.coords` falls back to
+    //         Madrid coords (lat:40.41, lon:-3.70) — same fallback path
+    //         the client-side presenter already exercises when no
+    //         mission is loaded.
+    //      b) renderTemplate('AstroEventsDialog', { initialLocation,
+    //         weatherMode, initialCoords, events }) — renderTemplate is
+    //         a function declaration at the top of server.js, so we close
+    //         over it inside this startServer() scope. The dashboard
+    //         dialog's window.onload reads those four vars via
+    //         AstroOutlook.init(), so pre-populating them here lets the
+    //         dialog render directly without falling through to its
+    //         `getAstroEventsData` fallback RPC (which is a SEPARATE
+    //         allowlist gap — no server-side impl either, not in this
+    //         fix's scope).
+    //       — The dialog builds external "Sky Map" URLs from
+    //         `this.config.coords.lat`/`lon`. We must NOT inject
+    //         `{ lat: null, lon: null }` if coords are missing — the
+    //         dialog would build NaN URLs and render broken <a>'s.
+    //         We mirror the presenter's internal Madrid default
+    //         (40.41, -3.70) for consistency so the user always sees
+    //         a usable link from the fallback path.
+    //      c) If the forecast comes back empty / errored, or
+    //         renderTemplate itself throws, fall through to a small
+    //         inline placeholder so the user sees a graceful "no events"
+    //         panel instead of the dialog firing its fallback RPC into a
+    //         500.
+    //       — The catch path deliberately does NOT include `e.message`
+    //         in the user-visible HTML (internal errors can leak file
+    //         paths / stack hints). The detail is kept in `console.warn`
+    //         where an operator can read it. The graceful-error branch
+    //         for `forecast.error` DOES include `forecast.message`
+    //         because that path originates from the presenter's own
+    //         formatted error (a domain-meaningful message, not a raw
+    //         stack trace).
+    if (typeof context.showAstroEventsDialog !== 'function') {
+      // Mirror the presenter's internal default for the location-query chain.
+      // The dialog uses `this.config.coords.lat`/`lon` to build external
+      // Sky-Map URLs, so we must inject real numbers (not null) when the
+      // presenter falls back to its "Current Location" branch.
+      const DEFAULT_COORDS = { lat: 40.41, lon: -3.70 };
+      const escapeHtml = (s) => String(s || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+      const renderErrorHtml = (msg) => [
+        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+          '<div style="font-size:44px; margin-bottom:16px;">🔭</div>',
+          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Celestial Outlook</h3>',
+          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+            msg,
+          '</p>',
+          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 15 &middot; real server-side impl</p>',
+        '</div>'
+      ].join('');
+      const showAstroEventsDialog = async (locationInfo = null, mode = null, forceRefresh = false) => {
+        try {
+          // getForecast is a sync function in AstroEventsPresenter.mjs
+          // (no `async` keyword) — AstroEventsService.fetchEvents
+          // returns synchronously through the GAS-shimmed UrlFetchApp
+          // chain. We don't `await` since doing so would just wrap the
+          // value in a microtask-resolved Promise; harmless either
+          // way, but no-`await` is one fewer microtask per request.
+          const forecast = context.AstroEventsPresenter.getForecast(locationInfo, mode, forceRefresh) || { events: [] };
+          if (forecast.error || !Array.isArray(forecast.events) || forecast.events.length === 0) {
+            // Graceful placeholder — keeps the lazy-modal swap working
+            // when there's no data to render. Avoids the dialog firing
+            // its `getAstroEventsData` fallback RPC, which has no server-
+            // side impl and would 500.
+            console.log(`[Phase 15] showAstroEventsDialog: ${forecast.error ? 'errored' : 'no events'} — serving placeholder`);
+            return renderErrorHtml(
+              forecast.error
+                ? 'Could not load celestial events: ' + escapeHtml(forecast.message || 'unknown error')
+                : 'No upcoming celestial events for the current location.'
+            );
+          }
+          return renderTemplate('AstroEventsDialog', {
+            initialLocation: forecast.location || 'Current Location',
+            weatherMode: forecast.weatherMode || 'live',
+            initialCoords: forecast.coords || DEFAULT_COORDS,
+            events: forecast.events
+          });
+        } catch (e) {
+          console.warn('[Phase 15] showAstroEventsDialog render failed:', e.message);
+          // Deliberately generic — internal errors can leak file paths
+          // / Mongo hostnames etc. Detail is in the console.warn above.
+          return renderErrorHtml('Could not load celestial events. Please try again.');
+        }
+      };
+      context.showAstroEventsDialog = showAstroEventsDialog;
+      globalThis.showAstroEventsDialog = showAstroEventsDialog;
+      console.log('[Phase 15] showAstroEventsDialog: real server-side impl wired (AstroEventsPresenter.mjs + renderTemplate)');
+    }
+
+    // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
+    //    safety-net stub to a real server-side implementation, mirroring
+    //    the Phase-15 showAstroEventsDialog pattern.
+    //
+    //    Allowlisted in server/rpc-schemas.js line ~118 as `permissive`.
+    //    Called from the global_menu 'lunar' case (Client_Modals.html:42-48 +
+    //    public/modals.html), the Environment step's lunar-forecast
+    //    shortcut, and the location-button row. All observed callers pass
+    //    0 args today; the 1-arg variant (a location string) is reserved
+    //    for the Environment shortcut. Permissive schema accepts any args;
+    //    we forward (locationInfo, mode) through to the presenter for
+    //    future callers that want to override location (none today).
+    //
+    //    Arc (real impl):
+    //      a) LunarPhasePresenter.getLunarForecastData(locationInfo, mode)
+    //         — Phase 5 MIGRATED_FILES loaded LunarPhasePresenter.mjs and
+    //         mirrored it onto context. The presenter takes 2 args
+    //         (no forceRefresh — lunar data shifts slowly so the explicit
+    //         invalidation point is the 10-minute TTL memo cache, keyed on
+    //         UTC day). Cold calls always produce a 60-entry array.
+    //      b) renderTemplate('LunarPhaseDialog', { initialLocation,
+    //         weatherMode, forecast }) — renderTemplate is hoisted at the
+    //         top of server.js so we close over it inside this
+    //         startServer() scope. The dialog reads those three vars via
+    //         the existing <?!= ... ?> scriptlets; the `forecast` array
+    //         is JSON.stringify'd inline so the dialog mounts with the
+    //         60-day array pre-populated in its `this.config.forecast`
+    //         slot.
+    //       — DEFAULT_COORDS is passed even though LunarPhaseDialog does
+    //         not currently read coords directly — same defensive
+    //         rationale as Phase 15. Any future template that builds
+    //         external links from coords.lat/lon would otherwise get
+    //         nulls and emit NaN URLs.
+    //       — Generic catch message; `e.message` is kept in console.warn
+    //         only — internal errors can leak file paths / Mongo
+    //         hostnames, etc.
+    if (typeof context.showLunarPhaseDialog !== 'function') {
+      // Madrid default — mirrors the presenter's internal fallback.
+      // Defensive against any future dialog template that reads
+      // coords.lat/lon to build external links.
+      const DEFAULT_COORDS = { lat: 40.41, lon: -3.70 };
+      const renderErrorHtml = (msg) => [
+        '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+          '<div style="font-size:44px; margin-bottom:16px;">🌙</div>',
+          '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Lunar Forecast</h3>',
+          '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+            msg,
+          '</p>',
+          '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 16 &middot; real server-side impl</p>',
+        '</div>'
+      ].join('');
+      const showLunarPhaseDialog = async (locationInfo = null, mode = null) => {
+        try {
+          // getLunarForecastData is sync (no async keyword) — its
+          // memo cache is a synchronous in-process Map. Same no-`await`
+          // rationale as the showAstroEventsDialog comment.
+          const forecast = context.LunarPhasePresenter.getLunarForecastData(locationInfo, mode) || { forecast: [] };
+          if (forecast.error || !Array.isArray(forecast.forecast)) {
+            // Cold path that should never trigger — the presenter
+            // always produces 60 entries in the warm path. If the
+            // memo cache returns a malformed shape, we degrade to a
+            // placeholder so the lazy-modal swap still succeeds.
+            console.log(`[Phase 16] showLunarPhaseDialog: ${forecast.error ? 'errored' : 'no forecast'} — serving placeholder`);
+            return renderErrorHtml(
+              forecast.error
+                ? 'Could not load lunar forecast: ' + String(forecast.message || 'unknown error')
+                : 'No lunar forecast available for the current location.'
+            );
+          }
+          return renderTemplate('LunarPhaseDialog', {
+            initialLocation: forecast.location || 'Selected Location',
+            weatherMode: forecast.weatherMode || 'live',
+            initialCoords: forecast.coords || DEFAULT_COORDS,
+            forecast: forecast.forecast
+          });
+        } catch (e) {
+          console.warn('[Phase 16] showLunarPhaseDialog render failed:', e.message);
+          // Generic message — internal errors can leak file paths /
+          // Mongo hostnames. Detail is in the console.warn above.
+          return renderErrorHtml('Could not load lunar forecast. Please try again.');
+        }
+      };
+      context.showLunarPhaseDialog = showLunarPhaseDialog;
+      globalThis.showLunarPhaseDialog = showLunarPhaseDialog;
+      console.log('[Phase 16] showLunarPhaseDialog: real server-side impl wired (LunarPhasePresenter.mjs + renderTemplate)');
+    }
+
+    // 8) getAllGearHtml — allowlisted in server/rpc-schemas.js line ~77
+    //    as `z.tuple([z.string(), z.string()])` — i.e. exactly 2 string
+    //    args. Called by Component_AllGearManager.html /
+    //    public/fragments/all-gear-manager.html `loadAllGearManager()`
+    //    with `(viewMode, weightUnit)` where `viewMode ∈ ['list','grid']`
+    //    and `weightUnit ∈ ['g','oz']`. Schema enforces the shape; calls
+    //    that don't match get a 400 VALIDATION_ERROR before reaching the
+    //    dispatcher (so the schema is doing its job). But the VM-context
+    //    lookup at dispatcher step 4 hits "function missing" because
+    //    the legacy implementation was an inline `<?!=` HtmlService
+    //    template that didn't survive the GAS→Express migration. Stub
+    //    mirrors onto context + globalThis and returns a minimal
+    //    inventory-shaped placeholder so the modal mounts without
+    //    `Failed to load Gear Library: ...`.
+    if (typeof context.getAllGearHtml !== 'function') {
+      const getAllGearHtml = async (viewMode, weightUnit) => {
+        return [
+          '<div style="padding:28px 24px; text-align:center; color:#a0a0ab; font-family:system-ui,-apple-system,sans-serif;">',
+            '<div style="font-size:44px; margin-bottom:16px;">📦</div>',
+            '<h3 style="color:#fff; font-size:16px; font-weight:800; margin:0 0 10px 0; letter-spacing:0.4px;">Gear Inventory</h3>',
+            '<p style="font-size:12px; line-height:1.6; max-width:440px; margin:0 auto 12px; opacity:0.85;">',
+              'The gear library renderer is reserved for an upcoming release. ',
+              'View: <code>' + (viewMode || 'list') + '</code> &middot; Unit: <code>' + (weightUnit || 'g') + '</code>',
+            '</p>',
+            '<p style="font-size:10px; opacity:0.6; margin:0;">Phase 14 hot-fix &middot; getAllGearHtml stub</p>',
+          '</div>'
+        ].join('');
+      };
+      context.getAllGearHtml = getAllGearHtml;
+      globalThis.getAllGearHtml = getAllGearHtml;
+    }
+
+    // 9) getFavoritePlaces — Phase 16 backfill for the favourite-
+    //    locations dialog (item 4 above). Allowlisted in
+    //    server/rpc-schemas.js ~line 80 as
+    //    `z.tuple([z.number().nullable().optional(),
+    //              z.number().nullable().optional(),
+    //              z.string().optional()])` — i.e. up to 3 optional
+    //    positional args (lat, lon, name reverse-geocoding hints).
+    //
+    //    Called from the rendered favourite-locations dialog after
+    //    globalOpenBucketListModal has mounted the shell. Without this
+    //    stub, every user interaction that fires the read endpoint 500s
+    //    with `RPC Method 'getFavoritePlaces' not available`. No
+    //    classic-script implementation survived the GAS→Express
+    //    migration (the legacy wrapper lived inline in AppGlobals.js
+    //    before the Phase-5/6 ESM conversion removed it).
+    //
+    //    Arc (real impl):
+    //      a) Delegate to FavoritePlacesRepositoryInstance.getAll() —
+    //         the boot-time instance constructed just below the
+    //         Phase-4 gearRepository block (mirror of the Phase-4
+    //         pattern). The repository filters via _scopeFilter() which
+    //         reads globalThis.currentUser.id (the /api/rpc dispatcher
+    //         writes this per request), so rows are user-scoped without
+    //         extra plumbing.
+    //      b) Args are accepted but unused — `(lat, lon, name)` hints
+    //         are reserved for a future "nearest favourites" filter
+    //         that would push a `$near` aggregation into getAll().
+    //         Out of scope for Phase 16. Schema validation still
+    //         catches malformed caller shapes.
+    //      c) On error, return [] and console.warn — keeps the dialog
+    //         render path from cascading the failure. The dialog's UI
+    //         handles the empty-state itself.
+    if (typeof context.getFavoritePlaces !== 'function') {
+      const getFavoritePlaces = async (_lat = null, _lon = null, _name = null) => {
+        try {
+          return await context.FavoritePlacesRepositoryInstance.getAll();
+        } catch (e) {
+          console.warn('[Phase 16] getFavoritePlaces error:', e.message);
+          // Empty list on failure — the dialog UI gates its own
+          // empty-state UX.
+          return [];
+        }
+      };
+      context.getFavoritePlaces = getFavoritePlaces;
+      globalThis.getFavoritePlaces = getFavoritePlaces;
+      console.log('[Phase 16] getFavoritePlaces: real server-side impl wired (FavoritePlacesRepository.mjs.getAll — user-scoped via globalThis.currentUser)');
+    }
+
+    console.log(`[Phase 6/13/14/15/16] Installed 5 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState, getGearLogicHtml, getAllGearHtml); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate); getFavoritePlaces backfill (Phase 16: FavoritePlacesRepository.getAll) so the bucket-list dialog's read endpoint works end-to-end — 5 stubs + 3 real impls total`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);
