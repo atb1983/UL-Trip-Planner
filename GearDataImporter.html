@@ -201,12 +201,50 @@ const GearDataImporter = {
         return cachedData;
       }
 
+      // Phase 34 — server-as-source-of-truth fallback. When the local
+      // IndexedDB cache misses (the common case on a fresh browser session
+      // or after the user cleared site data), consult the live MongoDB
+      // via the gear repository's RPC bridge (added in Phase 33 PR-N).
+      // Without this, the Gear Inventory UI shows the data fine — but
+      // `loadGearData` falsely reports "data not found" because Idx and
+      // Mongo were never wired together. The user-visible signal in the
+      // console is now "Loaded from server" instead of the misleading
+      // "data not found in IndexedDB. Skipping CSV import fallback."
+      //
+      // We also mirror the server payload back into IndexedDB so the
+      // next `loadGearData` call hits the fast path (Tier 1) without a
+      // network round-trip — the same offline-first behaviour the cache
+      // was originally designed for.
+      if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+        const serverRpcByType = {
+          'Master Gear': 'getGearLibraryFull'
+          // Phase 35 (followup): add similar bridges for
+          // 'Clothing & Activities' (getClothingGearLogicData via
+          // GearLogicService.getClothingLogicData) + 'Sleep System'
+          // (getSleepGearLogicData via GearLogicService.getSleepLogicData).
+          // Tracked in ARCHITECTURE.md §9.5 followups.
+        };
+        const rpcMethod = serverRpcByType[dataType];
+        if (rpcMethod) {
+          try {
+            const serverData = await window.API.rpc(rpcMethod);
+            if (Array.isArray(serverData) && serverData.length > 0) {
+              console.log(`> [IMPORTER] Loaded ${dataType} data from server source-of-truth (${serverData.length} items). Mirroring into IndexedDB cache.`);
+              try { await this.cacheData(dataType, serverData); } catch (_) { /* best-effort mirror; not fatal */ }
+              return serverData;
+            }
+          } catch (serverErr) {
+            console.warn(`> [IMPORTER] Server fallback for ${dataType} failed (${serverErr.message}). Continuing to CSV check.`);
+          }
+        }
+      }
+
       if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
         console.log(`> [IMPORTER] Welcome dialog not completed yet. Skipping auto-import of CSV for ${dataType}.`);
         return [];
       }
 
-      console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB. Skipping CSV import fallback.`);
+      console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB or server. Skipping CSV import fallback.`);
       return [];
     } catch (error) {
       console.error(`> [IMPORTER] Error loading ${dataType} data:`, error);
