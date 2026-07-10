@@ -20056,7 +20056,7 @@ document.addEventListener('click', (event) => {
           console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
           continue;
         }
-        // Phase 33 PR-N2 — eval-preflight collision guard. The 3
+        // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
         // JS-only fragments (logic-tuner / all-gear-manager /
         // map-view's inline scripts) are loaded TWICE in the page's
         // lifecycle: once via Dialog.html's `<?!= include() ?>`
@@ -20120,7 +20120,7 @@ document.addEventListener('click', (event) => {
           (1, eval)(src);
         } catch (evalErr) {
           const msg = (evalErr && evalErr.message) || String(evalErr);
-          if (/redeclaration of non-configurable global property/i.test(msg)) {
+          if (/redeclaration of (?:non-configurable global property|const|let|class|function|var)\b(?:\s+\w+)?/i.test(msg)) {
             // The other copy (Dialog.html's include OR an earlier
             // FragmentLoader run) already bound this global; the
             // fragment's function/var declarations from the first
@@ -20132,7 +20132,7 @@ document.addEventListener('click', (event) => {
             collision = true;
             if (!window.__flRedeclarationSkippedLogged) {
               window.__flRedeclarationSkippedLogged = true;
-              console.debug('[FragmentLoader] PR-N2: skipped script block whose top-level `var` collides with a non-configurable global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
+              console.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
             }
           } else {
             // Semantic errors propagate so the caller

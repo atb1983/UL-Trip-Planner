@@ -403,7 +403,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
           (1, eval)(src);
         } catch (evalErr) {
           const msg = (evalErr && evalErr.message) || String(evalErr);
-          if (/redeclaration of non-configurable global property/i.test(msg)) {
+          if (/redeclaration of (?:non-configurable global property|const|let|class|function|var)\b(?:\s+\w+)?/i.test(msg)) {
             
             
             
@@ -415,7 +415,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             collision = true;
             if (!window.__flRedeclarationSkippedLogged) {
               window.__flRedeclarationSkippedLogged = true;
-              console.debug('[FragmentLoader] PR-N2: skipped script block whose top-level `var` collides with a non-configurable global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
+              console.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
             }
           } else {
             
