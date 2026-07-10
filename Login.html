@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html>
-
 <head>
   <base target="_top">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +7,6 @@
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet">
   <!--
     Cloudflare Turnstile script.
@@ -35,13 +33,11 @@
       --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-display: 'Outfit', 'Inter', sans-serif;
     }
-
     *,
     *::before,
     *::after {
       box-sizing: border-box;
     }
-
     html,
     body {
       height: 100%;
@@ -54,7 +50,6 @@
       position: relative;
       overflow: hidden;
     }
-
     /* Animated gradient + shimmer base */
     body {
       display: flex;
@@ -65,7 +60,6 @@
       background-size: 200% 200%;
       animation: gradientShift 22s ease infinite;
     }
-
     body::before {
       content: '';
       position: absolute;
@@ -77,7 +71,6 @@
       animation: shimmer 9s ease-in-out infinite;
       pointer-events: none;
     }
-
     body::after {
       content: '';
       position: absolute;
@@ -88,31 +81,24 @@
       background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 100%);
       pointer-events: none;
     }
-
     @keyframes gradientShift {
-
       0%,
       100% {
         background-position: 0% 50%;
       }
-
       50% {
         background-position: 100% 50%;
       }
     }
-
     @keyframes shimmer {
-
       0%,
       100% {
         opacity: 0.55;
       }
-
       50% {
         opacity: 1;
       }
     }
-
     /* Starfield */
     .starfield {
       position: absolute;
@@ -134,12 +120,10 @@
         radial-gradient(1px 1px at 91% 53%, rgba(255, 255, 255, 0.7), transparent 60%);
       animation: twinkle 8s ease-in-out infinite alternate;
     }
-
     @keyframes twinkle {
       0%, 100% { opacity: 0.55; }
       50% { opacity: 1; }
     }
-
     /* Split-pane layout: brand panel on the left, form on the right.
        The whole thing stretches to the viewport — no wasted side gutters. */
     .auth-shell {
@@ -150,7 +134,6 @@
       width: 100%;
       min-height: 100vh;
     }
-
     .brand-panel {
       position: relative;
       display: flex;
@@ -161,7 +144,6 @@
       border-right: 1px solid var(--color-border);
       overflow: hidden;
     }
-
     .brand-panel::before {
       content: '';
       position: absolute;
@@ -173,7 +155,6 @@
       filter: blur(60px);
       pointer-events: none;
     }
-
     .brand-panel::after {
       content: '';
       position: absolute;
@@ -185,7 +166,6 @@
       filter: blur(60px);
       pointer-events: none;
     }
-
     .brand-top {
       position: relative;
       z-index: 1;
@@ -193,7 +173,6 @@
       align-items: center;
       gap: 14px;
     }
-
     /* Make the brand-top block clickable as a home link. Inherits color, no
        underline, subtle hover (slides left + fades) so it reads as a button. */
     .brand-top-link {
@@ -205,17 +184,14 @@
       border-radius: 14px;
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
-
     .brand-top-link:hover {
       opacity: 0.85;
       transform: translateX(-2px);
     }
-
     .brand-top-link:focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 6px;
     }
-
     /* Subtle "← Home" link at the top-right of the form panel — the only
        visible home affordance on mobile, where the brand panel is hidden. */
     .form-home-link {
@@ -234,19 +210,16 @@
       font-weight: 600;
       transition: all 0.2s ease;
     }
-
     .form-home-link:hover {
       color: var(--color-text);
       background: rgba(255, 255, 255, 0.08);
       border-color: var(--color-border-strong);
       transform: translateX(-2px);
     }
-
     .form-home-link:focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
     }
-
     .brand-logo {
       width: 52px;
       height: 52px;
@@ -258,7 +231,6 @@
       box-shadow: 0 12px 32px rgba(52, 152, 219, 0.45);
       position: relative;
     }
-
     .brand-logo::after {
       content: '';
       position: absolute;
@@ -268,48 +240,40 @@
       z-index: -1;
       animation: logo-pulse 4.5s ease-in-out infinite;
     }
-
     @keyframes logo-pulse {
-
       0%,
       100% {
         opacity: 0.55;
         transform: scale(1);
       }
-
       50% {
         opacity: 0.95;
         transform: scale(1.08);
       }
     }
-
     .brand-logo img,
     .brand-logo svg {
       width: 30px;
       height: 30px;
       display: block;
     }
-
     .brand-name {
       font-family: var(--font-display);
       font-weight: 800;
       font-size: 22px;
       letter-spacing: -0.3px;
     }
-
     .brand-tagline {
       font-size: 12px;
       color: var(--color-text-secondary);
       font-weight: 500;
       letter-spacing: 0.3px;
     }
-
     .brand-middle {
       position: relative;
       z-index: 1;
       max-width: 460px;
     }
-
     .brand-headline {
       font-family: var(--font-display);
       font-weight: 800;
@@ -319,14 +283,12 @@
       margin: 0 0 18px 0;
       color: var(--color-text);
     }
-
     .brand-headline span {
       background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-
     .brand-sub {
       font-size: 16px;
       line-height: 1.55;
@@ -334,7 +296,6 @@
       margin: 0 0 32px 0;
       max-width: 440px;
     }
-
     .feature-list {
       list-style: none;
       padding: 0;
@@ -343,7 +304,6 @@
       flex-direction: column;
       gap: 14px;
     }
-
     .feature-list li {
       display: flex;
       align-items: center;
@@ -352,7 +312,6 @@
       color: var(--color-text);
       font-weight: 500;
     }
-
     .feature-icon {
       flex-shrink: 0;
       width: 36px;
@@ -365,12 +324,10 @@
       border: 1px solid rgba(96, 165, 250, 0.25);
       color: #60a5fa;
     }
-
     .feature-icon svg {
       width: 18px;
       height: 18px;
     }
-
     .brand-bottom {
       position: relative;
       z-index: 1;
@@ -380,17 +337,14 @@
       font-size: 12px;
       color: var(--color-text-muted);
     }
-
     .brand-bottom a {
       color: var(--color-text-secondary);
       text-decoration: none;
       transition: color 0.2s ease;
     }
-
     .brand-bottom a:hover {
       color: var(--color-accent);
     }
-
     /* Form panel */
     .form-panel {
       display: flex;
@@ -400,17 +354,14 @@
       padding: 48px 32px;
       overflow-y: auto;
     }
-
     .form-card {
       width: 100%;
       max-width: 460px;
     }
-
     .form-header {
       text-align: center;
       margin-bottom: 28px;
     }
-
     .form-title {
       font-family: var(--font-display);
       font-weight: 800;
@@ -419,13 +370,11 @@
       letter-spacing: -0.8px;
       color: var(--color-text);
     }
-
     .form-subtitle {
       font-size: 14px;
       color: var(--color-text-secondary);
       font-weight: 500;
     }
-
     .auth-tabs {
       display: flex;
       gap: 4px;
@@ -435,7 +384,6 @@
       border-radius: 14px;
       padding: 5px;
     }
-
     .tab-btn {
       flex: 1;
       padding: 12px 14px;
@@ -448,27 +396,22 @@
       border-radius: 10px;
       transition: all 0.3s ease;
     }
-
     .tab-btn:hover {
       color: var(--color-text);
     }
-
     .tab-btn.active {
       color: var(--color-text);
       background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
       box-shadow: 0 4px 14px rgba(52, 152, 219, 0.35);
     }
-
     /* Form layout — bigger, more tappable inputs */
     .auth-form {
       display: flex;
       flex-direction: column;
     }
-
     .input-group {
       margin-bottom: 16px;
     }
-
     .input-label {
       display: block;
       font-size: 12px;
@@ -478,12 +421,10 @@
       color: var(--color-text-secondary);
       margin: 0 0 8px 4px;
     }
-
     .input-wrapper {
       position: relative;
       width: 100%;
     }
-
     .input-wrapper > input {
       width: 100%;
       padding: 16px 16px 16px 48px;
@@ -496,22 +437,18 @@
       transition: all 0.25s ease;
       box-sizing: border-box;
     }
-
     .input-wrapper.password-wrapper > input {
       padding-right: 52px;
     }
-
     .input-wrapper > input::placeholder {
       color: var(--color-text-muted);
     }
-
     .input-wrapper > input:focus {
       outline: none;
       border-color: var(--color-accent);
       background: rgba(15, 22, 36, 0.95);
       box-shadow: 0 0 0 4px hsla(210, 80%, 55%, 0.15);
     }
-
     .input-icon {
       position: absolute;
       left: 16px;
@@ -523,11 +460,9 @@
       pointer-events: none;
       transition: color 0.2s ease;
     }
-
     .input-wrapper:focus-within .input-icon {
       color: var(--color-accent);
     }
-
     .password-toggle {
       position: absolute;
       right: 8px;
@@ -544,29 +479,24 @@
       justify-content: center;
       transition: color 0.2s ease, background 0.2s ease;
     }
-
     .password-toggle:hover {
       color: var(--color-text);
       background: rgba(255, 255, 255, 0.06);
     }
-
     .password-toggle:focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 1px;
     }
-
     .password-toggle svg {
       width: 18px;
       height: 18px;
     }
-
     .password-hint {
       font-size: 12px;
       color: var(--color-text-muted);
       margin-top: 6px;
       padding-left: 4px;
     }
-
     /* Turnstile widget host — give the iframe breathing room. */
     .turnstile-host {
       margin: 8px 0 6px;
@@ -574,12 +504,10 @@
       display: flex;
       justify-content: center;
     }
-
     .turnstile-host > div {
       border-radius: 10px;
       overflow: hidden;
     }
-
     .checkbox-row {
       display: flex;
       align-items: flex-start;
@@ -588,7 +516,6 @@
       font-size: 13px;
       color: var(--color-text-secondary);
     }
-
     .checkbox-row input[type="checkbox"] {
       width: 18px;
       height: 18px;
@@ -597,23 +524,19 @@
       cursor: pointer;
       accent-color: var(--color-accent);
     }
-
     .checkbox-row label {
       cursor: pointer;
       user-select: none;
       line-height: 1.4;
     }
-
     .terms-link {
       color: var(--color-accent);
       text-decoration: none;
       font-weight: 600;
     }
-
     .terms-link:hover {
       text-decoration: underline;
     }
-
     /* Primary action button — bigger, more prominent */
     .auth-btn {
       width: 100%;
@@ -633,7 +556,6 @@
       overflow: hidden;
       isolation: isolate;
     }
-
     .auth-btn::before {
       content: '';
       position: absolute;
@@ -647,27 +569,22 @@
       pointer-events: none;
       z-index: 1;
     }
-
     .auth-btn:hover {
       transform: translateY(-2px);
       box-shadow: 0 10px 28px rgba(52, 152, 219, 0.5);
     }
-
     .auth-btn:hover::before {
       left: 130%;
     }
-
     .auth-btn > * {
       position: relative;
       z-index: 2;
     }
-
     .auth-btn.loading {
       cursor: wait;
       pointer-events: none;
       opacity: 0.85;
     }
-
     .auth-btn.loading::after {
       content: '';
       display: inline-block;
@@ -680,11 +597,9 @@
       vertical-align: middle;
       animation: spin 1s linear infinite;
     }
-
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
-
     .divider {
       display: flex;
       align-items: center;
@@ -695,7 +610,6 @@
       letter-spacing: 1px;
       text-transform: uppercase;
     }
-
     .divider::before,
     .divider::after {
       content: '';
@@ -703,11 +617,9 @@
       height: 1px;
       background: var(--color-border);
     }
-
     .divider span {
       padding: 0 14px;
     }
-
     .google-signin-btn {
       display: flex;
       align-items: center;
@@ -726,28 +638,23 @@
       cursor: pointer;
       box-sizing: border-box;
     }
-
     .google-signin-btn:hover {
       background: rgba(255, 255, 255, 0.08);
       border-color: var(--color-border-strong);
       transform: translateY(-2px);
     }
-
     .google-signin-btn:active {
       transform: translateY(0);
     }
-
     .google-signin-btn.loading {
       cursor: wait;
       pointer-events: none;
       opacity: 0.7;
     }
-
     .google-signin-btn.loading span,
     .google-signin-btn.loading svg {
       display: none;
     }
-
     .google-signin-btn.loading::after {
       content: '';
       display: block;
@@ -758,7 +665,6 @@
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
-
     .extra-links {
       display: flex;
       justify-content: space-between;
@@ -766,22 +672,18 @@
       margin-top: 22px;
       font-size: 13px;
     }
-
     .extra-links a {
       color: var(--color-accent);
       text-decoration: none;
       font-weight: 600;
       transition: color 0.2s ease;
     }
-
     .extra-links a:hover {
       text-decoration: underline;
     }
-
     .extra-links .muted {
       color: var(--color-text-secondary);
     }
-
     .error-message,
     .message,
     #unverified-message {
@@ -792,18 +694,15 @@
       font-weight: 500;
       animation: msg-slide-in 0.35s cubic-bezier(0.4, 0, 0.2.1);
     }
-
     @keyframes msg-slide-in {
       from { opacity: 0; transform: translateY(-6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
     .error-message {
       background: rgba(231, 76, 60, 0.15);
       color: #ff7675;
       border: 1px solid rgba(231, 76, 60, 0.35);
     }
-
     #unverified-message {
       display: flex;
       align-items: center;
@@ -812,11 +711,9 @@
       color: #f1c40f;
       border: 1px solid rgba(241, 196, 15, 0.35);
     }
-
     .hidden {
       display: none !important;
     }
-
     .sr-only {
       position: absolute;
       width: 1px;
@@ -828,49 +725,40 @@
       white-space: nowrap;
       border: 0;
     }
-
     /* Mobile: collapse the brand panel and go full-width on the form. */
     @media (max-width: 880px) {
       .auth-shell {
         grid-template-columns: 1fr;
       }
-
       .brand-panel {
         display: none;
       }
-
       .form-panel {
         padding: 28px 18px;
         justify-content: flex-start;
       }
-
       .form-card {
         max-width: 480px;
         margin: 24px auto;
       }
     }
-
     @media (max-width: 480px) {
       .form-title {
         font-size: 26px;
       }
-
       .input-wrapper > input {
         padding: 14px 14px 14px 44px;
         font-size: 14px;
       }
-
       .input-icon {
         left: 14px;
         width: 16px;
         height: 16px;
       }
-
       .auth-btn {
         padding: 14px 20px;
       }
     }
-
     @media (prefers-reduced-motion: reduce) {
       .starfield,
       .brand-logo::after,
@@ -883,10 +771,8 @@
     }
   </style>
 </head>
-
 <body>
   <div class="starfield" aria-hidden="true"></div>
-
   <div class="auth-shell">
     <!-- Brand panel — sets context, shows the value prop, hidden on mobile -->
     <aside class="brand-panel" aria-hidden="false">
@@ -911,7 +797,6 @@
           </div>
         </div>
       </a>
-
       <div class="brand-middle">
         <h1 class="brand-headline">Your backpack, <span>fully dialed.</span></h1>
         <p class="brand-sub">
@@ -955,14 +840,12 @@
           </li>
         </ul>
       </div>
-
       <div class="brand-bottom">
         <a href="/terms.html" target="_blank">Terms</a>
         <a href="mailto:support@tripdialed.com">Support</a>
         <span>© 2026 Trip Dialed</span>
       </div>
     </aside>
-
     <!-- Form panel -->
     <main class="form-panel">
       <a href="/" class="form-home-link" aria-label="Back to Trip Dialed home">
@@ -977,14 +860,12 @@
           <h1 class="form-title" id="form-title">Welcome back</h1>
           <p class="form-subtitle" id="form-subtitle">Sign in to continue your trip planning</p>
         </div>
-
         <div class="auth-tabs" role="tablist">
           <button class="tab-btn active" id="tab-login" role="tab" aria-selected="true"
             onclick="switchTab('login')">Login</button>
           <button class="tab-btn" id="tab-register" role="tab" aria-selected="false"
             onclick="switchTab('register')">Register</button>
         </div>
-
         <!-- Login form -->
         <form id="login-form" class="auth-form" onsubmit="handleLogin(event)" novalidate>
           <div class="input-group">
@@ -998,7 +879,6 @@
               </svg>
             </div>
           </div>
-
           <div class="input-group">
             <label class="input-label" for="login-password">Password</label>
             <div class="input-wrapper password-wrapper">
@@ -1019,17 +899,14 @@
               </button>
             </div>
           </div>
-
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
             <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
           <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
-
           <button type="submit" class="auth-btn" data-loading-text="Signing In…">Sign In</button>
         </form>
-
         <!-- Register form -->
         <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)" novalidate>
           <div class="input-group">
@@ -1043,7 +920,6 @@
               </svg>
             </div>
           </div>
-
           <div class="input-group">
             <label class="input-label" for="register-email">Email</label>
             <div class="input-wrapper">
@@ -1055,7 +931,6 @@
               </svg>
             </div>
           </div>
-
           <div class="input-group">
             <label class="input-label" for="register-password">Password</label>
             <div class="input-wrapper password-wrapper">
@@ -1077,37 +952,29 @@
             </div>
             <p class="password-hint">Use 6+ characters with a mix of letters, numbers &amp; symbols.</p>
           </div>
-
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
             <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
-
           <div class="checkbox-row">
             <input type="checkbox" id="register-terms" required>
             <label for="register-terms">
               I agree to the <a href="/terms.html" target="_blank" class="terms-link">Terms &amp; Conditions</a>
             </label>
           </div>
-
           <button type="submit" class="auth-btn" data-loading-text="Creating Account…">Create Account</button>
         </form>
-
         <div id="unverified-message" class="hidden">
           <span id="unverified-message-text">Your email is not verified.</span>
         </div>
-
         <div id="error-message" class="error-message hidden"></div>
-
         <div class="extra-links">
           <a href="/forgot-password.html">Forgot password?</a>
           <a href="/terms.html" target="_blank" class="muted">Terms</a>
         </div>
-
         <div class="divider"><span>or</span></div>
-
         <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4"
@@ -1124,7 +991,6 @@
       </div>
     </main>
   </div>
-
   <script>
     // ── Configuration ────────────────────────────────────────────────────────
     // Cloudflare Turnstile site key.
@@ -1138,12 +1004,10 @@
     // key — it always passes verification, so you can use it to test the
     // UX before getting real keys. Server verification will still need
     // a real secret key in .env before it will accept requests.
-
     // Track the most recent captcha token. We mirror it into BOTH hidden
     // inputs (login + register) on success so either form can submit
     // without a stale tab-switch bug leaving the other form's input empty.
     let activeTurnstileToken = null;
-
     // ── Turnstile callbacks ───────────────────────────────────────────────
     function onTurnstileSuccess(token) {
       activeTurnstileToken = token;
@@ -1152,7 +1016,6 @@
       if (loginInput) loginInput.value = token;
       if (registerInput) registerInput.value = token;
     }
-
     function onTurnstileError() {
       activeTurnstileToken = null;
       const loginInput = document.getElementById('login-turnstile-token');
@@ -1160,7 +1023,6 @@
       if (loginInput) loginInput.value = '';
       if (registerInput) registerInput.value = '';
     }
-
     function onTurnstileExpired() {
       activeTurnstileToken = null;
       const loginInput = document.getElementById('login-turnstile-token');
@@ -1169,7 +1031,6 @@
       if (registerInput) registerInput.value = '';
       // Cloudflare will automatically re-render the widget; nothing else to do.
     }
-
     // ── Tab switching ──────────────────────────────────────────────────────
     function switchTab(tab) {
       const loginForm = document.getElementById('login-form');
@@ -1178,14 +1039,12 @@
       const tabRegister = document.getElementById('tab-register');
       const title = document.getElementById('form-title');
       const subtitle = document.getElementById('form-subtitle');
-
       tabLogin.classList.toggle('active', tab === 'login');
       tabRegister.classList.toggle('active', tab === 'register');
       tabLogin.setAttribute('aria-selected', String(tab === 'login'));
       tabRegister.setAttribute('aria-selected', String(tab === 'register'));
       loginForm.classList.toggle('hidden', tab !== 'login');
       registerForm.classList.toggle('hidden', tab !== 'register');
-
       if (tab === 'login') {
         title.textContent = 'Welcome back';
         subtitle.textContent = 'Sign in to continue your trip planning';
@@ -1193,18 +1052,15 @@
         title.textContent = 'Create your account';
         subtitle.textContent = 'Start dialing in your next adventure';
       }
-
       // Hide the transient error message when switching tabs, but
       // deliberately leave the unverified-email banner alone — it's the
       // user's only inline way to resend the verification email if the
       // original went to spam, and it stays relevant across tabs.
       document.getElementById('error-message').classList.add('hidden');
     }
-
     // ── Password show/hide toggle ─────────────────────────────────────────
     const PASSWORD_EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
     const PASSWORD_EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
     function togglePassword(inputId, btn) {
       const input = document.getElementById(inputId);
       if (!input) return;
@@ -1220,7 +1076,6 @@
         btn.innerHTML = PASSWORD_EYE_OPEN;
       }
     }
-
     // ── Auth button loading state ─────────────────────────────────────────
     function setAuthButtonLoading(btn, loading) {
       if (!btn) return;
@@ -1237,24 +1092,19 @@
         }
       }
     }
-
     // ── Generic auth action (login or register POST) ──────────────────────
     async function performAuthAction(url, body, defaultErrorMsg) {
       const errorDiv = document.getElementById('error-message');
       const unverifiedDiv = document.getElementById('unverified-message');
-
       errorDiv.classList.add('hidden');
       unverifiedDiv.classList.add('hidden');
-
       try {
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
-
         const data = await response.json();
-
         if (response.ok) {
           if (data.needsVerification) {
             // Registration success — show check-email message, don't redirect
@@ -1277,7 +1127,6 @@
           errorDiv.style.background = '';
           errorDiv.style.color = '';
           errorDiv.style.borderColor = '';
-
           if (data.error && data.error.toLowerCase().includes('verify your email')) {
             const unverifiedText = document.getElementById('unverified-message-text');
             if (unverifiedText && body.email) {
@@ -1297,7 +1146,6 @@
         return { ok: false, reason: 'network' };
       }
     }
-
     // ── Login submit ──────────────────────────────────────────────────────
     async function handleLogin(e) {
       e.preventDefault();
@@ -1307,7 +1155,6 @@
         const email = document.getElementById('login-email').value;
         const password = document.getElementById('login-password').value;
         const captchaToken = document.getElementById('login-turnstile-token').value;
-
         if (!captchaToken) {
           const errorDiv = document.getElementById('error-message');
           errorDiv.textContent = 'Please complete the human verification check.';
@@ -1319,7 +1166,6 @@
         setAuthButtonLoading(btn, false);
       }
     }
-
     // ── Register submit ───────────────────────────────────────────────────
     async function handleRegister(e) {
       e.preventDefault();
@@ -1330,7 +1176,6 @@
         const email = document.getElementById('register-email').value;
         const password = document.getElementById('register-password').value;
         const captchaToken = document.getElementById('register-turnstile-token').value;
-
         const termsChecked = document.getElementById('register-terms').checked;
         if (!termsChecked) {
           const errorDiv = document.getElementById('error-message');
@@ -1344,7 +1189,6 @@
           errorDiv.classList.remove('hidden');
           return;
         }
-
         // Register, then auto-attempt login with the credentials we just
         // submitted so the user doesn't have to retype them — especially
         // helpful on the unverified-email path.
@@ -1363,7 +1207,6 @@
           // user complete the captcha + click Sign In after verifying email.
           document.getElementById('login-email').value = email;
           document.getElementById('login-password').value = password;
-
           // Reset any visible Turnstile widgets so the user gets a fresh
           // challenge on the login form. Turnstile may not be loaded yet
           // (script is async) — that's fine, the widget will just render
@@ -1375,7 +1218,6 @@
               });
             } catch (_) { /* Turnstile not loaded yet */ }
           }
-
           // Clear the now-stale tokens so the login form doesn't submit a
           // token the server may have already consumed.
           const loginInput = document.getElementById('login-turnstile-token');
@@ -1383,14 +1225,12 @@
           if (loginInput) loginInput.value = '';
           if (registerInput) registerInput.value = '';
           activeTurnstileToken = null;
-
           setTimeout(() => switchTab('login'), 1500);
         }
       } finally {
         setAuthButtonLoading(btn, false);
       }
     }
-
     // ── Google sign-in ────────────────────────────────────────────────────
     function handleGoogleSignIn(e) {
       const btn = e.currentTarget;
@@ -1399,7 +1239,6 @@
       localStorage.setItem('show_dashboard_on_load', 'true');
       btn.classList.add('loading');
     }
-
     // ── Resend verification email ─────────────────────────────────────────
     async function resendVerification(e) {
       e.preventDefault();
@@ -1407,9 +1246,7 @@
       const originalText = button.textContent;
       button.disabled = true;
       button.textContent = 'Sending...';
-
       const email = document.getElementById('login-email')?.value || '';
-
       try {
         const response = await fetch('/api/auth/resend-verification', {
           method: 'POST',
@@ -1431,7 +1268,6 @@
         }, 2000);
       }
     }
-
     // ── Init ───────────────────────────────────────────────────────────────
     window.addEventListener('DOMContentLoaded', async () => {
       // If the user is already authenticated, redirect to the dashboard
@@ -1445,10 +1281,8 @@
       } catch (e) {
         // /api/auth/check is best-effort; fall through to the login form.
       }
-
       localStorage.clear();
       sessionStorage.clear();
-
       const urlParams = new URLSearchParams(window.location.search);
       const mode = urlParams.get('mode') || urlParams.get('tab');
       if (mode === 'register' || mode === 'signup') {
@@ -1457,5 +1291,4 @@
     });
   </script>
 </body>
-
 </html>
