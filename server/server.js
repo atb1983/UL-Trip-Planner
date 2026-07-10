@@ -154,7 +154,6 @@ function loadScripts() {
   const excluded = new Set([
     'server.js',
     'LiveEditor.js',
-    'ApiKeyManager.js',
     'PluginsPresenter.js',
     'UIController.js',
     'Theme.js',          // Phase 1D: migrated to Theme.mjs
@@ -199,48 +198,16 @@ function loadScripts() {
       // siblings stay on disk in "excluded-from-VM" / defensive-mirror
       // state — advice-content.tests.js (line 35) is the canonical
       // fs.readFileSync consumer class that motivates this pattern.
-      'Global_PDF_Service.js',      // → Global_PDF_Service.mjs
-      'AdviceEngine.js',            // → AdviceEngine.mjs
-      'JournalService.js',          // → JournalService.mjs
-      'AstroEvaluator.js',          // → AstroEvaluator.mjs
-      // Phase 22: Server-side service modules migrated classic .js ➔ .mjs
-      // (single atomic phase covering all remaining root-level classic-
-      // script server-side modules — the final sweep). Pattern: same
-      // as Phases 5/6/20/21: .mjs is the canonical; classic .js is kept
-      // on disk in defensive-excluded state. The MIGRATED_FILES loop
-      // below mirrors each .mjs's named export(s) onto context +
-      // globalThis so any other .mjs file can use them via bare
-      // globalThis reads AND any future undiscovered classic-script
-      // caller would still find them on context (defensive against
-      // the Phase-17 audit-miss class). Bare-identifier consumers for
-      // each: AllGearManagerComponent→none (pure render fn),
-      // ApiKeyManager→window.ApiKeyManager (browser-only — already
-      // excluded pre-Phase-22), GearLogicManagerComponent→APP_CONSTANTS,
-      // MissionPlanner→MissionWindowService (Phase 5 .mjs),
-      // ServiceRegistry (Phase 18 bridge), CommonUtils (Phase 18.2
-      // bridge), WarningService (Phase 21b .mjs, mirrored as
-      // globalThis.WarningService via the same loop), AstroEventsService,
-      // WeatherInteractor, EnvironmentUtils, etc. — all resolved at
-      // CALL time inside method bodies (not at module evaluation time),
-      // so the order in which loadScripts() runs vs the MIGRATED_FILES
-      // loop completes is irrelevant.
-      //
-      // ApiKeyManager.js + PluginsPresenter.js were ALREADY in the
-      // excluded Set before Phase 22 (they reference `window.*` for
-      // browser exposure, were excluded pre-GAS-removal so the VM
-      // didn't try to evaluate them). Phase 22 adds the .mjs as the
-      // canonical and leaves the old excluded entries in place —
-      // they're harmless duplicates of the new commented entries
-      // below (Set dedup makes them a single skip-rule either way).
-      'AllGearManagerComponent.js',
-      'GearLogicManagerComponent.js',
-      'MissionPlanner.js',
-      'SituationReportPresenter.js',
-      'SituationReportView.js',
-      'SkyTimelineUI.js',
-      'WeatherCoordinator.js',
-      'WeatherProcessingService.js',
-      'WeatherService.js',
+      'AdviceEngine.js',            // → AdviceEngine.mjs (Phase 21 test fixture: advice-content.tests.js reads it via fs.readFileSync + vm.runInContext on line 35)
+      // Phase 22: the final 11 server-side .js ➔ .mjs sweep.
+      // Phase 23 retired 11 truly-dead .js mirrors (8 from this
+      // sweep + 3 from the Phase-21 sweep). The 3 Phase-22 .js
+      // siblings surviving as test fixtures (read by
+      // js/api.service.tests.js and WeatherProcessingService.tests.js
+      // via fs.readFileSync + vm.runInContext) are listed below;
+      // PluginsPresenter.js lives in the early section above.
+      'GearLogicManagerComponent.js',// Phase 22 test fixture: js/api.service.tests.js reader
+      'WeatherProcessingService.js',// Phase 22 test fixture: WeatherProcessingService.tests.js reader
     // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
     // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
     // file MIRRORS the MAP_CONFIG block in Config.js (see its header
