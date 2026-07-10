@@ -3,9 +3,28 @@
    * Client-side interactive logic for Component_AllGearManager.
    */
 
-  let cachedAllGearHtml = null;
-  let gearSortDirection = {};
-  let currentWeightUnit = localStorage.getItem('agm-weight-unit') || 'g';
+  // Phase 12 fix: changed `let` to `var` for the 3 top-level state vars.
+  //
+  // Root cause: this fragment is loaded TWICE in the page lifecycle.
+  //   1. Dialog.html's `<?!= include('Component_AllGearManager'); ?>` inlines
+  //      the script at page load.
+  //   2. FragmentLoader.execScripts('all-gear-manager') fetches the same
+  //      fragment and re-evaluates its <script> tags when the user opens
+  //      the All Gear Manager from the menu.
+  //
+  // `let` is block-scoped per script invocation, so the second `let
+  // cachedAllGearHtml = null;` triggers
+  //     Uncaught SyntaxError: redeclaration of let cachedAllGearHtml
+  // in the second script's global scope. `var` is function/global-scoped,
+  // so the two declarations share the same global variable (which is the
+  // correct semantic — both copies of the script should operate on the
+  // SAME cache state, not independent IIFE-scoped caches).
+  //
+  // `let` inside function bodies is left untouched: it's correctly
+  // block-scoped per call and doesn't conflict on re-execution.
+  var cachedAllGearHtml = null;
+  var gearSortDirection = {};
+  var currentWeightUnit = localStorage.getItem('agm-weight-unit') || 'g';
 
   /**
    * Returns the active document context (main document or sandbox iframe).

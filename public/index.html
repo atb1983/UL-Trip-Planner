@@ -8058,7 +8058,32 @@ const globalPreferenceManager = {
 window.globalPreferenceManager = globalPreferenceManager;
 </script>
 
-  <!-- Phase 1C: api.service was migrated to .mjs (ESM) in this release.
+  <!-- Phase 1D/2: Config.mjs is also a browser-side ESM module. It
+     publishes the window-side configs (window.MAP_CONFIG,
+     window.APP_CONSTANTS, window.getMapConfig, window.UNIFIED_ACTIVITIES,
+     etc.) that ~100+ classic-script call sites and the lazy-loaded
+     MapView fragment read.
+       • Vite's external regex (`/^\/Config\.mjs$/` in vite.config.mjs)
+         serves Config.mjs raw from the project root in dev mode and
+         copies it to public/Config.mjs in production via
+         staticFilesPlugin, so the `<script src>` below resolves
+         cleanly in both modes.
+       • Config.mjs's only static import is `import { THEME } from
+         './Theme.mjs'`; Theme.mjs is also externalised the same way.
+       • The `await import('./server/json5-loader.js')` inside
+         Config.mjs's loadJson5() helper is on the Node-only branch
+         (guarded by `typeof window`); the browser branch returns the
+         already-inlined `window.GEAR_WEIGHT_ESTIMATES` /
+         `window.SCORE_THRESHOLDS` JSON5 SOT globals, so the dynamic
+         import is never evaluated at runtime and Vite never has to
+         resolve any Node-only paths.
+     Load order matters only insofar as Config.mjs must finish before
+     the page reads `window.MAP_CONFIG`. Place it BEFORE the
+     api.service.mjs tag so the dependency is unambiguous in declaration
+     order (api.service.js does not read MAP_CONFIG, so the order is
+     purely a maintainability convention). -->
+<script type="module" src="Config.mjs"></script>
+<!-- Phase 1C: api.service was migrated to .mjs (ESM) in this release.
      The `.mjs` extension requires `type="module"` per the ESM spec.
      The file still publishes `window.API` for the existing 180+ call
      sites via a side-effect block at the bottom of the module. -->
@@ -11321,9 +11346,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       style="padding: 10px; text-align: center; font-size: 9px; opacity: 0.4; font-family: monospace; border-top: 1px solid #333;">
       Build:
       v1.0.0 |
-      Local Dev<br>
-      <span id="excel-status-display"
-        style="display:inline-flex; align-items:center; gap:4px; margin-top:4px;"></span>
+      Local Dev
     </div>
   </div>
 </div>
@@ -18972,7 +18995,9 @@ document.addEventListener('click', (event) => {
       if (isOpening) {
         if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
         window.updateStorageUsageIndicator();
-        window.globalRefreshExcelStatus();
+        // Phase 12: removed `window.globalRefreshExcelStatus()` — the
+        // read-only Excel fallback status display in the menu footer
+        // was retired alongside the `getExcelSyncStatus` RPC.
       }
     }
   }
@@ -29492,35 +29517,16 @@ window.process = process;
         });
     }
 
-    /**
-     * Refreshes the display status of the Excel fallback file.
-     * Linked to the 'excel-status-display' span in the System Options menu.
-     */
-    function globalRefreshExcelStatus() {
-      const displayEl = document.getElementById('excel-status-display');
-      if (displayEl) {
-        displayEl.innerHTML = '<span style="opacity: 0.5;">Checking Sync...</span>';
-      }
-
-      window.API.rpc('getExcelSyncStatus')
-        .then(function (status) {
-          if (!displayEl) return;
-          if (status.exists) {
-            displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
-          } else if (status.error) {
-            displayEl.innerHTML = `⚠️ ${status.error}`;
-          } else {
-            displayEl.innerHTML = "❌ Fallback file not found";
-          }
-        })
-        .catch(function (err) {
-          console.error("Excel Status RPC Failed:", err);
-          if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
-        });
-    }
-
-    // Explicitly attach to window per project guidelines
-    window.globalRefreshExcelStatus = globalRefreshExcelStatus;
+    // Phase 12: removed `globalRefreshExcelStatus` and its window
+    // assignment. The function was a read-only display of the Excel
+    // fallback file's last-sync timestamp in the System Options
+    // menu's footer (the "excel-status-display" span in
+    // Component_SystemOptions.html). The user no longer wants this
+    // surface, and the corresponding `getExcelSyncStatus` RPC was
+    // removed from server/rpc-schemas.js at the same time. The
+    // import flow below (`globalStartImportFlow`) is RETAINED — the
+    // user-facing "Sync from Excel" modal is unrelated to the
+    // read-only status display.
 
     function globalStartImportFlow() {
       const modal = document.getElementById('import-progress-modal');
@@ -29557,7 +29563,11 @@ window.process = process;
               if (status.percent === 100) {
                 clearInterval(intervalId);
                 closeBtn.classList.remove('hidden');
-                window.globalRefreshExcelStatus();
+                // Phase 12: removed `window.globalRefreshExcelStatus()` —
+                // the read-only status display it triggered was retired
+                // alongside the `getExcelSyncStatus` RPC. The import
+                // completed successfully; just trigger the mission
+                // refresh to load the new gear list.
                 // If we are on dashboard or plan view, trigger refresh to load new gear list
                 if (typeof window.globalRefreshMissionData === 'function') {
                   window.globalRefreshMissionData();

@@ -329,9 +329,11 @@ export default class GearRepository {
   }
 
   async seedCategory(categoryName, rows) {
-    const success = await this._writeValues(categoryName, rows);
-    this._invalidateSyncTimestamp();
-    return success;
+    // Phase 7: the legacy `_invalidateSyncTimestamp()` write to
+    // `PropertiesService.LAST_SYNC_TIMESTAMP` was a no-op (it never
+    // persisted anywhere meaningful and the empty AppGlobals.js no
+    // longer reads it). Removed the call + the function below.
+    return this._writeValues(categoryName, rows);
   }
 
   async saveCustomItem(item) {
@@ -544,10 +546,6 @@ export default class GearRepository {
     return { success: true };
   }
 
-  // ── Sync timestamp (kept in process.env for parity with legacy) ───
-  _invalidateSyncTimestamp() {
-    PropertiesService.getScriptProperties().setProperty('LAST_SYNC_TIMESTAMP', new Date().toISOString());
-  }
 }
 
 // Re-export the SLEEP_MODE constants so legacy classic-script callers that

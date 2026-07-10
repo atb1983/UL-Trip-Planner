@@ -1555,13 +1555,21 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   }
 
   try {
-    context.currentUser = {
+    const currentUser = {
       id: userId,
       email: req.user.email,
       isDeveloper: req.user.isDeveloper || false,
       // Pass API keys into the context for PropertiesService to use
       apiKeys: req.user.apiKeys || {}
     };
+    context.currentUser = currentUser;
+    // Phase 7: mirror onto globalThis so .mjs files (which evaluate
+    // OUTSIDE the VM and can't see `context`) can read per-user state
+    // (api keys, user id, etc.) without falling back to undefined. The
+    // mirror is a one-line sync per request — cheap. The classic
+    // gas-shim's `__currentUser` proxy is independent; this is a
+    // deliberate parallel mirror for the .mjs surface.
+    globalThis.currentUser = currentUser;
     // Phase 4: re-bind the GearRepository instance to the request's user
     // so storage I/O scopes per-user. This replaces the implicit
     // `currentUserRef.value` lookup the legacy interceptor did inside
@@ -1578,6 +1586,24 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
     res.json({ error: err.message, code: 'RPC_EXECUTION_ERROR' });
+  } finally {
+    // Phase 7: best-effort cleanup of `globalThis.currentUser`.
+    //
+    // Today this is benign — the only consumer (AstroEventsService.mjs)
+    // reads it from inside a fully-synchronous `fetchEvents`, so the
+    // read happens BEFORE the `await` yields the event loop. No
+    // interleaving is possible.
+    //
+    // If a future contributor adds an `await` to a read site (or
+    // introduces another globalThis.currentUser reader), this
+    // pattern is no longer safe — the cleanup can clobber another
+    // in-flight request's mirror. The correct fix in that case is
+    // to switch the mirror to `AsyncLocalStorage` (Node 14+, built
+    // into `async_hooks`) and drop this finally block.
+    //
+    // For now, `delete` (not `= undefined`) so `typeof currentUser
+    // !== 'undefined'` checks in consumers behave correctly.
+    delete globalThis.currentUser;
   }
 });
 

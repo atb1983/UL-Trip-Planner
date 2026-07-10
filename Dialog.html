@@ -360,35 +360,16 @@
         });
     }
 
-    /**
-     * Refreshes the display status of the Excel fallback file.
-     * Linked to the 'excel-status-display' span in the System Options menu.
-     */
-    function globalRefreshExcelStatus() {
-      const displayEl = document.getElementById('excel-status-display');
-      if (displayEl) {
-        displayEl.innerHTML = '<span style="opacity: 0.5;">Checking Sync...</span>';
-      }
-
-      window.API.rpc('getExcelSyncStatus')
-        .then(function (status) {
-          if (!displayEl) return;
-          if (status.exists) {
-            displayEl.innerHTML = `✅ Last Synced: <b>${status.date}</b>`;
-          } else if (status.error) {
-            displayEl.innerHTML = `⚠️ ${status.error}`;
-          } else {
-            displayEl.innerHTML = "❌ Fallback file not found";
-          }
-        })
-        .catch(function (err) {
-          console.error("Excel Status RPC Failed:", err);
-          if (displayEl) displayEl.innerHTML = "⚠️ Status Unavailable";
-        });
-    }
-
-    // Explicitly attach to window per project guidelines
-    window.globalRefreshExcelStatus = globalRefreshExcelStatus;
+    // Phase 12: removed `globalRefreshExcelStatus` and its window
+    // assignment. The function was a read-only display of the Excel
+    // fallback file's last-sync timestamp in the System Options
+    // menu's footer (the "excel-status-display" span in
+    // Component_SystemOptions.html). The user no longer wants this
+    // surface, and the corresponding `getExcelSyncStatus` RPC was
+    // removed from server/rpc-schemas.js at the same time. The
+    // import flow below (`globalStartImportFlow`) is RETAINED — the
+    // user-facing "Sync from Excel" modal is unrelated to the
+    // read-only status display.
 
     function globalStartImportFlow() {
       const modal = document.getElementById('import-progress-modal');
@@ -425,7 +406,11 @@
               if (status.percent === 100) {
                 clearInterval(intervalId);
                 closeBtn.classList.remove('hidden');
-                window.globalRefreshExcelStatus();
+                // Phase 12: removed `window.globalRefreshExcelStatus()` —
+                // the read-only status display it triggered was retired
+                // alongside the `getExcelSyncStatus` RPC. The import
+                // completed successfully; just trigger the mission
+                // refresh to load the new gear list.
                 // If we are on dashboard or plan view, trigger refresh to load new gear list
                 if (typeof window.globalRefreshMissionData === 'function') {
                   window.globalRefreshMissionData();
