@@ -1468,6 +1468,141 @@ async function startServer() {
       globalThis.include = include;
     }
 
+    // Phase 29 PR-N: bridge GAS-namespace methods that server-loaded
+    // .mjs files call as bare identifiers at RPC time. Audit-sweep
+    // (this PR) of all 30 MIGRATED_FILES + their transitive references
+    // found two previously-uncovered bugs:
+    //
+    //   [BUG 1] SavedLocationsPresenter.mjs:67 calls
+    //     const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
+    //     template.isSelectionDisabled = isSelectionDisabled;
+    //     return { html: template.evaluate().getContent(), title: ... };
+    //   In Apps Script, `template.X = Y` assigns X as a scriptlet-
+    //   variable inside the .html template; subsequent `<?= X ?>`
+    //   scriptlets read it. After Phase 24 PR 5 retired
+    //   server/gas-shim.js (see server/migration-plans/renderTemplate
+    //   -scriptlet-VM.md), no server-side stub exists for HtmlService.
+    //   On Node ESM globalThis, `HtmlService` is undefined, so the
+    //   call chain throws ReferenceError and surfaces as
+    //     { error: "HtmlService is not defined",
+    //       message: "HtmlService is not defined" }
+    //   via the Phase 18.2 ErrorHandler bridge, every time the
+    //   Favourite Locations dialog opens server-side.
+    //
+    //   Stub mirrors the GAS semantics:
+    //     1. A Proxy on the returned template-object captures
+    //        `template.X = Y` assignments into a vars bag so the
+    //        `isSelectionDisabled` scriptlet-variable lands where
+    //        Dialog_SavedLocation.html's `<?= isSelectionDisabled ?>`
+    //        can read it.
+    //     2. `.evaluate().getContent()` routes through
+    //        `renderTemplate(name, vars)` — the canonical template
+    //        render infra that supports recursive
+    //        `<?!= include('X') ?>` resolution. On render failure, an
+    //        inline placeholder is returned so the caller's `html:`
+    //        slot never crashes control flow.
+    //
+    //   [BUG 2] Global_PDF_Service.mjs:43 calls
+    //     const scriptUrl = ScriptApp.getService().getUrl();
+    //   to embed the deployed Apps Script URL into a
+    //   `qrserver.com`-hosted QR code. On Node the Apps Script
+    //   runtime is gone; there is no "current web app URL" surface
+    //   reachable from a module-init-time method body.
+    //
+    //   Safe-degradation: return ''. The QR URL becomes
+    //   `https://api.qrserver.com/v1/create-qr-code/?data=` (a blank
+    //   QR) — matches the Phase 27 PR-N safe-degradation approach
+    //   (server returns a stable fragment; browser re-renders the
+    //   affected region on hydration with the canonical impl anyway).
+    if (typeof context.HtmlService !== 'object') {
+      const HtmlService = {
+        createTemplateFromFile: (name) => {
+          if (typeof name !== 'string' || name.length === 0) {
+            return { evaluate: () => ({ getContent: () => '' }) };
+          }
+          const vars = {};
+          const innerTemplate = {
+            evaluate: () => ({
+              getContent: () => {
+                try {
+                  // renderTemplate is hoisted at the top of server.js —
+                  // closes over renderTemplateImpl from
+                  // server/render-template-string.js, which reads
+                  // globalThis and supports recursive
+                  // `<?!= include('X') ?>` directives.
+                  return renderTemplate(name, vars);
+                } catch (e) {
+                  console.warn(`[Phase 29] HtmlService.createTemplateFromFile(${name}) render failed: ${e.message}`);
+                  return `<!-- HtmlService.createTemplateFromFile(${name}) server-stub: render failed -->`;
+                }
+              }
+            })
+          };
+          // Proxy intercepts `template.X = Y` assignments into vars
+          // so `template.isSelectionDisabled = ...` lands in the same
+          // bag renderTemplateImpl reads. `.evaluate` itself must
+          // pass through to innerTemplate so the method-chain still
+          // resolves — that's why we don't capture 'evaluate' as a var.
+          return new Proxy(innerTemplate, {
+            set: (target, prop, value) => {
+              if (prop === 'evaluate') { target.evaluate = value; return true; }
+              vars[prop] = value;
+              return true;
+            }
+          });
+        }
+      };
+      context.HtmlService = HtmlService;
+      globalThis.HtmlService = HtmlService;
+    }
+
+    if (typeof context.ScriptApp !== 'object') {
+      const ScriptApp = {
+        getService: () => ({
+          getUrl: () => ''
+        })
+      };
+      context.ScriptApp = ScriptApp;
+      globalThis.ScriptApp = ScriptApp;
+    }
+
+    // Phase 30 PR-N: bridge PackingService — a GAS-time helper that
+    // survived the Phase 21a (Global_PDF_Service.mjs) and Phase 22
+    // (SituationReportPresenter.mjs) ESM migrations as a bare-identifier
+    // call. Audit-sweep counter had missed this one because the .mjs
+    // per-file grep filtered it out: every mention of PackingService
+    // was inside a docblock comment header (Global_PDF_Service.mjs:6)
+    // BUT two real call sites remained:
+    //   - SituationReportPresenter.mjs:291
+    //       const packedMap = PackingService.getPackedMap();
+    //   - Global_PDF_Service.mjs:49
+    //       const packedMap = PackingService.getPackedMap();
+    // Both consume the result as `packedMap[item.name]` bracket access.
+    // A canonical server-side impl (the GAS-time PackingService lived
+    // in AppGlobals.js and was deleted with Phase 5) would read from
+    // the per-user MongoDB packing-state collection — mirroring the
+    // GearRepositoryInstance pattern from Phase 4. That's out of scope
+    // for the immediate ReferenceError fix.
+    //
+    // Safe-degradation: return {} (empty plain object). The bracket
+    // access returns `undefined` (falsy), so
+    //   `item.isWorn || packedMap[item.name]`
+    // filters down to worn items only — i.e. nothing shows as packed.
+    // For a fresh mission this is the closest to truth (no packing
+    // actions have been taken). For returning users, phase-30 visuals
+    // (PDF Weight Distribution chart, situation-report Packing
+    // Progress bar) understate packing progress until the canonical
+    // Mongo-backed impl lands. Picked plain Object over Map so a
+    // future canonical impl can return `{ name1: true, name2: true }`
+    // without reshaping the call sites.
+    if (typeof context.PackingService !== 'object') {
+      const PackingService = {
+        getPackedMap: () => ({})
+      };
+      context.PackingService = PackingService;
+      globalThis.PackingService = PackingService;
+    }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy
