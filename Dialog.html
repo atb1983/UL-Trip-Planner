@@ -594,6 +594,43 @@
       background: rgba(17, 25, 40, 0.85);
     }
   </style>
+  <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
+       Re-binds window.X IF the canonical script failed to load (mid-script syntax
+       error, hot-reload race, network blip), so the remaining 6 unguarded callers
+       (Client_MissionSetup.html:469, SituationReportView.mjs:102,
+       SituationReportPresenter.mjs:327/616/839) don't throw
+       "globalGetWeatherEmoji is not defined". One polyfill-point covers all
+       call sites without per-callsite typeof bloat. Mirrors the canonical
+       behavior 1:1 so the fallback is invisible in normal operation. The
+       re-bind only fires when `typeof window.X !== 'function'`, so the
+       canonical definition (which already assigns the same function to
+       window) is never overwritten when it loaded correctly. -->
+  <script>
+    if (typeof window.globalGetWeatherEmoji !== 'function') {
+      window.globalGetWeatherEmoji = function (condition, isNight, temp) {
+        const c = String(condition || '').toLowerCase();
+        if (c.includes('thunderstorm')) return '⛈️';
+        if (c.includes('rain') || c.includes('drizzle')) return '🌧️';
+        if (c.includes('snow')) return '❄️';
+        if (temp !== null && temp <= 10) return '🧊';
+        if (c.includes('clear') || c.includes('sun')) return isNight ? '🌙' : '☀️';
+        if (c.includes('cloud')) return '☁️';
+        if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
+        return isNight ? '🌙' : '🌡️';
+      };
+    }
+    if (typeof window.globalIsNight !== 'function') {
+      window.globalIsNight = function (w) {
+        if (!w || !w.dt) return false;
+        return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
+      };
+    }
+    if (typeof window.globalGetWeatherBackground !== 'function') {
+      window.globalGetWeatherBackground = function (condition) {
+        return (window.APP_URLS && window.APP_URLS.ASSETS && window.APP_URLS.ASSETS.WEATHER_DEFAULT) || '';
+      };
+    }
+  </script>
 </body>
 
 </html>

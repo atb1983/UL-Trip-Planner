@@ -2205,7 +2205,11 @@
         const originalLabel = btn.innerText;
         btn.innerHTML = `<span class="btn-spinner"></span>`;
 
-        this.api.rpc('addFavoritePlaceEnriched', val).then(res => {
+        // Phase 25 PR-N hotfix: server schema is `z.tuple([looseObj])` — must
+// pass an OBJECT, not a bare string. The earlier `rpc('addFavoritePlaceEnriched', val)`
+// fired "expected object, received string" validation. Wrapping the input
+// value in `{ name: val }` matches the server-side consumer's expected shape.
+this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           if (!res || !res.success) {
             this.globalShowToast(`❌ ${res?.error || "Location not found"}`, "error");
 
