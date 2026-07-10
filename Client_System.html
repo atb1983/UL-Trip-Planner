@@ -38,6 +38,16 @@ function globalHandleGlobalError(err) {
 }
 window.globalHandleGlobalError = globalHandleGlobalError;
 
+// Phase 8g — this `globalShowErrorOverlay` declaration duplicates the
+// role-aware canonical in Global_Core.html, but is kept intentionally:
+// Client_System.html is loaded into a separate realm (the second shell
+// for system controls: gear-sheet / logout / reset / cache-clear), so
+// a window.parent cross-realm lookup would be fragile across origins
+// and the iframe boundary. The duplication cost is bounded (~25 lines)
+// and an ARCHITECTURE.md §9.5 row 8g followup plans the eventual
+// unification once Client_System.html is migrated into the same-realm
+// user contexts (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g
+// for the rationale.
 // Phase — feature: critical-error dialog now branches on user role.
 // window.currentUser.isDeveloper (canonical signal from /api/auth/check)
 // drives which DOM buckets are visible:

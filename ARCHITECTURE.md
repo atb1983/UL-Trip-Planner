@@ -771,7 +771,7 @@ God files are the headline SRP violation, but the same diagnostic lens applies t
 
 - **Test coverage gaps.** Several utils (`localStorage` adapter, `globalShowToast`, `globalShowErrorOverlay`) are referenced from 20+ files (§1.2 deferred plan) but never directly tested; failure modes surface only via Playwright E2E (slow, brittle). Apply the §9.3 "unit-test on extraction day" rule project-wide, not just for god-file extractions.
 - **Error handling consistency.** `globalHandleGlobalError`, `globalShowErrorOverlay`, `globalShowReportBugDialog`, `globalSubmitBugReport` appear to be redefined across `Global_Core.html` AND `Client_System.html` (DRY violation). One canonical error pipeline (server side: `server/server.js` error envelope at line 2721; client side: `Global_Core.html` toast + overlay) + clear re-export semantics would prevent future divergence.
-- **Storage hygiene.** Beyond the §1.2 / Phase 25 PR-B/C `localStorage` adapter plan, the `localStorage.getItem('...')`/`setItem('...')` calls sprinkled across 20+ files imply an implicit key-namespace contract. Codifying the namespace map (e.g., `trip_dialed_*` prefix for user-scoped data, `insp_*` for inspiration cache, `journal_*` for draft state) inside the adapter is SRP-friendly follow-up.
+- **Storage hygiene.** Beyond the §1.2 / Phase 25 PR-B/C `localStorage` adapter plan, the `localStorage.getItem('...')`/`setItem('...')` calls sprinkled across 20+ files imply an implicit key-namespace contract. Codifying the namespace map (e.g., `trip_dialed_*` prefix for user-scoped data, `insp_*` for inspiration cache, `journal_*` for draft state) inside the adapter is SRP-friendly follow-up. **Phase 8h realization:** `scripts/audit-localstorage-namespace.mjs` + `npm run audit:localstorage-namespace` codify the namespace map as a CI-friendly reporter (mirrors the `audit-god-files.mjs` + `check:mirror-pairs.mjs` pattern). First scan rewrote the §10 row 8h baseline: ~942 call sites, 140 distinct keys, **50 namespace-contract violators** (bare keys like `agm-filter-*`, `glm-filter-*`, `lastAdventureDismissed`, `sampleDataImported` that don't follow any of the 6 dominant prefixes — `plugin_*`, `journal_*`, `insp_*`, `gear_*`, `last_*`, `user_*`). The audit script does not block CI (exits 0 always); the namespace contract becomes enforceable once the §1.2 PR-B/C adapter consolidates storage behind one surface.
 - **Window namespace surface (meta-ISP).** The ~150+ `window.X` declarations across all `Component_*.html` files form an implicit public API surface. Grouping them into a single signature document (or a typed `.d.ts`-like index) would apply Interface Segregation at the meta-level — future devs know exactly which `window.X` symbols are public-API vs. accidental leaks. Combined with §9.4.B rule 3, this becomes enforceable.
 
 ---
@@ -794,16 +794,15 @@ God files are the headline SRP violation, but the same diagnostic lens applies t
 | 8a    | Decompose `Component_AllGearManager.html` → 4 modules (+ drop 55-globals leak) | 3 days | unit-testability   |
 | 8b    | Consolidate `GearLogicManagerComponent.{js,mjs}` mirror + decompose      | 3 days | DRY + SRP          |
 | 8c    | Decompose `server/server.js` → routes + RPC dispatcher + RPC handlers     | 2 days | SRP + handler tests|
-| 8d    | `scripts/check-mirror-pairs.mjs` — fail CI on `.mjs`/`.js` mirror divergence | 1 day | §9.2 rule #3 materialized |
-| 8e    | `eslint.config.mjs` `max-lines` per file-class + `window.X` allowlist guard | 1 day | §9.2 rules #1 + #2 materialized |
-| 8f    | `npm run audit:god-files` script that regenerates §9.1 table from grep   | 0.5 d | keeps §9.1 inventory honest |
-| 8g    | Audit error-handler DRY (`globalHandleGlobalError` etc. duplicated across `Global_Core.html` + `Client_System.html`) | 1 day | §9.5 category #2 |
-| 8h    | File-namespace map for `localStorage` keys (codify `trip_dialed_*`, `insp_*`, `journal_*` prefixes inside the adapter) | 0.5 d | §9.5 category #3 |
+| 8d ✅ | `scripts/check-mirror-pairs.mjs` — fail CI on `.mjs`/`.js` mirror divergence | **SHIPPED** | §9.2 rule #3 materialized |
+| 8e ✅ | `eslint.config.mjs` `max-lines` per file-class (server: 800 · ESM Node: 1000 · GAS/browser: 2000) + `window.X` allowlist guard | **SHIPPED** | §9.2 rules #1 + #2 materialized |
+| 8f ✅ | `npm run audit:god-files` script that regenerates §9.1 table from grep   | **SHIPPED** | keeps §9.1 inventory honest |
+| 8g 🟡 | Audit error-handler DRY (`globalHandleGlobalError` etc. duplicated across `Global_Core.html` + `Client_System.html`) | partial | within-file duplicate in `Global_Core.html` removed; `Client_System.html` copy kept intentional per separate-realm justification (comment in file) |
+| 8h ✅ | File-namespace map for `localStorage` keys — `scripts/audit-localstorage-namespace.mjs` + `npm run audit:localstorage-namespace` + appended to `check:all` | **SHIPPED** | §9.5 category #3: first scan found 942 call sites, 140 distinct keys, 50 namespace-contract violators (`agm-*`, `glm-*`, bare form-state keys) |
 | 8i    | Single-window-API signature doc (or typed `.d.ts`-like index of all public `window.X` symbols) | 0.5 d | meta-ISP enforceability |
 | 8j    | Sweep utils lacking `.tests.js` (per §9.5 "test coverage gaps" rule)       | 2 days | retroactive parity with §9.3 |
 
 **Total phase 6: ~10 days of focused work. The wins are large:**
-- One source of truth for config (no more "I forgot to update the
   mirror").
 - Themes are tractable (add a palette, regenerate `theme.css`, done).
 - A11y is no longer a fire drill before each release.

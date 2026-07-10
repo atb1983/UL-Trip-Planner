@@ -1033,21 +1033,12 @@ function globalCalculateWeightBreakdown(totalList) {
   return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
 }
 window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
-function globalShowErrorOverlay(r) {
-  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
-  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
-  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
-  document.getElementById('error-overlay').classList.remove('hidden');
-  // Use the granular hide path with a short fade so the error overlay appears
-  // without leaving the loader stuck mid-animation on screen.
-  if (typeof globalHideLoader === 'function') {
-    globalHideLoader({ skipMinDelay: true });
-  } else {
-    const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
-  }
-}
+// Phase 8g — first `globalShowErrorOverlay` declaration below (the
+// "basic" form at the original line 1036) was removed in the DRY audit:
+// sloppy-mode shadowing already silenced it at runtime, and the
+// canonical role-aware rendering below covers both dev and user
+// branches. See ARCHITECTURE.md §9.5 row 8g. Body collapsed: 14
+// lines of dead duplicate deleted, behaviour unchanged.
 function globalHandleGlobalError(err) {
   isProcessing = false;
   // Granular fast-hide on failure so the user sees the error overlay
