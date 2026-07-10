@@ -21,6 +21,17 @@
  */
 import { getApiKey } from './Utils/EnvKey.mjs';
 import { httpFetch } from './Utils/Net.mjs';
+// PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md:
+// server/gas-shim.js was retired, so `HtmlService.createTemplateFromFile`
+// is gone. We call `renderTemplate` from server/render-template-string.js
+// directly — pass the SocialShareCard templateVars through it.
+// CJS-from-ESM import: must use the `.js` extension explicitly because
+// render-template-string.js is CJS (server.js requires it via CJS, so
+// making it .mjs would force async dynamic import on every sync render
+// call site, which would cascade across the request handlers that
+// close over renderTemplate). The ESM interop via `import { ... } from`
+// reads the same `module.exports` binding Node set up at CJS load time.
+import { renderTemplate } from './server/render-template-string.js';
 
 /**
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
@@ -334,17 +345,41 @@ export const JournalService = {
     const duration = r.duration || 'N/A';
     const tags = (j.tags && j.tags.length > 0) ? j.tags.join(' ') : '#Adventure';
 
-    const template = HtmlService.createTemplateFromFile('SocialShareCard');
-    template.photoUrl = photoUrl;
-    template.title = title;
-    template.location = loc;
-    template.date = date;
-    template.score = score;
-    template.scoreColor = scoreColor;
-    template.weight = weight;
-    template.distance = distance;
-    template.duration = duration;
-    template.tags = tags;
-    return template.evaluate().getContent();
+    // PR 3 / Step C of the renderTemplate migration. Pre-compute the
+    // tags HTML so SocialShareCard.html's loop block + script block can
+    // be deleted (render-template-string.js follows GAS-marker semantics
+    // and only resolves `<?!= ... ?>` / `<?= ... ?>` markers — not the
+    // plain `<? var … ?>` script blocks the old template used). Matches
+    // the previous loop's inline `<span><?= tagList[i] ?></span>` output
+    // byte-for-byte: 10-space indent, per-line HTML auto-escape, empty
+    // entries (e.g. double spaces) filtered out.
+    const tagsArr = tags.split(' ').filter(Boolean);
+    const escapeHtml = (s) => String(s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const tagsHtml = tagsArr.map(t => `          <span class="tag">${escapeHtml(t)}</span>`).join('\n');
+
+    // PR 5 / Step D: server/gas-shim.js was retired. The legacy
+    // HtmlService.createTemplateFromFile + Proxy-based template.evaluate()
+    // dance is gone. We call `renderTemplate('SocialShareCard', {…})`
+    // directly. SocialShareCard.html has only `<?= ?>` (auto-escape) and
+    // `<?!= tagsHtml ?>` (force-print) markers after PR 3 — no include
+    // directives, no loop blocks — so the marker-only renderTemplate
+    // handles it cleanly. `tagsHtml` is set as a force-print marker so
+    // its pre-rendered HTML lands exactly as built above; everything
+    // else is auto-escaped.
+    return renderTemplate('SocialShareCard', {
+      photoUrl,
+      title,
+      location: loc,
+      date,
+      score,
+      scoreColor,
+      weight,
+      distance,
+      duration,
+      tags,
+      tagsHtml,
+    });
   },
 };

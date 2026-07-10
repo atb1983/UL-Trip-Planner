@@ -9,34 +9,20 @@ const bcrypt = require('bcrypt');
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
-const { execFileSync } = require('child_process');
 const crypto = require('crypto');
 const { Resend } = require('resend');
 const { rpcSchemas } = require('./rpc-schemas');
-// Phase 24 / PR 1 of the renderTemplate migration (see
+// Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
-// evaluator that used to live inline as a vm.runInContext call has been
-// extracted to server/render-template-string.js. The thin delegate
-// function further down in this file calls renderTemplateImpl.
+// evaluator that lived inline as `vm.runInContext` for ~5 years has been
+// extracted to server/render-template-string.js (PR 1). The thin
+// delegate function further down in this file calls renderTemplateImpl.
 //
 // Required UP HERE (not inlined below) so the binding is initialized
 // before any top-level statement that might transitively invoke
 // renderTemplate through an awaited module load. CJS `require` is
 // synchronous and the binding is in scope for the rest of this file.
 const { renderTemplate: renderTemplateImpl } = require('./render-template-string');
-
-// Phase 1D: GAS-to-Express migration. The legacy code built a GAS
-// emulation environment via `vm.createContext({...})` with 8 hard-coded
-// GAS globals (PropertiesService, CacheService, etc.). That block has
-// been extracted into `server/gas-shim.js`, which attaches the same 8
-// globals to BOTH `globalThis` (so ESM modules loaded via
-// `await import()` can find them) AND a returned `context` object
-// (so classic scripts loaded via `vm.runInContext()` can find them).
-// We still need `vm` for the `renderTemplate()` function below, which
-// evaluates `<?!= expr ?>` scriptlet tags via the VM (Phase 1E/1F
-// will replace that with a client-side state-injection pattern).
-const { context: shimContext, installHtmlServiceBackend } = require('./gas-shim');
 
 const app = express();
 
@@ -97,271 +83,43 @@ app.use(passport.session());
 
 let db;
 
-// 1. Google Apps Script emulation environment (VM Context)
-// Phase 1D: the GAS globals (PropertiesService, CacheService, etc.)
-// are no longer inlined here. They're attached by `server/gas-shim.js`
-// (required at the top of this file), which provides:
-//   - globalThis.X → for ESM modules loaded via `await import()`
-//   - shimContext.X → for classic scripts loaded via `vm.runInContext()`
-// We wrap shimContext in `vm.createContext()` so the remaining ~35
-// classic-script root files (AppGlobals.js, MissionPlanner.js, etc.)
-// can still be evaluated with the same semantics as before.
-const context = vm.createContext(shimContext);
+// 1. Phase 24 / PR 5 — the GAS emulation layer is gone. We keep the
+// `context` identifier as a Proxy that mirrors globalThis so the ~58
+// `context.X = Y` / `context.X` sites elsewhere in this file (the
+// MIGRATED_FILES mirror loop, /api/rpc dispatcher lookup, all safety-
+// net stubs, the AUTH error-path `context.CONFIG.EMAIL` reads, etc.)
+// keep working unchanged. Writes propagate to globalThis (so ESM .mjs
+// files see the same values the server.js boot script just set), reads
+// return globalThis values, and `delete context.X` removes the global.
+// This is the same `context` symbolically — just no longer backed by a
+// separate VM realm. ESM modules loaded via `await import()` see
+// globalThis directly; they did the same thing pre-PR5 via the VM-
+// context mirror, so behavior is identical.
+const context = new Proxy({}, {
+  get: (_, k) => globalThis[k],
+  set: (_, k, v) => { globalThis[k] = v; return true; },
+  deleteProperty: (_, k) => { delete globalThis[k]; return true; },
+  has: (_, k) => k in globalThis
+});
 
 // Load and evaluate Google Apps Script backend files into VM context
-function loadScripts() {
-  const files = fs.readdirSync(path.join(__dirname, '..'));
 
-  // Sort files to make sure dependency config/theme files load first.
-  //
-  // The exclusion list holds files that must NOT be evaluated in the GAS
-  // VM context. Categories:
-  //   1. Server-only files (server.js itself, anything in server/).
-  //   2. Browser-only files that reference window/document/fetch — they
-  //      would throw ReferenceError if loaded server-side.
-  //      (login.js / forgot.js / reset.js are leftover client-side
-  //      scripts that predate the inline JS in the corresponding
-  //      *Password.html / Login.html pages; the HTML files no longer
-  //      reference them, but we keep them on disk and just skip them
-  //      here so a future refactor doesn't accidentally re-introduce
-  //      the ReferenceError.)
-  //   3. Unit-test files are excluded at the filter stage below by a
-  //      wildcard regex. Both naming conventions present in the repo
-  //      are matched: `*.tests.js` (dot-separated, case-insensitive)
-  //      AND `*Tests.js` (PascalCase suffix — e.g.
-  //      MissionWindowServiceTests.js, which has no preceding dot
-  //      before the test suffix). They are standalone Node runnables
-  //      invoked by `npm test`: they call CJS `require('fs')` /
-  //      `require('vm')` at top level and reference test-only globals
-  //      like `SimpleTester`. The try/catch in the VM loop below logs
-  //      `console.warn` per failed file and continues with the next,
-  //      leaving a partially-evaluated VM context if a downstream
-  //      script depends on the failed file's helpers. Safer to skip
-  //      the whole family than to maintain an explicit allowlist —
-  //      `npm test` is the canonical entry point.
-  // Phase 1D: the first 3 entries in `order` have been migrated to
-  // ESM and are now loaded via `await import()` in startServer()
-  // (see the ESM_LOADED_VIA_DYNAMIC_IMPORT set below). They are
-  // excluded from the classic-script VM loop so the VM doesn't try
-  // to redeclare THEME / TYPOGRAPHY / EnvironmentUtils. Config.js is
-  // still loaded as a classic script (it references THEME via the
-  // VM context, which is populated by the ESM import above).
-  //
-  // Phase 4: GearRepository.js is excluded too — it migrated to
-  // GearRepository.mjs (native MongoDB driver, async). It now lives
-  // on `context.GearRepositoryInstance` (set in startServer()), and
-  // AppGlobals.js's `ServiceRegistry.getGearRepository()` returns
-  // that instance instead of constructing one locally. The legacy
-  // `UrlFetchApp.fetch('/action/findOne')` chain (and the
-  // `scripts/query-db.js` child-process proxy in gas-shim.js) is
-  // therefore no longer reachable from the VM.
-  const order = ['Theme.js', 'Config.js', 'EnvironmentUtils.js', 'Typography.js'];
-  // Phase 1D: the old classic-script versions of these 3 files are
-  // kept around for the BROWSER (which still loads them as
-  // `<script src="Theme.js">` etc.) but must NOT be evaluated in the
-  // VM — the ESM versions are loaded via `await import()` in
-  // startServer() and assigned to the VM context. Loading both
-  // would throw `Identifier 'THEME' has already been declared`.
-  const excluded = new Set([
-    'server.js',
-    'LiveEditor.js',
-    'PluginsPresenter.js',
-    'UIController.js',
-    'Theme.js',          // Phase 1D: migrated to Theme.mjs
-    'Typography.js',     // Phase 1D: migrated to Typography.mjs
-    'EnvironmentUtils.js', // Phase 1D: migrated to EnvironmentUtils.mjs
-    'Config.js',         // Phase 2: migrated to Config.mjs (server-side)
-    'GearRepository.js', // Phase 4: migrated to GearRepository.mjs (server-side)
-    // Phase 5: classic-script files migrated to .mjs (Full Sweep batch 1).
-    // Server.js's startServer() now imports each .mjs and mirrors its top-
-    // level exports onto both the VM's `context` and `globalThis`, so the
-    // remaining classic scripts (AppGlobals.js, MissionPlanner.js, etc.)
-    // keep reading the same bare identifiers. The classic .js copies stay
-    // on disk for now (so `node -c` on the old files still parses if
-    // someone wants to read them) but the VM no longer evaluates them.
-    'SavedLocationsPresenter.js',     // → SavedLocationsPresenter.mjs
-    'LogisticsEvaluator.js',          // → LogisticsEvaluator.mjs
-    'loader-tips-content.js',         // → loader-tips-content.mjs
-    'PayloadOptimizationService.js',  // → PayloadOptimizationService.mjs
-    'FavoritePlacesRepository.js',    // → FavoritePlacesRepository.mjs
-    'TripLogsRepository.js',          // → TripLogsRepository.mjs
-    'AstroEventsService.js',          // → AstroEventsService.mjs
-    'Component_Inspiration.js',      // → Component_Inspiration.mjs
-    'NutritionService.js',            // → NutritionService.mjs
-    'MissionWindowService.js',        // → MissionWindowService.mjs
-    'VisualizationService.js',        // → VisualizationService.mjs
-    // Phase 6: classic-script files migrated to .mjs (Full Sweep batch 2).
-    // Same bridge pattern as batch 1: each .mjs is imported in startServer()
-    // and its top-level exports are mirrored onto context + globalThis so the
-    // remaining classic scripts (MissionPlanner.js, GearLogicService.js, etc.)
-    // keep reading the same bare identifiers.
-    'TacticalWindowEvaluator.js',     // → TacticalWindowEvaluator.mjs
-    'AstroEventsPresenter.js',        // → AstroEventsPresenter.mjs      'LunarPhasePresenter.js',         // → LunarPhasePresenter.mjs
-      // Phase 20: GearLogicService.js deleted (zero browser consumers — it
-      // was pure server-side). Re-added to the VM `excluded` set
-      // defensively: a stale branch restore of the classic .js would
-      // re-introduce the top-level `const GearLogicService = {...}` and
-      // throw "Identifier 'GearLogicService' has already been declared"
-      // at boot since the MIGRATED_FILES loop below mirrors the .mjs
-      // version onto context first.
-      'GearLogicService.js',
-      //       // Phase 21 (a/b/c/d): Tier-1 server-side service modules. The .js
-      // siblings stay on disk in "excluded-from-VM" / defensive-mirror
-      // state — advice-content.tests.js (line 35) is the canonical
-      // fs.readFileSync consumer class that motivates this pattern.
-      'AdviceEngine.js',            // → AdviceEngine.mjs (Phase 21 test fixture: advice-content.tests.js reads it via fs.readFileSync + vm.runInContext on line 35)
-      // Phase 22: the final 11 server-side .js ➔ .mjs sweep.
-      // Phase 23 retired 11 truly-dead .js mirrors (8 from this
-      // sweep + 3 from the Phase-21 sweep). The 3 Phase-22 .js
-      // siblings surviving as test fixtures (read by
-      // js/api.service.tests.js and WeatherProcessingService.tests.js
-      // via fs.readFileSync + vm.runInContext) are listed below;
-      // PluginsPresenter.js lives in the early section above.
-      'GearLogicManagerComponent.js',// Phase 22 test fixture: js/api.service.tests.js reader
-      'WeatherProcessingService.js',// Phase 22 test fixture: WeatherProcessingService.tests.js reader
-    // Browser-only client config — uses `window` to expose UNIFIED_ACTIVITIES
-    // / UNIFIED_TEMP_RANGES / MAP_CONFIG / getTempStyles to the client. The
-    // file MIRRORS the MAP_CONFIG block in Config.js (see its header
-    // comment), so loading both into the server VM context throws
-    // "Identifier 'MAP_CONFIG' has already been declared" at server start.
-    // The server uses Config.js (it has the GAS-only PropertiesService bits
-    // the client doesn't need); the client loads Config_App.js in the
-    // browser. They share a name by design, NOT by collision.
-    'Config_App.js'
-  ]);
-  const sortedFiles = files.filter(f =>
-      f.endsWith('.js') &&
-      !excluded.has(f) &&
-      // Category 3 from the exclusion-comment above: skip standalone
-      // Node test files (npm test invokes them directly). They use
-      // CJS `require()` + bare test-only globals that don't exist in
-      // the VM sandbox. Two naming conventions in the repo:
-      //   - `*.tests.js` (dot-separated, case-insensitive)
-      //   - `*Tests.js` (PascalCase suffix — case-sensitive to avoid
-      //     false positives on filenames like `Contests.js` that
-      //     legitimately don't carry a test suffix)
-      !/\.tests?\.js$/i.test(f) || /Tests\.js$/.test(f)
-    )
-    .sort((a, b) => {
-      const idxA = order.indexOf(a);
-      const idxB = order.indexOf(b);
-      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-      if (idxA !== -1) return -1;
-      if (idxB !== -1) return 1;
-      return a.localeCompare(b);
-    });
-
-  sortedFiles.forEach(file => {
-    const code = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-    try {
-      vm.runInContext(code, context, { filename: file });
-    } catch (err) {
-      console.warn(`Error loading script file ${file}:`, err.stack || err.message);
-      if (err.message.includes('getLastUpdatedTimestamp is not defined')) {
-        context.getLastUpdatedTimestamp = () => 'Sync pending...';
-      }
-    }
-  });
-  console.log("Evaluated Google Apps Script codebase in local VM context.");
-}
 
 // 2. Apps Script HtmlService template renderer helper
 function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {
-  // Phase 12 fix: include-cycle detection. The include-matching regex
-  // below is NOT <script>/<style>-aware, so a literal `<?!= include(...)`
-  // substring anywhere in the file (e.g. inside a JS comment, the way
-  // the Phase-12 "let" fix comments in Component_AllGearManager.html
-  // / Component_LogicTuner.html / their public/fragments/* built
-  // bundles mention the directive) gets matched and triggers a recursive
-  // renderTemplate call. Without cycle tracking, that recursion bottoms
-  // out as `Maximum call stack size exceeded`, masking the real cause.
-  // We track the current ancestor chain via a Set (add on entry, delete
-  // on exit) and short-circuit re-entry with a clear cycle error.
-  // Legitimate SIBLING includes of the same fragment in different
-  // positions still work — we only fail when the SAME filename appears
-  // more than once in the *current* ancestor stack (e.g. A → B → A).
-  // The pattern mirrors `server/build-html.js → resolveIncludes` (which
-  // is iterative with a `safetyLimit = 8` cycle guard), just adapted
-  // to renderTemplate's recursive shape (it carries per-include
-  // VM-context templateVars that an iterative loop can't safely
-  // thread without re-entering the same VM context repeatedly).
-  if (_callStack.has(filename)) {
-    throw new Error(`Include cycle detected: ${[..._callStack, filename].join(' → ')}`);
-  }
-  _callStack.add(filename);
-
-  try {
-    // If filename already has an extension (e.g., .js), use it as-is; otherwise append .html
-    const filePath = filename.includes('.')
-      ? path.join(__dirname, '..', filename)
-      : path.join(__dirname, '..', `${filename}.html`);
-    let content = fs.readFileSync(filePath, 'utf8');
-
-    // Temporarily inject template variables into the VM context. The
-    // restore loop is now in a `finally` block (was previously a
-    // sequential statement after the scriptlet replace calls) so the VM
-    // context is properly cleaned up even when an exception is thrown
-    // by a regex callback — e.g. the include-cycle throw above, a
-    // recursive renderTemplate further down the chain, or vm.runInContext
-    // firing on a malformed `<?!= expression ?>` scriptlet. Otherwise
-    // the injected templateVars would persist on `context` for the
-    // NEXT request's render, silently mis-polluting per-template state.
-    const prevVars = {};
-    for (const [k, v] of Object.entries(templateVars)) {
-      prevVars[k] = context[k];
-      context[k] = v;
-    }
-    try {
-      // Replace <?!= include('Filename'); ?> or <?!= include("Filename"); ?>
-      content = content.replace(/<\?!=\s*include\(['"]([^'"]+)['"]\);?\s*\?>/g, (match, includeFile) => {
-        return renderTemplate(includeFile, templateVars, _callStack);
-      });
-
-      // Evaluate force-print scriptlet tags <?!= expression ?>
-      content = content.replace(/<\?!=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
-        try {
-          const result = vm.runInContext(code, context);
-          return result !== undefined && result !== null ? String(result) : '';
-        } catch (e) {
-          console.warn(`Template evaluation failed for "${code}":`, e.message);
-          return `<!-- Error evaluating "${code}": ${e.message} -->`;
-        }
-      });
-
-      // Evaluate auto-escape scriptlet tags <?= expression ?>
-      content = content.replace(/<\?=\s*([\s\S]+?)\s*\?>/g, (match, code) => {
-        try {
-          const result = vm.runInContext(code, context);
-          if (result === undefined || result === null) return '';
-          // HTML-escape the result (auto-escape behaviour)
-          return String(result)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-        } catch (e) {
-          console.warn(`Template evaluation failed for "${code}":`, e.message);
-          return `<!-- Error evaluating "${code}": ${e.message} -->`;
-        }
-      });
-
-      return content;
-    } finally {
-      // Restore VM context (moved into finally to fix the latent
-      // templateVars leak that was previously skipped on exception paths).
-      for (const [k] of Object.entries(templateVars)) {
-        if (prevVars[k] === undefined) delete context[k];
-        else context[k] = prevVars[k];
-      }
-    }
-  } catch (e) {
-    console.warn(`Include failed for ${filename}:`, e.message);
-    return `<!-- Error including ${filename}: ${e.message} -->`;
-  } finally {
-    _callStack.delete(filename);
-  }
+  // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md: thin delegate.
+  // The scriptlet-eval + include-resolution + escape work that lived inline
+  // (via vm.runInContext against a GAS-shaped VM context) has moved to
+  // server/render-template-string.js. That module reads globalThis directly
+  // and supports recursive include with cycle detection — semantics
+  // identical to the inline version for every pattern this codebase uses:
+  // <?!= include ?>, <?!= expr ?>, <?= expr ?> (with typeof guards inside
+  // ternaries). Function name + signature preserved so all existing
+  // callers (showAstroEventsDialog, globalOpenBucketListModal, the static-
+  // render Express routes) keep working unchanged.
+  return renderTemplateImpl(filename, templateVars, _callStack);
 }
+
 
 const userSchema = new mongoose.Schema({
   googleId: String,
@@ -1486,11 +1244,7 @@ async function startServer() {
     // Must be called AFTER renderTemplate is defined (function
     // declarations are hoisted, so this works even though the call
     // is in the middle of the file).
-    installHtmlServiceBackend(renderTemplate);
-
     // Load remaining backend codebase (classic scripts via VM)
-    loadScripts();
-
     // ──────────────────────────────────────────────────────────────────────
     //  Phase 6 safety net: stub known-missing RPC methods that AppGlobals.js
     //  used to provide (now empty at HEAD) and that classic-script callers +
