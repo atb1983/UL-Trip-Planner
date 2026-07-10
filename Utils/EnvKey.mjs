@@ -1,0 +1,61 @@
+/**
+ * Utils/EnvKey.mjs
+ * ─────────────────────────────────────────────────────────────────────────
+ * Drop-in replacement for server/gas-shim.js's
+ * `PropertiesService.getScriptProperties().getProperty(key)` — the GAS-
+ * shaped API that Phase 22 left behind in three .mjs holdouts
+ * (WeatherService.mjs, WeatherCoordinator.mjs, JournalService.mjs).
+ *
+ * Mirrors the same per-user priority order the shim used, so call sites
+ * don't change behavior:
+ *
+ *   1. If the active request carries a non-developer user with a key
+ *      stored in `user.apiKeys[userKeyMap[key]]`, return that key.
+ *   2. Else if the active user is a developer, return the env-var
+ *      value (after normalizeEnv trim/strip-semicolon/unquote).
+ *   3. Else return '' for the user-keyable names (OPENWEATHER_KEY,
+ *      NASA_API_KEY, IPGEOLOCATION_KEY) — i.e. the shim's "missing
+ *      key" signal that the OL WeatherProvider ctor keys off via its
+ *      `this.disabled = true` Phase 13 graceful-no-op.
+ *   4. For all other env-var names, return the post-normalize env-var
+ *      value (no user-key override applied).
+ *
+ * Usage:
+ *   import { getApiKey } from './Utils/EnvKey.mjs';
+ *   const key = getApiKey('OPENWEATHER_KEY');
+ */
+const USER_KEY_MAP = {
+  'OPENWEATHER_KEY': 'openweather',
+  'NASA_API_KEY': 'nasa',
+  'IPGEOLOCATION_KEY': 'ipgeolocation'
+};
+
+function normalizeEnv(raw) {
+  // Mirror server/gas-shim.js's normalizeEnv() exactly so the migrated
+  // .mjs files and any future surface that still touches process.env
+  // (via a different route) agree on the post-trim value.
+  let val = (raw == null ? '' : String(raw));
+  val = val.trim();
+  if (val.endsWith(';')) val = val.slice(0, -1).trim();
+  if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    val = val.slice(1, -1);
+  }
+  return val;
+}
+
+export function getApiKey(name) {
+  const user = globalThis.__currentUser;
+
+  if (Object.prototype.hasOwnProperty.call(USER_KEY_MAP, name)) {
+    if (user && !user.isDeveloper && user.apiKeys && user.apiKeys[USER_KEY_MAP[name]]) {
+      return user.apiKeys[USER_KEY_MAP[name]];
+    }
+    if (user && user.isDeveloper) {
+      const val = normalizeEnv(process.env[name]);
+      if (val) return val;
+    }
+    return '';
+  }
+
+  return normalizeEnv(process.env[name]);
+}

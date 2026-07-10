@@ -1,4 +1,16 @@
 /**
+ * Phase 24 — bare-global reads of PropertiesService / UrlFetchApp /
+ * CacheService migrated to direct utility imports. The shim's globals
+ * no longer exist on globalThis post-trim, so these explicit imports
+ * are REQUIRED — the file would otherwise crash on first
+ * `await import('../WeatherService.mjs')` in server.js's MIGRATED_FILES
+ * loop with `ReferenceError: getApiKey is not defined`.
+ */
+import { getApiKey } from './Utils/EnvKey.mjs';
+import { httpFetch } from './Utils/Net.mjs';
+import { createTtlCache } from './Utils/Cache.mjs';
+
+/**
  * BASE WEATHER PROVIDER
  * Defines the interface for all weather service implementations.
  */
@@ -14,7 +26,11 @@ export class BaseWeatherProvider {
 export class OpenWeatherMapProvider extends BaseWeatherProvider {
   constructor() {
     super();
-    this.apiKey = PropertiesService.getScriptProperties().getProperty("OPENWEATHER_KEY");
+    // Phase 24 — read OPENWEATHER_KEY via the per-user-aware
+    // Utils/EnvKey.mjs#getApiKey helper. Returns '' when the user has
+    // no key configured (mirrors the shim's "missing-key signal" so
+    // the Phase 13 graceful-no-op below still triggers).
+    this.apiKey = getApiKey("OPENWEATHER_KEY");
     if (!this.apiKey) {
       // Phase 13 — graceful no-op. Earlier revisions threw here, which
       // surfaced to the client as a red `🚨 SERVER ERROR /
@@ -46,7 +62,10 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
           'User-Agent': 'UL-Trip-Planner/1.4 (https://github.com/atb1983/UL-Trip-Planner)' // Good practice to set a user agent
         }
       };
-      const response = UrlFetchApp.fetch(url, options);
+      // Phase 24 — sync `httpFetch` (Utils/Net.mjs) replaces
+      // UrlFetchApp.fetch. Surface shape ({getResponseCode,
+      // getContentText}) is preserved so call sites don't change.
+      const response = httpFetch(url, options);
       if (response.getResponseCode() === 200) {
         const suggestions = JSON.parse(response.getContentText());
         // Filter out results that are too generic or don't have a display name
@@ -71,7 +90,7 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       : `q=${encodeURIComponent(locationParams)}`;
 
     try {
-      const currentRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+      const currentRes = httpFetch(`https://api.openweathermap.org/data/2.5/weather?${urlQuery}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
       const current = JSON.parse(currentRes.getContentText());
 
       if (currentRes.getResponseCode() !== 200) {
@@ -92,7 +111,7 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
         throw new Error(`API Error (${code}): ${apiMessage}`);
       }
 
-      const forecastRes = UrlFetchApp.fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
+      const forecastRes = httpFetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${current.coord.lat}&lon=${current.coord.lon}&appid=${this.apiKey}&units=metric`, { muteHttpExceptions: true });
       const forecast = JSON.parse(forecastRes.getContentText());
       if (forecastRes.getResponseCode() !== 200) {
         // This error is less critical to be super-specific as the first call would have caught auth issues.
@@ -148,16 +167,19 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     // because `this.apiKey` is null.
     if (this.disabled) return "Unknown Location";
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
-    const cache = CacheService.getScriptCache();
-    const cached = cache.get(cacheKey);
+    // Phase 24 — module-level createTtlCache() replaces
+    // CacheService.getScriptCache(). Behavior identical (the shim's
+    // getScriptCache was also a single shared instance behind the
+    // _localCache object, so cross-instance reads had the same scope).
+    const cached = _geocodeCache.get(cacheKey);
     if (cached) return cached;
 
     try {
-      const res = UrlFetchApp.fetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
+      const res = httpFetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
       const data = JSON.parse(res.getContentText());
       if (data?.length > 0) {
         const result = `${data[0].name}, ${data[0].country}`;
-        cache.put(cacheKey, result, 21600); // Cache geocode for 6 hours
+        _geocodeCache.put(cacheKey, result, 21600); // Cache geocode for 6 hours
         return result;
       }
     } catch (e) { console.error("Geocode failed", e); }
@@ -375,6 +397,14 @@ export const MANUAL_TEMP_BUCKETS = {
   lt0: { label: "<0°C", temp: -1 }
 };
 
+// ── module-level caches (Phase 24) ─────────────────────────────
+// Replaces the inline `CacheService.getScriptCache()` returns. The
+// shim's getScriptCache() returned the same shared instance behind
+// _localCache every call, so module-level createTtlCache() instances
+// are behaviorally identical.
+const _geocodeCache = createTtlCache();
+const _weatherDataCache = createTtlCache();
+
 /**
  * WEATHER INTERACTOR
  * Acts as a Factory and Manager for weather providers.
@@ -392,7 +422,6 @@ export const WeatherInteractor = {
 
   getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = "gt18", mockScenario = "clear", missionWindow = null) {
     const provider = this.getProvider(weatherMode);
-    const cache = CacheService.getScriptCache();
 
     // Ensure coordinates and name are correctly extracted before any logic executes
     const isObj = (typeof locationInfo === 'object' && locationInfo !== null);
@@ -476,9 +505,10 @@ export const WeatherInteractor = {
 
       // Include provider type in cache key to prevent collision between live and simulation results
       const cacheKey = APP_CONSTANTS.WEATHER.CACHE_VERSION + "_" + type + "_" + locKey;
-      const cache = CacheService.getScriptCache();
+      // Phase 24 — module-level createTtlCache() replaces
+      // CacheService.getScriptCache() (see top-of-file for rationale).
 
-      if (!forceRefresh && type !== 'mock' && (data = cache.get(cacheKey))) {
+      if (!forceRefresh && type !== 'mock' && (data = _weatherDataCache.get(cacheKey))) {
         data = JSON.parse(data);
       } else {
         const rawData = provider.fetch(locKey, mockScenario);
@@ -502,7 +532,7 @@ export const WeatherInteractor = {
           data.autoDetectedRain = data.recentRain;
         }
         if (type !== 'mock') { // Uses APP_CONSTANTS
-          cache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
+          _weatherDataCache.put(cacheKey, JSON.stringify(data), APP_CONSTANTS.WEATHER.CACHE_TTL);
         }
       }
     }
