@@ -1422,6 +1422,52 @@ async function startServer() {
       globalThis.globalWeatherTooltip = globalWeatherTooltip;
     }
 
+    // Phase 28 PR-N: bridge the GAS-template `include(...)` helper when
+    // called as a bare function from server-loaded .mjs files.
+    // SituationReportView.mjs:1113 reads `const stormStyles =
+    // include('StylesEnvTactics');` synchronously at module-init time,
+    // expecting an HTML fragment with embedded <style> tags. The canonical
+    // GAS-template renderer handles `<?!= include('X') ?>` via a regex
+    // replace on the template string BEFORE it ever reaches the JS engine
+    // — but a .mjs file is pure ESM, no template pre-processor applies. So
+    // `include('StylesEnvTactics')` reaches Node as a real ReferenceError,
+    // MissionPlanner.plan() catches it via `ErrorHandler.format(e)` and
+    // re-throws out of getGearData, surfacing as
+    //   [Phase 21] getGearData failed: include is not defined.
+    //
+    // Phase 28 stub reads the requested file from disk and returns its
+    // contents, mirroring the canonical renderTemplate behavior. Four
+    // candidate paths are tried in order:
+    //   1) public/{name}.html
+    //   2) public/{name}
+    //   3) {name}.html
+    //   4) {name}
+    // If none exist, an inline `<!-- include({name}) -->` marker is
+    // returned so downstream template renderers receive a valid string
+    // (instead of an uncaught ReferenceError) and dev tools visibly flag
+    // the missing include — chosen over a silent empty string because the
+    // marker is grep-able without false positives.
+    if (typeof context.include !== 'function') {
+      const include = (name) => {
+        if (typeof name !== 'string' || name.length === 0) return '';
+        const candidates = [
+          'public/' + name + '.html',
+          'public/' + name,
+          name + '.html',
+          name
+        ];
+        for (let i = 0; i < candidates.length; i++) {
+          const p = candidates[i];
+          try {
+            if (fs.existsSync(p)) return fs.readFileSync(p, 'utf8');
+          } catch (_) { /* existsSync race or perms — fall through */ }
+        }
+        return `<!-- include(${name}) -->`;
+      };
+      context.include = include;
+      globalThis.include = include;
+    }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy
