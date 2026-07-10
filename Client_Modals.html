@@ -13,7 +13,9 @@
       if (isOpening) {
         if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
         window.updateStorageUsageIndicator();
-        window.globalRefreshExcelStatus();
+        // Phase 12: removed `window.globalRefreshExcelStatus()` — the
+        // read-only Excel fallback status display in the menu footer
+        // was retired alongside the `getExcelSyncStatus` RPC.
       }
     }
   }

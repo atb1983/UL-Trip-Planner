@@ -1,23 +1,27 @@
 /**
  * MissionWindowService.mjs
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 5: GAS-to-Node migration — ESM conversion.
+ * Phase 5 + 7: GAS-to-Node migration — ESM conversion + GAS-shim
+ * removal.
  *
  * Centralized logic for calculating mission start times and durations
  * based on selected start dates and trip types. Uses these globals
- * (all available via globalThis, populated by server/gas-shim.js and
- * server.js's import of Config.mjs):
- *   • APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS / .SCORE_THRESHOLDS / .ASTRO
+ * (all available via globalThis, populated by server.js's ESM
+ * imports of Config.mjs and Theme.mjs in startServer()):
+ *   • APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS
  *   • THEME.PALETTE.GOLD / .BLUE_LIGHT
- *   • Utilities.formatDate
- *   • Session.getScriptTimeZone
  *   • SLEEP_MODE_ULTRALIGHT
+ *
+ * Phase 7 removed the last two GAS-shim dependencies:
+ *   • Utilities.formatDate → Utils/Date.mjs#formatDateYMD (Intl).
+ *   • Session.getScriptTimeZone → process.env.TZ || 'UTC'.
  *
  * All consumed as bare identifiers — no callsite changes needed.
  *
- * Backwards compat: server.js mirrors the export onto `context.X` and
- * `globalThis.X` so un-migrated classic scripts (AppGlobals.js,
- * MissionPlanner.js, WeatherService.js) keep working.
+ * Backwards compat: server.js's MIGRATED_FILES loop mirrors this
+ * export onto `context.X` and `globalThis.X` so un-migrated classic
+ * scripts (AppGlobals.js, MissionPlanner.js, WeatherService.js) keep
+ * reading the same name.
  */
 export const MissionWindowService = {
   TYPES: {
@@ -315,6 +319,18 @@ export const MissionWindowService = {
   },
 
   getTodayString() {
-    return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    // Phase 7: native equivalent of
+    //   Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd")
+    // Uses Intl.DateTimeFormat to build the yyyy-MM-dd string in the
+    // configured timezone (process.env.TZ || 'UTC' as the fallback).
+    const timezone = process.env.TZ || 'UTC';
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const get = (type) => parts.find(p => p.type === type)?.value || '00';
+    return `${get('year')}-${get('month')}-${get('day')}`;
     }
 };

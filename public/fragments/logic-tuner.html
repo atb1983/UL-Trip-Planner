@@ -1078,7 +1078,16 @@
     return null;
   }
 
-  let cachedLogicHtml = null;
+  // Phase 12 fix (matches the AllGearManager fix): this fragment is loaded
+  // TWICE (Component_LogicTuner is `include`d inline in Dialog.html AND
+  // fetched by FragmentLoader.execScripts('logic-tuner') when the user
+  // opens the Logic Tuner modal). Top-level `let` in a classic <script>
+  // lands in the script-shared lexical environment — re-running the
+  // script throws `SyntaxError: redeclaration of let cachedLogicHtml`.
+  // `var` permits redeclaration and the two copies share the same global
+  // cache (which is what we want: invalidateLogicCache() called from
+  // either inline or FragmentLoader copy must clear the shared cache).
+  var cachedLogicHtml = null;
   window.cachedMasterGearList = null;
   window.cachedRichGearLibrary = null;
   const GEAR_DB_NAME = 'UL_TripPlanner_DB';

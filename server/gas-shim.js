@@ -1,7 +1,8 @@
 /**
  * server/gas-shim.js
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 1D + 4: GAS-to-Express migration — Node VM retirement.
+ * Phase 1D + 4 + 7: GAS-to-Express migration — Node VM retirement +
+ * 9-of-9 .mjs file refactor.
  *
  * The legacy server.js (lines 66-413 in the pre-migration version) used
  * `vm.createContext({...})` to build a Google Apps Script emulation
@@ -34,11 +35,35 @@
  * reshaped the request into a `mongodb` driver call). That whole chain
  * is now DELETED — GearRepository.mjs uses `client.db('trip-planner')
  * .collection('sheets')` directly via the live MongoDB driver. The
- * `curlFetch` helper below is RETAINED because AppGlobals.js still
- * calls `UrlFetchApp.fetch()` for external HTTPS services (OpenWeather
- * reverse-geocode, Overpass, Wikipedia, DuckDuckGo, Google Places)
- * where the response is JSON from a third-party REST API, not local
- * DB traffic.
+ * `curlFetch` helper below is RETAINED because the 17 remaining
+ * classic scripts in the VM loop (WeatherService.js,
+ * WeatherCoordinator.js, JournalService.js, etc.) still call
+ * `UrlFetchApp.fetch()` for external HTTPS services (OpenWeather,
+ * Overpass, Wikipedia, DuckDuckGo, Google Places) where the response
+ * is JSON from a third-party REST API.
+ *
+ * Phase 7 (Aug 2025): all 9 .mjs files that depended on this shim
+ * for GAS globals are now GAS-shim-free:
+ *   • AstroEventsService.mjs: replaced CacheService (in-process Map),
+ *     PropertiesService (globalThis.currentUser.apiKeys), Session
+ *     (process.env.TZ), Utilities.formatDate (Intl), and
+ *     UrlFetchApp.fetch (child_process.execFileSync('curl')).
+ *   • MissionWindowService.mjs: replaced Utilities.formatDate (Intl)
+ *     and Session.getScriptTimeZone (process.env.TZ).
+ *   • GearRepository.mjs: removed the dead
+ *     `_invalidateSyncTimestamp()` / PropertiesService.setProperty(
+ *     'LAST_SYNC_TIMESTAMP', ...) call (it was a no-op; nothing
+ *     actually read the value).
+ *   • The other 6 .mjs files (LunarPhasePresenter,
+ *     AstroEventsPresenter, SavedLocationsPresenter,
+ *     Component_Inspiration, Config, etc.) were already shim-free
+ *     or only depended on HtmlService (which is RETAINED).
+ *
+ * The shim still serves the 17 classic scripts in the VM loop, so
+ * all 8 GAS globals stay attached. The "shrink to just HtmlService"
+ * refactor is gated on migrating those 17 classic scripts to .mjs
+ * (currently out of scope — too many call sites to safely migrate
+ * in a single PR).
  *
  * What it does NOT replace
  * ────────────────────────

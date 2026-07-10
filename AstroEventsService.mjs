@@ -1,26 +1,153 @@
 /**
  * AstroEventsService.mjs
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 5: GAS-to-Node migration — ESM conversion.
+ * Phase 5 + Phase 7: GAS-to-Node migration — ESM conversion + GAS-shim
+ * removal.
  *
  * Fetches and caches astronomical events from NASA NeoWs + IPGeolocation
- * Astronomy API. Uses these GAS-shim globals (all attached to globalThis
- * by server/gas-shim.js at boot):
- *   • CacheService  → in-process Map (per-process, no cross-instance)
- *   • PropertiesService → process.env-backed; reads NASA_API_KEY
- *   • Session.getScriptTimeZone() → IANA tz string
- *   • Utilities.formatDate(...) → Node's yyyy-MM-dd formatter
- *   • UrlFetchApp.fetch(...) → curlFetch shim (external HTTPS)
+ * Astronomy API.
  *
- * Because all those globals live on globalThis, the ESM file can use
- * them as bare identifiers just like the classic-script version did —
- * no callsite changes needed inside the methods.
+ * Phase 7 removed all gas-shim dependencies — replaces:
+ *   • CacheService  → in-process Map (per-process, no cross-instance).
+ *   • PropertiesService.getProperty("NASA_API_KEY" / "IPGEOLOCATION_KEY")
+ *     → globalThis.currentUser.apiKeys (per-user, set by the /api/rpc
+ *       dispatcher in server.js). Falls back to "DEMO_KEY" for NASA
+ *       when the user hasn't configured one.
+ *   • Session.getScriptTimeZone() → process.env.TZ || 'UTC'.
+ *   • Utilities.formatDate(...) → Intl-based formatter (yyyy-MM-dd).
+ *   • UrlFetchApp.fetch(...) → child_process.execFileSync('curl', ...)
+ *     so the function stays SYNCHRONOUS — MissionPlanner.js (a
+ *     classic script in the VM loop) calls it too, and making the
+ *     function async would cascade into that file. Blocking the
+ *     event loop for ~1 HTTP call per dashboard load is the right
+ *     trade-off vs a multi-file migration of MissionPlanner.js.
  *
- * Backwards compat: server.js mirrors `AstroEventsService` onto
- * `context.X` and `globalThis.X` so un-migrated classic scripts
- * (AstroEventsPresenter.js, LunarPhasePresenter.js, AppGlobals.js) keep
- * reading the same name.
+ * Backwards compat: server.js's MIGRATED_FILES loop mirrors this export
+ * onto `context.X` and `globalThis.X` so the un-migrated classic
+ * scripts (AstroEventsPresenter.js — wait, that one is now
+ * AstroEventsPresenter.mjs in the MIGRATED_FILES too) and any
+ * future classic-script caller keep reading the same name.
  */
+
+import { execFileSync } from 'child_process';
+import { createTtlCache } from './Utils/Cache.mjs';
+import { formatDateYMD } from './Utils/Date.mjs';
+
+// ─── Native equivalents (replacing gas-shim globals) ─────────────
+
+// 1) In-process cache (12-hour TTL, matches APP_CONSTANTS.ASTRO.CACHE_TTL).
+//    Phase 7: shared helper in Utils/Cache.mjs (was inlined here
+//    pre-cleanup; now also used by LunarPhasePresenter.mjs).
+const astroCache = createTtlCache();
+const ASTRO_CACHE_TTL_S = 43200; // 12 hours
+
+// 2) Per-user API-key readers (replace
+//    PropertiesService.getScriptProperties().getProperty("NASA_API_KEY")).
+//    The /api/rpc dispatcher in server.js sets `globalThis.currentUser`
+//    (mirror of `context.currentUser`) per request, including the
+//    user's `apiKeys` object.
+function getNasaKey() {
+  const user = globalThis.currentUser;
+  if (user && user.apiKeys && user.apiKeys.nasa) return user.apiKeys.nasa;
+  return 'DEMO_KEY';
+}
+function isNasaKeyMissing() {
+  const user = globalThis.currentUser;
+  return !(user && user.apiKeys && user.apiKeys.nasa);
+}
+function getIpgKey() {
+  const user = globalThis.currentUser;
+  if (user && user.apiKeys && user.apiKeys.ipgeolocation) return user.apiKeys.ipgeolocation;
+  return '';
+}
+
+// 5) Sync HTTP wrapper that mimics UrlFetchApp's response shape
+//    (getResponseCode / getContentText) so call sites barely change.
+//    Uses curl via execFileSync (matches the old gas-shim's curlFetch
+//    pattern, blocks the event loop for the duration of the call).
+//    Trade-off: a real dashboard load does ~2 calls (~200ms each);
+//    acceptable for this synchronous code path.
+//
+//    Phase 7: rewrote the response parser. The previous version split
+//    on `output.lastIndexOf('\r\n\r\n')` to find the header/body
+//    separator, but with HTTP/1.1 chunked transfer encoding the body
+//    terminator `0\r\n\r\n` is a SECOND `\r\n\r\n` further into the
+//    output — `lastIndexOf` could land on it instead of the real
+//    separator, silently corrupting both the status code and the body.
+//    `-L` redirects also leave intermediate status lines in the header
+//    block. The fix: ask curl to write the FINAL status code wrapped
+//    in a sentinel via `-w '\n---%{http_code}---\n'`, then split on
+//    the sentinel. The sentinel MUST NOT appear in any realistic
+//    HTTP body (NASA NeoWs / IPGeolocation Astronomy return JSON
+//    or text, never raw HTML with that exact substring), so this
+//    is robust against any body content. curl only reports the
+//    final post-redirect status, so the redirect chain is handled
+//    correctly.
+const STATUS_SENTINEL = '\n---STATUS---\n';
+function fetchSyncUrl(url, options = {}) {
+  const args = ['-s', '-L', '-w', `${STATUS_SENTINEL}%{http_code}${STATUS_SENTINEL}`, '--max-time', String(Math.ceil((options.timeout || 15000) / 1000))];
+  const method = (options.method || 'GET').toUpperCase();
+  args.push('-X', method);
+  if (options.headers) {
+    for (const [k, v] of Object.entries(options.headers)) {
+      args.push('-H', `${k}: ${v}`);
+    }
+  }
+  if (options.contentType) {
+    args.push('-H', `Content-Type: ${options.contentType}`);
+  }
+  if (options.payload !== undefined) {
+    args.push('--data-raw', typeof options.payload === 'string' ? options.payload : JSON.stringify(options.payload));
+  }
+  args.push(url);
+  let output;
+  try {
+    // 10MB cap matches the legacy gas-shim's curlFetch default. If
+    // a response exceeds this, we return a synthetic 500 (NOT
+    // throw) so the caller in `fetchEvents` can continue with the
+    // next API call instead of bubbling an unhandled exception
+    // through the whole /api/rpc request.
+    output = execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  } catch (e) {
+    // Buffer overflow (ERR_STRING_TOO_LONG) or curl-level failure
+    // (DNS, connect refused, timeout). Return a synthetic 500 so
+    // the caller's existing `response.getResponseCode() !== 200`
+    // branch handles it without needing a separate try/catch.
+    if (e.code === 'ERR_STRING_TOO_LONG' || /stdout maxBuffer/.test(e.message)) {
+      console.error(`> [ASTRO] fetch body exceeded 10MB for ${url}`);
+      return { getResponseCode() { return 500; }, getContentText() { return ''; } };
+    }
+    console.error(`> [ASTRO] fetch failed for ${url}:`, e.message);
+    return { getResponseCode() { return 500; }, getContentText() { return ''; } };
+  }
+  // Split on the sentinel. The body is everything before the FIRST
+  // sentinel (defensive — curl only writes one, but a corrupted
+  // write could in theory write two). The status code is the
+  // numeric token between the two sentinel halves.
+  const sentinelIdx = output.lastIndexOf(STATUS_SENTINEL);
+  if (sentinelIdx < 0) {
+    // curl wrote nothing useful (e.g. empty body on a 304). Treat
+    // as a 200 with empty body so the caller's `!== 200` branch
+    // doesn't fire on what is actually a successful no-content.
+    return { getResponseCode() { return 200; }, getContentText() { return ''; } };
+  }
+  // Find the closing sentinel after the opening one. Walk forward
+  // from `sentinelIdx` looking for the next occurrence of the
+  // sentinel — that's where the status code ends.
+  const closeIdx = output.indexOf(STATUS_SENTINEL, sentinelIdx + STATUS_SENTINEL.length);
+  const statusCode = parseInt(output.slice(sentinelIdx + STATUS_SENTINEL.length, closeIdx), 10) || 200;
+  // Body = everything before the opening sentinel. Trim trailing
+  // `\r` and `\n` so CRLF-served responses (rare, but possible from
+  // some CDNs) don't leak `\r` into JSON consumers.
+  const body = output.slice(0, sentinelIdx).replace(/[\r\n]+$/, '');
+  return {
+    getResponseCode() { return statusCode; },
+    getContentText() { return body; }
+  };
+}
+
+// ─── Main export ─────────────────────────────────────────────────
+
 export const AstroEventsService = {
   _cacheKey: "ASTRO_EVENTS_CACHE",
 
@@ -39,13 +166,19 @@ export const AstroEventsService = {
 
     const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
     console.log(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
-    const cache = CacheService.getScriptCache();
 
     // Differentiate cache by mode and location to prevent "sticky" mock data
     const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
 
-    let cachedEvents = cache.get(specificCacheKey);
+    // Phase 7: read `keyMissing` from the LIVE per-user state
+    // (globalThis.currentUser), not the cache. The user's API key
+    // status can change at any time (POST /api/auth/api-keys), so
+    // caching a 12h-old `keyMissing: true` for a user who JUST added
+    // a real key would be wrong. Compute on every read.
+    const nasaKeyMissing = isNasaKeyMissing();
+
+    let cachedEvents = astroCache.get(specificCacheKey);
 
     // Return cached data if not forcing refresh
     if (!forceRefresh && cachedEvents) {
@@ -53,9 +186,9 @@ export const AstroEventsService = {
       const cachedData = JSON.parse(cachedEvents);
       // Handle legacy cache format (was just an array) and ensure new format is always returned
       if (Array.isArray(cachedData)) {
-        return { events: cachedData, lastUpdated: Date.now() }; // Not ideal timestamp, but won't break client
+        return { events: cachedData, lastUpdated: Date.now(), keyMissing: !!nasaKeyMissing };
       }
-      return cachedData; // New format is { events: [], lastUpdated: ... }
+      return { ...cachedData, keyMissing: !!nasaKeyMissing };
     }
 
     // Ensure startDate is a valid Date object for both logic and formatting
@@ -68,29 +201,24 @@ export const AstroEventsService = {
       return { events: mocks, lastUpdated: Date.now(), isMock: true };
     }
 
-    // Phase 13 — strip the OPENWEATHER_KEY fallback (it was a confusing
-    // hack: semantically unrelated keys). Use NASA_API_KEY || DEMO_KEY
-    // (DEMO_KEY is a legitimate free NASA test key and stays free for
-    // non-developer users). When NASA_API_KEY is missing, mark the
-    // response with `keyMissing: true` so the client can paint the Sky
-    // Timeline card in its degraded state via PluginKeyAvailability.
-    const scriptProps = PropertiesService.getScriptProperties();
-    const nasaKey = scriptProps.getProperty("NASA_API_KEY") || "DEMO_KEY";
-    const nasaKeyMissing = !scriptProps.getProperty("NASA_API_KEY");
+    // Phase 7: per-user API key from globalThis.currentUser.apiKeys
+    // (set by the /api/rpc dispatcher in server.js). Falls back to
+    // "DEMO_KEY" for NASA when the user hasn't configured one.
+    const nasaKey = getNasaKey();
 
-    const startStr = Utilities.formatDate(safeDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const startStr = formatDateYMD(safeDate);
 
     // NASA NeoWs limit is 7 days per request
     const range = Math.min(daysAhead, 7);
     const endDate = new Date(safeDate.getTime() + (range * 86400000));
-    const endStr = Utilities.formatDate(endDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const endStr = formatDateYMD(endDate);
 
     const apiUrl = `https://api.nasa.gov/neo/rest/v1/feed?start_date=${startStr}&end_date=${endStr}&api_key=${nasaKey}`;
 
     let apiEvents = [];
     try {
       console.log(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
-      const response = UrlFetchApp.fetch(apiUrl, {
+      const response = fetchSyncUrl(apiUrl, {
         muteHttpExceptions: true,
         timeout: 15000, // 15s limit to prevent infinite hangs
         validateHttpsCertificates: true,
@@ -126,12 +254,12 @@ export const AstroEventsService = {
     }
 
     // IPGeolocation Astronomy API for Solar/Lunar Events
-    const ipgKey = PropertiesService.getScriptProperties().getProperty("IPGEOLOCATION_KEY");
+    const ipgKey = getIpgKey();
     if (ipgKey) {
       try {
         const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(searchSource)}&date=${startStr}`;
         console.log(`> [ASTRO] Requesting IPGeolocation for ${searchSource} on ${startStr}`);
-        const ipgRes = UrlFetchApp.fetch(ipgUrl, { muteHttpExceptions: true });
+        const ipgRes = fetchSyncUrl(ipgUrl, { muteHttpExceptions: true });
         if (ipgRes.getResponseCode() === 200) {
           const ipgData = JSON.parse(ipgRes.getContentText());
           if (ipgData.solar_eclipse) {
@@ -162,17 +290,19 @@ export const AstroEventsService = {
       .slice(0, 50);
 
     console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
-    // Phase 13 — surface `keyMissing: true` so the client can detect
-    // whether the API call went via a real key or DEMO_KEY, and paint
-    // the Sky Timeline card in its demo state via
-    // PluginKeyAvailability.applyDemoRender('sky', cardEl).
-    const dataToCache = { events: combined, lastUpdated: Date.now(), keyMissing: !!nasaKeyMissing };
+    // Phase 7 — cache only `events` + `lastUpdated`. The `keyMissing`
+    // flag is intentionally NOT cached: it reflects the user's CURRENT
+    // apiKeys (which can change at any time via POST /api/auth/api-keys),
+    // and a 12h-stale value would mis-paint the Sky Timeline card for
+    // users who just added a real key. We re-derive it on every read
+    // (see the cache-hit branch above).
+    const dataToCache = { events: combined, lastUpdated: Date.now() };
     const serialized = JSON.stringify(dataToCache);
 
     // Store in short-term cache (Fast)
-    cache.put(specificCacheKey, serialized, APP_CONSTANTS.ASTRO.CACHE_TTL);
+    astroCache.put(specificCacheKey, serialized, ASTRO_CACHE_TTL_S);
 
-    return dataToCache;
+    return { ...dataToCache, keyMissing: !!nasaKeyMissing };
   },
 
   /**

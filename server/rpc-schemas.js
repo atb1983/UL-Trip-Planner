@@ -208,9 +208,15 @@ const rpcSchemas = {
   generateSocialShareHtml: permissive,
 
   // ── imports sidecar (verified loose-shape methods + permissive) ─────
+  // Phase 12: removed `getExcelSyncStatus`. The legacy read-only
+  // status display in the System Options menu (the
+  // "excel-status-display" span in Component_SystemOptions.html)
+  // was removed alongside its RPC method. The import flow itself
+  // (importFromExcelFallback + getImportProgress) is RETAINED — the
+  // user-facing "Sync from Excel" flow is unrelated to the read-only
+  // status display.
   importFromExcelFallback: permissive,
   getImportProgress: permissive,
-  getExcelSyncStatus: permissive,
   getSheetUrl: permissive,
   hasUserGearData: permissive,
   getCategoryValuesServer: permissive,

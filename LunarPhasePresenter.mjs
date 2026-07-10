@@ -32,70 +32,14 @@
  */
 
 import { EnvironmentUtils } from './EnvironmentUtils.mjs';
+import { createTtlCache } from './Utils/Cache.mjs';
+import { formatDateYMD } from './Utils/Date.mjs';
 
 // ─── Inline replacements for GAS-shim globals ────────────────────────
 
-/**
- * Minimal in-process CacheService replacement. The original used
- * GAS's shell cache (100KB cap, 6-hour max TTL); this Map is
- * functionally equivalent for a single Node process. Entries
- * auto-expire on read so the cache self-cleans.
- */
-const _memoStore = new Map();
-const CacheService = {
-  getScriptCache() {
-    return {
-      get(key) {
-        const entry = _memoStore.get(key);
-        if (!entry) return null;
-        if (Date.now() > entry.expiresAt) {
-          _memoStore.delete(key);
-          return null;
-        }
-        return entry.value;
-      },
-      put(key, value, ttlSeconds) {
-        _memoStore.set(key, { value, expiresAt: Date.now() + (ttlSeconds * 1000) });
-      }
-    };
-  }
-};
-
-/**
- * Minimal Session replacement — returns the configured timezone
- * (process.env.TZ) or 'UTC' as a safe default. The original
- * `Session.getScriptTimeZone()` was a per-user script property
- * that's always been UTC in this codebase.
- */
-const Session = {
-  getScriptTimeZone() {
-    return process.env.TZ || 'UTC';
-  }
-};
-
-/**
- * Minimal Utilities replacement. The original code only uses
- * `formatDate(date, timezone, 'yyyyMMdd')` to build cache keys,
- * so we implement just that one format. The output is identical
- * to the GAS version for non-edge timezone cases.
- */
-const Utilities = {
-  formatDate(date, timezone, format) {
-    const d = new Date(date);
-    if (format === 'yyyyMMdd') {
-      // Build YYYYMMDD in the requested timezone via Intl.
-      const parts = new Intl.DateTimeFormat('en', {
-        timeZone: timezone || 'UTC',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).formatToParts(d);
-      const get = (type) => parts.find(p => p.type === type)?.value || '00';
-      return `${get('year')}${get('month')}${get('day')}`;
-    }
-    return String(d);
-  }
-};
+// Phase 7: in-process memo cache (10-min TTL, matches the original
+// GAS shell-cache behaviour for rapid dialog re-opens).
+const lunarCache = createTtlCache();
 
 /**
  * Minimal ErrorHandler replacement — matches the shape used in
@@ -148,15 +92,14 @@ export const LunarPhasePresenter = {
       // window). The cache caps aren't relevant for an in-process Map, but
       // we keep the same key shape for parity with the GAS version.
       const coords = config.coords || {};
-      const utcDay = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+      const utcDay = formatDateYMD(new Date(), process.env.TZ || 'UTC', '');
       const memoKey = 'LUNAR_FCST_' + utcDay + '_' + (name || 'default').toString().toLowerCase().replace(/\W+/g, '_')
         + '_' + (coords.lat != null ? Number(coords.lat).toFixed(2) : 'x')
         + '_' + (coords.lon != null ? Number(coords.lon).toFixed(2) : 'x')
         + '_' + (config.weatherMode || 'live');
 
       try {
-        const cache = CacheService.getScriptCache();
-        const cached = cache.get(memoKey);
+        const cached = lunarCache.get(memoKey);
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed && Array.isArray(parsed.forecast)) {
@@ -200,7 +143,7 @@ export const LunarPhasePresenter = {
       };
 
       try {
-        CacheService.getScriptCache().put(memoKey, JSON.stringify(result), this._CACHE_TTL_S);
+        lunarCache.put(memoKey, JSON.stringify(result), this._CACHE_TTL_S);
       } catch (e) {
         // Caching failure is non-fatal — the caller still gets the fresh result.
         console.warn('[LUNAR-PRESENTER] Memo write failed:', e.message);
