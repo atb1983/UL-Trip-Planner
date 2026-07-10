@@ -6798,15 +6798,18 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     text-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
     transition: color 0.2s ease, text-shadow 0.2s ease;
   }
-  /* Pencil affordance is always visible inside the mission card so touch
-     users can discover tap-to-edit. Defaults are browser-default opacity 1;
-     hover on desktop nudges it slightly brighter (0.95 is decorative). */
+  .active-mission-bg .edit-pencil {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    margin-left: 4px;
+  }
   .active-mission-bg #active-mission-title:hover .edit-pencil,
   .active-mission-bg #journal-header-title:hover .edit-pencil,
   .active-mission-bg .mission-card-stat-item:hover .edit-pencil,
   .active-mission-bg .mission-card-spec-item:hover .edit-pencil,
   .active-mission-bg .mission-card-location:hover .edit-pencil,
-  .active-mission-bg .mission-card-details:hover .edit-pencil {
+  .active-mission-bg .mission-card-details:hover .edit-pencil,
+  .active-mission-bg .editable-field:hover .edit-pencil {
     opacity: 0.95;
   }
   .shuffle-btn-card:hover {
@@ -7324,7 +7327,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
 
     </div>
   </summary>
-  <div class="details-content" style="padding-top: 10px;">
+  <div class="details-content" style="padding-top: 10px; display: flex; flex-direction: column; width: 100%; box-sizing: border-box;">
     <!-- Map action row: opens the in-app map with a foot-hiking route from
          the user's base location (localStorage.user_location_coords) to the
          trip's destination (lastApiResult.weather.coord). The button is
@@ -12199,6 +12202,11 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    line-height: 1;
+    box-sizing: border-box;
   }
   .bulk-actions-bar .bulk-divider {
     width: 2px;
@@ -12208,7 +12216,8 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
   }
   .bulk-actions-bar .bulk-btn {
     border: none;
-    padding: 6px 12px;
+    padding: 0 12px;
+    height: 28px;
     border-radius: 6px;
     font-size: 11px;
     font-weight: 700;
@@ -12216,10 +12225,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     transition: all 0.2s;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     font-family: inherit;
     white-space: nowrap;
     outline: none;
+    line-height: 1;
+    box-sizing: border-box;
   }
   .bulk-actions-bar .bulk-btn.bulk-preview {
     background: rgba(155, 89, 182, 0.2);
@@ -12308,9 +12320,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     transition: color 0.2s;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     font-family: inherit;
-    padding: 0;
+    padding: 0 4px;
+    height: 28px;
     white-space: nowrap;
+    line-height: 1;
+    box-sizing: border-box;
   }
   .bulk-actions-bar .bulk-cancel-btn:hover {
     color: #fff;
@@ -12948,7 +12964,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         : '💡 Click any hotspot on the figure to customize its suggested gear.');
 
     let controlsRow = null;
-    if (isEditable) {
+    if (isEditable && isNew) {
       controlsRow = targetDoc.createElement('div');
       controlsRow.style.cssText = 'display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; padding:12px 20px; border-bottom:1px solid rgba(255,255,255,0.06);';
 
@@ -13011,7 +13027,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         }
       }
 
-      const actSelectHtml = `
+      const actSelectHtml = !isSleep ? `
         <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
           <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
           <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
@@ -13034,7 +13050,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
             }).join('')}
           </select>
         </div>
-      `;
+      ` : '';
 
       let initialUsedTemps = new Set();
       if (isNew) {
@@ -22662,7 +22678,7 @@ function globalSwitchMainTab(tabId) {
        if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
        if (tabId === 'completed') {
          // High-impact celebration on entry to the Done tab
-         if (window.globalFireCompletionSequence) {
+         if (window.globalFireCompletionSequence && !window.globalCompletedTabConfettiFired) {
            window.globalFireCompletionSequence();
            window.globalCompletedTabConfettiFired = true;
          }
@@ -25284,13 +25300,18 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
           btn.innerText = originalText;
           btn.disabled = false;
         }
-        if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
+        if (html) {
+          globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
+        } else {
+          if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+        }
       })
       .catch(err => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
+        if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
         globalHandleGlobalError(err);
       });
   }
@@ -26427,7 +26448,10 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
     // google.script.run.clearMissionState(); // Server-side data preserved per request
 
     // Launch initial celebration sequence! 🥳
-    if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
+    if (window.globalFireCompletionSequence) {
+      window.globalFireCompletionSequence();
+      window.globalCompletedTabConfettiFired = true;
+    }
 
     // Mission-complete notification — handled by NotificationCenter so the
     // dedup memo and Pro gating live in one place. The 7-day TTL on this
