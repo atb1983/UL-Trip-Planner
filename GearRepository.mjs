@@ -36,12 +36,15 @@
  * `await`s handlers, so making GearRepository's methods `async` does
  * not require any dispatcher change.
  *
- * Cache: simple in-process `Map<key, {updatedAt, values, expiry}>`.
- * TTL 1 hour (matches the legacy `cache.put(key, ..., 3600)`). On a
- * Mongo write we invalidate via the same Map.delete() call the legacy
- * cache.remove() did.
+ * Cache: `Utils/Cache.mjs#createTtlCache()` instance keyed by
+ * `${userId}::${sheetName}`. TTL 1 hour (matches the legacy
+ * `cache.put(key, ..., 3600)`). On a Mongo write we invalidate via
+ * `_cacheRemove(key)` which delegates to the underlying `Map.delete()`
+ * exposed by createTtlCache. Phase 25 migration off the hand-rolled
+ * `Map<key, {updatedAt, values, expiry}>` (lines 60-81 pre-PR-Z).
  */
 import { SLEEP_MODE_ULTRALIGHT, SLEEP_MODE_COMFORT } from './Config.mjs';
+import { createTtlCache } from './Utils/Cache.mjs';
 
 const COLLECTION = 'sheets';
 const SHEETS = {
@@ -57,7 +60,7 @@ export default class GearRepository {
     this.db = db;
     this.userId = userId;
     this.collection = db.collection(COLLECTION);
-    this._cache = new Map();
+    this._cache = createTtlCache();
   }
 
   // ── Cache helpers (internal) ───────────────────────────────
@@ -66,17 +69,27 @@ export default class GearRepository {
   }
 
   _cacheGet(key) {
-    const entry = this._cache.get(key);
-    if (entry && entry.expiry > Date.now()) return entry.val;
-    if (entry) this._cache.delete(key);
-    return null;
+    // Phase 25: createTtlCache.get returns `value` on hit (auto-deletes
+    // stale entries on read), `null` on miss. The old hand-rolled
+    // wrapper returned `entry.val` or null; the semantics are now
+    // identical because createTtlCache.put stores `{value, expiresAt}`
+    // — see Phase 25 PR-Z migration note in Utils/Cache.mjs.
+    return this._cache.get(key);
   }
 
   _cachePut(key, val, ttl = CACHE_TTL_SEC) {
-    this._cache.set(key, { val, expiry: Date.now() + ttl * 1000 });
+    // Phase 25: delegate to createTtlCache.put. Same default TTL
+    // (CACHE_TTL_SEC = 3600s). createTtlCache stores as
+    // `{value, expiresAt}` internally; `_cacheGet` reads through the
+    // same helper so the shape stays consistent.
+    this._cache.put(key, val, ttl);
   }
 
   _cacheRemove(key) {
+    // Phase 25: createTtlCache exposes `delete(key)` (boolean
+    // "did it exist before?") — added in PR-Z to keep the legacy
+    // invalidation pattern working at the only call site (line ~323
+    // `_writeValues` → invalidate after a Mongo write).
     this._cache.delete(key);
   }
 
