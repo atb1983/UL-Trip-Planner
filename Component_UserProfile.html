@@ -44,8 +44,15 @@ async function globalOpenProfileModal() {
   // global avatar renderer adds across the rest of the app so the visual
   // status is consistent no matter how the user reaches their profile.
   const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+  // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
+  // because the profile avatar is 58px tall (vs 28px for the dashboard
+  // pill), so the pill is the natural focal point of the header.
+  const profileUserIsDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
   const profileProPillHtml = profileUserIsPro
     ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #0f1225; line-height: 1; z-index: 3;">PRO</span>`
+    : '';
+  const profileDevPillHtml = profileUserIsDev
+    ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #0f1225; line-height: 1; z-index: 3;">DEV</span>`
     : '';
 
   const profileHtml = `
@@ -53,7 +60,7 @@ async function globalOpenProfileModal() {
       <!-- Header -->
       <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid rgba(52,152,219,0.1); margin-bottom: 16px;">
         <div id="profile-user-avatar" style="width: 58px; height: 58px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; flex-shrink: 0; position: relative; box-shadow: 0 0 0 2px rgba(52,152,219,0.4), 0 4px 12px rgba(0,0,0,0.4);">
-          ${profileProPillHtml}
+          ${profileDevPillHtml}${profileProPillHtml}
           <div style="position: absolute; bottom: 0; right: 0; width: 22px; height: 22px; border-radius: 50%; background: #0f1225; border: 1.5px solid #3498db; display: flex; align-items: center; justify-content: center; font-size: 12px;">${userIcon}</div>
         </div>
         <div style="flex: 1; min-width: 0;">
@@ -160,9 +167,20 @@ async function globalOpenProfileModal() {
   // touches the .user-avatar-pro-pill child without disturbing the avatar
   // image or icon. A short setTimeout covers the case where
   // globalUpdateUserAvatar runs on a microtask after this line.
+  //
+  // Phase 45 PR-N: same safety-net for the DEV pill via
+  // globalApplyDevBadgeToAvatars. The two helpers only mutate the
+  // children they're responsible for, so a user that's neither pro nor
+  // dev costs nothing extra. Pair-up keeps the parallel
+  // Client_Modals.html canonical + this Component_UserProfile.html
+  // mirror in lockstep.
   if (typeof window.globalApplyProBadgeToAvatars === 'function') {
     window.globalApplyProBadgeToAvatars();
     setTimeout(() => { if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars(); }, 50);
+  }
+  if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+    window.globalApplyDevBadgeToAvatars();
+    setTimeout(() => { if (typeof window.globalApplyDevBadgeToAvatars === 'function') window.globalApplyDevBadgeToAvatars(); }, 50);
   }
 
   // Asynchronously fetch stats in the background without blocking the modal

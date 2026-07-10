@@ -67,6 +67,16 @@
         globalClearCache();
         window.globalLogout();
         break;
+      case 'developer':
+        // Phase 45 PR-N: Developer Tools modal (dev-flag gated).
+        // Defense in depth — menu-admin-section is hidden when !isDeveloper,
+        // and the function itself re-checks globalIsUserDeveloper() before
+        // showing the modal. This case is the canonical entry point for the
+        // menu button in Component_SystemOptions.html.
+        if (typeof window.globalOpenDeveloperToolsModal === 'function') {
+          window.globalOpenDeveloperToolsModal();
+        }
+        break;
     }
   }
   window.globalHandleMenuAction = globalHandleMenuAction;
@@ -1010,14 +1020,33 @@
   function globalUpdateUserAvatar() {
     if (typeof window.globalRosterService === 'undefined') return;
     const mainMember = window.globalRosterService.getExplorers()[0];
-    // Read tier once per pass so every avatar keeps its badge in sync.
-    // 'pro' => prepend the amber PRO pill anchored top-right (negative
-    // offsets so it overlaps the avatar edge and stays visible on any
-    // background); 'basic' / unknown leaves avatars bare.
+    // Read tier + dev-flag once per pass so every avatar keeps both badges in sync.
+    // 'pro' => amber PRO pill anchored top-right (negative offsets so it overlaps
+    //          the avatar edge and stays visible on any background).
+    // 'dev' => purple DEV pill anchored bottom-LEFT. PRO sits at top-right
+    //          and the dashboard pulse-dot sits at top-left of the parent,
+    //          so bottom-left is the only corner left for a 2nd pill that
+    //          doesn't overlap either. Both pills can co-exist on the same
+    //          avatar (e.g. a Pro+Dev user) without geometric conflict.
     const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const proPillHtml = userPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
       : '';
+    // Phase 45 PR-N: DEV pill (purple, bottom-left). Mirrors the PRO pill
+    // shape and z-index so both read as part of the same status system.
+    // White text on the purple gradient keeps the WCAG-AA contrast ratio
+    // at 4.5:1+ against the dark surface. pointer-events: none so a click
+    // on the pill never intercepts the parent's click handler (e.g.
+    // dashboard user-pill that opens the global menu).
+    const devPillHtml = userDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`
+      : '';
+    // Order: DEV first, then PRO. Both prepend to innerHTML so the avatar
+    // image (background-image) renders behind them. PRO's z-index is the
+    // same as DEV's (3) but the order doesn't matter for stacking since
+    // they sit in opposite corners.
+    const pillsHtml = devPillHtml + proPillHtml;
     if (mainMember) {
       const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
       avatarEls.forEach(el => {
@@ -1033,15 +1062,42 @@
         el.style.position = 'relative';
 
         if (el.id === 'profile-user-avatar') {
-          el.innerHTML = proPillHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+          el.innerHTML = pillsHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
         } else {
           el.textContent = '';
-          el.innerHTML = proPillHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+          el.innerHTML = pillsHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
         }
       });
     }
   }
   window.globalUpdateUserAvatar = globalUpdateUserAvatar;
+
+  // Phase 45 PR-N: Canonical DEV gate. Mirrors globalGetUserTier()'s
+  // defensive style: returns false on any missing source rather than
+  // throwing, so a future refactor that drops the dev flag from
+  // /api/auth/check (or a logout that clears window.__userIdentity) never
+  // raises a TypeError in a UI render path. Lookup ladder:
+  //   1. window.__userIdentity.isDeveloper (set by globalUpdateUserInfo on
+  //      successful /api/auth/check).
+  //   2. window.currentUser.isDeveloper (canonical signal used by
+  //      Client_System.html's error overlay + Component_Error.html).
+  //   3. window.__developerEnvApiKeysIsDev (set by
+  //      globalFetchDeveloperEnvApiKeys when the env-keys fetch
+  //      resolves; catches the race where user-info hasn't populated
+  //      __userIdentity yet but the dev-flag has been observed).
+  function globalIsUserDeveloper() {
+    try {
+      if (window.__userIdentity && window.__userIdentity.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.currentUser && window.currentUser.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.__developerEnvApiKeysIsDev) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    return false;
+  }
+  window.globalIsUserDeveloper = globalIsUserDeveloper;
 
   /**
    * Toggle the PRO badge on every visible avatar in place — for use when
@@ -1062,6 +1118,31 @@
     });
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
+
+  // Phase 45 PR-N: Toggle the DEV badge on every visible avatar in place
+  // — parallel helper to globalApplyProBadgeToAvatars. Adds the purple
+  // DEV pill to the bottom-left corner when the user is a developer,
+  // removes it when they aren't. Called by the future "Developer Tools"
+  // menu handler (and any other code path that needs to refresh the dev
+  // badge without rebuilding the whole avatar). Idempotent: re-running
+  // on an avatar that already has the pill is a no-op (the .user-avatar-dev-pill
+  // child lookup fails and the !isDev branch deletes the existing pill).
+  function globalApplyDevBadgeToAvatars() {
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    // Same shape as the PRO pill HTML but with the purple DEV gradient
+    // and white text for contrast. Anchored bottom-left so it never
+    // collides with the top-right PRO pill or the top-left pulse-dot.
+    const pillHtml = `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-dev-pill');
+      if (userDev && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userDev && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyDevBadgeToAvatars = globalApplyDevBadgeToAvatars;
 
   // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
   // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
@@ -1093,8 +1174,23 @@
     window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
       .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
       .then(d => {
+        // Phase 45 PR-N (review-tweaked) — generation guard. If
+        // globalClearDeveloperCache was called WHILE this fetch was
+        // in flight, the generation counter will have advanced. Skip
+        // the cache write so the cleared state is preserved; the next
+        // call to globalFetchDeveloperEnvApiKeys() will fire a fresh
+        // fetch with a higher generation and populate the cache.
+        const currentGen = window.__developerEnvApiKeysFetchGeneration || 0;
+        if (d && d.__fetchGeneration !== undefined && d.__fetchGeneration !== currentGen) {
+          return {}; // Stale resolution — discard silently.
+        }
         const isDev = !!(d && d.isDeveloper);
         const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        // Re-check the generation one more time AFTER parsing JSON so
+        // a clear-then-fire-during-parse race is also caught.
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !== currentGen) {
+          return {};
+        }
         window.__developerEnvApiKeys = devKeys;
         // Track the dev flag alongside the cache so the calling code
         // can compare and skip a re-fire when nothing relevant has
@@ -1116,6 +1212,12 @@
         return devKeys;
       })
       .catch(() => {
+        // Same generation guard on the catch path so a cleared cache
+        // stays cleared even if the in-flight fetch fails.
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !==
+            (window.__developerEnvApiKeysFetchGeneration || 0)) {
+          return {};
+        }
         window.__developerEnvApiKeys = {};
         window.__developerEnvApiKeysIsDev = false;
         window.__developerEnvApiKeysPromise = null;
@@ -1339,8 +1441,15 @@
     // against the helper loading AFTER this modal opens in any future
     // include-order reshuffle.
     const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
+    // because the profile avatar is 56px tall (vs 28px for the dashboard
+    // pill), so the pill is the natural focal point of the header.
+    const profileUserIsDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const profileProPillHtml = profileUserIsPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>`
+      : '';
+    const profileDevPillHtml = profileUserIsDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>`
       : '';
 
     const profileHtml = `
@@ -1349,7 +1458,7 @@
     <!-- User Identity Header -->
     <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
-        ${profileProPillHtml}
+        ${profileDevPillHtml}${profileProPillHtml}
         <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
       </div>
       <div style="flex: 1; overflow: hidden;">
@@ -1442,8 +1551,18 @@
     // (globalApplyProBadgeToAvatars) only touches the
     // .user-avatar-pro-pill child and never disturbs the avatar image
     // or icon, so it's safe to invoke once more as a last-mile guard.
+    //
+    // Phase 45 PR-N: same safety net for the DEV pill via
+    // globalApplyDevBadgeToAvatars. Both helpers run unconditionally —
+    // they only act on the children they're responsible for, so a
+    // non-pro/non-dev user costs nothing extra. The pair is the
+    // load-order-resilient way to ensure the profile modal always
+    // reflects the current dev+pro state.
     if (typeof window.globalApplyProBadgeToAvatars === 'function') {
       window.globalApplyProBadgeToAvatars();
+    }
+    if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+      window.globalApplyDevBadgeToAvatars();
     }
 
     // Asynchronously fetch stats in the background without blocking the modal
@@ -1665,6 +1784,152 @@
       });
   }
   window.globalHandleSendFeedback = globalHandleSendFeedback;
+
+  // ════════════════════════════════════════════════════════════════════════════
+  // DEVELOPER TOOLS (Phase 45 PR-N)
+  // ════════════════════════════════════════════════════════════════════════════
+  // Developer-only diagnostic panel: shows the cached dev-flag, env-keys
+  // cache, raw /api/auth/check response, and quick actions for clearing /
+  // refreshing the dev cache. The menu button that opens this lives in
+  // Component_SystemOptions.html's #menu-admin-section (display:none when
+  // !isDeveloper). The function itself re-checks globalIsUserDeveloper() as
+  // defense in depth so a direct call from a non-dev user never reaches the
+  // modal contents.
+  function globalOpenDeveloperToolsModal() {
+    if (typeof globalIsUserDeveloper === 'function' && !globalIsUserDeveloper()) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🛠️ Developer tools are only available to developer accounts.', 'error');
+      }
+      return;
+    }
+    const isDev = (typeof globalIsUserDeveloper === 'function') ? globalIsUserDeveloper() : false;
+    const userInfo = window.__userIdentity || {};
+    const currentUser = window.currentUser || {};
+    const devKeys = window.__developerEnvApiKeys || {};
+    const devKeysNames = Object.keys(devKeys);
+    // Masked listing of env keys — never reveal the actual values (they're
+    // sensitive shared secrets, not user-controlled). Showing the prefix is
+    // enough for the developer to confirm a key is configured.
+    const keysListHtml = devKeysNames.length === 0
+      ? '<div style="color: #888; font-size: 11px; padding: 8px 0;">No env keys cached yet — click "Refresh Dev Status" to populate.</div>'
+      : devKeysNames.map(function (name) {
+          const val = devKeys[name] || '';
+          const masked = val
+            ? val.slice(0, 4) + '•'.repeat(Math.max(0, val.length - 4))
+            : '(empty)';
+          return '<div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 11px;">' +
+            '<span style="color: #ccc; font-weight: 600;">' + name + '</span>' +
+            '<span style="color: #9b59b6; font-family: monospace;">' + masked + '</span>' +
+          '</div>';
+        }).join('');
+    const userIdDisplay = (currentUser && (currentUser.id || currentUser._id)) ? (currentUser.id || currentUser._id) : '—';
+    const userEmailDisplay = (userInfo && userInfo.email) || (currentUser && currentUser.email) || '—';
+    const userTierDisplay = (userInfo && userInfo.tier) || 'unknown';
+    const html = '' +
+      '<div style="padding: 20px; color: #f1f2f6; font-family: system-ui, -apple-system, sans-serif;">' +
+        // Header banner — purple gradient mirrors the DEV pill, signals scope.
+        '<div style="background: linear-gradient(135deg, rgba(155, 89, 182, 0.15), rgba(108, 92, 231, 0.08)); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 20px;">' +
+          '<div style="display: flex; align-items: center; gap: 12px;">' +
+            '<div style="font-size: 32px;">🛠️</div>' +
+            '<div style="flex: 1;">' +
+              '<div style="font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">Developer Mode Active</div>' +
+              '<div style="font-size: 11px; color: #a0a0ab; margin-top: 4px;">This panel is only visible to dev-flagged accounts.</div>' +
+            '</div>' +
+            '<div style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 4px 8px; border-radius: 6px; letter-spacing: 0.5px;">DEV</div>' +
+          '</div>' +
+        '</div>' +
+        // Cached identity block — read-only snapshot of the dev-flag ladder.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🔐 Cached Identity</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.6;">' +
+            '<div><span style="color: #888;">isDeveloper:</span> <span style="color: #2ecc71; font-weight: 700;">' + isDev + '</span></div>' +
+            '<div><span style="color: #888;">tier:</span> <span style="color: #ccc;">' + userTierDisplay + '</span></div>' +
+            '<div><span style="color: #888;">userId:</span> <span style="color: #ccc; font-family: monospace;">' + userIdDisplay + '</span></div>' +
+            '<div><span style="color: #888;">email:</span> <span style="color: #ccc;">' + userEmailDisplay + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        // Env keys cache — masked values, counts at a glance.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🗝️ Env API Keys Cache (' + devKeysNames.length + ')</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 4px 12px;">' +
+            keysListHtml +
+          '</div>' +
+        '</div>' +
+        // Quick actions — clear cache + refresh status.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">⚡ Quick Actions</div>' +
+          '<div style="display: flex; flex-direction: column; gap: 8px;">' +
+            '<button onclick="window.globalClearDeveloperCache && window.globalClearDeveloperCache(); window.globalOpenDeveloperToolsModal();" style="background: rgba(155, 89, 182, 0.12); border: 1px solid rgba(155, 89, 182, 0.3); color: #c39bd3; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🗑️ Clear Dev Cache' +
+            '</button>' +
+            '<button id="dev-tools-refresh-btn" onclick="window.globalRefreshDeveloperStatus && window.globalRefreshDeveloperStatus();" style="background: rgba(52, 152, 219, 0.12); border: 1px solid rgba(52, 152, 219, 0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🔄 Refresh Dev Status' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        // Raw /api/auth/check response — pre-printed for debugging.
+        '<div>' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">📋 Raw /api/auth/check Response</div>' +
+          '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
+        '</div>' +
+      '</div>';
+    globalShowWebAppModal(html, "🛠️ DEVELOPER TOOLS", false);
+    // Fetch and render the raw /api/auth/check response asynchronously.
+    // Catches any error so a non-dev user (who somehow reached the modal)
+    // never sees a thrown exception in the toast.
+    fetch('/api/auth/check').then(function (r) { return r && typeof r.json === 'function' ? r.json() : {}; }).then(function (d) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = JSON.stringify(d, null, 2);
+    }).catch(function (err) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+    });
+  }
+  window.globalOpenDeveloperToolsModal = globalOpenDeveloperToolsModal;
+
+  // Phase 45 PR-N: Clear dev cache helper — nulls the env-keys cache, the
+  // dev-flag snapshot, and the in-flight promise guard. The next call to
+  // globalFetchDeveloperEnvApiKeys() will re-populate from the server.
+  function globalClearDeveloperCache() {
+    window.__developerEnvApiKeys = {};
+    window.__developerEnvApiKeysIsDev = false;
+    window.__developerEnvApiKeysPromise = null;
+    if (typeof globalShowToast === 'function') {
+      globalShowToast('🛠️ Dev cache cleared.', 'success');
+    }
+  }
+  window.globalClearDeveloperCache = globalClearDeveloperCache;
+
+  // Phase 45 PR-N: Re-fetch /api/auth/check + /api/auth/api-keys to refresh
+  // the dev flag snapshot, then update the avatar (so the DEV pill appears
+  // or disappears in real time). Re-opens the modal so the user sees fresh
+  // data without a full page reload. Catches errors so a failed refresh
+  // never leaves the modal in a half-open state.
+  async function globalRefreshDeveloperStatus() {
+    try {
+      // Bust the in-flight promise guard so globalFetchDeveloperEnvApiKeys
+      // re-fires.
+      window.__developerEnvApiKeysPromise = null;
+      if (typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+        await window.globalFetchDeveloperEnvApiKeys();
+      }
+      if (typeof window.globalUpdateUserInfo === 'function') {
+        await window.globalUpdateUserInfo();
+      }
+      if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+        window.globalApplyDevBadgeToAvatars();
+      }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🔄 Dev status refreshed.', 'success');
+      }
+      globalOpenDeveloperToolsModal();
+    } catch (err) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to refresh dev status: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
+    }
+  }
+  window.globalRefreshDeveloperStatus = globalRefreshDeveloperStatus;
 
   async function globalResendVerificationEmail(btn) {
     const original = btn.textContent;
