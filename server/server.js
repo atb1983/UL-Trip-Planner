@@ -1470,33 +1470,19 @@ async function startServer() {
       'JournalService',
       // Phase 21d: AstroEvaluator — single named export.
       'AstroEvaluator',
-      // Phase 22: Server-side service modules (the final sweep).
-      // Each library below contributes 1+ named exports that the
-      // mirror loop mirrors onto context + globalThis.
-      //   AllGearManagerComponent → exports `var Component_AllGearManager`
-      //     (legacy identifier kept for AppGlobals.js's pre-GAS refs;
-      //     read as `context.Component_AllGearManager.render(...)`).
-      //   ApiKeyManager → exports `const ApiKeyManager` (browser
-      //     shim, exposed via window.ApiKeyManager at runtime via
-      //     consumers; the .mjs export is what the MIGRATED_FILES
-      //     loop carries).
-      //   GearLogicManagerComponent → exports `var GearLogicManagerComponent`
-      //   MissionPlanner → exports `var MissionPlanner` (class) +
-      //     `function calculateMissionScore` (top-level fn).
-      //   PluginsPresenter → exports `const PluginsPresenter`.
-      //   SituationReportPresenter → exports `const SituationReportPresenter`.
-      //   SituationReportView → exports `const SituationReportView`.
-      //   SkyTimelineUI → exports `const SkyTimelineUI`.
-      //   WeatherCoordinator → exports `const WeatherCoordinator`.
-      //   WeatherProcessingService → exports
-      //     `const FALLBACK_WEATHER_GEAR_CONFIG` (data) +
-      //     `const WeatherProcessingService` (3 helpers
-      //     _wgearResolveThreshold/_wgearResolveKeywords/_wgearPathToMetric
-      //     stay module-scoped private to the .mjs).
-      //   WeatherService → exports 3 classes
-      //     (BaseWeatherProvider / OpenWeatherMapProvider /
-      //     MockWeatherProvider) + 2 consts (MANUAL_TEMP_BUCKETS,
-      //     WeatherInteractor).
+      // Phase 22: the final 11 server-side .js → .mjs sweep. Per-module
+      // export counts (mirror loop exports each named export onto
+      // `context` + `globalThis` per the Phase 5/6/20/21 pattern):
+      //   1 export: AllGearManagerComponent / ApiKeyManager /
+      //             GearLogicManagerComponent / PluginsPresenter /
+      //             SituationReportPresenter / SituationReportView /
+      //             SkyTimelineUI / WeatherCoordinator
+      //   2 exports: MissionPlanner (`var MissionPlanner` class +
+      //              `function calculateMissionScore`) /
+      //              WeatherProcessingService (data + service; 3
+      //              `_wgear*` helpers kept module-scoped private)
+      //   5 exports: WeatherService (3 classes + MANUAL_TEMP_BUCKETS
+      //               + WeatherInteractor)
       'AllGearManagerComponent',
       'ApiKeyManager',
       'GearLogicManagerComponent',
