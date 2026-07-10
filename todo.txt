@@ -8,7 +8,6 @@
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 dashboard when I remove a trip. It is deleted from the dashboard but if I refresh it is there again but with invalid data
-[vite] Pre-transform error: Failed to load url /js/focus-trap.mjs (resolved id: /js/focus-trap.mjs). Does the file exist?
 [RPC] Method 'setMissionLockState' is allowlisted but missing from VM contex
 Batch Packing Sync Failed: Error: RPC Method 'toggleMultipleItemsPacked' not available on the server runtime
 
