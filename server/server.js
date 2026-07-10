@@ -1741,6 +1741,16 @@ async function startServer() {
     if (typeof context.getCategoryValuesServer   !== 'function') { const f = (..._args) => [];                                                                                     context.getCategoryValuesServer   = f; globalThis.getCategoryValuesServer   = f; }
     if (typeof context.getImportProgress         !== 'function') { const f = (..._args) => ({ done: true, percent: 100, error: null, note: 'Phase 32 no-op stub' });               context.getImportProgress         = f; globalThis.getImportProgress         = f; }
     if (typeof context.getInspirationData        !== 'function') { const f = (..._args) => ({});                                                                                    context.getInspirationData        = f; globalThis.getInspirationData        = f; }
+    // Phase 8 allowlist mentions `globalRenderInspirationCard` (the canonical
+    // HTML-returning renderer) but no production server impl has ever been
+    // ported from GAS — Component_Inspiration.html:669 calls it as
+    //   `window.API.rpc('globalRenderInspirationCard', choice).then(html => inspSlot.innerHTML = html)`
+    // and the dispatcher would otherwise throw
+    //   `RPC Method 'globalRenderInspirationCard' not available on the server runtime`.
+    // Return a defensive HTML fallback (NOT `{}`) so the client doesn't render
+    // `[object Object]` into the slot. Matches the Phase-32 "no-op stub"
+    // precedent set by getImportProgress / exportMissionPdf / importFromExcelFallback.
+    if (typeof context.globalRenderInspirationCard !== 'function') { const f = (..._args) => '<div class="insp-loader"><div style="opacity:0.5;font-size:11px;text-align:center;line-height:1.4;padding:10px;">Could not generate idea card.<br>(Inspiration Card Server Stub)</div></div>';           context.globalRenderInspirationCard = f; globalThis.globalRenderInspirationCard = f; }
     if (typeof context.getSheetUrl               !== 'function') { const f = (..._args) => '';                                                                                     context.getSheetUrl               = f; globalThis.getSheetUrl               = f; }
     if (typeof context.getShortAdventureNarrative !== 'function') { const f = (..._args) => '';                                                                                    context.getShortAdventureNarrative = f; globalThis.getShortAdventureNarrative = f; }
     if (typeof context.importFromExcelFallback   !== 'function') { const f = (..._args) => ({ success: true, imported: 0, skipped: true, note: 'Phase 32 no-op stub' });           context.importFromExcelFallback   = f; globalThis.importFromExcelFallback   = f; }
