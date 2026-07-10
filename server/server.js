@@ -1294,7 +1294,6 @@ async function startServer() {
         globalThis[exp] = val;  // visible to any other .mjs file
       }
     }
-    console.log(`[Phase 5] Loaded ${MIGRATED_FILES.length} ESM modules into VM context (Full Sweep batch 1): ${MIGRATED_FILES.join(', ')}`);
 
     // Wire the HtmlService shim to this server.js's renderTemplate().
     // Must be called AFTER renderTemplate is defined (function

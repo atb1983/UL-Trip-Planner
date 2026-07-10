@@ -7,6 +7,10 @@
 - audit the json5 files can we improve the calculations or add more information there?
 
 
+[vite] Pre-transform error: Failed to load url /js/focus-trap.mjs (resolved id: /js/focus-trap.mjs). Does the file exist?
+[RPC] Method 'setMissionLockState' is allowlisted but missing from VM contex
+Batch Packing Sync Failed: Error: RPC Method 'toggleMultipleItemsPacked' not available on the server runtime
+
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 
  - verify domain (resend)

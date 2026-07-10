@@ -1786,7 +1786,11 @@ async function runTests() {
     //    and `onclick="event.stopPropagation(); …"` patterns are GONE.
     t.assert(/getElementById\(['"]last-adventure-card['"]\)[\s\S]{0,200}?addEventListener\(['"]click['"]/.test(compSrc),
       'Component_LastAdventure.html wires the card click via addEventListener (not inline onclick)');
-    t.assert(/getElementById\(['"]last-adventure-dismiss-btn['"]\)[\s\S]{0,400}?addEventListener\(['"]click['"]/.test(compSrc),
+    // The dismiss button has THREE addEventListener calls (mouseenter,
+    // mouseleave, click) and the regex must skip past the two hover
+    // handlers to find the click handler. 800 chars covers the full
+    // gap (measured at ~680 chars in the actual file).
+    t.assert(/getElementById\(['"]last-adventure-dismiss-btn['"]\)[\s\S]{0,800}?addEventListener\(['"]click['"]/.test(compSrc),
       'Component_LastAdventure.html wires the dismiss button click via addEventListener (not inline onclick)');
     // Negative pin: the OLD inline onclick patterns must NOT appear.
     t.assert(!/onclick=["']globalLoadLogEntry\(0,\s*event\)/.test(compSrc),
