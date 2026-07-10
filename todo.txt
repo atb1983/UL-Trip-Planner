@@ -10,10 +10,6 @@ bug:  dashboard´s tooltips sometimes they are shown behind other elements on th
  - do not use the DEV_DEV_to_email
 
 
-- trip component (dashboard only) since we show the forecast there. we also need to show a DEMO badge if api key hasn´t been validated.
-Batch Packing Sync Failed: Error: Validation failed for 'toggleMultipleItemsPacked': Invalid input: expected array, received boolean
-
-
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
 
@@ -22,7 +18,6 @@ Journal tab
 
 📲 SOCIAL GENERATOR 
  - it gets stuck 
- [API.rpc] network failure for exportJournalOnlyPdf: TypeError: NetworkError when attempting to fetch resource.
 
  when we finish a trip we get 
  🏆 [SUCCESS] Adventure Archived!  
