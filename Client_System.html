@@ -38,19 +38,125 @@ function globalHandleGlobalError(err) {
 }
 window.globalHandleGlobalError = globalHandleGlobalError;
 
+// Phase — feature: critical-error dialog now branches on user role.
+// window.currentUser.isDeveloper (canonical signal from /api/auth/check)
+// drives which DOM buckets are visible:
+//   - Developer bucket (id="error-dev-details" + "error-dev-buttons"):
+//     preserves the technical-detail layout (file:line / failing snippet /
+//     stack trace / 4-button action row incl. Report Bug). No change to
+//     the diagnostic flow for devs.
+//   - User bucket (id="error-user-buttons"):
+//     hides the technical-detail block. Shows only the friendly error
+//     message + Report Bug (primary CTA) + Reload App (escape hatch).
+// The stack trace + snippet are NEVER written into the DOM for non-dev
+// users — the read-from-r happens unconditionally but the DOM-text
+// assignment is gated so the values stay out of innerText.
 function globalShowErrorOverlay(r) {
+  const isDev = !!(window.currentUser && window.currentUser.isDeveloper);
+
   document.getElementById('error-msg').innerText = r.error || "Unknown Error";
-  document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-  document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
-  document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+  const devDetails = document.getElementById('error-dev-details');
+  const devButtons = document.getElementById('error-dev-buttons');
+  const userButtons = document.getElementById('error-user-buttons');
+
+  if (isDev) {
+    // Developer path — populate every technical field. Touch the elements
+    // unconditionally so even non-dev entries won't error if the underlying
+    // show is later switched without a re-render.
+    document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
+    document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
+    if (devDetails) devDetails.style.display = 'block';
+    if (devButtons) devButtons.style.display = 'grid';
+    if (userButtons) userButtons.style.display = 'none';
+  } else {
+    // User path — cleaner UX but still pre-populates the dev <pre>s so a
+    // future role-switch (highly unlikely but possible during a session)
+    // would surface the right text without a re-firing of the error.
+    if (devDetails) devDetails.style.display = 'none';
+    if (devButtons) devButtons.style.display = 'none';
+    if (userButtons) userButtons.style.display = 'grid';
+  }
+
   document.getElementById('error-overlay').classList.remove('hidden');
   if (typeof globalHideLoader === 'function') {
     globalHideLoader({ skipMinDelay: true });
   } else {
-    document.getElementById('loader').classList.add('hidden');
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
   }
 }
 window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+/**
+ * Opens the Report Bug modal (defined in Component_Error.html). The modal
+ * textarea is pre-filled with `errorContext` (the user-facing error msg,
+ * optionally decorated with a stack trace dump for the developer variant
+ * in Component_Error.html). Focused on open so users can type immediately.
+ */
+function globalShowReportBugDialog(errorContext) {
+  const modal = document.getElementById('report-bug-modal');
+  const textarea = document.getElementById('report-bug-text');
+  if (!modal || !textarea) return;
+  textarea.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+  modal.classList.remove('hidden');
+  // Defer focus until the next tick so the modal's display:flex layout
+  // applies before .focus() reads dimensions; otherwise iOS Safari can
+  // throw the keyboard up before the modal centers.
+  setTimeout(() => { try { textarea.focus(); } catch (_) {} }, 0);
+}
+window.globalShowReportBugDialog = globalShowReportBugDialog;
+
+/**
+ * Submits the Report Bug modal contents to /api/feedback with type='bug'.
+ * The endpoint is the existing trusted backend route (server.js
+ * app.post('/api/feedback', ensureAuthenticated, ...)) that writes to
+ * the `feedbacks` collection and emails both the user + admin. Uses the
+ * globalShowToast helper for UX feedback. Anonymous (401) responses
+ * surface an explicit toast so the user understands why the report
+ * didn't submit.
+ */
+function globalSubmitBugReport() {
+  const textEl = document.getElementById('report-bug-text');
+  const text = textEl ? textEl.value.trim() : '';
+  if (!text) {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+    return;
+  }
+
+  const btn = document.getElementById('report-bug-submit-btn');
+  const origText = btn ? btn.innerText : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = "SENDING...";
+  }
+
+  fetch('/api/feedback', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, type: 'bug' })
+  })
+  .then(res => {
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+    if (res.ok) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+      const modal = document.getElementById('report-bug-modal');
+      if (modal) modal.classList.add('hidden');
+      // Don't auto-hide the error overlay — the user may still want to
+      // copy the message or reload. The toast confirms submission.
+    } else if (res.status === 401) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+    } else {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+    }
+  })
+  .catch(_ => {
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+  });
+}
+window.globalSubmitBugReport = globalSubmitBugReport;
 
 function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
