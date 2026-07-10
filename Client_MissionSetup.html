@@ -1031,13 +1031,6 @@ function globalRefreshDashboardExtras() {
   featuredContainer.classList.remove('hidden');
   featuredContainer.style.marginBottom = "20px";
 
-  // Phase 40 PR-N — delegate inner rendering + click/hover wiring to
-  // the isolated Component_LastAdventure (included via
-  // <?!= include('Component_LastAdventure'); ?> in Step_Dashboard.html).
-  // Visibility / lifecycle is still owned here (plugin toggle, active-
-  // trip override, dismiss flag); the component owns the card's HTML
-  // and its event wiring. `last = logs[0]` because
-  // LocalJournalRepository.save uses unshift (newest at index 0).
   if (logs.length > 0 && typeof window.globalRenderLastAdventure === 'function') {
     window.globalRenderLastAdventure(featuredContainer, logs[0]);
   }
