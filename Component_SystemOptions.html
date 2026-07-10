@@ -73,8 +73,16 @@
 
       <div id="menu-admin-section" style="display: none;">
         <div
-          style="font-size: 9px; font-weight: 800; color: #e74c3c; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
-          🛠️ ADMIN</div>
+          style="font-size: 9px; font-weight: 800; color: #9b59b6; padding: 15px 15px 5px 15px; text-transform: uppercase; letter-spacing: 0.5px;">
+          🛠️ DEVELOPER</div>
+        <!-- Phase 45 PR-N: opens a developer-only modal with the dev-flag
+             status, masked env-key list, "clear dev env cache" action,
+             and "view raw auth/check response" debug surface. Hidden
+             from non-dev users via the #menu-admin-section display:none
+             toggle in Client_Modals.html's globalUpdateUserInfo (the
+             only gate that reads user.isDeveloper). -->
+        <button class="menu-item" onclick="globalOpenDeveloperToolsModal && globalOpenDeveloperToolsModal()"><span class="menu-icon">🛠️</span>
+          Developer Tools</button>
         <button class="menu-item danger" onclick="globalHandleMenuAction('reset')"><span class="menu-icon">🗑️</span>
           Factory Reset</button>
       </div>
