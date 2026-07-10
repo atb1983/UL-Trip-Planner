@@ -275,21 +275,54 @@
   
   
   
-  const config = (typeof window !== 'undefined' && window.MAP_CONFIG)
+  // Phase 25 PR-N timing fix: wrap window.MAP_CONFIG in a Proxy that
+  // re-reads on each property access. The MapView component is included
+  // via `<?!= include('Component_MapView') ?>` as a CLASSIC (non-module)
+  // <script> from the parent HTML — classic scripts run synchronously
+  // at HTML parse time, while Config.mjs loads as `<script type="module">`
+  // which is deferred. So at IIFE init time, window.MAP_CONFIG is still
+  // undefined even when the Config.mjs byte payload is cached. The
+  // original eager-read below would capture the empty-fallback object,
+  // causing the diagnostic to false-positive "tiles empty" and the
+  // runtime to silently degrade (zero overlay toggles, default OSM tile,
+  // no overlay data). This Proxy re-reads window.MAP_CONFIG on every
+  // `config.X` dereference so the closure's snapshot can never lag the
+  // live populated state.
+  const _liveMapConfig = () => (typeof window !== 'undefined' && window.MAP_CONFIG)
     || (typeof getMapConfig === 'function' ? getMapConfig() : null)
     || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
+  const config = new Proxy({}, {
+    get(_target, prop) {
+      const live = _liveMapConfig();
+      const v = (live != null) ? live[prop] : undefined;
+      // tiles / overlays are iterated as .length + .find/.forEach
+      // downstream; fall back to a stable empty array (not undefined)
+      // when window.MAP_CONFIG hasn't populated yet, so no consumer
+      // crashes on `Cannot read properties of undefined (reading 'length')`.
+      if (v === undefined && (prop === 'tiles' || prop === 'overlays')) return [];
+      return v;
+    }
+  });
 
   
   
   
   
+  // Phase 25 PR-N: defer the check by one macrotask via setTimeout(0)
+  // so by the time it fires, Config.mjs's deferred <script type="module">
+  // body has executed and window.MAP_CONFIG has been populated. Without
+  // the defer, the IIFE runs synchronously at HTML parse-time — BEFORE
+  // Config.mjs's body — and emits a misleading "tiles empty" warning on
+  // every dev-mode load even when the data is fully populated.
   (function sanityCheckMapConfig() {
-    if (typeof console === 'undefined' || !config) return;
-    const tileCount = (config.tiles || []).length;
-    const overlayCount = (config.overlays || []).length;
-    if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles.');
-    if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.');
-    console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
+    setTimeout(() => {
+      if (typeof console === 'undefined') return;
+      const tileCount = (config.tiles || []).length;
+      const overlayCount = (config.overlays || []).length;
+      if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles.');
+      if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.');
+      console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
+    }, 0);
   })();
 
   
