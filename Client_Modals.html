@@ -1,8 +1,19 @@
+<!-- Phase 25 PR-F: focus-trap utility used by globalShowWebAppModal /
+     globalCloseWebAppModal below to keep keyboard focus inside the
+     modal until close. Loaded as an ESM module so the browser fetches
+     /js/focus-trap.mjs directly (Vite's /^\/js\// external regex leaves
+     this reference raw). The module's top-level side-effect
+     `window.FocusTrap = FocusTrap` exposes the class to the inline
+     script helpers below; ESM is naturally deferred, so opening
+     helpers that fire on user click after page load see it via
+     `window.FocusTrap`. -->
+<script type="module" src="/js/focus-trap.mjs"></script>
 <script>
   /**
-   * Client_Modals.html
+   * Client_Modals.html (Phase 25 PR-F focus-trap wiring)
    * Generic modal engine, menu handling, and interactive overlays.
    */
+
 
   function globalToggleGlobalMenu(event) {
     if (event) event.stopPropagation();
@@ -410,6 +421,18 @@
       bodyEl.innerHTML = content;
     }
     overlayEl.classList.remove('hidden');
+
+    // Phase 25 PR-F: trap keyboard focus inside the modal
+    // until close. Cached on the overlay element so a repeat
+    // open reuses the existing trap — the `__focusTrap`
+    // property + the trap.activate() idempotency guard keeps
+    // this safe against double-open, lazy-skeleton swap, and
+    // iframed dialogs (Dialog_SavedLocation etc.) loading into
+    // the same overlay.
+    if (typeof window.FocusTrap === 'function' && !overlayEl.__focusTrap) {
+      overlayEl.__focusTrap = new window.FocusTrap(overlayEl);
+    }
+    if (overlayEl.__focusTrap) overlayEl.__focusTrap.activate();
   }
   window.globalShowWebAppModal = globalShowWebAppModal;
 
@@ -423,6 +446,15 @@
       if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
       if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
       return; // Keep overlay open with reloaded Logic Manager
+    }
+
+    // Phase 25 PR-F: deactivate the focus trap BEFORE hiding so
+    // focus restoration lands on a still-mounted trigger element
+    // (the user's keyboard doesn't end up on <body> after close).
+    const __closeOverlayEl = document.getElementById('webapp-modal-overlay');
+    if (__closeOverlayEl && __closeOverlayEl.__focusTrap) {
+      __closeOverlayEl.__focusTrap.deactivate();
+      delete __closeOverlayEl.__focusTrap;
     }
 
     document.getElementById('webapp-modal-overlay').classList.add('hidden');
