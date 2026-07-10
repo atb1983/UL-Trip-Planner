@@ -685,51 +685,6 @@ export var Component_AllGearManager = {
       <datalist id="agm-brand-suggestions">${brandOptions}</datalist>
       <datalist id="agm-category-suggestions">${categoryOptions}</datalist>
 
-      <div class="agm-info-banner" id="agm-info-banner" style="display: flex !important; align-items: center; gap: 10px;">
-      <span>💡</span>
-      <div style="flex: 1;">
-        <b>Gear Inventory:</b> This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.
-      </div>
-      <button
-        type="button"
-        class="agm-info-close"
-        aria-label="Dismiss banner"
-        title="Dismiss forever"
-        style="
-          flex: 0 0 28px !important;
-          width: 28px !important;
-          height: 28px !important;
-          padding: 0 !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          background: none !important;
-          border: none !important;
-          color: #b0c4de !important;
-          cursor: pointer !important;
-          opacity: 0.7 !important;
-          transition: opacity 0.2s ease !important;
-          border-radius: 6px !important;
-          margin-left: auto !important;
-          align-self: center !important;
-        "
-        onclick="
-          (function(btn){
-            var bn = btn.closest ? btn.closest('.agm-info-banner') : null;
-            if (bn) bn.style.display = 'none';
-            try { localStorage.setItem('hide_agm_info_banner', 'true'); } catch (e) {}
-            var fn = (window.globalDismissAgmInfoBanner) ||
-                     (window.parent && window.parent.globalDismissAgmInfoBanner);
-            if (typeof fn === 'function') { try { fn(btn); } catch (e) {} }
-            return false;
-          })(this);
-        "
-      >
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; width: 12px; height: 12px;"><path d="M1 1L11 11M11 1L1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-
-
       <div class="agm-main-layout">
         <!-- Left Side: Settings Panel (1 single column, always visible) -->
         <div id="agm-settings-column" class="agm-settings-column">

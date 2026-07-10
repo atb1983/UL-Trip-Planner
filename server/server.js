@@ -1756,6 +1756,47 @@ async function startServer() {
     if (typeof context.importFromExcelFallback   !== 'function') { const f = (..._args) => ({ success: true, imported: 0, skipped: true, note: 'Phase 32 no-op stub' });           context.importFromExcelFallback   = f; globalThis.importFromExcelFallback   = f; }
     if (typeof context.searchUnsplash            !== 'function') { const f = (..._args) => '';                                                                                     context.searchUnsplash            = f; globalThis.searchUnsplash            = f; }
 
+    // Phase 33 PR-N: bridge `getGearLibraryFull` to GearRepository.mjs's
+    //                 canonical impl. User-reported runtime error:
+    //                 "Failed to load rich gear library: Error: RPC Method
+    //                 'getGearLibraryFull' not available on the server runtime"
+    //                 fires from `window.API.rpc('getGearLibraryFull')` calls in
+    //                 Component_LogicTunerModal.html:677, Component_AllGearManager.html:1450,
+    //                 and the bundled public/index.html. The schema is
+    //                 already allowlisted in server/rpc-schemas.js:78
+    //                 (`z.tuple([])`), but the dispatcher (Phase-32 pattern
+    //                 around line 1749) has no `context[method]` binding,
+    //                 so the `Method is allowlisted but missing from VM context`
+    //                 guard fires and the RPC 500s.
+    //
+    //                 The canonical impl lives at GearRepository.mjs:221 —
+    //                 it processes the master gear catalog into the rich-library
+    //                 shape the AGF consumer expects (per-row header-indexed
+    //                 values: brand, category, image, weight, tags, plus the
+    //                 `isWorn`/`isConsumable` boolean flags). Mirrors the
+    //                 hasUserGearData canonical-delegation pattern (Phase 6,
+    //                 around line 1780): prefer the MDB-backed truth over a
+    //                 safe-default empty array, and degrade gracefully if
+    //                 the repo instance isn't ready.
+    //
+    //                 Defensive fallback (return []) matches the AGF consumer's
+    //                 empty-data UI branch (no rows to render vs. hard error),
+    //                 so a boot-time race or MDB transient doesn't strand the
+    //                 user with a hard fail.
+    if (typeof context.getGearLibraryFull !== 'function') {
+      const getGearLibraryFull = async (..._args) => {
+        try {
+          if (!context.GearRepositoryInstance) return [];
+          return await context.GearRepositoryInstance.getGearLibraryFull(..._args);
+        } catch (e) {
+          console.warn('[Phase 33] getGearLibraryFull canonical-delegate failed, returning empty array:', e.message);
+          return [];
+        }
+      };
+      context.getGearLibraryFull = getGearLibraryFull;
+      globalThis.getGearLibraryFull = getGearLibraryFull;
+    }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy
