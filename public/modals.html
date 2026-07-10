@@ -1343,12 +1343,33 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       }
     }
 
+    // Phase 35 PR-N: Tier-aware PRO pill on the #profile-user-avatar.
+    // Mirror the pattern Component_UserProfile.html uses so the badge
+    // appears on the user-profile modal in BOTH canonical (this file,
+    // Client_Modals.html) and the parallel Component_UserProfile.html
+    // definitions. Previously the canonical version built the
+    // #profile-user-avatar innerHTML WITHOUT the inline pill and the
+    // parallel definition lost the load-order race, so the badge
+    // silently disappeared from the modal even when the user was pro.
+    //
+    // Gate mirrors Client_Modals.html's globalUpdateUserAvatar and
+    // Component_Preferences.html's isUserPro -- every pro-gate in the
+    // app sources from window.globalGetUserTier (defined in
+    // Component_PluginsManager.html). A defensive typeof check guards
+    // against the helper loading AFTER this modal opens in any future
+    // include-order reshuffle.
+    const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const profileProPillHtml = profileUserIsPro
+      ? `<span class=\"user-avatar-pro-pill\" style=\"position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;\">PRO</span>`
+      : '';
+
     const profileHtml = `
   <div style="padding: 20px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
 
     <!-- User Identity Header -->
     <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
+        ${profileProPillHtml}
         <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
       </div>
       <div style="flex: 1; overflow: hidden;">
@@ -1430,6 +1451,20 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 `;
 
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+
+    // Phase 35 PR-N: safety-net re-application of the PRO pill. The
+    // modal render happens synchronously inside globalShowWebAppModal
+    // (useIframe=false), so #profile-user-avatar exists in the DOM by
+    // the time this line runs. globalUpdateUserAvatar() -- defined
+    // elsewhere in this same file at globalUpdateUserAvatar -- runs
+    // on user-info refresh and would replace innerHTML, wiping the
+    // inline pill we just injected. The targeted toggle helper
+    // (globalApplyProBadgeToAvatars) only touches the
+    // .user-avatar-pro-pill child and never disturbs the avatar image
+    // or icon, so it's safe to invoke once more as a last-mile guard.
+    if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+      window.globalApplyProBadgeToAvatars();
+    }
 
     
     window.API.rpc('getUserProfileStats')
