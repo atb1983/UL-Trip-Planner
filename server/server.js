@@ -15,14 +15,19 @@ const { rpcSchemas } = require('./rpc-schemas');
 // Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
 // evaluator that lived inline as `vm.runInContext` for ~5 years has been
-// extracted to server/render-template-string.js (PR 1). The thin
-// delegate function further down in this file calls renderTemplateImpl.
+// extracted to server/render-template-string.mjs (PR 1; .js mirror
+// retired in Phase 8b). The thin delegate function further down in
+// this file calls renderTemplateImpl.
 //
 // Required UP HERE (not inlined below) so the binding is initialized
 // before any top-level statement that might transitively invoke
-// renderTemplate through an awaited module load. CJS `require` is
-// synchronous and the binding is in scope for the rest of this file.
-const { renderTemplate: renderTemplateImpl } = require('./render-template-string');
+// renderTemplate through an awaited module load. CJS `require` of an
+// .mjs ESM file is supported in Node 22.12+ (stable in 25.9) for
+// synchronous modules (no top-level await). The .mjs file at this path
+// is sync (only fs/path side effects, no awaits) so the require()
+// interop loads it cleanly. The .js mirror of this file was retired
+// in Phase 8b; the .mjs is now the canonical impl.
+const { renderTemplate: renderTemplateImpl } = require('./render-template-string.mjs');
 
 const app = express();
 

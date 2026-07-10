@@ -137,7 +137,7 @@ function evalExpression(code, ctx) {
  * @returns {string} The fully-resolved HTML string with all markers
  *   substituted.
  */
-export function renderTemplateString(filename, templateVars = {}, _callStack = new Set(), globals = null) {
+export function renderTemplate(filename, templateVars = {}, _callStack = new Set(), globals = null) {
   // Cycle detection — same `_callStack` shape as server.js's old
   // renderTemplate. Throws hard so a malformed include tree surfaces
   // loudly rather than silently recursing until stack exhaustion.
@@ -172,7 +172,7 @@ export function renderTemplateString(filename, templateVars = {}, _callStack = n
     // Component_LocationInput when inlined into Dialog's slot).
     content = content.replace(/<\?!=\s*include\(\s*['"]([^'"]+)['"]\s*\);?\s*\?>/g, (match, includeFile) => {
       try {
-        return renderTemplateString(includeFile, {}, _callStack, ctx);
+        return renderTemplate(includeFile, {}, _callStack, ctx);
       } catch (e) {
         console.warn(`Include failed for ${includeFile}:`, e.message);
         return `<!-- Error including ${includeFile}: ${e.message} -->`;
