@@ -12,6 +12,11 @@ bug:  dashboard´s tooltips sometimes they are shown behind other elements on th
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
+dashboard 
+ - I don´t see console logs of lazy loading the engine rules and its counter
+
+user profile 
+  0 Engine Rules 
 
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it

@@ -751,7 +751,17 @@ window.PluginKeyAvailability = (function () {
       + "  var nav = pref.querySelector('.pref-sidenav');"
       + "  if (nav) {"
       + "    nav.querySelectorAll('.pref-sidenav-item').forEach(function(i){i.classList.remove('active');});"
-      + "    var link = nav.querySelector('[data-section-target=\"apikeys\"]');"
+      // CSS attribute selectors support unquoted values when the value is
+      // a valid identifier — `apikeys` qualifies. Using unquoted form here
+      // is load-bearing: the returned string is interpolated DIRECTLY into
+      // an HTML `onclick="..."` attribute by callers like Component_TripCommonCard
+      // and PluginsPresenter. A quoted selector would inject literal `"`
+      // characters that close the attribute prematurely, truncating the
+      // handler before the Preferences-routing logic runs (the badge
+      // would render but clicking it would silently no-op or fall through
+      // to the parent card's onclick). The setAttribute('onclick', ...)
+      // path in applyDemoRender is unaffected either way.
+      + "    var link = nav.querySelector('[data-section-target=apikeys]');"
       + "    if (link) link.classList.add('active');"
       + "  }"
       + "} else {"
