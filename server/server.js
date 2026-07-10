@@ -2420,7 +2420,21 @@ async function startServer() {
             context.GearRepositoryInstance.getGearLibraryFull()
           ]);
           return {
-            engineRulesCount: typeof rules === 'number' ? rules : 0,
+            // Phase 34 PR-N: server returns `undefined` (not 0) when it has
+            // no canonical logic-rules count. The profile-modal renderer
+            // (Client_Modals.html ~1253) gates on
+            // `typeof stats.engineRulesCount === `number`` and only falls
+            // back to client-side `localStorage.glm_rules_count` (the
+            // canonical GearLogicManagerComponent.js writer) when that
+            // guard FAILS. A `0` short-circuits the guard and strands the
+            // tile at "0" forever. The other 3 fields (tripsCount /
+            // favoritesCount / gearCount) keep the `0` fallback because
+            // their sources ARE canonical server-side today (trip_logs /
+            // FavoritePlacesRepositoryInstance / GearRepositoryInstance).
+            // A future per-user logic-rules MDB collection only needs to
+            // feed the countDocuments above; no client change required.
+
+            engineRulesCount: typeof rules === 'number' ? rules : undefined,
             tripsCount: typeof trips === 'number' ? trips : 0,
             favoritesCount: Array.isArray(favorites) ? favorites.length : 0,
             gearCount: Array.isArray(gear) ? gear.length : 0

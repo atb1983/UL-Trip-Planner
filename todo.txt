@@ -10,9 +10,27 @@ bug:  dashboard´s tooltips sometimes they are shown behind other elements on th
  - do not use the DEV_DEV_to_email
 
 
+- trip component (dashboard only) since we show the forecast there. we also need to show a DEMO badge if api key hasn´t been validated.
+Batch Packing Sync Failed: Error: Validation failed for 'toggleMultipleItemsPacked': Invalid input: expected array, received boolean
+
+
+Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
+
 
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it
+
+📲 SOCIAL GENERATOR 
+ - it gets stuck 
+ [API.rpc] network failure for exportJournalOnlyPdf: TypeError: NetworkError when attempting to fetch resource.
+
+ when we finish a trip we get 
+ 🏆 [SUCCESS] Adventure Archived!  
+🏆 [SUCCESS] Adventure Archived!    twice
+"and No trip plan available to download. Please generate a plan first." which is not correct. we should be able to generate a pdf from a plan regardless of the status of it
+
+Could not generate idea card.
+(Inspiration Card Server Stub
 
 
 ource map error: No sources are declared in this source map.
@@ -53,6 +71,7 @@ Preferences
 
 👕 Clothing Layout
    - we shouln´t be able to change the activity or temperature when editing mode (only when we add new rules)
+
 
 
  ✏️ Edit Gear Item
