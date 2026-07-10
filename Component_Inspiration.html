@@ -255,6 +255,130 @@
     });
   };
 
+  /**
+   * Phase 39 PR-N: client-side inspiration card renderer.
+   *
+   * Replaces the old `window.API.rpc('globalRenderInspirationCard', choice)`
+   * round-trip, which was hitting the Phase 32 no-op server stub
+   * (`server/server.js:1753`) that returns
+   *   "Could not generate idea card. (Inspiration Card Server Stub)"
+   * for any input. The `choice` object is already fully built
+   * client-side by `handleAllData` (badge, icon, text, img, place, activity,
+   * time, travelLabel, fromTo), so the only thing the server was doing
+   * was template-substituting fields into HTML — a round-trip with zero
+   * added information. Rendering client-side eliminates the failure mode
+   * entirely and shaves a network hop.
+   *
+   * The server stub + RPC schema registration are intentionally LEFT IN
+   * PLACE so:
+   *   • `api.service.tests.js:371-406` schema/allowlist assertions still pass
+   *   • future server-side rendering (e.g. server-personalised images) can
+   *     replace this client-side renderer without changing the call site
+   *   • external callers (e.g. third-party dashboards) that hit the RPC
+   *     directly still get a graceful stub response
+   *
+   * HTML structure matches the existing `.featured-inspiration-card` CSS
+   * (badges, text container, CTA button, travel pills) so the card visually
+   * matches the original server-rendered design.
+   */
+  function _renderInspirationCardHtml(choice) {
+    if (!choice) return '';
+    // Phase 39 PR-N (closing pass): escape user-facing fields to prevent
+    // XSS via the choice pool. `img`, `badge`, `fromTo`, `activity`, `time`
+    // are treated as untrusted — they can come from localStorage, the
+    // getInspirationData RPC payload, or future server-side rendering, so
+    // any of them carrying a `<` or `>` would corrupt the markup, and a
+    // single quote in `img` would break out of the CSS url() string.
+    // `choice.text` and `travelLabel` are intentionally HTML (highlight
+    // spans + travel pill markup) and are NOT escaped — they're produced
+    // by the same module that calls this renderer, so they're trusted.
+    // The escape function mirrors the one in Component_ApiKeyWarning.html
+    // (same 5-char entity set) for codebase consistency.
+    const esc = function(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
+    const safeImg = esc(choice.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)]);
+    const fromTo = esc(choice.fromTo || '');
+    const activity = esc(choice.activity || 'Adventure');
+    const timeRaw = String(choice.time || '1');
+    const time = esc(timeRaw);
+    const timeLabel = timeRaw === '1' ? '1 day' : timeRaw + ' days';
+    const badge = esc(choice.badge || '💡 INSPIRATION');
+    const travelLabel = choice.travelLabel || '<span class="inspiration-travel-pill">📍 Local</span>';
+    // Phase 39 PR-N (closing pass): stash the choice on window so the CTA
+    // inline-handler can pre-fill the location from choice.place. Inline
+    // onclick runs in global scope so it can't close over `choice`; the
+    // window stash is the pragmatic bridge. The choice is overwritten on
+    // every render so a stale value can't survive a new card generation.
+    window.__lastInspirationChoice = choice;
+    return (
+      '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
+        '<div class="insp-badge">' + badge + '</div>' +
+        '<div class="insp-text-container">' +
+          '<div style="flex: 1; min-width: 0;">' +
+            '<div style="font-size: 15px; line-height: 1.4; color: #fff; margin-bottom: 6px;">' + (choice.text || '') + '</div>' +
+            (fromTo ? '<div style="font-size: 9px; opacity: 0.65; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; color: #c8d3e1;">' + fromTo + '</div>' : '') +
+            '<div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px;">' +
+              travelLabel +
+              '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
+              '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  /**
+   * Phase 39 PR-N (closing pass): CTA handler that pre-fills the location
+   * input from the inspiration card's `choice.place` before opening the
+   * trip-setup wizard. The previous `globalStartFreshTrip()` routing left
+   * the user staring at an empty location field they had to re-type — the
+   * whole point of the inspiration card is to seed a specific trip, so
+   * dropping the location context is a real UX regression. Stashes the
+   * pre-fill on `window.__inspirationPrefillLocation` so the setup
+   * wizard (or any other consumer) can read it on init; also directly sets
+   * the `#loc-in` input value + dataset so the next render reflects it
+   * even if the wizard reads the DOM eagerly.
+   */
+  window.__startInspirationTrip = function() {
+    const choice = window.__lastInspirationChoice;
+    if (!choice || !choice.place) {
+      if (typeof window.globalStartFreshTrip === 'function') window.globalStartFreshTrip();
+      return;
+    }
+    const place = choice.place;
+    // Stash on window so the setup wizard can pick it up on mount — this
+    // is the durable bridge; the direct DOM write below covers the
+    // same-tab read-before-render race.
+    window.__inspirationPrefillLocation = {
+      name: place.name || '',
+      lat: place.lat,
+      lon: place.lon
+    };
+    // Direct DOM write: pre-fill #loc-in if it's already in the DOM
+    // (step 1 already mounted). If it's not yet mounted, the wizard
+    // setup code should read `window.__inspirationPrefillLocation` on
+    // its first render — the IIFE here can't import that module, so
+    // we rely on the window bridge for the not-yet-mounted case.
+    const locIn = document.getElementById('loc-in');
+    if (locIn) {
+      locIn.value = place.name || '';
+      if (place.lat !== undefined && place.lat !== null) locIn.dataset.lat = String(place.lat);
+      if (place.lon !== undefined && place.lon !== null) locIn.dataset.lon = String(place.lon);
+      locIn.dataset.validated = 'true';
+      locIn.dataset.resolvedName = place.name || '';
+      if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+    }
+    if (typeof window.globalStartFreshTrip === 'function') window.globalStartFreshTrip();
+  };
+
   // The 🚀 INSPIRATION SETTINGS stand-alone modal that used to live here
   // has been merged into the Preferences dialog (see Component_Preferences.html
   // PREFERENCES_NAV[id=inspiration] + renderInspirationPanel). The settings
@@ -666,12 +790,21 @@
         choice.travelLabel = travelDist > 0 ? `<span class="inspiration-travel-pill">📍 ${travelDist}km travel</span> <small style="opacity:0.6;">${globalEstimateTravelTime(travelDist, commuteSpeed)}</small>` : `<span class="inspiration-travel-pill">📍 Local</span>`;
 
         choice.isCached = isCached;
-        window.API.rpc('globalRenderInspirationCard', choice)
-          .then(html => { inspSlot.innerHTML = html; })
-          .catch(err => {
-            console.error('[Inspiration] globalRenderInspirationCard failed:', err);
-            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
-          });
+        // Phase 39 PR-N: render client-side instead of via RPC. See
+        // _renderInspirationCardHtml above for the full rationale. The
+        // server-side globalRenderInspirationCard handler is a Phase 32
+        // no-op stub (server.js:1753) that returns the "Could not
+        // generate idea card. (Inspiration Card Server Stub)" error for
+        // any input. The choice object is fully built client-side, so
+        // there's no value in a server round-trip for template
+        // substitution. Wrapped in try/catch as a defense-in-depth — a
+        // malformed choice shouldn't break the inspiration card slot.
+        try {
+          inspSlot.innerHTML = _renderInspirationCardHtml(choice);
+        } catch (renderErr) {
+          console.error('[Inspiration] local render failed:', renderErr);
+          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
+        }
       } else {
         // Safety fallback: if no idea was selected (empty pool), show a message
         inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
