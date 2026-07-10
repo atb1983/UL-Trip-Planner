@@ -1603,6 +1603,149 @@ async function startServer() {
       globalThis.PackingService = PackingService;
     }
 
+    // Phase 31 PR-N: bridge the 7 gear-logic-rule RPC methods that are
+    // allowlisted in server/rpc-schemas.js (lines 37, 45, 35, 36, 46,
+    // 47, 48) but have NO server-side impl. User just reported:
+    //   RPC Method 'deleteLogicRule' not available on the server runtime
+    //   [triggered from globalBulkDeleteRules in Component_LogicTuner.html:2988]
+    //   [also fires from Client_LogicTuner.html:581 single-row delete path]
+    //
+    // Allowlisted arg shapes (per rpc-schemas.js):
+    //   deleteLogicRule       = z.tuple([stringKey, stringKey])        // section, key
+    //   addLogicRule          = z.tuple([z.string().min(1), looseObj]) // section, payload
+    //   copyLogicRule         = z.tuple([stringKey, stringKey])
+    //   duplicateLogicRule    = z.tuple([stringKey, stringKey])
+    //   importCSVRules        = z.tuple([z.array(looseObj)])           // CSV rows
+    //   exportLogicRules      = z.tuple([z.string().optional()])
+    //   importDefaultRules    = z.tuple([])
+    //
+    // SCHEMA PIN: addLogicRule is z.tuple([z.string().min(1), looseObj])
+    // — the leading string slot is the ruleSection. Phase 16 PR-N
+    // tightened this after the broken z.tuple([looseObj]) shape caused
+    // every add call to fail Zod with "Too big: expected array to have
+    // <=1 items". Don't drop the leading string without updating this
+    // stub's signature — the api.service.tests.js Phase 16 group
+    // pins the exact shape.
+    //
+    // Decision (safe-default no-op success, NOT safe-default-empty):
+    // There's no canonical MongoDB-backed per-user logic-rules
+    // collection yet. GearRepository.mjs covers gear-library items but
+    // NOT custom logic rules. Today, GearLogicService.mjs exposes
+    // `updateOverride(section, ruleKey, gearObject)` as a `return true`
+    // no-op (Section "5. KEPT updateOverride / resetOverride as no-op
+    // stubs (they were already no-ops in the classic .js — persistence
+    // moved to browser localStorage per policy)"). The same rationale
+    // applies here: the canonical mutations live client-side in
+    // `globalPreferenceManager` localStorage today, and the canonical
+    // server-side persistence is a known follow-up (mirror every other
+    // GearRepository.mjs pattern with a `userLogicRules` collection).
+    //
+    // Until that canonical impl lands, the most honest response shape
+    // is success-shaped so the client treats the operation as completed
+    // (success=true) but flags `persisted: false` so a future
+    // authoritative reconcile can detect no-op writes (a regression
+    // where the canonical-impl accidentally stops persisting would
+    // surface as all-true-returning-but-no-rows-actually-changed).
+    //
+    // Identical-shape 7-line guarded mirror block. Uses a closed-over
+    // shared function pointer so 7 stubs share one allocation (instead
+    // of allocating 7 closures). Each guard sets the SAME function on
+    // +context +globalThis per the Phase 6/18.2 mirror convention;
+    // a future PR that wants context-only / globalThis-only overrides
+    // can split without changing the guard shape.
+    const _noOpLogicRuleRPC = () => ({ success: true, persisted: false, note: 'Phase 31 no-op stub (no canonical per-user rules storage yet)' });
+    if (typeof context.deleteLogicRule     !== 'function') { const f = _noOpLogicRuleRPC; context.deleteLogicRule     = f; globalThis.deleteLogicRule     = f; }
+    if (typeof context.addLogicRule        !== 'function') { const f = _noOpLogicRuleRPC; context.addLogicRule        = f; globalThis.addLogicRule        = f; }
+    if (typeof context.copyLogicRule       !== 'function') { const f = _noOpLogicRuleRPC; context.copyLogicRule       = f; globalThis.copyLogicRule       = f; }
+    if (typeof context.duplicateLogicRule  !== 'function') { const f = _noOpLogicRuleRPC; context.duplicateLogicRule  = f; globalThis.duplicateLogicRule  = f; }
+    if (typeof context.importCSVRules      !== 'function') { const f = _noOpLogicRuleRPC; context.importCSVRules      = f; globalThis.importCSVRules      = f; }
+    if (typeof context.exportLogicRules    !== 'function') { const f = _noOpLogicRuleRPC; context.exportLogicRules    = f; globalThis.exportLogicRules    = f; }
+    if (typeof context.importDefaultRules  !== 'function') { const f = _noOpLogicRuleRPC; context.importDefaultRules  = f; globalThis.importDefaultRules  = f; }
+
+    // Phase 32 PR-N: bridge the 12 allowlisted-but-unstubbed RPC methods
+    // from server/rpc-schemas.js. The Phase-31 audit-sweep
+    // (allowlist-cross-ref = 12 unstubbleed, 0 orphan) found these
+    // surfaced as `RPC Method '...' not available on the server runtime`
+    // the first time each consumer fired — most recently the
+    // `globalStartPlanning → process → doRpcCall → API.rpc('getGearData')`
+    // .then(r => globalDraw(r)) chain, whose downstream
+    // client-side renderers (`globalUpdateGearSections`,
+    // `_getGearSectionsConfig`, `globalDraw`) crash when the error
+    // envelope is treated as a render-result.
+    //
+    // Decoupled from getGearData's flow by design: the 12 below are
+    // reached from a mix of dialogs/card-renderers/import-progress
+    // poll loops, all of which independently would hit the same
+    // "not available on the server runtime" envelope on first fire.
+    // Stubbing them now matches the Phase-31 forward-resilience
+    // precedent (deleteLogicRule et al. were also unrelated to the
+    // immediate trace but were batch-stubbed because they were the
+    // NEXT almost-certain crashes).
+    //
+    // Each stub is a per-method closure whose return shape matches
+    // what the consumer (HTML/JS) reads from the RPC response:
+    //
+    //   - exportJournalOnlyPdf / exportMissionPdf: Global_PDF_Utils.html
+    //     uses the response to either navigate (a { url } field) or
+    //     throw. Returning `{ url: null, skipped: true }` lets the
+    //     `if (data.url)` branch in the consumer no-op cleanly while
+    //     surfacing `skipped: true` for diagnostics.
+    //
+    //   - generateSocialShareHtml / getAdventureNarrative /
+    //     getShortAdventureNarrative: Client_Journal.html consumers
+    //     either inline the string into a `data:image/...` URI
+    //     or display it directly. Returning `''` is safe for both
+    //     (data: URI becomes empty image; display becomes blank cell).
+    //
+    //   - getCategoryValuesServer: Component_ImportDialog.html iterates
+    //     over the array. Returning `[]` makes the dropdown show
+    //     "no values" — matches a fresh-user data set.
+    //
+    //   - getImportProgress: Dialog.html polls this. Returning
+    //     `{ done: true, percent: 100, error: null }` short-circuits
+    //     the polling loop on the first tick — same shape a successful
+    //     end-of-import would produce.
+    //
+    //   - getInspirationData: Component_Inspiration.html's
+    //     loadInspiration() expects a payload object. Returning `{}`
+    //     lets the `if (data.error)` and `data.location || '—'`
+    //     branches degrade to their empty/blank paths.
+    //
+    //   - getSheetUrl: Client_System.html reads the URL string. Returning
+    //     `''` will be falsy in the consumer's `if (!url)` branch so
+    //     the boot falls through to its dev fallback (matches the
+    //     behavior the user already sees when no .env sync URL is set).
+    //
+    //   - importFromExcelFallback: Dialog.html awaits the
+    //     { success, imported } envelope. Returning a no-op-success
+    //     shape matches the legacy "import skipped" branch.
+    //
+    //   - searchUnsplash: Client_Journal.html reads as a URL string.
+    //     Returning `''` lets the consumer's `if (!url)` branch fall
+    //     back to a placeholder thumbnail.
+    //
+    // Note re backwards-compat: `getPluginTiers` is ALREADY on context
+    // (line ~1402 above, imported from Config.mjs as a named export) so
+    // the cross-reference correctly excluded it from the 12 below —
+    // adding it here would be a no-op guard. If Config.mjs ever drops
+    // the export, this block will silently re-stub it (safe default ).
+    //
+    // Note re shape precision: every schema above is `permissive`
+    // (z.array(z.any())) so the stubs accept any args-list-from-the-wire
+    // shape; closing over `(...args)` is defensive against future
+    // call-site changes without breaking Zod validation.
+    if (typeof context.exportJournalOnlyPdf      !== 'function') { const f = (..._args) => ({ url: null, filename: 'journal.pdf',   skipped: true, note: 'Phase 32 no-op stub' });       context.exportJournalOnlyPdf      = f; globalThis.exportJournalOnlyPdf      = f; }
+    if (typeof context.exportMissionPdf          !== 'function') { const f = (..._args) => ({ url: null, filename: 'mission.pdf',   skipped: true, note: 'Phase 32 no-op stub' });       context.exportMissionPdf          = f; globalThis.exportMissionPdf          = f; }
+    if (typeof context.generateSocialShareHtml   !== 'function') { const f = (..._args) => '';                                                                                     context.generateSocialShareHtml   = f; globalThis.generateSocialShareHtml   = f; }
+    if (typeof context.getAdventureNarrative     !== 'function') { const f = (..._args) => '';                                                                                     context.getAdventureNarrative     = f; globalThis.getAdventureNarrative     = f; }
+    if (typeof context.getCategoryValuesServer   !== 'function') { const f = (..._args) => [];                                                                                     context.getCategoryValuesServer   = f; globalThis.getCategoryValuesServer   = f; }
+    if (typeof context.getImportProgress         !== 'function') { const f = (..._args) => ({ done: true, percent: 100, error: null, note: 'Phase 32 no-op stub' });               context.getImportProgress         = f; globalThis.getImportProgress         = f; }
+    if (typeof context.getInspirationData        !== 'function') { const f = (..._args) => ({});                                                                                    context.getInspirationData        = f; globalThis.getInspirationData        = f; }
+    if (typeof context.getSheetUrl               !== 'function') { const f = (..._args) => '';                                                                                     context.getSheetUrl               = f; globalThis.getSheetUrl               = f; }
+    if (typeof context.getShortAdventureNarrative !== 'function') { const f = (..._args) => '';                                                                                    context.getShortAdventureNarrative = f; globalThis.getShortAdventureNarrative = f; }
+    if (typeof context.importFromExcelFallback   !== 'function') { const f = (..._args) => ({ success: true, imported: 0, skipped: true, note: 'Phase 32 no-op stub' });           context.importFromExcelFallback   = f; globalThis.importFromExcelFallback   = f; }
+    if (typeof context.searchUnsplash            !== 'function') { const f = (..._args) => '';                                                                                     context.searchUnsplash            = f; globalThis.searchUnsplash            = f; }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy

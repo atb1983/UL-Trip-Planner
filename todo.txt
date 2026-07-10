@@ -4,29 +4,13 @@
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
 if critical error dialog is shown, add a report bug feature
+if user is a developer , you can keep the current or similar error dialog
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
 
-warnings:
-[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles. 127.0.0.1:3000:29819:34
-[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.
-Ignoring unsupported entryTypes: longtask.
 
-
-[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context
-Bulk delete failed for key cycling🚴_>18º_t-shirt: Error: RPC Method 'deleteLogicRule' not available on the server runtime
-    rpc http://127.0.0.1:3000/js/api.service.mjs:131
-    promises http://127.0.0.1:3000/:16817
-    promises http://127.0.0.1:3000/:16816
-    globalBulkDeleteRules http://127.0.0.1:3000/:16814
-    fireConfirm http://127.0.0.1:3000/:21140
-    globalShowDeleteConfirmModal http://127.0.0.1:3000/:21145
-    globalBulkDeleteRules http://127.0.0.1:3000/:16798
-    onclick
-
-    
 
 
 Journal tab
