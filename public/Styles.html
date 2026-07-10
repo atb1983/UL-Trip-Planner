@@ -171,18 +171,38 @@
     bottom: 125%;
   }
 
-  /* Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix
-     (mirror of Styles.html). See Styles.html comment for the full
-     rationale. Both files are kept in sync by the build pipeline;
-     edit one, mirror the change here. All inline tooltip
-     descendants inside #active-mission-summary-card are hidden
-     unconditionally (covering both `:hover` and `.tooltip-open`
-     paths) so the JS hover handler in Client_Tooltips.html
-     (`globalAttachTripCardHoverTooltip`) and the click pipeline
-     (`globalToggleCustomTooltip` → `globalShowFloatingTooltip`)
-     render the tooltip as a body-appended floating div with
-     z-index 99999 — the floating pipeline can't be clipped by the
-     card's overflow:hidden or backdrop-filter stacking context. */
+  /* Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix.
+     The dashboard's mission summary card (#active-mission-summary-
+     card) and its inner .active-mission-bg both use overflow:hidden
+     (the wrapper also uses backdrop-filter, which creates a
+     stacking context). The base CSS rules above (`:hover` and
+     `.tooltip-open`) make the inline .custom-tooltip/.location-
+     tooltip/.score-tooltip visible at `bottom: 125%`, so any
+     portion that extends above the card's padding area gets
+     clipped — and when the card lifts via
+     `#active-mission-summary-card:hover { transform: scale(1.01) }`
+     (Wizard_TripSetup.html:82) or `.card:hover { transform: translateY
+     (-2px) }`, the inline tooltip's z-index 10001 is now stacked
+     inside the card's own stacking context, so the inline tooltip
+     ends up behind other card siblings or clipped at the boundary.
+     Net effect: tooltips on the trip component card appear partly
+     hidden / "behind" the card.
+
+     Fix: hide ALL inline tooltip descendants inside
+     #active-mission-summary-card unconditionally (covering both
+     `:hover` AND `.tooltip-open` paths inside the card). The JS
+     pipeline (Client_Tooltips.html →
+     `globalAttachTripCardHoverTooltip` for hover + the existing
+     `globalToggleCustomTooltip` for click) renders the tooltip as
+     a body-appended floating div with `z-index: 99999`, which sits
+     above every parent stacking context and overflow boundary.
+
+     Scoping is intentionally limited to the trip card so other
+     dashboard tooltips keep their existing CSS :hover fallback
+     (unchanged behaviour for non-JS boot paths). The rule applies
+     whether `.mission-card-compact` is on or off. The matching
+     rule is mirrored verbatim in public/Styles.html (auto-generated
+     static bundle). */
   #active-mission-summary-card .has-tooltip .custom-tooltip,
   #active-mission-summary-card .has-tooltip .location-tooltip,
   #active-mission-summary-card .has-tooltip .score-tooltip,

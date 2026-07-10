@@ -59,7 +59,6 @@ Preferences
 
 
 ⚙️ PACK LIST OPTIMIZER´s
-- glm-bulk-actions-bar content of this bar is not vertically centered. only a few of the elements are .
 
 - the delete or add new rules take too much time, can we audit this and can you give me somes uggestions, especially when we are doing it in bulk ?
 
