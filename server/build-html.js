@@ -154,6 +154,29 @@ function inlineScoreThresholdsConfig(content, componentsDir) {
 }
 
 /**
+ * Strips JavaScript line comments (`// ...`) so the include regex
+ * below doesn't accidentally match documented include references that
+ * sit inside a comment. Only matches comment-only lines (after optional
+ * leading whitespace), NEVER mid-line comments, to avoid stripping `//`
+ * from string literals (e.g. `const url = 'https://x';`).
+ *
+ * This is the fix for the Gear Inventory build bubble: Component_AllGearManager.html's
+ * Phase 12 header included the literal `<?!= include('Component_AllGearManager'); ?>`
+ * inside a `//` comment describing the problem. Without this strip, the
+ * regex below would match the comment and recursively inject the entire
+ * file into itself until the safety cap (8 iterations) → a 36,963-line
+ * fragment with broken nested CSS / script-open tags. Symptom: dialog
+ * CSS or syntax errors at runtime.
+ */
+function stripJsLineComments(content) {
+  return content.split('\n').map(line => {
+    const trimmed = line.replace(/^\s*/, '');
+    if (trimmed.startsWith('//')) return line.replace(/\/\/.*$/, '');
+    return line;
+  }).join('\n');
+}
+
+/**
  * Resolves include directives in HTML files. Iterates until no more
  * directives remain so nested includes (e.g. Dialog → Wizard_TripSetup →
  * Step_Dashboard) are resolved in a single build pass. Without this loop,
@@ -161,6 +184,12 @@ function inlineScoreThresholdsConfig(content, componentsDir) {
  * literal `<?!= include(...) ?>` text.
  */
 function resolveIncludes(content, baseDir) {
+  // Strip JS line comments BEFORE running the regex so a documented
+  // include reference in a comment (e.g. back-references in JSDoc /
+  // header notes) isn't matched as an actual directive. See
+  // `stripJsLineComments` for the safety properties.
+  content = stripJsLineComments(content);
+
   const includeRegex = /<\?!= include\('([^']+)'\); \?>/g;
   let prev = '';
   let next = content;

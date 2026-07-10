@@ -1078,15 +1078,15 @@
     return null;
   }
 
-  // Phase 12 fix (matches the AllGearManager fix): this fragment is loaded
-  // TWICE (Component_LogicTuner is `include`d inline in Dialog.html AND
-  // fetched by FragmentLoader.execScripts('logic-tuner') when the user
-  // opens the Logic Tuner modal). Top-level `let` in a classic <script>
-  // lands in the script-shared lexical environment — re-running the
-  // script throws `SyntaxError: redeclaration of let cachedLogicHtml`.
-  // `var` permits redeclaration and the two copies share the same global
-  // cache (which is what we want: invalidateLogicCache() called from
-  // either inline or FragmentLoader copy must clear the shared cache).
+  
+  
+  
+  
+  
+  
+  
+  
+  
   var cachedLogicHtml = null;
   window.cachedMasterGearList = null;
   window.cachedRichGearLibrary = null;
@@ -1146,13 +1146,13 @@
 
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
 
-    // Cache the rendered Logic Manager table - now handled client-side
+    
     cachedLogicHtml = null; // This would be handled by your new client-side logic
 
-    // Cache the full Master Gear list for the Tuner search - now handled client-side
+    
     window.cachedMasterGearList = []; // This would be loaded by your new data loading mechanism
 
-    // Advanced Cache: IndexedDB for Rich Gear Library
+    
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
     const serverVersion = "<?!= getLastUpdatedTimestamp() ?>"; // Injected from server
 
@@ -1189,16 +1189,16 @@
    */
   async function loadGearDataFromCSV() {
     return new Promise((resolve, reject) => {
-      // Implement your CSV loading logic here
-      // This is a placeholder - you'll need to implement the actual CSV parsing
+      
+      
 
-      // Example structure - replace with your actual implementation
+      
       const csvData = [];
 
-      // You would typically:
-      // 1. Fetch CSV files
-      // 2. Parse them
-      // 3. Convert to the expected data format
+      
+      
+      
+      
 
       resolve(csvData);
     });
@@ -1211,8 +1211,8 @@
     const logicSection = element.getAttribute('data-section'); // Get the section (clothing, sleep, dog)
     const currentItem = element.querySelector('.strike-label').innerText;
 
-    // Open the new modal for a prettier and more functional experience
-    // Route through parent window so it opens above the Gear Manager dialog/iframe
+    
+    
     const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
     tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
   }
@@ -1225,20 +1225,20 @@
   function loadGearLogicManager() {
     console.log("[LOGIC TUNER] loadGearLogicManager() called");
 
-    // Local helper: hide the GLM loading overlay AND any/all
-    // #glm-loading-spinner nodes inside this dialog. Two elements share the
-    // id (onboarding + toolbar spinners rendered by render()), so use
-    // querySelectorAll. Even if a render path ships the spinner without the
-    // `.hidden` class, we explicitly set both class and inline display so
-    // re-opening the dialog never strands the user on a stuck spinner.
+    
+    
+    
+    
+    
+    
     const hideGlmOverlayAndSpinner = () => {
       const fn = (typeof window.glmHideLoadingOverlay === 'function' && window.glmHideLoadingOverlay)
               || (window.parent && typeof window.parent.glmHideLoadingOverlay === 'function' && window.parent.glmHideLoadingOverlay)
               || (window.top && typeof window.top.glmHideLoadingOverlay === 'function' && window.top.glmHideLoadingOverlay);
       if (typeof fn === 'function') fn();
-      // Guard against null `container`: the iframe fallback below may leave it null,
-      // and `null.querySelectorAll` throws TypeError. Fall back to document scope,
-      // which is safe because `#glm-loading-spinner` only exists inside this dialog.
+      
+      
+      
       const root = container || document;
       root.querySelectorAll('#glm-loading-spinner').forEach(sp => {
         sp.classList.add('hidden');
@@ -1264,17 +1264,17 @@
       console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
 
-      // Manually evaluate script tags since innerHTML does not execute scripts.
+      
       const scripts = container.querySelectorAll('script');
       scripts.forEach(oldScript => {
         const src = oldScript.innerHTML || oldScript.textContent || '';
         try {
-          // Parse-only validation: `new Function(src)` throws SyntaxError
-          // without executing the body. Skipping a malformed server-
-          // rendered `<script>` here prevents ONE bad injected block
-          // from halting the rest of the page's post-injection wiring
-          // (otherwise glmHideLoadingOverlay never fires and the
-          // spinner stays stuck even after the RPC succeeds).
+          
+          
+          
+          
+          
+          
           new Function(src);
         } catch (parseErr) {
           console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
@@ -1294,8 +1294,8 @@
         const spCache = container.querySelector('#glm-loading-spinner');
         if (spCache && !spCache.classList.contains('hidden')) spCache.classList.add('hidden');
       } catch (_) { /* defensive — don't block render */ }
-      // ── Cached re-opens must mirror the server-fetch branch's tail so
-      //    gear-closet links stay in sync without a fresh RPC. ──
+      
+      
       if (window.globalUpdateGearClosetLinks) {
         window.globalUpdateGearClosetLinks();
       }
@@ -1327,17 +1327,17 @@
           window.cachedSleepRules = JSON.parse(dataEl.getAttribute('data-sleep-rules') || '[]');
         }
 
-        // Manually evaluate script tags since innerHTML does not execute scripts.
+        
         const scripts = container.querySelectorAll('script');
         scripts.forEach(oldScript => {
           const src = oldScript.innerHTML || oldScript.textContent || '';
           try {
-            // Parse-only validation: `new Function(src)` throws SyntaxError
-            // without executing the body. Skipping a malformed server-
-            // rendered `<script>` here prevents ONE bad injected block
-            // from halting the rest of the page's post-injection wiring
-            // (otherwise glmHideLoadingOverlay never fires and the
-            // spinner stays stuck even after the RPC succeeds).
+            
+            
+            
+            
+            
+            
             new Function(src);
           } catch (parseErr) {
             console.warn('[LOGIC TUNER] Skipped malformed injected script:', parseErr.message);
@@ -1378,9 +1378,9 @@
     if (typeof hideFn === 'function') hideFn();
   };
 
-  // Phase 14 — resetLogicRule function body removed. There are no
-  // spreadsheet-default versions to revert to (changes are applied
-  // directly), so the reset action is gone.
+  
+  
+  
 
   /**
    * Placeholder for editLogicRule - will open the same modal for editing existing rules.
@@ -1393,7 +1393,7 @@
     const clientOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     const currentActivity = (window.lastApiResult && window.lastApiResult.activity) || 'hiking';
 
-    // Open the modal immediately in a loading state — no perceived delay
+    
     const loadingFn = (window !== window.parent && window.parent.openLogicTunerModalLoading) ? window.parent.openLogicTunerModalLoading : window.openLogicTunerModalLoading;
     if (loadingFn) loadingFn(layerKey);
 
@@ -1429,7 +1429,7 @@
         }
 
         const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
-        // Route through parent window so it opens above the Gear Manager dialog/iframe
+        
         const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
         tunerFn(rule.key, layerKey, currentValue, currentClothingObject, rule.temp, isSleep ? 'sleep' : 'clothing', rule.activity);
       } else {
@@ -1487,7 +1487,7 @@
       const cell = row.querySelector(`.col-${colClass}`);
       if (!cell) return;
 
-      // Get the "default" value (struck-through original or current text)
+      
       const wrap = cell.querySelector('.cell-gear-wrap');
       const defaultVal = wrap ? (wrap.getAttribute('data-default-val') || '-') : '-';
 
@@ -1509,7 +1509,7 @@
         `${plusBtn}` +
         `</div>`;
 
-      // Determine if any column is now overridden
+      
       let rowIsModified = false;
       Object.values(overrideKeyToColClass).forEach(cc => {
         const cEl = row.querySelector(`.col-${cc}`);
@@ -1543,7 +1543,7 @@
       window.globalUpdateGearClosetLinks();
     }
 
-    // Invalidate cache so next open of the manager is fresh
+    
     cachedLogicHtml = null;
   };
 
@@ -1568,14 +1568,14 @@
   };
 
 
-  // Phase 14 — window.globalResetLogicRule removed. There's no version
-  // history to revert to, so the reset action is gone.
+  
+  
 
   window.globalCopyLogicRule = function (key) {
-    // Retrieve row matching target key from DOM by ID
+    
     let row = document.getElementById(`logic-row-${key}`);
     if (!row) {
-      // If not found directly, try finding within active iframe
+      
       const iframe = document.querySelector('#modal-body iframe');
       if (iframe && iframe.contentDocument) {
         row = iframe.contentDocument.getElementById(`logic-row-${key}`);
@@ -1622,11 +1622,11 @@
             if (spinner) spinner.classList.add('hidden');
             cachedLogicHtml = null;
 
-            // Soft update: remove row instantly from DOM
+            
             const rows = doc.querySelectorAll(`[data-key="${key}"]`);
             rows.forEach(r => r.remove());
 
-            // Clean up override in localStorage
+            
             if (window.globalPreferenceManager) {
               const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
               delete logicOverrides[key];
@@ -1646,7 +1646,7 @@
             }
 
             if (typeof globalShowToast === 'function') globalShowToast("Rule deleted successfully.");
-            // Soft refresh parent calculations
+            
             const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
             if (softUpdateFn) {
               softUpdateFn();
@@ -1739,11 +1739,11 @@
             window.invalidateLogicCache();
             loadGearLogicManager();
           } else {
-            // (skip full reload) — soft-insert each cloned row below.
+            
         if (typeof window.globalSoftCloneRuleRow === 'function') {
           results.forEach(function (r) { if (r && r.success) window.globalSoftCloneRuleRow(r.key, r.key); });
         } else {
-          // Fallback: degrade to a hard refresh if the helper never loaded.
+          
           window.location.reload();
         };
           }
@@ -1818,7 +1818,7 @@
 
     const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
 
-    // Header validation
+    
     const requiredHeaders = section === 'sleep'
       ? ['temp', 'pad', 'tent', 'bag']
       : ['activity', 'temp'];
@@ -1964,18 +1964,18 @@
         if (spinner) spinner.classList.add('hidden');
         cachedLogicHtml = null;
 
-        // Soft update: reload logic manager to show duplicated row
+        
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
         }
-        // Defensive: in case loadGearLogicManager is a no-op or fails silently,
-        // force a stats + filter refresh so the total-badge and the filter
-        // <select> dropdowns pick up the duplicated rule's activity/temp.
+        
+        
+        
         if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
           window.globalUpdateGlmStatsAndFilters();
         }
         if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
-        // Soft refresh parent calculations
+        
         const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
         if (softUpdateFn) {
           softUpdateFn();
@@ -2002,14 +2002,14 @@
         if (typeof loadGearLogicManager === 'function') {
           loadGearLogicManager();
         }
-        // Defensive: even after a full reload, force the stats + filter
-        // refresh so the total-badge + filter <select> dropdowns reflect
-        // the freshly-imported rules' activity/temp set.
+        
+        
+        
         if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
           window.globalUpdateGlmStatsAndFilters();
         }
         if (typeof globalShowToast === 'function') globalShowToast("Default rules imported successfully.");
-        // Soft refresh parent calculations
+        
         if (window.parent && typeof window.parent.globalProcessMission === 'function') {
           const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
           window.parent.globalProcessMission(activeTab, true);
@@ -2079,7 +2079,7 @@
           const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout, ...newGear };
           console.log("[LOGIC TUNER] Calling window.API.rpc('addLogicRule') with payload:", JSON.stringify(rpcPayload));
 
-          // Show the nice modal loading overlay (mirrors the bulk-delete UX).
+          
           if (typeof window.globalShowGlmActionOverlay === 'function') {
             window.globalShowGlmActionOverlay('\u2795 Adding new rule...', 'glm-add-rule-loading-overlay');
           }
@@ -2092,15 +2092,15 @@
                 window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
               }
               cachedLogicHtml = null;
-              // ── Soft refresh: insert the new row in place instead of
-              //    rebuilding the whole modal. Avoids scroll-position loss
-              //    and the innerHTML flash. ──
+              
+              
+              
               const isSleepRule = savedIsSleep !== undefined ? !!savedIsSleep : (newGear.pad !== undefined);
               newGear.key = newGear.key || (typeof window.globalBuildRuleKey === 'function' ? window.globalBuildRuleKey(newGear.activity || 'All', newGear.temp || 'any', newGear.loadout || 'comfort') : (newGear.key || null));
-              // Soft refresh: try the in-place insert. If the helper is missing
-              // OR it returns falsy (e.g. renderSingleRow not yet exposed on
-              // GearLogicManagerComponent, or the target tbody wasn't found),
-              // degrade to a full reload so the user always sees the new row.
+              
+              
+              
+              
               let softInsertSuccess = false;
               try {
                 if (typeof window.globalSoftInsertRuleRow === 'function') {
@@ -2118,14 +2118,14 @@
               } else {
                 console.warn("[LOGIC TUNER] No refresh path available after addLogicRule");
               }
-              // Append to in-memory cache so subsequent edits/sorts see it
+              
               const targetCacheAdd = isSleepRule
                 ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
                 : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
               if (Array.isArray(targetCacheAdd)) targetCacheAdd.push(newGear);
               if (typeof globalShowToast === 'function') globalShowToast("✅ New recommendation rule created!");
 
-              // Soft refresh calculations
+              
               try {
                 const processMissionFn = (window.parent && typeof window.parent.globalProcessMission === 'function') ? window.parent.globalProcessMission : (typeof window.globalProcessMission === 'function' ? window.globalProcessMission : null);
                 if (processMissionFn) {
@@ -2182,7 +2182,7 @@
 
     const activeTab = doc.querySelector('.glm-tab-btn.active')?.getAttribute('data-tab') || 'clothing';
 
-    // Toggle tab contents visibility
+    
     const clothingTabContent = doc.querySelector('.clothing-tab-content');
     const sleepTabContent = doc.querySelector('.sleep-tab-content');
     if (clothingTabContent && sleepTabContent) {
@@ -2196,7 +2196,7 @@
 
     if (!activeContainer) return;
 
-    // Check if we are in grouped layout
+    
     const isGrouped = activeContainer.querySelector('.layout-toggle-pill .layout-btn.active')?.id?.includes('grouped') ||
                       doc.querySelector('#glm-view-layout-btn-grouped')?.classList.contains('active') ||
                       activeContainer.querySelectorAll('.grouped-activity-section, .grouped-mode-section').length > 0;
@@ -2220,7 +2220,7 @@
         const accFilterVal = (section.querySelector('.filter-select-acc')?.value || '').toLowerCase();
         const dogFilter = (section.querySelector('.filter-select-dog')?.value || '').toLowerCase();
 
-        // Style the active filter classes within this section
+        
         const syncSectionClass = (clsId, value) => {
           const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
           const el = section.querySelector('.' + className);
@@ -2246,7 +2246,7 @@
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          // Phase 14 — matchMod filter removed (no data-modified attr).
+          
           const matchAct = !actFilter || row.getAttribute('data-activity') === actFilter;
           const matchTemp = !tempFilter || row.getAttribute('data-temp') === tempFilter;
           const matchMode = !modeFilter || row.getAttribute('data-loadout') === modeFilter;
@@ -2279,7 +2279,7 @@
         });
       });
 
-      // Save global filters from the first/main section only for simplicity
+      
       const mainSection = sections[0] || activeContainer;
       localStorage.setItem('glm-filter-search', query);
       localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
@@ -2311,7 +2311,7 @@
         const sleepAccFilterVal = (section.querySelector('.filter-select-sleep-acc')?.value || '').toLowerCase();
         const sleepDogFilter = (section.querySelector('.filter-select-sleep-dog')?.value || '').toLowerCase();
 
-        // Style the active filter classes within this section
+        
         const syncSectionClass = (clsId, value) => {
           const className = 'filter-select-' + clsId.replace('filter-', '').replace('sleep-', '');
           const el = section.querySelector('.' + className);
@@ -2334,7 +2334,7 @@
         rows.forEach(row => {
           const text = row.getAttribute('data-search') || '';
           const matchSearch = !query || text.includes(query);
-          // Phase 14 — matchMod filter removed (no data-modified attr).
+          
           const matchMode = !sleepModeFilter || row.getAttribute('data-loadout') === sleepModeFilter;
           const matchTemp = !sleepTempFilter || row.getAttribute('data-temp') === sleepTempFilter;
 
@@ -2359,7 +2359,7 @@
         });
       });
 
-      // Save global filters from the first/main section only for simplicity
+      
       const mainSection = sections[0] || activeContainer;
       localStorage.setItem('glm-filter-search', query);
       localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
@@ -2373,7 +2373,7 @@
       localStorage.setItem('glm-filter-sleep-dog', mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
     }
 
-    // Toggle no rules message
+    
     const noRulesMsg = doc.getElementById('glm-no-rules-message');
     if (noRulesMsg) {
       noRulesMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
@@ -2518,16 +2518,16 @@
     if (iframe && iframe.contentDocument) {
       doc = iframe.contentDocument;
     }
-    // Restore persisted sort from localStorage if present (#task2); otherwise fall through
-    // to the default Activity/Temp sort as before.
+    
+    
     try {
       const savedCol = localStorage.getItem('glm-sort-col');
       const savedDir = localStorage.getItem('glm-sort-dir');
       if (savedCol && doc.querySelector('th.' + savedCol)) {
         if (typeof window.globalSortLogicTable === 'function') {
-          // Pass null event so the handler treats it as a programmatic restore (no re-persist loop).
+          
           window.globalSortLogicTable(savedCol, null);
-          // Force the recorded direction if it differs from 'asc' (toggle-set inside handler is idempotent).
+          
           const table = doc.querySelector('.logic-table') || doc.querySelector('table');
           if (table && savedDir && table.getAttribute('data-sort-dir') !== savedDir) {
             window.globalSortLogicTable(savedCol, null);
@@ -2655,7 +2655,7 @@
     setVal('filter-acc', 'glm-filter-acc');
     setVal('filter-dog', 'glm-filter-dog');
 
-    // Sleep filters
+    
     setVal('filter-sleep-mode', 'glm-filter-sleep-mode');
     setVal('filter-sleep-temp', 'glm-filter-sleep-temp');
     setVal('filter-pad', 'glm-filter-pad');
@@ -2673,21 +2673,21 @@
       if (btn) btn.classList.toggle('active', isChecked);
     }
 
-    // Restore table font size
+    
     const container = doc.getElementById('logic-manager-root');
     if (container) {
       const savedSize = localStorage.getItem('glm-table-font-size') || '15';
       container.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
-    // Restore settings panel open state
+    
     const settingsOpen = localStorage.getItem('glm-settings-panel-open') === 'true';
     const panel = doc.getElementById('glm-settings-column');
     if (panel) {
       panel.classList.toggle('glm-settings-hidden', !settingsOpen);
     }
-    // Sync the toggle button's visual state with the restored panel state.
-    // The button can be rendered in the iframe OR the parent doc; try both.
+    
+    
     var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
     if (!settingsBtn && window.parent && window.parent.document) {
       var parentIframe = window.parent.document.querySelector('#modal-body iframe');
@@ -2697,7 +2697,7 @@
     }
     if (settingsBtn) {
       settingsBtn.classList.toggle('active', settingsOpen);
-      // Keep aria-pressed in sync with the visual state.
+      
       settingsBtn.setAttribute('aria-pressed', String(settingsOpen));
     }
 
@@ -2705,7 +2705,7 @@
     window.globalSwitchTab(savedTab);
     window.globalUpdateSelectAllState();
 
-    // Restore View Layout settings
+    
     const savedLayout = localStorage.getItem('glm-view-layout') || 'grouped';
     const layoutSelect = doc.getElementById('glm-view-layout-select');
     if (layoutSelect) {
@@ -2713,7 +2713,7 @@
     }
     window.globalToggleViewLayout(savedLayout);
 
-    // Apply locks to hidden activities
+    
     window.globalApplyActivityLocks();
 
     if (window.globalUpdateGearClosetLinks) {
@@ -2737,8 +2737,8 @@
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
       localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
-      // The toggle button can be rendered in the iframe OR in the parent doc
-      // (openLogicTunerModal injects into the parent). Mirror the panel's lookup.
+      
+      
       var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
       if (!settingsBtn && window.parent && window.parent.document) {
         var parentIframe = window.parent.document.querySelector('#modal-body iframe');
@@ -2748,7 +2748,7 @@
       }
       if (settingsBtn) {
         settingsBtn.classList.toggle('active', !isHidden);
-        // Also keep aria-pressed in sync so SR users hear "pressed/not pressed".
+        
         settingsBtn.setAttribute('aria-pressed', String(!isHidden));
       }
     }
@@ -2778,7 +2778,7 @@
     if (!container) return;
     const ownerDoc = container.ownerDocument || document;
 
-    // Clear any existing highlight wraps
+    
     container.querySelectorAll('.search-match').forEach(el => {
       const parent = el.parentNode;
       if (parent) {
@@ -2789,10 +2789,10 @@
 
     if (!query) return;
 
-    // Highlight matches in badge activity/temp and gear layer lists
+    
     const targetElements = container.querySelectorAll('.badge-activity, .badge-temp, .tuneable-gear span');
     targetElements.forEach(el => {
-      // Traverse leaf text nodes to prevent HTML breakages (e.g. icon emojis or structures)
+      
       const walker = ownerDoc.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
       const textNodes = [];
       let node;
@@ -2890,7 +2890,7 @@
       return getCellValueFromDOM(cEl);
     };
 
-    // Calculate changes based on the first matched row
+    
     const firstCell = firstRow.querySelector(`.col-${colClass}`);
     if (!firstCell) {
       if (typeof globalShowToast === 'function') globalShowToast("Layer cell not found.");
@@ -2939,7 +2939,7 @@
       `${plusBtn}` +
       `</div>`;
 
-    // Apply the innerHTML update and modifications to ALL matching rows in the DOM
+    
     let finalRowIsModified = false;
     let cleanedClothingState = {};
 
@@ -2961,7 +2961,7 @@
         }
       });
 
-      // Phase 14 — data-modified attribute removed.
+      
       if (row === firstRow) {
         finalRowIsModified = rowIsModified;
       }
@@ -2983,9 +2983,9 @@
       }
       row.style.background = rowBg;
 
-      // Phase 14 — actionsCell cleared: the reset button injection
-      // (which required the if (actionsCell) { wrapper) is gone, so
-      // the wrapper and its inner assignment are gone too.
+      
+      
+      
 
       const activityStr = row.getAttribute('data-activity') || '';
       const tempStr = row.getAttribute('data-temp') || '';
@@ -2998,7 +2998,7 @@
       row.setAttribute('data-search', `${activityStr} ${tempStr} ${loadoutStr} ${cellValues}`.toLowerCase());
     });
 
-    // Compute final cleaned clothing state for logic override
+    
     colKeys.forEach(k => {
       const cClass = overrideKeyToColClass[k];
       const cEl = firstRow.querySelector(`.col-${cClass}`);
@@ -3164,13 +3164,13 @@
     });
 
     row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
-    // Phase 14 — data-modified attribute + row-modified class removed
-    //    from this writer (also see other writers around lines 460+
-    //    and 1879+). No visual surface for the "modified" state.
-    //    `rowIsModified` is still computed (lines 2080-2091 keep that
-    //    branch) because the data-sync below uses it to decide
-    //    LOGIC_OVERRIDES write-vs-delete (~line 2144 below) and
-    //    resetGearOverride-vs-updateGearOverride RPC (~line 2163).
+    
+    
+    
+    
+    
+    
+    
 
     let rowBg = '#0b1021';
     const a = (row.getAttribute('data-activity') || '').toLowerCase();
@@ -3189,12 +3189,12 @@
       }
     row.style.background = rowBg;
 
-    // Phase 14 — actionsCell reset-button injection removed entirely.
-    // There is no spreadsheet-default version to revert a row's custom
-    // cells back to (changes write directly to the row), so the
-    // ↩ Reset affordance is gone. (`rowIsModified` is still computed
-    // for the data-sync branch below — LOGIC_OVERRIDES write-vs-delete
-    // and resetGearOverride-vs-updateGearOverride RPC.)
+    
+    
+    
+    
+    
+    
 
     const activityStr = row.getAttribute('data-activity') || '';
     const tempStr = row.getAttribute('data-temp') || '';
@@ -3263,7 +3263,7 @@
   };
 
   window.globalHighlightFilterColumn = function (dropdown) {
-    // Obsolete helper - dropdown filters are in the toolbar now
+    
   };
 
   window.globalToggleModifiedFilter = function () {
@@ -3306,7 +3306,7 @@
 
     table.setAttribute('data-sort-col', colClass);
     table.setAttribute('data-sort-dir', newSortDir);
-    // Persist sort state so it survives dialog close/reopen and page navigation (#task2).
+    
     try {
       localStorage.setItem('glm-sort-col', colClass);
       localStorage.setItem('glm-sort-dir', newSortDir);
@@ -3498,7 +3498,7 @@
           const spinner = doc.getElementById('glm-loading-spinner');
           if (spinner) spinner.classList.remove('hidden');
 
-          // Save overrides to client localStorage
+          
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             logicOverrides[key] = updatedGear;
@@ -3525,7 +3525,7 @@
                 loadGearLogicManager();
               }
               if (typeof globalShowToast === 'function') globalShowToast("✅ Recommendation updated successfully!");
-              // Soft refresh parent calculations
+              
               if (window.parent && typeof window.parent.globalProcessMission === 'function') {
                 const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
                 window.parent.globalProcessMission(activeTab, true);
@@ -3543,7 +3543,7 @@
   };
 
 
-  // View Layout toggle
+  
 
   window.globalToggleViewLayout = function (layout) {
     localStorage.setItem('glm-view-layout', layout);
@@ -3554,14 +3554,14 @@
     }
     const isGrouped = (layout === 'grouped');
 
-    // Clear selection and hide bulk actions bar
+    
     const checkboxes = doc.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
     checkboxes.forEach(cb => cb.checked = false);
     if (window.globalUpdateSelectAllState) {
       window.globalUpdateSelectAllState();
     }
 
-    // Update segmented control buttons active state
+    
     const tableBtn = doc.getElementById('glm-view-layout-btn-table');
     const groupedBtn = doc.getElementById('glm-view-layout-btn-grouped');
     if (tableBtn && groupedBtn) {
@@ -3569,7 +3569,7 @@
       groupedBtn.classList.toggle('active', isGrouped);
     }
 
-    // Toggle Clothing views
+    
     const clothingNormal = doc.getElementById('glm-clothing-normal-view');
     const clothingGrouped = doc.getElementById('glm-clothing-grouped-view');
     if (clothingNormal && clothingGrouped) {
@@ -3577,7 +3577,7 @@
       clothingGrouped.classList.toggle('hidden', !isGrouped);
     }
 
-    // Toggle Sleep views
+    
     const sleepNormal = doc.getElementById('glm-sleep-normal-view');
     const sleepGrouped = doc.getElementById('glm-sleep-grouped-view');
     if (sleepNormal && sleepGrouped) {
@@ -3589,7 +3589,7 @@
 
 
 
-  // Toggle select group rows in the active group table
+  
   window.globalToggleSelectGroupRows = function (headerCheckbox, checked) {
     const table = headerCheckbox.closest('table');
     if (!table) return;
@@ -3603,7 +3603,7 @@
     window.globalUpdateSelectAllState();
   };
 
-  // Toggle select all rows in the active section
+  
   window.globalToggleSelectAllRows = function (section, checked) {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -3611,10 +3611,10 @@
       doc = iframe.contentDocument;
     }
 
-    // Find checkboxes in the active tab / section
+    
     const checkboxes = doc.querySelectorAll(`input.glm-row-checkbox[data-section="${section}"]`);
     checkboxes.forEach(cb => {
-      // Don't select locked rows
+      
       const row = cb.closest('tr');
       if (row && !row.classList.contains('row-locked') && row.style.display !== 'none') {
         cb.checked = checked;
@@ -3624,7 +3624,7 @@
     window.globalUpdateSelectAllState();
   };
 
-  // Update select all checkbox state and toggle bulk actions buttons
+  
   window.globalUpdateSelectAllState = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -3643,7 +3643,7 @@
 
     const checkedCount = checkboxes.filter(cb => cb.checked && cb.closest('tr').style.display !== 'none').length;
 
-    // Update select-all checkboxes for each group/table
+    
     const selectAllCbs = doc.querySelectorAll(`input.glm-select-all-checkbox`);
     selectAllCbs.forEach(headerCb => {
       const table = headerCb.closest('table');
@@ -3658,16 +3658,16 @@
       }
     });
 
-    // Toggle visibility of bulk action bar via reusable component.
-    // Resolve across frames (#bulk-bar-show) because Component_BulkActionsBar.html
-    // loads in the parent/top window, not the row iframe.
+    
+    
+    
     const barApi = (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar)
                  || (window.parent && typeof window.parent.FloatingBulkActionsBar === 'function' && window.parent.FloatingBulkActionsBar)
                  || (window.top && typeof window.top.FloatingBulkActionsBar === 'function' && window.top.FloatingBulkActionsBar);
     if (barApi) {
       if (checkedCount > 0) {
         barApi.show(checkedCount, 'glm-bulk-actions-bar');
-        // Hide preview button when multiple rows selected
+        
         const barEl = ((window.parent && window.parent.document) || document).getElementById('glm-bulk-actions-bar');
         if (barEl) {
           const previewBtn = barEl.querySelector('.bulk-preview');
@@ -3680,11 +3680,11 @@
       }
     }  };
 
-  // Bulk preview selected rules
-  // --- Soft refresh helpers -----------------------------------------
-  // Replaces `loadGearLogicManager()` (full innerHTML rewrite) after
-  // CRUD ops with surgical DOM updates. Preserves scroll + selection
-  // and skips the iframe re-eval flash. Server contract unchanged.
+  
+  
+  
+  
+  
   window.globalBuildRuleKey = function (activity, temp, loadout) {
     return ((activity || 'all') + '_' + (temp || 'any') + '_' + (loadout || 'comfort')).toLowerCase().replace(/\s+/g, '');
   };
@@ -3791,13 +3791,13 @@
     } catch (_) {}
     return removedKeys.length;
   };
-  // --- Stats & filter refresh (live) ---
-  // Recomputes the total-badge counts and repopulates the Clothing/Sleep
-  // filter dropdowns after a soft insert/delete. Reads the live data via
-  // the per-row data-* attributes (not the data-key), so it works for
-  // both clothing (data-activity, data-temp) and sleep (data-loadout,
-  // data-temp) sections without coupling to the key format.
-  // Preserves the current filter selection when the option still exists.
+  
+  
+  
+  
+  
+  
+  
   window.globalUpdateGlmStatsAndFilters = function () {
     var doc = document;
     var iframe = document.querySelector('#modal-body iframe');
@@ -3843,12 +3843,12 @@
     refreshTotal('clothing-section');
     refreshTotal('sleep-section');
 
-    // Find every filter select within a section and repopulate it from
-    // its SCOPED rows: in the GROUPED layout each .grouped-activity-section
-    // / .grouped-mode-section has its own <select> and should only show the
-    // distinct values present in THAT group. In the FLAT layout there is one
-    // set of selects inside the section itself, so the scope is the whole
-    // section. We iterate per-select to handle both layouts uniformly.
+    
+    
+    
+    
+    
+    
     function repopulateAllInSection(section, attrToSelector) {
       if (!section) return;
       Object.keys(attrToSelector).forEach(function (attr) {
@@ -3856,21 +3856,21 @@
         var selects = section.querySelectorAll(selector);
         for (var i = 0; i < selects.length; i++) {
           var sel = selects[i];
-          // Closest grouped ancestor scopes the dedup; otherwise the whole section.
+          
           var scope = sel.closest('.grouped-activity-section, .grouped-mode-section') || section;
           repopulateFilter(sel, uniqFromRows(scope, attr));
         }
       });
     }
 
-    // Clothing: activity + temp
+    
     var cs = doc.getElementById('clothing-section');
     repopulateAllInSection(cs, {
       'data-activity': '.filter-select-activity',
       'data-temp': '.filter-select-temp'
     });
 
-    // Sleep: mode (loadout) + temp
+    
     var ss = doc.getElementById('sleep-section');
     repopulateAllInSection(ss, {
       'data-loadout': '.filter-select-sleep-mode',
@@ -3880,11 +3880,11 @@
 
 
 
-  // --- Modal loading overlay helpers ---------------------------------
-  // Reusable centered spinner overlay (parent-doc-scoped so it floats
-  // above the modal iframe). Used by add-rule to mirror the nice UX
-  // of the bulk-delete overlay. Bulk-delete keeps its own inline
-  // overlay (already shipped + working) to avoid touching stable code.
+  
+  
+  
+  
+  
   window.globalShowGlmActionOverlay = function (message, overlayId) {
     overlayId = overlayId || 'glm-action-loading-overlay';
     var parentDoc = (window.parent && window.parent.document) ? window.parent.document : document;
@@ -3925,12 +3925,12 @@
     const selectedCbs = Array.from(doc.querySelectorAll(`input.glm-row-checkbox[data-section="${activeSection}"]:checked`));
     if (selectedCbs.length === 0) return;
 
-    // Preview the first selected row
+    
     const firstKey = selectedCbs[0].getAttribute('data-key');
     window.globalShowRowPreview(firstKey, isSleep);
   };
 
-  // Add gear item prompt function
+  
   window.globalAddGearItemToCellPrompt = function (key, layerKey, isSleep, fullRuleObject, event) {
     if (fullRuleObject && typeof fullRuleObject.preventDefault === 'function') {
       event = fullRuleObject;
@@ -3955,7 +3955,7 @@
       }
     }
 
-    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
+    
     const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
       ? window.parent.openLogicTunerModal
       : window.openLogicTunerModal;
@@ -3971,10 +3971,10 @@
     }
   };
 
-  // Define globalOpenSwapDialog in client context
+  
   window.globalOpenSwapDialog = function (logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
-    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
+    
     const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
       ? window.parent.openLogicTunerModal
       : window.openLogicTunerModal;
@@ -3989,7 +3989,7 @@
     }
   };
 
-  // Bulk delete selected rules
+  
   window.globalBulkDeleteRules = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -4041,13 +4041,13 @@
           globalShowToast(`Successfully deleted ${successCount} rules.`);
         }
 
-        // Soft update: remove rows instantly from DOM
+        
         selectedCbs.forEach(cb => {
           const key = cb.getAttribute('data-key');
           const rows = doc.querySelectorAll(`[data-key="${key}"]`);
           rows.forEach(r => r.remove());
 
-          // Clean up override in localStorage
+          
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             delete logicOverrides[key];
@@ -4067,7 +4067,7 @@
           }
         });
 
-        // Soft refresh parent calculations
+        
         const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
         if (softUpdateFn) {
           softUpdateFn();
@@ -4081,9 +4081,9 @@
           loadingOverlay.remove();
         }
 
-        // Skip the slow full refresh — soft DOM removal is already done inline.
-        // The helper below syncs tab counts + selection state + cache for any
-        // rows the inline loop did not already account for.
+        
+        
+        
         if (typeof window.globalSoftDeleteBulk === 'function') {
           try { window.globalSoftDeleteBulk(selectedCbs, activeSection); } catch (e) { console.warn('[GLM] bulk delete soft-update failed:', e); }
         }
@@ -4092,7 +4092,7 @@
     );
   };
 
-  // Bulk duplicate selected rules
+  
   window.globalBulkDuplicateRules = async function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -4140,7 +4140,7 @@
       globalShowToast(`Successfully duplicated ${successCount} rules.`);
     }
 
-    // Full screen refresh of the manager
+    
     if (window.parent && window.parent.location) {
       window.parent.location.reload();
     } else {
@@ -4148,7 +4148,7 @@
     }
   };
 
-  // Clear bulk selection
+  
   window.globalClearBulkSelection = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -4163,7 +4163,7 @@
     window.globalUpdateSelectAllState();
   };
 
-  // Custom delete confirm modal helper
+  
   window.globalShowDeleteConfirmModal = function (optsOrTitle, message, onConfirm) {
     let opts = {};
     if (typeof optsOrTitle === 'object' && optsOrTitle !== null) {
@@ -4188,7 +4188,7 @@
       doc = iframe.contentDocument;
     }
 
-    // Check if exists
+    
     let existing = doc.getElementById('glm-delete-confirm-modal');
     if (existing) existing.remove();
 
@@ -4220,7 +4220,7 @@
     };
   };
 
-  // Apply locks to hidden activities
+  
   window.globalApplyActivityLocks = function () {
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
@@ -4246,7 +4246,7 @@
 
       if (isHidden) {
         row.classList.add('row-locked');
-        // Add styling for row-locked if not present in the style tag
+        
         row.style.opacity = '0.3';
         row.style.pointerEvents = 'none';
         row.style.filter = 'grayscale(1)';

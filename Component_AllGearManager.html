@@ -6,7 +6,7 @@
   // Phase 12 fix: changed `let` to `var` for the 3 top-level state vars.
   //
   // Root cause: this fragment is loaded TWICE in the page lifecycle.
-  //   1. Dialog.html's `<?!= include('Component_AllGearManager'); ?>` inlines
+  //   1. Dialog.html's include directive for Component_AllGearManager inlines
   //      the script at page load.
   //   2. FragmentLoader.execScripts('all-gear-manager') fetches the same
   //      fragment and re-evaluates its <script> tags when the user opens

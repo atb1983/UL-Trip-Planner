@@ -33,9 +33,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (isOpening) {
         if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
         window.updateStorageUsageIndicator();
-        // Phase 12: removed `window.globalRefreshExcelStatus()` — the
-        // read-only Excel fallback status display in the menu footer
-        // was retired alongside the `getExcelSyncStatus` RPC.
+        
+        
+        
       }
     }
   }
@@ -49,16 +49,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
-        // Phase 9b — instant skeleton of 5 placeholder event rows, then
-        // iframe swap. Re-opens hit the html cache.
+        
+        
         globalOpenLazyModal('astro', '🔭 CELESTIAL OUTLOOK',
           () => window.API.rpc('showAstroEventsDialog'),
           'astro_default'
         );
         break;
       case 'lunar':
-        // Phase 9b — instant skeleton of 4 placeholder phase cards in the
-        // horizontal layout, then iframe swap. Re-opens hit the html cache.
+        
+        
         globalOpenLazyModal('lunar', '🌙 LUNAR FORECAST',
           () => window.API.rpc('showLunarPhaseDialog'),
           'lunar_default'
@@ -81,10 +81,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalHandleMenuAction = globalHandleMenuAction;
 
   function globalOpenBucketListModal() {
-    // Phase 9b: render a content-shaped skeleton (4 placeholder location
-    // cards) instantly, then swap the iframe when the rendered HTML
-    // arrives. Re-opens hit `globalDialogHtmlCache['bucketList']` for a
-    // zero-latency mount.
+    
+    
+    
+    
     globalOpenLazyModal('bucketList', '📂 FAVOURITE LOCATIONS',
       () => window.API.rpc('globalOpenBucketListModal'),
       'bucketList_default'
@@ -92,18 +92,18 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
-  // Lazy-load the Gear Logic Manager fragment before letting the user in.
-  // Flow:
-  //   1. Show the modal immediately with a spinner — user sees instant feedback.
-  //   2. FragmentLoader.execScripts('logic-tuner') fetches the JS-only
-  //      fragment and re-executes its inline <script> tags in the global
-  //      context, which defines `loadGearLogicManager` and friends.
-  //   3. After the fragment is loaded, call `loadGearLogicManager()` to
-  //      fetch the actual rules table from the server.
-  //   4. If the fragment fails to load, close the modal + show a toast.
-  // GUARD RAIL: the modal is shown but the user can't interact with the
-  // content until the fragment is ready. The 50ms render delay is dropped
-  // because the fragment load is now async-explicit.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   async function globalOpenGearConfigurationDirect() {
     globalShowWebAppModal(
       '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
@@ -118,15 +118,15 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       false
     );
 
-    // Apply full-screen styles to the modal
+    
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     const mb = document.getElementById('modal-body');
     if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
     if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
 
-    // GUARD RAIL: load the fragment BEFORE letting the user interact. If
-    // the fragment is already in the script-executed cache (pre-warmed on
-    // boot, or this is a re-open), this is a near-instant no-op.
+    
+    
+    
     try {
       if (window.FragmentLoader) {
         await window.FragmentLoader.execScripts('logic-tuner');
@@ -147,10 +147,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
-  // Lazy-load the All Gear Manager fragment before letting the user in.
-  // Same pattern as the Pack Optimizer above. See that comment for the
-  // guard-rail rationale. The pre-warm on boot means the fragment is
-  // usually already in cache by the time the user opens this dialog.
+  
+  
+  
+  
   async function globalOpenAllGearManagerDirect() {
     if (typeof window.invalidateAllGearCache === 'function') {
       window.invalidateAllGearCache();
@@ -168,7 +168,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       false
     );
 
-    // Apply full-screen styles to the modal
+    
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     const mb = document.getElementById('modal-body');
     if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
@@ -194,19 +194,19 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
 
-  // Lazy-load the Map View fragment before letting the user in. The map
-  // fragment is HTML+JS (it has its own modal markup), so we use
-  // FragmentLoader.mount() which sets innerHTML + re-executes the
-  // fragment's <script> tags. The IIFE inside Component_MapView.html
-  // assigns to `window.globalOpenMapView` AND `window.MapService.open` —
-  // the wrapper below is the SOLE public `window.globalOpenMapView` for
-  // the brief moment between boot and first use; after the IIFE runs,
-  // `window.globalOpenMapView` is reassigned to the real function. Both
-  // entry points are tested and the user never sees a "function not
-  // defined" error.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   async function ensureMapFragmentReady() {
     if (window.MapService && typeof window.MapService.open === 'function') {
-      // Fragment already mounted — IIFE has run.
+      
       return;
     }
     if (!window.FragmentLoader) {
@@ -215,21 +215,21 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     await window.FragmentLoader.mount('map-view', 'map-view-mount');
   }
 
-  // Install a guarded globalOpenMapView on first load. After the IIFE
-  // inside the map fragment re-assigns `window.globalOpenMapView` to the
-  // real function, this wrapper is replaced and direct calls bypass it
-  // (no perf cost on the warm path). On the cold path, the wrapper
-  // shows a toast + queues the call so the user can't open the map
-  // before Leaflet is ready. The underlying FragmentLoader.mount is
-  // itself in-flight-safe (concurrent calls share one fetch via
-  // _inflight tracking), so a double-click here can't double-mount.
+  
+  
+  
+  
+  
+  
+  
+  
   (function installLazyMapWrapper() {
     window.globalOpenMapView = async function lazyOpenMapView(arg1, arg2, arg3) {
       if (window.MapService && typeof window.MapService.open === 'function') {
         return window.MapService.open(arg1, arg2, arg3);
       }
-      // Fragment not loaded yet — show a one-shot toast so the user
-      // sees why their click didn't open the modal.
+      
+      
       if (typeof globalShowToast === 'function') {
         globalShowToast('🗺️ Loading map…', 'info');
       }
@@ -248,28 +248,28 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     };
   })();
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // FRAGMENT LOADER (Phase 17 — lazy-loaded heavy components)
-  // ═══════════════════════════════════════════════════════════════════════════
-  // Central utility for fetching the 3 heavy components (Logic Tuner,
-  // All Gear Manager, Map View) as standalone HTML files and wiring them
-  // into the page. The build script (server/build-html.js) emits each
-  // as /public/fragments/<id>.html; this loader fetches them on first use
-  // and re-executes any inline <script> tags so the components can keep
-  // their self-contained IIFE pattern.
-  //
-  // Two entry points are exposed:
-  //   • execScripts(fragmentId) — for JS-only fragments (Logic Tuner,
-  //     All Gear Manager). Fetches + re-executes <script> tags in the
-  //     global context so the fragment's function/var declarations land
-  //     on `window`. Idempotent (skips on second call).
-  //   • mount(fragmentId, mountNodeId) — for HTML+JS fragments (Map View).
-  //     Fetches + sets innerHTML on the mount node + re-executes the
-  //     fragment's <script> tags. Idempotent (skips on second call).
-  //
-  // Both are backed by a `fetch` cache keyed by fragmentId. Pre-warm on
-  // boot (see prewarmLazyFragments below) so first-open clicks hit cache
-  // and resolve in <5ms instead of doing a network round-trip mid-click.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   window.FragmentLoader = {
     _cache: new Map(),         // fragmentId -> HTML string (fetched payload)
     _executedScripts: new Set(),// fragmentId (JS-only fragments already executed)
@@ -298,11 +298,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
      */
     async execScripts(fragmentId) {
       if (this._executedScripts.has(fragmentId)) return;
-      // Concurrent-call safety: if another caller is already fetching +
-      // executing this fragment, share the in-flight promise instead of
-      // racing. Without this, a double-click on "Pack Optimizer" would
-      // execute the fragment's IIFE twice and double-bind any event
-      // listeners it registers at the global scope.
+      
+      
+      
+      
+      
       const opKey = 'exec:' + fragmentId;
       if (this._inflight.has(opKey)) return this._inflight.get(opKey);
       const promise = this._execScriptsImpl(fragmentId).finally(() => {
@@ -320,10 +320,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         const oldScript = scripts[i];
         const src = oldScript.innerHTML || oldScript.textContent || '';
         if (!src) continue;
-        // Parse-only validation: `new Function(src)` throws SyntaxError
-        // without executing the body. Skipping a malformed fragment
-        // prevents a parse error from blocking the dialog open entirely
-        // and gives the caller a clean rejection to surface in a toast.
+        
+        
+        
+        
         try { new Function(src); } catch (parseErr) {
           console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
           continue;
@@ -343,9 +343,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
      */
     async mount(fragmentId, mountNodeId) {
       if (this._mounted.has(mountNodeId)) return;
-      // Same concurrent-call safety as execScripts: a double-click
-      // would otherwise re-set innerHTML (wiping the modal) and re-run
-      // the IIFE (doubling event listeners on #map-view-close, etc.).
+      
+      
+      
       const opKey = 'mount:' + fragmentId + ':' + mountNodeId;
       if (this._inflight.has(opKey)) return this._inflight.get(opKey);
       const promise = this._mountImpl(fragmentId, mountNodeId).finally(() => {
@@ -391,16 +391,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     }
   };
 
-  // Pre-warm the 3 heavy fragments during idle time on boot, so the
-  // user's first click on "Pack Optimizer" / "Gear Inventory" / "Map"
-  // hits the in-memory cache and resolves in <5ms instead of waiting on
-  // a network round-trip mid-click. The total payload is ~10-15KB
-  // gzipped across all 3, so this is a cheap warmth even on slow
-  // networks.
-  //
-  // requestIdleCallback is preferred when available (Chrome, Edge,
-  // modern Firefox) so the pre-warm doesn't compete with the boot
-  // critical path. setTimeout is the universal fallback.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   (function prewarmLazyFragments() {
     if (typeof window === 'undefined' || !window.FragmentLoader) return;
     var FRAGMENTS_TO_WARM = ['logic-tuner', 'all-gear-manager', 'map-view'];
@@ -439,7 +439,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       const overlay = document.getElementById('webapp-modal-overlay');
       if (overlay) overlay.style.zIndex = '';
 
-      // Reload Gear Logic Manager in the background
+      
       if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
       if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
       return; // Keep overlay open with reloaded Logic Manager
@@ -448,22 +448,22 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     document.getElementById('webapp-modal-overlay').classList.add('hidden');
     document.getElementById('modal-body').innerHTML = '';
 
-    // Hide any floating bulk actions bar
+    
     if (typeof FloatingBulkActionsBar !== 'undefined') {
       FloatingBulkActionsBar.hide('agm-bulk-actions-bar');
       FloatingBulkActionsBar.hide('glm-bulk-actions-bar');
     }
 
-    // Reset any full-screen style overrides
+    
     const mc = document.querySelector('#webapp-modal-overlay .modal-content');
     const mb = document.getElementById('modal-body');
     if (mc) { mc.style.maxWidth = ''; mc.style.width = ''; mc.style.height = ''; mc.style.borderRadius = ''; }
     if (mb) { mb.style.maxHeight = ''; }
 
-    // Drop decoration injected into modal-header by per-dialog openers
-    // (e.g. Component_Preferences.html's fullscreen toggle button lives
-    // there). Preserve the title chrome + close button so the next dialog
-    // opens with a clean header.
+    
+    
+    
+    
     const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
     if (modalHeader) {
       Array.from(modalHeader.children).forEach(child => {
@@ -490,39 +490,39 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalShowModalLoading = globalShowModalLoading;
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // LAZY-MODAL OPENER (Phase 9b)
-  // ════════════════════════════════════════════════════════════════════════════
-  // Before this helper existed, the three dialogs (bucket list / astro /
-  // lunar) showed a generic spinner-ring when the user first clicked the
-  // menu item. That spinner-ring is the same on every dialog and reads
-  // as "the dialog hasn't opened yet" — the user reported "we wait until
-  // the content of the dialog is loaded and then we present the dialog."
-  //
-  // `globalOpenLazyModal` flips that experience:
-  //   Phase A — instant cache hit (re-open): iframe mounts in <5ms.
-  //   Phase A — cache miss (cold open): a content-shaped skeleton matches
-  //             the dialog's actual layout, so the modal appears with
-  //             visible structure (2-4 placeholder cards) while the
-  //             network roundtrip is in flight.
-  //   Phase B — RPC resolves → iframe srcdoc swaps in with the real HTML
-  //             (still containing the dialog's own data fetched on
-  //             window.onload). The user sees the skeleton replaced by
-  //             real content in place — no second navigation flash.
-  //
-  // The skeleton variants below mirror each dialog's content shape:
-  //   • bucketList — 4 location cards (image-thumb + 2 text lines)
-  //   • astro      — 5 event rows (date + type + title)
-  //   • lunar      — 4 phase cards (date + emoji + illumination bar)
-  // Drawing the skeleton with the actual content shape prevents the
-  // user from perceiving it as "still loading" — it reads as "the
-  // dialog is open and content is filling in."
-  //
-  // The cache layer keys on `cacheKey` (default: the user's `key`). For
-  // the bucket list, callers pass `bucketList_default` so we bust the
-  // cache when the user navigates between bases or adds/removes a
-  // favourite. `globalInvalidateDialogCache(cacheKey)` lets the dialog
-  // flip the cache from inside (e.g. after a successful `globalAdd()`).
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
 
   /**
    * Skeleton renderer for the bucket-list dialog: 4 placeholder
@@ -631,20 +631,20 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       </div>`;
   }
 
-  // Skeleton gallery — keyed by the dialog the caller identifies itself
-  // with in `globalOpenLazyModal(key, ...)`. Adding a dialog just means
-  // writing a `_skelForX()` pair above and registering it here.
+  
+  
+  
   window._DIALOG_SKELETONS = window._DIALOG_SKELETONS || {};
   window._DIALOG_SKELETONS.bucketList = _skelForBucketList;
   window._DIALOG_SKELETONS.astro = _skelForAstro;
   window._DIALOG_SKELETONS.lunar = _skelForLunar;
 
-  // window-level rendered-HTML cache. Populated the first time each
-  // dialog is opened; subsequent opens skip the RPC entirely. We store
-  // strings, not DOM nodes — so a cached open can use the same
-  // `globalShowWebAppModal(content, title)` helper without bespoke
-  // re-extraction logic. Cleared by `globalInvalidateDialogCache`
-  // when an inner mutation (e.g. adding a favourite) invalidates it.
+  
+  
+  
+  
+  
+  
   window.globalDialogHtmlCache = window.globalDialogHtmlCache || {};
 
   /**
@@ -673,12 +673,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       return;
     }
 
-    // Phase A: instant skeleton mount. We render into the existing
-    // modal-body via the same path `globalShowModalLoading` already
-    // exposes (`document.getElementById('webapp-modal-overlay').classList
-    // .remove('hidden')`). The modal-title is set immediately via the
-    // shared overload so the chrome header is visible before the
-    // skeleton swap completes inside.
+    
+    
+    
+    
+    
+    
     const skelFn = (window._DIALOG_SKELETONS && window._DIALOG_SKELETONS[key]);
     if (!skelFn) {
       console.warn('[globalOpenLazyModal] no skeleton registered for', key); return;
@@ -687,11 +687,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     document.getElementById('webapp-modal-overlay').classList.remove('hidden');
     document.getElementById('modal-body').innerHTML = skelFn();
 
-    // Phase B: parallel fetch + iframe swap. We don't run two parallel
-    // RPCs because today the dialog HTML is server-templated with data
-    // baked in; pre-fetching the data separately would only help once
-    // we move the templated data to the dialog's own client-side fetch
-    // (see Phase 10 followup). For now: one RPC, one iframe, one swap.
+    
+    
+    
+    
+    
     let html = null;
     try {
       html = await htmlRpcFn();
@@ -703,9 +703,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     if (!html) return;
     window.globalDialogHtmlCache[effectiveKey] = html;
 
-    // Only swap if the modal is still open. Without this guard, a
-    // user-initiated close mid-fetch could leave a stale iframe in the
-    // background — harmless visually, but wasteful.
+    
+    
+    
     const overlay = document.getElementById('webapp-modal-overlay');
     if (overlay && !overlay.classList.contains('hidden')) {
       globalShowWebAppModal(html, title);
@@ -767,10 +767,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
   function globalLogout() {
-    // The actual sign-out work — invoked from the branded confirmation modal
-    // (or the native fallback if the modal helper isn't loaded yet).
+    
+    
     const runLogout = () => {
-      // Clear all local storage and IndexedDB
+      
       localStorage.clear();
       try {
         indexedDB.deleteDatabase('GearDataDB');
@@ -778,28 +778,28 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         console.warn("Failed to delete IndexedDB:", e);
       }
 
-      // Call server logout endpoint
+      
       fetch('/api/auth/logout', { method: 'POST' })
         .then(() => {
-          // Redirect to the login page (the established post-logout destination
-          // in this codebase). The marketing landing page (/landing.html) is
-          // not served on the GAS deployment and failed for signed-out users.
+          
+          
+          
           window.location.href = '/';
         })
         .catch(err => {
           console.error('Logout error:', err);
-          // Still redirect even if server call fails
+          
           window.location.href = '/login.html';
         });
     };
 
-    // Slim, neutral-styled sign-out confirmation modal. Separate from the
-    // destructive-styled `globalShowDeleteConfirmModal` because sign-out
-    // is a standard action, not a data-deletion event.
+    
+    
+    
     if (typeof window.globalShowSignOutConfirmModal === 'function') {
       window.globalShowSignOutConfirmModal(runLogout);
     } else if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      // Fallback if the dedicated sign-out modal hasn't loaded yet.
+      
       window.globalShowDeleteConfirmModal({
         title: 'Sign out?',
         message: "You'll need to sign back in to access your trips, gear lists, and crew data.",
@@ -807,7 +807,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         onConfirm: runLogout
       });
     } else {
-      // Last-resort native fallback.
+      
       if (!confirm("Are you sure you want to sign out?")) return;
       runLogout();
     }
@@ -817,10 +817,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   function globalUpdateUserAvatar() {
     if (typeof window.globalRosterService === 'undefined') return;
     const mainMember = window.globalRosterService.getExplorers()[0];
-    // Read tier once per pass so every avatar keeps its badge in sync.
-    // 'pro' => prepend the amber PRO pill anchored top-right (negative
-    // offsets so it overlaps the avatar edge and stays visible on any
-    // background); 'basic' / unknown leaves avatars bare.
+    
+    
+    
+    
     const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
     const proPillHtml = userPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
@@ -870,30 +870,30 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
-  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
-  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
-  // the in-app map's ORS foot-hiking routing can fall back to the
-  // developer's shared env value when no localStorage key is set.
-  //
-  // Idempotent / promise-cached: only one /api/auth/api-keys request is
-  // ever in flight, regardless of how many callers race against boot
-  // (module load, user-info refresh, opportunistic re-fetch). The
-  // promise resolves once; later callers receive the same cached value.
-  //
-  // Fired at module load (further down in this file) so the cache is
-  // warm before any user can click 🗺️. If unauthenticated at boot the
-  // request 302-redirects to /login.html and the catch populates the
-  // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
-  // success handler below then refills it.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   function globalFetchDeveloperEnvApiKeys() {
     if (typeof fetch !== 'function') return Promise.resolve({});
-    // Coalesce concurrent in-flight calls so a module-load fire + a
-    // same-tick post-login fire share one network round-trip. Once
-    // the promise settles we NULL the cached promise so subsequent
-    // calls fire fresh — but we ALSO track `isDeveloper` at
-    // resolve-time so globalUpdateUserInfo's re-fire can skip the
-    // round-trip when the dev flag hasn't changed (e.g. menu-open
-    // pings from globalApplyPlugins that ask "is user still dev?").
+    
+    
+    
+    
+    
+    
+    
     if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
       return window.__developerEnvApiKeysPromise;
     }
@@ -903,21 +903,21 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         const isDev = !!(d && d.isDeveloper);
         const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
         window.__developerEnvApiKeys = devKeys;
-        // Track the dev flag alongside the cache so the calling code
-        // can compare and skip a re-fire when nothing relevant has
-        // changed. We deliberately don't include `user.id` in this
-        // comparison — /api/auth/api-keys doesn't return the user
-        // document, and the flag flip covers the dev→non-dev and
-        // non-dev→dev transitions we're protecting against.
-        //
-        // Source-domain-only race note: the flag transitions through
-        // `undefined (pre-resolve) → false (unauth catch settled) →
-        // true (authed response)`. globalUpdateUserInfo reads the
-        // current value with `!!window.__developerEnvApiKeysIsDev`,
-        // so any undefined→false or false→true flip in the cache is
-        // a guaranteed re-fire (since the gate compares against the
-        // current user.devFlag). Coalescing on the in-flight Promise
-        // keeps concurrent calls to one round-trip.
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         window.__developerEnvApiKeysIsDev = isDev;
         window.__developerEnvApiKeysPromise = null;
         return devKeys;
@@ -931,25 +931,25 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     return window.__developerEnvApiKeysPromise;
   }
   window.globalFetchDeveloperEnvApiKeys = globalFetchDeveloperEnvApiKeys;
-  // Kick off at script-load time so the dev fallback is ready before
-  // any user interaction. The helper itself short-circuits when fetch
-  // isn't a function, so no defensive wrapper is needed here.
+  
+  
+  
   globalFetchDeveloperEnvApiKeys();
 
   function globalUpdateUserInfo() {
-    // Fetch user info from server
-    // (`devEnvKeys` cache is also repopulated in the success handler
-    // below via globalFetchDeveloperEnvApiKeys — that call is the
-    // idem-potent helper that fires once at module load time too.)
+    
+    
+    
+    
     fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
-          // Cache identity for components that need to render a user chip
-          // (e.g. Component_Preferences.html's User Identity Header) without
-          // round-tripping /api/auth/check. Sync displays only, no auth here.
+          
+          
+          
           window.__userIdentity = {
             displayName: user.displayName || user.username || 'User',
             email: user.email || '',
@@ -961,14 +961,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             isDeveloper: !!user.isDeveloper
           };
 
-          // Initialise crew list with user's name if empty
+          
           if (!localStorage.getItem('crew_explorers_list')) {
             const userName = user.displayName || user.username || 'Explorer 1';
             const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
             localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
           }
 
-          // Update dashboard user info
+          
           const userInfoDisplay = document.getElementById('user-info-display');
           const userAvatar = document.getElementById('user-avatar');
           const userName = document.getElementById('user-name');
@@ -979,7 +979,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             if (userName) userName.textContent = user.displayName || user.username || 'User';
           }
 
-          // Update header user info (both setup and main headers)
+          
           document.querySelectorAll('.header-user-info-container').forEach(container => {
             container.style.display = 'flex';
             const avatar = container.querySelector('.header-user-avatar');
@@ -992,7 +992,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
           const mainGear = document.getElementById('main-header-gear');
           if (mainGear) mainGear.style.display = 'none';
 
-          // Update system options menu user info
+          
           const menuUserInfo = document.getElementById('menu-user-info');
           const menuUserAvatar = document.getElementById('menu-user-avatar');
           const menuUserName = document.getElementById('menu-user-name');
@@ -1009,18 +1009,18 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             adminSec.style.display = user.isDeveloper ? 'block' : 'none';
           }
 
-          // Apply avatar settings
+          
           window.globalUpdateUserAvatar();
 
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
 
-          // Repopulate the developer-only env API keys cache now that we
-          // know the user is authenticated and what their developer flag
-          // is. Use the cache's `isDeveloper` snapshot to skip the
-          // round-trip when the dev flag hasn't changed (e.g. menu-open
-          // pings). Only the dev→non-dev boundary forces a refresh —
-          // important because a stale dev cache otherwise leaks across
-          // logout/login.
+          
+          
+          
+          
+          
+          
+          
           const devFlagNow = !!user.isDeveloper;
           const devFlagCached = !!window.__developerEnvApiKeysIsDev;
           if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
@@ -1050,11 +1050,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
-    // Engine Rules counter: prefer the server-provided count (authoritative)
-    // from getUserProfileStats().engineRulesCount. Mirror it back into the
-    // legacy localStorage cache so offline reads + render() paths stay in
-    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
-    // hint when the user has never opened Pack Optimiser.
+    
+    
+    
+    
+    
     let rulesCount;
     let rulesSource;
     if (typeof stats.engineRulesCount === 'number') {
@@ -1100,7 +1100,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const userName = document.getElementById('menu-user-name')?.textContent || 'User';
     const userEmail = document.getElementById('menu-user-email')?.textContent || '';
 
-    // Fetch verification status from /api/auth/check
+    
     let isEmailVerified = true;
     let isGoogleUser = false;
     try {
@@ -1118,7 +1118,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
          </div>`
       : '');
 
-    // Get lead explorer avatar and emoji
+    
     let imgUrl = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
     let userIcon = '👤';
     if (typeof window.globalRosterService !== 'undefined') {
@@ -1218,7 +1218,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
-    // Asynchronously fetch stats in the background without blocking the modal
+    
     window.API.rpc('getUserProfileStats')
       .then(stats => {
         window._cachedProfileStats = stats;
@@ -1384,8 +1384,8 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         if (btn) btn.disabled = false;
         if (status === 200) {
           if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
-          // Redirect to login (post-logout destination). /landing.html is the
-          // marketing page and is not served on the GAS deployment.
+          
+          
           setTimeout(() => { window.location.href = '/login.html'; }, 1500);
         } else {
           if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
@@ -1502,11 +1502,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     topDoc.body.appendChild(overlay);
 
-    // Focus the cancel button by default (safer than focusing confirm)
+    
     const cancelBtn = overlay.querySelector('#signout-cancel-btn');
     if (cancelBtn) setTimeout(() => cancelBtn.focus(), 50);
 
-    // Wire up buttons
+    
     const close = () => {
       overlay.remove();
       document.removeEventListener('keydown', onKey);
@@ -1517,12 +1517,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (typeof onConfirm === 'function') onConfirm();
     };
 
-    // Close on backdrop click
+    
     overlay.onclick = (e) => {
       if (e.target === overlay) close();
     };
 
-    // Close on Escape
+    
     const onKey = (e) => {
       if (e.key === 'Escape') close();
     };
@@ -1595,9 +1595,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     topDoc.body.appendChild(overlay);
 
-    // Focus the "Continue" button by default to avoid highlighting a
-    // destructive action that leads to a downgrade. Users who want
-    // Add Key can Tab once to reach it.
+    
+    
+    
     const continueBtn = overlay.querySelector('#missing-api-key-continue-btn');
     if (continueBtn) setTimeout(() => continueBtn.focus(), 50);
 
@@ -1617,9 +1617,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       };
     }
 
-    // Backdrop click falls back to "Continue" (safer than blocking the
-    // user on a stray tap). The user can always re-trigger the gate
-    // by reloading / recomputing.
+    
+    
+    
     overlay.onclick = (e) => {
       if (e.target === overlay) {
         close();

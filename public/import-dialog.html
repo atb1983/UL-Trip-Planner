@@ -149,13 +149,13 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       </style>
     `;
 
-    // Remove existing if any
+    
     window.globalCloseOnboardingImportDialog();
 
     document.body.insertAdjacentHTML('beforeend', overlayHTML);
     setupDragAndDropHandlers();
 
-    // TASK3: Esc-to-close + autofocus on Cancel so Enter dismisses (#task3 — onboarding-import-card UX).
+    
     const overlay = document.getElementById('onboarding-import-overlay');
     if (overlay) {
       const closeBtn = overlay.querySelector('#onboarding-import-close-btn');
@@ -179,7 +179,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalBackToUpload = function() {
     document.getElementById('onboarding-import-initial-view').style.display = 'block';
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
-    // Restore the Cancel Import button when returning to the upload view.
+    
     const cancelBtn = document.getElementById('onboarding-import-close-btn');
     if (cancelBtn) cancelBtn.style.display = '';
   };
@@ -238,7 +238,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
         currentParsed2D = parsed2D;
 
-        // Determine category
+        
         const headers = parsed2D[0].map(h => h.trim().toLowerCase());
         let category = '';
         if (headers.includes('item') && (headers.includes('weight') || headers.includes('brand'))) {
@@ -259,12 +259,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         }
         currentCategory = category;
 
-        // Show preview view
+        
         document.getElementById('onboarding-import-initial-view').style.display = 'none';
         document.getElementById('onboarding-import-preview-view').style.display = 'block';
         document.getElementById('onboarding-preview-desc').innerText = `Verifying ${file.name} for category "${category}"`;
 
-        // Fetch existing DB entries to verify duplicates
+        
         document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
         document.getElementById('onboarding-preview-list').innerHTML = '';
 
@@ -289,7 +289,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const rawRows = currentParsed2D.slice(1);
     const headers = currentParsed2D[0].map(h => h.trim().toLowerCase());
 
-    // Find index of unique identifier
+    
     let nameIdx = 0;
     if (currentCategory === 'Clothing & Activities') {
       const idxAct = headers.findIndex(h => h.includes('activity'));
@@ -305,7 +305,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (nameIdx === -1) nameIdx = 0;
     }
 
-    // Build Set of existing DB identifiers
+    
     const existingKeys = new Set();
     if (dbRows && dbRows.length > 0) {
       const dbHeaders = dbRows[0].map(h => h.toString().toLowerCase().trim());
@@ -389,13 +389,13 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       `);
     });
 
-    // Save for actual import step
+    
     window._uniqueRowsToImport = uniqueRows;
     window._dbDupCount = dbDupCount;
     window._fileDupCount = fileDupCount;
     window._successCount = uniqueRows.length;
 
-    // Render summary
+    
     document.getElementById('onboarding-preview-summary').innerHTML = `
       <div style="display:flex; justify-content:space-between; font-size:12px; color:#eee;">
         <span>Total rows in file:</span>
@@ -428,7 +428,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const progressPercent = document.getElementById('onboarding-progress-percent');
     const progressBar = document.getElementById('onboarding-progress-bar');
 
-    // Hide preview view controls
+    
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
     if (progressContainer) progressContainer.style.display = 'block';
 
@@ -441,17 +441,17 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     updateProgress(30, "Preparing import batch...");
 
     try {
-      // Combine existing data with new unique rows to prevent overwriting server data.
+      
       const csvHeaders = currentParsed2D[0];
       const uniqueNewRows = window._uniqueRowsToImport;
       let finalImportRows;
 
-      // If there is existing data in the database, merge it with the new unique rows.
+      
       if (currentDbRows && currentDbRows.length > 1) {
         const dbHeaders = currentDbRows[0];
         const existingRows = currentDbRows.slice(1);
 
-        // Re-map new rows to match the database's column order to ensure data integrity.
+        
         const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
         const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
 
@@ -465,16 +465,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         });
         finalImportRows = [dbHeaders, ...existingRows, ...reorderedNewRows];
       } else {
-        // No existing data, so just import the unique rows from the uploaded file.
+        
         finalImportRows = [csvHeaders, ...uniqueNewRows];
       }
 
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
-      // Send to server
+      
       await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
 
-      // Local storage cache updates
+      
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
         updateProgress(85, "Updating local Closet cache...");
         const parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
@@ -483,7 +483,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
           r.readAsText(currentFile);
         }) : '');
 
-        // Filter parsedData duplicates if possible, or just overwrite with the full data
+        
         await window.GearDataImporter.cacheData('Master Gear', parsedData);
       }
 
@@ -493,8 +493,8 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';
         document.getElementById('onboarding-import-results-view').style.display = 'block';
-        // Hide the redundant Cancel Import button once the import has succeeded — the green Done button
-        // already routes through globalCloseOnboardingImportDialog via globalFinishImportFlow.
+        
+        
         const cancelBtn = document.getElementById('onboarding-import-close-btn');
         if (cancelBtn) cancelBtn.style.display = 'none';
         document.getElementById('onboarding-results-text').innerHTML = `
@@ -507,7 +507,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       console.error(err);
       updateProgress(0, "Import failed!");
       alert("Failed to import file: " + err.message);
-      // Fallback show upload screen again
+      
       document.getElementById('onboarding-import-initial-view').style.display = 'block';
       if (progressContainer) progressContainer.style.display = 'none';
     }
@@ -522,7 +522,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     }
   };
 
-  // Simple CSV parser fallback
+  
   function parseSimpleCSV(text) {
     const lines = text.split(/\r?\n/).filter(l => l.trim());
     return lines.map(line => {
@@ -547,20 +547,20 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
   window.globalHandleOnboardingDefault = async function() {
     const expectedType = activeOptions.expectedType || 'any';
-    // Dismiss the dialog immediately as soon as we click the button
+    
     window.globalCloseOnboardingImportDialog();
     if (typeof globalShowToast === 'function') globalShowToast("Loading default recommended data in the background...", "info");
 
-    // Run the rest asynchronously in the background
+    
     (async () => {
       try {
         if (expectedType === 'gear') {
           if (typeof window.globalImportDefaultGear === 'function') {
             await window.globalImportDefaultGear();
           } else {
-            // Fallback fetch. CSVs live in <project>/fixtures/, served at /fixtures/ via
-            // express.static in server/server.js. Keep this path in lockstep with the
-            // server-side csvDir in the DriveApp mock and FirstRunHandler.html's fetches.
+            
+            
+            
             const res = await fetch("/fixtures/atb1983's Pack.csv");
             const text = await res.text();
             const parsed2D = parseSimpleCSV(text);
@@ -577,7 +577,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             }
           }
         } else {
-          // Import all defaults via globalImportSampleData
+          
           if (typeof window.globalImportSampleData === 'function') {
             await window.globalImportSampleData();
             if (typeof activeOptions.onComplete === 'function') {
