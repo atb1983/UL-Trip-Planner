@@ -9,6 +9,12 @@ if critical error dialog is shown, add a report bug feature
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
 
+warnings:
+[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles. 127.0.0.1:3000:29819:34
+[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.
+Ignoring unsupported entryTypes: longtask.
+Server Logic Error: 
+Object { error: "globalGetWeatherEmoji is not defined", message: "globalGetWeatherEmoji is not defined" }
 
 
 saved locations dialog
