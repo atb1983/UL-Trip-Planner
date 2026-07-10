@@ -247,6 +247,21 @@ const staticFilesPlugin = {
 // pointing at the files in public/, which `ul-static-files` writes.
 export default defineConfig({
   root: projectRoot,
+  server: {
+    // Phase 25 PR-N: tell Vite's dev resolver about public/js/* so <script
+    // type="module" src="/js/focus-trap.mjs"> (and the sibling .mjs
+    // files: live-region.mjs, skip-link.mjs, storage-keys.mjs, Storage.mjs)
+    // resolve cleanly during pre-transform. Without this, Vite fires
+    // `Failed to load url /js/focus-trap.mjs (resolved id: ...). Does
+    // the file exist?` before Express's static-mount can serve the file.
+    // The `projectRoot` variable is defined at the top of this config
+    // (const projectRoot = path.dirname(__filename);) so it's in scope
+    // here — use it for cross-platform path correctness on Windows.
+    fs: {
+      allow: [path.resolve(projectRoot, 'public/js')]
+    }
+  },
+
   publicDir: false,
   appType: 'mpa',
 

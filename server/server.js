@@ -987,7 +987,6 @@ async function startServer() {
   globalThis.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
   globalThis.getPluginTiers = getPluginTiers;
   globalThis.getMapConfig = getMapConfig;
-  console.log('[Phase 2] Loaded 4 ESM modules (Theme.mjs, Typography.mjs, EnvironmentUtils.mjs, Config.mjs) into VM context + globalThis');
 
   // Phase 4: load the gear-storage layer directly so it shares the live
   // MongoClient.db('trip-planner') handle with the rest of the server.
@@ -1004,7 +1003,6 @@ async function startServer() {
   const gearRepository = new GearRepositoryESM(db, '');
   context.GearRepositoryInstance = gearRepository;      globalThis.GearRepositoryInstance = gearRepository;
       context.dao = { gear: gearRepository };
-    console.log('[Phase 4] GearRepository.mjs loaded: native MongoDB driver, async surface, GearRepository.js removed from VM loop');
 
     // Phase 18: Bridge a minimal `ServiceRegistry` onto the VM context.
     // Boot-crash chain that this fixes:
@@ -1049,7 +1047,6 @@ async function startServer() {
     };
     context.ServiceRegistry = ServiceRegistry;
     globalThis.ServiceRegistry = ServiceRegistry;
-    console.log('[Phase 18] ServiceRegistry bridge wired: getGearRepository → context.GearRepositoryInstance, getMissionPlanner → context.MissionPlanner || stub — unblocks GearLogicService.js / MissionPlanner.js / SituationReportPresenter.js classic-script consumers');
 
     // Phase 18.1: extend the ServiceRegistry bridge so MissionPlanner.js's
     // bare `ServiceRegistry.getAstroEventsService()` read (line ~61) resolves.
@@ -1060,7 +1057,6 @@ async function startServer() {
     // crash the planner — it just yields an empty events array.
     context.ServiceRegistry.getAstroEventsService = () => context.AstroEventsService || { fetchEvents: () => ({ events: [] }) };
     globalThis.ServiceRegistry.getAstroEventsService = context.ServiceRegistry.getAstroEventsService;
-    console.log('[Phase 18.1] ServiceRegistry.getAstroEventsService wired → context.AstroEventsService || no-op stub — unblocks MissionPlanner.js line 61 astroData load');
 
     // Phase 18.2: bridge the bare-identifier helpers AppGlobals.js used to
     // expose at module-load time. Two helpers, both deleted with AppGlobals.
@@ -1100,7 +1096,6 @@ async function startServer() {
     };
     context.ErrorHandler = ErrorHandler;
     globalThis.ErrorHandler = ErrorHandler;
-    console.log('[Phase 18.2] AppGlobals.js bare-identifier bridges installed: CommonUtils.normalizeGearName (MissionPlanner.js + SituationReportPresenter.js), ErrorHandler.format (WeatherCoordinator.js + classic catch paths)');
 
     // Phase 16: mirror the Phase-4 GearRepository instance pattern for
     // FavoritePlacesRepository so the new globalOpenBucketListModal +
@@ -1273,7 +1268,6 @@ async function startServer() {
       const getLastUpdatedTimestamp = () => 'Sync pending...';
       context.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
       globalThis.getLastUpdatedTimestamp = getLastUpdatedTimestamp;
-      console.log('[Phase 6] Safety-net stub installed: getLastUpdatedTimestamp');
     }
 
     // 2) hasUserGearData — allowlisted in server/rpc-schemas.js (called
@@ -1399,7 +1393,6 @@ async function startServer() {
       };
       context.globalOpenBucketListModal = globalOpenBucketListModal;
       globalThis.globalOpenBucketListModal = globalOpenBucketListModal;
-      console.log('[Phase 16] globalOpenBucketListModal: real server-side impl wired (Dialog_SavedLocation.html + renderTemplate)');
     }
 
     // 5) getGearLogicHtml — allowlisted in server/rpc-schemas.js since
@@ -1473,7 +1466,6 @@ async function startServer() {
       };
       context.getGearLogicHtml = getGearLogicHtml;
       globalThis.getGearLogicHtml = getGearLogicHtml;
-      console.log('[Phase 17] getGearLogicHtml: real server-side impl wired (GearLogicService + GearLogicManagerComponent.render)');
     }
 
     // 6) showAstroEventsDialog — Phase 15: converted from the Phase 14
@@ -1588,7 +1580,6 @@ async function startServer() {
       };
       context.showAstroEventsDialog = showAstroEventsDialog;
       globalThis.showAstroEventsDialog = showAstroEventsDialog;
-      console.log('[Phase 15] showAstroEventsDialog: real server-side impl wired (AstroEventsPresenter.mjs + renderTemplate)');
     }
 
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
@@ -1675,7 +1666,6 @@ async function startServer() {
       };
       context.showLunarPhaseDialog = showLunarPhaseDialog;
       globalThis.showLunarPhaseDialog = showLunarPhaseDialog;
-      console.log('[Phase 16] showLunarPhaseDialog: real server-side impl wired (LunarPhasePresenter.mjs + renderTemplate)');
     }
 
     // 8) getAllGearHtml — allowlisted in server/rpc-schemas.js line ~77
@@ -1758,7 +1748,6 @@ async function startServer() {
       };
       context.getAllGearHtml = getAllGearHtml;
       globalThis.getAllGearHtml = getAllGearHtml;
-      console.log('[Phase 17] getAllGearHtml: real server-side impl wired (GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier, see comment])');
     }
 
     // 9) getFavoritePlaces — Phase 16 backfill for the favourite-
@@ -1806,7 +1795,6 @@ async function startServer() {
       };
       context.getFavoritePlaces = getFavoritePlaces;
       globalThis.getFavoritePlaces = getFavoritePlaces;
-      console.log('[Phase 16] getFavoritePlaces: real server-side impl wired (FavoritePlacesRepository.mjs.getAll — user-scoped via globalThis.currentUser)');
     }
 
     // 10) getUserProfileStats — Phase 19 backfill: convert from a
@@ -1905,7 +1893,6 @@ async function startServer() {
       };
       context.getUserProfileStats = getUserProfileStats;
       globalThis.getUserProfileStats = getUserProfileStats;
-      console.log('[Phase 19] getUserProfileStats: real server-side impl wired (4 parallel counts: engineRulesCount via gear_logic_rules.countDocuments({section: $in: clothing/sleep}), tripsCount via trip_logs.countDocuments, favoritesCount via FavoritePlacesRepositoryInstance.getAll().length, gearCount via GearRepositoryInstance.getGearLibraryFull().length)');
     // 11) getGearData — Phase 21 backfill: convert
     //     `RPC Method 'getGearData' not available on the server runtime`
     //     into a real server-side impl. Allowlisted in
@@ -2009,12 +1996,10 @@ async function startServer() {
       };
       context.getGearData = getGearData;
       globalThis.getGearData = getGearData;
-      console.log('[Phase 21] getGearData: real server-side impl wired (MissionPlanner.plan + GearRepositoryInstance + ErrorHandler envelope; relies on Phase 18.1 ServiceRegistry.getAstroEventsService + Phase 18.2 CommonUtils.normalizeGearName + ErrorHandler.format bridges)');
     }
 
     }
 
-    console.log(`[Phase 6/13/14/15/16/17/19/20/21] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17/18/20: GearLogicService.mjs + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier]); getUserProfileStats (Phase 19: 4 parallel counts)); GearLogicService migrated classic.js → .mjs (Phase 20: SLEEP_MODE_COMFORT imported from Config.mjs, getAlternatives + getLogicManagerHtml dropped as dead code); getGearData (Phase 21: MissionPlanner.plan + GearRepositoryInstance + ErrorHandler envelope + Phase 18.1/18.2 bridges for ServiceRegistry.getAstroEventsService / CommonUtils.normalizeGearName / ErrorHandler.format) — 3 stubs + 8 real impls total`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);

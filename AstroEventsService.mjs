@@ -120,12 +120,11 @@ function fetchSyncUrl(url, options = {}) {
     console.error(`> [ASTRO] fetch failed for ${url}:`, e.message);
     return { getResponseCode() { return 500; }, getContentText() { return ''; } };
   }
-  // Split on the sentinel. The body is everything before the FIRST
-  // sentinel (defensive — curl only writes one, but a corrupted
-  // write could in theory write two). The status code is the
-  // numeric token between the two sentinel halves.
-  const sentinelIdx = output.lastIndexOf(STATUS_SENTINEL);
-  if (sentinelIdx < 0) {
+  // Body = everything before the FIRST sentinel. Use indexOf (NOT
+  // lastIndexOf): curl's -w template writes TWO sentinels per response --
+  // lastIndexOf lands on the second, leaking the trailing sentinel
+  // chrome into the body and tripping JSON.parse with "after JSON" errors.
+  const sentinelIdx = output.indexOf(STATUS_SENTINEL);  if (sentinelIdx < 0) {
     // curl wrote nothing useful (e.g. empty body on a 304). Treat
     // as a 200 with empty body so the caller's `!== 200` branch
     // doesn't fire on what is actually a successful no-content.
@@ -134,7 +133,12 @@ function fetchSyncUrl(url, options = {}) {
   // Find the closing sentinel after the opening one. Walk forward
   // from `sentinelIdx` looking for the next occurrence of the
   // sentinel — that's where the status code ends.
-  const closeIdx = output.indexOf(STATUS_SENTINEL, sentinelIdx + STATUS_SENTINEL.length);
+  const closeIdxRaw = output.indexOf(STATUS_SENTINEL, sentinelIdx + STATUS_SENTINEL.length);
+  // Defensive fall-through: a corrupted curl write with only ONE sentinel
+  // would yield indexOf == -1; use output.length so parseInt reads the
+  // trailing status digits without relying on slice(..., -1) silently
+  // landing on a trailing newline byte.
+  const closeIdx = closeIdxRaw >= 0 ? closeIdxRaw : output.length;
   const statusCode = parseInt(output.slice(sentinelIdx + STATUS_SENTINEL.length, closeIdx), 10) || 200;
   // Body = everything before the opening sentinel. Trim trailing
   // `\r` and `\n` so CRLF-served responses (rare, but possible from

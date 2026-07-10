@@ -18,11 +18,22 @@ window.WEATHER_GEAR_CONFIG = {"thresholds":{"rain":{"advisoryMinPercent":20,"cri
 <script>
 window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveOffsetHrs":1,"dayWindowMaxHrs":18,"dayWindowActiveMaxHrs":10,"overnightActiveHrsPerDay":10,"overnightRestHrsPerDay":14},"intensity":{"rates":{"aerobic":{"hWR":8,"dWR":12,"hCR":10,"dCR":12},"standard":{"hWR":5,"dWR":8,"hCR":5.5,"dCR":7},"low":{"hWR":3.5,"dWR":5,"hCR":3.5,"dCR":4.5}}},"environment":{"tiers":[{"tempC":35,"envMult":1.5,"exclusive":false},{"tempC":28,"envMult":1.3,"exclusive":false},{"tempC":25,"envMult":1.1,"exclusive":true}]},"stressCal":{"thresholdEnvMult":1.3,"bonus":1},"electrolyte":{"intenseHeatEnvMult":1.4,"intenseHeatTabsPerL":2,"normalTabsPerL":1.5},"human":{"restWater":0.6,"restCal":1},"dog":{"restWater":0.9,"restCal":1.6},"consumables":{"kcalPerKg":4000,"electrolyteUnitKg":0.005}};
 </script>
+<!-- Phase 25 PR-F: focus-trap utility used by globalShowWebAppModal /
+     globalCloseWebAppModal below to keep keyboard focus inside the
+     modal until close. Loaded as an ESM module so the browser fetches
+     /js/focus-trap.mjs directly (Vite's /^\/js\// external regex leaves
+     this reference raw). The module's top-level side-effect
+     `window.FocusTrap = FocusTrap` exposes the class to the inline
+     script helpers below; ESM is naturally deferred, so opening
+     helpers that fire on user click after page load see it via
+     `window.FocusTrap`. -->
+<script type="module" src="/js/focus-trap.mjs"></script>
 <script>
   /**
-   * Client_Modals.html
+   * Client_Modals.html (Phase 25 PR-F focus-trap wiring)
    * Generic modal engine, menu handling, and interactive overlays.
    */
+
 
   function globalToggleGlobalMenu(event) {
     if (event) event.stopPropagation();
@@ -430,6 +441,18 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       bodyEl.innerHTML = content;
     }
     overlayEl.classList.remove('hidden');
+
+    
+    
+    
+    
+    
+    
+    
+    if (typeof window.FocusTrap === 'function' && !overlayEl.__focusTrap) {
+      overlayEl.__focusTrap = new window.FocusTrap(overlayEl);
+    }
+    if (overlayEl.__focusTrap) overlayEl.__focusTrap.activate();
   }
   window.globalShowWebAppModal = globalShowWebAppModal;
 
@@ -443,6 +466,15 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
       if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
       return; // Keep overlay open with reloaded Logic Manager
+    }
+
+    
+    
+    
+    const __closeOverlayEl = document.getElementById('webapp-modal-overlay');
+    if (__closeOverlayEl && __closeOverlayEl.__focusTrap) {
+      __closeOverlayEl.__focusTrap.deactivate();
+      delete __closeOverlayEl.__focusTrap;
     }
 
     document.getElementById('webapp-modal-overlay').classList.add('hidden');

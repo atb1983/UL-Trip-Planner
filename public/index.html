@@ -7,6 +7,26 @@
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
   <style>
     * { box-sizing: border-box; }
+    /* Phase 25 PR-E: bundled woff2 declarations replace the previous
+       Google Fonts <link> tags in Login/Forgot/Reset/Landing/landing.
+       Bundling gives us FOIT-free rendering (no network round-trip
+       before first paint) and removes the external 3rd-party request
+       (privacy + offline). See assets/fonts/README.md for the SIL OFL
+       attributions and verified SHA-256 hashes. */
+    @font-face {
+      font-family: 'Inter';
+      src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Outfit';
+      src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       --bg: #0b0f19;
       --card: #111a2e;
@@ -10735,8 +10755,16 @@ function globalRenderCalendarIconButton(name, dateStr, typeOrMetadata, zhr, dist
  * This provides a single point of entry for weather icons with "overlap" across the app.
  */
 function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null, extraStyles = "", isCountdown = false, daylightRemaining = "", tooltipHtml = "", extraClasses = "") {
-  // Force daytime emoji for the base to allow the overlay (Moon or Stopwatch) to be distinct
-  const emoji = globalGetWeatherEmoji(condition, false, temp);
+  // Force daytime emoji for the base to allow the overlay (Moon or Stopwatch) to be distinct.
+  // Phase 25 PR-N hotfix: defensive `typeof` guard. The canonical definition
+  // lives in Global_Core.html (assigned to window at line 880 + redundantly
+  // at 903). If that script fails to register window.globalGetWeatherEmoji
+  // (cold include, hot-reload race, network blip), the page would crash
+  // here. Fall back to a static sun/moon split so weather rendering still
+  // paints something instead of throwing.
+  const emoji = (typeof globalGetWeatherEmoji === 'function')
+    ? globalGetWeatherEmoji(condition, false, temp)
+    : (isNight ? '🌙' : '☀️');
   let iconHtml = globalRenderWeatherIconWithOverlay(emoji, isNight, size, extraStyles, isCountdown);
 
   if (tooltipHtml) {
@@ -18926,11 +18954,22 @@ document.addEventListener('click', (event) => {
   })();
 </script>
 
-  <script>
+  <!-- Phase 25 PR-F: focus-trap utility used by globalShowWebAppModal /
+     globalCloseWebAppModal below to keep keyboard focus inside the
+     modal until close. Loaded as an ESM module so the browser fetches
+     /js/focus-trap.mjs directly (Vite's /^\/js\// external regex leaves
+     this reference raw). The module's top-level side-effect
+     `window.FocusTrap = FocusTrap` exposes the class to the inline
+     script helpers below; ESM is naturally deferred, so opening
+     helpers that fire on user click after page load see it via
+     `window.FocusTrap`. -->
+<script type="module" src="/js/focus-trap.mjs"></script>
+<script>
   /**
-   * Client_Modals.html
+   * Client_Modals.html (Phase 25 PR-F focus-trap wiring)
    * Generic modal engine, menu handling, and interactive overlays.
    */
+
 
   function globalToggleGlobalMenu(event) {
     if (event) event.stopPropagation();
@@ -19338,6 +19377,18 @@ document.addEventListener('click', (event) => {
       bodyEl.innerHTML = content;
     }
     overlayEl.classList.remove('hidden');
+
+    // Phase 25 PR-F: trap keyboard focus inside the modal
+    // until close. Cached on the overlay element so a repeat
+    // open reuses the existing trap — the `__focusTrap`
+    // property + the trap.activate() idempotency guard keeps
+    // this safe against double-open, lazy-skeleton swap, and
+    // iframed dialogs (Dialog_SavedLocation etc.) loading into
+    // the same overlay.
+    if (typeof window.FocusTrap === 'function' && !overlayEl.__focusTrap) {
+      overlayEl.__focusTrap = new window.FocusTrap(overlayEl);
+    }
+    if (overlayEl.__focusTrap) overlayEl.__focusTrap.activate();
   }
   window.globalShowWebAppModal = globalShowWebAppModal;
 
@@ -19351,6 +19402,15 @@ document.addEventListener('click', (event) => {
       if (typeof window.invalidateLogicCache === 'function') window.invalidateLogicCache();
       if (typeof window.loadGearLogicManager === 'function') window.loadGearLogicManager();
       return; // Keep overlay open with reloaded Logic Manager
+    }
+
+    // Phase 25 PR-F: deactivate the focus trap BEFORE hiding so
+    // focus restoration lands on a still-mounted trigger element
+    // (the user's keyboard doesn't end up on <body> after close).
+    const __closeOverlayEl = document.getElementById('webapp-modal-overlay');
+    if (__closeOverlayEl && __closeOverlayEl.__focusTrap) {
+      __closeOverlayEl.__focusTrap.deactivate();
+      delete __closeOverlayEl.__focusTrap;
     }
 
     document.getElementById('webapp-modal-overlay').classList.add('hidden');
@@ -29697,6 +29757,43 @@ window.process = process;
       background: rgba(17, 25, 40, 0.85);
     }
   </style>
+  <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
+       Re-binds window.X IF the canonical script failed to load (mid-script syntax
+       error, hot-reload race, network blip), so the remaining 6 unguarded callers
+       (Client_MissionSetup.html:469, SituationReportView.mjs:102,
+       SituationReportPresenter.mjs:327/616/839) don't throw
+       "globalGetWeatherEmoji is not defined". One polyfill-point covers all
+       call sites without per-callsite typeof bloat. Mirrors the canonical
+       behavior 1:1 so the fallback is invisible in normal operation. The
+       re-bind only fires when `typeof window.X !== 'function'`, so the
+       canonical definition (which already assigns the same function to
+       window) is never overwritten when it loaded correctly. -->
+  <script>
+    if (typeof window.globalGetWeatherEmoji !== 'function') {
+      window.globalGetWeatherEmoji = function (condition, isNight, temp) {
+        const c = String(condition || '').toLowerCase();
+        if (c.includes('thunderstorm')) return '⛈️';
+        if (c.includes('rain') || c.includes('drizzle')) return '🌧️';
+        if (c.includes('snow')) return '❄️';
+        if (temp !== null && temp <= 10) return '🧊';
+        if (c.includes('clear') || c.includes('sun')) return isNight ? '🌙' : '☀️';
+        if (c.includes('cloud')) return '☁️';
+        if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
+        return isNight ? '🌙' : '🌡️';
+      };
+    }
+    if (typeof window.globalIsNight !== 'function') {
+      window.globalIsNight = function (w) {
+        if (!w || !w.dt) return false;
+        return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
+      };
+    }
+    if (typeof window.globalGetWeatherBackground !== 'function') {
+      window.globalGetWeatherBackground = function (condition) {
+        return (window.APP_URLS && window.APP_URLS.ASSETS && window.APP_URLS.ASSETS.WEATHER_DEFAULT) || '';
+      };
+    }
+  </script>
 </body>
 
 </html>
