@@ -668,7 +668,115 @@ Phase 2 (later):
 
 ---
 
-## 9. Implementation Roadmap
+## 9. Code Organization — SOLID Refactor Inventory
+
+> **Status:** 📋 DEFERRED-PLAN. Tracks the breakdown of monolithic "god files" into testable, single-responsibility modules. See also `server/migration-plans/pain-points-1-7.md` for related legacy cleanup.
+
+The application has accumulated files that violate **Single Responsibility** (SRP — multiple unrelated domains in one file) and **Interface Segregation** (ISP — too many `window.*` globals leaking out). The goal is to map each top offender to concrete extract targets before any module is split, so the refactor stays scoped and test-driven.
+
+### 9.1 The Top God-File Inventory
+
+A file is flagged "god-tier" when it has both **≥2,000 lines AND ≥20 distinct top-level callable symbols** (`window.X = fn` + function declarations). The "Mostly HTML" row is flagged for a different reason — script + inline-style sprawl, not JS class size.
+
+| God File | Lines | Symbol mix | Status | Extract targets (SRP) |
+|---|---:|---|---|---|
+| `Component_AllGearManager.html` | **4,107** | 55 globals (52 `window.*` + 3 fn) | god-tier | `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` |
+| `Component_LogicTuner.html` | **3,221** | 63 globals (47 `window.*` + 16 fn) | god-tier | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` |
+| `Dialog_SavedLocation.html` | 3,200 | 2 fn + mostly inline markup | HTML god | Lift UI state out of markup into `savedLocationView.js` |
+| `server/server.js` | 2,854 | ~43 prod RPC + 20 Phase-32 stubs ≈ 63 `context.X` attachments · 40 Express routes | god-tier | `routes/` · `rpc/dispatcher.js` · `rpc/migrationStubs.js` · `rpc/handlers/<domain>/` |
+| `GearLogicManagerComponent.mjs` + `.js` | 2,706 × 2 | **mirror pair (DRY violation)** | dup | Deduplicate to one SOT (`.mjs`); retire the `.js` mirror |
+| `Client_Journal.html` | 2,482 | 31 globals | god-tier | `journalWizard.js` · `journalDraft.js` · `journalShare.js` · `journalHistory.js` |
+| `Component_Preferences.html` | 1,955 | many globals | god-tier | `userPreferencesStore.js` · `themeToggle.js` |
+| `SituationReportView.mjs` | 1,945 | view layered | mixed | Split SIT-REP rendering from scoring math |
+| `Client_Modals.html` | 1,834 | 20 globals | god-tier | Keep modal-opener orchestration; extract duplicated body concerns (auth/profile/share) |
+| `Styles.html` | 2,915 | pure CSS | out-of-scope | *(tracked under Section 4 — Theme System)* |
+
+> **Heuristic for the next sweep:** `grep -cE '^\s*window\.[A-Z]\w+\s*=\s*function'` per file. If the count is ≥ 20, the file is a god-tier candidate and SRP is almost certainly violated. Run against the whole tree before each Phase-8 refactor.
+
+### 9.2 Drift Prevention
+
+To prevent reconcentration after extraction:
+
+1. **Line ceilings** — enforce `eslint max-lines` per file (≈600 for HTML component files; ≈400 for `.mjs` modules). Add an `npm run lint:size` script that fails CI on violation.
+2. **Globals ceiling** — CI grep script flags any file that adds a new `window.X` outside an explicit allowlist in `eslint.config.mjs`. Allowlist excludes `Client_*` orchestration files; counts of accidental `window.X` in `Component_*` files drive the table above.
+3. **Mirror-pair detection** — fail CI if any `.mjs` and `.js` for the same component diverge beyond a tolerance of `0` lines (harness in `scripts/check-mirror-pairs.mjs`; the post-Phase-22 migration has been a recurring offender).
+
+### 9.3 Test Coverage Strategy
+
+Each extraction changes the test surface. As logic exits `.html` scriptlets into pure `.js` / `.mjs`:
+
+- **Unit-test on extraction day.** New pure domain functions (e.g., `gearValidator`, `filterEngine`) ship with corresponding `.tests.js` next to them, run via `node --test`.
+- **Reduce E2E burden.** Move validation logic out of Playwright E2E (slow, brittle) into fast local Node assertions on the decoupled module.
+- **Mirror-pair fixation = test consolidation.** When `GearLogicManagerComponent.{js,mjs}` collapses to one, the duplicate test files also collapse.
+
+### 9.4 Recommended First Extraction & Audit Infrastructure
+
+Three concrete steps in leverage order. **Do A first** to prove the SRP-extraction pattern works on a benign leaf node; **then codify** the guards in B so the next extractions inherit working CI rails; **then automate** §9.1 with C so the inventory never goes stale.
+
+#### A. First concrete extraction (proof-of-pattern)
+
+Pick **one** extract target from §9.1 and ship it as a paired `.mjs` + `.tests.js`:
+
+- `gearValidator.js` + `gearValidator.tests.js` — pure domain function over gear library data
+- `filterEngine.js` + `filterEngine.tests.js` — pure domain function over gear library + user filters
+
+Both extractions are **lowest risk**: the source data flows are local (no RPC), the function signatures are pure (no side effects), and the existing call sites can be migrated in one symbol-level rename once the test suite is green.
+
+Why these two first: they are **leaf-node SRP extractions** (no mutual dependencies, no dependencies on anything else inside `Component_AllGearManager.html` beyond their input args). This proves the §9.3 test strategy works before tackling anything that touches `window.*` or server calls.
+
+**Pre-extraction checklist** (per function unit) before moving a `Component_*.html` body into a standalone `.mjs`:
+
+- [ ] No `window.*` READS beyond a small allowlist (e.g. `window.GEAR_DATA` for read-only fixtures) — any other read is an implicit coupling that breaks in tests.
+- [ ] No DOM access (`document.querySelector`, `document.addEventListener`, etc.) — parametrize via injected refs.
+- [ ] No mutation of closer-captured top-level state.
+- [ ] PURE: body has no observable side effects beyond its return value.
+- [ ] After the extraction, verify via `npm run audit:god-files` that the source file's line count and globals count both drop below the §9.1 thresholds, and the new `.mjs` is well under 400 lines.
+
+#### B. Drift prevention infrastructure (codify the rules from §9.2)
+
+Wire the three §9.2 mechanisms as actual CI gates:
+
+1. **`scripts/check-mirror-pairs.mjs`** — fail CI if any pair of `.mjs` + `.js` for the same logical component diverges beyond 0 lines (or beyond a documented tolerance). Reusable for ALL existing mirror pairs: `GearLogicManagerComponent`, `Component_Inspiration.{js,mjs}`, etc. Drop this script into the same `npm run check:all` script that runs lint + tests.
+2. **`eslint.config.mjs` `max-lines` rule** — per file-class ceilings: ≈600 for HTML component files, ≈400 for `.mjs` modules. The current `eslint.config.mjs` has empty `rules: {}` per file-block (intentionally so lint doesn't fail-loud on the 1000+ pre-existing issues) — this is the natural extension point once the god-file extraction work begins producing measurable shrink.
+3. **CI grep guard for new `window.X` declarations** outside an explicit allowlist. Lives in `eslint.config.mjs` as a `no-restricted-globals`-style rule with file-targeted overrides: `Client_*` orchestration files are allowlisted; accidental additions inside `Component_*` files block merge with a "you added a new global symbol" PR-comment hook.
+
+Once all three guards land, any new accidental god-file growth fails CI at PR time.
+
+#### C. Periodic re-audit (keep §9.1 honest)
+
+Add `npm run audit:god-files` so the §9.1 inventory never goes stale:
+
+```js
+// scripts/audit-god-files.mjs (future)
+import { execSync } from 'node:child_process';
+import { readdirSync, statSync } from 'node:fs';
+
+const ROOTS = ['Component_', 'Client_', 'Dialog_', 'server/server.js', 'GearLogicManagerComponent'];
+const rows = [];
+for (const entry of readdirSync('.')) {
+  if (!ROOTS.some(r => entry.startsWith(r) || entry === r)) continue;
+  if (!statSync(entry).isFile()) continue;
+  const lines   = +execSync(`wc -l < ${entry}`).toString().trim();
+  const globals = +execSync(`grep -cE '^\\s*window\\.[A-Z]\\w+\\s*=\\s*function' ${entry}`).toString().trim() || 0;
+  if (lines >= 2000 || globals >= 20) rows.push({ file: entry, lines, globals });
+}
+console.table(rows.sort((a, b) => b.lines - a.lines));
+```
+
+Wire into `package.json` alongside the existing `lint` / `build` scripts. Run weekly in CI; pipe output into the §9.1 table on every doc-build so the human-readable doc stays automatically consistent with the source of truth.
+
+### 9.5 Adjacent Code-Organization Concerns ("Similar" Smells)
+
+God files are the headline SRP violation, but the same diagnostic lens applies to four smaller categories. Each is a multi-PR effort; flag with new Phase-8 rows (8g–8j below) when prioritising — but they don't block the §9.4 work above.
+
+- **Test coverage gaps.** Several utils (`localStorage` adapter, `globalShowToast`, `globalShowErrorOverlay`) are referenced from 20+ files (§1.2 deferred plan) but never directly tested; failure modes surface only via Playwright E2E (slow, brittle). Apply the §9.3 "unit-test on extraction day" rule project-wide, not just for god-file extractions.
+- **Error handling consistency.** `globalHandleGlobalError`, `globalShowErrorOverlay`, `globalShowReportBugDialog`, `globalSubmitBugReport` appear to be redefined across `Global_Core.html` AND `Client_System.html` (DRY violation). One canonical error pipeline (server side: `server/server.js` error envelope at line 2721; client side: `Global_Core.html` toast + overlay) + clear re-export semantics would prevent future divergence.
+- **Storage hygiene.** Beyond the §1.2 / Phase 25 PR-B/C `localStorage` adapter plan, the `localStorage.getItem('...')`/`setItem('...')` calls sprinkled across 20+ files imply an implicit key-namespace contract. Codifying the namespace map (e.g., `trip_dialed_*` prefix for user-scoped data, `insp_*` for inspiration cache, `journal_*` for draft state) inside the adapter is SRP-friendly follow-up.
+- **Window namespace surface (meta-ISP).** The ~150+ `window.X` declarations across all `Component_*.html` files form an implicit public API surface. Grouping them into a single signature document (or a typed `.d.ts`-like index) would apply Interface Segregation at the meta-level — future devs know exactly which `window.X` symbols are public-API vs. accidental leaks. Combined with §9.4.B rule 3, this becomes enforceable.
+
+---
+
+## 10. Implementation Roadmap
 
 | Phase | Deliverable                                                              | Effort | Blocker for        |
 | ----- | ------------------------------------------------------------------------ | ------ | ------------------ |
@@ -683,6 +791,16 @@ Phase 2 (later):
 | 7a    | Dark mode (auto via `prefers-color-scheme`)                              | 0.5 d  | User pref toggle   |
 | 7b    | Second locale (`es.json`) to prove i18n works                            | 1 day  | More locales       |
 | 7c    | Background sync for trip drafts                                          | 2 days | True offline UX    |
+| 8a    | Decompose `Component_AllGearManager.html` → 4 modules (+ drop 55-globals leak) | 3 days | unit-testability   |
+| 8b    | Consolidate `GearLogicManagerComponent.{js,mjs}` mirror + decompose      | 3 days | DRY + SRP          |
+| 8c    | Decompose `server/server.js` → routes + RPC dispatcher + RPC handlers     | 2 days | SRP + handler tests|
+| 8d    | `scripts/check-mirror-pairs.mjs` — fail CI on `.mjs`/`.js` mirror divergence | 1 day | §9.2 rule #3 materialized |
+| 8e    | `eslint.config.mjs` `max-lines` per file-class + `window.X` allowlist guard | 1 day | §9.2 rules #1 + #2 materialized |
+| 8f    | `npm run audit:god-files` script that regenerates §9.1 table from grep   | 0.5 d | keeps §9.1 inventory honest |
+| 8g    | Audit error-handler DRY (`globalHandleGlobalError` etc. duplicated across `Global_Core.html` + `Client_System.html`) | 1 day | §9.5 category #2 |
+| 8h    | File-namespace map for `localStorage` keys (codify `trip_dialed_*`, `insp_*`, `journal_*` prefixes inside the adapter) | 0.5 d | §9.5 category #3 |
+| 8i    | Single-window-API signature doc (or typed `.d.ts`-like index of all public `window.X` symbols) | 0.5 d | meta-ISP enforceability |
+| 8j    | Sweep utils lacking `.tests.js` (per §9.5 "test coverage gaps" rule)       | 2 days | retroactive parity with §9.3 |
 
 **Total phase 6: ~10 days of focused work. The wins are large:**
 - One source of truth for config (no more "I forgot to update the
@@ -693,7 +811,7 @@ Phase 2 (later):
 
 ---
 
-## 10. Open Questions for the User
+## 11. Open Questions for the User
 
 1. **Is dark mode auto + manual toggle the right priority**, or do you
    want the user-pref toggle from day one (and skip `prefers-color-scheme`)?
@@ -710,7 +828,7 @@ Phase 2 (later):
 
 ---
 
-## 11. Cross-References
+## 12. Cross-References
 
 - `PROJECT_GUIDELINES.md` — project's coding style + testing rules.
 - `Config.mjs` — currently houses the JSON5 mirror that this doc says
