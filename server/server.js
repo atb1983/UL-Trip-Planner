@@ -1317,6 +1317,50 @@ async function startServer() {
     //  The VM runs in `node:vm` with `shimContext` as the global object,
     //  so the same property assignment lands on both surfaces.
 
+    // Phase 26 PR-N: bridge the GLOBAL_<X> client-side helpers that bare server-side
+    // .mjs identifiers reference. Three .mjs files (AstroEvaluator.mjs,
+    // SituationReportPresenter.mjs, SituationReportView.mjs) call
+    // `globalGetWeatherEmoji(...)` as a bare identifier — they resolve through Node's
+    // ESM globalThis at call time, and on the server no canonical AppGlobals.js
+    // populates that global. Without a stub the call surfaces as
+    //   { error: "globalGetWeatherEmoji is not defined",
+    //     message: "globalGetWeatherEmoji is not defined" }
+    // from the Phase 18.2 ErrorHandler bridge. We mirror the body of the
+    // canonical Global_Core.html:869 function so the server output stays
+    // string-identical to the browser output.
+    //
+    // Unicorn emoji codes are written as \uXXXX escapes (pure ASCII in source)
+    // so the heredoc/Python tooling chain won't mangle them; the runtime
+    // string is byte-equal to the raw emoji character.
+    if (typeof context.globalGetWeatherEmoji !== 'function') {
+      const globalGetWeatherEmoji = (condition, isNight = false, temp = null) => {
+        const c = (condition || "").toLowerCase();
+        if (c.includes("thunderstorm")) return "\u26c8\ufe0f"; // thunderstorm cloud
+        if (c.includes("rain") || c.includes("drizzle")) return "\ud83c\udf27\ufe0f"; // cloud with rain
+        if (c.includes("snow")) return "\u2744\ufe0f"; // snowflake
+        if (temp !== null && temp !== undefined && Number(temp) <= 10) return "\ud83e\uddca"; // ice cube
+        if (c.includes("clear") || c.includes("sun")) return isNight ? "\ud83c\udf19" : "\u2600\ufe0f"; // moon / sun
+        if (c.includes("cloud") || c.includes("overcast")) return "\u2601\ufe0f"; // cloud
+        if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "\ud83c\udf2b\ufe0f"; // fog
+        return isNight ? "\ud83c\udf19" : "\ud83c\udf21\ufe0f"; // moon / thermometer
+      };
+      context.globalGetWeatherEmoji = globalGetWeatherEmoji;
+      globalThis.globalGetWeatherEmoji = globalGetWeatherEmoji;
+    }
+
+    // Phase 26 PR-N: companion stub for globalEnrichLocationMetadata. Same
+    // .mjs-bare-identifier pattern — SituationReportPresenter.mjs:619 calls
+    // `Object.assign(locationDetails, globalEnrichLocationMetadata(name))`
+    // and would crash identically the moment the emoji stub fix lands.
+    // Identity stub is sufficient: only `name` is consumed downstream in
+    // the current RPC paths (region/countryCode are not yet threaded to
+    // caller-visible surfaces).
+    if (typeof context.globalEnrichLocationMetadata !== 'function') {
+      const globalEnrichLocationMetadata = (name) => ({ name: name || "" });
+      context.globalEnrichLocationMetadata = globalEnrichLocationMetadata;
+      globalThis.globalEnrichLocationMetadata = globalEnrichLocationMetadata;
+    }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy
