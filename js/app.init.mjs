@@ -1,6 +1,9 @@
 /**
  * App Initialization
- * Checks for required data and shows import dialog if needed
+ * Boot-time gear-data auto-gate was removed when /api/import/status
+ * was deleted (was Google Sheet status probe post-GAS→MongoDB
+ * migration). Import is now user-triggered via ImportDialog.show or
+ * quickImportDemo below.
  *
  * ── Phase 1C: ESM migration ─────────────────────────────────────────
  * This is the third .js → .mjs migration. Previously it was
@@ -48,39 +51,18 @@ export const AppInit = {
 
     console.log('🚀 Initializing Trip Dialed...');
 
-    try {
-      // Check if gear data exists
-      await this.checkGearData();
+    // Boot-time gear-data check was REMOVED here when the legacy
+    // /api/import/status endpoint was deleted (it queried Google Sheet
+    // status which is no longer relevant after the GAS→MongoDB
+    // migration). The auto-gate that flipped `status.hasData === false`
+    // into a forced ImportDialog on every fresh app load is gone: the
+    // endpoint is gone, and on a brand-new account the gate would
+    // always fail until the user manually clicked import anyway. Users
+    // can still trigger an import via window.ImportDialog.show (called
+    // from showImportDialog() below) or window.AppInit.quickImportDemo().
 
-      this.initialized = true;
-      console.log('✅ App initialization complete');
-    } catch (error) {
-      console.error('❌ App initialization failed:', error);
-    }
-  },
-
-  /**
-   * Checks if gear data is available
-   */
-  async checkGearData() {
-    try {
-      // Try to check import status
-      if (typeof window.API !== 'undefined' && window.API.ImportAPI) {
-        const status = await window.API.ImportAPI.checkStatus();
-
-        if (!status.hasData) {
-          console.warn('⚠️  Gear data not found, showing import dialog');
-          this.showImportDialog();
-        } else {
-          console.log(`✅ Gear data found (last updated: ${status.lastUpdated})`);
-        }
-      } else {
-        console.warn('⚠️  ImportAPI not available, skipping gear data check');
-      }
-    } catch (error) {
-      console.warn('⚠️  Could not check gear data status:', error.message);
-      // Don't block app startup if check fails
-    }
+    this.initialized = true;
+    console.log('✅ App initialization complete');
   },
 
   /**

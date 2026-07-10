@@ -1,7 +1,7 @@
 /**
  * MissionPlanner: Core Domain Logic and Score Calculation
  */
-class MissionPlanner {
+var MissionPlanner = class MissionPlanner {
   constructor(repo, userSettings = {}) {
     this.repo = repo;
     this.userSettings = userSettings;
@@ -365,7 +365,7 @@ class MissionPlanner {
     });
     return uniqueList;
   }
-}
+};
 
 /**
  * Core Evaluation Logic

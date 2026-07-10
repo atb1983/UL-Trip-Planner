@@ -1,7 +1,7 @@
 /**
  * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
  */
-const GearLogicManagerComponent = {
+var GearLogicManagerComponent = {
   /**
    * Renders the Gear Logic Manager table for the Settings UI.
    * @param {Array<Object>} rules - An array of gear logic rules.

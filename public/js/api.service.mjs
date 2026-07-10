@@ -229,13 +229,6 @@ export const ImportAPI = {
    */
   async loadDemo() {
     return apiRequest('/import/demo', 'POST');
-  },
-
-  /**
-   * Check import status
-   */
-  async checkStatus() {
-    return apiRequest('/import/status', 'GET');
   }
 };
 

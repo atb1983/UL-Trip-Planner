@@ -1270,6 +1270,57 @@ async function startServer() {
     globalThis.ServiceRegistry = ServiceRegistry;
     console.log('[Phase 18] ServiceRegistry bridge wired: getGearRepository → context.GearRepositoryInstance, getMissionPlanner → context.MissionPlanner || stub — unblocks GearLogicService.js / MissionPlanner.js / SituationReportPresenter.js classic-script consumers');
 
+    // Phase 18.1: extend the ServiceRegistry bridge so MissionPlanner.js's
+    // bare `ServiceRegistry.getAstroEventsService()` read (line ~61) resolves.
+    // AstroEventsService.mjs (loaded via MIGRATED_FILES loop below) is the
+    // canonical replacement. No-op stub fallback preserves MissionPlanner's
+    // existing null-safety (`astroData.events || { events: [] }`) so a
+    // future regression that lands AstroEventsService elsewhere won't
+    // crash the planner — it just yields an empty events array.
+    context.ServiceRegistry.getAstroEventsService = () => context.AstroEventsService || { fetchEvents: () => ({ events: [] }) };
+    globalThis.ServiceRegistry.getAstroEventsService = context.ServiceRegistry.getAstroEventsService;
+    console.log('[Phase 18.1] ServiceRegistry.getAstroEventsService wired → context.AstroEventsService || no-op stub — unblocks MissionPlanner.js line 61 astroData load');
+
+    // Phase 18.2: bridge the bare-identifier helpers AppGlobals.js used to
+    // expose at module-load time. Two helpers, both deleted with AppGlobals.
+    //   - `CommonUtils.normalizeGearName` — consumed by
+    //     MissionPlanner.js's `_compileFinalGearList` lines 96/307/309 and
+    //     by SituationReportPresenter.js's rendering paths. Without it,
+    //     plan() throws on its FIRST gear-list compile and getGearData's
+    //     wrapper can't recover.
+    //   - `ErrorHandler.format(e)` — referenced by WeatherCoordinator.js
+    //     (line 11) and any legacy classic-script try/catch. We provide
+    //     a minimal shim matching the AstroEventsPresenter/SavedLocations
+    //     .mjs envelope ({error, message}) so `if (r.error)` checks on the
+    //     client side resolve correctly.
+    // The normalization regex `[^a-z0-9]` strips every non alnum so gear
+    // names with emojis/parens/hyphens ("Rain Jacket (Light)" or "First
+    // Aid Kit 🩹") fold to the same compact form. This matches what the
+    // legacy AppGlobals CommonUtils helper produced.
+    const CommonUtils = {
+      normalizeGearName(name) {
+        return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      }
+    };
+    context.CommonUtils = CommonUtils;
+    globalThis.CommonUtils = CommonUtils;
+    const ErrorHandler = {
+      format(e) {
+        const message = (e && typeof e.message === 'string') ? e.message
+          : (typeof e === 'string' ? e
+          : 'An unknown error occurred.');
+        // Two-field envelope covers BOTH client consumption shapes:
+        //   * `if (r.error)` truthy check (Dialog.html line ~315,
+        //     Client_MissionSetup.html .catch handler at ~754)
+        //   * `r.error` displayed inline (Client_MissionSetup.html globalDraw
+        //     directly prints the string)
+        return { error: message, message };
+      }
+    };
+    context.ErrorHandler = ErrorHandler;
+    globalThis.ErrorHandler = ErrorHandler;
+    console.log('[Phase 18.2] AppGlobals.js bare-identifier bridges installed: CommonUtils.normalizeGearName (MissionPlanner.js + SituationReportPresenter.js), ErrorHandler.format (WeatherCoordinator.js + classic catch paths)');
+
     // Phase 16: mirror the Phase-4 GearRepository instance pattern for
     // FavoritePlacesRepository so the new globalOpenBucketListModal +
     // getFavoritePlaces real impls (added in the safety-net block below)
@@ -2041,9 +2092,115 @@ async function startServer() {
       context.getUserProfileStats = getUserProfileStats;
       globalThis.getUserProfileStats = getUserProfileStats;
       console.log('[Phase 19] getUserProfileStats: real server-side impl wired (4 parallel counts: engineRulesCount via gear_logic_rules.countDocuments({section: $in: clothing/sleep}), tripsCount via trip_logs.countDocuments, favoritesCount via FavoritePlacesRepositoryInstance.getAll().length, gearCount via GearRepositoryInstance.getGearLibraryFull().length)');
+    // 11) getGearData — Phase 21 backfill: convert
+    //     `RPC Method 'getGearData' not available on the server runtime`
+    //     into a real server-side impl. Allowlisted in
+    //     server/rpc-schemas.js line ~231 as `permissive` and flagged
+    //     by the inline TODO as "the single most-called legacy
+    //     endpoint". Real impl (NOT a stub) — the response shape is a
+    //     structured JSON object that `Client_MissionSetup.html →
+    //     globalDraw(r, targetTab)` iterates (weather / clothing /
+    //     sleep / dog / totalList / weight / briefing / ...) so a
+    //     placeholder string would break every consumer.
+    //
+    //     Arc:
+    //       1) Pre-validate. If `params` is missing or has neither a
+    //          non-empty cityInput nor a numeric lat/lon pair, throw
+    //          'Please enter a destination to fetch the forecast.' —
+    //          the user-visible string Dialog.html line ~274 records as
+    //          the historical server pre-flight message. Throwing
+    //          pre-MissionPlanner keeps a 0-arg RPC from cascading into
+    //          a TypeError inside MissionPlanner.plan (`params.cityInput`
+    //          is read unconditionally at line 25).
+    //       2) Defensive default-fill (activity / manualTemp /
+    //          weatherMode / sleepMode / duration / userCount /
+    //          petCount / clientOverrides / clientSettings /
+    //          clientPackedState). MissionPlanner.plan is tough against
+    //          partial params in some places and brittle in others
+    //          (e.g. `activity.toLowerCase()` at line 56 throws on
+    //          null), so collapsing here is safer than letting it throw
+    //          into the catch.
+    //       3) Defensive bridge-checks for MissionPlanner /
+    //          GearRepositoryInstance / ErrorHandler — should never
+    //          trigger (Phase 18 wired ServiceRegistry, Phase 4 wired
+    //          gear repo, loadScripts() loaded MissionPlanner) but
+    //          bailing here is better than a TypeError caught inside
+    //          planner.plan() and forwarded as `{error: 'Cannot read
+    //          properties of undefined ...'}` pointing the diagnostic
+    //          at the wrong layer.
+    //       4) Fresh `new context.MissionPlanner(repo, {})` per request.
+    //          userSettings is `{}` because legacy AppGlobals.getGearData
+    //          passed an empty object. Planner holds no request-scoped
+    //          mutable state outside `plan()`.
+    //       5) `await planner.plan(safeParams, !!safeParams.forceRefresh)`.
+    //          MissionPlanner.plan returns `finalResult` (weather,
+    //          clothing, sleep, dog, totalList, weight, briefing from
+    //          SituationReportPresenter.prepare, nutritionMeta,
+    //          gearCategories, theme, thresholds, ...) — exactly the
+    //          shape `globalDraw(r, targetTab)` walks. The Phase 18.2
+    //          ErrorHandler + CommonUtils bridges ensure inner dialog-
+    //          catch paths (WeatherCoordinator, dialog presenters) and
+    //          the gear-list normaliser don't surface as TypeErrors.
+    //          The Phase 18.1 ServiceRegistry bridge keeps
+    //          `getAstroEventsService()` resolvable so MissionPlanner's
+    //          astroData load doesn't throw.
+    //       6) On ANY thrown error, return `context.ErrorHandler.format(e)`
+    //          so the client sees `{ error: '<message>', message:
+    //          '<message>' }` and surfaces the 🚨 SERVER ERROR overlay.
+    //          Detail → console.warn only — never tangled into the
+    //          response body.
+    if (typeof context.getGearData !== 'function') {
+      const getGearData = async (params = {}) => {
+        try {
+          if (!params || typeof params !== 'object' || Array.isArray(params)) {
+            throw new Error('Please enter a destination to fetch the forecast.');
+          }
+          const hasCity = typeof params.cityInput === 'string' && params.cityInput.trim().length > 0;
+          const hasCoords = typeof params.lat === 'number' && typeof params.lon === 'number';
+          if (!hasCity && !hasCoords) {
+            throw new Error('Please enter a destination to fetch the forecast.');
+          }
+          const safeParams = {
+            ...params,
+            activity: params.activity || 'Hiking 🎾',
+            manualTemp: params.manualTemp || 'gt18',
+            weatherMode: params.weatherMode || 'live',
+            sleepMode: params.sleepMode || context.SLEEP_MODE_COMFORT || 'comfort',
+            duration: typeof params.duration === 'number' && params.duration > 0 ? params.duration : 24,
+            userCount: typeof params.userCount === 'number' ? params.userCount : 1,
+            petCount: typeof params.petCount === 'number' ? params.petCount : (params.dogComing ? 1 : 0),
+            clientOverrides: (params.clientOverrides && typeof params.clientOverrides === 'object' && !Array.isArray(params.clientOverrides))
+              ? params.clientOverrides : {},
+            clientSettings: (params.clientSettings && typeof params.clientSettings === 'object' && !Array.isArray(params.clientSettings))
+              ? params.clientSettings : {},
+            clientPackedState: (params.clientPackedState && typeof params.clientPackedState === 'object' && !Array.isArray(params.clientPackedState))
+              ? params.clientPackedState : {}
+          };
+          if (typeof context.MissionPlanner !== 'function') {
+            throw new Error('MissionPlanner is not available on the server runtime. The migration may be incomplete.');
+          }
+          if (!context.GearRepositoryInstance) {
+            throw new Error('GearRepository is not available on the server runtime. The migration may be incomplete.');
+          }
+          if (typeof context.ErrorHandler !== 'object' || typeof context.ErrorHandler.format !== 'function') {
+            throw new Error('ErrorHandler is not available on the server runtime. The migration may be incomplete.');
+          }
+          const planner = new context.MissionPlanner(context.GearRepositoryInstance, {});
+          const result = await planner.plan(safeParams, !!safeParams.forceRefresh);
+          return result;
+        } catch (e) {
+          console.warn('[Phase 21] getGearData failed:', (e && e.message) || String(e));
+          return context.ErrorHandler.format(e);
+        }
+      };
+      context.getGearData = getGearData;
+      globalThis.getGearData = getGearData;
+      console.log('[Phase 21] getGearData: real server-side impl wired (MissionPlanner.plan + GearRepositoryInstance + ErrorHandler envelope; relies on Phase 18.1 ServiceRegistry.getAstroEventsService + Phase 18.2 CommonUtils.normalizeGearName + ErrorHandler.format bridges)');
     }
 
-    console.log(`[Phase 6/13/14/15/16/17/19/20] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17/18/20: GearLogicService.mjs + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier]); getUserProfileStats (Phase 19: 4 parallel counts)); GearLogicService migrated classic.js → .mjs (Phase 20: SLEEP_MODE_COMFORT imported from Config.mjs, getAlternatives + getLogicManagerHtml dropped as dead code) — 3 stubs + 7 real impls total`);
+    }
+
+    console.log(`[Phase 6/13/14/15/16/17/19/20/21] Installed 3 safety-net stubs (getLastUpdatedTimestamp, hasUserGearData, getLastMissionState); real server-side impls: showAstroEventsDialog (Phase 15: AstroEventsPresenter + renderTemplate); showLunarPhaseDialog + globalOpenBucketListModal + getFavoritePlaces (Phase 16: LunarPhasePresenter / Dialog_SavedLocation + renderTemplate / FavoritePlacesRepository.getAll); getGearLogicHtml + getAllGearHtml (Phase 17/18/20: GearLogicService.mjs + GearLogicManagerComponent.render / GearRepositoryInstance.getGearLibraryFull + Component_AllGearManager.render [legacy identifier]); getUserProfileStats (Phase 19: 4 parallel counts)); GearLogicService migrated classic.js → .mjs (Phase 20: SLEEP_MODE_COMFORT imported from Config.mjs, getAlternatives + getLogicManagerHtml dropped as dead code); getGearData (Phase 21: MissionPlanner.plan + GearRepositoryInstance + ErrorHandler envelope + Phase 18.1/18.2 bridges for ServiceRegistry.getAstroEventsService / CommonUtils.normalizeGearName / ErrorHandler.format) — 3 stubs + 8 real impls total`);
 
     app.listen(port, () => {
       console.log(`Server is running at http://localhost:${port}`);

@@ -1,7 +1,7 @@
 /**
  * Component_AllGearManager: Encapsulates the UI logic for rendering the Master Gear Library table.
  */
-const Component_AllGearManager = {
+var Component_AllGearManager = {
   /**
    * Renders the Master Gear Library table.
    * @param {Array<Object>} items - An array of gear library items.
