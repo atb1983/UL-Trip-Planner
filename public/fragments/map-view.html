@@ -267,62 +267,48 @@
 (function () {
   'use strict';
 
-  
-  
-  
-  
-  
-  
-  
-  
-  // Phase 25 PR-N timing fix: wrap window.MAP_CONFIG in a Proxy that
-  // re-reads on each property access. The MapView component is included
-  // via `<?!= include('Component_MapView') ?>` as a CLASSIC (non-module)
-  // <script> from the parent HTML — classic scripts run synchronously
-  // at HTML parse time, while Config.mjs loads as `<script type="module">`
-  // which is deferred. So at IIFE init time, window.MAP_CONFIG is still
-  // undefined even when the Config.mjs byte payload is cached. The
-  // original eager-read below would capture the empty-fallback object,
-  // causing the diagnostic to false-positive "tiles empty" and the
-  // runtime to silently degrade (zero overlay toggles, default OSM tile,
-  // no overlay data). This Proxy re-reads window.MAP_CONFIG on every
-  // `config.X` dereference so the closure's snapshot can never lag the
-  // live populated state.
-  const _liveMapConfig = () => (typeof window !== 'undefined' && window.MAP_CONFIG)
-    || (typeof getMapConfig === 'function' ? getMapConfig() : null)
-    || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
-  const config = new Proxy({}, {
-    get(_target, prop) {
-      const live = _liveMapConfig();
-      const v = (live != null) ? live[prop] : undefined;
-      // tiles / overlays are iterated as .length + .find/.forEach
-      // downstream; fall back to a stable empty array (not undefined)
-      // when window.MAP_CONFIG hasn't populated yet, so no consumer
-      // crashes on `Cannot read properties of undefined (reading 'length')`.
-      if (v === undefined && (prop === 'tiles' || prop === 'overlays')) return [];
-      return v;
-    }
-  });
+  // Phase 27 PR-N: dropped the Phase 25 `new Proxy({}, ...)` wrapper. The
+  // runtime functions further below (ensureMap, createBaseLayer,
+  // renderOverlayToggles, toggleOverlay, refreshEnabledOverlays,
+  // renderSingleMarker, orsKey, fetchRoute, geocodeStart) all fire from
+  // USER INTERACTION — a map button click, an overlay toggle, a manual
+  // geocode — which happens long AFTER Config.mjs's `<script type="module">`
+  // body has executed (HTML spec: module scripts run AFTER parse, classic
+  // scripts run during parse, user interaction fires after both). So each
+  // function calls getConfig() at its entry and reads window.MAP_CONFIG
+  // fresh — populated data. The diagnostic IIFE further below defers via
+  // DOMContentLoaded so its console output reflects the post-Config.mjs
+  // state. No more Proxy, no more closure snapshot.
+  function getConfig() {
+    return (typeof window !== 'undefined' && window.MAP_CONFIG)
+      || (typeof getMapConfig === 'function' ? getMapConfig() : null)
+      || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
+  }
 
   
   
   
   
-  // Phase 25 PR-N: defer the check by one macrotask via setTimeout(0)
-  // so by the time it fires, Config.mjs's deferred <script type="module">
-  // body has executed and window.MAP_CONFIG has been populated. Without
-  // the defer, the IIFE runs synchronously at HTML parse-time — BEFORE
-  // Config.mjs's body — and emits a misleading "tiles empty" warning on
-  // every dev-mode load even when the data is fully populated.
+  // Phase 27 PR-N: defer the check via DOMContentLoaded / setTimeout
+  // downgraded from the Phase 25 `setTimeout(0)`. DOMContentLoaded fires
+  // AFTER all <script type="module"> bodies have evaluated, which is
+  // exactly when window.MAP_CONFIG is populated. Falls back to setTimeout(0)
+  // for non-DOM environments (Node test runners, etc.).
   (function sanityCheckMapConfig() {
-    setTimeout(() => {
+    function run() {
       if (typeof console === 'undefined') return;
+      const config = getConfig();
       const tileCount = (config.tiles || []).length;
       const overlayCount = (config.overlays || []).length;
       if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles.');
       if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.');
       console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
-    }, 0);
+    }
+    if (typeof document !== 'undefined' && document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run);
+    } else {
+      setTimeout(run, 0);
+    }
   })();
 
   
@@ -529,6 +515,7 @@
 
   
   function ensureMap(L, opts) {
+    const config = getConfig();
     const initialCenter = (opts.mode === 'multi')
       ? [opts.points[0].lat, opts.points[0].lon]
       : (opts.mode === 'route')
@@ -619,6 +606,7 @@
   }
 
   function createBaseLayer(L, tileId) {
+    const config = getConfig();
     const tile = (config.tiles || []).find(t => t.id === tileId) || (config.tiles || [])[0];
     if (!tile) {
       
@@ -655,6 +643,7 @@
   }
 
   function renderSingleMarker(L, lat, lon, name) {
+    const config = getConfig();
     leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#e67e22') }).addTo(mapInstance);
     if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
     mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
@@ -700,6 +689,7 @@
 
   
   function renderOverlayToggles() {
+    const config = getConfig();
     const list = document.getElementById('map-overlay-toggles');
     if (!list) return;
     if (list.children.length > 0) return; // idempotent
@@ -719,6 +709,7 @@
   }
 
   async function toggleOverlay(overlayId, enable) {
+    const config = getConfig();
     const layer = overlayLayerCache.get(overlayId);
     const def = (config.overlays || []).find(o => o.id === overlayId);
     if (!layer || !def || !mapInstance) return;
@@ -739,6 +730,7 @@
   }
 
   async function refreshEnabledOverlays(epoch) {
+    const config = getConfig();
     for (const [overlayId, state] of overlayState.entries()) {
       if (state.enabled) {
         const def = (config.overlays || []).find(o => o.id === overlayId);
@@ -852,6 +844,7 @@
   
   
   const orsKey = () => {
+    const config = getConfig();
     const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
     if (local) return local;
     if (typeof window !== 'undefined' && window.__developerEnvApiKeys && window.__developerEnvApiKeys.openrouteservice) {
@@ -917,6 +910,7 @@
   });
 
   async function geocodeStart(query) {
+    const config = getConfig();
     
     const m = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
     if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
@@ -931,6 +925,7 @@
   }
 
   async function fetchRoute(start, end, key) {
+    const config = getConfig();
     const profile = (config.routing && config.routing.profile) || 'foot-hiking';
     const endpoint = (config.routing && config.routing.endpoint) || `https://api.openrouteservice.org/v2/directions/${profile}/geojson`;
     const body = { coordinates: [[start.lon, start.lat], [end.lng || end.lon, end.lat]] };

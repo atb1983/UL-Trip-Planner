@@ -1361,6 +1361,67 @@ async function startServer() {
       globalThis.globalEnrichLocationMetadata = globalEnrichLocationMetadata;
     }
 
+    // Phase 27 PR-N: bridge the additional GLOBAL_<X> client-side render
+    // helpers that bare server-side .mjs identifiers reference. Three .mjs
+    // files (AstroEvaluator.mjs, SituationReportPresenter.mjs,
+    // SituationReportView.mjs) call these as bare identifiers — they resolve
+    // through Node's ESM globalThis at call time, and on the server no
+    // canonical AppGlobals.js populates those globals. Without stubs the
+    // calls surface as
+    //   { error: "globalRenderWeatherIconForPlan is not defined",
+    //     message: "globalRenderWeatherIconForPlan is not defined" }
+    // (and a follow-up `globalWeatherTooltip is not defined` immediately
+    // after) from the Phase 18.2 ErrorHandler bridge.
+    //
+    // These stubs are SAFE-DEGRADATION rather than 1:1 canonical mirrors.
+    // The canonical browser impls (Global_UI_Renderers.html:745 / :691)
+    // recursively call 4+ other bare global* helpers (globalRenderWeatherIcon,
+    // globalRenderWeatherIconWithOverlay, globalRenderTimeWindowStatus, plus
+    // already-stubbed globalGetWeatherEmoji). Mirroring them all would
+    // explode in ~120 lines of stub. Instead, each server stub returns a
+    // stable HTML fragment so the briefing layout doesn't break; the
+    // browser re-renders the affected regions on hydration with the
+    // canonical impls anyway.
+    if (typeof context.globalRenderWeatherIconForPlan !== 'function') {
+      const globalRenderWeatherIconForPlan = (weatherData, startDate = '0', size = '36px', extraStyles = "", extraClasses = "") => {
+        // Server-side safe degradation: derive a condition + isNight from
+        // the caller-supplied weatherData (which is sometimes a STRING from
+        // SituationReportView's bare-identifier calls with a wrong-but-stable
+        // signature). Falls back to "☀️ Clear" if anything is missing.
+        const condition = (typeof weatherData === 'string')
+          ? weatherData
+          : (weatherData?.weather?.current?.condition || weatherData?.current?.condition || 'Clear');
+        const isNight = (typeof weatherData === 'object' && weatherData)
+          ? (weatherData?.weather?.isNight ?? weatherData?.isNight ?? false)
+          : false;
+        const emoji = (typeof context.globalGetWeatherEmoji === 'function')
+          ? context.globalGetWeatherEmoji(condition, !!isNight, null)
+          : (isNight ? '\ud83c\udf19' : '\u2600\ufe0f');
+        const safeSize = (typeof size === 'string' && size.length > 0) ? size : '36px';
+        const safeStyles = (typeof extraStyles === 'string') ? extraStyles : '';
+        const safeClasses = (typeof extraClasses === 'string') ? extraClasses : '';
+        return `<span class="weather-icon-server-stub ${safeClasses}" style="font-size:${safeSize};display:inline-flex;line-height:1;${safeStyles}">${emoji}</span>`;
+      };
+      context.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
+      globalThis.globalRenderWeatherIconForPlan = globalRenderWeatherIconForPlan;
+    }
+
+    // Phase 27 PR-N: companion stub for globalWeatherTooltip, also called
+    // bare from SituationReportView.mjs:1390. Returns a minimal HTML
+    // fragment so downstream template renderers (the tooltip embeds it
+    // inside an outer-tooltip container) don't crash on undefined input.
+    if (typeof context.globalWeatherTooltip !== 'function') {
+      const globalWeatherTooltip = (day, forecastSummary) => {
+        const tail = (forecastSummary?.tooltipSection || '');
+        if (!day) return tail;
+        const dayCondition = day.peak?.condition || 'Clear';
+        const highVal = Math.round(parseFloat(day.peak?.temp || 0));
+        return `<div style="font-weight:800;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:5px;margin-bottom:8px;display:flex;justify-content:space-between;opacity:0.7;"><span>(server-stub) ${day.weekday || ''} ${day.dateLabel || ''}</span><span>${dayCondition}</span></div><div style="font-size:11px;padding:4px 0;">\ud83c\udf21\ufe0f High: <b>${highVal}°C</b></div>${tail}`;
+      };
+      context.globalWeatherTooltip = globalWeatherTooltip;
+      globalThis.globalWeatherTooltip = globalWeatherTooltip;
+    }
+
     // 1) getLastUpdatedTimestamp — called from HTML templates via
     //    `<?!= getLastUpdatedTimestamp() ?>`. The original (GAS-time) impl
     //    read from a "last sync" PropertiesService entry. The legacy

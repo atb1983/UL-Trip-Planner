@@ -248,22 +248,8 @@ async function loadJson5() {
   return _json5LoaderPromise;
 }
 
-// Apply JSON5 SOTs to APP_CONSTANTS. This top-level await is OK in ESM
-// (modules don't block the event loop while waiting). It also means
-// the module is "ready" by the time any importer reads it.
-try {
-  const json5 = await loadJson5();
-  if (json5.GEAR_WEIGHT_ESTIMATES) {
-    APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = json5.GEAR_WEIGHT_ESTIMATES;
-  }
-  if (json5.SCORE_THRESHOLDS) {
-    APP_CONSTANTS.SCORE_THRESHOLDS = json5.SCORE_THRESHOLDS;
-  }
-} catch (e) {
-  // JSON5 loader failure is non-fatal: consumers fall back to the
-  // built-in defaults baked into the relevant services.
-  console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal):', e.message);
-}
+// Phase 27 PR-N: JSON5 SOT enrichment relocated to the END of this file
+// (AFTER the window.X = X exports). See root Config.mjs for full rationale.
 
 export const PLUGIN_TIERS = {
   celestial: 'pro',
@@ -439,4 +425,18 @@ if (typeof window !== 'undefined') {
   window.getTempStyles = getTempStyles;
   window.SLEEP_MODE_ULTRALIGHT = SLEEP_MODE_ULTRALIGHT;
   window.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
+}
+
+// Phase 27 PR-N: relocated here (was earlier in the file). See root
+// Config.mjs for the full rationale comment block.
+try {
+  const json5 = await loadJson5();
+  if (json5.GEAR_WEIGHT_ESTIMATES) {
+    APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = json5.GEAR_WEIGHT_ESTIMATES;
+  }
+  if (json5.SCORE_THRESHOLDS) {
+    APP_CONSTANTS.SCORE_THRESHOLDS = json5.SCORE_THRESHOLDS;
+  }
+} catch (e) {
+  console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal):', e.message);
 }
