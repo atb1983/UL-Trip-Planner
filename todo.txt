@@ -5,7 +5,6 @@
 - why do we have js files and mjs ? 
 - create more tests before refactoring those god files
 
-> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).
 
 
 
@@ -26,14 +25,7 @@ user profile
  📂 FAVOURITE LOCATIONS probably needs an apikey for discoverying location. we need to add teh demo badge and shortcut to preferences-> api key
  - view on map option shows teh map behind the dialog.
 
-📲 SOCIAL GENERATOR 
- - it gets stuck 
-
- when we finish a trip we get 
- 🏆 [SUCCESS] Adventure Archived!  
-🏆 [SUCCESS] Adventure Archived!    twice
-
-
+e
 
 lifetime metrics
  - add a X button to dismiss 

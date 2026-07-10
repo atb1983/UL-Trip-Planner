@@ -81,7 +81,7 @@ function globalSwitchMainTab(tabId) {
        if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
        if (tabId === 'completed') {
          // High-impact celebration on entry to the Done tab
-         if (window.globalFireCompletionSequence) {
+         if (window.globalFireCompletionSequence && !window.globalCompletedTabConfettiFired) {
            window.globalFireCompletionSequence();
            window.globalCompletedTabConfettiFired = true;
          }

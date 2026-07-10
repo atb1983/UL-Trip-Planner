@@ -418,13 +418,18 @@
           btn.innerText = originalText;
           btn.disabled = false;
         }
-        if (html) globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
+        if (html) {
+          globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
+        } else {
+          if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+        }
       })
       .catch(err => {
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
         }
+        if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
         globalHandleGlobalError(err);
       });
   }
@@ -1561,7 +1566,10 @@
     // google.script.run.clearMissionState(); // Server-side data preserved per request
 
     // Launch initial celebration sequence! 🥳
-    if (window.globalFireCompletionSequence) window.globalFireCompletionSequence()
+    if (window.globalFireCompletionSequence) {
+      window.globalFireCompletionSequence();
+      window.globalCompletedTabConfettiFired = true;
+    }
 
     // Mission-complete notification — handled by NotificationCenter so the
     // dedup memo and Pro gating live in one place. The 7-day TTL on this
