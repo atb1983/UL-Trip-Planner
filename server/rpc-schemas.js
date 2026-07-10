@@ -228,7 +228,20 @@ const rpcSchemas = {
   // TODO(phase-7): getGearData is the single most-called legacy endpoint.
   // Tighten to a precise tuple once call sites are catalogued —
   // until then we rely on the dispatcher's contents-of-context guard.
-  getGearData: permissive
+  getGearData: permissive,
+
+  // Phase 25 PR-N: fetchNearbyLocations, called by Dialog_SavedLocation.html:1511
+  // → `srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius)` (the
+  // Discovery scan, a.k.a. "Explore Nearby"). Without an allowlist entry the
+  // dispatcher returns 404 / RPC Method '...' not found or not allowed and the
+  // dialog bails at `globalBackgroundLandmarks`. Audited signature is
+  // (lat:number, lon:number, forceRefresh:boolean, radius:number) where the
+  // third arg is a force-refresh flag (matches every other Phase 5+ discovery
+  // RPC pattern). Permissive schema covers the call as written today; tighten
+  // to `z.tuple([z.number(), z.number(), z.boolean(), z.number()])` during
+  // the Phase 7 audit. Server-side impl is the safety-net stub #12 in
+  // server.js (currently returns []; real OSM Overpass impl is a follow-up).
+  fetchNearbyLocations: permissive
 };
 
 const ALLOWLIST = Object.keys(rpcSchemas);
