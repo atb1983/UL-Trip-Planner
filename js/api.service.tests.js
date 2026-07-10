@@ -1704,6 +1704,142 @@ async function runTests() {
       'Component_GearPreviewOverlay.html <script> blocks parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
   });
 
+  // 20. Phase 40 PR-N — Last Adventure isolation. Extracts the inline
+  // rendering + dismiss logic from Client_MissionSetup.html's
+  // globalRefreshDashboardExtras into a dedicated Component_LastAdventure.
+  // The user requested: "isolate feature (i.e. Component_LastAdventure),
+  // add ids to its html elements". The component now owns its own
+  // semantic-IDs HTML and uses addEventListener (no inline onclick),
+  // so the rendered card is CSP-friendly and scriptable by name.
+  //
+  // Pins (each on its own assertion so a regression's surface is loud):
+  //
+  //   A. The new file exists and parses cleanly (the orphan-`}`-in-`new
+  //      Function()` failure mode that hit Phase 14 + 18.4).
+  //   B. Both globalRenderLastAdventure and globalDismissLastAdventure
+  //      are exposed on window (callers in Client_MissionSetup +
+  //      Component_PluginsManager reach them via window.*).
+  //   C. ALL 7 semantic element IDs are emitted (no orphan IDs that
+  //      nothing references).
+  //   D. addEventListener is the wiring source — NO inline `onclick=`
+  //      attribute on the rendered card or dismiss button. The old
+  //      `onclick="globalLoadLogEntry(0, event)"` form is GONE.
+  //   E. The card click passes the listener's `e` argument to
+  //      globalLoadLogEntry(0, e) — the explicit-arg pattern (not the
+  //      fragile browser `event` global in an inline handler).
+  //   F. Client_MissionSetup.html's globalRefreshDashboardExtras
+  //      delegates to window.globalRenderLastAdventure (single source
+  //      of truth). The OLD inline template literal is REMOVED from
+  //      Client_MissionSetup.html.
+  //   G. The OLD `window.globalDismissLastAdventure = function () {…}`
+  //      block is REMOVED from Client_MissionSetup.html (moved to the
+  //      new component).
+  //   H. Step_Dashboard.html includes the new component via the
+  //      GAS-style include directive so the script is inlined into
+  //      the build bundle.
+  await tester.group('API.rpc — Phase 40 PR-N Last Adventure isolation + semantic IDs', async (t) => {
+    const fs40 = require('fs');
+    const path40 = require('path');
+    const projectRoot40 = path40.join(__dirname, '..');
+    const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'Component_LastAdventure.html'), 'utf8');
+    const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'Client_MissionSetup.html'), 'utf8');
+    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'Step_Dashboard.html'), 'utf8');
+
+    // A. File exists + parses cleanly.
+    t.assert(compSrc.length > 0,
+      'Component_LastAdventure.html exists and is non-empty');
+    const compScriptMatch = compSrc.match(/<script>([\s\S]*?)<\/script>/);
+    t.assert(compScriptMatch !== null,
+      'Component_LastAdventure.html has a <script> block to parse-guard');
+    if (compScriptMatch) {
+      const stripped = compScriptMatch[1].replace(/<\?[^>]+>/g, 'null');
+      let parseOk = true;
+      let parseErr = null;
+      try { new Function(stripped); } catch (e) { parseOk = false; parseErr = e.message; }
+      t.assert(parseOk,
+        'Component_LastAdventure.html <script> block parses cleanly via new Function() — caught orphan-`}` regressions like Phase 14. Parse error: ' + (parseErr || 'none'));
+    }
+
+    // B. Both helpers exposed on window.
+    t.assert(/window\.globalRenderLastAdventure\s*=\s*globalRenderLastAdventure/.test(compSrc),
+      'globalRenderLastAdventure is exposed on window inside Component_LastAdventure.html');
+    t.assert(/window\.globalDismissLastAdventure\s*=\s*globalDismissLastAdventure/.test(compSrc),
+      'globalDismissLastAdventure is exposed on window inside Component_LastAdventure.html');
+
+    // C. All 7 semantic IDs emitted in the rendered HTML.
+    const requiredIds = [
+      'last-adventure-card',
+      'last-adventure-thumbnail',
+      'last-adventure-vibe',
+      'last-adventure-title',
+      'last-adventure-date',
+      'last-adventure-arrow',
+      'last-adventure-dismiss-btn'
+    ];
+    requiredIds.forEach(id => {
+      t.assert(compSrc.includes(`id="${id}"`),
+        `Component_LastAdventure.html emits id="${id}" on the rendered card`);
+    });
+
+    // D. addEventListener is the wiring source — NO inline onclick on
+    //    the card or dismiss button. The OLD `onclick="globalLoadLogEntry(0, event)"`
+    //    and `onclick="event.stopPropagation(); …"` patterns are GONE.
+    t.assert(/getElementById\(['"]last-adventure-card['"]\)[\s\S]{0,200}?addEventListener\(['"]click['"]/.test(compSrc),
+      'Component_LastAdventure.html wires the card click via addEventListener (not inline onclick)');
+    t.assert(/getElementById\(['"]last-adventure-dismiss-btn['"]\)[\s\S]{0,400}?addEventListener\(['"]click['"]/.test(compSrc),
+      'Component_LastAdventure.html wires the dismiss button click via addEventListener (not inline onclick)');
+    // Negative pin: the OLD inline onclick patterns must NOT appear.
+    t.assert(!/onclick=["']globalLoadLogEntry\(0,\s*event\)/.test(compSrc),
+      'Component_LastAdventure.html does NOT carry the OLD inline `onclick="globalLoadLogEntry(0, event)"` form');
+    t.assert(!/onclick=["']event\.stopPropagation\(\); window\.globalDismissLastAdventure/.test(compSrc),
+      'Component_LastAdventure.html does NOT carry the OLD inline dismiss onclick (event.stopPropagation + globalDismissLastAdventure) form');
+    t.assert(!/onmouseover=/.test(compSrc),
+      'Component_LastAdventure.html does NOT use inline onmouseover — hover state is wired via addEventListener (CSP-friendly)');
+    t.assert(!/onmouseout=/.test(compSrc),
+      'Component_LastAdventure.html does NOT use inline onmouseout — hover state is wired via addEventListener (CSP-friendly)');
+
+    // E. The card click handler passes the listener's `e` argument
+    //    to globalLoadLogEntry (NOT the browser `event` global, which
+    //    is only valid in inline handlers).
+    t.assert(/card\.addEventListener\(['"]click['"]\s*,\s*\(e\)\s*=>\s*\{[\s\S]{0,200}?globalLoadLogEntry\(0\s*,\s*e\)/.test(compSrc),
+      'Component_LastAdventure.html card-click listener passes the explicit `e` argument to globalLoadLogEntry(0, e) — not the browser `event` global');
+
+    // F. Client_MissionSetup.html's globalRefreshDashboardExtras delegates
+    //    to the new component. The OLD inline template literal is GONE.
+    const fnIdx40 = cmsSrc.indexOf('function globalRefreshDashboardExtras()');
+    const fnSrc40 = fnIdx40 !== -1 ? cmsSrc.slice(fnIdx40, fnIdx40 + 4500) : '';
+    t.assert(fnSrc40.includes('window.globalRenderLastAdventure(featuredContainer, logs[0])'),
+      'Client_MissionSetup.html globalRefreshDashboardExtras delegates to window.globalRenderLastAdventure(featuredContainer, logs[0])');
+    t.assert(fnSrc40.includes('Phase 40 PR-N'),
+      'Client_MissionSetup.html globalRefreshDashboardExtras carries the Phase 40 PR-N marker (delegation intent documented)');
+    // The old inline template literal with the explicit photo-url template
+    // `${last.photoUrl || ADVENTURE_IMAGES[0]}` must NOT appear in the
+    // function body (it was inside the inline backtick block that
+    // globalRefreshDashboardExtras used to own).
+    t.assert(!fnSrc40.includes('last.photoUrl || ADVENTURE_IMAGES[0]'),
+      'Client_MissionSetup.html globalRefreshDashboardExtras no longer contains the OLD inline template literal `${last.photoUrl || ADVENTURE_IMAGES[0]}` — rendering moved to Component_LastAdventure');
+    t.assert(!/onclick=["']globalLoadLogEntry\(0,\s*event\)/.test(fnSrc40),
+      'Client_MissionSetup.html globalRefreshDashboardExtras no longer emits the OLD inline card-onclick attribute');
+    t.assert(!/onclick=["']event\.stopPropagation\(\); window\.globalDismissLastAdventure/.test(fnSrc40),
+      'Client_MissionSetup.html globalRefreshDashboardExtras no longer emits the OLD inline dismiss-onclick attribute');
+
+    // G. The OLD `window.globalDismissLastAdventure = function () {…}`
+    //    block is REMOVED from Client_MissionSetup.html. A future
+    //    refactor that re-inlined it would create dual definitions
+    //    and shadow the canonical implementation in the new component.
+    t.assert(!/^window\.globalDismissLastAdventure\s*=\s*function/m.test(cmsSrc),
+      'Client_MissionSetup.html no longer defines window.globalDismissLastAdventure directly — it lives in Component_LastAdventure.html (single source of truth)');
+
+    // H. Step_Dashboard.html includes the new component so the build
+    //    pipeline inlines its <script> into the dashboard bundle.
+    t.assert(/<\?!=\s*include\(['"]Component_LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
+      'Step_Dashboard.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
+
+    // I. Phase 40 PR-N marker for code archaeologists.
+    t.assert(compSrc.includes('Phase 40 PR-N'),
+      'Component_LastAdventure.html carries the Phase 40 PR-N marker comment for future code archaeologists');
+  });
+
   // ─────────────────────────────────────────────────────────────────────
   return tester.report();
 }

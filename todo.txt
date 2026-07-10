@@ -1,10 +1,10 @@
 - take a look to the structure of the project. name of the files. and give me some suggestions to improve it. I know some filenames are old are they do not reflect the real funcitonality 
 
-- is there any more is a god file.s I wonder if we can apply solid principles there,  
 - if user is a developer, add some kind of badge at the bottom right right corner of the screen that allows me to know if you are fetching data from the DB, from cache, how long it took, how many items were collected etc. it must be visual and with icons, and subtle as well (compact)
 - check the app in terms of the flow , dialogs , deep levels etc. does it make sense? it is easy to understand for a new user? I need some suggestions
 - is the user is a DEV user we need to update the avatar badge and add the DEV option, not just PRO option
 - audit every single page and see if we can mark them as complete finally
+- audit the json5 files can we improve the calculations or add more information there?
 
 
 bug:  dashboard´s tooltips sometimes they are shown behind other elements on the UI
@@ -32,6 +32,9 @@ Journal tab
  🏆 [SUCCESS] Adventure Archived!  
 🏆 [SUCCESS] Adventure Archived!    twice
 
+
+trip_component_card
+ - hide those pencil buttons unless we hover over the element 
 
 lifetime metrics
  - add a X button to dismiss 
