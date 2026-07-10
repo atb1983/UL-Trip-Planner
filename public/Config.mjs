@@ -249,7 +249,10 @@ async function loadJson5() {
 }
 
 // Phase 27 PR-N: JSON5 SOT enrichment relocated to the END of this file
-// (AFTER the window.X = X exports). See root Config.mjs for full rationale.
+// (AFTER the window.X = X exports) so the synchronous body above populates
+// window.MAP_CONFIG / window.CONFIG / window.PLUGIN_TIERS / etc. before the
+// top-level-await yield. Only APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES and
+// APP_CONSTANTS.SCORE_THRESHOLDS now arrive at the TLA boundary.
 
 export const PLUGIN_TIERS = {
   celestial: 'pro',
@@ -427,8 +430,13 @@ if (typeof window !== 'undefined') {
   window.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
 }
 
-// Phase 27 PR-N: relocated here (was earlier in the file). See root
-// Config.mjs for the full rationale comment block.
+// Phase 27 PR-N: JSON5 SOT enrichment relocated from earlier in the file
+// to this end position. The synchronous body above populates window.MAP_CONFIG
+// / window.CONFIG / window.PLUGIN_TIERS / etc. BEFORE this await yield, so
+// ESM importers (`import { MAP_CONFIG } from './Config.mjs'`) and classic-
+// script consumers that fire after module evaluation see the populated values
+// synchronously. Only APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES and
+// APP_CONSTANTS.SCORE_THRESHOLDS still arrive at the TLA boundary.
 try {
   const json5 = await loadJson5();
   if (json5.GEAR_WEIGHT_ESTIMATES) {
@@ -438,5 +446,7 @@ try {
     APP_CONSTANTS.SCORE_THRESHOLDS = json5.SCORE_THRESHOLDS;
   }
 } catch (e) {
+  // JSON5 loader failure is non-fatal: consumers fall back to the
+  // built-in defaults baked into the relevant services.
   console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal):', e.message);
 }
