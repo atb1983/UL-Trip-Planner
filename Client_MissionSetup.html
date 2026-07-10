@@ -286,7 +286,55 @@ window.addEventListener('load', function() {
         // This ensures the renderers have the data they need before they execute.
         const localResultStr = localStorage.getItem('lastApiResult');
         const localResult = localResultStr ? JSON.parse(localResultStr) : null;
-        const r = localResult || state.result;
+        // Phase 38 PR-N — debug-friendly bootup hydration + bug fix.
+        //
+        // BUG: when the user deletes an active trip (via the dashboard
+        //   trash icon OR the Journal "Delete Log" path which now also
+        //   mirrors that cleanup) AND then refreshes, the dashboard
+        //   re-hydrates with an "invalid" trip card.
+        //
+        // ROOT CAUSE: `getLastMissionState()` on the server returns a
+        //   no-op stub payload when there is no canonical per-user
+        //   mission cached server-side (because the server-side
+        //   mission-state persistence is not implemented yet — the
+        //   matching `setMissionLockState(true|false)` RPC is
+        //   explicitly a no-op stub, see server/server.js:1838+ "Phase
+        //   34 no-op stub"). That stub is itself a truthy JS object
+        //   (e.g. `{ weather: null, briefing: null }`), so the old
+        //   line `const r = localResult || state.result;` happily
+        //   adopted it, then the `if (r) { lastApiResult = r; ...
+        //   updateActiveMissionSummaryCard(lastApiResult); }` block
+        //   below rendered an empty/invalid mission card.
+        //
+        // FIX (client-side, immediate term): validate that any
+        //   server-returned result actually looks like a real trip
+        //   (has a `timestamp`, which every successful RPC result
+        //   carries — see Client_ResultDisplay.html:73 where
+        //   `localStorage.setItem('lastApiResult', JSON.stringify(r))`
+        //   is called right after the RPC lands). Reject the stub
+        //   and keep `r = null` so the dashboard correctly shows the
+        //   idle state instead of painting the empty card.
+        const validServerResult = state && state.result
+          && state.result.timestamp && state.result.activity ? state.result : null;
+        const usingServerFallback = !localResult && !!validServerResult;
+        // Lifecycle trace for DevTools. Helps answer "what trip was
+        // active, what was cleared, what is being re-hydrated?" —
+        // matches the user's instrumented-debugging request.
+        try {
+          const hasLocal = !!localResult;
+          const hasServer = !!(state && state.result);
+          const hasValidServer = !!validServerResult;
+          console.log(`> [BOOTUP-HYDRATE] lastApiResult cache: local=${hasLocal ? 'PRESENT (ts=' + new Date(localResult.timestamp).toISOString() + ')' : 'ABSENT'} | server.state.result=${hasServer ? 'PRESENT' : 'NULL'} | server-stub-accepted=${hasValidServer}`);
+          if (hasLocal) {
+            const ageMin = Math.round((Date.now() - (localResult.timestamp || 0)) / 60000);
+            console.log(`> [BOOTUP-HYDRATE] local cache age: ${ageMin} minute(s) | activity: ${localResult.activity || '(none)'} | cityInput: ${localResult.cityInput || '(none)'}`);
+          }
+          if (hasServer && !hasValidServer) {
+            console.warn(`> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).`);
+          }
+          console.log(`> [BOOTUP-HYDRATE] resolved r: ${localResult ? 'LOCAL' : (validServerResult ? 'SERVER (fallback)' : 'NONE')} | ${validServerResult || localResult ? 'will render mission card' : 'dashboard stays idle'}`);
+        } catch (e) { /* logging is best-effort */ }
+        const r = localResult || validServerResult;
 
         if (r && r.missionWindow && r.missionWindow.isCustom) {
           window.customStartTs = r.missionWindow.start;
@@ -501,7 +549,32 @@ window.globalDeleteActiveTrip = function(event) {
 };
 
 window.globalConfirmDeleteActiveTrip = function() {
-  console.log("> [SYSTEM] Deleting active trip from dashboard...");
+  // Phase 38 PR-N — pre-delete snapshot for debugging the ghost-resume bug.
+  // (Eager log so DevTools shows the pre-delete state before any
+  // localStorage writes happen in the same tick — matches the user's
+  // 'is the trip state really being cleared?' debugging question.)
+  //
+  // NOTE: `lastApiResult` is a top-level lexical (`let` in
+  // Global_Core.html:86), NOT a `window.*` property. Reading via
+  // `window.lastApiResult` returns undefined for any code path that
+  // touches the lexical binding (which is most of the codebase,
+  // e.g. Client_MissionSetup.html:203/349/359 and
+  // Client_ResultDisplay.html:72). Use the lexical here too.
+  try {
+    console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
+      "lexical=", typeof lastApiResult, !!lastApiResult,
+      "| localStorage present=", !!localStorage.getItem('lastApiResult'));
+    if (lastApiResult) {
+      const _ts = lastApiResult.timestamp;
+      console.log("> [SYSTEM-DEL]   timestamp:", _ts ? new Date(_ts).toISOString() : '(none/unset)');
+      console.log("> [SYSTEM-DEL]   activity:", lastApiResult.activity || '(none)');
+      console.log("> [SYSTEM-DEL]   cityInput:", lastApiResult.cityInput || '(none)');
+    }
+    console.log("> [SYSTEM-DEL]   is_mission_locked=", localStorage.getItem('is_mission_locked'));
+    console.log("> [SYSTEM-DEL]   is_mission_completed=", localStorage.getItem('is_mission_completed'));
+    console.log("> [SYSTEM-DEL]   mission_deployed_at=", localStorage.getItem('mission_deployed_at') || '(none)');
+  } catch (e) { /* logging is best-effort */ }
+  console.log("> [SYSTEM] Deleting active trip from dashboard..."); // existing log, preserved for any grep dashboards
 
   // 1. Clear all session/mission state
   window.isMissionLocked = false;
@@ -521,6 +594,12 @@ window.globalConfirmDeleteActiveTrip = function() {
   });
 
   lastApiResult = null;
+  try {
+    console.log("> [SYSTEM-DEL] Post-delete verification:",
+      "lexical=", !!lastApiResult,
+      "| localStorage=", !!localStorage.getItem('lastApiResult'),
+      "| is_mission_locked=", localStorage.getItem('is_mission_locked'));
+  } catch (e) { /* logging is best-effort */ }
 
   // 2. Update UI
   updateActiveMissionSummaryCard(null);
