@@ -53,7 +53,19 @@
       getValueIcon: (draft) => ({ 'heavy': '🎒', 'ideal': '✅', 'technical': '⚡' }[draft.packPerformanceRating] || null)
     },
     {
-      id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: window.globalUISectionColors.violet, conditional: (r) => (r.duration || "").toLowerCase() === 'overnight',
+      // Phase 34 hardening — defensive `.toLowerCase()` coercion. Mirror of
+      // `_getGearSectionsConfig` in Client_ResultDisplay.html line 731.
+      // `(r.duration || "")` only handles FALSY values; a TRUTHY non-string
+      // server response (number, object, boolean) bypasses the `||` fallback
+      // and throws TypeError mid-render in `globalRenderTripNotesPanel` →
+      // `activePhases.filter` → `sectionCfg.conditional`. `String(...)`
+      // coerces any JSON-shaped value to a stable string primitive, then
+      // lowercases — preserves the `'overnight'` → true semantic for valid
+      // string responses and degrades unrecognized shapes to false (the
+      // Overnight Experience section just doesn't render) instead of
+      // crashing the entire journal hydration path.
+      id: 'overnight-experience-section', label: 'Overnight', icon: '⛺', color: window.globalUISectionColors.violet,
+      conditional: (r) => String(r.duration || "").toLowerCase() === 'overnight',
       check: (draft, r) => !!draft.campsiteSelection && !!draft.shelterPitch && !!draft.campKitchen && !!draft.shelterPerf && !!draft.sleepQuality,
       getValueIcon: (draft) => ({ 'fragmented': '😵', 'restorative': '😴', 'recharged': '🔋' }[draft.sleepQuality] || null)
     },
@@ -528,7 +540,12 @@
 
     try {
       const r = missionResult;
-      const isOvernight = (r.duration || "").toLowerCase() === 'overnight';
+      // Phase 34 hardening — defensive `.toLowerCase()` coercion. Mirror of
+      // `_getGearSectionsConfig` in Client_ResultDisplay.html line 731 (and
+      // the `overnight-experience-section` conditional above). Survives
+      // truthy non-string `r.duration` (number, object, boolean) instead of
+      // throwing inside the surrounding try/catch.
+      const isOvernight = String(r.duration || "").toLowerCase() === 'overnight';
       const mDay1 = r.weather?.days?.[parseInt(r.startDate) || 0]; // No change here
       const dogComing = !!r.dogComing;
       const weatherSummary = r.weather?.current?.condition ? `${r.weather.current.condition} (${r.weather.current.temp}°C)` : "N/A";
