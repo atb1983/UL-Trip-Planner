@@ -54,6 +54,8 @@ const SHEETS = {
 };
 const CACHE_TTL_SEC = 3600;
 
+let gearRulesFetchCounter = 0;
+
 export default class GearRepository {
   constructor(db, userId = '') {
     if (!db) throw new Error('GearRepository requires a live Mongo db instance');
@@ -95,6 +97,11 @@ export default class GearRepository {
 
   // ── Read primitives ─────────────────────────────────────────
   async _getValues(sheetName) {
+    const isRuleSheet = sheetName === SHEETS.CLOTHING || sheetName === SHEETS.SLEEP;
+    if (isRuleSheet) {
+      gearRulesFetchCounter++;
+      console.log(`> [GEAR_REPO] Fetching gear rules (pack list optimizer) for "${sheetName}". Counter: ${gearRulesFetchCounter}`);
+    }
     const cacheKey = this._getCacheKey(sheetName);
     const cachedObj = this._cacheGet(cacheKey);
     let dbUpdatedAt = null;

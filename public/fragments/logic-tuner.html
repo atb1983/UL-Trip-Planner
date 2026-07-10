@@ -1305,7 +1305,7 @@
       window.globalSortLogicTableByDefault();
       hideGlmOverlayAndSpinner();
       if (typeof window.__PHASE_38_GHOST_ROW_FIX__ !== 'undefined' && window.__PHASE_38_GHOST_ROW_FIX__ === false) {
-        // Phase 38 PR-N (ghost-row fix) opt-out: legacy Phase 37 pre-tombstone behaviour.
+        
       } else {
         try {
           const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
@@ -1379,9 +1379,9 @@
         });
 
         if (typeof window.__PHASE_38_GHOST_ROW_FIX__ !== 'undefined' && window.__PHASE_38_GHOST_ROW_FIX__ === false) {
-          // Phase 38 PR-N (ghost-row fix) opt-out: legacy Phase 37 pre-tombstone behaviour.
+          
         } else {
-          // Phase 38 PR-N (ghost-row fix): post-hydrate filter.
+          
           try {
             const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             const _tomb = Object.keys(_po || {}).filter(k => _po && _po[k] && _po[k].__deleted === true);
@@ -3048,7 +3048,7 @@
       }
     });
 
-    // Phase 38 PR-N (ghost-row fix). Always persist cleanedClothingState.
+    
     const logicOverrides = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     console.log('> [PHASE38] globalDeleteGearItemFromRule: persisting override key=' + key + ' | cleanedClothingState=' + JSON.stringify(cleanedClothingState));
     logicOverrides[key] = cleanedClothingState;
@@ -3736,19 +3736,19 @@
 
     if (!rule.key) rule.key = window.globalRuleKeyForRule(rule);
 
-    // Phase 39 PR-N: hardened renderFn resolve. ESM exports don't auto-populate window, so try in order:
+    
 
 
-    //   1. local GearLogicManagerComponent (when this script is itself type=module)
+    
 
 
-    //   2. window.GearLogicManagerComponent (canonical post-bridge in GearLogicManagerComponent.mjs/.js)
+    
 
 
-    //   3. window.parent.GearLogicManagerComponent (iframe -> parent)
+    
 
 
-    //   4. window.top.GearLogicManagerComponent (deeply-nested iframe -> top)
+    
 
 
     var _glmResolveComp = (typeof GearLogicManagerComponent !== 'undefined' && GearLogicManagerComponent)

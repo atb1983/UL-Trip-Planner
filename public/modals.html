@@ -87,6 +87,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         globalClearCache();
         window.globalLogout();
         break;
+      case 'developer':
+        
+        
+        
+        
+        
+        if (typeof window.globalOpenDeveloperToolsModal === 'function') {
+          window.globalOpenDeveloperToolsModal();
+        }
+        break;
     }
   }
   window.globalHandleMenuAction = globalHandleMenuAction;
@@ -1034,10 +1044,29 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     
     
     
+    
+    
+    
+    
     const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const proPillHtml = userPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
       : '';
+    
+    
+    
+    
+    
+    
+    const devPillHtml = userDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`
+      : '';
+    
+    
+    
+    
+    const pillsHtml = devPillHtml + proPillHtml;
     if (mainMember) {
       const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
       avatarEls.forEach(el => {
@@ -1053,15 +1082,42 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         el.style.position = 'relative';
 
         if (el.id === 'profile-user-avatar') {
-          el.innerHTML = proPillHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+          el.innerHTML = pillsHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
         } else {
           el.textContent = '';
-          el.innerHTML = proPillHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+          el.innerHTML = pillsHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
         }
       });
     }
   }
   window.globalUpdateUserAvatar = globalUpdateUserAvatar;
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  function globalIsUserDeveloper() {
+    try {
+      if (window.__userIdentity && window.__userIdentity.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.currentUser && window.currentUser.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.__developerEnvApiKeysIsDev) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    return false;
+  }
+  window.globalIsUserDeveloper = globalIsUserDeveloper;
 
   /**
    * Toggle the PRO badge on every visible avatar in place — for use when
@@ -1082,6 +1138,31 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     });
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
+
+  
+  
+  
+  
+  
+  
+  
+  
+  function globalApplyDevBadgeToAvatars() {
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    
+    
+    
+    const pillHtml = `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-dev-pill');
+      if (userDev && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userDev && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyDevBadgeToAvatars = globalApplyDevBadgeToAvatars;
 
   
   
@@ -1113,8 +1194,23 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
       .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
       .then(d => {
+        
+        
+        
+        
+        
+        
+        const currentGen = window.__developerEnvApiKeysFetchGeneration || 0;
+        if (d && d.__fetchGeneration !== undefined && d.__fetchGeneration !== currentGen) {
+          return {}; // Stale resolution — discard silently.
+        }
         const isDev = !!(d && d.isDeveloper);
         const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        
+        
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !== currentGen) {
+          return {};
+        }
         window.__developerEnvApiKeys = devKeys;
         
         
@@ -1136,6 +1232,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         return devKeys;
       })
       .catch(() => {
+        
+        
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !==
+            (window.__developerEnvApiKeysFetchGeneration || 0)) {
+          return {};
+        }
         window.__developerEnvApiKeys = {};
         window.__developerEnvApiKeysIsDev = false;
         window.__developerEnvApiKeysPromise = null;
@@ -1343,24 +1445,31 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       }
     }
 
-    // Phase 35 PR-N: Tier-aware PRO pill on the #profile-user-avatar.
-    // Mirror the pattern Component_UserProfile.html uses so the badge
-    // appears on the user-profile modal in BOTH canonical (this file,
-    // Client_Modals.html) and the parallel Component_UserProfile.html
-    // definitions. Previously the canonical version built the
-    // #profile-user-avatar innerHTML WITHOUT the inline pill and the
-    // parallel definition lost the load-order race, so the badge
-    // silently disappeared from the modal even when the user was pro.
-    //
-    // Gate mirrors Client_Modals.html's globalUpdateUserAvatar and
-    // Component_Preferences.html's isUserPro -- every pro-gate in the
-    // app sources from window.globalGetUserTier (defined in
-    // Component_PluginsManager.html). A defensive typeof check guards
-    // against the helper loading AFTER this modal opens in any future
-    // include-order reshuffle.
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    
+    
+    
+    const profileUserIsDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const profileProPillHtml = profileUserIsPro
-      ? `<span class=\"user-avatar-pro-pill\" style=\"position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;\">PRO</span>`
+      ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>`
+      : '';
+    const profileDevPillHtml = profileUserIsDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>`
       : '';
 
     const profileHtml = `
@@ -1369,7 +1478,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     <!-- User Identity Header -->
     <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
-        ${profileProPillHtml}
+        ${profileDevPillHtml}${profileProPillHtml}
         <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
       </div>
       <div style="flex: 1; overflow: hidden;">
@@ -1452,18 +1561,28 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
 
-    // Phase 35 PR-N: safety-net re-application of the PRO pill. The
-    // modal render happens synchronously inside globalShowWebAppModal
-    // (useIframe=false), so #profile-user-avatar exists in the DOM by
-    // the time this line runs. globalUpdateUserAvatar() -- defined
-    // elsewhere in this same file at globalUpdateUserAvatar -- runs
-    // on user-info refresh and would replace innerHTML, wiping the
-    // inline pill we just injected. The targeted toggle helper
-    // (globalApplyProBadgeToAvatars) only touches the
-    // .user-avatar-pro-pill child and never disturbs the avatar image
-    // or icon, so it's safe to invoke once more as a last-mile guard.
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     if (typeof window.globalApplyProBadgeToAvatars === 'function') {
       window.globalApplyProBadgeToAvatars();
+    }
+    if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+      window.globalApplyDevBadgeToAvatars();
     }
 
     
@@ -1685,6 +1804,152 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       });
   }
   window.globalHandleSendFeedback = globalHandleSendFeedback;
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  function globalOpenDeveloperToolsModal() {
+    if (typeof globalIsUserDeveloper === 'function' && !globalIsUserDeveloper()) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🛠️ Developer tools are only available to developer accounts.', 'error');
+      }
+      return;
+    }
+    const isDev = (typeof globalIsUserDeveloper === 'function') ? globalIsUserDeveloper() : false;
+    const userInfo = window.__userIdentity || {};
+    const currentUser = window.currentUser || {};
+    const devKeys = window.__developerEnvApiKeys || {};
+    const devKeysNames = Object.keys(devKeys);
+    
+    
+    
+    const keysListHtml = devKeysNames.length === 0
+      ? '<div style="color: #888; font-size: 11px; padding: 8px 0;">No env keys cached yet — click "Refresh Dev Status" to populate.</div>'
+      : devKeysNames.map(function (name) {
+          const val = devKeys[name] || '';
+          const masked = val
+            ? val.slice(0, 4) + '•'.repeat(Math.max(0, val.length - 4))
+            : '(empty)';
+          return '<div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 11px;">' +
+            '<span style="color: #ccc; font-weight: 600;">' + name + '</span>' +
+            '<span style="color: #9b59b6; font-family: monospace;">' + masked + '</span>' +
+          '</div>';
+        }).join('');
+    const userIdDisplay = (currentUser && (currentUser.id || currentUser._id)) ? (currentUser.id || currentUser._id) : '—';
+    const userEmailDisplay = (userInfo && userInfo.email) || (currentUser && currentUser.email) || '—';
+    const userTierDisplay = (userInfo && userInfo.tier) || 'unknown';
+    const html = '' +
+      '<div style="padding: 20px; color: #f1f2f6; font-family: system-ui, -apple-system, sans-serif;">' +
+        
+        '<div style="background: linear-gradient(135deg, rgba(155, 89, 182, 0.15), rgba(108, 92, 231, 0.08)); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 20px;">' +
+          '<div style="display: flex; align-items: center; gap: 12px;">' +
+            '<div style="font-size: 32px;">🛠️</div>' +
+            '<div style="flex: 1;">' +
+              '<div style="font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">Developer Mode Active</div>' +
+              '<div style="font-size: 11px; color: #a0a0ab; margin-top: 4px;">This panel is only visible to dev-flagged accounts.</div>' +
+            '</div>' +
+            '<div style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 4px 8px; border-radius: 6px; letter-spacing: 0.5px;">DEV</div>' +
+          '</div>' +
+        '</div>' +
+        
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🔐 Cached Identity</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.6;">' +
+            '<div><span style="color: #888;">isDeveloper:</span> <span style="color: #2ecc71; font-weight: 700;">' + isDev + '</span></div>' +
+            '<div><span style="color: #888;">tier:</span> <span style="color: #ccc;">' + userTierDisplay + '</span></div>' +
+            '<div><span style="color: #888;">userId:</span> <span style="color: #ccc; font-family: monospace;">' + userIdDisplay + '</span></div>' +
+            '<div><span style="color: #888;">email:</span> <span style="color: #ccc;">' + userEmailDisplay + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🗝️ Env API Keys Cache (' + devKeysNames.length + ')</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 4px 12px;">' +
+            keysListHtml +
+          '</div>' +
+        '</div>' +
+        
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">⚡ Quick Actions</div>' +
+          '<div style="display: flex; flex-direction: column; gap: 8px;">' +
+            '<button onclick="window.globalClearDeveloperCache && window.globalClearDeveloperCache(); window.globalOpenDeveloperToolsModal();" style="background: rgba(155, 89, 182, 0.12); border: 1px solid rgba(155, 89, 182, 0.3); color: #c39bd3; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🗑️ Clear Dev Cache' +
+            '</button>' +
+            '<button id="dev-tools-refresh-btn" onclick="window.globalRefreshDeveloperStatus && window.globalRefreshDeveloperStatus();" style="background: rgba(52, 152, 219, 0.12); border: 1px solid rgba(52, 152, 219, 0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🔄 Refresh Dev Status' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        
+        '<div>' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">📋 Raw /api/auth/check Response</div>' +
+          '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
+        '</div>' +
+      '</div>';
+    globalShowWebAppModal(html, "🛠️ DEVELOPER TOOLS", false);
+    
+    
+    
+    fetch('/api/auth/check').then(function (r) { return r && typeof r.json === 'function' ? r.json() : {}; }).then(function (d) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = JSON.stringify(d, null, 2);
+    }).catch(function (err) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+    });
+  }
+  window.globalOpenDeveloperToolsModal = globalOpenDeveloperToolsModal;
+
+  
+  
+  
+  function globalClearDeveloperCache() {
+    window.__developerEnvApiKeys = {};
+    window.__developerEnvApiKeysIsDev = false;
+    window.__developerEnvApiKeysPromise = null;
+    if (typeof globalShowToast === 'function') {
+      globalShowToast('🛠️ Dev cache cleared.', 'success');
+    }
+  }
+  window.globalClearDeveloperCache = globalClearDeveloperCache;
+
+  
+  
+  
+  
+  
+  async function globalRefreshDeveloperStatus() {
+    try {
+      
+      
+      window.__developerEnvApiKeysPromise = null;
+      if (typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+        await window.globalFetchDeveloperEnvApiKeys();
+      }
+      if (typeof window.globalUpdateUserInfo === 'function') {
+        await window.globalUpdateUserInfo();
+      }
+      if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+        window.globalApplyDevBadgeToAvatars();
+      }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🔄 Dev status refreshed.', 'success');
+      }
+      globalOpenDeveloperToolsModal();
+    } catch (err) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to refresh dev status: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
+    }
+  }
+  window.globalRefreshDeveloperStatus = globalRefreshDeveloperStatus;
 
   async function globalResendVerificationEmail(btn) {
     const original = btn.textContent;
