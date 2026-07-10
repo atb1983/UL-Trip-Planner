@@ -2,7 +2,7 @@
 
 > **Status:** Planning document. Not implemented. Tracks the work needed to make the
 > app correct, efficient, and future-ready for themes / locales / fonts / a11y.
-> Last updated: Phase 6 (post-batch 2 GAS removal).
+> Last updated: Phase 24 / PR 5 (final GAS-shim retirement — all 8 GAS emulation-layer globals plus `server/gas-shim.js` itself are now gone). See `server/migration-plans/renderTemplate-scriptlet-VM.md` for the migration history.
 
 ---
 
@@ -43,9 +43,10 @@ would tighten all of it.
 | MongoDB Atlas | `mongodb://.../trip-planner`           | `GearRepository.mjs`, `server.js`        | None (per-request)               |
 | JSON5 SOTs    | `fixtures/*.json5`                     | `server/json5-loader.mjs` (Node), build-time inline (browser) | None (re-read each import) |
 | `process.env` | `.env`                                 | `Config.mjs` (`readEnv`)                 | n/a (immutable per boot)         |
-| `PropertiesService` (GAS shim) | `gas-shim.js`           | 9 .mjs files still depend on this         | n/a                             |
 | `localStorage` (client) | Browser storage               | 20+ files in HTML views + GearLogic/AllGear/... | None (per-call read)    |
 | `sessionStorage` / `req.session` | Express session + browser | `server.js` (express-session)            | Built-in (mongo store)           |
+
+> **Phase 24 / PR 5 status:** All 8 GAS emulation-layer globals (`PropertiesService` / `CacheService` / `UrlFetchApp` / `Session` / `Utilities` / `DriveApp` / `SpreadsheetApp` / `HtmlService`) have been retired. The 3 holdout `.mjs` consumers that previously reached for `PropertiesService` / `UrlFetchApp` (WeatherService, WeatherCoordinator, JournalService) ported to direct imports of `Utils/EnvKey.mjs#getApiKey` and `Utils/Net.mjs#httpFetch`. The template execution surface (marker resolution + recursive include + cycle detection + auto-escape) is owned entirely by `server/render-template-string.js`. See the closing cross-reference at the end of this doc + `server/migration-plans/renderTemplate-scriptlet-VM.md` for the full migration history.
 
 ### 1.2 Pain points (today)
 
@@ -711,6 +712,17 @@ Phase 2 (later):
 - `fixtures/*.json5` — the JSON5 SOTs.
 - `server/json5-loader.mjs` — to be renamed/expanded into
   `server/config-loader.mjs`.
-- `server/gas-shim.js` — the 9 .mjs files that still depend on this
-  must be refactored before it can shrink to just the HtmlService
-  bridge.
+- *(deleted in Phase 24 / PR 5)* `server/gas-shim.js` previously
+  hosted a GAS emulation layer (8 globals: `PropertiesService`,
+  `CacheService`, `UrlFetchApp`, `Session`, `Utilities`, `DriveApp`,
+  `SpreadsheetApp`, `HtmlService`). The file is gone: the 3 holdout
+  `.mjs` consumers (WeatherService / WeatherCoordinator / JournalService)
+  were ported to direct imports of `Utils/EnvKey.mjs#getApiKey` and
+  `Utils/Net.mjs#httpFetch`; the template execution surface (marker
+  resolution + recursive include + cycle detection + auto-escape) is
+  owned entirely by `server/render-template-string.js`. Server.js's
+  `context` identifier survives as a `Proxy({}, {get, set,
+  deleteProperty, has})` that forwards both reads and writes to
+  `globalThis`, so the ~58 `context.X = Y` / `context.X` reads scattered
+  through the boot sequence + safety-net stubs + `/api/rpc` dispatcher
+  keep working unchanged.
