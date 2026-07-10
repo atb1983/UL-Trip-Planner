@@ -901,8 +901,7 @@
                        : '';
     // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
     // onclick attribute are safe because the attribute is double-quoted.
-    const _settingsBtnHtml = '<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>';
-    const _demoBadgeHtml = _showDemo
+    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;    const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
       : '';
 
@@ -929,9 +928,9 @@
         _demoBadgeHtml +
         '</div>' +
       '</div>' +
-      '<div class="insp-action-bar"'+">' +
-        '<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>' +
-      '</div>' +
+      `<div class="insp-action-bar">
+      <button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>
+      </div>`
     );
   }
 
