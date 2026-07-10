@@ -1,0 +1,548 @@
+<style>
+  /**
+   * Component_FetchBadge.html
+   * --------------------------
+   * Self-contained dev-mode bottom-right "Fetch Inspector" pill.
+   *
+   * Default OFF. Three opt-in paths:
+   *   1. Append `?dev=1` to any URL — auto-enables on load
+   *   2. Press Ctrl+Alt+F anywhere on the page — toggles on/off
+   *   3. localStorage.setItem('dev_fetch_badge','1') — survives reloads
+   *
+   * What it shows collapsed (bottom-right, just above BMC widget at offset 65px):
+   *   • 🛰️ satellite emoji (😭 joke — symbol for "fetch-from-server")
+   *   • Color dot — green/yellow/red reflects the most-recent fetch duration
+   *     (<50ms green, <200ms yellow, ≥200ms red)
+   *   • Number — how many fetches in the rolling 20-item history
+   *
+   * Clicking the pill expands a panel listing the last 20 fetches:
+   *   method name • source icon • duration (colored) • item count • ago
+   *
+   * Hook point: `window.API.rpc` (single function used by all 180+ app
+   * fetch call sites via the canonical ESM module at `js/api.service.mjs`).
+   *
+   * Source detection — honest about the limits:
+   *   • Server-side console.log (GearRepository, AstroEventsService) does NOT
+   *     reach the browser, so we use a TIME-HEURISTIC + method-name sniff:
+   *       * method name matches /cache/i → "cache"
+   *       * duration < 15ms → assume local in-memory cache
+   *       * duration < 50ms AND method.name starts with "get" → "localStorage"
+   *       * otherwise → "rpc" (server hit)
+   *   The full fix is to attach `_meta: { source }` to the server response in
+   *   a future phase — that requires touching server.js AND js/api.service.mjs.
+   *   Until then, the heuristic is accurate enough for spot-checking.
+   */
+  #dev-fetch-badge {
+    position: fixed;
+    bottom: 65px;            /* above the BMC widget at bottom:15px */
+    right: 15px;
+    z-index: 10000;          /* below modal overlay (2000-15000) but above content */
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    opacity: 0.35;
+    transition: opacity 0.25s ease;
+    user-select: none;
+    pointer-events: auto;
+  }
+  #dev-fetch-badge:hover { opacity: 1.0; }
+
+  .dfb-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(15, 15, 15, 0.85);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    padding: 6px 12px 6px 10px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.3px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .dfb-pill:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+  .dfb-icon { font-size: 13px; line-height: 1; }
+  .dfb-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 6px currentColor;
+    background: #888;
+  }
+  .dfb-count {
+    background: rgba(255, 255, 255, 0.12);
+    padding: 1px 7px;
+    border-radius: 8px;
+    font-size: 10px;
+    min-width: 18px;
+    text-align: center;
+    color: #ddd;
+  }
+
+  .dfb-panel {
+    position: absolute;
+    bottom: 50px;
+    right: 0;
+    width: 360px;
+    max-height: 480px;
+    background: rgba(15, 15, 15, 0.96);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 16px 60px rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+  }
+  .dfb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .dfb-title {
+    font-weight: 800;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #fff;
+  }
+  .dfb-actions { display: flex; gap: 4px; }
+  .dfb-actions button {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #ccc;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    font-family: inherit;
+  }
+  .dfb-actions button:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .dfb-legend {
+    display: flex;
+    gap: 12px;
+    font-size: 9.5px;
+    color: #aaa;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 2px 0 4px 0;
+  }
+  .dfb-legend .dfb-dot {
+    width: 7px; height: 7px;
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .dfb-list {
+    max-height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    padding-right: 2px;
+  }
+  .dfb-list::-webkit-scrollbar { width: 6px; }
+  .dfb-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+  }
+  .dfb-row {
+    display: grid;
+    grid-template-columns: 18px 1fr 56px 36px 56px;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .dfb-row:hover { background: rgba(255, 255, 255, 0.07); }
+  .dfb-row.dfb-err {
+    background: rgba(231, 76, 60, 0.12);
+    border-left: 2px solid rgba(231, 76, 60, 0.5);
+  }
+  .dfb-src {
+    font-size: 12px;
+    text-align: center;
+    line-height: 1;
+  }
+  .dfb-method {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #cdd6f4;
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+  .dfb-dur {
+    font-weight: 800;
+    font-family: ui-monospace, monospace;
+    font-size: 10.5px;
+    text-align: right;
+    color: #888;
+  }
+  .dfb-items {
+    color: #999;
+    font-size: 10px;
+    text-align: right;
+    font-family: ui-monospace, monospace;
+  }
+  .dfb-ago {
+    color: #777;
+    font-size: 9.5px;
+    white-space: nowrap;
+    text-align: right;
+  }
+  .dfb-empty {
+    text-align: center;
+    padding: 36px 10px;
+    color: #777;
+    font-style: italic;
+    font-size: 11px;
+  }
+  .dfb-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 9.5px;
+    color: #888;
+  }
+  .dfb-hint {
+    color: #666;
+    font-family: ui-monospace, monospace;
+  }
+  .dfb-hidden { display: none !important; }
+</style>
+
+<script>
+  (function Component_FetchBadge() {
+    'use strict';
+
+    const STORAGE_KEY = 'dev_fetch_badge';
+    const MAX_HISTORY = 20;
+    const POLL_ID = '__fetchBadgeWrapped';
+
+    // Internal state. All reads/writes happen inside this IIFE so the
+    // wrapped.rpcs of 180+ call sites never see it leak.
+    const state = {
+      enabled: false,
+      history: [],
+      originalRpc: null,
+    };
+
+    // ───── Some helpers ─────────────────────────────────────────────
+
+    function loadEnabled() {
+      try { return localStorage.getItem(STORAGE_KEY) === '1'; }
+      catch (_) { return false; }
+    }
+
+    function saveEnabled(v) {
+      try {
+        if (v) localStorage.setItem(STORAGE_KEY, '1');
+        else localStorage.removeItem(STORAGE_KEY);
+      } catch (_) { /* private mode etc */ }
+    }
+
+    function isDevQuery() {
+      try {
+        return new URLSearchParams(window.location.search).get('dev') === '1';
+      } catch (_) { return false; }
+    }
+
+    function fmtMs(ms) {
+      if (ms < 1000) return ms.toFixed(0) + 'ms';
+      return (ms / 1000).toFixed(2) + 's';
+    }
+
+    function colorForDuration(ms) {
+      // Defensive: window.THEME may not be in scope at first paint. Inline
+      // hex fallbacks match Dialog.html's bootstrap THEME declaration.
+      if (ms < 50)  return (window.THEME && window.THEME.PALETTE && window.THEME.PALETTE.GREEN)   || '#2ecc71';
+      if (ms < 200) return (window.THEME && window.THEME.SEMANTIC && window.THEME.SEMANTIC.WARNING) || '#f1c40f';
+      return (window.THEME && window.THEME.PALETTE && window.THEME.PALETTE.RED) || '#e74c3c';
+    }
+
+    /**
+     * Heuristic source label. Server-side console.log never reaches the
+     * browser, so we can't directly tap [GEAR_REPO] Cache Hit etc. Instead,
+     * we infer from the duration + method-name shape. Good enough for an
+     * at-a-glance dev pill; the precise layer-2 is to ship `_meta: {source}`
+     * through the RPC envelope (see file docstring).
+     */
+    function labelSource(methodName, duration) {
+      const m = String(methodName || '').toLowerCase();
+      if (m.includes('cache') || m.includes('cached')) return 'cache';
+      if (duration < 12)  return 'cache';        // very fast → local hit
+      if (duration < 50 && m.startsWith('get')) return 'localStorage';
+      return 'rpc';
+    }
+
+    function iconForSource(src) {
+      if (src === 'cache')       return '⚡';
+      if (src === 'localStorage') return '📦';
+      return '🛰️';                // rpc / db
+    }
+
+    function labelForSource(src) {
+      if (src === 'cache')       return 'cache';
+      if (src === 'localStorage') return 'localStorage';
+      return 'rpc';
+    }
+
+    function itemCount(result) {
+      if (result == null) return 0;
+      if (Array.isArray(result)) return result.length;
+      if (typeof result === 'object') return Object.keys(result).length;
+      return 1;
+    }
+
+    function fmtAgo(ts) {
+      const delta = (Date.now() - ts) / 1000;
+      if (delta < 1)  return 'now';
+      if (delta < 60) return Math.floor(delta) + 's ago';
+      if (delta < 3600) return Math.floor(delta / 60) + 'm ago';
+      return Math.floor(delta / 3600) + 'h ago';
+    }
+
+    // ───── API.rpc monkey-patch (idempotent) ────────────────────────
+
+    function installProxy() {
+      // Defer until window.API exists. The script is inlined near the end
+      // of Dialog.html right before </body>, but Global_Core is also inlined
+      // here and is the file that publishes window.API via ApiKeyManager,
+      // so we may run BEFORE it. Wait one frame to avoid that race.
+      const tryInstall = () => {
+        if (!window.API || typeof window.API.rpc !== 'function') return false;
+        if (window.API.rpc[POLL_ID]) return true;  // Already wrapped
+
+        state.originalRpc = window.API.rpc.bind(window.API);
+        const orig = state.originalRpc;
+
+        const wrapped = async function fetchBadgeWrapped(method, ...args) {
+          const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+          let res, err;
+          try {
+            res = await orig(method, ...args);
+            return res;
+          } catch (e) {
+            err = e;
+            throw e;
+          } finally {
+            const t1 = (window.performance && performance.now) ? performance.now() : Date.now();
+            const duration = t1 - t0;
+            const source = labelSource(method, duration);
+            const items = err ? '×' : itemCount(res);
+            state.history.unshift({
+              method: String(method || ''),
+              duration,
+              source,
+              items,
+              ts: Date.now(),
+              error: err ? ((err && err.message) || String(err)).slice(0, 80) : null,
+            });
+            if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+            if (state.enabled) render();
+          }
+        };
+
+        wrapped[POLL_ID] = true;
+        window.API.rpc = wrapped;
+        return true;
+      };
+
+      if (tryInstall()) return true;
+
+      // window.API not ready yet — retry a few times (50ms × 20 = 1s cap).
+      let attempts = 0;
+      const handle = setInterval(() => {
+        if (tryInstall() || ++attempts > 20) clearInterval(handle);
+      }, 50);
+      return false;
+    }
+
+    function uninstallProxy() {
+      if (state.originalRpc && window.API && window.API.rpc && window.API.rpc[POLL_ID]) {
+        window.API.rpc = state.originalRpc;
+        delete window.API.rpc[POLL_ID];
+      }
+      state.originalRpc = null;
+    }
+
+    // ───── UI rendering ─────────────────────────────────────────────
+
+    function render() {
+      const root = document.getElementById('dev-fetch-badge');
+      if (!root) return;
+      const last = state.history[0];
+      const dotColor = last ? (last.error ? '#e74c3c' : colorForDuration(last.duration)) : '#888';
+      const recentCount = state.history.length;
+
+      const rows = state.history.map(h => {
+        const src = iconForSource(h.source);
+        const lbl = labelForSource(h.source);
+        const dur = h.error ? 'ERR' : fmtMs(h.duration);
+        const durColor = h.error ? '#e74c3c' : colorForDuration(h.duration);
+        const ago = fmtAgo(h.ts);
+        return (
+          '<div class="dfb-row' + (h.error ? ' dfb-err' : '') + '" title="' +
+          (h.error ? 'ERROR: ' + h.error + '\n' : '') +
+          h.method + ' • ' + lbl + ' • ' + dur + ' • ' + h.items + ' items • ' + ago + '">' +
+            '<span class="dfb-src" title="' + lbl + '">' + src + '</span>' +
+            '<span class="dfb-method">' + h.method.slice(0, 28) + '</span>' +
+            '<span class="dfb-dur" style="color:' + durColor + '">' + dur + '</span>' +
+            '<span class="dfb-items">' + (typeof h.items === 'number' ? h.items + '×' : h.items) + '</span>' +
+            '<span class="dfb-ago">' + ago + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      root.innerHTML =
+        '<div class="dfb-pill" id="dfb-pill" role="button" tabindex="0" title="Click to expand fetch inspector">' +
+          '<span class="dfb-icon">🛰️</span>' +
+          '<span class="dfb-dot" style="background:' + dotColor + '"></span>' +
+          '<span class="dfb-count">' + recentCount + '</span>' +
+        '</div>' +
+        '<div class="dfb-panel dfb-hidden" id="dfb-panel">' +
+          '<div class="dfb-header">' +
+            '<span class="dfb-title">🛰️ Fetch Inspector</span>' +
+            '<div class="dfb-actions">' +
+              '<button class="dfb-clear" type="button" title="Clear history">clear</button>' +
+              '<button class="dfb-collapse" type="button" title="Collapse">▾</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="dfb-legend">' +
+            '<span><span class="dfb-dot" style="background:#2ecc71"></span>&lt;50ms</span>' +
+            '<span><span class="dfb-dot" style="background:#f1c40f"></span>&lt;200ms</span>' +
+            '<span><span class="dfb-dot" style="background:#e74c3c"></span>≥200ms</span>' +
+            '<span>· source: ⚡cache · 📦local · 🛰️rpc</span>' +
+          '</div>' +
+          '<div class="dfb-list">' +
+            (rows || '<div class="dfb-empty">No fetches yet. Click an action that hits the server (refresh mission, open all-gear manager, save a journal entry…)</div>') +
+          '</div>' +
+          '<div class="dfb-footer">' +
+            '<span>' + recentCount + ' / ' + MAX_HISTORY + ' tracked</span>' +
+            '<span class="dfb-hint">Ctrl+Alt+F to toggle</span>' +
+          '</div>' +
+        '</div>';
+
+      const pill  = document.getElementById('dfb-pill');
+      const panel = document.getElementById('dfb-panel');
+      pill.addEventListener('click', () => {
+        panel.classList.remove('dfb-hidden');
+      });
+      pill.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          panel.classList.remove('dfb-hidden');
+        }
+      });
+      root.querySelector('.dfb-collapse').addEventListener('click', () => {
+        panel.classList.add('dfb-hidden');
+      });
+      root.querySelector('.dfb-clear').addEventListener('click', () => {
+        state.history.length = 0;
+        render();
+      });
+    }
+
+    // ───── Mount / unmount ──────────────────────────────────────────
+
+    function mount() {
+      if (document.getElementById('dev-fetch-badge')) return;
+      const root = document.createElement('div');
+      root.id = 'dev-fetch-badge';
+      document.body.appendChild(root);
+      render();
+    }
+
+    function unmount() {
+      const root = document.getElementById('dev-fetch-badge');
+      if (root) root.remove();
+    }
+
+    // ───── Enable / disable (no-ops if already in that state) ──────
+
+    function enable() {
+      if (state.enabled) return;
+      state.enabled = true;
+      saveEnabled(true);
+      installProxy();
+      mount();
+    }
+
+    function disable() {
+      if (!state.enabled) return;
+      state.enabled = false;
+      saveEnabled(false);
+      uninstallProxy();
+      unmount();
+    }
+
+    function toggle() { state.enabled ? disable() : enable(); }
+
+    // Expose a tiny dev-mode gate for other components (e.g. an "Export
+    // history" button later). Not a part of the public API.
+    window.globalIsDevFetchBadgeEnabled = () => state.enabled;
+
+    // ───── Keyboard shortcut: Ctrl+Alt+F ─────────────────────────────
+
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey && e.altKey)) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'f') return;
+      // Suppress when typing in a field so the shortcut doesn't fire mid-edit.
+      const t = e.target;
+      const tag = t && t.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+                      (t && t.isContentEditable);
+      if (typing) return;
+      e.preventDefault();
+      toggle();
+    });
+
+    // ───── Boot ─────────────────────────────────────────────────────
+
+    function init() {
+      if (isDevQuery() || loadEnabled()) enable();
+      // Cheap "ago" timer: only re-renders if the panel is open AND there
+      // is at least one item. 1Hz is fine because the panel is the only
+      // visible surface that needs an updating clock.
+      setInterval(() => {
+        if (!state.enabled) return;
+        if (state.history.length === 0) return;
+        const panel = document.getElementById('dfb-panel');
+        if (panel && !panel.classList.contains('dfb-hidden')) render();
+      }, 1000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+</script>
