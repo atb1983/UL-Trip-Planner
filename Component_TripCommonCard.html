@@ -466,15 +466,18 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     text-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
     transition: color 0.2s ease, text-shadow 0.2s ease;
   }
-  /* Pencil affordance is always visible inside the mission card so touch
-     users can discover tap-to-edit. Defaults are browser-default opacity 1;
-     hover on desktop nudges it slightly brighter (0.95 is decorative). */
+  .active-mission-bg .edit-pencil {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    margin-left: 4px;
+  }
   .active-mission-bg #active-mission-title:hover .edit-pencil,
   .active-mission-bg #journal-header-title:hover .edit-pencil,
   .active-mission-bg .mission-card-stat-item:hover .edit-pencil,
   .active-mission-bg .mission-card-spec-item:hover .edit-pencil,
   .active-mission-bg .mission-card-location:hover .edit-pencil,
-  .active-mission-bg .mission-card-details:hover .edit-pencil {
+  .active-mission-bg .mission-card-details:hover .edit-pencil,
+  .active-mission-bg .editable-field:hover .edit-pencil {
     opacity: 0.95;
   }
   .shuffle-btn-card:hover {
