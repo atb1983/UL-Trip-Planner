@@ -50,28 +50,35 @@ would tighten all of it.
 
 ### 1.2 Pain points (today)
 
-- **JSON5 fixtures** are loaded with two different paths (Node: dynamic
-  import; browser: inlined by `server/build-html.js`). Drift between
-  the two is possible; the comment in `fixtures/score-thresholds.json5`
-  warns that the Config.js mirror must be regenerated manually.
-- **localStorage** has 20+ call sites with no central API. Names like
-  `trip_dialed_gear_draft_v3` are sprinkled across files; if a key
-  shape changes, every site has to be hunted down.
-- **No real i18n**. References to "locale" exist in 10+ files (e.g.
-  `AstroEvaluator.js`, `AdviceEngine.js`) but there's no message
-  catalog, no `t()` function, no locale detection.
-- **No theme tokens as CSS variables**. `THEME.PALETTE` is a JS object;
-  the HTML inline styles use `rgba(...)` literals that don't reference
-  the palette. Switching themes means a re-render of every component.
-- **Fonts are Google-Fonts `<link>` tags**. External dependency on
-  fonts.googleapis.com; FOUT is uncontrolled.
-- **a11y is ad-hoc**. `aria-*`, `role`, `tabindex` exist in some HTML
-  files but the modals don't trap focus, the toasts don't have a live
-  region, and there's no skip-to-content link.
-- **Cache is just an in-process Map** in `LunarPhasePresenter.mjs`. No
-  shared cache, no Redis, no CDN edge caching.
-- **No service worker**. The client never goes offline; every cold load
-  hits the server.
+- ✅ `Cache is just an in-process Map` — **ADDRESSED Phase 25** (`Utils/Cache.mjs`
+  `createTtlCache()` exists as canonical helper; 3 presenters
+  — AstroEventsService / LunarPhasePresenter / WeatherService — already
+  migrated post-Phase 7. Remaining raw `Map()` usages in
+  GearRepository.mjs (`alternatives`) and MissionWindowService.mjs
+  (`nightMinsByDay`) are session state for transient per-request
+  analysis, NOT caches — the docstring of `Utils/Cache.mjs` now has
+  a `Cache vs session-state taxonomy` block to prevent future
+  contributors from over-applying `createTtlCache()` to non-cache Maps).
+- 📋 `JSON5 fixtures` — **DEFERRED-PLAN** Phase 25 PR-A. The two
+  paths share `server/json5-loader.js` as a common parser; the
+  divergence is `server/build-html.js` inlining JSON5 to `<script>`
+  for browser pages that don't go through `Config.mjs`. Audit +
+  consolidation plan in `server/migration-plans/pain-points-1-7.md`.
+- 📋 `localStorage central API` — **DEFERRED-MULTI-TURN** Phase 25
+  PR-B/C. 993 occurrences across 20+ files. Multi-PR effort scoped
+  in the same migration plan.
+- ⏭️ `i18n` — **SKIPPED per user direction this turn.**
+- 📋 `No theme tokens as CSS variables` — **DEFERRED-MULTI-TURN**
+  Phase 25 PR-D. HTML-heavy, ~1-2 days.
+- 📋 `Self-host fonts` — **DEFERRED-PLAN** Phase 25 PR-E. Small
+  isolated refactor across 5 HTML files once font files are procured
+  (Inter + Outfit are SIL OFL — plan doc has download path).
+- 📋 `a11y polish` — **DEFERRED-PLAN** Phase 25 PR-F. Focus-trap
+  utility + live-region + skip-link, applied to 17 modal files.
+  Tractable as 2-3 PRs.
+- 📋 `No service worker` — **DEFERRED-MULTI-TURN** Phase 26+.
+  Out of scope for the Phase-25 sweep — weeks of work for
+  offline-first support.
 
 ---
 
