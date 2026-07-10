@@ -267,22 +267,22 @@
 (function () {
   'use strict';
 
-  // Config is exposed on `window.MAP_CONFIG` by Config.mjs (loaded as a
-  // root-level ESM module from Global_Core.html via
-  // `<script type="module" src="Config.mjs">`). Vite serves it from the
-  // project root in dev and copies it to public/Config.mjs in production
-  // (`staticFilesPlugin` in vite.config.mjs). Config.mjs's browser branch
-  // assigns the relevant window.* config objects synchronously during
-  // module evaluation, so `window.MAP_CONFIG` is guaranteed populated
-  // before any lazy-loaded HTML fragment reaches this IIFE.
+  
+  
+  
+  
+  
+  
+  
+  
   const config = (typeof window !== 'undefined' && window.MAP_CONFIG)
     || (typeof getMapConfig === 'function' ? getMapConfig() : null)
     || { tiles: [], overlays: [], routing: {}, geocoding: {}, defaults: { zoom: 12 } };
 
-  // Sanity-check the loaded config. Cheap insurance against the Config.js
-  // <-> Config_App.js MAP_CONFIG duplication drifting: a missing tile layer
-  // or zero overlays would be silent otherwise. Anyone editing one file and
-  // forgetting the other will see a clear console warning.
+  
+  
+  
+  
   (function sanityCheckMapConfig() {
     if (typeof console === 'undefined' || !config) return;
     const tileCount = (config.tiles || []).length;
@@ -292,7 +292,7 @@
     console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
   })();
 
-  // -------- Internal state (module-scoped) --------
+  
   let leafletPromise = null;     // Promise resolving once window.L is available
   let mapInstance = null;        // L.Map after first open
   let leafletMarker = null;      // single-point or route-destination marker
@@ -308,7 +308,7 @@
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request (auto-fire OR Get Route). Captured at fetch start and checked inside `drawRoute` so a stale in-flight fetch (e.g. user opens → closes → re-opens quickly) can't paint its result on top of the new markers. Mirrors the `viewEpoch` pattern used for Overpass fetches.
 
-  // -------- Public entry point --------
+  
   /**
    * Open the map modal. Two forms are supported:
    *
@@ -326,11 +326,11 @@
    * In 'multi' mode the entire Directions section is hidden.
    */
   window.globalOpenMapView = async function globalOpenMapView(arg1, arg2, arg3) {
-    // Pro gate: the in-app map is marked `pluginTier: 'pro'` in MAP_CONFIG.
-    // We have no clean client-side pro check yet, so globalIsProUser() defaults
-    // to true (feature stays available). Tighten by setting
-    // `localStorage.map_force_free = 'true'` for free-tier users, or replace
-    // globalIsProUser() with a server-driven subscription check.
+    
+    
+    
+    
+    
     if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
       if (typeof globalShowToast === 'function') {
         globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
@@ -340,7 +340,7 @@
       return;
     }
 
-    // Normalize the two forms into a single options object.
+    
     let opts;
     if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
       opts = JSON.parse(JSON.stringify(arg1)); // deep copy to allow mutations
@@ -348,7 +348,7 @@
       opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
     }
 
-    // Coerce coordinates to numbers where appropriate
+    
     if (opts.lat !== undefined && opts.lat !== null) opts.lat = parseFloat(opts.lat);
     if (opts.lon !== undefined && opts.lon !== null) opts.lon = parseFloat(opts.lon);
     if (opts.origin) {
@@ -360,7 +360,7 @@
       if (opts.destination.lon !== undefined && opts.destination.lon !== null) opts.destination.lon = parseFloat(opts.destination.lon);
     }
 
-    // Per-mode validation.
+    
     if (opts.mode === 'multi') {
       if (!Array.isArray(opts.points) || opts.points.length === 0) {
         console.warn('[MapView] multi mode called with no points');
@@ -387,7 +387,7 @@
         return;
       }
     } else {
-      // single (default)
+      
       if (opts.lat === undefined || opts.lat === null || isNaN(opts.lat) ||
           opts.lon === undefined || opts.lon === null || isNaN(opts.lon)) {
         console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
@@ -396,7 +396,7 @@
       }
     }
 
-    // Header / title / subtitle per mode.
+    
     const titleEl = document.getElementById('map-view-title');
     const subtitleEl = document.getElementById('map-view-subtitle');
     const modalEl = document.getElementById('map-view-modal');
@@ -430,26 +430,26 @@
     }
   };
 
-  // -------- Modal close --------
+  
   document.getElementById('map-view-close').addEventListener('click', () => {
     document.getElementById('map-view-modal').classList.add('hidden');
   });
-  // ESC closes the modal
+  
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !document.getElementById('map-view-modal').classList.contains('hidden')) {
       document.getElementById('map-view-modal').classList.add('hidden');
     }
   });
 
-  // -------- Tile provider toolbar (button group + locate button) --------
-  // Replaces the legacy `<select>` dropdown with a compact segmented
-  // button group + a "center on my location" geolocation button. Same
-  // localStorage key (`mapview_base_tile`) so users who had a tile
-  // selected before the refactor keep it; new users default to the
-  // config default. Initial active state is set declaratively on the
-  // markup (the first button ships with aria-pressed="true" and the
-  // ensureMap path calls setActiveTileButton() to flip it if the user
-  // has a different saved preference).
+  
+  
+  
+  
+  
+  
+  
+  
+  
   const tileGroup = document.getElementById('map-tile-group');
   const tileBtns = tileGroup ? Array.from(tileGroup.querySelectorAll('.map-tile-btn')) : [];
   function setActiveTileButton(tileId) {
@@ -467,12 +467,12 @@
     });
   });
 
-  // -------- Leaflet lazy loader --------
+  
   function ensureLeaflet() {
     if (window.L && window.L.map) return Promise.resolve(window.L);
     if (leafletPromise) return leafletPromise;
     leafletPromise = new Promise((resolve, reject) => {
-      // CSS first so the map container looks correct as it paints.
+      
       const css = document.createElement('link');
       css.rel = 'stylesheet';
       css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -494,7 +494,7 @@
     return leafletPromise;
   }
 
-  // -------- Map init / mode dispatch --------
+  
   function ensureMap(L, opts) {
     const initialCenter = (opts.mode === 'multi')
       ? [opts.points[0].lat, opts.points[0].lon]
@@ -504,7 +504,7 @@
 
     if (!mapInstance) {
       const container = document.getElementById('map-view-container');
-      // Remove the loading indicator from the container (Leaflet will mount into it).
+      
       const loading = document.getElementById('map-loading-indicator');
       if (loading) loading.remove();
 
@@ -521,23 +521,23 @@
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
 
-      // Hide the loading overlay once the first tiles paint.
+      
       mapInstance.once('tileload', hideLoading);
-      // Safety net in case tiles never fire (offline / blocked).
+      
       setTimeout(hideLoading, 4000);
 
-      // Pre-create empty L.LayerGroups for each overlay so toggle-on is instant.
+      
       (config.overlays || []).forEach((o) => {
         overlayLayerCache.set(o.id, L.layerGroup());
         overlayState.set(o.id, { enabled: false, count: 0, lastBbox: null });
       });
 
-      // Re-fetch overlays when the user finishes panning/zooming.
-      // The `viewEpoch` counter is module-scoped (declared near the top of
-      // the IIFE alongside `mapInstance`) so it can be read by the epoch
-      // race-guard in `fetchAndRenderOverlay`. Every move/zoom bumps it,
-      // and each in-flight fetch captures the value it was started with.
-      // If the captured epoch is no longer current, the result is dropped.
+      
+      
+      
+      
+      
+      
       let moveTimer = null;
       mapInstance.on('moveend zoomend', () => {
         viewEpoch++;
@@ -548,10 +548,10 @@
       mapInstance.setView(initialCenter, mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
     }
 
-    // Always reset + re-render markers when mode changes or the modal is
-    // re-opened with new data. The map instance itself is kept (it was
-    // already created on first open), but the markers, origin marker, and
-    // route polyline are torn down and rebuilt for the new mode.
+    
+    
+    
+    
     currentMode = opts.mode;
     clearMarkersAndRoute();
 
@@ -559,15 +559,15 @@
       renderMultiMarkers(L, opts.points);
     } else if (opts.mode === 'route') {
       renderRouteMarkers(L, opts.origin, opts.destination);
-      // Auto-fire the route calculation once the markers are placed. The
-      // helper falls back to a dashed straight line if no ORS key is set,
-      // so the user always sees something useful.
+      
+      
+      
       maybeAutoFireRoute(opts.origin, opts.destination);
     } else {
       renderSingleMarker(L, opts.lat, opts.lon, opts.name);
     }
 
-    // Force a size invalidation in case the modal was hidden when the map mounted.
+    
     setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
   }
 
@@ -576,19 +576,19 @@
     if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }
     if (leafletMarkerGroup && mapInstance) { try { mapInstance.removeLayer(leafletMarkerGroup); } catch (e) {} leafletMarkerGroup = null; }
     if (leafletRoute && mapInstance) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
-    // Reset the manual start input so a route-mode origin name (e.g.
-    // "New York" pre-filled by renderRouteMarkers) doesn't bleed into a
-    // later single-mode open. The input is re-populated by renderRouteMarkers
-    // when the user opens in route mode again.
+    
+    
+    
+    
     if (directionsInput) directionsInput.value = '';
-    // Reset Directions info text to the default (or the API-key hint).
+    
     refreshDirectionsUI();
   }
 
   function createBaseLayer(L, tileId) {
     const tile = (config.tiles || []).find(t => t.id === tileId) || (config.tiles || [])[0];
     if (!tile) {
-      // Hard fallback: OSM standard tiles. Should never hit in practice.
+      
       return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
     }
     return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
@@ -599,11 +599,11 @@
     if (mapInstance._baseLayer) mapInstance.removeLayer(mapInstance._baseLayer);
     mapInstance._baseLayer = createBaseLayer(window.L, tileId);
     mapInstance._baseLayer.addTo(mapInstance);
-    // Re-add overlays on top so they aren't covered by the new base layer.
+    
     overlayLayerCache.forEach((layer) => { if (mapInstance.hasLayer(layer)) layer.bringToFront(); });
   }
 
-  // -------- Mode-specific renderers --------
+  
   function buildMarkerIcon(L, fillColor, size) {
     const px = size || 18;
     return L.divIcon({
@@ -650,22 +650,22 @@
     leafletOriginMarker = L.marker([origin.lat, origin.lon], { icon: buildMarkerIcon(L, '#2ecc71') })
       .bindTooltip('📍 Base: ' + (origin.name || 'Base'), { direction: 'top' })
       .addTo(leafletMarkerGroup);
-    // The destination marker is also stored in `leafletMarker` so the
-    // existing "Get Route" button (in single mode) still works if a user
-    // re-enters single mode and wants a manual route.
+    
+    
+    
     leafletMarker = L.marker([destination.lat, destination.lon], { icon: buildMarkerIcon(L, '#e67e22') })
       .bindTooltip('🏔️ ' + (destination.name || 'Destination'), { direction: 'top' })
       .addTo(leafletMarkerGroup);
     leafletMarkerGroup.addTo(mapInstance);
-    // Pre-fill the start input with the origin's name so the user can see
-    // what "start" means (and edit it if they want a different start).
+    
+    
     if (directionsInput) directionsInput.value = origin.name || '';
-    // Fit bounds to both, with extra padding so neither pin is on the edge.
+    
     const bounds = L.latLngBounds([[origin.lat, origin.lon], [destination.lat, destination.lon]]);
     mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
   }
 
-  // -------- Overlay toggles --------
+  
   function renderOverlayToggles() {
     const list = document.getElementById('map-overlay-toggles');
     if (!list) return;
@@ -696,9 +696,9 @@
     if (el) el.classList.toggle('active', enable);
     if (enable) {
       if (!mapInstance.hasLayer(layer)) layer.addTo(mapInstance);
-      // Pass `null` (not -1) for the epoch so the toggle-on path bypasses
-      // the race check entirely. Using `null` instead of a numeric sentinel
-      // means the guard is robust if `viewEpoch`'s initial value ever changes.
+      
+      
+      
       await fetchAndRenderOverlay(overlayId, def, null);
     } else {
       if (mapInstance.hasLayer(layer)) mapInstance.removeLayer(layer);
@@ -719,12 +719,12 @@
     const layer = overlayLayerCache.get(overlayId);
     if (!layer) return;
     const b = mapInstance.getBounds();
-    // Overpass expects [south, west, north, east] = ymin,xmin,ymax,xmax.
+    
     const bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
     const state = overlayState.get(overlayId);
     if (state && state.lastBbox === bbox) return; // unchanged viewport → skip
 
-    // Dedupe in-flight requests for the same overlay (overlapping toggles / move events).
+    
     if (overpassInflight.has(overlayId)) return overpassInflight.get(overlayId);
 
     const query = (def.overpass || '').replace(/\{\{bbox\}\}/g, bbox);
@@ -738,11 +738,11 @@
         });
         if (!resp.ok) throw new Error('Overpass HTTP ' + resp.status);
         const data = await resp.json();
-        // If a newer pan/zoom has happened since this fetch started, drop
-        // the result — a subsequent fetchAndRenderOverlay (or refreshEnabled
-        // Overlays) will paint the correct viewport. `null` (the toggle-on
-        // sentinel) skips the check, since a toggle is a one-shot user
-        // action, not a viewport race.
+        
+        
+        
+        
+        
         if (epoch != null && epoch !== _getCurrentEpoch()) return;
         renderOverpassIntoLayer(overlayId, def, data, layer);
         if (state) {
@@ -764,9 +764,9 @@
     return inflight;
   }
 
-  // Module-scoped epoch reader (used by the race guard above). Returns
-  // `null` when the module-scoped `viewEpoch` is somehow not yet a number,
-  // which is the same sentinel the toggle-on path uses to bypass the check.
+  
+  
+  
   function _getCurrentEpoch() { return typeof viewEpoch === 'number' ? viewEpoch : null; }
 
   function renderOverpassIntoLayer(overlayId, def, data, layer) {
@@ -788,7 +788,7 @@
           L.polyline(latlngs, { color: style.color, weight: 3, opacity: 0.85 }).addTo(layer);
         }
       } else if (el.type === 'relation' && el.members) {
-        // For relations, draw a quick centroid pin (full polygon download would be expensive).
+        
         const centers = el.members.filter(m => m.type === 'node' && m.lat != null);
         if (centers.length) {
           const lat = centers.reduce((a, c) => a + c.lat, 0) / centers.length;
@@ -806,18 +806,18 @@
     if (el) el.textContent = value;
   }
 
-  // -------- Directions (OpenRouteService foot-hiking) --------
-  // Source priority for the ORS API key:
-  //   1. localStorage entry (per-device, user-supplied via Preferences)
-  //   2. window.__developerEnvApiKeys.openrouteservice (server-injected
-  //      OPEN_ROUTE_KEY from .env, only populated when the logged-in user
-  //      is flagged isDeveloper === true; see Client_Modals.html's
-  //      globalFetchDeveloperEnvApiKeys bootstrap, and the matching
-  //      server endpoint at GET /api/auth/api-keys which returns a
-  //      `devEnvKeys` field for developers only).
-  // The dev fallback lets a developer run `npm start` with `OPEN_ROUTE_KEY`
-  // in their local .env and have the in-app map's foot-hiking routes
-  // work end-to-end without manually pasting a key into Preferences.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   const orsKey = () => {
     const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
     if (local) return local;
@@ -830,7 +830,7 @@
   const directionsInfo = document.getElementById('map-directions-info');
   const directionsInput = document.getElementById('map-directions-start');
 
-  // Render the "Add an API key" hint when no ORS key is configured.
+  
   function refreshDirectionsUI() {
     if (!directionsBtn) return;
     if (!orsKey()) {
@@ -862,9 +862,9 @@
     directionsBtn.disabled = true;
     directionsInfo.className = 'directions-info';
     directionsInfo.textContent = 'Resolving start…';
-    // Bump the routeRequestId so any stale in-flight fetch from a previous
-    // click won't overwrite this request's result. The check happens inside
-    // drawRoute (see below) — same pattern as the auto-fire path.
+    
+    
+    
     const myRequestId = ++routeRequestId;
     try {
       const startCoord = await geocodeStart(start);
@@ -884,10 +884,10 @@
   });
 
   async function geocodeStart(query) {
-    // Try coordinate literal first.
+    
     const m = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
     if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
-    // Fall back to Nominatim. User-Agent is required by their usage policy.
+    
     const endpoint = (config.geocoding && config.geocoding.endpoint) || 'https://nominatim.openstreetmap.org/search';
     const url = endpoint + '?q=' + encodeURIComponent(query) + '&format=json&limit=1';
     const resp = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': (config.geocoding && config.geocoding.userAgent) || 'TripDialed/1.0' } });
@@ -937,7 +937,7 @@
     }
   }
 
-  // Dashed straight-line fallback used in route mode when no ORS key is set.
+  
   function drawStraightLineFallback(origin, destination) {
     if (!mapInstance || !window.L) return;
     if (leafletRoute) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
@@ -947,9 +947,9 @@
     ).addTo(mapInstance);
   }
 
-  // Auto-fire the route in route mode. If an ORS key is set, fetch a real
-  // foot-hiking route; otherwise draw a dashed straight line and tell the
-  // user how to upgrade. The destination marker is the `end` of the route.
+  
+  
+  
   async function maybeAutoFireRoute(origin, destination) {
     const key = orsKey();
     if (!key) {
@@ -958,10 +958,10 @@
       directionsInfo.textContent = 'Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.';
       return;
     }
-    // Bump routeRequestId so any stale in-flight fetch (e.g. user opened
-    // the insight map, then closed it, then re-opened before the first
-    // route resolved) can't paint its result on top of the new markers.
-    // Same pattern as the viewEpoch guard on Overpass fetches.
+    
+    
+    
+    
     const myRequestId = ++routeRequestId;
     try {
       directionsInfo.className = 'directions-info';
@@ -978,7 +978,7 @@
     }
   }
 
-  // -------- Loading indicator helpers --------
+  
   function showLoading(text) {
     const el = document.getElementById('map-loading-indicator');
     if (el) { el.textContent = text; }
@@ -988,19 +988,19 @@
     if (el) el.remove();
   }
 
-  // -------- Locate me (browser geolocation) --------
-  // Wraps navigator.geolocation.getCurrentPosition with the project's
-  // standard error/UX handling. Drops any previous user-location marker
-  // + accuracy circle so a second click moves the pin rather than
-  // stacking duplicates. Recenter at >= zoom 14 so the dot lands
-  // meaningfully over a recognizable landmark rather than a wide-area
-  // map. Surfaces a toast on failure with the standard geolocation
-  // error code → message mapping.
-  //
-  // Note on L-availability: `globalOpenMapView` already awaits
-  // ensureLeaflet() before mounting the modal, so by the time the user
-  // clicks the locate button `L` is reliably in window scope. No
-  // defensive re-entrance branch is needed.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   function locateUser() {
     if (!mapInstance) {
       if (typeof globalShowToast === 'function') globalShowToast('Open a location first.', 'error');
@@ -1019,19 +1019,19 @@
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         const accuracy = (typeof pos.coords.accuracy === 'number' && pos.coords.accuracy > 0) ? pos.coords.accuracy : null;
-        // Drop any previous user-location marker/circle before placing
-        // a new one so a second click doesn't stack pins.
+        
+        
         if (userLocationMarker && mapInstance) { try { mapInstance.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
         if (userLocationCircle && mapInstance) { try { mapInstance.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
         userLocationMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#3498db') })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
           .addTo(mapInstance);
         if (accuracy) {
-          // Clamp the displayed radius so a coarse fix (e.g. 30 km
-          // Wi-Fi-only indoors) doesn't draw a continent-sized polygon
-          // that tanks pan/zoom performance and looks visually
-          // misleading. 5 km keeps it readable across all zoom levels
-          // the map can reach.
+          
+          
+          
+          
+          
           const displayRadius = Math.min(accuracy, 5000);
           userLocationCircle = L.circle([lat, lon], { radius: displayRadius, color: '#3498db', fillColor: '#3498db', fillOpacity: 0.12, weight: 1 })
             .addTo(mapInstance);
@@ -1059,7 +1059,7 @@
   const locateBtn = document.getElementById('map-locate-btn');
   if (locateBtn) locateBtn.addEventListener('click', locateUser);
 
-  // Expose for debugging / future programmatic use.
+  
   window.MapService = {
     open: window.globalOpenMapView,
     close: () => document.getElementById('map-view-modal').classList.add('hidden'),

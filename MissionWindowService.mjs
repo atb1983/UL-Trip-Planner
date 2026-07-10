@@ -98,8 +98,11 @@ export const MissionWindowService = {
       }
     } else {
       const durOpt = this.DURATION_OPTIONS.find(o => o.value === durationType) || { label: durationType };
+      // String-coerce so a nullish durOpt.label doesn't throw
+      // `text.toUpperCase is not a function` (the Phase-21 getGearData crash).
+      // Mirrors the Phase-20 GearLogicService defensive-coalesce pattern.
       const text = (idx === 0 && durOpt.todayLabel) ? durOpt.todayLabel : durOpt.label;
-      durationLabel = text.toUpperCase();
+      durationLabel = String(text ?? '').toUpperCase();
       if (idx !== 0 && durationType === this.TYPES.QUICK) durationLabel = "QUICK TRIP";
     }
 

@@ -44,7 +44,8 @@ Preferences
    - add the quick edit toggle so we can switch between those dialog
 
 📦 GEAR INVENTORY
- - agm-info-close doesn´t seem to be placed vertically centered and the close button doesn´t work
+ - "💡
+Gear Inventory: This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view. " move this as part of the tour feature and remove the now deprecated banner
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 
 

@@ -3182,8 +3182,8 @@ window.SCORE_THRESHOLDS = {"INTENSITY_PENALTY":10,"WIND_ADVISORY":15,"WIND_CRITI
 
 <body>
   <script>
-    // Configuration constants for local Node.js development
-    // Note: When deployed to Google Apps Script, these values are injected via <?= ?> tags
+    
+    
     const APP_CONFIG = { SCORE_THRESHOLDS: {} };
     const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
     const THEME = {
@@ -3205,7 +3205,7 @@ window.SCORE_THRESHOLDS = {"INTENSITY_PENALTY":10,"WIND_ADVISORY":15,"WIND_CRITI
     const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
     const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
     const CLIENT_VERSION_ID = "local-dev";
-    // Client-side constants for sleep modes
+    
     const SLEEP_MODE_ULTRALIGHT = 'ultralight';
     const SLEEP_MODE_COMFORT = 'comfort';
   </script>
@@ -29396,13 +29396,13 @@ window.process = process;
 
 
   <script>
-      // This logic runs after all includes are loaded.
-      // Emit granular progress so the dashboard loader has live context text
-      // during the very first paint — globalUpdateLoader is queue-safe and
-      // drains any pre-DOM updates once #loader is mounted.
-      // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
-      // Stage 30 ("Checking identity") is set by FirstRunHandler just before
-      // its server RPC, so we don't double-update here.
+      
+      
+      
+      
+      
+      
+      
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
           globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
@@ -29428,13 +29428,13 @@ window.process = process;
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
 
-      // Guard: never fire a blind RPC. getGearData() requires at least a
-      // cityInput or lat/lon — without it the server's InputValidator throws
-      // "Please enter a destination to fetch the forecast." and the response
-      // comes back as a 200-OK with { error: "..." } that the success path
-      // must then route to the error overlay. Skipping the call entirely when
-      // there's no mission to refresh is cleaner and matches the user mental
-      // model: "refresh" implies something to refresh.
+      
+      
+      
+      
+      
+      
+      
       if (!p || !p.cityInput) {
         console.warn("> [REFRESH] No mission params in localStorage; skipping getGearData() RPC.");
         if (typeof window.globalHideLoader === 'function') {
@@ -29443,7 +29443,7 @@ window.process = process;
         return;
       }
 
-      // Consolidate parameters into a single object to avoid positional argument bugs
+      
       const rpcParams = {
         ...p,
         forceRefresh: forceRefresh,
@@ -29469,11 +29469,11 @@ window.process = process;
 
       window.API.rpc('getGearData', rpcParams)
         .then(res => {
-          // Server-side errors come back as a 200-OK with a formatted error
-          // object (ErrorHandler.format wraps the thrown Error). Detect that
-          // shape here and route to the same error overlay that the failure
-          // handler would, so the loader doesn't get stuck on "Refreshing
-          // context" forever when the server rejects the params.
+          
+          
+          
+          
+          
           if (res && res.error) {
             if (typeof window.globalHandleGlobalError === 'function') {
               window.globalHandleGlobalError(res);
@@ -29483,20 +29483,20 @@ window.process = process;
             return;
           }
 
-          // Render via globalDraw (the same renderer used by process() and the
-          // window.load restore path). The previous call site referenced
-          // `globalHandleMissionResult`, which is not defined anywhere in the
-          // codebase — that left the loader stuck on every refresh, regardless
-          // of whether the result was an error or valid data.
-          //
-          // If the user is on the dashboard (step 0), avoid yanking them to
-          // the briefing tab — just refresh the cached result and the summary
-          // card so the dashboard countdowns and metrics update in place.
-          // The loader is hidden here because `updateActiveMissionSummaryCard`
-          // and `globalRefreshDashboardExtras` don't tear it down on their
-          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
-          // anti-flash minimum is bypassed since the user already saw the
-          // "Refreshing context" overlay for the duration of the RPC.
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
+          
           const step0 = document.getElementById('step-0');
           const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
           if (isOnDashboard) {
@@ -29517,16 +29517,16 @@ window.process = process;
         });
     }
 
-    // Phase 12: removed `globalRefreshExcelStatus` and its window
-    // assignment. The function was a read-only display of the Excel
-    // fallback file's last-sync timestamp in the System Options
-    // menu's footer (the "excel-status-display" span in
-    // Component_SystemOptions.html). The user no longer wants this
-    // surface, and the corresponding `getExcelSyncStatus` RPC was
-    // removed from server/rpc-schemas.js at the same time. The
-    // import flow below (`globalStartImportFlow`) is RETAINED — the
-    // user-facing "Sync from Excel" modal is unrelated to the
-    // read-only status display.
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     function globalStartImportFlow() {
       const modal = document.getElementById('import-progress-modal');
@@ -29541,7 +29541,7 @@ window.process = process;
       msg.innerText = 'Starting import...';
       closeBtn.classList.add('hidden');
 
-      // Trigger server-side import
+      
       window.API.rpc('importFromExcelFallback')
         .then(res => {
           console.log('Import started on server:', res);
@@ -29551,7 +29551,7 @@ window.process = process;
           closeBtn.classList.remove('hidden');
         });
 
-      // Start polling progress
+      
       let intervalId = setInterval(() => {
         window.API.rpc('getImportProgress')
           .then(status => {
@@ -29563,12 +29563,12 @@ window.process = process;
               if (status.percent === 100) {
                 clearInterval(intervalId);
                 closeBtn.classList.remove('hidden');
-                // Phase 12: removed `window.globalRefreshExcelStatus()` —
-                // the read-only status display it triggered was retired
-                // alongside the `getExcelSyncStatus` RPC. The import
-                // completed successfully; just trigger the mission
-                // refresh to load the new gear list.
-                // If we are on dashboard or plan view, trigger refresh to load new gear list
+                
+                
+                
+                
+                
+                
                 if (typeof window.globalRefreshMissionData === 'function') {
                   window.globalRefreshMissionData();
                 }
@@ -29594,7 +29594,7 @@ window.process = process;
     function globalSelectLocation(name, lat, lon, activity = null, time = null, skipAutoPlan = false) {
       console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
-      // Store coordinates if provided
+      
       if (lat && lon) {
         localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
       }
@@ -29602,21 +29602,21 @@ window.process = process;
         localStorage.setItem('user_location_name', name);
       }
 
-      // Update the modern location component input (loc-in) in step 1.
-      // Apply three times to cover the realistic DOM timing windows after
-      // clicking "PLAN" on an inspiration card from the dashboard:
-      //   1. synchronously for an already-mounted input,
-      //   2. on the next animation frame in case globalChangeStep re-mounts
-      //      the input as part of switching to step 1,
-      //   3. ~250ms later in case the post-RPC success handler
-      //      (globalHandleMissionResult) re-renders the input area.
-      // The apply is idempotent: it returns early when the input already
-      // matches the suggested location, so the repeats are essentially free.
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
       const applyLocationToLocIn = () => {
         const locIn = document.getElementById('loc-in');
         if (!locIn || !name) return;
-        // Round to 4 decimals to avoid floating-point brittleness when the
-        // suggested lat/lon drift by sub-meter amounts across server calls.
+        
+        
         const round4 = n => Math.round(n * 10000) / 10000;
         const alreadyCorrect = locIn.value === name
           && locIn.dataset.resolvedName === name
@@ -29635,15 +29635,15 @@ window.process = process;
       requestAnimationFrame(applyLocationToLocIn);
       setTimeout(applyLocationToLocIn, 250);
 
-      // Also update the legacy city-input if present
+      
       const cityInput = document.getElementById('city-input');
       if (cityInput && name) {
         cityInput.value = name;
       }
 
-      // Automatically set the activity on step 2 if provided
+      
       if (activity && typeof window.globalSetActivity === 'function') {
-        // Reconstruct full activity name with emoji, since globalSetActivity expects e.g. "Hiking 🏔️"
+        
         const activityMap = {
           'Walk': 'Walk 🚶',
           'Hike': 'Hiking 🏔️',
@@ -29657,7 +29657,7 @@ window.process = process;
         window.globalSetActivity(fullActivity);
       }
 
-      // Prefill mission parameters with the selected location
+      
       if (typeof window.globalPreferenceManager !== 'undefined') {
         const currentParams = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
         const updatedParams = {
@@ -29670,7 +29670,7 @@ window.process = process;
         window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
       }
 
-      // Navigate to wizard step 1 (Trip Profile) if not already there
+      
       if (typeof window.globalChangeStep === 'function') {
         const setupView = document.getElementById('setup-view');
         if (setupView) {
@@ -29679,9 +29679,9 @@ window.process = process;
         window.globalChangeStep(1);
         window.globalDisplayMissionCompletedStatus(); // Clear any completion status
 
-        // Focus the location input and scroll it into view so the user lands
-        // right on the field they just set. Mirrors the empty-state basecamp
-        // CTA pattern in Component_Inspiration.html.
+        
+        
+        
         if (skipAutoPlan) {
           setTimeout(() => {
             const locIn = document.getElementById('loc-in');
@@ -29696,12 +29696,12 @@ window.process = process;
         }
       }
 
-      // Trigger mission data refresh with new location. Skipped when the
-      // caller wants to land the user on step 1 of the wizard (e.g. the
-      // inspiration card "PLAN" CTA), because the auto-refresh would
-      // transition to the result view via globalHandleMissionResult and
-      // yank the user away from the wizard before they can confirm the
-      // location.
+      
+      
+      
+      
+      
+      
       if (!skipAutoPlan && typeof window.globalRefreshMissionData === 'function') {
         window.globalRefreshMissionData(true);
       }
@@ -29711,7 +29711,7 @@ window.process = process;
   </script>
 
   <script>
-    // Email verification banner logic
+    
     function showVerificationBanner(isVerified) {
       const banner = document.getElementById('email-verification-banner');
       if (banner) {
