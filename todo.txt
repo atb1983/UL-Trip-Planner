@@ -12,10 +12,14 @@ if critical error dialog is shown, add a report bug feature
 warnings:
 [MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles. 127.0.0.1:3000:29819:34
 [MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.
+Source map error: Error: URL constructor:  is not a valid URL.
+
+
+Resource URL: about:srcdoc#36269
+Source Map URL: nul
+
 Ignoring unsupported entryTypes: longtask.
 Server Logic Error: 
-Object { error: "globalGetWeatherEmoji is not defined", message: "globalGetWeatherEmoji is not defined" }
-⚠️ RPC Method 'reverseGeocode' not available on the server runtime, Message: Validation failed for 'addFavoritePlaceEnriched': Invalid input: expected object, received string, [API.rpc] network failure for getPluginTiers: TypeError: NetworkError when atte
 
 Journal tab
  - make sure the data is stored on the MongoDB too, not just cache it
