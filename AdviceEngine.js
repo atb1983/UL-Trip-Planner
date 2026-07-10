@@ -1,4 +1,62 @@
 /**
+ * AdviceEngine.mjs — Phase 21b migration (classic script → ESM).
+ *
+ * Replaces AdviceEngine.js (the pre-migration classic script loaded
+ * into the VM via loadScripts()). Migration is pure ESM renames:
+ *
+ *   1. Three named exports:
+ *        - `WarningService`  (the centralized alert / safety-score
+ *          source-of-truth; consumed by MissionPlanner.js +
+ *          SituationReportPresenter.js + Client_MissionSetup.html's
+ *          ScoreBadge widget via the bare-identifier resolved
+ *          through `globalThis` after the MIGRATED_FILES loop.)
+ *        - `getTripAdvice`   (legacy alias: `(p) => WarningService
+ *          .getTripInsights(p).alerts`. Kept as a named export
+ *          because `WeatherProcessingService.js` (a still-classic
+ *          script reached via the VM) calls it as a bare identifier
+ *          AND we want the MIGRATED_FILES loop to mirror it onto
+ *          globalThis so the legacy call site resolves at the
+ *          top-level.
+ *        - `AdviceModules`   (the dictionary of per-hazard check
+ *          functions. Other products — Client_MissionSetup.html's
+ *          AdviceTipsCard builder, etc. — iterate
+ *          `Object.values(AdviceModules)` to enumerate checks.)
+ *
+ *   2. Two helpers kept MODULE-SCOPED (NOT exported, upstream of
+ *      `export`):
+ *        - `resolveColorKey(key)` — internal to getRandomULTip.
+ *          Returning THEME.SEMANTIC.HIGHLIGHT on a malformed key is
+ *          defensive-only, no external consumer reads it.
+ *        - `getRandomULTip()` — internal to WarningService
+ *          .getTripInsights' tip-append step. External consumers
+ *          reach it via WarningService.getTripInsights(p).alerts
+ *          (the .find result array already includes the tip).
+ *      Keeping these un-exported prevents MIGRATED_FILES from
+ *      polluting globalThis with two more bare identifiers that no
+ *      external classic-script consumer references today.
+ *
+ *   3. Bare-identifier reads inside method bodies / function bodies
+ *      (THEME, APP_CONSTANTS, MissionWindowService,
+ *      SLEEP_MODE_ULTRALIGHT, window, ADVICE_CONTENT) resolve at CALL
+ *      time via `globalThis.X` — all of them are guaranteed on
+ *      globalThis by the time any consumer calls WarningService
+ *      .getTripInsights(): Phase 2 sets THEME / APP_CONSTANTS via
+ *      explicit `await import()`, Phase 5 (now Phase 6) sets
+ *      MissionWindowService, and gas-shim.js attaches `window`-
+ *      shimmed `ADVICE_CONTENT` via the page-injection pattern
+ *      (`<script>window.ADVICE_CONTENT = {...};</script>` + build
+ *      script's inlineAdviceContentConfig).
+ *
+ *   4. The classic AdviceEngine.js stays on disk in "excluded-from-
+ *      VM" state — file-level readers like advice-content.tests.js
+ *      (which uses `fs.readFileSync(path.join(PROJECT_ROOT,
+ *      'AdviceEngine.js'))` on line 35 to verify AdviceEngine
+ *      .getRandomULTip's lookup logic against the live ADVICE_CONTENT
+ *      shape) MUST keep working. The .mjs is the new VM canonical;
+ *      the .js is the fleet-footed filesystem-side mirror.
+ */
+
+/**
  * WarningService: Centralized source of truth for all mission alerts,
  * severity levels, and safety score calculation.
  */
@@ -175,7 +233,10 @@ const WarningService = {
   }
 };
 
-// Legacy alias for internal compatibility
+// Legacy alias for internal compatibility (kept as a named export
+// because the WeatherProcessingService.js classic-script consumer + any
+// future API caller reference getTripAdvice as a bare identifier; the
+// MIGRATED_FILES loop mirrors the export onto globalThis).
 const getTripAdvice = (p) => WarningService.getTripInsights(p).alerts;
 
 const AdviceModules = {

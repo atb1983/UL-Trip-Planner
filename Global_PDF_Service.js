@@ -1,4 +1,52 @@
 /**
+ * Global_PDF_Service.mjs — Phase 21a migration (classic script → ESM).
+ *
+ * Replaces Global_PDF_Service.js (the pre-migration classic script loaded
+ * into the VM via loadScripts()). Migration is pure ESM renames:
+ *
+ *   1. `const Global_PDF_Service = {...}` → `export const ...`.
+ *      The object body is byte-identical — every bare-identifier read
+ *      (ScriptApp, Utilities, localStorage, APP_VERSION, PackingService,
+ *      JournalService, ErrorHandler, EnvironmentUtils) stays inside
+ *      method bodies, so the bare-identifier resolution happens at
+ *      CALL time (when PackingService / EnvironmentUtils / ErrorHandler
+ *      are already on globalThis via loadScripts + the Phase 18.2
+ *      bridge) rather than at MODULE-evaluation time (when only the
+ *      GAS-shim globals Utilities + ScriptApp-equivalents + localStorage
+ *      are guaranteed).
+ *
+ *   2. MIGRATED_FILES loop in server.js mirrors the named export
+ *      `Global_PDF_Service` onto both `context` AND `globalThis`, so
+ *      the remaining classic-script consumers (MissionPlanner.js,
+ *      AppGlobals.js, TripLogsRepository.mjs, etc.) + future .mjs
+ *      code can read it as a bare identifier interchangeably.
+ *
+ *   3. The classic .js file KEEPS existing on disk in an
+ *      "excluded-from-VM" state — `node -c` on the old file still
+ *      parses if anyone wants to read it, AND any external filesystem
+ *      reader (e.g. advice-content.tests.js style `fs.readFileSync`
+ *      consumers, if any future test adds one) keeps reading the
+ *      authoritative source. Only the VM `loadScripts()` loop stops
+ *      evaluating it (now that the .mjs mirror is the canonical).
+ *
+ *   4. ScriptApp is NOT in gas-shim.js (only Utilities + 6 other GAS
+ *      globals are shimmed). The `ScriptApp.getService().getUrl()`
+ *      call inside `exportPdf()` would throw on the server runtime —
+ *      but `exportPdf()` is only ever invoked from pure-browser code
+ *      paths (`window.Global_PDF_Service.exportPdf(...)` in
+ *      Client_ResultDisplay.html's "Export PDF" button), and the
+ *      server-side mirror is defensive (called only via the VM
+ *      loadScripts fallback chain). The bare-identifier read is
+ *      preserved verbatim so any future browser-include path that
+ *      loads Global_PDF_Service.mjs (e.g. compiled-to-bundle
+ *      pipelines) keeps the GAS-API surface intact.
+ *
+ * Net effect: zero browser functional change. Server-side: identical
+ * (the .mjs is the canonical, classic .js is the defensive
+ * filesystem-reader mirror).
+ */
+
+/**
  * Global_PDF_Service: Centralized server-side logic for rendering printable PDF reports.
  * Consolidates technical documentation generation for missions and journals.
  */
