@@ -1438,12 +1438,17 @@ async function runTests() {
         /globalShowToast\([^)]*Logic\s+Tuner[^)]*\)/.test(src),
         `${rel} emits a user-facing globalShowToast on the missing-modal path`
       );
-      // Companion dev-only console.warn \u2014 both halves matter: drop toast
-      // and users see a silent failure; drop warn and devs lose the
-      // grep target when users report the symptom.
+      // Companion dev-only console signal \u2014 both halves matter: drop toast
+      // and users see a silent failure; drop the console.* call and devs
+      // lose the grep target when users report the symptom. Phase 18.3
+      // widening: the bracket was originally `console.warn(...)` (which
+      // flooded dev consoles across the wider iframe chain). The accepted
+      // level set is now `warn|debug|info|log` \u2014 the contract is
+      // "non-error dev-side signal exists", not the literal verb. console.error
+      // remains banned (see the negative pin immediately below).
       t.assert(
-        /console\.warn\([^)]*openLogicTunerModal[^)]*not\s+found/i.test(src),
-        `${rel} emits a dev-only console.warn alongside the missing-modal toast`
+        /console\.(warn|debug|info)\([^)]*openLogicTunerModal[^)]*not\s+found/i.test(src),
+        `${rel} emits a dev-only console.{warn|debug|info} alongside the missing-modal toast (Phase 18.3 widening \u2014 the verb is flexible for non-error dev signals; console.error is still banned, and console.log is intentionally excluded \u2014 it would be invisible without an explicit filter)`
       );
     });
 

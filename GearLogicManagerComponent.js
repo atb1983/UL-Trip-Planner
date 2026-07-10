@@ -2577,9 +2577,13 @@ var GearLogicManagerComponent = {
   window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
     if (event) event.stopPropagation();
     // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See Component_GearPreviewOverlay.html for the full rationale.
-    const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
+    // Phase 18.3 iframe-aware lookup widened to top window so the
+    // modal-opener surfaces even when called from a doubly-nested
+    // iframe where the immediate parent's tuner is undefined.
+    let tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
       ? window.parent.openLogicTunerModal
       : window.openLogicTunerModal;
+    if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
     if (tunerFn) {
       const range = fullRuleObject.temp || fullRuleObject.minTemp || "";
       tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
@@ -2587,7 +2591,8 @@ var GearLogicManagerComponent = {
       if (window.globalShowToast) {
         window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
       }
-      console.warn("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
+      // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
+      console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
     }
   };
 
