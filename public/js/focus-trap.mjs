@@ -136,9 +136,8 @@ if (typeof window !== 'undefined') {
   window.__activeFocusTraps = _activeFocusTraps;
 }
 
-// Phase 25 PR-N follow-up: empty inline source map silences Firefox DevTools
-// source-map-loader warnings ("Stack in the worker: resolveSourceMapURL...").
-// Without this directive Firefox tries to fetch /js/focus-trap.mjs.map (404)
-// when DevTools opens, then prints the worker stack. The data URI is a minimal
-// valid source map v3 (empty) — Vite/Rollup ignore the comment at build time.
-//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IiJ9
+// Phase 25 PR-N follow-up: minimal valid inline source map (sources: ["focus-trap.mjs"], empty mappings) silences Firefox AND Chrome DevTools
+// source-map-loader warnings.
+// Without the inline data URI both browsers try to fetch /js/focus-trap.mjs.map (404).  Chrome
+// additionally warns "Source map error: No sources are declared in this source map" when the sources array is empty. We declare focus-trap.mjs itself as the single source (empty mappings) so both browsers stay quiet. Vite/Rollup ignore the comment at build time.
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImZvY3VzLXRyYXAubWpzIl0sIm5hbWVzIjpbXSwibWFwcGluZ3MiOiIifQ==
