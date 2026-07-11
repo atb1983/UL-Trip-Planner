@@ -40,8 +40,26 @@
      dialog HTML is co-located with the error overlay that opens it.
      Controlled by globalShowReportBugDialog(errorContext) and
      globalSubmitBugReport(); both defined in Client_System.html +
-     Global_Core.html (mirrored). -->
-<div id="report-bug-modal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:9999;">
+     Global_Core.html (mirrored).
+
+     Z-INDEX LAYERING (Phase 6a §4 modal-stack fix):
+       9999  → REGRESSION: opened BEHIND #error-overlay (z-index 10000)
+               because 9999 < 10000. User clicked "REPORT BUG" inside
+               the server error modal and saw the dialog render behind
+               it (visually unclickable). Fixed by bumping to 10001.
+       10001 → sits 1 above the error-overlay (10000) so the report
+               dialog renders on top of the error it was opened from.
+               Sits BELOW the shared-modal-stack range (100040-100057)
+               so a shared-modal (gear-edit, crew-editor, preferences)
+               opened in the background correctly stacks ABOVE this
+               dialog — desired behaviour, because the error overlay
+               is full-screen blocking and the report-bug sub-flow
+               should never obscure a higher-priority modal.
+       Full layering convention: Styles.html:1139-1163. Both this
+       dialog and the error-overlay are LEGACY 10000-tier and predate
+       the documented convention; a follow-up PR should migrate the
+       error-overlay into the shared-modal-stack range. -->
+<div id="report-bug-modal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:10001;">
   <div style="background:#1a1d29; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:0; max-width:480px; width:90%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.5);">
     <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,0.08);">
       <h3 style="margin:0; font-size:17px; color:#fff;">🐛 Report Bug</h3>

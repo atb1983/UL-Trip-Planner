@@ -1050,7 +1050,10 @@
     // Respect dismissed hint preference (legacy localStorage key from
     // before the migration — still honoured here so users who dismissed
     // the hint on the previous version don't see it again).
-    if (typeof localStorage !== 'undefined' && localStorage && Storage.emc.wasHintDismissed()) {
+    // Phase 6a §10.5 — defensive read (see Storage.mjs). The existing
+    // `typeof localStorage` guard handles the no-localStorage case; the
+    // new `?.` chain handles the Storage.emc namespace-missing case.
+    if (typeof localStorage !== 'undefined' && localStorage && Storage?.emc?.wasHintDismissed?.()) {
       const hint = topDoc.getElementById('emc-wizard-hint');
       if (hint) hint.style.display = 'none';
     }

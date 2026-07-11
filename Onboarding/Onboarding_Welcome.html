@@ -788,7 +788,8 @@ async function globalImportSampleData(onProgress) {
   // CSV, or start with an empty closet. Other callers that need the legacy
   // "all three" behavior should chain globalImportMasterGearSample().
   reportProgress(100, "Core rules ready!");
-  Storage.importState.markSampleLoaded();
+  // Phase 6a §10.5 — defensive write (see Storage.mjs).
+  Storage?.importState?.markSampleLoaded?.();
 
   return {
     clothingCount: clothingData.length,

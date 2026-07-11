@@ -1097,8 +1097,19 @@ window.globalHandleGlobalError = globalHandleGlobalError;
 // Global_Core is loaded as the primary shell (mission control center).
 // The dev/user DIV here matches Component_Error.html — keep both in sync
 // when this block is touched.
+//
+// Phase 6a §4 — inverted the dev default. Previously required
+// `isDeveloper === true`; now defaults to DEV mode unless we have a
+// POSITIVE `isDeveloper === false` confirmation. Mirror of the
+// Client_System.html change — production-debug sessions no longer
+// lose the stack trace + COPY ERROR + CLEAR CACHE when the /api/auth/
+// check RPC hasn't resolved yet.
+//
+// Trade-off + intentional non-change notes live in the
+// Client_System.html mirror; this is a 1:1 mirror so we don't repeat.
 function globalShowErrorOverlay(r) {
-  const isDev = !!(window.currentUser && window.currentUser.isDeveloper);
+  // Default-dev: see Client_System.html mirror for the full rationale.
+  const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
 
   document.getElementById('error-msg').innerText = r.error || "Unknown Error";
   const devDetails = document.getElementById('error-dev-details');

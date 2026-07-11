@@ -24,7 +24,11 @@
   // block-scoped per call and doesn't conflict on re-execution.
   var cachedAllGearHtml = null;
   var gearSortDirection = {};
-  var currentWeightUnit = Storage.agm.getWeightUnit() || 'g';
+  // Phase 6a §10.5 — defensive read (see Storage.mjs). Kept the
+  // original `|| 'g'` (not `?? 'g'`) for behavioral parity: an empty
+  // string from `getWeightUnit()` should still fall back to the 'g'
+  // default, matching the pre-fix intent of the `||` operator.
+  var currentWeightUnit = Storage?.agm?.getWeightUnit?.() || 'g';
 
   /**
    * Returns the active document context (main document or sandbox iframe).
@@ -180,8 +184,11 @@
       </div>
     `;
 
-    const viewMode = Storage.agm.getViewMode() || 'list';
-    const weightUnit = Storage.agm.getWeightUnit() || 'g';
+    // Phase 6a §10.5 — defensive reads (see Storage.mjs). Kept `||`
+    // (not `??`) at the read sites for behavioral parity with the
+    // pre-fix `||` operators.
+    const viewMode = Storage?.agm?.getViewMode?.() || 'list';
+    const weightUnit = Storage?.agm?.getWeightUnit?.() || 'g';
     window.API.rpc('getAllGearHtml', viewMode, weightUnit)
       .then(html => {
         cachedAllGearHtml = html;
@@ -227,8 +234,11 @@
     }
 
     // Phase 2: silently invalidate cache and fetch fresh data from server
-    const viewMode = Storage.agm.getViewMode() || 'list';
-    const weightUnit = Storage.agm.getWeightUnit() || 'g';
+    // Phase 6a §10.5 — defensive reads (see Storage.mjs). Kept `||`
+    // (not `??`) at the read sites for behavioral parity with the
+    // pre-fix `||` operators.
+    const viewMode = Storage?.agm?.getViewMode?.() || 'list';
+    const weightUnit = Storage?.agm?.getWeightUnit?.() || 'g';
     cachedAllGearHtml = null;
     window.API.rpc('getAllGearHtml', viewMode, weightUnit)
       .then(html => {
