@@ -1063,13 +1063,59 @@ function globalRefreshDashboardExtras() {
 
   mgmtGrid.style.display = 'grid';
 
-  // 1. Lifetime Metrics
+  // 1. Lifetime Metrics — comprehensive breakdown
   const logs = journalRepo.getAll();
   const totalMissions = logs.length;
   const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
+  const totalDurationHrs = logs.reduce((sum, log) => sum + (parseFloat(log.actualDur) || 0), 0);
+  const totalWeight = logs.reduce((sum, log) => {
+    const w = parseFloat(log.actualWeight)
+      || (log.totalList ? log.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+    return sum + w;
+  }, 0);
   const avgScore = totalMissions > 0
     ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
     : 0;
+  const avgWeight = totalMissions > 0 ? (totalWeight / totalMissions) : 0;
+
+  // Best & worst scores
+  const scoredLogs = logs.filter(l => l.briefing?.score?.value != null);
+  const bestScore = scoredLogs.length > 0 ? Math.max(...scoredLogs.map(l => l.briefing.score.value)) : 0;
+  const worstScore = scoredLogs.length > 0 ? Math.min(...scoredLogs.map(l => l.briefing.score.value)) : 0;
+
+  // Longest trip by distance
+  const longestTrip = logs.reduce((max, log) => {
+    const d = parseFloat(log.actualDist) || 0;
+    return d > max.dist ? { dist: d, title: log.title || log.missionParams?.locationLabel || 'Untitled' } : max;
+  }, { dist: 0, title: '' });
+
+  // Activity breakdown
+  const activityCounts = {};
+  logs.forEach(log => {
+    const act = log.missionParams?.activity || 'Unknown';
+    activityCounts[act] = (activityCounts[act] || 0) + 1;
+  });
+  const topActivities = Object.entries(activityCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+  // Vibe breakdown
+  const vibeCounts = { epic: 0, good: 0, meh: 0 };
+  logs.forEach(log => {
+    const v = log.tripVibe;
+    if (v && vibeCounts.hasOwnProperty(v)) vibeCounts[v]++;
+  });
+  const totalVibes = vibeCounts.epic + vibeCounts.good + vibeCounts.meh;
+
+  // Most visited location
+  const locCounts = {};
+  logs.forEach(log => {
+    const loc = (log.missionParams?.locationLabel || log.missionParams?.cityInput || '').split(',')[0].trim();
+    if (loc) locCounts[loc] = (locCounts[loc] || 0) + 1;
+  });
+  const topLocation = Object.entries(locCounts).sort((a, b) => b[1] - a[1])[0];
+
+  // First trip date (adventurer since)
+  const firstLog = logs.length > 0 ? logs[logs.length - 1] : null; // logs are sorted newest-first
+  const firstDate = firstLog?.timestamp ? new Date(firstLog.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
   // Calculate Momentum: trips in the last 30 days
   const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
@@ -1079,8 +1125,61 @@ function globalRefreshDashboardExtras() {
   statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips${streakText}`;
 
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
-  if (statsTooltip) {
-    statsTooltip.innerHTML = `<b>LIFETIME PERFORMANCE</b><br>Average Safety Score: <b>${avgScore}/100</b><br>Total Missions: <b>${totalMissions}</b><br>Cumulative Distance: <b>${totalKm.toFixed(1)}km</b>`;
+  const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
+  const tooltipTarget = statsTooltipInner || statsTooltip;
+  if (tooltipTarget) {
+    if (totalMissions === 0) {
+      tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
+    } else {
+      // Helper for stat rows
+      const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0; font-size:11px;"><span style="color:var(--db-text-secondary);">${icon || ''} ${label}</span><b style="color:var(--db-text);">${value}</b></div>`;
+      const sectionHeader = (title) => `<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--db-accent); margin:10px 0 4px 0; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.08);">${title}</div>`;
+
+      let html = `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:var(--db-accent); margin-bottom:6px;">📈 Lifetime Performance</div>`;
+
+      // Overview section
+      html += sectionHeader('Overview');
+      html += statRow('Total Missions', totalMissions, '🎯');
+      html += statRow('Cumulative Distance', `${totalKm.toFixed(1)} km`, '🧭');
+      html += statRow('Total Time Outdoors', `${totalDurationHrs.toFixed(0)} hrs`, '⏱️');
+      html += statRow('Avg Safety Score', `${avgScore}/100`, '🛡️');
+      html += statRow('Total Weight Carried', `${totalWeight.toFixed(1)} kg`, '🎒');
+      if (avgWeight > 0) html += statRow('Avg Pack Weight', `${avgWeight.toFixed(2)} kg`, '⚖️');
+
+      // Records section
+      html += sectionHeader('Records');
+      if (bestScore > 0) html += statRow('Best Score', `${bestScore}/100`, '🏅');
+      if (worstScore > 0 && worstScore !== bestScore) html += statRow('Lowest Score', `${worstScore}/100`, '⚠️');
+      if (longestTrip.dist > 0) html += statRow('Longest Trip', `${longestTrip.dist.toFixed(1)} km`, '🗺️');
+      if (topLocation) html += statRow('Most Visited', `${topLocation[0]} (${topLocation[1]}×)`, '📍');
+
+      // Activities section
+      if (topActivities.length > 0) {
+        html += sectionHeader('Top Activities');
+        topActivities.forEach(([act, count]) => {
+          html += statRow(act, `${count} trip${count > 1 ? 's' : ''}`, '');
+        });
+      }
+
+      // Vibe distribution section
+      if (totalVibes > 0) {
+        html += sectionHeader('Trip Vibes');
+        const vibeBar = (label, count, emoji, color) => {
+          const pct = totalVibes > 0 ? Math.round((count / totalVibes) * 100) : 0;
+          return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${label}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
+        };
+        html += vibeBar('Epic', vibeCounts.epic, '🤩', '#2ecc71');
+        html += vibeBar('Good', vibeCounts.good, '🙂', '#3498db');
+        html += vibeBar('Meh', vibeCounts.meh, '😞', '#f1c40f');
+      }
+
+      // Momentum + footer
+      html += sectionHeader('Momentum');
+      html += statRow('Trips (30 days)', `${recentTrips}${recentTrips > 0 ? ' 🔥' : ''}`, '📅');
+      if (firstDate) html += statRow('Adventurer Since', firstDate, '🗓️');
+
+      tooltipTarget.innerHTML = html;
+    }
   }
 
   // Update History Badge

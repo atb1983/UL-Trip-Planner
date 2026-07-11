@@ -839,18 +839,17 @@
   }
 
   // -------- Directions (OpenRouteService foot-hiking) --------
-  // Source priority for the ORS API key:
-  //   1. localStorage entry (per-device, user-supplied via Preferences)
-  //   2. window.__developerEnvApiKeys.openrouteservice (server-injected
-  //      OPEN_ROUTE_KEY from .env, only populated when the logged-in user
-  //      is flagged isDeveloper === true; see Client_Modals.html's
-  //      globalFetchDeveloperEnvApiKeys bootstrap, and the matching
-  //      server endpoint at GET /api/auth/api-keys which returns a
-  //      `devEnvKeys` field for developers only).
-  // The dev fallback lets a developer run `npm start` with `OPEN_ROUTE_KEY`
-  // in their local .env and have the in-app map's foot-hiking routes
-  // work end-to-end without manually pasting a key into Preferences.
+  // Source priority for the ORS API key (centralized through the API
+  // key manager):
+  //   1. window.currentPluginsApiKeys.openrouteservice (server-provided
+  //      effectiveApiKeys from GET /api/auth/api-keys)
+  //   2. localStorage entry (legacy per-device fallback)
+  //   3. window.__developerEnvApiKeys.openrouteservice (dev .env fallback)
   const orsKey = () => {
+    if (typeof window !== 'undefined' && window.currentPluginsApiKeys) {
+      const effective = (window.currentPluginsApiKeys.openrouteservice || '').trim();
+      if (effective) return effective;
+    }
     const config = getConfig();
     const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
     if (local) return local;

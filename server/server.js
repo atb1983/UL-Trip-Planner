@@ -155,7 +155,8 @@ const userSchema = new mongoose.Schema({
     openweather: String,
     nasa: String,
     ipgeolocation: String,
-    unsplash: String
+    unsplash: String,
+    openrouteservice: String
   }
 });
 const User = mongoose.model('User', userSchema);
@@ -532,7 +533,7 @@ function setupAuthentication() {
 
   app.post('/api/auth/api-keys', ensureAuthenticated, async (req, res) => {
     try {
-      const { openweather, nasa, ipgeolocation, unsplash } = req.body;
+      const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
       const user = await User.findById(req.user.id);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
@@ -542,7 +543,8 @@ function setupAuthentication() {
         openweather: openweather || '',
         nasa: nasa || '',
         ipgeolocation: ipgeolocation || '',
-        unsplash: unsplash || ''
+        unsplash: unsplash || '',
+        openrouteservice: openrouteservice || ''
       };
       user.markModified('apiKeys');
       await user.save();
