@@ -173,7 +173,7 @@ window.globalHandleAstroModal = globalHandleAstroModal;
 function globalInitSkyTimelineDrag() {
   const tracks = document.querySelectorAll('.sky-track');
   tracks.forEach(track => {
-    
+    // Auto-scroll to current hour marker
     const nowNode = track.querySelector('.is-now');
     if (nowNode && track.dataset.scrolled !== "true") {
       track.dataset.scrolled = "true";
@@ -225,7 +225,7 @@ function globalInitSkyTimelineDrag() {
 }
 window.globalInitSkyTimelineDrag = globalInitSkyTimelineDrag;
 
-
+// Attach observer to handle lazy-loaded or injected tracks
 if (!window._skyTimelineObserverAttached) {
   window._skyTimelineObserverAttached = true;
   new MutationObserver(globalInitSkyTimelineDrag).observe(document.body, { childList: true, subtree: true });
