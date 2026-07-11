@@ -5124,18 +5124,24 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   // would silently degrade — FALLBACK_IMAGES + 5 inner arrays below
   // would resolve to `[]` / `{}`, inspiration cards would render with
   // `Math.random() * 0` → NaN image URLs. Phase 50 PR-N12.1: softened
-  // from `throw new Error(...)` to `console.error(...)` + early return.
-  // A throw here cascades into a global error handler loop on any
-  // load-order race, stale browser cache, or partial-bundle situation
-  // (e.g. dev server serving a half-rebuilt file while Vite watch is
-  // mid-write). The console.error + return degrades the inspiration
-  // card to empty pools — the user sees a single "ideas pool is empty"
-  // toast instead of a JS error storm. The previous throw text is
-  // preserved in the log so the diagnostic message that pointed at
-  // the build pipeline bug is still discoverable via DevTools.
+  // from `throw new Error(...)` to a fail-open that lets the IIFE body
+  // continue. Code-reviewer round 2 caught a critical regression in the
+  // round-1 fix: `return`-ing early meant the rest of the IIFE never ran,
+  // so `globalSetInspirationMood`, `globalGenerateInspiration`,
+  // `globalRefreshInspiration`, `globalSendToBasecampSetup`, and
+  // `globalBootstrapInspirationMoodBar` were never assigned to `window.*`,
+  // and any subsequent click handler or script call would throw
+  // `ReferenceError: globalXxx is not defined` — re-firing the defensive
+  // stub loop we were trying to avoid. The round-2 fix: assign an empty
+  // object to `window.UNSPLASH_ASSETS` and let the IIFE body run to
+  // completion. The consumer code below already does
+  // `(window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.inspiration) || {}`
+  // so an empty object propagates as empty sub-arrays, and the global
+  // functions are still defined. The card renders "no ideas match"
+  // instead of a JS error storm.
   if (!window.UNSPLASH_ASSETS) {
-    console.error('[Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Returning early; inspiration card will render with empty pools.');
-    return;
+    console.error('[Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Falling back to empty pools; inspiration card will render with no ideas.');
+    window.UNSPLASH_ASSETS = {};
   }
   // _UAL is the spec-sheet read path; the rest of this IIFE consumes
   // its sub-arrays via the same shape as the original inline arrays.
@@ -9853,9 +9859,26 @@ window.SKY_PALETTE = {
   DURATION: '#2ecc71'      // Green accent for duration and extract handle
 };
 
-// Mission Configuration Metadata (Synchronized with MissionWindowService logic)
-window.MISSION_START_DATE_OPTIONS = <?!= JSON.stringify(MissionWindowService.START_DATE_OPTIONS) ?>;
-window.MISSION_DURATION_OPTIONS = <?!= JSON.stringify(MissionWindowService.DURATION_OPTIONS) ?>;
+// Mission Configuration Metadata (Synchronized with MissionWindowService logic).
+// Phase 50 PR-N12.1 — hardcoded fallback for the static build. The original
+// was a `&lt;?!= JSON.stringify(MissionWindowService.X) ?>` GAS scriptlet left
+// over from the Apps Script server runtime; the static-build pipeline doesn't
+// evaluate it, so the literal `&lt;?!= ... ?>` text leaked into the bundle and
+// caused a SyntaxError cascade. Keep in sync with
+// MissionWindowService.mjs#START_DATE_OPTIONS / DURATION_OPTIONS (the canonical
+// source). `sub` fields are resolved from APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS
+// (Config.mjs:121-123). Same precedent as the globalUISectionColors preinit in
+// Client_Journal.html.
+window.MISSION_START_DATE_OPTIONS = [
+  { value: '0', label: 'Today', icon: '🗓️' },
+  { value: '1', label: 'Tomorrow', icon: '⏭️' },
+  { value: '2', label: 'Day After', icon: '📅' }
+];
+window.MISSION_DURATION_OPTIONS = [
+  { value: 'quick', label: 'Quick', sub: '2-4 hours', icon: '⚡' },
+  { value: 'day', label: 'Full Day', sub: 'Single day', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+  { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
+];
 
 /**
  * Calculates the great-circle distance between two points (Haversine formula).
@@ -13981,7 +14004,17 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
 
     // Advanced Cache: IndexedDB for Rich Gear Library
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
-    const serverVersion = "<?!= getLastUpdatedTimestamp() ?>"; // Injected from server
+    // Phase 50 PR-N12.1 — the previous `&lt;?!= getLastUpdatedTimestamp() ?>` scriptlet
+// is a leftover from the Google Apps Script server runtime that used to
+// evaluate this template. In the static-build pipeline the literal text was
+// being left in the bundle as an unresolved scriptlet, causing a
+// `SyntaxError: unexpected token: identifier` cascade on page load. The
+// server-side function is defined in server/server.js:1808 as
+// `const getLastUpdatedTimestamp = () => 'Sync pending...';` — inlined here
+// with the same value. If the server-side timestamp source ever changes
+// (e.g., to read from a real "last sync" timestamp), update this literal AND
+// the `getLastUpdatedTimestamp` definition in server.js in lockstep.
+const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() in server/server.js:1808
 
     const cached = await GearDB.get();
     if (cached) {
@@ -29046,6 +29079,26 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
     globalUpdateActiveMissionBadgeVisibility = function defensiveGlobalUpdateActiveMissionBadgeVisibility() {
       try { if (typeof window.globalUpdateActiveMissionBadgeVisibility === 'function') window.globalUpdateActiveMissionBadgeVisibility(); } catch (_) {}
     };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `lastApiResult` reference at bundle line 40658 (in
+  // globalRefreshDashboardExtras) was throwing ReferenceError.
+  // The `let lastApiResult = null;` declaration lives at bundle
+  // line 9830, but the function at 40658 runs in a script that
+  // loads BEFORE the script containing the let. In non-strict
+  // mode, a bare-name read for an undeclared identifier looks up
+  // the scope chain and ends up reading `window.lastApiResult`,
+  // which is `undefined` until a window.* assignment exists. By
+  // initializing `window.lastApiResult = null` here at preinit
+  // time, the bare reference at 40658 gets a safe fallback
+  // (the canonical `let lastApiResult = null;` at 9830 shadows
+  // the window property once that script runs, so the fallback
+  // is non-permanent). This is the same shape as the
+  // `globalDisplayMissionCompletedStatus` preinit above but
+  // applied to a value (not a function call).
+  if (typeof window.lastApiResult === 'undefined') {
+    window.lastApiResult = null;
   }
 
   window.currentJournalPhaseIdx = 0;

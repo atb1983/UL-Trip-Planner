@@ -114,7 +114,17 @@
 
     // Advanced Cache: IndexedDB for Rich Gear Library
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
-    const serverVersion = "<?!= getLastUpdatedTimestamp() ?>"; // Injected from server
+    // Phase 50 PR-N12.1 — the previous `&lt;?!= getLastUpdatedTimestamp() ?>` scriptlet
+// is a leftover from the Google Apps Script server runtime that used to
+// evaluate this template. In the static-build pipeline the literal text was
+// being left in the bundle as an unresolved scriptlet, causing a
+// `SyntaxError: unexpected token: identifier` cascade on page load. The
+// server-side function is defined in server/server.js:1808 as
+// `const getLastUpdatedTimestamp = () => 'Sync pending...';` — inlined here
+// with the same value. If the server-side timestamp source ever changes
+// (e.g., to read from a real "last sync" timestamp), update this literal AND
+// the `getLastUpdatedTimestamp` definition in server.js in lockstep.
+const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() in server/server.js:1808
 
     const cached = await GearDB.get();
     if (cached) {

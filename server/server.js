@@ -2778,7 +2778,23 @@ const ensureAuthenticated = (req, res, next) => {
 // serve local web application
 app.get('/', async (req, res, next) => {
   try {
-    let html = req.isAuthenticated() ? renderTemplate('Dialog') : renderTemplate('Landing');
+    // Phase 50 PR-N12.1 — serve the BUILT bundle for authenticated users. The
+    // previous `renderTemplate('Dialog')` flow evaluated <?!= ?> scriptlets at
+    // request time, but the served HTML was missing the expected globals (the
+    // scriptlets evaluated to empty strings — the runtime context didn't have
+    // the server-side values they referenced). The built bundle has all the
+    // round 1-5 fixes already applied via `npm run build:legacy`. Landing flow
+    // below is preserved unchanged.
+    if (req.isAuthenticated()) {
+      const bundlePath = path.join(__dirname, '..', 'public', 'index.html');
+      return res.sendFile(bundlePath, (err) => {
+        if (err && !res.headersSent) {
+          console.error('[dev] Failed to send public/index.html:', err.message);
+          res.status(500).send(`Build bundle not found at ${bundlePath}. Run \`npm run build:legacy\` first.`);
+        }
+      });
+    }
+    let html = renderTemplate('Landing');
     if (global.__viteDevServer) {
       // Phase 2: route through Vite so `<?!= include() ?>` directives +
       // JSON5 SOT inlines are resolved on-the-fly in dev mode. In prod
