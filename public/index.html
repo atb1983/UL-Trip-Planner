@@ -4125,7 +4125,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
      main template and may render before any global stylesheet is
      available. */
   #step-0 {
-    --db-bg: hsl(210, 10%, 8%);
     --db-card: rgba(15, 22, 36, 0.7);
     --db-card-glass: rgba(15, 22, 36, 0.55);
     --db-card-solid: hsl(210, 12%, 15%);
@@ -4149,17 +4148,27 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
                                 visual jag in the central column. */
     color: var(--db-text);
     font-family: var(--db-font-body);
-    /* Match the shared-modal-card chrome so the dashboard surface sits in
-       the same dialog colour scheme as the rest of the app (gradient +
-       border + lifted shadow). Scoped to #step-0 only — the other wizard
-       steps (step-1 / step-2 / step-3) keep their existing chrome. The
-       --db-* tokens above still resolve for the inner .db-card instances.
-       No padding here because #setup-view already provides 20px; doubling
-       would shift the inner-card margin tuning. */
-    background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+    /* Card chrome: subtle white border + very light shadow kept so
+       #step-0 still reads as a distinct surface, but the heavy dark
+       chrome (gradient background + 25px/60px black shadow) is GONE
+       — the user flagged it as a confusing "rectangular banner" at
+       the bottom of the dashboard (it was the card surface showing
+       through the empty space below the Lifetime Metrics card, behind
+       the fixed Buy-Me-a-Coffee button). The previous 0 25px 60px
+       rgba(0,0,0,0.8) shadow was the second half of the problem — on
+       a transparent surface it would have re-painted a large dark halo
+       (black instead of blue) right where the user complained. The new
+       0 4px 12px rgba(0,0,0,0.2) shadow is subtle enough to add a hint
+       of depth on a light page background while being near-invisible on
+       the app's default dark page background. Scoped to #step-0 only —
+       the other wizard steps (step-1 / step-2 / step-3) keep their
+       existing chrome. The --db-* tokens above still resolve for the
+       inner .db-card instances. No padding here because #setup-view
+       already provides 20px; doubling would shift the inner-card
+       margin tuning. */
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 16px;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
 
   /* Dashboard brand mark — same gradient rounded square as the login's
