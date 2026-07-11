@@ -46,12 +46,30 @@ const projectGlobals = {
   App: 'readonly',
 };
 
+// Lint rule (§10.5 namespace-convention enforcement): every localStorage
+// read/write/remove goes through `Storage.{get,set,remove}` or one of the
+// `Storage.{agm,glm,emc,lastAdventure,mission,importState,flags,gear}`
+// namespace shorthands. Bare `localStorage.foo(...)` calls are forbidden
+// outside the Storage abstraction layer itself + a small allowlist of
+// legacy shims. The rule is `error` severity so any caller-side bypass
+// fails the lint gate immediately. Use `// eslint-disable-next-line
+// no-restricted-globals` for legitimate one-off cases (e.g. migration
+// scripts + the legacy `globalPreferenceManager` shim in
+// `Global_Preferences.html`).
+const BARE_LOCALSTORAGE_BAN_FILES = [
+  'public/js/Storage.mjs',                  // the abstraction layer itself
+  'scripts/migrate-violators.mjs',          // one-shot migration script
+  'scripts/audit-localstorage-namespace.mjs', // the audit reporter
+  'Global_Preferences.html',               // legacy `globalPreferenceManager` shim (retiring in PR-N+1)
+];
+
 export default [
   // 1. Global ignores
   {
     ignores: [
       'node_modules/**',
       'public/index.html',  // the bundle, not source
+      ...BARE_LOCALSTORAGE_BAN_FILES, // exempted from the bare-localStorage ban (abstraction + scripts that OWN the rule)
     ],
   },
 
@@ -108,6 +126,9 @@ export default [
   //    `max-lines` ceiling: 2,000 LOC. The remaining dead-mirror
   //    classic .js GAS files (Component_Inspiration.js, etc.) sit
   //    below this; new growth above it gets a warning.
+  //    §10.5: `no-restricted-globals` rule bans bare `localStorage.foo(...)`
+  //    calls. Exception list above exempts the Storage abstraction +
+  //    the legacy shim + reporter scripts.
   {
     files: [
       '*.js',
@@ -123,9 +144,22 @@ export default [
         'warn',
         { max: 2000, skipComments: true, skipBlankLines: true },
       ],
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'localStorage',
+          message: 'Use Storage.{get,set,remove} or a Storage.{agm,glm,flags,gear,...} namespace shorthand. Bare localStorage access bypasses the §10.5 namespace convention. (Add an eslint-disable-next-line comment with justification if you must.)',
+        },
+      ],
     },
   },
 
+  // 4b. ESLint cannot parse HTML, but inline `<script>` blocks in *.html
+  //     still need the no-restricted-globals rule. We borrow the rule
+  //     via a Vite plugin parser hook (out of scope for this PR) OR
+  //     rely on scripts/audit-god-files.mjs to grep for raw calls —
+  //     the simpler second path lands in PR-N+1.
+  //
   // 5. (HTML LOC enforcement lives in scripts/audit-god-files.mjs (Phase 8f).
   //     See ARCHITECTURE.md §9.4.B for the rule split rationale and
   //     §9.4.C for the audit-script role. ESLint's espree parser

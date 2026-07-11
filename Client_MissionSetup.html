@@ -138,7 +138,7 @@ window.addEventListener('load', function() {
   const savedVersion = localStorage.getItem('app_deployment_version');
   if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
     console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
-    // localStorage.removeItem('lastApiResult'); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
+    // Storage.mission.clearLastApiResult(); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
     localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
     if (typeof globalShowToast === 'function') {
@@ -284,7 +284,7 @@ window.addEventListener('load', function() {
       } else {
         // 1. Restore Mission Result and Custom Window State FIRST
         // This ensures the renderers have the data they need before they execute.
-        const localResultStr = localStorage.getItem('lastApiResult');
+        const localResultStr = Storage.mission.getLastApiResult();
         const localResult = localResultStr ? JSON.parse(localResultStr) : null;
         // Phase 38 PR-N — debug-friendly bootup hydration + bug fix.
         //
@@ -310,7 +310,7 @@ window.addEventListener('load', function() {
         //   server-returned result actually looks like a real trip
         //   (has a `timestamp`, which every successful RPC result
         //   carries — see Client_ResultDisplay.html:73 where
-        //   `localStorage.setItem('lastApiResult', JSON.stringify(r))`
+        //   `Storage.mission.setLastApiResult(JSON.stringify(r))`
         //   is called right after the RPC lands). Reject the stub
         //   and keep `r = null` so the dashboard correctly shows the
         //   idle state instead of painting the empty card.
@@ -563,7 +563,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   try {
     console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
       "lexical=", typeof lastApiResult, !!lastApiResult,
-      "| localStorage present=", !!localStorage.getItem('lastApiResult'));
+      "| localStorage present=", !!Storage.mission.getLastApiResult());
     if (lastApiResult) {
       const _ts = lastApiResult.timestamp;
       console.log("> [SYSTEM-DEL]   timestamp:", _ts ? new Date(_ts).toISOString() : '(none/unset)');
@@ -582,7 +582,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
 
-  localStorage.removeItem('lastApiResult');
+  Storage.mission.clearLastApiResult();
   localStorage.removeItem('mission_deployed_at');
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state');
@@ -597,7 +597,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   try {
     console.log("> [SYSTEM-DEL] Post-delete verification:",
       "lexical=", !!lastApiResult,
-      "| localStorage=", !!localStorage.getItem('lastApiResult'),
+      "| localStorage=", !!Storage.mission.getLastApiResult(),
       "| is_mission_locked=", localStorage.getItem('is_mission_locked'));
   } catch (e) { /* logging is best-effort */ }
 
@@ -658,7 +658,7 @@ window.globalConfirmStartFreshTrip = function() {
     localStorage.removeItem('last_mission_params');
   }
 
-  localStorage.removeItem('lastApiResult');
+  Storage.mission.clearLastApiResult();
   lastApiResult = null;
 
   // Clear persistent journal section states for a fresh trip more efficiently.
@@ -1093,7 +1093,7 @@ function globalRefreshDashboardExtras() {
   //    hide" right after boot. Now an active trip wins over the dismiss
   //    flag; the X button still works for idle dashboards.
   const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
-  const isLastAdventureDismissed = localStorage.getItem('lastAdventureDismissed') === 'true';
+  const isLastAdventureDismissed = Storage.lastAdventure.isDismissed();
   // Reuse the `hasActiveTrip` already declared at the top of this
   // function (line ~975) — redeclaring it as a const in the same
   // function scope throws a SyntaxError at build time. The `!` in

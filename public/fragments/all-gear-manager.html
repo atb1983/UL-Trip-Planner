@@ -24,7 +24,7 @@
   // block-scoped per call and doesn't conflict on re-execution.
   var cachedAllGearHtml = null;
   var gearSortDirection = {};
-  var currentWeightUnit = localStorage.getItem('agm-weight-unit') || 'g';
+  var currentWeightUnit = Storage.agm.getWeightUnit() || 'g';
 
   /**
    * Returns the active document context (main document or sandbox iframe).
@@ -77,14 +77,14 @@
 
   window.globalToggleAgmStickyHeaders = function (sticky) {
     try {
-      localStorage.setItem('agm-non-sticky-headers', sticky ? 'false' : 'true');
+      Storage.agm.setNonStickyHeaders(sticky ? 'false' : 'true');
       window.globalApplyAgmStickyHeadersState();
     } catch (e) { }
   };
 
   window.globalApplyAgmStickyHeadersState = function () {
     try {
-      var isNonSticky = localStorage.getItem('agm-non-sticky-headers') === 'true';
+      var isNonSticky = Storage.agm.nonStickyHeaders() === 'true';
       let doc = document;
       const iframe = document.querySelector('#modal-body iframe');
       if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
@@ -180,8 +180,8 @@
       </div>
     `;
 
-    const viewMode = localStorage.getItem('agm-view-mode') || 'list';
-    const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
+    const viewMode = Storage.agm.getViewMode() || 'list';
+    const weightUnit = Storage.agm.getWeightUnit() || 'g';
     window.API.rpc('getAllGearHtml', viewMode, weightUnit)
       .then(html => {
         cachedAllGearHtml = html;
@@ -227,8 +227,8 @@
     }
 
     // Phase 2: silently invalidate cache and fetch fresh data from server
-    const viewMode = localStorage.getItem('agm-view-mode') || 'list';
-    const weightUnit = localStorage.getItem('agm-weight-unit') || 'g';
+    const viewMode = Storage.agm.getViewMode() || 'list';
+    const weightUnit = Storage.agm.getWeightUnit() || 'g';
     cachedAllGearHtml = null;
     window.API.rpc('getAllGearHtml', viewMode, weightUnit)
       .then(html => {
@@ -340,16 +340,16 @@
 
     // Persist filters in localStorage (only if global/non-grouped or we want global persistence)
     if (!groupWrapper) {
-      localStorage.setItem('agm-filter-search', query);
-      localStorage.setItem('agm-filter-brand', brandVal);
-      localStorage.setItem('agm-filter-name', nameVal);
-      localStorage.setItem('agm-filter-category', categoryVal);
-      localStorage.setItem('agm-filter-weight-min', filterWeightMin?.value || '');
-      localStorage.setItem('agm-filter-weight-max', filterWeightMax?.value || '');
-      localStorage.setItem('agm-filter-desc', descVal);
-      localStorage.setItem('agm-filter-price-min', filterPriceMin?.value || '');
-      localStorage.setItem('agm-filter-price-max', filterPriceMax?.value || '');
-      localStorage.setItem('agm-filter-wtype', wtypeVal);
+      Storage.agm.setSearch(query);
+      Storage.agm.setBrand(brandVal);
+      Storage.agm.setName(nameVal);
+      Storage.agm.setCategory(categoryVal);
+      Storage.agm.setWeightMin(filterWeightMin?.value || '');
+      Storage.agm.setWeightMax(filterWeightMax?.value || '');
+      Storage.agm.setDesc(descVal);
+      Storage.agm.setPriceMin(filterPriceMin?.value || '');
+      Storage.agm.setPriceMax(filterPriceMax?.value || '');
+      Storage.agm.setWtype(wtypeVal);
     }
 
     // Toggle active state classes on the trigger buttons within context
@@ -473,16 +473,16 @@
     const filterPriceMax = doc.getElementById('header-filter-price-max');
     const filterWtype = doc.getElementById('header-filter-wtype');
 
-    const cachedSearch = localStorage.getItem('agm-filter-search') || '';
-    const cachedBrand = localStorage.getItem('agm-filter-brand') || '';
-    const cachedName = localStorage.getItem('agm-filter-name') || '';
-    const cachedCategory = localStorage.getItem('agm-filter-category') || '';
-    const cachedWeightMin = localStorage.getItem('agm-filter-weight-min') || '';
-    const cachedWeightMax = localStorage.getItem('agm-filter-weight-max') || '';
-    const cachedDesc = localStorage.getItem('agm-filter-desc') || '';
-    const cachedPriceMin = localStorage.getItem('agm-filter-price-min') || '';
-    const cachedPriceMax = localStorage.getItem('agm-filter-price-max') || '';
-    const cachedWtype = localStorage.getItem('agm-filter-wtype') || '';
+    const cachedSearch = Storage.agm.getSearch() || '';
+    const cachedBrand = Storage.agm.getBrand() || '';
+    const cachedName = Storage.agm.getName() || '';
+    const cachedCategory = Storage.agm.getCategory() || '';
+    const cachedWeightMin = Storage.agm.getWeightMin() || '';
+    const cachedWeightMax = Storage.agm.getWeightMax() || '';
+    const cachedDesc = Storage.agm.getDesc() || '';
+    const cachedPriceMin = Storage.agm.getPriceMin() || '';
+    const cachedPriceMax = Storage.agm.getPriceMax() || '';
+    const cachedWtype = Storage.agm.getWtype() || '';
 
     if (searchInput) searchInput.value = cachedSearch;
     if (filterBrand) filterBrand.value = cachedBrand;
@@ -499,14 +499,14 @@
     window.globalFilterGearTable();
 
     // Restore weight units
-    const savedUnit = localStorage.getItem('agm-weight-unit') || 'g';
+    const savedUnit = Storage.agm.getWeightUnit() || 'g';
     window.globalSetWeightUnit(savedUnit);
 
     // Apply saved column visibilities
     window.globalApplySavedColumnVisibilities();
 
     // Restore settings panel open state (defaults to closed/false)
-    const settingsOpen = localStorage.getItem('agm-settings-panel-open') === 'true';
+    const settingsOpen = Storage.agm.getSettingsPanelOpen() === 'true';
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
@@ -517,7 +517,7 @@
     }
 
     // Restore font size
-    const savedSize = localStorage.getItem('agm-table-font-size') || '12';
+    const savedSize = Storage.agm.getTableFontSize() || '12';
     const container = doc.getElementById('all-gear-manager-root');
     if (container) {
       container.style.setProperty('--table-font-size', savedSize + 'px');
@@ -536,7 +536,7 @@
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
       const isHidden = panel.classList.toggle('agm-settings-hidden');
-      localStorage.setItem('agm-settings-panel-open', isHidden ? 'false' : 'true');
+      Storage.agm.setSettingsPanelOpen(isHidden ? 'false' : 'true');
       if (toggleBtn) {
         toggleBtn.classList.toggle('settings-closed', isHidden);
       }
@@ -1109,10 +1109,10 @@
     const doc = window.globalGetActiveDocument();
     const container = doc.getElementById('all-gear-manager-root');
     if (container) {
-      let currentSize = parseInt(localStorage.getItem('agm-table-font-size') || '12', 10);
+      let currentSize = parseInt(Storage.agm.getTableFontSize() || '12', 10);
       currentSize = Math.max(9, Math.min(18, currentSize + change));
       container.style.setProperty('--table-font-size', currentSize + 'px');
-      localStorage.setItem('agm-table-font-size', currentSize.toString());
+      Storage.agm.setTableFontSize(currentSize.toString());
 
       // Save updated DOM back to cache
       cachedAllGearHtml = container.innerHTML;
@@ -1171,8 +1171,8 @@
     rows.forEach(row => tbody.appendChild(row));
     tbody.querySelectorAll('.agm-create-gear-row').forEach(row => tbody.appendChild(row));
     // Persist sort state (#3-blocker-D) so reopening the dialog restores the order.
-    localStorage.setItem('agm-sort-col', sortedKey);
-    localStorage.setItem('agm-sort-dir', nextDir);
+    Storage.agm.setSortCol(sortedKey);
+    Storage.agm.setSortDir(nextDir);
 
     // Restored on init: if there's a previously saved sort AND this is a fresh mount
     // (no rows currently hold a data-sort marker), replay the saved sort.
@@ -1392,7 +1392,7 @@
    */
   window.globalSetWeightUnit = function (unit) {
     currentWeightUnit = unit;
-    localStorage.setItem('agm-weight-unit', unit);
+    Storage.agm.setWeightUnit(unit);
 
     const doc = window.globalGetActiveDocument();
     const btnG = doc.getElementById('agm-unit-g');

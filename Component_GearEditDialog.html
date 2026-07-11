@@ -458,7 +458,7 @@
   };
 
   window.globalSetAgmViewMode = function (mode) {
-    localStorage.setItem('agm-view-mode', mode);
+    Storage.agm.setViewMode(mode);
     if (typeof window.globalSoftRefreshAllGearManager === 'function') {
       window.globalSoftRefreshAllGearManager();
     } else {
@@ -763,7 +763,7 @@
     const currentDisplayName = itemData.displayName || '';
     const currentCategory = itemData.category || '';
     const currentWeight = parseFloat(itemData.weight) || 0;
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage.agm.getWeightUnit()) || 'g';
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
     const currentPrice = itemData.price || '';
     const currentDesc = itemData.desc || '';
@@ -898,7 +898,7 @@
             <div id="emc-wizard-hint" style="grid-column: span 2; margin-top: 8px; padding: 12px 14px; background: rgba(162,155,254,0.05); border: 1px solid rgba(162,155,254,0.12); border-radius: 10px; display: flex; align-items: flex-start; gap: 10px;">
               <span style="font-size: 18px; flex-shrink: 0; line-height: 1.3;">💡</span>
               <span style="font-size: 11px; color: #94a3b8; line-height: 1.5; flex: 1;">Fill in the basics above, then click the <strong style="color: #a29bfe;">🪄</strong> wand to auto-fill category, weight type, temperature range, and tags from the item name.</span>
-              <button type="button" onclick="document.getElementById('emc-wizard-hint').style.display='none'; try{localStorage.setItem('emc-hint-dismissed','1');}catch(e){}" title="Dismiss" aria-label="Dismiss hint" style="background: none; border: none; color: rgba(255,255,255,0.25); cursor: pointer; font-size: 10px; padding: 0; width: 16px; height: 16px; line-height: 16px; flex-shrink: 0; transition: color 0.2s; border-radius: 50%; text-align: center;" onmouseover="this.style.color='#ff7675'; this.style.background='rgba(255,118,117,0.1)'" onmouseout="this.style.color='rgba(255,255,255,0.25)'; this.style.background='none'">✕</button>
+              <button type="button" onclick="document.getElementById('emc-wizard-hint').style.display='none'; try{Storage.emc.dismissHint();}catch(e){}" title="Dismiss" aria-label="Dismiss hint" style="background: none; border: none; color: rgba(255,255,255,0.25); cursor: pointer; font-size: 10px; padding: 0; width: 16px; height: 16px; line-height: 16px; flex-shrink: 0; transition: color 0.2s; border-radius: 50%; text-align: center;" onmouseover="this.style.color='#ff7675'; this.style.background='rgba(255,118,117,0.1)'" onmouseout="this.style.color='rgba(255,255,255,0.25)'; this.style.background='none'">✕</button>
             </div>
           </div>
 
@@ -1050,7 +1050,7 @@
     // Respect dismissed hint preference (legacy localStorage key from
     // before the migration — still honoured here so users who dismissed
     // the hint on the previous version don't see it again).
-    if (typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('emc-hint-dismissed') === '1') {
+    if (typeof localStorage !== 'undefined' && localStorage && Storage.emc.wasHintDismissed()) {
       const hint = topDoc.getElementById('emc-wizard-hint');
       if (hint) hint.style.display = 'none';
     }
@@ -1152,7 +1152,7 @@
     const url = topDoc.getElementById('edit-gear-url')?.value || '';
     const bestForTemp = topDoc.getElementById('edit-gear-best-temp')?.value || 'any';
     const bestForActivity = topDoc.getElementById('edit-gear-best-activity')?.value || 'any';
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage.agm.getWeightUnit()) || 'g';
 
     const markedAsWeightType = parseInt(topDoc.getElementById('edit-gear-weight-type')?.value || '0', 10);
 
@@ -1252,7 +1252,7 @@
     const currentName = itemData.name || '';
     const currentCategory = itemData.category || '';
     const currentWeight = parseFloat(itemData.weight) || 0;
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage.agm.getWeightUnit()) || 'g';
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
     const currentDesc = itemData.desc || '';
     const currentWeightType = parseInt(itemData.weightType || '0', 10);
@@ -1412,7 +1412,7 @@
     if (upgradeBtn) upgradeBtn.onclick = function () {
       // Snapshot the user's Quick-mode edits into _editingGearItemData BEFORE closing
       // so the wizard opens with the in-progress values rather than the original snapshot.
-      const upgradeWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+      const upgradeWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage.agm.getWeightUnit()) || 'g';
       const upgradeWeight = parseFloat(topDoc.getElementById('qem-weight')?.value || 0);
       window._editingGearItemData = window._editingGearItemData || {};
       window._editingGearItemData.name = topDoc.getElementById('qem-name')?.value || '';
@@ -1531,7 +1531,7 @@
     }
 
     const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
-    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
+    const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage.agm.getWeightUnit()) || 'g';
     const markedAsWeightType = parseInt(topDoc.getElementById('qem-weight-type')?.value || '0', 10);
 
     // Preserve all advanced fields from the original itemData.

@@ -171,7 +171,7 @@ if (!window.__componentLastAdventureLoaded) {
    * coordinate a separate hide path.
    */
   function globalDismissLastAdventure() {
-    try { localStorage.setItem('lastAdventureDismissed', 'true'); } catch (e) {}
+    try { Storage.lastAdventure.dismiss(); } catch (e) {}
     const featuredContainer = document.getElementById('dashboard-featured-card');
     if (featuredContainer) {
       featuredContainer.style.display = 'none';

@@ -1271,20 +1271,20 @@
 
       // Save global filters from the first/main section only for simplicity
       const mainSection = sections[0] || activeContainer;
-      localStorage.setItem('glm-filter-search', query);
-      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-activity', mainSection.querySelector('.filter-select-activity')?.value || '');
-      localStorage.setItem('glm-filter-temp', mainSection.querySelector('.filter-select-temp')?.value || '');
-      localStorage.setItem('glm-filter-mode', mainSection.querySelector('.filter-select-mode')?.value || '');
-      localStorage.setItem('glm-filter-active', mainSection.querySelector('.filter-select-active')?.value || '');
-      localStorage.setItem('glm-filter-static', mainSection.querySelector('.filter-select-static')?.value || '');
-      localStorage.setItem('glm-filter-shell', mainSection.querySelector('.filter-select-shell')?.value || '');
-      localStorage.setItem('glm-filter-bottom', mainSection.querySelector('.filter-select-bottom')?.value || '');
-      localStorage.setItem('glm-filter-socks', mainSection.querySelector('.filter-select-socks')?.value || '');
-      localStorage.setItem('glm-filter-shoes', mainSection.querySelector('.filter-select-shoes')?.value || '');
-      localStorage.setItem('glm-filter-gloves', mainSection.querySelector('.filter-select-gloves')?.value || '');
-      localStorage.setItem('glm-filter-acc', mainSection.querySelector('.filter-select-acc')?.value || '');
-      localStorage.setItem('glm-filter-dog', mainSection.querySelector('.filter-select-dog')?.value || '');
+      Storage.glm.setSearch(query);
+      Storage.glm.setModifiedOnly(modifiedOnly ? 'true' : 'false');
+      Storage.glm.setActivity(mainSection.querySelector('.filter-select-activity')?.value || '');
+      Storage.glm.setTemp(mainSection.querySelector('.filter-select-temp')?.value || '');
+      Storage.glm.setMode(mainSection.querySelector('.filter-select-mode')?.value || '');
+      Storage.glm.setActive(mainSection.querySelector('.filter-select-active')?.value || '');
+      Storage.glm.setStatic(mainSection.querySelector('.filter-select-static')?.value || '');
+      Storage.glm.setShell(mainSection.querySelector('.filter-select-shell')?.value || '');
+      Storage.glm.setBottom(mainSection.querySelector('.filter-select-bottom')?.value || '');
+      Storage.glm.setSocks(mainSection.querySelector('.filter-select-socks')?.value || '');
+      Storage.glm.setShoes(mainSection.querySelector('.filter-select-shoes')?.value || '');
+      Storage.glm.setGloves(mainSection.querySelector('.filter-select-gloves')?.value || '');
+      Storage.glm.setAcc(mainSection.querySelector('.filter-select-acc')?.value || '');
+      Storage.glm.setDog(mainSection.querySelector('.filter-select-dog')?.value || '');
 
     } else if (activeTab === 'sleep') {
       const sections = isGrouped
@@ -1351,16 +1351,16 @@
 
       // Save global filters from the first/main section only for simplicity
       const mainSection = sections[0] || activeContainer;
-      localStorage.setItem('glm-filter-search', query);
-      localStorage.setItem('glm-filter-modified-only', modifiedOnly ? 'true' : 'false');
-      localStorage.setItem('glm-filter-sleep-mode', mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
-      localStorage.setItem('glm-filter-sleep-temp', mainSection.querySelector('.filter-select-sleep-temp')?.value || '');
-      localStorage.setItem('glm-filter-pad', mainSection.querySelector('.filter-select-pad')?.value || '');
-      localStorage.setItem('glm-filter-tent', mainSection.querySelector('.filter-select-tent')?.value || '');
-      localStorage.setItem('glm-filter-bag', mainSection.querySelector('.filter-select-bag')?.value || '');
-      localStorage.setItem('glm-filter-base', mainSection.querySelector('.filter-select-base')?.value || '');
-      localStorage.setItem('glm-filter-sleep-acc', mainSection.querySelector('.filter-select-sleep-acc')?.value || '');
-      localStorage.setItem('glm-filter-sleep-dog', mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
+      Storage.glm.setSearch(query);
+      Storage.glm.setModifiedOnly(modifiedOnly ? 'true' : 'false');
+      Storage.glm.setSleep-mode(mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
+      Storage.glm.setSleep-temp(mainSection.querySelector('.filter-select-sleep-temp')?.value || '');
+      Storage.glm.setPad(mainSection.querySelector('.filter-select-pad')?.value || '');
+      Storage.glm.setTent(mainSection.querySelector('.filter-select-tent')?.value || '');
+      Storage.glm.setBag(mainSection.querySelector('.filter-select-bag')?.value || '');
+      Storage.glm.setBase(mainSection.querySelector('.filter-select-base')?.value || '');
+      Storage.glm.setSleep-acc(mainSection.querySelector('.filter-select-sleep-acc')?.value || '');
+      Storage.glm.setSleep-dog(mainSection.querySelector('.filter-select-sleep-dog')?.value || '');
     }
 
     // Toggle no rules message
@@ -1495,10 +1495,10 @@
     }
     const container = doc.getElementById('logic-manager-root');
     if (container) {
-      let currentSize = parseInt(localStorage.getItem('glm-table-font-size') || '15', 10);
+      let currentSize = parseInt(Storage.glm.getTableFontSize() || '15', 10);
       currentSize = Math.max(10, Math.min(20, currentSize + change));
       container.style.setProperty('--table-font-size', currentSize + 'px');
-      localStorage.setItem('glm-table-font-size', currentSize.toString());
+      Storage.glm.setTableFontSize(currentSize.toString());
     }
   };
 
@@ -1511,8 +1511,8 @@
     // Restore persisted sort from localStorage if present (#task2); otherwise fall through
     // to the default Activity/Temp sort as before.
     try {
-      const savedCol = localStorage.getItem('glm-sort-col');
-      const savedDir = localStorage.getItem('glm-sort-dir');
+      const savedCol = Storage.glm.getSortCol();
+      const savedDir = Storage.glm.getSortDir();
       if (savedCol && doc.querySelector('th.' + savedCol)) {
         if (typeof window.globalSortLogicTable === 'function') {
           // Pass null event so the handler treats it as a programmatic restore (no re-persist loop).
@@ -1657,7 +1657,7 @@
 
     const modifiedToggle = doc.getElementById('modified-only-toggle');
     if (modifiedToggle) {
-      const isChecked = localStorage.getItem('glm-filter-modified-only') === 'true';
+      const isChecked = Storage.glm.isModifiedOnly();
       modifiedToggle.checked = isChecked;
       const btn = doc.getElementById('modified-toggle-btn');
       if (btn) btn.classList.toggle('active', isChecked);
@@ -1666,12 +1666,12 @@
     // Restore table font size
     const container = doc.getElementById('logic-manager-root');
     if (container) {
-      const savedSize = localStorage.getItem('glm-table-font-size') || '15';
+      const savedSize = Storage.glm.getTableFontSize() || '15';
       container.style.setProperty('--table-font-size', savedSize + 'px');
     }
 
     // Restore settings panel open state
-    const settingsOpen = localStorage.getItem('glm-settings-panel-open') === 'true';
+    const settingsOpen = Storage.glm.getSettingsPanelOpen() === 'true';
     const panel = doc.getElementById('glm-settings-column');
     if (panel) {
       panel.classList.toggle('glm-settings-hidden', !settingsOpen);
@@ -1691,12 +1691,12 @@
       settingsBtn.setAttribute('aria-pressed', String(settingsOpen));
     }
 
-    const savedTab = localStorage.getItem('glm-active-tab') || 'clothing';
+    const savedTab = Storage.glm.getActiveTab() || 'clothing';
     window.globalSwitchTab(savedTab);
     window.globalUpdateSelectAllState();
 
     // Restore View Layout settings
-    const savedLayout = localStorage.getItem('glm-view-layout') || 'grouped';
+    const savedLayout = Storage.glm.getViewLayout() || 'grouped';
     const layoutSelect = doc.getElementById('glm-view-layout-select');
     if (layoutSelect) {
       layoutSelect.value = savedLayout;
@@ -1726,7 +1726,7 @@
     }
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
-      localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
+      Storage.glm.setSettingsPanelOpen(isHidden ? 'false' : 'true');
       // The toggle button can be rendered in the iframe OR in the parent doc
       // (openLogicTunerModal injects into the parent). Mirror the panel's lookup.
       var settingsBtn = doc.querySelector('.glm-settings-toggle-btn');
@@ -1759,7 +1759,7 @@
       content.classList.toggle('hidden', !content.classList.contains(tabName + '-tab-content'));
     });
 
-    localStorage.setItem('glm-active-tab', tabName);
+    Storage.glm.setActiveTab(tabName);
     window.globalFilterLogicTable();
 
   };
@@ -2296,8 +2296,8 @@
     table.setAttribute('data-sort-dir', newSortDir);
     // Persist sort state so it survives dialog close/reopen and page navigation (#task2).
     try {
-      localStorage.setItem('glm-sort-col', colClass);
-      localStorage.setItem('glm-sort-dir', newSortDir);
+      Storage.glm.setSortCol(colClass);
+      Storage.glm.setSortDir(newSortDir);
     } catch (e) { /* localStorage may be disabled — safe to ignore */ }
 
     function getTempSortValue(text) {
@@ -2534,7 +2534,7 @@
   // View Layout toggle
 
   window.globalToggleViewLayout = function (layout) {
-    localStorage.setItem('glm-view-layout', layout);
+    Storage.glm.setViewLayout(layout);
     let doc = document;
     const iframe = document.querySelector('#modal-body iframe');
     if (iframe && iframe.contentDocument) {

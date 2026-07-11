@@ -422,7 +422,15 @@ function resolveIncludes(content, baseDir) {
             return `<!-- Include not found: ${filePath} -->`;
           }
         }
-        const includedContent = fs.readFileSync(resolvedPath, 'utf8');
+        // Phase 6a §2.3 recursion fix: read the included file AND
+        // apply the comment-aware escape pass to it BEFORE inlining.
+        // Without this, JSDoc blocks inside nested-included files (e.g.
+        // the `Include order (Dialog.html):` doc-block at the top of
+        // Onboarding/Onboarding_Welcome.html: lines 21-23) get copied
+        // verbatim into the bundle, where their `<?!= include(...)`
+        // examples surface as visible ghost markers.
+        const raw = fs.readFileSync(resolvedPath, 'utf8');
+        const includedContent = escapeIncludeDirectivesInComments(raw);
         console.log(`  ✓ Included: ${filePath}`);
         return includedContent;
       } catch (error) {

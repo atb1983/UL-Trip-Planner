@@ -788,7 +788,7 @@ async function globalImportSampleData(onProgress) {
   // CSV, or start with an empty closet. Other callers that need the legacy
   // "all three" behavior should chain globalImportMasterGearSample().
   reportProgress(100, "Core rules ready!");
-  localStorage.setItem('sampleDataImported', 'true');
+  Storage.importState.markSampleLoaded();
 
   return {
     clothingCount: clothingData.length,
