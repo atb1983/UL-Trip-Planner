@@ -177,6 +177,62 @@ function stripJsLineComments(content) {
 }
 
 /**
+ * Strips HTML block comments (`<!-- ... -->`) so the include regex below
+ * doesn't accidentally match documented include-literal references that
+ * sit inside an HTML comment. Multiline-safe via a stateful `<!--`/`-->`
+ * walk — a greedy regex would either over-match or miss nested patterns,
+ * so we walk manually instead.
+ *
+ * Sister helper of `stripJsLineComments` (which handles the `// ...`
+ * JS-line case established in Phase 12 PR-N1 of the original
+ * Component_AllGearManager.html cycle). Both run BEFORE the include
+ * regex so a future maintainer who documents an Apps-Script include
+ * directive in any comment form — HTML doc-headers OR JSDoc / header
+ * notes — won't trip the cycle detector.
+ *
+ * Phase 51 PR-N3 origin: Component_GearPreviewOverlay.html's
+ * post-PR-N2 doc-comment referenced the Apps-Script include literal
+ * as a code-style example inside an HTML `<!-- -->` comment. The
+ * existing scope of `stripJsLineComments` (only `//` line comments)
+ * didn't catch it, so the include regex fired on the doc-comment and
+ * tried to recursively inline Component_GearPreviewOverlay.html into
+ * itself, aborting the build with:
+ *   "Include failed for Component_GearPreviewOverlay: Include cycle
+ *   detected: Dialog → Component_GearPreviewOverlay →
+ *   Component_GearPreviewOverlay"
+ *
+ * Scope caveat: the helper is filename-blind — a literal `<!--`
+ * substring appearing inside a `<script>` block (e.g. as part of a
+ * regex like `/<!--/` or a string literal `'<--' + '-->'`) WOULD be
+ * matched and stripped through to the next `-->`. The codebase is
+ * verified clean of such patterns, but a future regression could
+ * silently corrupt JS. If that ever surfaces, harden the walk by
+ * tracking `<script>` open/close pairs and skipping content inside.
+ * For now the simpler linear walk matches `stripJsLineComments`'s
+ * "strip-on-encounter" posture. Trim to the nearest `-->` on an
+ * unterminated comment to honour that contract.
+ */
+function stripHtmlBlockComments(content) {
+  let out = '';
+  let i = 0;
+  while (i < content.length) {
+    const openIdx = content.indexOf('<!--', i);
+    if (openIdx === -1) {
+      out += content.slice(i);
+      break;
+    }
+    out += content.slice(i, openIdx);
+    const closeIdx = content.indexOf('-->', openIdx + 4);
+    if (closeIdx === -1) {
+      // Unterminated comment — drop the rest to honour the strip.
+      break;
+    }
+    i = closeIdx + 3;
+  }
+  return out;
+}
+
+/**
  * Resolves include directives in HTML files. Iterates until no more
  * directives remain so nested includes (e.g. Dialog → Wizard_TripSetup →
  * Step_Dashboard) are resolved in a single build pass. Without this loop,
@@ -184,10 +240,15 @@ function stripJsLineComments(content) {
  * literal `<?!= include(...) ?>` text.
  */
 function resolveIncludes(content, baseDir) {
-  // Strip JS line comments BEFORE running the regex so a documented
-  // include reference in a comment (e.g. back-references in JSDoc /
-  // header notes) isn't matched as an actual directive. See
-  // `stripJsLineComments` for the safety properties.
+  // Strip HTML block comments AND JS line comments BEFORE running the
+  // regex so a documented include reference in a comment (e.g.
+  // back-references in HTML doc-headers OR JSDoc / header notes)
+  // isn't matched as an actual directive. See `stripHtmlBlockComments`
+  // and `stripJsLineComments` for the safety properties. Order
+  // matches lexical nesting: a `<!-- -->` block could legitimately
+  // embed a `// ...` substring, so strip the outer HTML comment
+  // first and the inner JS comment second.
+  content = stripHtmlBlockComments(content);
   content = stripJsLineComments(content);
 
   const includeRegex = /<\?!= include\('([^']+)'\); \?>/g;

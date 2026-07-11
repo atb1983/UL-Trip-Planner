@@ -34,4 +34,12 @@ fi
 echo "check-inline-scripts: validating $(echo "$STAGED_HTML" | wc -l | tr -d ' ') staged .html file(s)..."
 
 # shellcheck disable=SC2086
+# Phase 51 PR-N5: run the orphan-</script>+loose-JS structural lint FIRST so
+# it short-circuits the heavier vm.Script pass when a tag-level defect is
+# present (the orphan bug class Client_Modals.html had at line 768 introduced
+# it into the repo despite check-inline-scripts existing; running the cheaper
+# fast-fail first means the developer sees the structural answer in <50ms).
+node "$PROJECT_ROOT/scripts/audit-html-orphans.mjs" $STAGED_HTML
+
+# shellcheck disable=SC2086
 node "$PROJECT_ROOT/scripts/check-inline-scripts.mjs" $STAGED_HTML

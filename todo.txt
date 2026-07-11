@@ -28,6 +28,7 @@ On the app it self , we have the concept of current user location. teh user can 
 
 the user is a dev and I see teh api keys autofileed on the preferences-> api key as it is a dev user. but you are not using when using those plugins
 
+create a small document with the loading process so I know what we load how much it takes and suggestions
 
 
 user profile 

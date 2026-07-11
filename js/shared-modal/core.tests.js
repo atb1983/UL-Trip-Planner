@@ -1,0 +1,229 @@
+/**
+ * js/shared-modal/core.tests.js — Phase 51 PR-N3.
+ * ─────────────────────────────────────────────────────────────────────────
+ * Companion tests for js/shared-modal/core.mjs (the 5-function
+ * shared-modal core extracted from Client_Modals.html). Required by
+ * the §9.3 "unit-test on extraction day" rule (codified in
+ * scripts/audit-test-coverage.mjs) so the new module doesn't appear
+ * as a MEDIUM-risk uncovered file in `npm run audit:test-coverage`.
+ *
+ * Scope (~14 tests, all jsdom-free):
+ *   • Module import smoke: 5 public funcs + 2 escape helpers exported
+ *     AND side-effect-attached to window with the SAME reference.
+ *   • globalRenderSharedModal: throws on missing opts.id / opts.bodyHtml;
+ *     renders stable id + z-index contract; fullscreen toggle
+ *     emission/reflection; initialFullscreen footgun warn; tour banner;
+ *     XSS-safe title/icon escaping; pure-function idempotence.
+ *   • escapeHtml / escapeAttr: 5-char canonical map; id reference when
+ *     free-reference; cross-checks vs _smcEscapeHtml (PR-N1).
+ *
+ * What this file does NOT cover (intentionally):
+ *   • globalShowSharedModal DOM-mount + focus-trap behaviour — needs
+ *     jsdom, deferred to a Phase 52 jsdom-equipped suite.
+ *   • globalCloseSharedModal fade-out timing + stack-pop semantics —
+ *     same (jsdom + jsdom timers).
+ *   • globalSetModalSaveState timer auto-revert — same (jsdom timers).
+ *   These can be added when the project adopts a jsdom test harness.
+ *
+ * The tests deliberately exercise the EXPORT SURFACE so a `grep`-style
+ * audit can confirm the canonical ESM module's public API matches
+ * what Client_Modals.html's inline-fallback contract expected pre-PR-N3.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// Module-under-test import. The module's side-effect attach to `window.X`
+// runs at import time, which requires a `window` global — jsdom-free Node
+// doesn't provide one. Polyfill BEFORE the import so the Object.assign
+// inside the module doesn't crash.
+globalThis.window = globalThis.window || {};
+
+// Also import the PR-N1 utils to cross-check that escapeHtml/escapeAttr
+// in core produce the SAME output as _smcEscapeHtml / _smcEscapeAttr
+// (they should — they share the canonical 5-char map). Loaded FIRST
+// so we can mirror the 5 _smcX helpers onto `globalThis` BEFORE
+// importing core.mjs — core.mjs references _smcEscapeHtml /
+// _smcSanitizeId / _smcLivePruneStack as FREE VARIABLES and Node's
+// globalThis lookup differs from browser-global-lookup semantics
+// (in a browser, `window` IS the global so free-variable references
+// resolve; in Node, we have to explicitly bridge).
+// eslint-disable-next-line import/first
+const utils = await import('./utils.mjs');
+
+// Bridge the 4 helpers core.mjs depends on to globalThis (Node-only
+// polyfill — in a browser, these free-variable references already
+// resolve because `window` is the global). The same Object.assign
+// shape that utils.mjs uses for `window` is reused here so the audit
+// script grammar doesn't drift.
+Object.assign(globalThis, {
+  _smcEscapeHtml: utils._smcEscapeHtml,
+  _smcEscapeAttr: utils._smcEscapeAttr,
+  _smcSanitizeId: utils._smcSanitizeId,
+  _smcLivePruneStack: utils._smcLivePruneStack,
+});
+
+// eslint-disable-next-line import/first
+const core = await import('./core.mjs');
+
+// ─── Module import smoke ────────────────────────────────────────────────
+test('module exports the 5 public functions + 2 escape helpers', () => {
+  const expected = [
+    'globalRenderSharedModal', 'globalShowSharedModal', 'globalCloseSharedModal',
+    'globalCloseTopmostModal', 'globalSetModalSaveState', 'escapeHtml', 'escapeAttr'
+  ];
+  for (const name of expected) {
+    assert.equal(typeof core[name], 'function', `${name} should be a function in the module export namespace`);
+  }
+});
+
+test('side-effect attach: window receives the same 7 keys with the same reference', () => {
+  const expected = [
+    'globalRenderSharedModal', 'globalShowSharedModal', 'globalCloseSharedModal',
+    'globalCloseTopmostModal', 'globalSetModalSaveState', 'escapeHtml', 'escapeAttr'
+  ];
+  for (const name of expected) {
+    assert.equal(typeof globalThis.window[name], 'function', `window.${name} should be a function`);
+    assert.strictEqual(core[name], globalThis.window[name], `core.${name} and window.${name} must be the SAME reference`);
+  }
+});
+
+// ─── globalRenderSharedModal: contract & contracts ─────────────────────
+test('globalRenderSharedModal throws on missing opts.id', () => {
+  assert.throws(() => core.globalRenderSharedModal({ bodyHtml: 'x' }), /opts\.id required/);
+  assert.throws(() => core.globalRenderSharedModal(undefined), /opts\.id required/);
+  assert.throws(() => core.globalRenderSharedModal({}), /opts\.id required/);
+});
+
+test('globalRenderSharedModal throws on missing opts.bodyHtml', () => {
+  assert.throws(() => core.globalRenderSharedModal({ id: 'smc-test' }), /bodyHtml \(string\) required/);
+  // bodyHtml must be a string (not a number etc).
+  assert.throws(() => core.globalRenderSharedModal({ id: 'smc-test', bodyHtml: 42 }), /bodyHtml \(string\) required/);
+  assert.throws(() => core.globalRenderSharedModal({ id: 'smc-test', bodyHtml: null }), /bodyHtml \(string\) required/);
+  // string-coerced-null bodyHtml is OK (passes typeof check).
+  assert.ok(typeof core.globalRenderSharedModal({ id: 'smc-test', bodyHtml: 'real-string' }) === 'string');
+});
+
+test('globalRenderSharedModal returns overlay markup with id + z-index contract', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-test', bodyHtml: '<p>hi</p>' });
+  assert.match(html, /id="smc-test"/, 'overlay must carry the input id');
+  assert.match(html, /class="shared-modal-overlay"/, 'overlay must carry the shared-modal-overlay class');
+  assert.match(html, /z-index: 100050/, 'z-index must be 100050 (above legacy webapp-modal 10002 + tooltips 99999)');
+  assert.match(html, /<p>hi<\/p>/, 'bodyHtml must be embedded in the rendered output');
+  assert.match(html, /data-state="idle"/, 'save-indicator must start in idle state');
+  assert.match(html, /data-action="close-modal"/, 'must include the X close button with delegated-action attr');
+});
+
+test('globalRenderSharedModal omits fullscreen toggle when opts.fullscreen not set', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b' });
+  assert.equal(html.includes('toggle-fullscreen'), false, 'no toggle-fullscreen attr without opts.fullscreen');
+});
+
+test('globalRenderSharedModal emits fullscreen toggle button when opts.fullscreen=true', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true });
+  assert.match(html, /data-action="toggle-fullscreen"/, 'toggle button must be emitted');
+  assert.match(html, /aria-label="Toggle fullscreen"/);
+  // Default initialFullscreen=false → ⛶ glyph + aria-pressed="false".
+  assert.match(html, /⛶/, 'starts in normal-size mode → ⛶ glyph');
+  assert.match(html, /aria-pressed="false"/);
+});
+
+test('globalRenderSharedModal reflects initialFullscreen=true with fullscreen class + aria-pressed=true', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true, initialFullscreen: true });
+  assert.match(html, /class="shared-modal-overlay fullscreen"/, 'overlay must carry fullscreen class on mount');
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /⤡/, 'exit glyph when already in fullscreen');
+});
+
+test('globalRenderSharedModal renders tour banner when opts.tour provided', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', tour: { text: 'Click to add gear' } });
+  assert.match(html, /smc-tour-banner/, 'must render the tour banner container');
+  assert.match(html, /data-dismiss-key="smc-tour-dismissed-smc-x"/, 'dismiss key defaults to smc-tour-dismissed-<id>');
+  assert.match(html, /Click to add gear/, 'tour text must be embedded');
+  assert.match(html, /data-action="dismiss-tour"/, 'must include the dismiss button with delegated-action attr');
+});
+
+test('globalRenderSharedModal respects custom tour dismissKey', () => {
+  const html = core.globalRenderSharedModal({
+    id: 'smc-x', bodyHtml: 'b',
+    tour: { text: 'Tip', dismissKey: 'custom-key-123' }
+  });
+  assert.match(html, /data-dismiss-key="custom-key-123"/);
+});
+
+test('globalRenderSharedModal escapes title + icon text (XSS safety)', () => {
+  const html = core.globalRenderSharedModal({
+    id: 'smc-x',
+    title: '<script>alert(1)</script>',
+    icon: '<img onerror=x>',
+    bodyHtml: 'b'
+  });
+  // Raw malicious markup must NOT appear in the output.
+  assert.equal(html.includes('<script>alert(1)</script>'), false, 'title script tag must be escaped');
+  assert.equal(html.includes('<img onerror=x>'), false, 'icon img tag must be escaped');
+  // Escaped HTML entities present.
+  assert.match(html, /&lt;script&gt;/);
+});
+
+test('globalRenderSharedModal footgun warn when initialFullscreen=true without fullscreen=true', () => {
+  const original = console.warn;
+  let captured = null;
+  console.warn = (...args) => { captured = args.join(' '); };
+  try {
+    core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', initialFullscreen: true });
+    assert.match(captured || '', /initialFullscreen=true but opts\.fullscreen=false/);
+  } finally {
+    console.warn = original;
+  }
+});
+
+test('globalRenderSharedModal is pure (same opts → byte-identical output)', () => {
+  const opts = { id: 'smc-x', bodyHtml: 'b', title: 'T', icon: '⚙️' };
+  const a = core.globalRenderSharedModal(opts);
+  const b = core.globalRenderSharedModal(opts);
+  assert.equal(a, b, 'pure-fn idempotence');
+});
+
+test('globalRenderSharedModal with no opts.tour omits tour markup entirely', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b' });
+  assert.equal(html.includes('smc-tour-banner'), false);
+  assert.equal(html.includes('dismiss-tour'), false);
+});
+
+// ─── escapeHtml / escapeAttr parity vs _smcEscapeHtml ────────────────────
+test('escapeHtml escapes the 5 special chars in the canonical map', () => {
+  assert.equal(core.escapeHtml('&'), '&amp;');
+  assert.equal(core.escapeHtml('<'), '&lt;');
+  assert.equal(core.escapeHtml('>'), '&gt;');
+  assert.equal(core.escapeHtml('"'), '&quot;');
+  assert.equal(core.escapeHtml("'"), '&#39;');
+});
+
+test('escapeAttr is a documented alias of escapeHtml (same 5-char map output)', () => {
+  // The canonical 5-char map is: & < > " '. A trailing backslash (\) is NOT
+  // in the map and must pass through unescaped — this assertion documents the
+  // boundary (the map does NOT escape backslash; legacy globalShowWebAppModal
+  // pattern had the same shape).
+  assert.equal(core.escapeAttr('&<>"\'\\'), '&amp;&lt;&gt;&quot;&#39;\\');
+  assert.equal(core.escapeAttr('plain'), core.escapeHtml('plain'));
+  // Empty + single-char boundary cases for tight regression detection.
+  assert.equal(core.escapeAttr(''), '');
+  assert.equal(core.escapeAttr('\\'), '\\');
+});
+
+test('escapeHtml is byte-equivalent to utils._smcEscapeHtml (cross-module consistency)', () => {
+  // Same canonical map + same implementation — test the same inputs
+  // across both module surfaces so a future refactor that drifts the
+  // maps flags here.
+  const inputs = ['', 'plain', '"quoted"', "'apos'", '<a href="x">y</a>', '&amp;', '🌲', 42, null];
+  for (const v of inputs) {
+    assert.equal(core.escapeHtml(v), utils._smcEscapeHtml(v), `escape mismatch for ${JSON.stringify(v)}`);
+    assert.equal(core.escapeAttr(v), utils._smcEscapeHtml(v), `escapeAttr mismatch for ${JSON.stringify(v)}`);
+  }
+});
+
+test('escapeHtml coerces non-string input via String()', () => {
+  assert.equal(core.escapeHtml(42), '42');
+  assert.equal(core.escapeHtml(null), 'null');
+  assert.equal(core.escapeHtml(undefined), 'undefined');
+});
