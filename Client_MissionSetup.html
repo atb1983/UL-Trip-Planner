@@ -333,7 +333,7 @@ window.addEventListener('load', function() {
             console.log(`> [BOOTUP-HYDRATE] local cache age: ${ageMin} minute(s) | activity: ${localResult.activity || '(none)'} | cityInput: ${localResult.cityInput || '(none)'}`);
           }
           if (hasServer && !hasValidServer) {
-            console.warn(`> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).`);
+            console.log(`> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).`);
           }
           console.log(`> [BOOTUP-HYDRATE] resolved r: ${localResult ? 'LOCAL' : (validServerResult ? 'SERVER (fallback)' : 'NONE')} | ${validServerResult || localResult ? 'will render mission card' : 'dashboard stays idle'}`);
         } catch (e) { /* logging is best-effort */ }
