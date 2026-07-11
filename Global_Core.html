@@ -845,16 +845,14 @@ const globalGearUtils = {
 };
 window.globalGearUtils = globalGearUtils; // Expose globally
 
-window.ADVENTURE_IMAGES = [
-  'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80', // Autumn forest path (new default)
-  'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80', // Tent in mountains
-  'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80', // Hiker on ridge
-  'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=80', // Snowy peak
-  'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=1200&q=80', // Forest path// Desert landscape
-  'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=1200&q=80', // Canyon river
-  'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80', // Autumn forestastal hike
-  'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80'  // Lake with canoe
-];
+// window.ADVENTURE_IMAGES is now derived from the canonical
+// `window.UNSPLASH_ASSETS.adventures` sub-array via
+// `inlineUnsplashAssetsConfig` in server/build-legacy-pipeline.js
+// (Phase 6a §2.3 extension). The underlying SOT sits in
+// fixtures/unsplash-assets.json5 and the build pipeline emits the
+// derived flat-URL global immediately after the canonical emit so
+// the existing `ADVENTURE_IMAGES[Math.floor(Math.random() * N)]`
+// consumer contract continues to work unchanged.
 
 window.MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
 
@@ -908,12 +906,20 @@ window.globalGetWeatherEmoji = globalGetWeatherEmoji;
  * Returns a thematic background image URL based on weather conditions.
  */
 function globalGetWeatherBackground(condition) {
+  // Phase 6a §2.3 extension: weather-hero URLs moved to
+  // `window.UNSPLASH_ASSETS.weatherBackgrounds` (sourced from
+  // fixtures/unsplash-assets.json5 via inlineUnsplashAssetsConfig).
+  // The deep-path read matches the canonical SOT shape rather than
+  // building a flat derived global (preserves P-data taxonomy
+  // throughout the codebase). The closure alias `WB` keeps the
+  // read path compact over 5 condition branches.
+  const WB = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};
   const cond = (condition || "").toLowerCase();
-  if (cond.includes("rain")) return APP_URLS.ASSETS.WEATHER_RAIN;
-  if (cond.includes("clear") || cond.includes("sun")) return APP_URLS.ASSETS.WEATHER_CLEAR;
-  if (cond.includes("cloud")) return APP_URLS.ASSETS.WEATHER_CLOUDS;
-  if (cond.includes("fog") || cond.includes("mist")) return APP_URLS.ASSETS.WEATHER_FOG;
-  return APP_URLS.ASSETS.WEATHER_DEFAULT;
+  if (cond.includes("rain")) return WB.rain || WB.default || '';
+  if (cond.includes("clear") || cond.includes("sun")) return WB.clear || WB.default || '';
+  if (cond.includes("cloud")) return WB.clouds || WB.default || '';
+  if (cond.includes("fog") || cond.includes("mist")) return WB.fog || WB.default || '';
+  return WB.default || '';
 }
 window.globalGetWeatherBackground = globalGetWeatherBackground;
 

@@ -41,6 +41,7 @@ const FIXTURE_TO_GLOBAL = {
   'gear-weight-estimates.json5':   'GEAR_WEIGHT_ESTIMATES',
   'advice-content.json5':          'ADVICE_CONTENT',
   'avatar-assets.json5':           'AVATAR_ASSETS',
+  'unsplash-assets.json5':         'UNSPLASH_ASSETS',
 };
 
 /**

@@ -4,69 +4,41 @@
  * Phase 5: GAS-to-Node migration — ESM conversion.
  *
  * Dedicated math for hydration and calories. Every per-rate / per-
- * threshold magic number lives in /nutrition-config.json5 (source of
+ * threshold magic number lives in /fixtures/nutrition-config.json5 (source of
  * truth) — DO NOT hardcode values inside this file. The build script
  * inlines that JSON5 spec as `window.NUTRITION_CONFIG` before any
- * other script runs.
+ * other browser script runs; the server reads the same file via
+ * `server/config-loader.mjs#getNutritionConfig()`.
  *
- * On the server, `globalThis.NUTRITION_CONFIG` is undefined (it's a
- * browser-side inlined thing), so the FALLBACK_CONFIG below keeps the
- * math working with the original historical defaults. A console warn
- * is logged so the missing-injection bug is noticeable.
+ * Both surfaces route through `config-accessor.mjs#getNutritionConfig()`,
+ * which throws LOUDLY if the JSON5 is missing or empty — better than a
+ * silent fallback that the pre-PR `globalThis.NUTRITION_CONFIG ||
+ * FALLBACK_CONFIG` resolver used to encode.
+ *
+ * Phase 6a §2.3 follow-up: removed the in-file `FALLBACK_CONFIG` JS literal
+ * mirror (it duplicated the JSON5 spec as a hand-maintained copy — every
+ * edit had to be made twice, with no compile-time check that the two stayed
+ * in lockstep). The JSON5 is now authoritative on both surfaces.
  *
  * Backwards compat: server.js mirrors `NutritionService` onto
  * `context.X` and `globalThis.X` so the un-migrated MissionPlanner.js
  * (still classic-script) keeps calling
  * `NutritionService.calculate({...})` without any code change.
  */
-const FALLBACK_CONFIG = {
-  duration: {
-    quickWindowMaxHrs:          6,
-    quickWindowActiveOffsetHrs: 1,
-    dayWindowMaxHrs:            18,
-    dayWindowActiveMaxHrs:      10,
-    overnightActiveHrsPerDay:   10,
-    overnightRestHrsPerDay:     14,
-  },
-  intensity: {
-    rates: {
-      aerobic:  { hWR:  8, dWR: 12, hCR: 10,   dCR: 12   },
-      standard: { hWR:  5, dWR:  8, hCR:  5.5, dCR:  7   },
-      low:      { hWR:  3.5, dWR: 5, hCR:  3.5, dCR:  4.5 },
-    },
-  },
-  environment: {
-    tiers: [
-      { tempC: 35, envMult: 1.5, exclusive: false },  // ≥ 35°C
-      { tempC: 28, envMult: 1.3, exclusive: false },  // 28°C … 34°C
-      { tempC: 25, envMult: 1.1, exclusive: true  },  // (25°C, 28°C)
-    ],
-  },
-  stressCal:           { thresholdEnvMult: 1.3, bonus: 1.0 },
-  electrolyte:         { intenseHeatEnvMult: 1.4, intenseHeatTabsPerL: 2, normalTabsPerL: 1.5 },
-  human:               { restWater: 0.6, restCal: 1.0 },
-  dog:                 { restWater: 0.9, restCal: 1.6 },
-  consumables:         { kcalPerKg: 4000, electrolyteUnitKg: 0.005 },
-};
 
-// Resolve the active config. globalThis.NUTRITION_CONFIG may exist as
-// an EMPTY object (build fell back to injecting `{}` because
-// /nutrition-config.json5 was missing); in that case we explicitly want
-// the FALLBACK_CONFIG.
-const _hasRealConfig =
-  typeof globalThis !== 'undefined' &&
-  globalThis.NUTRITION_CONFIG &&
-  typeof globalThis.NUTRITION_CONFIG === 'object' &&
-  Object.keys(globalThis.NUTRITION_CONFIG).length > 0;
-const NUTRITION_CFG = _hasRealConfig ? globalThis.NUTRITION_CONFIG : FALLBACK_CONFIG;
+import { getNutritionConfig } from './config-accessor.mjs';
 
-if (typeof globalThis !== 'undefined' && !_hasRealConfig) {
-  console.warn(
-    '⚠️ [NutritionService] globalThis.NUTRITION_CONFIG is missing or empty — ' +
-    'using built-in FALLBACK_CONFIG. Run `node server/build-html.js` to inline ' +
-    'your /nutrition-config.json5 edits into the bundle.'
-  );
-}
+// =============================================================================
+//  CONFIG RESOLUTION
+// =============================================================================
+//
+// Single source of truth: the JSON5 canonical (via config-accessor.mjs dual-mode).
+// No fallback mirror — if the JSON5 is broken/missing, getNutritionConfig()
+// throws UPSTREAM before this line runs. This replaces the pre-PR
+// `_hasRealConfig ? globalThis.NUTRITION_CONFIG : FALLBACK_CONFIG` ternary +
+// console.warn block (the warn was the only signal that the upstream
+// canonical was missing — better to throw loudly and fail fast).
+const NUTRITION_CFG = getNutritionConfig();
 
 // ----------------------------------------------------------------------------
 // Helpers (use the JSON5 spec as data, not as code)
@@ -110,7 +82,7 @@ function pickIntensityType(searchAct) {
  *   dur ≥ dayWindowMaxHrs           ⇒ active/rest = overnight{Active,Rest}HrsPerDay · (dur/24)
  */
 function splitHrsByDuration(durationHours) {
-  const dur = NUTRITION_CFG.duration || FALLBACK_CONFIG.duration;
+  const dur = NUTRITION_CFG.duration || {};
   if (durationHours <= dur.quickWindowMaxHrs) {
     return {
       activeHrs: Math.max(1, durationHours - dur.quickWindowActiveOffsetHrs),
@@ -136,7 +108,7 @@ function splitHrsByDuration(durationHours) {
  * multiply calorie totals by `bonus`.
  */
 function stressCalMultiplier(envMult) {
-  const sc = NUTRITION_CFG.stressCal || FALLBACK_CONFIG.stressCal;
+  const sc = NUTRITION_CFG.stressCal || {};
   return envMult > sc.thresholdEnvMult ? sc.bonus : 1.0;
 }
 
@@ -144,7 +116,7 @@ function stressCalMultiplier(envMult) {
  * Electrolyte tabs per litre of human water. Step function based on envMult.
  */
 function tabsPerLiter(envMult) {
-  const e = NUTRITION_CFG.electrolyte || FALLBACK_CONFIG.electrolyte;
+  const e = NUTRITION_CFG.electrolyte || {};
   return envMult >= e.intenseHeatEnvMult ? e.intenseHeatTabsPerL : e.normalTabsPerL;
 }
 
@@ -165,9 +137,9 @@ export const NutritionService = {
     const envMult = pickEnvMult(nutritionTemp);
     const stressMult = stressCalMultiplier(envMult);
 
-    const human   = NUTRITION_CFG.human   || FALLBACK_CONFIG.human;
-    const dog     = NUTRITION_CFG.dog     || FALLBACK_CONFIG.dog;
-    const cons    = NUTRITION_CFG.consumables || FALLBACK_CONFIG.consumables;
+    const human   = NUTRITION_CFG.human         || {};
+    const dog     = NUTRITION_CFG.dog           || {};
+    const cons    = NUTRITION_CFG.consumables   || {};
 
     // Human water + calories (per person)
     const humanWaterPerPerson =

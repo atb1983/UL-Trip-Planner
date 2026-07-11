@@ -1052,6 +1052,19 @@ window._EXPLORER_IMAGES = (window.AVATAR_ASSETS && window.AVATAR_ASSETS.explorer
 <script>
 window._DOG_IMAGES = (window.AVATAR_ASSETS && window.AVATAR_ASSETS.dogs || []).map(d => d.url);
 </script>
+
+<script>
+window.UNSPLASH_ASSETS = {"weatherBackgrounds":{"rain":"https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80","clear":"https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80","clouds":"https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80","fog":"https://images.unsplash.com/photo-1485236715568-ddc5ee6ca227?auto=format&fit=crop&w=1200&q=80","default":"https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80"},"adventures":[{"url":"https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80","label":"Autumn forest path (new default)"},{"url":"https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80","label":"Tent in mountains"},{"url":"https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80","label":"Hiker on ridge"},{"url":"https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1200&q=80","label":"Snowy peak"},{"url":"https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=1200&q=80","label":"Forest path"},{"url":"https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=1200&q=80","label":"Canyon river"},{"url":"https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=1200&q=80","label":"Coastal hike"},{"url":"https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1200&q=80","label":"Lake with canoe"}],"inspiration":{"fallbacks":["https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80","https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80"],"newMoon":["https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80","https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80","https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80"],"fullMoon":["https://images.unsplash.com/photo-1532767153582-b1a0e6145009?w=1200&q=80","https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80","https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80"],"quarterMoon":["https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80","https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80","https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80"],"magicHour":["https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1200&q=80"],"seasons":{"spring":"https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1200&q=80","summer":"https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80","autumn":"https://images.unsplash.com/photo-1507371341162-763b5e819408?w=1200&q=80","winter":"https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1200&q=80"}}};
+</script>
+
+<script>
+window.ADVENTURE_IMAGES = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.adventures || []).map(function(a){return a.url;});
+</script>
+
+<script>
+window.APP_URLS = window.APP_URLS || {};
+window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};
+</script>
 </head>
 <body>
   <div class="blob blob-1"></div>

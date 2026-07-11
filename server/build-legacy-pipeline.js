@@ -225,6 +225,80 @@ function inlineAvatarAssetsConfig(content, componentsDir) {
 }
 
 /**
+ * Inline `/fixtures/unsplash-assets.json5` into the HTML as
+ * `<script>window.UNSPLASH_ASSETS = {...};</script>` so the bundle has the
+ * full weather-background + adventure-image + inspiration-pool spec sheet
+ * at runtime. Three consumer surfaces read from this single SOT:
+ *
+ *   • Global_Core.html:globalGetWeatherBackground — reads
+ *     `window.UNSPLASH_ASSETS.weatherBackgrounds.rain` etc.
+ *   • Global_Core.html's adventure-image random pick (the legacy
+ *     `window.ADVENTURE_IMAGES[idx]` consumer) — derived here as
+ *     a flat URL array for backward compatibility (mirrors the
+ *     avatar-assets derive-script pattern).
+ *   • Component_Inspiration.html:globalGenerateInspiration reads
+ *     `window.UNSPLASH_ASSETS.inspiration.{fallbacks, newMoon,
+ *     fullMoon, quarterMoon, magicHour, seasons}`.
+ *
+ * Same plumbing as `inlineAvatarAssetsConfig` (delegates to
+ * `inlineJSON5Config` for the canonical emit), plus one extra
+ * append for the derived adventure-images global.
+ *
+ * Note: `curated-locations.json5` is intentionally NOT inlined into the
+ * browser bundle — its sole consumer is Component_Inspiration.mjs
+ * (server-side) which reads it via `config-loader.mjs#loadJson5Config`
+ * directly. Skipping the browser inline saves a few KB in public/index.html.
+ */
+function inlineUnsplashAssetsConfig(content, componentsDir) {
+  // Step 1: emit the canonical <script>window.UNSPLASH_ASSETS = {...};</script>
+  // tag via the shared helper. The helper handles _meta stripping (per
+  // its inlineJSON5Config header comment) so the canonical-vs-inline
+  // fingerprint matches exactly when drift-check runs against
+  // FIXTURE_TO_GLOBAL['unsplash-assets.json5'] = 'UNSPLASH_ASSETS'.
+  content = inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'unsplash-assets.json5'),
+    'UNSPLASH_ASSETS',
+    'unsplash-assets'
+  );
+
+  // Step 2: append ONE derived <script> tag that produces the legacy
+  // flat-URL global `window.ADVENTURE_IMAGES` from the adventures[]
+  // sub-array. The single existing consumer (the inspiration card's
+  // random-pick logic) takes a `urls[Math.floor(Math.random() * N)]`
+  // index, so a flat URL array is the minimum-friction shape.
+  //
+  // DEFENSIVE READS: if a future fixture is missing the adventures array,
+  // the derivation degrades gracefully to `[].map(...) → []` rather than
+  // throwing — same "fail open" posture as inlineAvatarAssetsConfig.
+  // Step 2a: derive flat URL array `window.ADVENTURE_IMAGES` for the
+  // single legacy consumer that takes a `urls[Math.floor(Math.random() * N)]`
+  // index. The defensive `|| []` keeps a malformed fixture from throwing
+  // during the build wiring step.
+  const deriveAdventureImages =
+    '\n<script>\n' +
+    'window.ADVENTURE_IMAGES = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.adventures || []).map(function(a){return a.url;});\n' +
+    '</script>\n';
+  // Step 2b: re-bind `window.APP_URLS.ASSETS` to the canonical SOT for
+  // classic-script back-compat. Config.mjs removes ASSETS from the
+  // static `export const APP_URLS = {...}` so the bottom-of-file
+  // `window.APP_URLS = APP_URLS` mirror no longer publishes the subkey
+  // — any consumer that reads `window.APP_URLS.ASSETS.WEATHER_RAIN`
+  // would silently get `undefined`. This derive co-locates the bridge
+  // with the SOT source-of-truth so a future contributor editing
+  // Config.mjs doesn't need to know this back-compat path exists.
+  const deriveAPP_URLS_ASSETS =
+    '\n<script>\n' +
+    'window.APP_URLS = window.APP_URLS || {};\n' +
+    'window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};\n' +
+    '</script>\n';
+  const bothDerives = deriveAdventureImages + deriveAPP_URLS_ASSETS;
+  if (content.includes('</head>'))      return content.replace('</head>', bothDerives + '</head>');
+  if (content.includes('</body>'))      return content.replace('</body>', bothDerives + '</body>');
+  return bothDerives + content;
+}
+
+/**
  * Strips JavaScript line comments (`// ...`) so the include regex
  * below doesn't accidentally match documented include references that
  * sit inside a comment. Only matches comment-only lines (after optional
@@ -446,6 +520,13 @@ function resolveBundleFromString(content, opts) {
     content = inlineGearWeightEstimatesConfig(content, COMPONENTS_DIR);
     content = inlineScoreThresholdsConfig(content, COMPONENTS_DIR);
     content = inlineAvatarAssetsConfig(content, COMPONENTS_DIR);
+    content = inlineUnsplashAssetsConfig(content, COMPONENTS_DIR);
+    // NOTE: `curated-locations.json5` is intentionally NOT inlined here.
+    // Its sole consumer (Component_Inspiration.mjs) runs server-side in
+    // Node and reads the SOT directly via `loadJson5Config` — emitting
+    // a browser `<script>` tag here would be dead-weight bytes in
+    // public/index.html with no consumer. If a future browser caller
+    // needs it, add an `inlineCuratedLocationsConfig` step here.
   }
 
   return content;
@@ -600,6 +681,7 @@ module.exports = {
   inlineGearWeightEstimatesConfig,
   inlineScoreThresholdsConfig,
   inlineAvatarAssetsConfig,
+  inlineUnsplashAssetsConfig,
   resolveBundleSync,
   resolveBundleFromString,
   buildHtmlBundle,

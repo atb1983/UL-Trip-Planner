@@ -59,6 +59,8 @@ const FIXTURE_TO_SCHEMA = [
   { fixture: 'nutrition-config.json5',       schema: 'nutrition-config.schema.json' },
   { fixture: 'advice-content.json5',         schema: 'advice-content.schema.json' },
   { fixture: 'avatar-assets.json5',          schema: 'avatar-assets.schema.json' },
+  { fixture: 'unsplash-assets.json5',        schema: 'unsplash-assets.schema.json' },
+  { fixture: 'curated-locations.json5',      schema: 'curated-locations.schema.json' },
 ];
 
 /**

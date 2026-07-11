@@ -519,10 +519,27 @@
  * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
  */
 (function() {
-  const FALLBACK_IMAGES = [
-    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80"
-  ];
+  // Phase 6a §2.3 extension — read inspiration imagery from the canonical
+  // unsplash-assets.json5 SOT inlined as window.UNSPLASH_ASSETS by the
+  // build pipeline (inlineUnsplashAssetsConfig emits the canonical script
+  // tag synchronously in <head> before any consumer-side script runs).
+  //
+  // LOUD-FAILURE GUARD: if `window.UNSPLASH_ASSETS` is missing, the IIFE
+  // would silently degrade — FALLBACK_IMAGES + 5 inner arrays below
+  // would resolve to `[]` / `{}`, inspiration cards would render with
+  // `Math.random() * 0` → NaN image URLs. Throw loudly so a mis-configured
+  // build, hot-reload race, or someone-served-the-raw-html-but-forgot-to-
+  // build-it surface as a visible error rather than a silent broken UI.
+  // The pre-PR inline arrays had no such guard because the data lived
+  // in the same script; the SOT indirection introduces a "SOT loaded
+  // after IIFE" timing hole this guard closes.
+  if (!window.UNSPLASH_ASSETS) {
+    throw new Error('Component_Inspiration: window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`.');
+  }
+  // _UAL is the spec-sheet read path; the rest of this IIFE consumes
+  // its sub-arrays via the same shape as the original inline arrays.
+  const _UAL = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.inspiration) || {};
+  const FALLBACK_IMAGES = _UAL.fallbacks || [];
 
   const ACTIVITY_PROPS = {
     'Walk 🚶': { label: "Walk", icon: "🚶", distRange: [3, 15], speed: 5 },
@@ -1117,11 +1134,7 @@
           const actType = 'Walk 🚶';
           const act = ACTIVITY_PROPS[actType];
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
-          const newMoonImgs = [
-            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
-            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
-            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80'
-          ];
+          const newMoonImgs = _UAL.newMoon || [];
           selectionPool.push({
             badge: '🌑 NEW MOON — DARK SKY', icon: '🔭', time: '1', activity: actType,
             img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
@@ -1132,11 +1145,7 @@
           const actType = 'Hiking 🏔️';
           const act = ACTIVITY_PROPS[actType];
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
-          const fullMoonImgs = [
-            'https://images.unsplash.com/photo-1532767153582-b1a0e6145009?w=1200&q=80',
-            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80',
-            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80'
-          ];
+          const fullMoonImgs = _UAL.fullMoon || [];
           selectionPool.push({
             badge: '🌕 FULL MOON — NIGHT HIKE', icon: '🌙', time: '1', activity: actType,
             img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
@@ -1147,11 +1156,7 @@
           const actType = 'Cycling 🚴';
           const act = ACTIVITY_PROPS[actType];
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
-          const quarterMoonImgs = [
-            'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200&q=80',
-            'https://images.unsplash.com/photo-1507400492013-162706c8c05e?w=1200&q=80',
-            'https://images.unsplash.com/photo-1536240478700-b869070f9279?w=1200&q=80'
-          ];
+          const quarterMoonImgs = _UAL.quarterMoon || [];
           selectionPool.push({
             badge: '🌓 QUARTER MOON — TWILIGHT RIDE', icon: '🚴', time: '1', activity: actType,
             img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
@@ -1318,8 +1323,7 @@
       if (motif && (inGoldenAM || inGoldenPM || inBluePre || inBluePost)) {
         // Right-now card: the user is literally inside a magic window today.
         const act = ACTIVITY_PROPS['Walk \u{1F6B6}'];
-        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
-        const magicImg = 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1200&q=80';
+        const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];            const magicImg = (_UAL.magicHour && _UAL.magicHour[0]) || '';
         selectionPool.push({
           badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
           img: magicImg,
@@ -1328,13 +1332,7 @@
         });
       } else if (places.length > 0) {
         // Season-themed fallback: still a photography idea, but timed for the
-        // coming week's palette rather than the current minute.
-        const seasonImgs = {
-          spring: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1200&q=80',
-          summer: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200&q=80',
-          autumn: 'https://images.unsplash.com/photo-1507371341162-763b5e819408?w=1200&q=80',
-          winter: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1200&q=80'
-        };
+        // coming week's palette rather than the current minute.            const seasonImgs = _UAL.seasons || {};
         const seasonMeta = {
           spring: { badge: '\u{1F338} SPRING BLOOMS',    icon: '\u{1F337}', verb: 'capture fresh blooms' },
           summer: { badge: '\u{2600}\u{FE0F} SUMMER LIGHT', icon: '\u{1F31E}', verb: 'catch the long-day palette' },

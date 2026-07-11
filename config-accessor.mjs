@@ -34,6 +34,8 @@
 
 let _syncThresholds = null;
 let _syncGearEstimates = null;
+let _syncWeatherGearConfig = null;
+let _syncNutritionConfig = null;
 
 async function _init() {
   if (typeof window !== 'undefined') {
@@ -41,16 +43,20 @@ async function _init() {
     // null so the first consumer read throws LOUDLY — better than the
     // pre-refactor silent fall-through to undefined keys that produced
     // the P-data drift pain in the first place.
-    _syncThresholds = (window.SCORE_THRESHOLDS) || null;
-    _syncGearEstimates = (window.GEAR_WEIGHT_ESTIMATES) || null;
+    _syncThresholds            = (window.SCORE_THRESHOLDS)             || null;
+    _syncGearEstimates         = (window.GEAR_WEIGHT_ESTIMATES)         || null;
+    _syncWeatherGearConfig     = (window.WEATHER_GEAR_CONFIG)           || null;
+    _syncNutritionConfig       = (window.NUTRITION_CONFIG)             || null;
   } else {
     // Node: dynamic import the shared JSON5 loader. The .mjs extension
     // + relative path keeps this file ESM-parseable by both Node (where
     // require(esm) interop reads it) and the project-root .mjs consumers
     // (which use static ESM import).
     const mod = await import('./server/config-loader.mjs');
-    _syncThresholds = mod.getScoreThresholds();
-    _syncGearEstimates = mod.getGearWeightEstimates();
+    _syncThresholds            = mod.getScoreThresholds();
+    _syncGearEstimates         = mod.getGearWeightEstimates();
+    _syncWeatherGearConfig     = mod.getWeatherGearConfig();
+    _syncNutritionConfig       = mod.getNutritionConfig();
   }
 }
 
@@ -91,4 +97,48 @@ export function getGearEstimates() {
     throw new Error('config-accessor: GEAR_WEIGHT_ESTIMATES not initialised — check fixtures/gear-weight-estimates.json5 + the build script (inlineGearWeightEstimatesConfig).');
   }
   return _syncGearEstimates;
+}
+
+/**
+ * Returns the WEATHER_GEAR_CONFIG object (thresholds + keywords +
+ * recommendations for the weather-driven gear rules).
+ *
+ * Phase 6a §2.3 follow-up: replaces the pre-PR hand-maintained JS mirror
+ * literal (`FALLBACK_WEATHER_GEAR_CONFIG` at the top of
+ * `WeatherProcessingService.mjs`) so `fixtures/weather-gear-config.json5`
+ * is the single source of truth in both browser (via
+ * `<script>window.WEATHER_GEAR_CONFIG = ...</script>` injected by
+ * `server/build-legacy-pipeline.js → inlineWeatherGearConfig`) and Node
+ * (via `server/config-loader.mjs#getWeatherGearConfig`).
+ *
+ * Throws on missing fixture; see getThresholds for the diagnostic
+ * checklist (substitute `weather-gear-config.json5` +
+ * `inlineWeatherGearConfig`).
+ */
+export function getWeatherGearConfig() {
+  if (!_syncWeatherGearConfig) {
+    throw new Error('config-accessor: WEATHER_GEAR_CONFIG not initialised — check fixtures/weather-gear-config.json5 + the build script (inlineWeatherGearConfig).');
+  }
+  return _syncWeatherGearConfig;
+}
+
+/**
+ * Returns the NUTRITION_CONFIG object (hydration + calorie / electrolyte
+ * rate tables + tiered env-escalation tiers).
+ *
+ * Phase 6a §2.3 follow-up: replaces the pre-PR hand-maintained
+ * `FALLBACK_CONFIG` literal at the top of `NutritionService.mjs`. The
+ * fixture was always canonical via the server-side mirror in
+ * `server/build-legacy-pipeline.js → `inlineNutritionConfig` (browser;
+ * `<script>window.NUTRITION_CONFIG = ...</script>`) and
+ * `server/config-loader.mjs#getNutritionConfig` (Node) — this accessor
+ * bridges the two reads behind a single throw-on-null surface so the
+ * legacy `globalThis.NUTRITION_CONFIG || FALLBACK_CONFIG` resolver
+ * pattern in NutritionService.mjs can collapse to a one-liner.
+ */
+export function getNutritionConfig() {
+  if (!_syncNutritionConfig) {
+    throw new Error('config-accessor: NUTRITION_CONFIG not initialised — check fixtures/nutrition-config.json5 + the build script (inlineNutritionConfig).');
+  }
+  return _syncNutritionConfig;
 }

@@ -43,7 +43,44 @@ class SimpleTester {
   }
 }
 
-// ─── Sandbox: minimal stubs so WeatherProcessingService.js can load ──────────
+// ─── JSON5 strip+parse (mirrors server/config-loader.mjs's own parser) ────
+// We inline the parse here rather than `require('./server/config-loader.mjs')`
+// because that file is ESM (.mjs), and require(esm) interop on Node 22 / 25
+// forces either async (top-level await) or a dynamic-import wrapper. Keeping
+// the test CJS means inlining the strip+eval pattern, which is the same
+// one-line approach the rest of the project uses (validate-config.tests.js +
+// build-legacy-pipeline.js → inlineJSON5Config). If a future contributor
+// migrates this test to .mjs, the right move is to swap to a top-level
+// `import { loadJson5Config } from './server/config-loader.mjs';` and
+// `const WGEAR_CONFIG_FROM_FIXTURE = loadJson5Config(weatherGearPath).parsed;`
+// — at that point the inline block below is removable.
+function loadJson5Fixture(absolutePath) {
+  const raw = fs.readFileSync(absolutePath, 'utf8');
+  const stripped = raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')        // /* block comments */
+    .replace(/^\s*\/\/.*$/gm, '')          // // line comments */
+    .replace(/,(\s*[}\]])/g, '$1');        // trailing commas
+  const start = stripped.indexOf('{');
+  const end = stripped.lastIndexOf('}');
+  if (start < 0 || end < 0 || end < start) {
+    throw new Error('loadJson5Fixture: cannot locate top-level { ... } object in ' + absolutePath);
+  }
+  const objectLiteral = stripped.slice(start, end + 1);
+  return new Function('return (' + objectLiteral + ');')();
+}
+
+// ─── Phase 6a §2.3 follow-up: pre-load BOTH JSON5 canonicals into the sandbox ───
+//
+// WeatherProcessingService.mjs now reads:
+//   • WGEAR_CFG     via `getWeatherGearConfig()`  → fixtures/weather-gear-config.json5
+//   • T (thresholds) via `getThresholds()`         → fixtures/score-thresholds.json5
+// via the dual-mode config-accessor.mjs. To exercise the rule-fire pipeline from
+// this Node-side test (running via vm.runInContext, not a real browser), we
+// load the canonical JSON5s directly from disk and stash them on the sandbox
+// so the rule logic runs against the SAME shape production sees.
+const fixturesDir = path.join(__dirname, 'fixtures');
+const WGEAR_CONFIG_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'weather-gear-config.json5'));
+const SCORE_THRESHOLDS_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'score-thresholds.json5'));
 
 const sandbox = {
   console,
@@ -52,20 +89,40 @@ const sandbox = {
     SEMANTIC: { STABLE: '#00b894', CRITICAL: '#d63031', CAUTION: '#fdcb6e' },
     PALETTE: { BLUE_DEEP: '#0984e3', BLUE_MAIN: '#74b9ff', RED: '#d63031', PINK: '#fd79a8', ORANGE: '#e17055', GOLD: '#f1c40f' },
   },
-  // The config resolver expects window.WEATHER_GEAR_CONFIG to exist with
-  // non-empty recommendations. We pre-populate it from the inlined FALLBACK
-  // (the JSON5 spec mirror) so the test runs against the *same* data the
-  // production bundle will see; without this, WGEAR_CFG would be populated
-  // from the FALLBACK_WEATHER_GEAR_CONFIG const literal at the top of the
-  // source file, which is identical but more verbose to verify against.
+  // window globals are still set so any defensive code that reads window.X
+  // (instead of going through a getter) sees the same shape as production.
+  // The build pipeline inlines window.WEATHER_GEAR_CONFIG + window.SCORE_THRESHOLDS
+  // in <head>; we mirror that here for behaviour parity.
   window: {
-    WEATHER_GEAR_CONFIG: null, // re-assigned after source-eval below.
+    WEATHER_GEAR_CONFIG:       WGEAR_CONFIG_FROM_FIXTURE,
+    SCORE_THRESHOLDS:          SCORE_THRESHOLDS_FROM_FIXTURE,
   },
+  // Mock the config-accessor.mjs getters so the source's
+  // `getWeatherGearConfig()` / `getThresholds()` calls resolve to the canonical
+  // fixtures we just loaded. This mirrors config-accessor.mjs's
+  // `getWeatherGearConfig()` (browser branch) which reads from the same
+  // `window.WEATHER_GEAR_CONFIG` global we just seeded above. Behaviour is
+  // byte-identical to production in browser mode.
+  getThresholds:        function() { return SCORE_THRESHOLDS_FROM_FIXTURE; },
+  getWeatherGearConfig: function() { return WGEAR_CONFIG_FROM_FIXTURE; },
 };
 vm.createContext(sandbox);
 
-const source = fs.readFileSync(path.join(__dirname, 'WeatherProcessingService.mjs'), 'utf8');
-// Append explicit globalThis assignment so the symbol survives the VM
+// ─── ESM → CJS source transform for vm.runInContext ─────────────────────────
+//
+// vm.runInContext parses the source as a CJS script (no ESM `import` /
+// `export` keywords allowed). WeatherProcessingService.mjs has BOTH (a
+// top-of-file `import` for config-accessor + a bottom-of-file `export`
+// on the WeatherProcessingService const). Strip them before passing the
+// source into vm.runInContext — the body's `import`-resolved names are
+// already provided as sandbox globals above, and the body-level
+// `export const` becomes a plain `const` whose identifier is re-published
+// as `globalThis.WeatherProcessingService` by the suffix appended below.
+const SOURCE_PATH = path.join(__dirname, 'WeatherProcessingService.mjs');
+let source = fs.readFileSync(SOURCE_PATH, 'utf8');
+source = source.replace(/^\s*import\s+[^;]+;\s*$/gm, '');  // strip ESM imports
+source = source.replace(/^\s*export\s+/gm, '');            // strip "export " kw
+// Append explicit globalThis assignment so the symbols survive the VM
 // boundary. The trigger-evaluator helpers live as METHODS on the
 // `WeatherProcessingService` object (not as top-level functions), so we
 // re-export them through the object so the lower-level test cases can
@@ -84,10 +141,9 @@ if (!WeatherProcessingService || typeof WeatherProcessingService.determineWeathe
   process.exit(2);
 }
 
-// Sanity check: confirm the FALLBACK config is well-formed and matches the
-// JSON5 schema. If a future maintainer adds a new recommendation without
-// updating both sides, this test catches it before the production bundle
-// can drift.
+// Sanity check: confirm the canonical JSON5 spec is well-formed. If a future
+// maintainer adds a new recommendation and forgets one of the consumer
+// invariants, this test fails before the production bundle can drift.
 if (!WGEAR_CFG || !WGEAR_CFG.recommendations || WGEAR_CFG.recommendations.length < 14) {
   console.error('FATAL: WGEAR_CFG does not appear to be loaded correctly (expected ≥14 recommendations)');
   process.exit(2);
