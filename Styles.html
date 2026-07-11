@@ -1783,6 +1783,250 @@ body {
       to { transform: translateY(0); opacity: 1; }
     }
 
+    /* ═══════════ SHARED MODAL COMPONENT (Phase 50) ═══════════
+       Premium gradient chrome for `globalShowSharedModal` callers
+       (Component_GearEditDialog.html + future migrations). The
+       z-index (100050) is set inline in the rendered template so
+       the API contract is visible from the calling code. Mirror
+       verbatim in public/Styles.html (auto-generated static bundle). */
+    .shared-modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 24, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 20px;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      /* API contract: z-index must stay above #webapp-modal-overlay (10002)
+         and floating tooltips (99999). Also set inline in
+         Client_Modals.html:globalRenderSharedModal so the contract
+         survives inline-style stripping refactors. */
+      z-index: 100050;
+    }
+    .shared-modal-overlay[data-open="true"] {
+      opacity: 1;
+    }
+    .shared-modal-card {
+      position: relative;
+      background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 760px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, sans-serif;
+      color: #fff;
+      transform: scale(0.92);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .shared-modal-overlay[data-open="true"] .shared-modal-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+    /* Fullscreen mode — toggled via .fullscreen class on the overlay.
+       Expands the card to viewport-fill so users can work with long
+       forms without the 760px max-width cramping the layout. */
+    .shared-modal-overlay.fullscreen {
+      padding: 0;
+    }
+    .shared-modal-overlay.fullscreen .shared-modal-card {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+    }
+    /* Header row — flex layout: leading (icon + title + save badge)
+       on the left, actions (fullscreen + close) on the right. */
+    .smc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .smc-header-leading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .smc-icon {
+      font-size: 20px;
+      line-height: 1;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .smc-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .smc-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    /* Header buttons (close, fullscreen) — 32x32 transparent buttons
+       with hover bg + color transitions. Close button gets a
+       red-tinted hover state to signal destructive intent. */
+    .smc-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+    .smc-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .smc-btn-close:hover {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+    }
+    /* Body region — scrollable. The inner component decides its own
+       padding (e.g. .edit-modal-card sets padding via the
+       nested-chrome reset). */
+    .smc-body {
+      padding: 20px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+    /* Save indicator slot — sits next to the title. data-state drives
+       the visual variant: idle (hidden), saving (yellow), saved
+       (green, auto-revert 2s), error (red, persistent). */
+    .smc-save-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+    .smc-save-indicator[data-state="saving"] {
+      opacity: 1;
+      background: rgba(241, 196, 15, 0.15);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.3);
+    }
+    .smc-save-indicator[data-state="saved"] {
+      opacity: 1;
+      background: rgba(46, 204, 113, 0.15);
+      color: #2ecc71;
+      border: 1px solid rgba(46, 204, 113, 0.3);
+    }
+    .smc-save-indicator[data-state="error"] {
+      opacity: 1;
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+    }
+    .smc-save-spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(241, 196, 15, 0.3);
+      border-top-color: #f1c40f;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    /* Tour banner — dismissable single-tip rendered above the body.
+       Dismissal is a localStorage sentinel so the user sees the
+       banner once per id and never again. */
+    .smc-tour-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(162, 155, 254, 0.05);
+      border: 1px solid rgba(162, 155, 254, 0.15);
+      border-left: 4px solid #a29bfe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .smc-tour-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .smc-tour-text {
+      flex: 1;
+    }
+    .smc-tour-dismiss {
+      background: rgba(162, 155, 254, 0.15);
+      border: 1px solid rgba(162, 155, 254, 0.3);
+      color: #a29bfe;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      font-family: inherit;
+      margin: 0;
+      width: auto;
+      height: auto;
+    }
+    .smc-tour-dismiss:hover {
+      background: rgba(162, 155, 254, 0.25);
+      border-color: rgba(162, 155, 254, 0.5);
+    }
+
     .option-opt, .duration-opt {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
