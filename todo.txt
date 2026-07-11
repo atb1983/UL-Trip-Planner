@@ -11,7 +11,7 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
 dashboard
- - let´s have some more wallpapers
+ - let´s have some more dynamic wallpapers but htey should match our style of the app. you can use abstract or geometric ai generated one too
 
 
 
