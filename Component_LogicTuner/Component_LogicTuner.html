@@ -435,7 +435,7 @@
         .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
-          globalHandleGlobalError(err);
+          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
         });
     } else {
       window.API.rpc('getClothingLogicData', clientOverrides)
@@ -443,7 +443,7 @@
         .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
-          globalHandleGlobalError(err);
+          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
         });
     }
   }

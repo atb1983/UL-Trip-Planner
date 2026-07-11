@@ -470,7 +470,7 @@ window.addEventListener('load', function() {
     .catch(function(err) {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
-      globalHandleGlobalError(err);
+      window.globalHandleGlobalError && window.globalHandleGlobalError(err);
     });
 });
 
@@ -836,11 +836,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       })
       .catch(err => {
         if (progressInterval) clearInterval(progressInterval);
-        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
+        console.error("> [RPC] getGearData Failed", err); window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
-    globalHandleGlobalError(e);
+    window.globalHandleGlobalError && window.globalHandleGlobalError(e);
   }
   }; // end doRpcCall
 

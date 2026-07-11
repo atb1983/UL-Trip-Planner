@@ -2746,7 +2746,11 @@ async function startServer() {
       // backend. console.warn fires once at install time so it's not
       // spammed on every scan.
       console.warn('[Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.');
-      const fetchNearbyLocations = async (_lat = null, _lon = null, _forceRefresh = false, _radius = 10000) => [];
+      // Phase 25 PR-N: real OSM Overpass backend. Replaces the safety-net
+      // stub (was returning []). See server/overpass-discovery.mjs for
+      // query shape, 6h LRU cache, error handling, and OSM policy
+      // (User-Agent header) compliance details.
+      const { fetchNearbyLocations } = await import('./overpass-discovery.mjs');
       context.fetchNearbyLocations = fetchNearbyLocations;
       globalThis.fetchNearbyLocations = fetchNearbyLocations;
     }

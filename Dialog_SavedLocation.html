@@ -1655,7 +1655,11 @@
         const cleanLat = Number(referenceCoords.lat);
         const cleanLon = Number(referenceCoords.lon);
 
-        srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius).then(nearby => {
+        // Phase 25 PR-N: pass categoryFilter (5th arg) so the per-category
+        // dropdown (#modalCategoryFilter) actually narrows the OSM scan
+        // server-side instead of being dead UI. Legacy 4-arg callers
+        // default to 'all' on the server (see server/overpass-discovery.mjs).
+        srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius, category).then(nearby => {
           console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
           console.log("OSM scan found " + (nearby?.length || 0) + " landmarks.");
 
