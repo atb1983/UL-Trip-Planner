@@ -1,0 +1,39 @@
+{
+  "_comment": "rotate-tool.mjs schema v1 — root-level: parseGuard ('auto'|'js'|'none'), dryRun, strict. files[].path (required), files[].edits[].from/label/to (3 required), files[].parseGuard (per-file override), files[].mirrorOf (symmetry target path), files[].allowAsymmetricEdits (bool; only honored when paired with the mirror target).",
+  "parseGuard": "auto",
+  "dryRun": false,
+  "strict": false,
+  "files": [
+    {
+      "path": "Config.mjs",
+      "mirrorOf": "public/Config.mjs",
+      "edits": [
+        { "label": "narrative: build-html.js → build-legacy-pipeline.js (backticked prose, line 24 + 215)", "from": "`server/build-html.js`", "to": "`server/build-legacy-pipeline.js`" },
+        { "label": "narrative: ./server/json5-loader.mjs → ./server/config-loader.mjs (backticked prose)",      "from": "`./server/json5-loader.mjs`", "to": "`./server/config-loader.mjs`" },
+        { "label": "narrative: bare json5-loader → config-loader (helper mention)",                              "from": "`json5-loader`", "to": "`config-loader`" }
+      ]
+    },
+    {
+      "path": "public/Config.mjs",
+      "edits": [
+        { "label": "narrative: build-html.js → build-legacy-pipeline.js (backticked prose)",                    "from": "`server/build-html.js`", "to": "`server/build-legacy-pipeline.js`" },
+        { "label": "narrative: ./server/json5-loader.mjs → ./server/config-loader.mjs",                          "from": "`./server/json5-loader.mjs`", "to": "`./server/config-loader.mjs`" },
+        { "label": "narrative: bare json5-loader → config-loader (helper mention)",                              "from": "`json5-loader`", "to": "`config-loader`" }
+      ]
+    },
+    {
+      "path": "server/server.js",
+      "edits": [
+        { "label": "narrative: backticked chain narrator (Vite-confusion comment, line 877)",                    "from": "`./server/json5-loader.js`", "to": "`./server/config-loader.mjs`" },
+        { "label": "narrative: old-filename chain arrow (line 1191)",                                            "from": "server/build-html.js",       "to": "server/build-legacy-pipeline.js" },
+        { "label": "narrative: single-quoted import-path narrator (line 1191 chain end)",                        "from": "'./server/json5-loader.js'", "to": "'./server/config-loader.mjs'" }
+      ]
+    },
+    {
+      "path": "server/build-legacy-pipeline.js",
+      "edits": [
+        { "label": "narrative: node server/build-html.js → node server/build-legacy-pipeline.js (3 docblock paragraphs)", "from": "node server/build-html.js", "to": "node server/build-legacy-pipeline.js" }
+      ]
+    }
+  ]
+}
