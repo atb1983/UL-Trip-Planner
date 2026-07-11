@@ -388,7 +388,7 @@
       </div>
     `;
 
-    const currentSettingsUnit = localStorage.getItem('agm-weight-unit') !== 'oz' ? 'g' : 'oz';
+    const currentSettingsUnit = Storage.agm.getWeightUnit() !== 'oz' ? 'g' : 'oz';
     const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
     const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
     const ultralightDisabledForBasic = !isUserPro();
@@ -1314,7 +1314,7 @@
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
         activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
-        localStorage.setItem('agm-weight-unit', 'g');
+        Storage.agm.setWeightUnit('g');
         localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true' /* locked on for basic */);
         localStorage.setItem('plugin_history', 'true');
         if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
@@ -1421,7 +1421,7 @@
       btn.addEventListener('click', () => {
         const value = btn.getAttribute('data-pref-key').replace('unit__', '');
         root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
-        localStorage.setItem('agm-weight-unit', value);
+        Storage.agm.setWeightUnit(value);
         if (typeof window.globalSetWeightUnit === 'function') {
           window.globalSetWeightUnit(value);
         }

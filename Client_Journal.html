@@ -1562,7 +1562,7 @@
 
     // CLEANUP: Purge active session data from local storage now that it is archived.
     // This prevents the "Ghost Resume" bug where the trip reloads automatically on restart.
-    localStorage.removeItem('lastApiResult');
+    Storage.mission.clearLastApiResult();
     lastApiResult = null; // Purge global variable to signal mission inactivity
     localStorage.removeItem('is_mission_locked');
     window.isMissionLocked = false; // Reset global lock state
@@ -2057,7 +2057,7 @@
     }
     const logToDelete = allLogs[index];
     const cachedResult = (typeof lastApiResult !== 'undefined' && lastApiResult)
-      || (() => { try { return JSON.parse(localStorage.getItem('lastApiResult') || 'null'); } catch (e) { return null; } })();
+      || (() => { try { return JSON.parse(Storage.mission.getLastApiResult() || 'null'); } catch (e) { return null; } })();
     const isActiveTrip = !!(logToDelete && cachedResult &&
       logToDelete.missionParams &&
       logToDelete.missionParams.timestamp === cachedResult.timestamp);
@@ -2096,7 +2096,7 @@
           localStorage.removeItem('is_mission_locked');
           window.isMissionCompleted = false;
           localStorage.removeItem('is_mission_completed');
-          localStorage.removeItem('lastApiResult');
+          Storage.mission.clearLastApiResult();
           localStorage.removeItem('mission_deployed_at');
           localStorage.removeItem('journal_draft');
           localStorage.removeItem('gear_checklist_state');

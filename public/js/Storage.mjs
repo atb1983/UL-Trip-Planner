@@ -1,20 +1,23 @@
 /**
  * public/js/Storage.mjs
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 25 PR-B foundation: central localStorage API for the app.
+ * Phase 25 PR-B foundation + Phase 6a §10.5 hard-rename.
  *
- * Before: 993 raw `localStorage.{getItem,setItem,removeItem}` calls
- * scattered across 20+ HTML files. Key names like `trip_dialed_gear_*
- * and `agm-*` lived as bare strings in call sites — any key rename
- * meant a tedious grep-and-replace sweep with no type-checks.
+ * Before PR-B: 993 raw `localStorage.{getItem,setItem,removeItem}` calls
+ * scattered across 20+ HTML files. Key names like `agm-filter-brand` lived
+ * as bare strings in call sites — any rename meant a tedious grep-and-
+ * replace sweep with no type-checks.
  *
- * After:  one ESM module + one global `window.Storage` object that
- * every consumer routes through. Each key has a registration entry
- * in `storage-keys.mjs` declaring its full-name, type (boolean /
- * string / json), default value, and optional lazy-migration function.
- * Per-namespace shorthands (`Storage.gear`, `Storage.flags`,
- * `Storage.agm`) cover the call sites that already spoke in that
- * domain vocabulary.
+ * After PR-B (foundation): one ESM module + one global `window.Storage`
+ * object that every consumer routes through. Each key has a registration
+ * entry in `storage-keys.mjs` declaring its full-name, type, default.
+ *
+ * After Phase 6a §10.5 (this PR): every violator has been hard-renamed
+ * to underscore form (`agm_filter_brand` not `agm-filter-brand`,
+ * `last_adventure_dismissed` not `lastAdventureDismissed`,
+ * `mission_last_api_result` not `lastApiResult`). The previously-dynamic
+ * filter keys are now static entries. The `_dynamicFilterPrefixes` meta
+ * entry is gone.
  *
  * Design choices:
  * 1. **Sync, no Promise wrapping**: every existing inline-script caller
@@ -23,26 +26,26 @@
  * 2. **Per-key type declaration** in the registry — drives JSON.parse
  *    for `json` keys, forced `'true'`/`'false'` strings for `boolean`,
  *    and raw strings for `string`. Failed parse falls back to the
- *    declared default + console.warn (so corrupt caches never crash
- *    the app).
- * 3. **Lazy migration**: each key may declare a `migration(localStorage)`
- *    hook that fires once on first read of the new key, copying the
- *    legacy key's value forward (and optionally deleting the old one).
- *    Cold-cost on first read per session, then dormant.
- * 4. **No silent dropping**: every write goes through `Storage.set` so
- *    the key name + value pair is validated against the registry; raw
- *    `localStorage.setItem(key, val)` from a consumer is a code smell.
- *    PR-C (rollout) should add a lint rule banning bare
- *    `localStorage.{getItem,setItem,removeItem}` outside this file.
+ *    declared default + console.warn (so corrupt caches never crash).
+ * 3. **No migration hooks in this PR**: per user choice, hard-rename
+ *    with NO forward-copy. Browsers with hyphenated keys in cache will
+ *    see those keys vanish on first deploy. Future TTL+versioning PRs
+ *    will re-introduce `migration(ls)` + `removeAfter` patterns.
+ * 4. **No silent dropping**: every write goes through `Storage.set`
+ *    so the key name + value pair is validated against the registry.
+ *    The ESLint rule added in §10.5 (no-restricted-globals) bans bare
+ *    `localStorage.{get,set,remove}Item` outside Storage.mjs + Storage.mjs
+ *    test files + the legacy `Global_Preferences.html` shim (which
+ *    itself will be retired in PR-N+1).
  *
  * Usage:
  *   import { Storage } from '/js/Storage.mjs';
- *   Storage.flags.markSeenWelcome();
- *   const overrides = Storage.gear.getLogicOverrides();
+ *   Storage.agm.setFilter('brand', 'Rab');
+ *   const tab = Storage.glm.getActiveTab();
  *
  * Inline-script callers:
- *   window.Storage.gear.getLogicOverrides();
- *   window.Storage.agm.setNonStickyHeaders(true);
+ *   window.Storage.agm.getFilter('search');
+ *   window.Storage.mission.getLastApiResult();
  */
 import { KEYS } from './storage-keys.mjs';
 
@@ -61,10 +64,6 @@ function safeParse(value, keyName, defaultValue) {
     const parsed = JSON.parse(value);
     return parsed == null ? defaultValue : parsed;
   } catch (e) {
-    // Don't let a half-written cache from a prior crash brick the app.
-    // Falling back to the declared default matches what every call
-    // site used to do ad-hoc with `|| fallback` patterns — we're
-    // just centralising the practice.
     console.warn(`[Storage] parse failed for "${keyName}"; using default. (${e.message})`);
     return defaultValue;
   }
@@ -78,43 +77,6 @@ function get(keyName) {
   }
   const ls = rawLs();
   if (!ls) return entry.defaultValue;
-
-  // Migration runs once per session, lazily on first read. Writes the
-  // new key + removes the old one (so the next page load sees a
-  // clean post-migration cache).
-  if (entry.migration && ls.getItem(entry.fullName) == null) {
-    try {
-      const migrated = entry.migration(ls);
-      if (migrated !== undefined && migrated !== null) {
-        const serialized = entry.type === 'string' ? String(migrated)
-                         : entry.type === 'boolean' ? (migrated ? 'true' : 'false')
-                         : JSON.stringify(migrated);
-        ls.setItem(entry.fullName, serialized);
-        if (entry.migration.removeAfter) {
-          ls.removeItem(entry.migration.removeAfter);
-        }
-      }
-    } catch (e) {
-      // Migration crashed mid-write. Reading entry.fullName would return null
-      // and silently DROP the legacy data — fall back to the legacy key
-      // directly, since it's the actual source of truth on disk.
-      if (typeof console !== 'undefined') {
-        const legacyHint = entry.migration && entry.migration.removeAfter
-          ? entry.migration.removeAfter
-          : 'unknown';
-        console.warn(`[Storage] migration for "${keyName}" threw; preserving legacy data (legacy="${legacyHint}"). (${e.message})`);
-        if (typeof console.trace === 'function') console.trace();
-      }
-      if (entry.migration && entry.migration.removeAfter) {
-        const legacyRaw = ls.getItem(entry.migration.removeAfter);
-        if (legacyRaw != null) {
-          return safeParse(legacyRaw, entry.migration.removeAfter, entry.defaultValue);
-        }
-      }
-      // No legacy declared OR the legacy key is gone too — fall through to
-      // the fresh read below which returns null/default.
-    }
-  }
 
   const raw = ls.getItem(entry.fullName);
   if (raw == null) return entry.defaultValue;
@@ -164,32 +126,11 @@ function has(keyName) {
   return ls.getItem(entry.fullName) != null;
 }
 
-// Force-run migration for a key (useful at boot for one-shot rename
-// migrations where you want the migration to fire even on cache hits —
-// match the Storage.gear.refreshLibraryVersion() use case from
-// Component_LogicTuner.html).
-function migrate(keyName) {
-  const entry = KEYS[keyName];
-  if (!entry || !entry.migration) return;
-  const ls = rawLs();
-  if (!ls) return;
-  try {
-    const migrated = entry.migration(ls);
-    if (migrated !== undefined && migrated !== null) {
-      const serialized = entry.type === 'string' ? String(migrated)
-                       : entry.type === 'boolean' ? (migrated ? 'true' : 'false')
-                       : JSON.stringify(migrated);
-      ls.setItem(entry.fullName, serialized);
-      if (entry.migration.removeAfter) ls.removeItem(entry.migration.removeAfter);
-    }
-  } catch (e) {
-    console.warn(`[Storage] migrate("${keyName}") threw: ${e.message}`);
-  }
-}
+// ─── Namespace shorthands ───────────────────────────────────────────
+// One per component / surface area. Every accessor routes through
+// `get()`/`set()` above so the lint rule (§10.5) catches typos at
+// build time.
 
-// Namespaces — the README-of-this-module for the most-frequently-migrated
-// call sites. Names NOT listed here are still addressable via
-// `Storage.get/set('fullKeyName')` — the namespaces are pure sugar.
 function gearNs() {
   return {
     getLibraryVersion: () => get('gearLibraryVersion'),
@@ -203,10 +144,6 @@ function gearNs() {
         set('gearLogicOverrides', ov);
       }
     },
-    
-    // Returns the raw storage entry by full key for migration shims
-    // that need to inspect the incoming value before normalising
-    // (e.g. <vg|r3> JSON shape variants). Use with care.
     rawGet: (fullName) => { const ls = rawLs(); return ls ? ls.getItem(fullName) : null; },
   };
 }
@@ -219,33 +156,150 @@ function flagsNs() {
 }
 
 function agmNs() {
+  // Each filter key has a dedicated static entry in storage-keys.mjs
+  // (Phase 6a §10.5 hard-rename promoted the previous dynamic prefix
+  // pattern to static). This explicit getter-builder style keeps the
+  // namespace surface area small and grep-able.
+  const FILTER_KEYS = [
+    ['brand',      'agm_filter_brand'],
+    ['category',   'agm_filter_category'],
+    ['desc',       'agm_filter_desc'],
+    ['name',       'agm_filter_name'],
+    ['price_max',  'agm_filter_price_max'],
+    ['price_min',  'agm_filter_price_min'],
+    ['search',     'agm_filter_search'],
+    ['weight_max', 'agm_filter_weight_max'],
+    ['weight_min', 'agm_filter_weight_min'],
+    ['wtype',      'agm_filter_wtype'],
+  ];
+
+  const filterModule = {};
+  for (const [name, keyName] of FILTER_KEYS) {
+    filterModule[`get${cap(name)}`] = () => get(keyName);
+    filterModule[`set${cap(name)}`] = (v) => set(keyName, v);
+  }
+
   return {
+    // Settings
     getWeightUnit: () => get('agmWeightUnit'),
     setWeightUnit: (v) => set('agmWeightUnit', v),
     nonStickyHeaders: () => get('agmNonStickyHeaders'),
     setNonStickyHeaders: (v) => set('agmNonStickyHeaders', v),
     hasDismissedInfoBanner: () => get('agmHideInfoBanner'),
     dismissInfoBanner: () => set('agmHideInfoBanner', true),
-    getFilter: (name) => get(`agmFilter_${name}`),
-    setFilter: (name, v) => set(`agmFilter_${name}`, v),
     getSettingsPanelOpen: () => get('agmSettingsPanelOpen'),
     setSettingsPanelOpen: (v) => set('agmSettingsPanelOpen', v),
+    getViewMode: () => get('agmViewMode'),
+    setViewMode: (v) => set('agmViewMode', v),
+    getSortCol: () => get('agmSortCol'),
+    setSortCol: (v) => set('agmSortCol', v),
+    getSortDir: () => get('agmSortDir'),
+    setSortDir: (v) => set('agmSortDir', v),
+    getTableFontSize: () => get('agmTableFontSize'),
+    setTableFontSize: (v) => set('agmTableFontSize', v),
+
+    // Filter (was dynamic, now per-key static)
+    ...filterModule,
   };
 }
 
 function glmNs() {
+  const FILTER_KEYS = [
+    ['acc',           'glm_filter_acc'],
+    ['active',        'glm_filter_active'],
+    ['activity',      'glm_filter_activity'],
+    ['bag',           'glm_filter_bag'],
+    ['base',          'glm_filter_base'],
+    ['bottom',        'glm_filter_bottom'],
+    ['dog',           'glm_filter_dog'],
+    ['gloves',        'glm_filter_gloves'],
+    ['mode',          'glm_filter_mode'],
+    ['modified_only', 'glm_filter_modified_only'],
+    ['pad',           'glm_filter_pad'],
+    ['search',        'glm_filter_search'],
+    ['shell',         'glm_filter_shell'],
+    ['shoes',         'glm_filter_shoes'],
+    ['sleep_acc',     'glm_filter_sleep_acc'],
+    ['sleep_dog',     'glm_filter_sleep_dog'],
+    ['sleep_mode',    'glm_filter_sleep_mode'],
+    ['sleep_temp',    'glm_filter_sleep_temp'],
+    ['socks',         'glm_filter_socks'],
+    ['static',        'glm_filter_static'],
+    ['temp',          'glm_filter_temp'],
+    ['tent',          'glm_filter_tent'],
+  ];
+
+  const filterModule = {};
+  for (const [name, keyName] of FILTER_KEYS) {
+    // For the 'modified_only' boolean key, expose a friendlier
+    // is/set pair matching the inline-script usage at the call site.
+    if (name === 'modified_only') {
+      filterModule.isModifiedOnly = () => get(keyName) === true;
+      filterModule.setModifiedOnly = (v) => set(keyName, !!v);
+    } else {
+      filterModule[`get${cap(name)}`] = () => get(keyName);
+      filterModule[`set${cap(name)}`] = (v) => set(keyName, v);
+    }
+  }
+
   return {
-    getFilter: (name) => get(`glmFilter_${name}`),
-    setFilter: (name, v) => set(`glmFilter_${name}`, v),
     getTableFontSize: () => get('glmTableFontSize'),
     setTableFontSize: (v) => set('glmTableFontSize', v),
     getActiveTab: () => get('glmActiveTab'),
     setActiveTab: (v) => set('glmActiveTab', v),
+    getSettingsPanelOpen: () => get('glmSettingsPanelOpen'),
+    setSettingsPanelOpen: (v) => set('glmSettingsPanelOpen', v),
+    getSortCol: () => get('glmSortCol'),
+    setSortCol: (v) => set('glmSortCol', v),
+    getSortDir: () => get('glmSortDir'),
+    setSortDir: (v) => set('glmSortDir', v),
+    getViewLayout: () => get('glmViewLayout'),
+    setViewLayout: (v) => set('glmViewLayout', v),
+    isNonStickyHeader: () => get('glmNonStickyHeader') === true,
+    setNonStickyHeader: (v) => set('glmNonStickyHeader', !!v),
+
+    // Filter (was dynamic, now per-key static)
+    ...filterModule,
   };
 }
 
+function emcNs() {
+  return {
+    wasHintDismissed: () => get('emc_hint_dismissed') === true,
+    dismissHint: () => set('emc_hint_dismissed', true),
+  };
+}
+
+function lastAdventureNs() {
+  return {
+    isDismissed: () => get('lastAdventureDismissed') === true,
+    dismiss: () => set('lastAdventureDismissed', true),
+  };
+}
+
+function missionNs() {
+  return {
+    getLastApiResult: () => get('mission_last_api_result'),
+    setLastApiResult: (v) => set('mission_last_api_result', v),
+    clearLastApiResult: () => remove('mission_last_api_result'),
+  };
+}
+
+function importStateNs() {
+  return {
+    isSampleLoaded: () => get('import_sample_loaded') === true,
+    markSampleLoaded: () => set('import_sample_loaded', true),
+    clearSampleLoaded: () => remove('import_sample_loaded'),
+  };
+}
+
+// Tiny helper for camelCasing filter getters (e.g. 'brand' -> 'Brand').
+function cap(s) {
+  return s.split('_').map((p, i) => i === 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p.charAt(0).toUpperCase() + p.slice(1)).join('');
+}
+
 export const Storage = {
-  get, set, remove, has, migrate,
+  get, set, remove, has,
   keys: KEYS,
   // Namespaces re-evaluating on every access so a `Storage.set` of a
   // raw key shows up immediately to the namespace getter too.
@@ -253,6 +307,10 @@ export const Storage = {
   get flags() { return flagsNs(); },
   get agm() { return agmNs(); },
   get glm() { return glmNs(); },
+  get emc() { return emcNs(); },
+  get lastAdventure() { return lastAdventureNs(); },
+  get mission() { return missionNs(); },
+  get importState() { return importStateNs(); },
 };
 
 if (typeof window !== 'undefined') {

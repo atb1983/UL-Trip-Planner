@@ -1209,7 +1209,7 @@ export var GearLogicManagerComponent = {
 
     (function wireStickyHeader() {
       try {
-        var isNonSticky = localStorage.getItem('glm-non-sticky-header') === 'true';
+        var isNonSticky = Storage.glm.isNonStickyHeader() === 'true';
         var doc = document;
         var iframe = doc.querySelector('#modal-body iframe');
         if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
@@ -2563,13 +2563,13 @@ export var GearLogicManagerComponent = {
     const panel = document.getElementById('glm-settings-column');
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
-      localStorage.setItem('glm-settings-panel-open', isHidden ? 'false' : 'true');
+      Storage.glm.setSettingsPanelOpen(isHidden ? 'false' : 'true');
     }
   };
 
   window.globalToggleStickyHeader = function(sticky) {
     try {
-      localStorage.setItem('glm-non-sticky-header', sticky ? 'false' : 'true');
+      Storage.glm.setNonStickyHeader(sticky ? 'false' : 'true');
       var doc = document;
       var iframe = doc.querySelector('#modal-body iframe');
       if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
