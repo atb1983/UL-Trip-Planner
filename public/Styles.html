@@ -20,6 +20,7 @@
       font-style: normal;
       font-display: swap;
     }
+    /* === PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE === — Dialog.html head has a derived inline block of these :root vars (mirrors BODY-bg + font-family fallback). If you change a theme token below, mirror it in Dialog.html's 9.3.B block OR land the build-pipeline auto-extractor pattern (server/build-legacy-pipeline.js) that emits this section inline. === */
     :root {
       --bg: #0b0f19;
       --card: #111a2e;
@@ -181,7 +182,7 @@
      portion that extends above the card's padding area gets
      clipped — and when the card lifts via
      `#active-mission-summary-card:hover { transform: scale(1.01) }`
-     (Wizard_TripSetup.html:82) or `.card:hover { transform: translateY
+     (Onboarding/Onboarding_Shell.html:82) or `.card:hover { transform: translateY
      (-2px) }`, the inline tooltip's z-index 10001 is now stacked
      inside the card's own stacking context, so the inline tooltip
      ends up behind other card siblings or clipped at the boundary.
@@ -2417,7 +2418,7 @@ body {
   /* ═══════════ PHASE 51 PR-N11: per-modal CSS overrides ═══════════
      Each rule is scoped to the shared-modal overlay's unique id so the
      default 760px max-width + 20px body padding can be tuned per-modal
-     without bleeding into other shared-modals. Mirror of Styles.html. */
+     without bleeding into other shared-modals. */
   .shared-modal-overlay#smc-crew-quick-editor .shared-modal-card {
     max-width: 800px; /* Override the default 760px so the crew editor can fit the full team table */
   }

@@ -1684,8 +1684,7 @@ async function startServer() {
     //
     // Each stub is a per-method closure whose return shape matches
     // what the consumer (HTML/JS) reads from the RPC response:
-    //
-    //   - exportJournalOnlyPdf / exportMissionPdf: Global_PDF_Utils.html
+    //        //   - exportJournalOnlyPdf / exportMissionPdf: Global_PDF.html
     //     uses the response to either navigate (a { url } field) or
     //     throw. Returning `{ url: null, skipped: true }` lets the
     //     `if (data.url)` branch in the consumer no-op cleanly while
@@ -2042,7 +2041,7 @@ async function startServer() {
     //    Allowlisted in server/rpc-schemas.js line ~158 as `permissive`.
     //    Called from 3 client sites (all 0-arg today):
     //      • global_menu 'bucketList' case (Client_Modals.html + public/modals.html)
-    //      • Step_Dashboard "Favourite Locations" mgmt-card onclick
+    //      • Onboarding/Onboarding_Home "Favourite Locations" mgmt-card onclick
     //      • Step_Environment saved-locations shortcut button
     //    Permissive schema accepts any args; we use (...args) so future
     //    callers can forward a location-filter / sort-mode hint through

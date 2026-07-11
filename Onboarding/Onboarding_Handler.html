@@ -1,12 +1,12 @@
 <script>
 /**
- * FirstRunHandler.html — Phase 51 extraction (thin orchestrator)
+ * Onboarding/Onboarding_Handler.html — Phase 51 extraction (thin orchestrator)
  * ─────────────────────────────────────────────────────────────────
  * After the welcome migration + extraction, this file's job narrowed
  * to boot-phase orchestration only. The bulk of the welcome experience
  * (welcome-back dialog + 4-step onboarding wizard + preset picker +
  * preset-info popover + CSV sample-data importers + success-message
- * builder) moved to Component_FirstRunWelcome.html. What stays here:
+ * builder) moved to Onboarding/Onboarding_Welcome.html. What stays here:
  *
  *   - handleFirstRun() : the boot-phase entry that decides whether to
  *                        show the import dialog (no server data) or
@@ -24,8 +24,8 @@
  * Cross-file dependency: this file's DOMContentLoaded handler invokes
  * `window.handleFirstRun()` which in turn calls
  * `window.showImportSampleDataDialog()` (defined in
- * Component_FirstRunWelcome.html, which is loaded FIRST in Dialog.html
- * so its window.X assignments land before FirstRunHandler's
+ * Onboarding/Onboarding_Welcome.html, which is loaded FIRST in Dialog.html
+ * so its window.X assignments land before Onboarding/Onboarding_Handler's
  * window.handleFirstRun assignment — but handleFirstRun doesn't fire
  * until DOMContentLoaded anyway, so the order isn't load-bearing).
  */
@@ -39,7 +39,7 @@ const FIRST_RUN_STUCK_SUB = 'Verifying gear data on server…';
 /**
  * Checks if the welcome message has been seen and shows the import
  * dialog if not. The dialog-opening functions live in
- * Component_FirstRunWelcome.html and are attached to window there;
+ * Onboarding/Onboarding_Welcome.html and are attached to window there;
  * we invoke via the explicit `window.*` namespace here so the cross-file
  * reference reads cleanly at the call site.
  */

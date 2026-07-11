@@ -1185,7 +1185,7 @@ async function runTests() {
     //    only parses genuine JS (the .html file is server-concatenated
     //    into public/index.html, but the in-house harness parses the
     //    root .html directly).
-    const tunerSrc = fs.readFileSync(path.join(projectRoot, 'Component_LogicTuner.html'), 'utf8');
+    const tunerSrc = fs.readFileSync(path.join(projectRoot, 'Component_LogicTuner/Component_LogicTuner.html'), 'utf8');
     const tunerMatch = tunerSrc.match(/<script>([\s\S]*?)<\/script>/);
     if (tunerMatch) {
       const stripped = tunerMatch[1].replace(/<\?[^>]+>/g, 'null');
@@ -1231,7 +1231,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 orphan-code spot check (reset button injection)', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const tunerSrc = fs.readFileSync(path.join(__dirname, '..', 'Component_LogicTuner.html'), 'utf8');
+    const tunerSrc = fs.readFileSync(path.join(__dirname, '..', 'Component_LogicTuner/Component_LogicTuner.html'), 'utf8');
     t.assert(!tunerSrc.includes('btn-reset-hover'),
       'Component_LogicTuner.html contains NO btn-reset-hover injection — the reset button affordance is gone (Phase 14)');
     t.assert(!tunerSrc.includes("window.globalResetLogicRule('${key}')"),
@@ -1406,7 +1406,7 @@ async function runTests() {
     const sources = [
       { rel: 'Component_GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
       { rel: 'GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
-      { rel: 'Component_LogicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
+      { rel: 'Component_LogicTuner/Component_LogicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
     ];
 
     // Per-file positive pin: every source file carries the safer
@@ -1745,7 +1745,7 @@ async function runTests() {
   //   G. The OLD `window.globalDismissLastAdventure = function () {…}`
   //      block is REMOVED from Client_MissionSetup.html (moved to the
   //      new component).
-  //   H. Step_Dashboard.html includes the new component via the
+  //   H. Onboarding/Onboarding_Home.html includes the new component via the
   //      GAS-style include directive so the script is inlined into
   //      the build bundle.
   await tester.group('API.rpc — Phase 40 PR-N Last Adventure isolation + semantic IDs', async (t) => {
@@ -1754,7 +1754,7 @@ async function runTests() {
     const projectRoot40 = path40.join(__dirname, '..');
     const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'Component_LastAdventure.html'), 'utf8');
     const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'Client_MissionSetup.html'), 'utf8');
-    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'Step_Dashboard.html'), 'utf8');
+    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'Onboarding/Onboarding_Home.html'), 'utf8');
 
     // A. File exists + parses cleanly.
     t.assert(compSrc.length > 0,
@@ -1845,10 +1845,10 @@ async function runTests() {
     t.assert(!/^window\.globalDismissLastAdventure\s*=\s*function/m.test(cmsSrc),
       'Client_MissionSetup.html no longer defines window.globalDismissLastAdventure directly — it lives in Component_LastAdventure.html (single source of truth)');
 
-    // H. Step_Dashboard.html includes the new component so the build
+    // H. Onboarding/Onboarding_Home.html includes the new component so the build
     //    pipeline inlines its <script> into the dashboard bundle.
     t.assert(/<\?!=\s*include\(['"]Component_LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
-      'Step_Dashboard.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
+      'Onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
 
     // I. Phase 40 PR-N marker for code archaeologists.
     t.assert(compSrc.includes('Phase 40 PR-N'),

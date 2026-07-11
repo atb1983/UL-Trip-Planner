@@ -5,6 +5,53 @@
   <meta charset="UTF-8">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
+  <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Outfit is for accent typography. Pre-parallel with Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
+  <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/Outfit-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Phase 46 9.3.A: warm-cache the 3 heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
+  <link rel="preload" href="/fragments/logic-tuner.html" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="/fragments/all-gear-manager.html" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
+  <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE Styles.html so the very
+     first paint already has theme tokens + body bg + base font, eliminating the
+     ~200-400ms white-on-white flash while Styles.html's 110KB rule set parses.
+     Only the truly pre-Styles.html selectors are extracted (theme :root vars,
+     box-sizing reset, html/body bg+font, html min-height for full-viewport
+     bg). The 9.3.D font preloads above ensure @font-face resolves from cache,
+     so first paint picks Inter and Outfit (no FOIT). The bulk (~110KB of
+     cards/modals/animations/themes) stays in Styles.html. Cost: ~700 bytes
+     of inline-block bloat in <head>. Benefit: no theme-token FOUC. See
+     §9.4 acceptance metrics.
+
+     MAINTAINABILITY: the values below are a SUBSET of Styles.html's `:root`
+     + `*` + `body` rules (see Styles.html's "Theme Tokens" section near the
+     top of its <style> block for the canonical source — marked
+     `PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE`). Styles.html overrides this
+     block at body-parse (~200-400ms later) with the same or more specific
+     values, so visual diff at frame N>1 is nil. If theme tokens change in
+     Styles.html, mirror the change here OR land the build-pipeline
+     auto-extraction pattern (server/build-legacy-pipeline.js) that emits
+     the marked section inline.
+     The font-family here intentionally matches Styles.html's first body
+     rule fallback chain (NO 'Inter' first) so the 9.3.D preload benefit
+     doesn't disappear at body-parse. Inter is still primary for
+     shared-modal chrome (see Styles.html's .shared-modal-card rule). -->
+  <style>
+    :root { --bg: #0b0f19; --card: #111a2e; --accent: #3b82f6; --text: #f3f4f6; --border: rgba(59, 130, 246, 0.25); --sun: hsl(45, 80%, 55%); --sky-extract: hsl(220, 65%, 45%); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; min-height: 100%; }
+  </style>
+  <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
+     paint shows the spinner without a 200-400ms FOUC window while Styles.html
+     parses. The .hidden { display: none !important; } rule lives in this inline
+     block (BEFORE Styles.html's <style>) so it survives a Styles.html parse
+     race. Order in <head> for 9.3.D + 9.3.B: 9.3.B critical-CSS subset →
+     9.3.D loader CSS → Styles.html include (parsed last). -->
+  <style>
+    .mini-spinner { position: absolute; top: 15px; right: 15px; z-index: 100; width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.08); border-top-color: #3498db; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .hidden { display: none !important; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+  </style>
   <?!= include('Styles'); ?>
   <!-- Inlined via GAS include() (NOT external <script src="/...">) so Firefox
        DevTools does not try to resolve a source-map URL on a script that
@@ -68,7 +115,7 @@
 
   <?!= include('Component_SetupStepper'); ?>
   <div id="setup-view" class="hidden">
-    <?!= include('Wizard_TripSetup'); ?>
+    <?!= include('Onboarding/Onboarding_Shell'); ?>
   </div>
 
   <?!= include('Component_Loader'); ?>
@@ -83,15 +130,15 @@
     <?!= include('Trip_MainView'); ?>
     <?!= include('Component_Footer'); ?>
   </div>
-  <?!= include('Global_Preference_Manager'); ?>
+  <?!= include('Global_Preferences'); ?>
   <?!= include('Global_Core'); ?>
-  <?!= include('Global_Roster_Service'); ?>
+  <?!= include('Global_Roster'); ?>
   <?!= include('Component_StartDateSelection'); ?>
   <?!= include('Component_DurationSelection'); ?>
   <?!= include('Component_LocationInput'); ?>
   <?!= include('Component_RecentLocations'); ?>
   <?!= include('Global_UI_Renderers'); ?>
-  <?!= include('Global_Journal_Utils'); ?>
+  <?!= include('Global_Journal'); ?>
   <?!= include('Global_Animation_Effects'); ?>
 
   <?!= include('Component_SystemOptions'); ?>
@@ -213,15 +260,15 @@
   <?!= include('Client_Utils'); ?>
   <?!= include('Component_BulkActionsBar'); ?>
   <?!= include('Component_GearPreviewOverlay'); ?>
-  <?!= include('Component_LogicTuner'); ?>
+  <?!= include('Component_LogicTuner/Component_LogicTuner'); ?>
   <?!= include('Component_AllGearManager'); ?>
   <?!= include('Component_GearEditDialog'); ?>
-  <?!= include('Component_LogicTunerModal'); ?>
+  <?!= include('Component_LogicTuner/Component_LogicTunerModal'); ?>
   <?!= include('Component_CrewQuickEditor'); ?>
   <?!= include('Client_Tooltips'); ?>
   <?!= include('Component_PluginsManager'); ?>
   <?!= include('Component_Preferences'); ?>
-  <?!= include('Component_OnboardingSpotlight'); ?>
+  <?!= include('Onboarding/Onboarding_Spotlight'); ?>
   <?!= include('Component_FetchBadge'); ?>
   <?!= include('Client_Modals'); ?>
   <?!= include('Client_Navigation'); ?>
@@ -233,10 +280,10 @@
   <?!= include('Client_Packing'); ?>
   <?!= include('Client_Journal'); ?>
   <?!= include('Client_ResultDisplay'); ?>
-  <?!= include('Global_PDF_Utils'); ?>
+  <?!= include('Global_PDF'); ?>
   <?!= include('GearDataImporter'); ?>
-  <?!= include('Component_FirstRunWelcome'); ?>
-  <?!= include('FirstRunHandler'); ?>
+  <?!= include('Onboarding/Onboarding_Welcome'); ?>
+  <?!= include('Onboarding/Onboarding_Handler'); ?>
   <?!= include('Client_MissionSetup'); ?>
   <?!= include('Component_ImportDialog'); ?>
 
@@ -246,7 +293,7 @@
       // during the very first paint — globalUpdateLoader is queue-safe and
       // drains any pre-DOM updates once #loader is mounted.
       // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
-      // Stage 30 ("Checking identity") is set by FirstRunHandler just before
+      // Stage 30 ("Checking identity") is set by Onboarding/Onboarding_Handler just before
       // its server RPC, so we don't double-update here.
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
@@ -259,7 +306,23 @@
           globalApplyPlugins();
         }
         if (typeof handleFirstRun === 'function') {
-          handleFirstRun();
+          // Phase 46 9.3.E: defer handleFirstRun() to idle so DOM paint isn't
+          // blocked by the RPC chain (getAccountStatus → showWelcome / applyPreset).
+          // The fallback path is a 50ms setTimeout on browsers without
+          // requestIdleCallback (Safari < 16.4, older mobile). The 2s
+          // timeout option inside requestIdleCallback guarantees the call
+          // isn't deferred past user-perceptible latency — on a packed
+          // main thread, falls back to a normal call within 2s (reviewer
+          // feedback: 5s was too lax; mandatory welcome dialog surfacing
+          // 5s late on a returning user feels like a glitch).
+          const runHandleFirstRun = () => {
+            if (typeof requestIdleCallback === 'function') {
+              requestIdleCallback(handleFirstRun, { timeout: 2000 });
+            } else {
+              setTimeout(handleFirstRun, 50);
+            }
+          };
+          runHandleFirstRun();
         }
       });
   </script>
