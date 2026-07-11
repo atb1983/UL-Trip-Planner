@@ -22044,18 +22044,18 @@ if (document.readyState === 'loading') {
     return `
       <div class="pref-card" data-api-key-card="${info.keyName}">
         <div class="pref-card-icon">${info.icon}</div>
-        <div class="pref-card-body">
-          <div class="pref-card-title">${info.displayName} API Key</div>
-          <div class="pref-card-desc">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
-          <div style="font-size: 10px; color: #888; margin-top: 6px; line-height: 1.4;">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
-          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
-            <div style="position: relative; flex: 1; min-width: 200px; display: flex; align-items: center;">
-              <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
-                style="width: 100%; padding: 8px 30px 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
-              <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" style="position: absolute; right: 8px; background: transparent; border: none; color: #888; cursor: pointer; font-size: 12px; padding: 0;">👁️</button>
-            </div>
-            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="padding: 6px 12px; font-size: 11px;">Verify Key</button>
-            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" style="font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; ${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
+        <div class="pref-card-body" style="width: 100%;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div class="pref-card-title">${info.displayName} API Key</div>
+            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" class="pref-api-status-badge" style="${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
+          </div>
+          <div class="pref-card-desc" style="margin-top: 2px;">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
+          <div class="pref-api-format-hint">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
+          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; width: 100%;">
+            <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
+              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+            <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" class="pref-section-restore-btn" style="padding: 6px 10px; font-size: 12px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">👁️</button>
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="padding: 6px 12px; font-size: 11px; height: 32px;">Verify Key</button>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; flex-wrap: wrap; gap: 4px;">
             <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
@@ -22543,7 +22543,7 @@ if (document.readyState === 'loading') {
           .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
           .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
           .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
-          .pref-tile { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
+          .pref-tile { position: relative; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px 64px 12px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
           .pref-tile:hover { background: rgba(255,255,255,0.05); }
           .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; }
           .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
@@ -22552,8 +22552,11 @@ if (document.readyState === 'loading') {
           .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
           .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
           .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
-          .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
-          .pref-tile-switch { align-self: center; margin-left: auto; }
+          .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f1c40f; margin-top: 4px; }
+          .pref-tile-switch { position: absolute; bottom: 12px; right: 12px; }
+          .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
+          .pref-api-format-hint { font-size: 10px; color: #888; opacity: 0; max-height: 0; overflow: hidden; transition: all 0.2s ease-in-out; }
+          .pref-card:focus-within .pref-api-format-hint { opacity: 1; max-height: 24px; margin-top: 6px; }
           .pref-act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
           .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
           .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -23455,7 +23458,11 @@ if (document.readyState === 'loading') {
       const info = API_KEY_INFO.find(k => k.keyName === keyName);
       const applyVisualState = () => {
         if (!info) return;
-        const msg = validationMessage(info, input.value || '');
+        let val = input.value;
+        if (!val && input.dataset.userEdited !== 'true') {
+          val = input.getAttribute('data-current-value') || '';
+        }
+        const msg = validationMessage(info, val);
         const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
         if (hintEl) {
           hintEl.textContent = msg.text;
@@ -23466,6 +23473,7 @@ if (document.readyState === 'loading') {
       };
       applyVisualState();
       input.addEventListener('input', () => {
+        input.dataset.userEdited = 'true';
         applyVisualState();
         if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
         keyDebounceTimers[keyName] = setTimeout(() => persistApiKey(root, keyName, input.value), 600);
@@ -23780,12 +23788,20 @@ if (document.readyState === 'loading') {
             pill.textContent = '✓ Configured';
             pill.style.background = 'rgba(46,204,113,0.15)';
             pill.style.color = '#2ecc71';
-            if (matchingInput) matchingInput.placeholder = '••••••••' + trimmed.slice(-4);
+            if (matchingInput) {
+              matchingInput.placeholder = '••••••••' + trimmed.slice(-4);
+              matchingInput.setAttribute('data-current-value', trimmed);
+              delete matchingInput.dataset.userEdited;
+            }
           } else {
             pill.textContent = '⚠️ Missing';
             pill.style.background = 'rgba(241,196,15,0.15)';
             pill.style.color = '#f1c40f';
-            if (matchingInput) matchingInput.placeholder = 'Paste your API key…';
+            if (matchingInput) {
+              matchingInput.placeholder = 'Paste your API key…';
+              matchingInput.setAttribute('data-current-value', '');
+              delete matchingInput.dataset.userEdited;
+            }
           }
         }
         flashSaved(root, matchingInput);
