@@ -373,10 +373,6 @@
           <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
         </svg>
       </div>
-      <h2 id="dashboard-welcome-text"
-        style="margin: 0; color: var(--db-text-secondary); font-family: var(--db-font-display); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; opacity: 0.5; margin-bottom: 6px;">
-        Trip Dialed</h2>
-
       <div id="base-weather-widget" class="hidden"
         style="display: inline-flex; align-items: center; gap: 8px; background: var(--db-card); padding: 5px 12px; border-radius: 22px; border: 1px solid var(--db-border); margin-bottom: 12px; backdrop-filter: blur(8px);">
         <span id="base-weather-icon" style="font-size: 16px;">☀️</span>
@@ -385,9 +381,21 @@
           style="font-size: 9px; font-weight: 900; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">HOME</span>
       </div>
 
+      <!--
+        Static defaults below are only visible for the ~1 frame before
+        globalUpdateDashboardDynamicGreeting() in Client_MissionSetup.html
+        overwrites both. The defaults are chosen so the pre-JS render is
+        sensible AND matches what the dynamic greeting will set when it
+        runs (e.g. "TRIP DASHBOARD" + a neutral subtitle). Previously
+        the static title was "Pack Dialed: Trip Planner" (the legacy
+        full app name) and the subtitle was "You can create a new trip
+        or revisit old ones." — both stale. The eyebrow `Trip Dialed`
+        was removed in this same PR to kill the 3× "trip" duplication
+        (eyebrow + title + subtitle) the user flagged.
+      -->
       <h2 id="dashboard-title" class="db-display db-grad-text"
-        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;">Pack Dialed: Trip Planner</h2>
-      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;">You can create a new trip or revisit old ones.</p>
+        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;">TRIP DASHBOARD</h2>
+      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;">Your next adventure, planned.</p>
     </div>
 
     <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
