@@ -40,6 +40,15 @@
  *                                                    auto-reverts after
  *                                                    2s; 'error' persists.
  *
+ * Optional `opts.noBackdropClose` flag (added round 2 for the
+ * server-error overlay): when true, the backdrop-click dismiss
+ * listener is NOT installed, so a stray mouse click outside the
+ * card cannot drop the dialog context. ESC and the close button
+ * still dismiss. Use for modality-critical dialogs (error
+ * overlays, unclosable confirmations). Default false (backdrop
+ * closes) preserves the standard modal UX for the ~47 shared-modal
+ * callers.
+ *
  * Plus the no-underscore free-reference helpers `escapeHtml` +
  * `escapeAttr` exposed on window for cross-file callers
  * (Component_GearEditDialog.html, etc.) that prefer the un-prefixed
@@ -164,17 +173,32 @@ function globalRenderSharedModal(opts) {
   const bodyHtml = opts.bodyHtml;
   const tour = opts.tour || null;
   const fullscreen = !!opts.fullscreen;
-  // When true, the overlay opens in fullscreen mode (CSS rule at
-  // public/Styles.html expands the card to 100vw/100vh via the
-  // `.shared-modal-overlay.fullscreen` selector). The toggle button — if
-  // emitted at all via `fullscreen:true` — also reports the initial state
-  // (aria-pressed="true", glyph "⤡", title "Exit fullscreen") so the user
-  // sees a coherent UI without post-mount button-sync code at the caller.
-  // Independent from `fullscreen`: callers may want `fullscreen:true`
-  // (toggle button present) with `initialFullscreen:false` (open normal,
-  // user expands manually). Reads once via !! above — no behavior change
-  // when omitted (defaults false).
-  const initialFullscreen = !!opts.initialFullscreen;
+  // Phase 51 PR-N12: fullscreen-toggle persistence. When the user
+  // has the fullscreen toggle button AND hasn't explicitly set
+  // `opts.initialFullscreen`, restore their last toggle choice
+  // from localStorage (`smc-fs-<id>` sentinel). Precedence:
+  //   • Explicit `opts.initialFullscreen: true|false` always wins —
+  //     the false path is for the rare caller that wants to FORCE
+  //     a normal-at-open UI even after the user persisted fullscreen.
+  //     Detection uses `hasOwnProperty` so callers can opt OUT of
+  //     persistence per-modal (e.g. confirmation dialogs would
+  //     pass `initialFullscreen: false` to always open normal).
+  //   • Persisted choice (localStorage value === '1') wins when no
+  //     explicit value AND the toggle button is emitted.
+  //   • Default false — modals without a toggle button OR with no
+  //     persisted choice open normal.
+  // Safely degrades when localStorage is blocked (Safari ITP,
+  // private mode): try/catch returns false → modal opens normal.
+  // Idempotent re-mount under the same id picks up the persisted
+  // state via the live prune + push path in globalShowSharedModal.
+  let initialFullscreen;
+  if (Object.prototype.hasOwnProperty.call(opts, 'initialFullscreen')) {
+    initialFullscreen = !!opts.initialFullscreen;
+  } else if (fullscreen) {
+    try { initialFullscreen = localStorage.getItem('smc-fs-' + id) === '1'; } catch (_) { initialFullscreen = false; }
+  } else {
+    initialFullscreen = false;
+  }
   // Footgun guard: initialFullscreen:true with no toggle button leaves the
   // user stuck in fullscreen. Warn in console (low-friction — dev sees it,
   // prod callers can ignore). Throw would be louder but harder to recover
@@ -281,6 +305,14 @@ function globalShowSharedModal(opts) {
   if (!opts || !opts.id) throw new Error('globalShowSharedModal: opts.id required');
   const id = String(opts.id).replace(/[^a-z0-9_\-]/gi, '');
   const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+  // Backdrop-click opt-out for modality-critical dialogs (server
+  // error overlay, unclosable confirmations). Default false
+  // (backdrop closes) preserves the standard modal UX for the ~47
+  // shared-modal callers; pass true to disable backdrop dismissal
+  // and force explicit close (button / ESC / X). The escapeHtml
+  // escape path is unaffected — ESC closes the topmost overlay
+  // even when backdrop is locked.
+  const noBackdropClose = !!opts.noBackdropClose;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
   if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }
@@ -313,6 +345,28 @@ function globalShowSharedModal(opts) {
       target.setAttribute('aria-pressed', isFs ? 'true' : 'false');
       target.textContent = isFs ? '⤡' : '⛶';
       target.setAttribute('title', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+      // Phase 51 PR-N12: persist the user's choice to localStorage
+      // so a re-open of the same modal id restores the toggle state.
+      // The render path in globalRenderSharedModal reads `smc-fs-<id>`
+      // when opts.initialFullscreen is not explicit, so this write
+      // is the single source of truth across re-opens. Only when
+      // `fullscreen: true` was passed (toggle button exists); the
+      // write is a no-op for persistence purposes otherwise (the
+      // render path won't restore a toggle-less modal).
+      // try/catch covers localStorage blocked environments.
+      // Round-2 polish (code-reviewer-minimax-m3): tidy the
+      // localStorage namespace by removeItem-ing the key when
+      // the user toggles OFF rather than writing '0'. The read
+      // path compares `=== '1'` so '0' is functionally identical,
+      // but `removeItem` keeps the namespace clean (no '0'
+      // clutter from users who only ever visited a modal once)
+      // and survives any future read-side logic change.
+      if (fullscreen) {
+        try {
+          if (isFs) localStorage.setItem('smc-fs-' + id, '1');
+          else localStorage.removeItem('smc-fs-' + id);
+        } catch (_) {}
+      }
     } else if (action === 'back-modal') {
       ev.stopPropagation();
       try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] back failed', e); }
@@ -335,11 +389,19 @@ function globalShowSharedModal(opts) {
   });
 
   // Backdrop-click closes the modal (click on overlay outside the card).
-  overlay.addEventListener('click', function (ev) {
-    if (ev.target === overlay) {
-      try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] close failed', e); }
-    }
-  });
+  // Skipped when opts.noBackdropClose is true — the canonical use case
+  // is the server-error overlay (smc-server-error) where a stray
+  // mouse click outside the card would drop the diagnostic context
+  // mid-investigation; explicit dismissal via button or ESC keeps
+  // the error payload visible. noBackdropClose does NOT disable
+  // ESC; the escape handler below still closes the topmost overlay.
+  if (!noBackdropClose) {
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) {
+        try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] close failed', e); }
+      }
+    });
+  }
 
   // Escape closes the modal — only the topmost overlay responds so a
   // nested modal (e.g. confirm over gear-edit) doesn't both close on one

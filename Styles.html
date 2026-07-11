@@ -1463,17 +1463,24 @@
 
   .hidden { display: none; }
 
-    /* Selectable Error Overlay */
-    #error-overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.9); z-index: 10000;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
-      user-select: text; -webkit-user-select: text;
-    }
+    /* Selectable Error Overlay — Phase 50 PR-N: legacy #error-overlay
+       static HTML + 10000-tier z-index have been migrated to the
+       canonical shared-modal subsystem (see Component_Error.html
+       docstring + js/shared-modal/core.mjs). The mount z-index is
+       derived from the modal's stack position (100040 base + stack
+       index per Phase 51 PR-N10). The legacy rules below remain
+       harmless dead-CSS for any tooling that still grep-searches the
+       10000-tier; the live UI no longer paints them. The .error-box
+       wrapper class is still USED as a sub-wrapper inside the
+       smc-server-error modal body — it gives the developer-bucket
+       <pre> blocks their red-on-black formatter. Keep `.error-box`
+       and `.error-box pre` rules as the live styling contract; only
+       the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
       width: 100%; max-width: 600px; padding: 20px; color: #eee;
       box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      box-sizing: border-box;
     }
     .error-box pre {
       background: #000; color: #ff7675; padding: 10px; border-radius: 6px;
