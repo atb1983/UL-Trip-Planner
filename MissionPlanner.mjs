@@ -1,6 +1,8 @@
 /**
  * MissionPlanner: Core Domain Logic and Score Calculation
  */
+import { getThresholds, getGearEstimates } from './config-accessor.mjs';
+
 export var MissionPlanner = class MissionPlanner {
   constructor(repo, userSettings = {}) {
     this.repo = repo;
@@ -50,7 +52,7 @@ export var MissionPlanner = class MissionPlanner {
     // Calculate if forecast data is stale (e.g., older than 6 hours)
     const weatherTimestamp = weather?.dt * 1000; // Convert to milliseconds
     const isForecastStale = weatherTimestamp ? (Date.now() - weatherTimestamp > (6 * 60 * 60 * 1000)) : false;
-    const ulTarget = clientSettings.ulTarget || APP_CONSTANTS.SCORE_THRESHOLDS.UL_TARGET_WEIGHT; // Use client-provided settings
+    const ulTarget = clientSettings.ulTarget || getThresholds().UL_TARGET_WEIGHT; // Use client-provided settings
 
     const packedItems = Object.keys(clientPackedState); // Use client-provided packed state
 
@@ -108,7 +110,7 @@ export var MissionPlanner = class MissionPlanner {
 
     const nutrition = NutritionService.calculate({ searchAct: actLower, missionWindow: missionWindow, nutritionTemp: maxTemp, userWeight, dogWeight, dogComing, userCount, petCount });
 
-    const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES, userOverrides, recommendedItemNames);
+    const uniqueList = this._compileFinalGearList(result, nutrition, weather, durationHours, getGearEstimates(), userOverrides, recommendedItemNames);
 
     // Consolidate all parameters into a single context object for cleaner function signature
     const missionContext = {
@@ -174,7 +176,7 @@ export var MissionPlanner = class MissionPlanner {
       nutritionMeta: nutrition,
       gearCategories: APP_CONSTANTS.GEAR_CATEGORIES,
       theme: THEME,
-      thresholds: APP_CONSTANTS.SCORE_THRESHOLDS
+      thresholds: getThresholds()
     };
 
     console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);

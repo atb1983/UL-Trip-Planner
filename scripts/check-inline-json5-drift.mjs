@@ -40,6 +40,7 @@ const FIXTURE_TO_GLOBAL = {
   'nutrition-config.json5':        'NUTRITION_CONFIG',
   'gear-weight-estimates.json5':   'GEAR_WEIGHT_ESTIMATES',
   'advice-content.json5':          'ADVICE_CONTENT',
+  'avatar-assets.json5':           'AVATAR_ASSETS',
 };
 
 /**

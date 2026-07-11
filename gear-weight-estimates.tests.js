@@ -3,38 +3,41 @@
  * of truth for per-item weight (kg) + icon (emoji) lookups used by the
  * gear planner.
  *
- * Verifies four contracts:
+ * Verifies five contracts:
  *   1. The JSON5 file parses cleanly and matches the schema documented at
  *      the top of the file (11 numbered categories, per-item `{ weight,
  *      icon }` shape, positive numeric weights, non-empty emoji strings).
  *   2. The `server/build-html.js → inlineGearWeightEstimatesConfig` helper
  *      wires the inlined `<script>window.GEAR_WEIGHT_ESTIMATES = {...};
- *      </script>` block into every served page.
- *   3. `Config.js` overlays `window.GEAR_WEIGHT_ESTIMATES` onto
- *      `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` at load time so every
- *      existing call site picks up the JSON5 values transparently.
- *   4. The overlay degrades cleanly: in Node test contexts (no `window`),
- *      `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` keeps the pre-refactor
- *      canonical values from Config.js (no drift risk).
+ *      </script>` block into every served page (browser path).
+ *   3. `config-accessor.mjs` exports `getGearEstimates()` which is the new
+ *      canonical accessor — Phase 6a §2.3 P-data break retires the
+ *      hand-maintained
+ *      `Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror.
+ *   4. The accessor runtime returns the JSON5 values cleanly when invoked
+ *      in a Node test context (no `window` global), pinning that the new
+ *      accessor does NOT silently degrade after the mirror deletion.
+ *   5. The JSON5 loader
+ *      (`server/config-loader.mjs → getGearWeightEstimates()`) returns the
+ *      same data as the JSON5 file, with `_meta` stripped.
  *
  * Run with:    node gear-weight-estimates.tests.js
- *              npm test  (parent package.json script runs this in addition
- *                         to the existing test suite)
+ *              npm test  (parent package.json script runs this in
+ *                         addition to the existing test suite)
  *
  * Uses the in-house `SimpleTester` to match the style of
- * advice-content.tests.js + WeatherProcessingService.tests.js + api.service
- * .tests.js — no external test framework dependency.
+ * advice-content.tests.js + WeatherProcessingService.tests.js +
+ * api.service.tests.js — no external test framework dependency.
  */
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 
 const PROJECT_ROOT = __dirname;
 const GWE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'gear-weight-estimates.json5');
-const CONFIG_JS_PATH = path.join(PROJECT_ROOT, 'Config.js');
+const ACCESSOR_PATH = path.join(PROJECT_ROOT, 'config-accessor.mjs');
 const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─
@@ -63,8 +66,8 @@ class SimpleTester {
 // ─── Helpers: load + parse the JSON5 fixture ────────────────────────────────
 //
 // Mirrors the strip-comments + slice-from-first-{-to-last-} pattern in
-// `server/build-html.js → inlineJSON5Config` so the harness parses the file
-// the same way the build does.
+// `server/build-html.js → inlineJSON5Config` so the harness parses the
+// file the same way the build does.
 
 function parseGweJson5(json5Path) {
   const raw = fs.readFileSync(json5Path, 'utf8');
@@ -78,48 +81,6 @@ function parseGweJson5(json5Path) {
   }
   const objectLiteral = stripped.slice(braceStart, braceEnd + 1);
   return new Function('return (' + objectLiteral + ');')();
-}
-
-// ─── Helpers: load + evaluate Config.js in a vm sandbox ────────────────────
-//
-// The Config.js overlay block runs at module evaluation time, so a vm
-// sandbox is the cleanest way to verify both the "with window" and "no
-// window" code paths without polluting the real `globalThis`.
-
-function loadConfigJsSandbox({ windowGlobal } = {}) {
-  const src = fs.readFileSync(CONFIG_JS_PATH, 'utf8');
-  // Strip GAS template tags (`<?!= include(...) ?>`) and any `<? ... ?>` blocks
-  // so the vm parser doesn't choke — Config.js has none in practice, but the
-  // strip matches the parse-guard pattern in api.service.tests.js.
-  const stripped = src.replace(/<\\?[\\s\\S]*?\\?>/g, 'null');
-  // Config.js's Node branch calls `require('./server/config-loader.mjs')` in a
-  // vm context. vm contexts don't have `require` by default, so we create
-  // one tied to Config.js's location and inject it into the sandbox. This
-  // way `require('./server/config-loader.mjs')` resolves relative to Config.js,
-  // matching the exact call site in the production overlay block.
-  const Module = require('module');
-  const configRequire = Module.createRequire(path.join(PROJECT_ROOT, 'Config.js'));
-  // `THEME` is referenced by the COLORS getter inside APP_CONSTANTS; without
-  // it the getter throws. Provide a minimal stub.
-  const sandbox = {
-    console,
-    Math,
-    require: configRequire,
-    THEME: {
-      GEAR_CATEGORIES: {},
-      SEMANTIC: {
-        TEXT_MAIN: '#000', TEXT_DIM: '#111', TEXT_MUTE: '#222', TEXT_SOFT: '#333',
-        BORDER_LIGHT: '#444', BG_GLASS: '#555', HIGHLIGHT: '#ff0',
-      },
-    },
-  };
-  if (windowGlobal) sandbox.window = windowGlobal;
-  vm.createContext(sandbox);
-  // Top-level `const APP_CONSTANTS = {...}` in a vm context does NOT attach
-  // to the context object (it lives in the context's lexical scope). Append
-  // an explicit export so the tests below can read it via sandbox.APP_CONSTANTS.
-  vm.runInContext(stripped + '\n;this.APP_CONSTANTS = APP_CONSTANTS;\nthis.GEAR_WEIGHT_ESTIMATES = APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES;\n', sandbox);
-  return sandbox;
 }
 
 // ─── Tests ──────────────────────────────────────────────────────────────────
@@ -159,7 +120,7 @@ async function runTests() {
       '11. Hydration & Cooking',
     ];
     expectedCategories.forEach(cat => {
-      t.assert(cat in cfg, `category "${cat}" is present (drives All Gear Manager + Logic Tuner dropdown ordering)`);
+      t.assert(cat in cfg, `category "${cat}" is present (drives All Gear Manager + Logic Tuner dropdown ordering + accessor deep-read paths)`);
     });
     // Negative pin: catch accidental renames or a missing new category.
     const actualCategories = Object.keys(cfg).filter(k => k !== '_meta');
@@ -221,72 +182,72 @@ async function runTests() {
     t.assert(/inlineGearWeightEstimatesConfig\(/.test(buildSrc),
       'server/build-html.js calls `inlineGearWeightEstimatesConfig(` from processHtmlFile (so every served page gets the script tag)');
     t.assert(/'GEAR_WEIGHT_ESTIMATES'/.test(buildSrc),
-      'server/build-html.js exposes the inlined object as window.GEAR_WEIGHT_ESTIMATES (matches the consumer overlay in Config.js)');
+      'server/build-html.js exposes the inlined object as window.GEAR_WEIGHT_ESTIMATES (matches the accessor browser-branch in config-accessor.mjs)');
   });
 
-  // ─── 6. Config.js overlay contract (source-level pin) ───────────────────
-  // Pinned at the source level so a refactor that removes the overlay
-  // block (regressing the JSON5 → APP_CONSTANTS plumbing) fails the test
-  // here, BEFORE the runtime behaviour tests below.
-  // NOTE: the overlay uses nested `if`s (not a `&&` chain), so the
-  // guard and the global check are on SEPARATE lines in the source.
-  // Each is checked independently below rather than as a single regex.
-  await tester.group('Config.js overlays window.GEAR_WEIGHT_ESTIMATES onto APP_CONSTANTS', (t) => {
-    const configSrc = fs.readFileSync(CONFIG_JS_PATH, 'utf8');
-    t.assert(/typeof\s+window\s*!==\s*["']undefined["']/.test(configSrc),
-      'Config.js contains a `typeof window !== "undefined"` guard (the browser-only branch)');
-    t.assert(/window\.GEAR_WEIGHT_ESTIMATES/.test(configSrc),
-      'Config.js references `window.GEAR_WEIGHT_ESTIMATES` (the inlined JSON5 global)');
-    t.assert(/APP_CONSTANTS\.GEAR_WEIGHT_ESTIMATES\s*=\s*window\.GEAR_WEIGHT_ESTIMATES/.test(configSrc),
-      'Config.js writes `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = window.GEAR_WEIGHT_ESTIMATES` (the overlay assignment itself)');
-    t.assert(configSrc.indexOf('window.GEAR_WEIGHT_ESTIMATES') > 0 &&
-             configSrc.indexOf('window.GEAR_WEIGHT_ESTIMATES') > configSrc.indexOf('const APP_CONSTANTS'),
-      'the overlay block sits AFTER `const APP_CONSTANTS` is defined (otherwise the assignment would throw a ReferenceError)');
+  // ─── 6. config-accessor.mjs source-level pin (Phase 6a §2.3 P-data) ─────
+  // Pinned at the source level so a refactor that drops the accessor's
+  // exports (regressing the consumer wiring) fails the test here BEFORE
+  // the runtime behaviour tests below.
+  await tester.group('config-accessor.mjs: file presence + exports', (t) => {
+    t.assert(fs.existsSync(ACCESSOR_PATH),
+      `config-accessor.mjs exists at ${ACCESSOR_PATH}`);
+    const src = fs.readFileSync(ACCESSOR_PATH, 'utf8');
+    t.assert(/export\s+function\s+getThresholds\s*\(/.test(src),
+      'config-accessor.mjs exports a `getThresholds` named export (read by the 4 SCORE_THRESHOLDS consumers)');
+    t.assert(/export\s+function\s+getGearEstimates\s*\(/.test(src),
+      'config-accessor.mjs exports a `getGearEstimates` named export (read by MissionPlanner._getEstimatedWeight)');
+    t.assert(/APP_CONSTANTS\.(SCORE_THRESHOLDS|GEAR_WEIGHT_ESTIMATES)/.test(src) === false,
+      'config-accessor.mjs does NOT re-introduce the prior APP_CONSTANTS mirror (P-data regression pin)');
+    t.assert(/['"]\.\/server\/config-loader\.mjs['"]/.test(src),
+      'config-accessor.mjs references `./server/config-loader.mjs` as the Node-side JSON5 reader');
+    t.assert(/['"]\.\/server\/config-loader\.mjs['"]/.test(src) &&
+             src.indexOf('await') >= 0,
+      'config-accessor.mjs uses top-level await for the dual-mode init (so consumers can read synchronously after accessor module-load)');
   });
 
-  // ─── 7. Config.js overlay (behavioral verification, no window) ──────────
-  // In a Node test context (no `window`), the overlay's typeof guard skips
-  // and the Node branch loads from `fixtures/gear-weight-estimates.json5`
-  // via the shared `server/config-loader.mjs` helper. This is the path the
-  // WeatherProcessingService unit tests exercise today.
-  await tester.group('Config.js overlay: no-window path loads from JSON5 via server/config-loader.mjs', (t) => {
-    const sandbox = loadConfigJsSandbox({ windowGlobal: null });
-    t.assert(sandbox.APP_CONSTANTS && sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES,
-      'APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES is defined in the no-window sandbox (loaded from JSON5 via server/config-loader.mjs)');
-    t.assert(sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'] &&
-             sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino,
-      'APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES carries the JSON5 values (e.g. "01. Clothing - Layer 1 (Thermal)".merino) when no `window` exists');
-    t.assert(sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.weight === 0.18,
-      `the "merino" weight in the no-window path equals the JSON5 value 0.18 kg (got: ${sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.weight})`);
-    t.assert(sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES._meta === undefined,
-      'APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES has NO _meta key (the loader strips it — consumers iterate over keys expecting data, not metadata)');
+  // ─── 7. config-accessor runtime (no-window Node path) ─────────────────────
+  // Phase 6a §2.3 closeout: with the Config.mjs mirror RETIRED, the only
+  // path for Node consumers to read gear weights is via config-accessor.mjs.
+  // This test pins that getGearEstimates() returns the JSON5 values cleanly
+  // when invoked in a Node test context (no `window` global). Failure here
+  // means a future accessor refactor has broken the Node reading path.
+  await tester.group('config-accessor.mjs: getGearEstimates() returns JSON5 data in Node', async (t) => {
+    let accessor;
+    try {
+      accessor = await import('./config-accessor.mjs');
+    } catch (e) {
+      t.assert(false, `import('./config-accessor.mjs') failed: ${e.message}`);
+      return;
+    }
+    let G;
+    try {
+      G = accessor.getGearEstimates();
+    } catch (e) {
+      t.assert(false, `accessor.getGearEstimates() threw: ${e.message}`);
+      return;
+    }
+    t.assert(G && typeof G === 'object' && !Array.isArray(G),
+      'accessor.getGearEstimates() returns a plain object (the 11-category map)');
+    t.assert(G._meta === undefined,
+      'accessor.getGearEstimates() STRIPS the _meta block (config-loader.mjs deletes it on parse; consumers iterate expecting data)');
+    t.assert(G['01. Clothing - Layer 1 (Thermal)'] &&
+             G['01. Clothing - Layer 1 (Thermal)'].merino &&
+             G['01. Clothing - Layer 1 (Thermal)'].merino.weight === 0.18,
+      `accessor exposes merino weight === 0.18 kg (got: ${G['01. Clothing - Layer 1 (Thermal)']?.merino?.weight}) — the planner's most-read iconic folio item`);
+    t.assert(G['01. Clothing - Layer 1 (Thermal)'].merino.icon === '🐑',
+      `accessor exposes merino icon === "🐑" (got: ${JSON.stringify(G['01. Clothing - Layer 1 (Thermal)'].merino.icon)})`);
+    t.assert(Object.keys(G).length >= 11,
+      `accessor exposes >= 11 category keys (got: ${Object.keys(G).length})`);
   });
 
-  // ─── 8. Config.js overlay (behavioral verification, with window) ───────
-  // The whole point of the refactor: when the inlined JSON5 is present
-  // in `window.GEAR_WEIGHT_ESTIMATES`, it must OVERRIDE the canonical
-  // values in APP_CONSTANTS. We verify by setting a distinctive stub
-  // value and confirming it lands in APP_CONSTANTS after Config.js loads.
-  await tester.group('Config.js overlay: window-stub path overrides canonical values', (t) => {
-    const stub = {
-      '01. Clothing - Layer 1 (Thermal)': {
-        merino: { weight: 0.99, icon: '🧪' }, // distinctive stub values
-      },
-    };
-    const sandbox = loadConfigJsSandbox({ windowGlobal: { GEAR_WEIGHT_ESTIMATES: stub } });
-    t.assert(sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.weight === 0.99,
-      `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES picks up the stub weight 0.99 from window.GEAR_WEIGHT_ESTIMATES (got: ${sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.weight})`);
-    t.assert(sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.icon === '🧪',
-      `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES picks up the stub icon "🧪" from window.GEAR_WEIGHT_ESTIMATES (got: ${sandbox.APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES['01. Clothing - Layer 1 (Thermal)'].merino.icon})`);
-  });
-
-  // ─── 9. json5-loader direct test ──────────────────────────────────────────
+  // ─── 8. json5-loader direct test ──────────────────────────────────────────
   // The loader is the single source of truth for Node consumers. It must:
   //   1. Read + parse the JSON5 file correctly
   //   2. Strip the optional _meta block (consumers iterate over keys expecting data)
   //   3. Return an object that matches the JSON5 content (after _meta stripping)
-  // This replaces the previous parity test (which was a tautology once
-  // Config.js no longer carried a mirror — the JSON5 IS the only SOT).
+  // This is the upstream of config-accessor.mjs's Node path; we pin both
+  // surfaces independently so a regression in either layer is caught locally.
   await tester.group('server/config-loader.mjs: getGearWeightEstimates() returns clean data', (t) => {
     const { getGearWeightEstimates } = require('./server/config-loader.mjs');
     const loaded = getGearWeightEstimates();

@@ -1,0 +1,76 @@
+// =============================================================================
+//  AVATAR ASSETS — Adventure Team crew randomization
+// =============================================================================
+//
+//  This file is the SINGLE SOURCE OF TRUTH for the Unsplash avatar URLs that
+//  Component_CrewQuickEditor.html (the Adventure Team plugin) uses to randomize
+//  the visual look of crew members + their partner pets. The OLD inline shape
+//  was two raw URL arrays hard-coded at the top of the component:
+//
+//     window._EXPLORER_IMAGES = [ ... 8 URLs ... ];
+//     window._DOG_IMAGES      = [ ... 4 URLs ... ];
+//
+//  Both arrays are now derived FROM this SOT inside server/build-legacy-pipeline.js
+//  → inlineAvatarAssetsConfig: the canonical _AVATAR_ASSETS global is inlined
+//  first (with the rich { url, label } shape), then two derived <script> tags
+//  emit the legacy window._EXPLORER_IMAGES and window._DOG_IMAGES flat-URL
+//  arrays for backward-compat with the existing consumer call sites.
+//
+//  Edit a URL or label here, run `npm run build:legacy`, reload — that's it.
+//  No component-file editing required.
+//
+//  WHY THIS IS A SINGLE FIXTURE
+//  ---------------------------
+//    The 8 explorer photos + 4 dog photos are the only "static visual asset
+//    roster" in the project that gets random-picked at runtime. Other
+//    hardcoded Unsplash URL clusters (Inspiration modal cards, Trends
+//    snapshots, Sky Timeline backgrounds) are render-time + single-use HTML
+//    strings — they don't share a roster, so they're out of scope for this
+//    PR per the design memo for §2.3 (the user explicitly approved the
+//    targeted-PR approach over a broader sweep).
+
+{
+  _meta: {
+    description: "Avatar asset URLs for the Adventure Team crew randomization.",
+    schemaVersion: "1.0.0",
+    consumedBy: [
+      "Component_CrewQuickEditor._renderCrewModalContent (mini-card background-image + active-member large avatar)",
+      "Component_CrewQuickEditor._addExplorerModal / _addPartnerModal (random initial avatar)",
+      "Client_Modals.html + Component_UserProfile.html fallback (window._EXPLORER_IMAGES || [imgUrl])",
+      "window._EXPLORER_IMAGES + window._DOG_IMAGES (derived flat-URL globals for backward compat with the 8+ consumer call sites)",
+    ],
+    seeAlso: "Component_CrewQuickEditor.html — Adventure Team editor; server/build-legacy-pipeline.js → inlineAvatarAssetsConfig produces the inlined <script> tags.",
+    behaviourParity: "1.0.0 byte-equivalent to the pre-refactor hardcoded window._EXPLORER_IMAGES and window._DOG_IMAGES inline arrays (the 12 URLs are unchanged; only the label-per-entry is now first-class).",
+  },
+
+  // ── EXPLORER AVATARS (humans / human-portrait photos) ──────────────────────
+  // Used as background-image for every <div class="card-avatar"> in the
+  // _renderCrewModalContent explorer mini-card grid + the active-member
+  // large-icon panel. Default rotation: idx % length (round-robin) for
+  // existing members, Math.floor(Math.random() * length) for newly-added
+  // explorers via _addExplorerModal. The label is what the original inline
+  // `// Hiker Original` etc. comments carried as semantic metadata — now
+  // first-class in the SOT so a future contributor can surface them as
+  // captions, accessibility names, or a "skipped assets" admin tool.
+  explorers: [
+    { url: "https://images.unsplash.com/photo-1551632811-561732d1e306?w=300&h=300&fit=crop", label: "Hiker Original" },
+    { url: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&h=300&fit=crop", label: "Male portrait A" },
+    { url: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&h=300&fit=crop", label: "Male portrait B" },
+    { url: "https://images.unsplash.com/photo-1530648672449-81f6c723e2f1?w=300&h=300&fit=crop", label: "Hiker 2" },
+    { url: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300&h=300&fit=crop", label: "Woman portrait A" },
+    { url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop", label: "Man portrait" },
+    { url: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&h=300&fit=crop", label: "Woman portrait B" },
+    { url: "https://images.unsplash.com/photo-1552058544-f2b08422138a?w=300&h=300&fit=crop", label: "Man portrait B" },
+  ],
+
+  // ── DOG / PARTNER AVATARS ─────────────────────────────────────────────────
+  // Used as background-image for every pet card-avatar in
+  // _renderCrewModalContent partner grid + the active-member large-icon.
+  // Same round-robin + random-pick pattern as explorers.
+  dogs: [
+    { url: "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=300&h=300&fit=crop", label: "Golden" },
+    { url: "https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop", label: "Small dog" },
+    { url: "https://images.unsplash.com/photo-1517849845537-4d257902454a?w=300&h=300&fit=crop", label: "Frenchie" },
+    { url: "https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=300&h=300&fit=crop", label: "Husky" },
+  ],
+}

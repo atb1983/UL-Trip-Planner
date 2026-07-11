@@ -3,7 +3,8 @@
  * ─────────────────────────────────────────────────────────────────────────
  * Phase 5: GAS-to-Node migration — ESM conversion.
  *
- * Pure logic — no GAS-only globals. Reads `APP_CONSTANTS.SCORE_THRESHOLDS`
+ * Pure logic — no GAS-only globals. Reads `getThresholds()` (returns
+ * `SCORE_THRESHOLDS` from the JSON5 SOT via config-accessor.mjs, dual-mode)
  * and `SLEEP_MODE_ULTRALIGHT` from globalThis (set by server.js's import
  * of Config.mjs in startServer()).
  *
@@ -11,6 +12,8 @@
  * `globalThis.X` so unmigrated classic scripts (SituationReportPresenter,
  * etc.) keep finding `LogisticsEvaluator` as a bare identifier.
  */
+import { getThresholds } from './config-accessor.mjs';
+
 export const LogisticsEvaluator = {
   prepare(weather, context) {
     const { maxRain, maxWind, filteredSlots, check } = weather;
@@ -22,7 +25,7 @@ export const LogisticsEvaluator = {
 
     const logistics = this._prepareData(maxRain, maxWind, targetTemp, weather.isHighIntensity, sleepMode, filteredSlots, check, isMuddy, terrainMsg, isULloadout, gearRange, logicOverridden);
 
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     const hThreshold = weather.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
     const isHot = (check.temp >= hThreshold) || filteredSlots.some(s => parseInt(s.temp) >= hThreshold);
     const isChilly = targetTemp < T.THERMAL_ADVISORY_LOW;

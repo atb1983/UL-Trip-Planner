@@ -23,6 +23,8 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 
+import { getThresholds } from './config-accessor.mjs';
+
 // =============================================================================
 // 1. FALLBACK CONFIG (server-side / build-less invocation)
 // =============================================================================
@@ -369,17 +371,17 @@ export const WeatherProcessingService = {
       if (slotSev > maxSeverity) maxSeverity = slotSev;
     });
 
-    if (maxWind >= APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY) {
-      const p = Math.round((maxWind - (APP_CONSTANTS.SCORE_THRESHOLDS.WIND_ADVISORY - 5)) * 1.2);
+    if (maxWind >= getThresholds().WIND_ADVISORY) {
+      const p = Math.round((maxWind - (getThresholds().WIND_ADVISORY - 5)) * 1.2);
       score -= p; explanation += `• -${p}: Wind impact (${maxWind} km/h)\n`;
     }
 
-    if (maxRain >= APP_CONSTANTS.SCORE_THRESHOLDS.RAIN_ADVISORY) {
+    if (maxRain >= getThresholds().RAIN_ADVISORY) {
       const p = Math.round(maxRain / 5);
       score -= p; explanation += `• -${p}: Rain hazard (${maxRain}%)\n`;
     }
 
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now <= 0ºC Feel.
     if (minFeel <= 0 || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
       const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
@@ -590,7 +592,7 @@ export const WeatherProcessingService = {
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
     const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain), hum = parseInt(slot.humidity || 0);
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     let severity = 0, reasons = [], color = "";
     const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
 
@@ -639,7 +641,7 @@ export const WeatherProcessingService = {
   getWeatherEmoji(c, isNight = false, temp = null) {
     if (!c) return isNight ? '🌙' : '🌡️'; // Default if no condition
     const cond = c.toLowerCase();
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
 
     // Prioritize specific weather conditions
     if (cond.includes('snow')) return '❄️';
