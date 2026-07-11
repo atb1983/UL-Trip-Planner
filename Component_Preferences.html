@@ -46,7 +46,14 @@
       // 'Invalid ORS API key' toast — so over-permissive validation
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } }
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } },
+    { keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
+      // Unsplash access keys are 43-character base64url strings
+      // (alphanumeric + `-` and `_`). The official sign-up flow generates
+      // them at https://unsplash.com/oauth/applications — free tier is
+      // 50 requests/hour, sufficient for the journal photo search +
+      // inspiration card use cases.
+      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' } }
   ];
 
   /**
@@ -1226,6 +1233,12 @@
       }
       if (keyName === 'openrouteservice') {
         const res = await fetch(`https://api.openrouteservice.org/v2/directions/foot-hiking?api_key=${val}&start=8.682127,49.412188&end=8.687872,49.420318`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'unsplash') {
+        const res = await fetch(`https://api.unsplash.com/search/photos?query=test&per_page=1&client_id=${val}`);
         if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
         if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
         return { ok: false, msg: `❌ Unexpected response: ${res.status}` };

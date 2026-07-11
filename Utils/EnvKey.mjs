@@ -14,7 +14,7 @@
  *   2. Else if the active user is a developer, return the env-var
  *      value (after normalizeEnv trim/strip-semicolon/unquote).
  *   3. Else return '' for the user-keyable names (OPENWEATHER_KEY,
- *      NASA_API_KEY, IPGEOLOCATION_KEY) — i.e. the shim's "missing
+ *      NASA_API_KEY, IPGEOLOCATION_KEY, UNSPLASH_KEY) — i.e. the shim's "missing
  *      key" signal that the OL WeatherProvider ctor keys off via its
  *      `this.disabled = true` Phase 13 graceful-no-op.
  *   4. For all other env-var names, return the post-normalize env-var
@@ -27,7 +27,8 @@
 const USER_KEY_MAP = {
   'OPENWEATHER_KEY': 'openweather',
   'NASA_API_KEY': 'nasa',
-  'IPGEOLOCATION_KEY': 'ipgeolocation'
+  'IPGEOLOCATION_KEY': 'ipgeolocation',
+  'UNSPLASH_KEY': 'unsplash'
 };
 
 function normalizeEnv(raw) {

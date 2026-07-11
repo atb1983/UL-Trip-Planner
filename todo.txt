@@ -2,11 +2,6 @@
 - audit the json5 files can we improve the calculations or add more information there?
 - create more tests before refactoring those god files
 
-
-[node] [Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.
-
-
-
 email
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -23,8 +18,10 @@ user profile
   0 Engine Rules 
 
 
-lifetime metrics
- - add a X button to dismiss position
+lifetime metrics- can we make it more useful, maybe if we tap or hover over we can show a better stats and more compelete?
+
+ inspiration card. the settings button is not great  I mean, the icon shoudl be bigger , and the refresh button is a button with a text that is outisde the inspiration card. which is not great. also it would nice that if teh user holds the refresh button it shows a small popover with types of ideas  (depending on what you have enabled in the condiguration of the inspriation card plugin), if the user single taps we keep doing the random idea generation. the plan this -> button should only show if there is a location for that idea i.e. mission tips don´t have alocation
+
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
