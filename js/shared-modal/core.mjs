@@ -340,7 +340,15 @@ function globalShowSharedModal(opts) {
   // caller that wants backdrop-dismiss disabled but X + ESC still
   // active (e.g. dialogs with a destructive action that the user
   // should be able to abandon via ESC).
-  const noBackdropClose = !!opts.noBackdropClose || !!opts.noClose;
+  // Phase 24 PR-N13 (bugfix): cache the `noClose` flag as a local const
+  // so the downstream mount path (line ~364, `if (noClose) overlay.
+  // setAttribute('data-no-close', 'true')`) can read it. The previous
+  // form `!!opts.noBackdropClose || !!opts.noClose` evaluated `noClose`
+  // inline but never stored it — the reference below threw
+  // `ReferenceError: noClose is not defined` at runtime. Storing it
+  // here also DRYs the two reads (this line + the setAttribute gate).
+  const noClose = !!opts.noClose;
+  const noBackdropClose = !!opts.noBackdropClose || noClose;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
   if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }

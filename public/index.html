@@ -4277,30 +4277,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     letter-spacing: -0.5px;
   }
 
-  /* Subtle pulse for the user pill's online dot — matches the login's
-     pulse-dot but tuned a little slower for the dashboard context. */
-  .db-pulse-dot {
-    position: absolute;
-    /* Moved from bottom-right to top-left to avoid overlapping with the
-       user-icon span that globalUpdateUserAvatar appends at bottom-right
-       (and the pro pill at top-right). Online indicator stays visible. */
-    top: -2px;
-    left: -2px;
-    width: 10px;
-    height: 10px;
-    background: #2ecc71;
-    border-radius: 50%;
-    border: 2px solid var(--db-bg);
-    box-shadow: 0 0 8px rgba(46, 204, 113, 0.7);
-    animation: db-pulse 2.2s infinite;
-  }
-  @keyframes db-pulse {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.55); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(46, 204, 113, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
-  }
-
-  /* User pill — glass background with the gradient brand avatar. */
+/* User pill — glass background with the gradient brand avatar. */
   .db-user-pill {
     display: none;
     align-items: center;
@@ -4437,7 +4414,10 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    cursor: help;
+    /* pointer (not help) — the badge is clickable (toggles the tooltip)
+       in addition to hoverable. cursor:pointer is the honest signal
+       for a control the user can activate. */
+    cursor: pointer;
     transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   }
@@ -4454,7 +4434,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
 
   /* Honour reduced motion. */
   @media (prefers-reduced-motion: reduce) {
-    .db-pulse-dot,
     .db-btn-primary,
     .db-btn-secondary,
     .db-card,
@@ -4464,7 +4443,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     #dashboard-mgmt-grid .mgmt-card {
       transition: none !important;
     }
-    .db-pulse-dot { animation: none !important; }
   }
 </style>
 
@@ -4481,7 +4459,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       onclick="globalToggleGlobalMenu(event)" title="Account & System Status">
       <div style="position: relative; width: 28px; height: 28px; flex-shrink: 0;">
         <div id="user-avatar" class="db-user-avatar" style="width: 100%; height: 100%; margin: 0;">U</div>
-        <span class="db-pulse-dot"></span>
       </div>
       <span id="user-name"
         style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
@@ -4496,12 +4473,12 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     <div id="status-badge-location" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
       style="background: #4a5568;" aria-label="Home location status">
       <span class="status-badge-icon" aria-hidden="true">📍</span>
-      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Home location not set.</div>
+      <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
     </div>
     <div id="status-badge-connection" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
       style="background: #4a5568;" aria-label="Server connection status">
       <span class="status-badge-icon" aria-hidden="true">🔗</span>
-      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Checking connection…</div>
+      <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
     </div>
   </div>
 
