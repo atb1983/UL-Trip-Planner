@@ -220,13 +220,13 @@
 
   /* Missing-API-key warnings container — let children render their own
      backgrounds but ensure the gap is consistent. */
-  #dashboard-api-warnings {
-    margin: 18px auto 0 auto;
-    max-width: 480px;
-    display: none;
-    flex-direction: column;
-    gap: 10px;
-  }
+#dashboard-api-warnings {
+  margin: 18px auto 10px auto; /* Changed the 3rd value from 0 to 10px */
+  max-width: 480px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
 
   /* Active mission summary card — JS-generated content, so we only set
      outer card chrome here to keep it on-theme without rewriting the
