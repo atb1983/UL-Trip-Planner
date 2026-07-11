@@ -21978,11 +21978,18 @@ if (document.readyState === 'loading') {
 
     const renderSubsection = (headingLabel, accentColor, entries) => {
       if (!entries.length) return '';
+      const isBasic = headingLabel.includes('Basic');
       return `
         <div style="margin-top: 4px;">
-          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 6px;">
+          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px;">
             <span>${headingLabel}</span>
-            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700;">${entries.length}</span>
+            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
+            ${isBasic ? `
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="enable-basic" title="Enable all Basic plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✓ Enable All</button>
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="reset" title="Reset all plugins to default" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">↺ Reset</button>
+            ` : `
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="disable-pro" title="Disable all Pro plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✕ Disable All</button>
+            `}
           </h4>
           <div class="pref-card-grid">
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
@@ -22005,11 +22012,6 @@ if (document.readyState === 'loading') {
             </div>
           </div>
         ` : ''}
-        <div class="pref-bulk-bar" data-pref-bulk-bar role="group" aria-label="Bulk plugin actions">
-          <button type="button" class="pref-bulk-btn" data-pref-bulk="enable-basic">✓ Enable all Basic</button>
-          <button type="button" class="pref-bulk-btn" data-pref-bulk="disable-pro">✕ Disable all Pro</button>
-          <button type="button" class="pref-bulk-btn" data-pref-bulk="reset">↺ Reset to defaults</button>
-        </div>
         ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
         ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
       </div>
@@ -22037,10 +22039,6 @@ if (document.readyState === 'loading') {
 
   function renderApiKeyCard(info, currentValue) {
     const hasKey = (currentValue || '').trim().length > 0;
-    // Mask the placeholder when a key is configured so the user can sanity-
-    // check which one is set even though the input is type=password. The
-    // masked tail only lives in the placeholder — the input value is
-    // always empty so a shoulder-surfer can't peek.
     const maskedTail = hasKey ? ('••••••••' + currentValue.slice(-4)) : 'Paste your API key…';
     const initialMsg = validationMessage(info, currentValue || '');
     return `
@@ -22051,11 +22049,18 @@ if (document.readyState === 'loading') {
           <div class="pref-card-desc">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
           <div style="font-size: 10px; color: #888; margin-top: 6px; line-height: 1.4;">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
           <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
-            <input type="password" data-api-key-input="${info.keyName}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
-              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+            <div style="position: relative; flex: 1; min-width: 200px; display: flex; align-items: center;">
+              <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
+                style="width: 100%; padding: 8px 30px 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+              <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" style="position: absolute; right: 8px; background: transparent; border: none; color: #888; cursor: pointer; font-size: 12px; padding: 0;">👁️</button>
+            </div>
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="padding: 6px 12px; font-size: 11px;">Verify Key</button>
             <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" style="font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; ${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
           </div>
-          <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; margin-top: 4px; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; flex-wrap: wrap; gap: 4px;">
+            <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
+            <div data-api-test-feedback="${info.keyName}" style="font-size: 10px; font-weight: 700;"></div>
+          </div>
         </div>
       </div>
     `;
@@ -22385,6 +22390,7 @@ if (document.readyState === 'loading') {
     // render time (not at open time) is what makes the soft refresh work.
     function getMarkup() {
       const userPro = isUserPro();
+      const viewMode = localStorage.getItem('pref_view_mode') || 'grid';
       const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
       __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
       const __hasAvatar = !!__identity.avatarUrl;
@@ -22441,7 +22447,7 @@ if (document.readyState === 'loading') {
       // shell is mounted synchronously so the user sees responsive feedback
       // even while tiers + API keys are still in flight.
       return `
-        <div class="pref-root" data-pref-root>
+        <div class="pref-root ${viewMode === 'table' ? 'pref-view-table' : ''}" data-pref-root>
           <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
             ${identityHtml}
             <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
@@ -22453,19 +22459,26 @@ if (document.readyState === 'loading') {
             ${renderSideNav()}
             <main class="pref-main" data-pref-main tabindex="-1">
               <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
-                <div style="position: relative;">
-                  <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
-                  <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
-                    aria-label="Search preferences"
-                    style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
-                    onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
-                    onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
-                  <button type="button" data-pref-search-clear aria-label="Clear search"
-                    style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
-                    onmouseover="this.style.background='rgba(255,255,255,0.12)';"
-                    onmouseout="this.style.background='rgba(255,255,255,0.06)';">
-                    ✕
-                  </button>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                  <div style="position: relative; flex: 1;">
+                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
+                    <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
+                      aria-label="Search preferences"
+                      style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
+                      onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
+                      onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
+                    <button type="button" data-pref-search-clear aria-label="Clear search"
+                      style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
+                      onmouseover="this.style.background='rgba(255,255,255,0.12)';"
+                      onmouseout="this.style.background='rgba(255,255,255,0.06)';">
+                      ✕
+                    </button>
+                  </div>
+                  <!-- View Mode Segmented Control -->
+                  <div class="pref-tile-segmented" style="margin: 0; flex-shrink: 0; display: flex;" role="group" aria-label="View Mode">
+                    <button type="button" class="pref-seg-btn ${viewMode === 'grid' ? 'active' : ''}" data-pref-view-mode="grid" title="Grid View" style="padding: 5px 10px; font-size: 10px;">⛃ Grid</button>
+                    <button type="button" class="pref-seg-btn ${viewMode === 'table' ? 'active' : ''}" data-pref-view-mode="table" title="Table Row View" style="padding: 5px 10px; font-size: 10px;">☷ Table</button>
+                  </div>
                 </div>
                 <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
                 <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
@@ -22483,8 +22496,8 @@ if (document.readyState === 'loading') {
         </div>
 
         <style>
-          .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 600px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
-          .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 540px; flex: 1; min-height: 0; }
+          .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 800px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
+          .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 740px; flex: 1; min-height: 0; }
           .pref-root--fullscreen { min-height: 0; height: 100%; }
           .pref-root--fullscreen .pref-shell { min-height: 0; }
           .pref-root--fullscreen .pref-main { max-height: none; height: 100%; }
@@ -22498,7 +22511,21 @@ if (document.readyState === 'loading') {
           .pref-sidenav-icon { font-size: 16px; }
           .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
           .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
-          .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 560px; }
+          .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 760px; }
+          @keyframes pref-save-glow {
+            0% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(46,204,113,0.6); }
+            30% { box-shadow: 0 0 0 4px rgba(46,204,113,0.3); border-color: #2ecc71; }
+            100% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(255,255,255,0.05); }
+          }
+          .pref-tile-saved-glow, .pref-card-saved-glow {
+            animation: pref-save-glow 1.5s ease-out;
+          }
+          .pref-root.pref-view-table .pref-card-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pref-root.pref-view-table .pref-card-grid--2col {
+            grid-template-columns: 1fr !important;
+          }
           .pref-section { display: flex; flex-direction: column; gap: 12px; }
           .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
           .pref-autosave-chip {
@@ -22518,16 +22545,16 @@ if (document.readyState === 'loading') {
           .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
           .pref-tile { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
           .pref-tile:hover { background: rgba(255,255,255,0.05); }
-          .pref-tile-top { display: flex; align-items: start; gap: 10px; }
+          .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; }
           .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
-          .pref-tile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+          .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
           .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
           .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
           .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
           .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
           .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: right; color: #f1c40f; }
-          .pref-tile-switch { align-self: flex-end; }
-          .pref-act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+          .pref-tile-switch { align-self: center; margin-left: auto; }
+          .pref-act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
           .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
           .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
           .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
@@ -22609,6 +22636,10 @@ if (document.readyState === 'loading') {
           }
           @media (min-width: 1100px) {
             .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
+          }
+          @media (max-width: 800px) {
+            .pref-card-grid { grid-template-columns: 1fr !important; }
+            .pref-card-grid--2col { grid-template-columns: 1fr !important; }
           }
           .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
           .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
@@ -22802,7 +22833,7 @@ if (document.readyState === 'loading') {
       // the X. With margin-left:auto only the button + everything to its right
       // (the close X) get pushed to the right edge — exactly the "top right
       // corner, just before the X" placement requested.
-      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 24px; height: 24px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-left: auto; margin-right: 6px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-right: 4px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
       // The parent .modal-header already declares `align-items: center`,
       // so this button inherits the cross-axis centering automatically
       // — no `align-self: center` needed here. The button size matches
@@ -22814,9 +22845,16 @@ if (document.readyState === 'loading') {
       fsBtn.onmouseout = function () { this.style.background = 'rgba(255,255,255,0.10)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.22)'; this.style.transform = 'scale(1)'; };
       fsBtn.onmousedown = function () { this.style.transform = 'scale(0.94)'; };
       fsBtn.textContent = fullscreenInitial ? '⤡' : '⛶';
-      const closeBtn = modalHeader.querySelector('.modal-close');
-      if (closeBtn) modalHeader.insertBefore(fsBtn, closeBtn);
-      else modalHeader.appendChild(fsBtn);
+      const actionsContainer = modalHeader.querySelector('.smc-header-actions');
+      if (actionsContainer) {
+        const closeBtn = actionsContainer.querySelector('.smc-btn-close');
+        if (closeBtn) actionsContainer.insertBefore(fsBtn, closeBtn);
+        else actionsContainer.appendChild(fsBtn);
+      } else {
+        const closeBtn = modalHeader.querySelector('.smc-btn-close') || modalHeader.querySelector('.modal-close');
+        if (closeBtn) closeBtn.parentNode.insertBefore(fsBtn, closeBtn);
+        else modalHeader.appendChild(fsBtn);
+      }
       fsBtn.addEventListener('click', () => {
         const wasOn = fsBtn.getAttribute('aria-pressed') === 'true';
         const next = !wasOn;
@@ -22877,7 +22915,104 @@ if (document.readyState === 'loading') {
   //   - API key "Configure" CTAs (close prefs → open ApiKeyManager)
   //   - notification toggles
   //   - optionally land on a caller-requested section via `initialSection`
+  async function testApiKeyDirectly(keyName, keyValue) {
+    const val = (keyValue || '').trim();
+    if (!val) return { ok: false, msg: 'Please enter a key first' };
+    try {
+      if (keyName === 'openweather') {
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=59.3293&lon=18.0686&appid=${val}`);
+        if (res.status === 200) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'nasa') {
+        const res = await fetch(`https://api.nasa.gov/planetary/apod?api_key=${val}`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 403 || res.status === 400) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'ipgeolocation') {
+        const res = await fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${val}`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'openrouteservice') {
+        const res = await fetch(`https://api.openrouteservice.org/v2/directions/foot-hiking?api_key=${val}&start=8.682127,49.412188&end=8.687872,49.420318`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+    } catch (err) {
+      return { ok: false, msg: '❌ Network / CORS error checking key' };
+    }
+    return { ok: false, msg: 'Unknown service' };
+  }
+
   function wirePreferenceHandlers(root, initialSection) {
+    // View Mode Switcher
+    root.querySelectorAll('[data-pref-view-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-pref-view-mode');
+        localStorage.setItem('pref_view_mode', mode);
+        root.querySelectorAll('[data-pref-view-mode]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-pref-view-mode') === mode);
+        });
+        root.classList.toggle('pref-view-table', mode === 'table');
+      });
+    });
+
+    // Toggle Password Visibility
+    root.querySelectorAll('[data-toggle-password]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const keyName = btn.getAttribute('data-toggle-password');
+        const input = root.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (!input) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        btn.textContent = isPassword ? '🙈' : '👁️';
+      });
+    });
+
+    // Verify API Key
+    root.querySelectorAll('[data-test-key]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const keyName = btn.getAttribute('data-test-key');
+        const input = root.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (!input) return;
+        let val = input.value.trim();
+        if (!val) {
+          val = input.getAttribute('data-current-value') || '';
+        }
+        const feedbackDiv = root.querySelector(`[data-api-test-feedback="${keyName}"]`);
+        if (feedbackDiv) {
+          feedbackDiv.textContent = '⏳ Testing...';
+          feedbackDiv.style.color = '#f1c40f';
+        }
+        const result = await testApiKeyDirectly(keyName, val);
+        if (feedbackDiv) {
+          feedbackDiv.textContent = result.msg;
+          feedbackDiv.style.color = result.ok ? '#2ecc71' : '#ff7675';
+        }
+      });
+    });
+
+    // Side-nav Keyboard Arrow Navigation
+    const sideNavContainer = root.querySelector('.pref-sidenav');
+    if (sideNavContainer) {
+      sideNavContainer.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        const items = Array.from(sideNavContainer.querySelectorAll('.pref-sidenav-item:not(.locked)'));
+        const activeIdx = items.indexOf(document.activeElement);
+        if (activeIdx === -1) return;
+        ev.preventDefault();
+        let nextIdx = activeIdx + (ev.key === 'ArrowDown' ? 1 : -1);
+        if (nextIdx < 0) nextIdx = items.length - 1;
+        if (nextIdx >= items.length) nextIdx = 0;
+        items[nextIdx].focus();
+      });
+    }
+
     // Side-nav: scroll to anchor when clicked, mark current active.
     root.querySelectorAll('[data-section-target]').forEach(link => {
       link.addEventListener('click', (ev) => {
@@ -22966,6 +23101,12 @@ if (document.readyState === 'loading') {
           : (secMatches || visibleChildren > 0 || !hasTokenChildren);
         sec.style.display = showSection ? '' : 'none';
         if (showSection) totalMatches += visibleChildren;
+        
+        const secId = sec.getAttribute('id');
+        const navLink = root.querySelector(`[data-section-target="${secId}"]`);
+        if (navLink) {
+          navLink.style.display = showSection ? '' : 'none';
+        }
       });
       if (searchEmpty) searchEmpty.style.display = (hasQuery && totalMatches === 0) ? 'block' : 'none';
       // Result count chip — surfaces during a query so the user knows
@@ -23140,7 +23281,7 @@ if (document.readyState === 'loading') {
         }
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         localStorage.setItem('activity_' + label, desired ? 'true' : 'false');
-        flashSaved(root);
+        flashSaved(root, cb);
         window.globalApplyPlugins && window.globalApplyPlugins();
       });
     });
@@ -23155,7 +23296,7 @@ if (document.readyState === 'loading') {
         if (typeof window.globalSetWeightUnit === 'function') {
           window.globalSetWeightUnit(value);
         }
-        flashSaved(root);
+        flashSaved(root, btn);
       });
     });
 
@@ -23180,7 +23321,7 @@ if (document.readyState === 'loading') {
         if (typeof window.globalCheckMissingApiKeys === 'function') {
           try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
         }
-        flashSaved(root);
+        flashSaved(root, cb);
         window.globalApplyPlugins && window.globalApplyPlugins();
       });
     });
@@ -23218,7 +23359,7 @@ if (document.readyState === 'loading') {
           if (typeof window.globalCheckMissingApiKeys === 'function') {
             try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
           }
-          flashSaved(root);
+          flashSaved(root, cb);
           return;
         }
         const wasChecked = cb.getAttribute('aria-checked') === 'true';
@@ -23281,7 +23422,7 @@ if (document.readyState === 'loading') {
         if (typeof window.globalCheckMissingApiKeys === 'function') {
           try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
         }
-        flashSaved(root);
+        flashSaved(root, cb);
       });
     });
 
@@ -23360,7 +23501,7 @@ if (document.readyState === 'loading') {
         if (desired && 'Notification' in window && Notification.permission === 'default') {
           Notification.requestPermission();
         }
-        flashSaved(root);
+        flashSaved(root, cb);
       });
     });
 
@@ -23386,7 +23527,7 @@ if (document.readyState === 'loading') {
         }
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
         localStorage.setItem('insp_' + key, desired ? 'true' : 'false');
-        flashSaved(root);
+        flashSaved(root, cb);
       });
     });
 
@@ -23414,13 +23555,21 @@ if (document.readyState === 'loading') {
       setTimeout(() => { spyFirstFire = false; recomputeActive(); }, 500);
       const recomputeActive = () => {
         const containerTop = prefMain.getBoundingClientRect().top;
+        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
         let bestId = navItems[0].getAttribute('data-section-target');
-        for (const link of navItems) {
-          const secId = link.getAttribute('data-section-target');
-          const secEl = document.getElementById(secId);
-          if (!secEl) continue;
-          const rect = secEl.getBoundingClientRect();
-          if (rect.top - containerTop <= 8) bestId = secId;
+        if (isAtBottom) {
+          const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
+          if (nonDisabledItems.length) {
+            bestId = nonDisabledItems[nonDisabledItems.length - 1].getAttribute('data-section-target');
+          }
+        } else {
+          for (const link of navItems) {
+            const secId = link.getAttribute('data-section-target');
+            const secEl = document.getElementById(secId);
+            if (!secEl || secEl.style.display === 'none') continue;
+            const rect = secEl.getBoundingClientRect();
+            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+          }
         }
         // aria-current pairs with .active so the scrollspy winner is
         // announced by screen readers without depending on CSS colour.
@@ -23457,13 +23606,21 @@ if (document.readyState === 'loading') {
       const applyActive = () => {
         spyRafPending = false;
         const containerTop = prefMain.getBoundingClientRect().top;
+        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
         let bestId = navItems[0].getAttribute('data-section-target');
-        for (const link of navItems) {
-          const secId = link.getAttribute('data-section-target');
-          const secEl = document.getElementById(secId);
-          if (!secEl) continue;
-          const rect = secEl.getBoundingClientRect();
-          if (rect.top - containerTop <= 8) bestId = secId;
+        if (isAtBottom) {
+          const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
+          if (nonDisabledItems.length) {
+            bestId = nonDisabledItems[nonDisabledItems.length - 1].getAttribute('data-section-target');
+          }
+        } else {
+          for (const link of navItems) {
+            const secId = link.getAttribute('data-section-target');
+            const secEl = document.getElementById(secId);
+            if (!secEl || secEl.style.display === 'none') continue;
+            const rect = secEl.getBoundingClientRect();
+            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+          }
         }
         navItems.forEach((l) => {
           const isActive = l.getAttribute('data-section-target') === bestId;
@@ -23499,7 +23656,7 @@ if (document.readyState === 'loading') {
     }
   }
 
-  function flashSaved(root) {
+  function flashSaved(root, elementToHighlight = null) {
     // The Auto-saved chip is hidden by default and only surfaces after a
     // save event — per the user-facing UX contract, idle = invisible.
     // On every save we expose the chip with a "Saved ✓" message for ~1.3s,
@@ -23534,6 +23691,18 @@ if (document.readyState === 'loading') {
       }, 1300);
       chip._saveFadeTimers.push(fadeTimer);
     });
+
+    if (elementToHighlight) {
+      const card = elementToHighlight.closest('.pref-tile, .pref-card, .pref-act-row');
+      if (card) {
+        card.classList.remove('pref-tile-saved-glow');
+        void card.offsetWidth; // Trigger reflow to restart animation
+        card.classList.add('pref-tile-saved-glow');
+        setTimeout(() => {
+          card.classList.remove('pref-tile-saved-glow');
+        }, 1500);
+      }
+    }
   }
 
   // Persist a single API key (alongside the staged values from the other
@@ -23619,7 +23788,7 @@ if (document.readyState === 'loading') {
             if (matchingInput) matchingInput.placeholder = 'Paste your API key…';
           }
         }
-        flashSaved(root);
+        flashSaved(root, matchingInput);
         if (info && typeof globalShowToast === 'function') {
           globalShowToast(info.displayName + ' API key saved.', 'success');
         }
