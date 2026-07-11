@@ -1421,6 +1421,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     // against the helper loading AFTER this modal opens in any future
     // include-order reshuffle.
     const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const adventureTeamEnabled = profileUserIsPro && (localStorage.getItem('plugin_adventureTeam') !== 'false');
     // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
     // because the profile avatar is 56px tall (vs 28px for the dashboard
     // pill), so the pill is the natural focal point of the header.
@@ -1464,12 +1465,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       </div>
     </div>
 
+    ${adventureTeamEnabled ? `
     <!-- Primary Action -->
     <div style="margin-bottom: 16px;">
       <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
+    ` : ''}
 
     <!-- Account Settings Section -->
     <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">

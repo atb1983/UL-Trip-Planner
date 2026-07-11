@@ -26,30 +26,14 @@ export class BaseWeatherProvider {
 export class OpenWeatherMapProvider extends BaseWeatherProvider {
   constructor() {
     super();
-    // Phase 24 — read OPENWEATHER_KEY via the per-user-aware
-    // Utils/EnvKey.mjs#getApiKey helper. Returns '' when the user has
-    // no key configured (mirrors the shim's "missing-key signal" so
-    // the Phase 13 graceful-no-op below still triggers).
-    this.apiKey = getApiKey("OPENWEATHER_KEY");
-    if (!this.apiKey) {
-      // Phase 13 — graceful no-op. Earlier revisions threw here, which
-      // surfaced to the client as a red `🚨 SERVER ERROR /
-      // Communication Failure / OPENWEATHER_KEY is missing from Script
-      // Properties` overlay (via Global_Core.html → globalHandleGlobalError
-      // → AppGlobals.js getGearData's `return ErrorHandler.format(e)` path
-      // → server RPC wrapper → client globalDraw's `if (r.error)` branch).
-      //
-      // Marking the provider as `.disabled` short-circuits fetch() +
-      // reverseGeocode() to safe no-ops. MissionPlanner.plan() detects
-      // the null return from WeatherInteractor.getWeatherData and falls
-      // back to manual-mode synthesis so briefing generation still
-      // produces a valid result (gear/nutrition/advice work fine). The
-      // client-side PluginKeyAvailability helper paints the weather card
-      // in its grayed-out degraded state from r.weather.synthesized.
-      this.disabled = true;
-      this.apiKey = null;
-      return;
-    }
+  }
+
+  get apiKey() {
+    return getApiKey("OPENWEATHER_KEY") || null;
+  }
+
+  get disabled() {
+    return !getApiKey("OPENWEATHER_KEY");
   }
 
   getGeocodingSuggestions(query) {

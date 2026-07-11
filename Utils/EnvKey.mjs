@@ -44,15 +44,19 @@ function normalizeEnv(raw) {
 }
 
 export function getApiKey(name) {
-  const user = globalThis.__currentUser;
+  const user = globalThis.currentUser;
 
   if (Object.prototype.hasOwnProperty.call(USER_KEY_MAP, name)) {
-    if (user && !user.isDeveloper && user.apiKeys && user.apiKeys[USER_KEY_MAP[name]]) {
-      return user.apiKeys[USER_KEY_MAP[name]];
-    }
+    const keyName = USER_KEY_MAP[name];
     if (user && user.isDeveloper) {
       const val = normalizeEnv(process.env[name]);
       if (val) return val;
+      if (user.apiKeys && user.apiKeys[keyName]) {
+        return user.apiKeys[keyName];
+      }
+    }
+    if (user && user.apiKeys && user.apiKeys[keyName]) {
+      return user.apiKeys[keyName];
     }
     return '';
   }

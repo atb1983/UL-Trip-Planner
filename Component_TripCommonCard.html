@@ -84,8 +84,9 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
 
+  const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
-  const countdownHtml = `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>`;
+  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
@@ -284,7 +285,7 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
-      ${localStorage.getItem('plugin_adventureTeam') !== 'false' ? `
+      ${((typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && localStorage.getItem('plugin_adventureTeam') !== 'false') ? `
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
@@ -342,6 +343,9 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
  * Sub-Renderer: Weather Section
  */
 function _renderCardWeather(r, isCompact = false) {
+  const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
+  if (!weatherEnabled) return '';
+
   // Ensure rep is always an object, even if representativeWeather is null/undefined
   const rep = r.briefing?.representativeWeather || {};
 
@@ -361,6 +365,9 @@ function _renderCardWeather(r, isCompact = false) {
   // visual noise that competes with the 3-stat bar on a narrow column.
   const badgesHtml = isCompact ? '' : ((r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || ""));
 
+  const userIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+  const lunarEnabled = userIsPro && localStorage.getItem('plugin_lunar') !== 'false';
+
   return `
     <div class="mission-card-weather-summary" style="position: relative;">
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
@@ -369,7 +376,7 @@ function _renderCardWeather(r, isCompact = false) {
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px; color: ${tempColor}; font-weight: ${tempWeight};">${tempVal}° ${weatherToDisplay.condition}</span>
-        ${r.weather.moonPhase !== undefined && !isCompact ? `
+        ${r.weather.moonPhase !== undefined && !isCompact && lunarEnabled ? `
           <div style="display: flex; justify-content: flex-end;">
             <span class="has-tooltip" onclick="globalOpenLunarForecast(event, this, '${(r.weather?.location || r.cityInput || "").replace(/'/g, "\\'")}')" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; cursor: pointer;">
               ${window.globalGetMoonEmoji(r.weather.moonPhase)}

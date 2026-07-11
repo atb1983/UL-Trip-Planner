@@ -258,10 +258,10 @@
      whether `.mission-card-compact` is on or off. The matching
      rule is mirrored verbatim in public/Styles.html (auto-generated
      static bundle). */
-  #active-mission-summary-card .has-tooltip .custom-tooltip,
-  #active-mission-summary-card .has-tooltip .location-tooltip,
-  #active-mission-summary-card .has-tooltip .score-tooltip,
-  #active-mission-summary-card .mission-score-badge .score-tooltip {
+  .active-mission-bg .has-tooltip .custom-tooltip,
+  .active-mission-bg .has-tooltip .location-tooltip,
+  .active-mission-bg .has-tooltip .score-tooltip,
+  .active-mission-bg .mission-score-badge .score-tooltip {
     visibility: hidden !important;
     opacity: 0 !important;
   }
@@ -3453,7 +3453,7 @@ body {
        supplied, but only `ApiKeyManager.js` / `PluginsPresenter.js` exist
        in the project (no .html wrappers). Omitting the extension triggers
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
-  <script>
+  <script type="module">
   /**
  * ApiKeyManager — minimal backward-compat shim.
  *
@@ -7539,8 +7539,9 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const deleteBtn = (isDashboard && !isSetupStep1 && !s.isFinished) ? `<button onclick="window.globalDeleteActiveTrip(event)" class="shuffle-bg-btn has-tooltip" style="background: rgba(231, 76, 60, 0.3); border-color: rgba(231, 76, 60, 0.5); color: #ff7675; position: static !important; margin: 0;">🗑️<div class="custom-tooltip" style="width: 150px;">Delete Active Trip</div></button>` : '';
 
+  const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
-  const countdownHtml = `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>`;
+  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
@@ -7739,7 +7740,7 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
-      ${localStorage.getItem('plugin_adventureTeam') !== 'false' ? `
+      ${((typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && localStorage.getItem('plugin_adventureTeam') !== 'false') ? `
       <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
@@ -7797,6 +7798,9 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
  * Sub-Renderer: Weather Section
  */
 function _renderCardWeather(r, isCompact = false) {
+  const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
+  if (!weatherEnabled) return '';
+
   // Ensure rep is always an object, even if representativeWeather is null/undefined
   const rep = r.briefing?.representativeWeather || {};
 
@@ -7816,6 +7820,9 @@ function _renderCardWeather(r, isCompact = false) {
   // visual noise that competes with the 3-stat bar on a narrow column.
   const badgesHtml = isCompact ? '' : ((r.briefing?.pulseBadges?.alertHtml || "") + (r.briefing?.pulseBadges?.eventHtml || ""));
 
+  const userIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+  const lunarEnabled = userIsPro && localStorage.getItem('plugin_lunar') !== 'false';
+
   return `
     <div class="mission-card-weather-summary" style="position: relative;">
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
@@ -7824,7 +7831,7 @@ function _renderCardWeather(r, isCompact = false) {
       </div>
       <div style="display: flex; flex-direction: column; line-height: 1.1; text-align: right;">
         <span style="font-size: 24px; color: ${tempColor}; font-weight: ${tempWeight};">${tempVal}° ${weatherToDisplay.condition}</span>
-        ${r.weather.moonPhase !== undefined && !isCompact ? `
+        ${r.weather.moonPhase !== undefined && !isCompact && lunarEnabled ? `
           <div style="display: flex; justify-content: flex-end;">
             <span class="has-tooltip" onclick="globalOpenLunarForecast(event, this, '${(r.weather?.location || r.cityInput || "").replace(/'/g, "\\'")}')" style="font-size: 22px; background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 8px; margin-top: 6px; cursor: pointer;">
               ${window.globalGetMoonEmoji(r.weather.moonPhase)}
@@ -9789,728 +9796,728 @@ window.globalPreferenceManager = globalPreferenceManager;
      sites via a side-effect block at the bottom of the module. -->
 <script type="module" src="js/api.service.mjs"></script>
 <script>
-// Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
-if (typeof google === 'undefined') {
-  function createRunner(successHandler, failureHandler, userObject) {
-    return new Proxy({}, {
-      get(target, propKey) {
-        if (propKey === 'withSuccessHandler') {
-          return function(handler) {
-            return createRunner(handler, failureHandler, userObject);
-          };
-        }
-        if (propKey === 'withFailureHandler') {
-          return function(handler) {
-            return createRunner(successHandler, handler, userObject);
-          };
-        }
-        if (propKey === 'withUserObject') {
-          return function(obj) {
-            return createRunner(successHandler, failureHandler, obj);
-          };
-        }
-        if (propKey === 'then') {
-          return function() {
-            return Promise.resolve();
-          };
-        }
-        return async function(...args) {
-          try {
-            const response = await fetch('/api/rpc', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ method: propKey, args })
-            });
-            const data = await response.json();
-            if (data.error) {
-              if (failureHandler) failureHandler(new Error(data.error), userObject);
-            } else {
-              if (successHandler) successHandler(data.result, userObject);
-            }
-          } catch (err) {
-            if (failureHandler) failureHandler(err, userObject);
+  // Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
+  if (typeof google === 'undefined') {
+    function createRunner(successHandler, failureHandler, userObject) {
+      return new Proxy({}, {
+        get(target, propKey) {
+          if (propKey === 'withSuccessHandler') {
+            return function (handler) {
+              return createRunner(handler, failureHandler, userObject);
+            };
           }
+          if (propKey === 'withFailureHandler') {
+            return function (handler) {
+              return createRunner(successHandler, handler, userObject);
+            };
+          }
+          if (propKey === 'withUserObject') {
+            return function (obj) {
+              return createRunner(successHandler, failureHandler, obj);
+            };
+          }
+          if (propKey === 'then') {
+            return function () {
+              return Promise.resolve();
+            };
+          }
+          return async function (...args) {
+            try {
+              const response = await fetch('/api/rpc', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ method: propKey, args })
+              });
+              const data = await response.json();
+              if (data.error) {
+                if (failureHandler) failureHandler(new Error(data.error), userObject);
+              } else {
+                if (successHandler) successHandler(data.result, userObject);
+              }
+            } catch (err) {
+              if (failureHandler) failureHandler(err, userObject);
+            }
+          };
+        }
+      });
+    }
+    window.google = { script: { run: createRunner() } };
+  }
+
+  /**
+   * Global_Core.html
+   * Core global state, constants, and fundamental utilities accessible across all client-side components.
+   */
+
+  // Shared Global State (Declared first to avoid ReferenceErrors in components)
+  let lastApiResult = null;
+  let isProcessing = false;
+  let missionReadyToastFired = false;
+  window.isMissionLocked = false;
+  window.isMissionCompleted = false;
+  window.gearRecalculationTriggered = false;
+
+  // Shared Constants for UI components
+  window.LUNAR_FORECAST_DEFAULT_DAYS = 28;
+
+  // Sky Visualization Palette (Centralized names for the Custom Window Tuner)
+  window.SKY_PALETTE = {
+    DAY: '#2096ee',          // Technical Blue
+    TWILIGHT: '#e67e22',     // Warm Twilight
+    NIGHT: '#0a0e1a',        // Deep Space Indigo (High depth for stars)
+    NIGHT_STATIC: '#0f2342', // Fallback Night
+    MIDNIGHT_LINE: 'rgba(255, 255, 255, 0.5)',
+    HOUR_MARKER: 'rgba(255, 255, 255, 0.15)',
+    DURATION: '#2ecc71'      // Green accent for duration and extract handle
+  };
+
+  // Mission Configuration Metadata (Synchronized with MissionWindowService logic).
+  // Phase 50 PR-N12.1 — hardcoded fallback for the static build. The original
+  // was a `&lt;?!= JSON.stringify(MissionWindowService.X) ?>` GAS scriptlet left
+  // over from the Apps Script server runtime; the static-build pipeline doesn't
+  // evaluate it, so the literal `&lt;?!= ... ?>` text leaked into the bundle and
+  // caused a SyntaxError cascade. Keep in sync with
+  // MissionWindowService.mjs#START_DATE_OPTIONS / DURATION_OPTIONS (the canonical
+  // source). `sub` fields are resolved from APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS
+  // (Config.mjs:121-123). Same precedent as the globalUISectionColors preinit in
+  // Client_Journal.html.
+  window.MISSION_START_DATE_OPTIONS = [
+    { value: '0', label: 'Today', icon: '🗓️' },
+    { value: '1', label: 'Tomorrow', icon: '⏭️' },
+    { value: '2', label: 'Day After', icon: '📅' }
+  ];
+  window.MISSION_DURATION_OPTIONS = [
+    { value: 'quick', label: 'Quick', sub: '2-4 hours', icon: '⚡' },
+    { value: 'day', label: 'Full Day', sub: 'Single day', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+    { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
+  ];
+
+  /**
+   * Calculates the great-circle distance between two points (Haversine formula).
+   * @returns {number} Distance in kilometers.
+   */
+  function globalCalculateDistance(lat1, lon1, lat2, lon2) {
+    if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+    const R = 6371; // Earth's radius in km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+  window.globalCalculateDistance = globalCalculateDistance;
+
+  /**
+   * Detects if a string is a coordinate pair or a location name.
+   * Returns { type: 'coord'|'text', value: string, lat?: number, lon?: number }
+   */
+  function globalParseLocationInput(val) {
+    if (!val) return { type: 'text', value: '' };
+    const trimmed = val.trim();
+    // Flexible regex for "lat, lon" or "lat lon" or "lat,lon"
+    const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
+
+    if (coordMatch) {
+      const lat = parseFloat(coordMatch[1]);
+      const lon = parseFloat(coordMatch[2]);
+      // Validate ranges for GPS coordinates
+      if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        return {
+          type: 'coord',
+          value: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+          lat, lon
         };
       }
-    });
+    }
+    return { type: 'text', value: trimmed };
   }
-  window.google = { script: { run: createRunner() } };
-}
+  window.globalParseLocationInput = globalParseLocationInput;
 
-/**
- * Global_Core.html
- * Core global state, constants, and fundamental utilities accessible across all client-side components.
- */
+  /**
+   * Reusable logic to sync an input field with location/coordinate detection indicators.
+   * Now includes integrated GPS resolution and one-tap validation.
+   */
+  function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, onResolve) {
+    if (!inputEl) return;
 
-// Shared Global State (Declared first to avoid ReferenceErrors in components)
-let lastApiResult = null;
-let isProcessing = false;
-let missionReadyToastFired = false;
-window.isMissionLocked = false;
-window.isMissionCompleted = false;
-window.gearRecalculationTriggered = false;
-
-// Shared Constants for UI components
-window.LUNAR_FORECAST_DEFAULT_DAYS = 28;
-
-// Sky Visualization Palette (Centralized names for the Custom Window Tuner)
-window.SKY_PALETTE = {
-  DAY: '#2096ee',          // Technical Blue
-  TWILIGHT: '#e67e22',     // Warm Twilight
-  NIGHT: '#0a0e1a',        // Deep Space Indigo (High depth for stars)
-  NIGHT_STATIC: '#0f2342', // Fallback Night
-  MIDNIGHT_LINE: 'rgba(255, 255, 255, 0.5)',
-  HOUR_MARKER: 'rgba(255, 255, 255, 0.15)',
-  DURATION: '#2ecc71'      // Green accent for duration and extract handle
-};
-
-// Mission Configuration Metadata (Synchronized with MissionWindowService logic).
-// Phase 50 PR-N12.1 — hardcoded fallback for the static build. The original
-// was a `&lt;?!= JSON.stringify(MissionWindowService.X) ?>` GAS scriptlet left
-// over from the Apps Script server runtime; the static-build pipeline doesn't
-// evaluate it, so the literal `&lt;?!= ... ?>` text leaked into the bundle and
-// caused a SyntaxError cascade. Keep in sync with
-// MissionWindowService.mjs#START_DATE_OPTIONS / DURATION_OPTIONS (the canonical
-// source). `sub` fields are resolved from APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS
-// (Config.mjs:121-123). Same precedent as the globalUISectionColors preinit in
-// Client_Journal.html.
-window.MISSION_START_DATE_OPTIONS = [
-  { value: '0', label: 'Today', icon: '🗓️' },
-  { value: '1', label: 'Tomorrow', icon: '⏭️' },
-  { value: '2', label: 'Day After', icon: '📅' }
-];
-window.MISSION_DURATION_OPTIONS = [
-  { value: 'quick', label: 'Quick', sub: '2-4 hours', icon: '⚡' },
-  { value: 'day', label: 'Full Day', sub: 'Single day', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
-  { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
-];
-
-/**
- * Calculates the great-circle distance between two points (Haversine formula).
- * @returns {number} Distance in kilometers.
- */
-function globalCalculateDistance(lat1, lon1, lat2, lon2) {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
-  const R = 6371; // Earth's radius in km
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a =
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon/2) * Math.sin(dLon/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  return R * c;
-}
-window.globalCalculateDistance = globalCalculateDistance;
-
-/**
- * Detects if a string is a coordinate pair or a location name.
- * Returns { type: 'coord'|'text', value: string, lat?: number, lon?: number }
- */
-function globalParseLocationInput(val) {
-  if (!val) return { type: 'text', value: '' };
-  const trimmed = val.trim();
-  // Flexible regex for "lat, lon" or "lat lon" or "lat,lon"
-  const coordMatch = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
-
-  if (coordMatch) {
-    const lat = parseFloat(coordMatch[1]);
-    const lon = parseFloat(coordMatch[2]);
-    // Validate ranges for GPS coordinates
-    if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
-      return {
-        type: 'coord',
-        value: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
-        lat, lon
-      };
-    }
-  }
-  return { type: 'text', value: trimmed };
-}
-window.globalParseLocationInput = globalParseLocationInput;
-
-/**
- * Reusable logic to sync an input field with location/coordinate detection indicators.
- * Now includes integrated GPS resolution and one-tap validation.
- */
-function globalInitLocationDetection(inputEl, iconEl, validateBtnEl, gpsBtnEl, onResolve) {
-  if (!inputEl) return;
-
-  const setVerifiedUI = () => {
-    if (validateBtnEl) {
-      validateBtnEl.innerHTML = '✅ Verified';
-      validateBtnEl.style.background = '#27ae60';
-      validateBtnEl.style.color = '#fff';
-    }
-    updateTooltip();
-  };
-
-  const resetValidation = () => {
-    inputEl.dataset.validated = 'false';
-    inputEl.dataset.lat = '';
-    inputEl.dataset.lon = '';
-    inputEl.dataset.resolvedName = '';
-    if (validateBtnEl) {
-      validateBtnEl.innerHTML = 'VALIDATE';
-      validateBtnEl.style.background = '';
-      validateBtnEl.style.color = '';
-    }
-    const wrapper = inputEl.parentElement;
-    if (wrapper) wrapper.classList.remove('has-tooltip', 'tooltip-open');
-    updateTooltip();
-  };
-
-  const updateTooltip = () => {
-    const wrapper = inputEl.parentElement;
-    if (!wrapper) return;
-
-    if (inputEl.dataset.validated === 'true') {
-       const name = inputEl.dataset.resolvedName || inputEl.value;
-       const latVal = parseFloat(inputEl.dataset.lat);
-       const lonVal = parseFloat(inputEl.dataset.lon);
-       const lat = !isNaN(latVal) ? latVal.toFixed(4) : "0.0000";
-       const lon = !isNaN(lonVal) ? lonVal.toFixed(4) : "0.0000";
-
-       // Use native browser title (normal tooltip)
-       wrapper.title = `${name}\nLAT: ${lat}\nLON: ${lon}`;
-       wrapper.style.cursor = 'help';
-    } else {
-       wrapper.removeAttribute('title');
-       wrapper.style.cursor = '';
-    }
-  };
-
-  const update = () => {
-    const val = inputEl.value;
-    const parsed = window.globalParseLocationInput(val);
-    if (iconEl) {
-      if (inputEl.dataset.validated === 'true') {
-        iconEl.innerText = '✅'; iconEl.style.opacity = '1'; iconEl.style.color = '#2ecc71';
-      } else if (!val) {
-        iconEl.innerText = '🔍'; iconEl.style.opacity = '0.5'; iconEl.style.color = '';
-      } else if (parsed.type === 'coord') {
-        iconEl.innerText = '🧭'; iconEl.style.opacity = '1'; iconEl.style.color = '#f1c40f'; // Gold
-      } else {
-        iconEl.innerText = '🏙️'; iconEl.style.opacity = '1'; iconEl.style.color = '#3498db'; // Accent Blue
+    const setVerifiedUI = () => {
+      if (validateBtnEl) {
+        validateBtnEl.innerHTML = '✅ Verified';
+        validateBtnEl.style.background = '#27ae60';
+        validateBtnEl.style.color = '#fff';
       }
-    }
-  };
+      updateTooltip();
+    };
 
-  // NEW: Expose logic so external selection (Inspiration/Saved) can trigger UI sync
-  inputEl.refreshLocationUI = () => {
-    update();
-    if (inputEl.dataset.validated === 'true') setVerifiedUI();
-    else resetValidation();
-  };
+    const resetValidation = () => {
+      inputEl.dataset.validated = 'false';
+      inputEl.dataset.lat = '';
+      inputEl.dataset.lon = '';
+      inputEl.dataset.resolvedName = '';
+      if (validateBtnEl) {
+        validateBtnEl.innerHTML = 'VALIDATE';
+        validateBtnEl.style.background = '';
+        validateBtnEl.style.color = '';
+      }
+      const wrapper = inputEl.parentElement;
+      if (wrapper) wrapper.classList.remove('has-tooltip', 'tooltip-open');
+      updateTooltip();
+    };
 
-  inputEl.addEventListener('input', () => {
-    update();
-    resetValidation();
-  });
+    const updateTooltip = () => {
+      const wrapper = inputEl.parentElement;
+      if (!wrapper) return;
 
-  inputEl.addEventListener('paste', (e) => {
-    const pasteData = (e.clipboardData || window.clipboardData).getData('text');
-    const parsed = window.globalParseLocationInput(pasteData);
-    if (parsed.type === 'coord') {
-      // Auto-format and auto-verify if valid coordinates are pasted
-      e.preventDefault();
-      inputEl.value = parsed.value;
+      if (inputEl.dataset.validated === 'true') {
+        const name = inputEl.dataset.resolvedName || inputEl.value;
+        const latVal = parseFloat(inputEl.dataset.lat);
+        const lonVal = parseFloat(inputEl.dataset.lon);
+        const lat = !isNaN(latVal) ? latVal.toFixed(4) : "0.0000";
+        const lon = !isNaN(lonVal) ? lonVal.toFixed(4) : "0.0000";
+
+        // Use native browser title (normal tooltip)
+        wrapper.title = `${name}\nLAT: ${lat}\nLON: ${lon}`;
+        wrapper.style.cursor = 'help';
+      } else {
+        wrapper.removeAttribute('title');
+        wrapper.style.cursor = '';
+      }
+    };
+
+    const update = () => {
+      const val = inputEl.value;
+      const parsed = window.globalParseLocationInput(val);
+      if (iconEl) {
+        if (inputEl.dataset.validated === 'true') {
+          iconEl.innerText = '✅'; iconEl.style.opacity = '1'; iconEl.style.color = '#2ecc71';
+        } else if (!val) {
+          iconEl.innerText = '🔍'; iconEl.style.opacity = '0.5'; iconEl.style.color = '';
+        } else if (parsed.type === 'coord') {
+          iconEl.innerText = '🧭'; iconEl.style.opacity = '1'; iconEl.style.color = '#f1c40f'; // Gold
+        } else {
+          iconEl.innerText = '🏙️'; iconEl.style.opacity = '1'; iconEl.style.color = '#3498db'; // Accent Blue
+        }
+      }
+    };
+
+    // NEW: Expose logic so external selection (Inspiration/Saved) can trigger UI sync
+    inputEl.refreshLocationUI = () => {
+      update();
+      if (inputEl.dataset.validated === 'true') setVerifiedUI();
+      else resetValidation();
+    };
+
+    inputEl.addEventListener('input', () => {
       update();
       resetValidation();
-      if (validateBtnEl) {
-        // Small delay to ensure the UI updates before the RPC call blocks the button
-        setTimeout(() => validateBtnEl.click(), 50);
-      }
-    }
-  });
+    });
 
-  inputEl.addEventListener('blur', () => {
-    const parsed = window.globalParseLocationInput(inputEl.value);
-    if (parsed.type === 'coord') {
-      inputEl.value = parsed.value;
-      update();
-    }
-  });
-
-  if (validateBtnEl) {
-    validateBtnEl.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation(); // Prevent button click from toggling the component tooltip
-      const val = inputEl.value.trim();
-      if (!val || val === "RESOLVING...") return;
-
-      // Phase 13.6 — Regex-only validation for coordinate pairs.
-      // When the user types "lat, lon" we already have the exact answer —
-      // the regex in globalParseLocationInput enforces
-      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180, so an extra range check
-      //   is unnecessary. Skip the validateLocation RPC entirely so:
-      //     • no OpenWeather geocode round-trip (and no OPENWEATHER_KEY
-      //       dependency for users who only enter raw coordinates)
-      //     • an instant "Verified" treatment, relevant for users in
-      //       spots where the OWM reverse geocode is offline or rate-
-      //       limited
-      //     • the GPS button's programmatic `validateBtnEl.click()`
-      //       resolves without a network round-trip
-      // The resolved "name" is the canonicalised "lat, lon" pair
-      // (4-decimal precision). Everything else (toast, dataset wiring,
-      // setVerifiedUI, onResolve) follows the same contract as the RPC
-      // branch, so downstream code (location history, briefing, map
-      // modal) sees an identical object shape.
-      const coordParsed = (typeof window.globalParseLocationInput === 'function')
-        ? window.globalParseLocationInput(val)
-        : null;
-      // globalParseLocationInput already filters on
-      //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180
-      // and parseFloat on the regex-matched (\\d+\\.?\\d*) substring is
-      // always finite — so an extra Number.isFinite check would be dead
-      // code. Trust the helper's contract instead.
-      if (coordParsed && coordParsed.type === 'coord') {
-        const coordLabel = coordParsed.value; // already "lat.toFixed(4), lon.toFixed(4)"
-        inputEl.value = coordLabel;
-        inputEl.dataset.validated = 'true';
-        inputEl.dataset.lat = String(coordParsed.lat);
-        inputEl.dataset.lon = String(coordParsed.lon);
-        inputEl.dataset.resolvedName = coordLabel;
-        setVerifiedUI();
+    inputEl.addEventListener('paste', (e) => {
+      const pasteData = (e.clipboardData || window.clipboardData).getData('text');
+      const parsed = window.globalParseLocationInput(pasteData);
+      if (parsed.type === 'coord') {
+        // Auto-format and auto-verify if valid coordinates are pasted
+        e.preventDefault();
+        inputEl.value = parsed.value;
         update();
-        if (onResolve) onResolve({ success: true, name: coordLabel, lat: coordParsed.lat, lon: coordParsed.lon });
-        if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
-        return;
+        resetValidation();
+        if (validateBtnEl) {
+          // Small delay to ensure the UI updates before the RPC call blocks the button
+          setTimeout(() => validateBtnEl.click(), 50);
+        }
       }
+    });
 
-      // Use the new REST API wrapper (loaded via &lt;script type="module" src="js/api.service.mjs">)
-      if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
+    inputEl.addEventListener('blur', () => {
+      const parsed = window.globalParseLocationInput(inputEl.value);
+      if (parsed.type === 'coord') {
+        inputEl.value = parsed.value;
+        update();
+      }
+    });
 
-      validateBtnEl.disabled = true;
-      validateBtnEl.innerHTML = '<span class="btn-spinner" style="margin:0; width:10px; height:10px; border-width:1px;"></span>';
+    if (validateBtnEl) {
+      validateBtnEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // Prevent button click from toggling the component tooltip
+        const val = inputEl.value.trim();
+        if (!val || val === "RESOLVING...") return;
 
-      window.API.rpc('validateLocation', val)
-        .then(res => {
-          validateBtnEl.disabled = false;
-          if (res && res.success) {
-            inputEl.value = res.name;
-            inputEl.dataset.validated = 'true';
-            inputEl.dataset.lat = res.lat;
-            inputEl.dataset.lon = res.lon;
-            inputEl.dataset.resolvedName = res.name;
-            setVerifiedUI();
-            update();
-            if (onResolve) onResolve(res);
-            if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
-          } else {
+        // Phase 13.6 — Regex-only validation for coordinate pairs.
+        // When the user types "lat, lon" we already have the exact answer —
+        // the regex in globalParseLocationInput enforces
+        //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180, so an extra range check
+        //   is unnecessary. Skip the validateLocation RPC entirely so:
+        //     • no OpenWeather geocode round-trip (and no OPENWEATHER_KEY
+        //       dependency for users who only enter raw coordinates)
+        //     • an instant "Verified" treatment, relevant for users in
+        //       spots where the OWM reverse geocode is offline or rate-
+        //       limited
+        //     • the GPS button's programmatic `validateBtnEl.click()`
+        //       resolves without a network round-trip
+        // The resolved "name" is the canonicalised "lat, lon" pair
+        // (4-decimal precision). Everything else (toast, dataset wiring,
+        // setVerifiedUI, onResolve) follows the same contract as the RPC
+        // branch, so downstream code (location history, briefing, map
+        // modal) sees an identical object shape.
+        const coordParsed = (typeof window.globalParseLocationInput === 'function')
+          ? window.globalParseLocationInput(val)
+          : null;
+        // globalParseLocationInput already filters on
+        //   -90 ≤ lat ≤ 90 and -180 ≤ lon ≤ 180
+        // and parseFloat on the regex-matched (\\d+\\.?\\d*) substring is
+        // always finite — so an extra Number.isFinite check would be dead
+        // code. Trust the helper's contract instead.
+        if (coordParsed && coordParsed.type === 'coord') {
+          const coordLabel = coordParsed.value; // already "lat.toFixed(4), lon.toFixed(4)"
+          inputEl.value = coordLabel;
+          inputEl.dataset.validated = 'true';
+          inputEl.dataset.lat = String(coordParsed.lat);
+          inputEl.dataset.lon = String(coordParsed.lon);
+          inputEl.dataset.resolvedName = coordLabel;
+          setVerifiedUI();
+          update();
+          if (onResolve) onResolve({ success: true, name: coordLabel, lat: coordParsed.lat, lon: coordParsed.lon });
+          if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+          return;
+        }
+
+        // Use the new REST API wrapper (loaded via &lt;script type="module" src="js/api.service.mjs">)
+        if (!window.API || typeof window.API.rpc !== 'function') return console.warn("Location validation offline: API not found.");
+
+        validateBtnEl.disabled = true;
+        validateBtnEl.innerHTML = '<span class="btn-spinner" style="margin:0; width:10px; height:10px; border-width:1px;"></span>';
+
+        window.API.rpc('validateLocation', val)
+          .then(res => {
+            validateBtnEl.disabled = false;
+            if (res && res.success) {
+              inputEl.value = res.name;
+              inputEl.dataset.validated = 'true';
+              inputEl.dataset.lat = res.lat;
+              inputEl.dataset.lon = res.lon;
+              inputEl.dataset.resolvedName = res.name;
+              setVerifiedUI();
+              update();
+              if (onResolve) onResolve(res);
+              if (window.globalShowToast) window.globalShowToast("Location Verified!", "success");
+            } else {
+              validateBtnEl.innerText = 'VALIDATE';
+              if (window.globalShowToast) window.globalShowToast((res && res.error) || "Lookup Failed", "error");
+            }
+          })
+          .catch(err => {
+            validateBtnEl.disabled = false;
             validateBtnEl.innerText = 'VALIDATE';
-            if (window.globalShowToast) window.globalShowToast((res && res.error) || "Lookup Failed", "error");
-          }
-        })
-        .catch(err => {
-          validateBtnEl.disabled = false;
-          validateBtnEl.innerText = 'VALIDATE';
-        });
-    });
+          });
+      });
+    }
+
+    if (gpsBtnEl) {
+      gpsBtnEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // Prevent GPS click from toggling the component tooltip
+        gpsBtnEl.classList.add('pulsing-gps');
+        const originalVal = inputEl.value;
+        inputEl.value = "RESOLVING...";
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude, lon = pos.coords.longitude;
+            inputEl.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            inputEl.dataset.lat = lat;
+            inputEl.dataset.lon = lon;
+
+            gpsBtnEl.classList.remove('pulsing-gps');
+            update();
+            resetValidation();
+            // Trigger automatic validation for GPS coords
+            if (validateBtnEl) validateBtnEl.click();
+          },
+          () => {
+            inputEl.value = originalVal;
+            gpsBtnEl.classList.remove('pulsing-gps');
+            update();
+            // GPS Signal Lost. Gate the IP-geolocation .env fallback before
+            // showing the silent toast so non-dev users without
+            // IPGEOLOCATION_KEY get a clean "add key or continue manual"
+            // dialog instead of an opaque failure.
+            // Phase 10/13 already restricted devEnvKeys.ipgeolocation to
+            // isDeveloper sessions (server.js), so a non-dev user would
+            // otherwise hit a silent empty/unknown location result. The
+            // Phase 12 weather gate's shape is the reference pattern;
+            // see Client_MissionSetup.html for the OpenWeather pre-flight.
+            if (typeof window.runIpGeolocationFallbackGate === 'function') {
+              window.runIpGeolocationFallbackGate(() => {
+                if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
+              });
+            } else if (window.globalShowToast) {
+              window.globalShowToast("GPS Signal Lost", "error");
+            }
+          },
+          { timeout: 5000 }
+        );
+      });
+    }
+
+    // Initial State Check: Mark as validated if metadata is already present
+    if (inputEl.value && inputEl.dataset.validated === 'true') {
+      setVerifiedUI();
+    }
+    update();
+    updateTooltip();
   }
+  window.globalInitLocationDetection = globalInitLocationDetection;
 
-  if (gpsBtnEl) {
-    gpsBtnEl.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation(); // Prevent GPS click from toggling the component tooltip
-      gpsBtnEl.classList.add('pulsing-gps');
-      const originalVal = inputEl.value;
-      inputEl.value = "RESOLVING...";
+  /**
+   * Phase 13.4 — gate the IP-geolocation .env fallback before a non-dev
+   * user without a saved IPGEOLOCATION_KEY hits a silent failure.
+   *
+   * The user reports the GPS button on Component_LocationInput must NOT
+   * silently rely on .env dev keys for non-developer sessions. The
+   * server-side Phase 10/13 already restricts devEnvKeys.ipgeolocation
+   * to isDeveloper sessions, so the browser would otherwise get back an
+   * empty/unknown location. This gate closes the loop client-side:
+   *   • If the user has an IPGEOLOCATION_KEY saved (or is a developer
+   *     with the .env key set), proceed silently to `onContinueSilent`
+   *     (currently the "GPS Signal Lost" toast — the actual IP fallback
+   *     RPC is elsewhere).
+   *   • Otherwise, surface the missing-API-key modal with Add Key Now /
+   *     Continue Without It, mirroring Phase 12's weather dialog.
+   *   • Add Key Now → opens Preferences → API Keys at the apikeys sub-tab.
+   *   • Continue Without It (or backdrop click / Escape) → proceeds
+   *     silently so the user is never stranded.
+   *
+   * sessionStorage flag: `apiKeyDismissed_ipgeolocation`. Mirrors the
+   * Phase 12 `apiKeyDismissed_openweather` policy: set on every modal
+   * close so the gate doesn't nag the user multiple times per session.
+   * Scope is `session` so a refresh re-prompts (intentional — the gate
+   * is a teaching moment for users who haven't visited Preferences yet).
+   *
+   * @param {Function} onContinueSilent - callback when no modal is needed
+   *   or the user chose "Continue Without It".
+   */
+  function runIpGeolocationFallbackGate(onContinueSilent) {
+    // sessionStorage suppression: skip the gate if the user already
+    // dismissed it this session. sessionStorage is the natural scope
+    // because the gate is a teaching moment — refresh re-prompts.
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        if (sessionStorage.getItem('apiKeyDismissed_ipgeolocation') === 'true') {
+          if (typeof onContinueSilent === 'function') onContinueSilent();
+          return;
+        }
+      } catch (e) { /* sessionStorage blocked (private mode etc) — fall through */ }
+    }
 
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const lat = pos.coords.latitude, lon = pos.coords.longitude;
-          inputEl.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-          inputEl.dataset.lat = lat;
-          inputEl.dataset.lon = lon;
+    const proceed = () => {
+      if (typeof onContinueSilent === 'function') onContinueSilent();
+    };
+    const setDismissed = () => {
+      try { sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true'); } catch (e) { /* blocked */ }
+    };
+    const openApikeysPrefs = () => {
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      }
+    };
 
-          gpsBtnEl.classList.remove('pulsing-gps');
-          update();
-          resetValidation();
-          // Trigger automatic validation for GPS coords
-          if (validateBtnEl) validateBtnEl.click();
-        },
-        () => {
-          inputEl.value = originalVal;
-          gpsBtnEl.classList.remove('pulsing-gps');
-          update();
-          // GPS Signal Lost. Gate the IP-geolocation .env fallback before
-          // showing the silent toast so non-dev users without
-          // IPGEOLOCATION_KEY get a clean "add key or continue manual"
-          // dialog instead of an opaque failure.
-          // Phase 10/13 already restricted devEnvKeys.ipgeolocation to
-          // isDeveloper sessions (server.js), so a non-dev user would
-          // otherwise hit a silent empty/unknown location result. The
-          // Phase 12 weather gate's shape is the reference pattern;
-          // see Client_MissionSetup.html for the OpenWeather pre-flight.
-          if (typeof window.runIpGeolocationFallbackGate === 'function') {
-            window.runIpGeolocationFallbackGate(() => {
-              if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");
-            });
-          } else if (window.globalShowToast) {
-            window.globalShowToast("GPS Signal Lost", "error");
-          }
-        },
-        { timeout: 5000 }
-      );
-    });
-  }
-
-  // Initial State Check: Mark as validated if metadata is already present
-  if (inputEl.value && inputEl.dataset.validated === 'true') {
-    setVerifiedUI();
-  }
-  update();
-  updateTooltip();
-}
-window.globalInitLocationDetection = globalInitLocationDetection;
-
-/**
- * Phase 13.4 — gate the IP-geolocation .env fallback before a non-dev
- * user without a saved IPGEOLOCATION_KEY hits a silent failure.
- *
- * The user reports the GPS button on Component_LocationInput must NOT
- * silently rely on .env dev keys for non-developer sessions. The
- * server-side Phase 10/13 already restricts devEnvKeys.ipgeolocation
- * to isDeveloper sessions, so the browser would otherwise get back an
- * empty/unknown location. This gate closes the loop client-side:
- *   • If the user has an IPGEOLOCATION_KEY saved (or is a developer
- *     with the .env key set), proceed silently to `onContinueSilent`
- *     (currently the "GPS Signal Lost" toast — the actual IP fallback
- *     RPC is elsewhere).
- *   • Otherwise, surface the missing-API-key modal with Add Key Now /
- *     Continue Without It, mirroring Phase 12's weather dialog.
- *   • Add Key Now → opens Preferences → API Keys at the apikeys sub-tab.
- *   • Continue Without It (or backdrop click / Escape) → proceeds
- *     silently so the user is never stranded.
- *
- * sessionStorage flag: `apiKeyDismissed_ipgeolocation`. Mirrors the
- * Phase 12 `apiKeyDismissed_openweather` policy: set on every modal
- * close so the gate doesn't nag the user multiple times per session.
- * Scope is `session` so a refresh re-prompts (intentional — the gate
- * is a teaching moment for users who haven't visited Preferences yet).
- *
- * @param {Function} onContinueSilent - callback when no modal is needed
- *   or the user chose "Continue Without It".
- */
-function runIpGeolocationFallbackGate(onContinueSilent) {
-  // sessionStorage suppression: skip the gate if the user already
-  // dismissed it this session. sessionStorage is the natural scope
-  // because the gate is a teaching moment — refresh re-prompts.
-  if (typeof sessionStorage !== 'undefined') {
-    try {
-      if (sessionStorage.getItem('apiKeyDismissed_ipgeolocation') === 'true') {
-        if (typeof onContinueSilent === 'function') onContinueSilent();
+    // Fetch the api-keys endpoint. This is the same endpoint Phase 13
+    // (weather) already consumes — we don't reuse the cached
+    // `window.__developerEnvApiKeys` here because that helper in
+    // Client_Modals.html stores only the dev-env slice, not the
+    // user's saved key. A direct fetch keeps the gate self-contained
+    // — the helper below is a tiny one-off RPC and adding it to the
+    // cache would require threading apiKeys alongside devEnvKeys.
+    const tryGate = (data) => {
+      const apikeys = (data && data.apiKeys) || {};
+      const devKeys = (data && data.devEnvKeys) || {};
+      const isDev = !!(data && data.isDeveloper);
+      const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
+      const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
+      // Dev user OR non-dev with the key saved → no modal needed. The
+      // existing Phase 10/13 dev-env fallback on the server covers devs;
+      // user-saved keys cover everyone else.
+      if (userKeySet || devEnvSet) {
+        proceed();
         return;
       }
-    } catch (e) { /* sessionStorage blocked (private mode etc) — fall through */ }
-  }
-
-  const proceed = () => {
-    if (typeof onContinueSilent === 'function') onContinueSilent();
-  };
-  const setDismissed = () => {
-    try { sessionStorage.setItem('apiKeyDismissed_ipgeolocation', 'true'); } catch (e) { /* blocked */ }
-  };
-  const openApikeysPrefs = () => {
-    if (typeof window.globalOpenPreferencesModal === 'function') {
-      window.globalOpenPreferencesModal('apikeys');
-    }
-  };
-
-  // Fetch the api-keys endpoint. This is the same endpoint Phase 13
-  // (weather) already consumes — we don't reuse the cached
-  // `window.__developerEnvApiKeys` here because that helper in
-  // Client_Modals.html stores only the dev-env slice, not the
-  // user's saved key. A direct fetch keeps the gate self-contained
-  // — the helper below is a tiny one-off RPC and adding it to the
-  // cache would require threading apiKeys alongside devEnvKeys.
-  const tryGate = (data) => {
-    const apikeys = (data && data.apiKeys) || {};
-    const devKeys = (data && data.devEnvKeys) || {};
-    const isDev = !!(data && data.isDeveloper);
-    const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
-    const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
-    // Dev user OR non-dev with the key saved → no modal needed. The
-    // existing Phase 10/13 dev-env fallback on the server covers devs;
-    // user-saved keys cover everyone else.
-    if (userKeySet || devEnvSet) {
-      proceed();
-      return;
-    }
-    // Non-dev without IPGEOLOCATION_KEY (or unauthenticated in a stale
-    // state where data is empty) → surface the missing-key modal
-    // mirroring Phase 12's weather gate.
-    if (typeof window.globalShowMissingApiKeyModal !== 'function') {
-      proceed();
-      return;
-    }
-    window.globalShowMissingApiKeyModal(
-      'IP Geolocation',
-      'Your browser couldn\u2019t grant precise GPS access. We can estimate your location from your IP via <strong>ipgeolocation.io</strong>, but only if an API key is configured.<br><br>Add a key in <strong>Preferences \u2192 API Keys</strong>, or continue and enter your location manually.',
-      // Add Key Now
-      () => {
-        setDismissed();
-        openApikeysPrefs();
-      },
-      // Continue Without It (also fires on Escape / backdrop click)
-      () => {
-        setDismissed();
+      // Non-dev without IPGEOLOCATION_KEY (or unauthenticated in a stale
+      // state where data is empty) → surface the missing-key modal
+      // mirroring Phase 12's weather gate.
+      if (typeof window.globalShowMissingApiKeyModal !== 'function') {
         proceed();
+        return;
       }
-    );
-  };
+      window.globalShowMissingApiKeyModal(
+        'IP Geolocation',
+        'Your browser couldn\u2019t grant precise GPS access. We can estimate your location from your IP via <strong>ipgeolocation.io</strong>, but only if an API key is configured.<br><br>Add a key in <strong>Preferences \u2192 API Keys</strong>, or continue and enter your location manually.',
+        // Add Key Now
+        () => {
+          setDismissed();
+          openApikeysPrefs();
+        },
+        // Continue Without It (also fires on Escape / backdrop click)
+        () => {
+          setDismissed();
+          proceed();
+        }
+      );
+    };
 
-  // Direct fetch with graceful failure paths so a network/auth hiccup
-  // never strands the user on a stuck "GPS Signal Lost" state.
-  if (typeof fetch !== 'function') {
-    proceed();
-    return;
-  }
-  fetch('/api/auth/api-keys')
-    .then(r => (r && typeof r.json === 'function') ? r.json() : {})
-    .then(tryGate)
-    .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
-}
-window.runIpGeolocationFallbackGate = runIpGeolocationFallbackGate;
-
-/**
- * Phase 13.5 — PluginKeyAvailability helper.
- *
- * Single source of truth for "is this plugin's API key configured?" plus
- * the demo-mode rendering helpers used by every plugin card and the
- * preferences panel. Centralizing this here avoids each card having to
- * chase `window.currentPluginsApiKeys`, `window.__developerEnvApiKeys`,
- * and `localStorage` separately — that fragmented lookup is exactly why
- * the existing `applyUnavailableToCard('nasa', cardEl)` reference in
- * AstroEventsService never actually wired up. PluginsPresenter now calls
- * this once per render; component cards call `applyDemoRender()
- * idempotently after mount.
- *
- * Source priority for "is the key configured?":
- *   1. window.currentPluginsApiKeys[keyName].trim()  (user-saved in
- *      Preferences → API Keys)
- *   2. data.isDeveloper && window.__developerEnvApiKeys[keyName].trim()
- *      (dev .env fallback for isDeveloper sessions only — mirrors the
- *      astros service's DEMO_KEY pattern for nasa)
- *   3. localStorage[meta.storageKey] for openrouteservice (the only
- *      keyed plugin that doesn't flow through the server /api/auth/
- *      api-keys endpoint today; Component_MapView.html reads from
- *      localStorage directly)
- *
- * Demo state is the new 4th chip color in PluginsPresenter (yellow with
- * the same aesthetic as the existing `.mock-badge`). A small inline badge
- * next to the card title makes the missing-key state explicit per-card
- * without breaking the existing demo DATA path (MockWeatherProvider and
- * AstroEventsService mocks already cover the rendering).
- */
-window.PluginKeyAvailability = (function () {
-  'use strict';
-
-  // Phase 13.5 — the CSS that paints the demo badge lives in a static
-  // &lt;style> block at the bottom of this script. The earlier runtime
-  // `_injectDemoBadgeStyles` path was removed after the second review
-  // identified it as a maintenance trap: both mechanisms raced the
-  // same `document.getElementById('plugin-demo-badge-styles')` check
-  // and the loser silently no-op'd, so a future gradient / hover /
-  // class drift between the two ended up being invisible. Static
-  // &lt;style> ships at HTML-parse time, so document.head is always
-  // queryable and there's no race.
-
-  // Plugin-id → key metadata. Mirrors Component_PluginsManager's
-  // pluginKeysMap. We don't reuse that one directly because the plugin
-  // registry also owns category/tier data only used by the Preferences
-  // hub — PKA needs a tighter contractual mapping that the cards can
-  // call into without a second copy of the catalog.
-  const PLUGIN_KEYS = {
-    weather: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
-    celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
-    lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
-    sky: { keyName: 'nasa', displayName: 'NASA API Key' },
-    geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
-    map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', storageKey: 'openrouteservice_api_key' },
-    // Pitch + Trends share Weather's openweather key. The literal
-    // keyName 'openweather' is the only field computeStatus reads;
-    // listing them here so applyDemoRender('trends', cardEl) and the
-    // corresponding renderPluginCard branch both work without future
-    // regressions when more "implicitly weather-keyed" plugins are
-    // added to the catalog.
-    trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
-    pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' }
-  };
-
-  const DEMO_BADGE_CLASS = 'plugin-demo-badge';
-  const DEMO_BADGE_LABEL = 'DEMO';
-
-  /**
-   * Compute availability for a plugin id.
-   * @returns {{available: boolean, demo: boolean, keyName: string|null, reason: string}}
-   */
-  function computeStatus(pluginId) {
-    const meta = PLUGIN_KEYS[pluginId];
-    if (!meta) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
-    const keyName = meta.keyName;
-    if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
-    const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
-    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-    const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
-    const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
-    if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
-    const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
-    if (devEnvSet) return { available: true, demo: false, keyName, reason: 'dev-env' };
-    if (meta.storageKey) {
-      try {
-        const v = localStorage.getItem(meta.storageKey);
-        if (v && String(v).trim()) return { available: true, demo: false, keyName, reason: 'local-storage' };
-      } catch (e) { /* ignore */ }
-    }
-    return { available: false, demo: true, keyName, reason: 'key-missing' };
-  }
-
-  /**
-   * Apply demo-mode rendering to a card: prepend a DEMO badge to the
-   * summary wrapper and toggle `.plugin-demo` class on the root. If the
-   * key is actually configured, this is a no-op (clears any prior
-   * demo state). Idempotent — safe to call on every re-render.
-   *
-   * @param {string} pluginId
-   * @param {HTMLElement} cardEl
-   * @param {Object} [options]
-   * @param {string} [options.tooltip] - Custom tooltip text
-   * @param {string} [options.label]   - Override the default 'DEMO' label
-   * @param {string} [options.icon]    - Override the default 🎭 emoji
-   */
-  function applyDemoRender(pluginId, cardEl, options) {
-    if (!cardEl) return;
-    const status = computeStatus(pluginId);
-    if (status.available) {
-      removeDemoRender(pluginId, cardEl);
+    // Direct fetch with graceful failure paths so a network/auth hiccup
+    // never strands the user on a stuck "GPS Signal Lost" state.
+    if (typeof fetch !== 'function') {
+      proceed();
       return;
     }
-    cardEl.classList.add('plugin-demo');
-    // Phase 13.5 cleanup — strip any Phase 12 / 13 `.api-key-missing-*`
-    // class the older pipelines painted on this same card. We scan
-    // classList at apply time (vs. a static string list) so a future
-    // plugin adopting the same convention is automatically cleaned up
-    // — important because those rules use `!important` on
-    // `background-image` and would otherwise mask the demo treatment.
-    // The lifecycle is one-way: removeDemoRender does NOT restore the
-    // gray-out class — Phase 12 re-applies it on its next draw if the
-    // response still doesn't carry a key, so the simpler lifecycle
-    // is correct.
-    Array.from(cardEl.classList).forEach(function (cls) {
-      if (cls.indexOf('api-key-missing-') === 0) cardEl.classList.remove(cls);
-    });
-    const badgeId = 'plugin-demo-badge-' + pluginId;
-    if (cardEl.querySelector('#' + badgeId)) return;
-    const opts = options || {};
-    // Phase 13.7 — extend the target chain to include .pref-tile-title
-    // so the plugin tile inside Component_Preferences.html receives the
-    // same DEMO badge as the dashboard cards. Order matters: the
-    // pref-tile-title sits adjacent to the boilerplate pref-tile-name
-    // span and is the safest injection point (won't truncate the icon
-    // or the title). The dashboard-card summary-wrapper is still the
-    // preferred path so existing card layouts are untouched.
-    const target = cardEl.querySelector('.summary-wrapper')
-      || cardEl.querySelector('.pref-tile-title')
-      || cardEl.querySelector('.map-header h3')
-      || cardEl;
-    const badge = document.createElement('span');
-    badge.id = badgeId;
-    badge.className = DEMO_BADGE_CLASS;
-    badge.setAttribute('role', 'status');
-    // Phase 13.7 — wire the universal click handler. setAttribute keeps
-    // the routing string out of the innerHTML interpolation so a future
-    // CSP-driven addEventListener binding is still possible. The handler
-    // string comes from getBadgeClickHandler(), so every caller (card
-    // / plugin tile / future surface) shares the same routing.
-    badge.setAttribute('onclick', getBadgeClickHandler());
-    badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
-    badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
-    target.appendChild(badge);
+    fetch('/api/auth/api-keys')
+      .then(r => (r && typeof r.json === 'function') ? r.json() : {})
+      .then(tryGate)
+      .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
   }
-
-  // Pre-compute the host container for the map badge so we don't keep
-  // duplicating the selector chain across two callers (applyDemoRender
-  // and refresh). The .map-header h3 ends up appending after the
-  // mode subtitle text — workable but tight; if a future map redesign
-  // splits title/subtitle into separate spans, prefer migrating to
-  // a `.map-title-row` slot rather than re-using h3.
-  function _mapHeaderTarget(cardEl) {
-    return cardEl.querySelector('.summary-wrapper')
-      || cardEl.querySelector('.map-header h3')
-      || cardEl;
-  }
+  window.runIpGeolocationFallbackGate = runIpGeolocationFallbackGate;
 
   /**
-   * Reverse of applyDemoRender. Called when a key has been added, either
-   * after API-key save in Preferences or window.__developerEnvApiKeys
-   * bootstrap completes.
+   * Phase 13.5 — PluginKeyAvailability helper.
+   *
+   * Single source of truth for "is this plugin's API key configured?" plus
+   * the demo-mode rendering helpers used by every plugin card and the
+   * preferences panel. Centralizing this here avoids each card having to
+   * chase `window.currentPluginsApiKeys`, `window.__developerEnvApiKeys`,
+   * and `localStorage` separately — that fragmented lookup is exactly why
+   * the existing `applyUnavailableToCard('nasa', cardEl)` reference in
+   * AstroEventsService never actually wired up. PluginsPresenter now calls
+   * this once per render; component cards call `applyDemoRender()
+   * idempotently after mount.
+   *
+   * Source priority for "is the key configured?":
+   *   1. window.currentPluginsApiKeys[keyName].trim()  (user-saved in
+   *      Preferences → API Keys)
+   *   2. data.isDeveloper && window.__developerEnvApiKeys[keyName].trim()
+   *      (dev .env fallback for isDeveloper sessions only — mirrors the
+   *      astros service's DEMO_KEY pattern for nasa)
+   *   3. localStorage[meta.storageKey] for openrouteservice (the only
+   *      keyed plugin that doesn't flow through the server /api/auth/
+   *      api-keys endpoint today; Component_MapView.html reads from
+   *      localStorage directly)
+   *
+   * Demo state is the new 4th chip color in PluginsPresenter (yellow with
+   * the same aesthetic as the existing `.mock-badge`). A small inline badge
+   * next to the card title makes the missing-key state explicit per-card
+   * without breaking the existing demo DATA path (MockWeatherProvider and
+   * AstroEventsService mocks already cover the rendering).
    */
-  function removeDemoRender(pluginId, cardEl) {
-    if (!cardEl) return;
-    cardEl.classList.remove('plugin-demo');
-    const badge = cardEl.querySelector('.plugin-demo-badge');
-    if (badge) badge.remove();
-  }
+  window.PluginKeyAvailability = (function () {
+    'use strict';
 
-  /**
-   * Refresh all known plugin card slots. Idempotent. Safe to call after
-   * preferences changes (the existing Component_ApiKeyWarning listens
-   * for `plugin_*` storage events and re-evaluates; PKA does the
-   * same when the apiKeys map mutates).
-   */
-  function refresh(options) {
-    const opts = options || {};
-    const slots = [
-      { id: 'weather', el: document.getElementById('weather-card-id') },
-      { id: 'sky', el: document.getElementById('sky-timeline-card-id') },
-      { id: 'trends', el: document.getElementById('trends-card-id') },
-      { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
-      { id: 'map', el: document.getElementById('map-view-modal') }
-    ];
-    // Phase 13.7 — also walk every plugin tile inside the currently-open
-    // Preferences dialog (each pref-tile is rendered with
-    // data-plugin-card="&lt;id>"). Without this scan, the dashboard cards
-    // flip to demo mode on key change but the Preferences tiles stay
-    // stale until the user manually reopens the dialog. Querying once
-    // here is cheap; removeDemoRender's classList tear-down ensures we
-    // don't duplicate badges on subsequent refresh() calls.
-    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
-      const prefCards = document.querySelectorAll('[data-plugin-card]');
-      for (let i = 0; i < prefCards.length; i++) {
-        const id = prefCards[i].getAttribute('data-plugin-card');
-        if (id && PLUGIN_KEYS[id]) slots.push({ id: id, el: prefCards[i] });
+    // Phase 13.5 — the CSS that paints the demo badge lives in a static
+    // &lt;style> block at the bottom of this script. The earlier runtime
+    // `_injectDemoBadgeStyles` path was removed after the second review
+    // identified it as a maintenance trap: both mechanisms raced the
+    // same `document.getElementById('plugin-demo-badge-styles')` check
+    // and the loser silently no-op'd, so a future gradient / hover /
+    // class drift between the two ended up being invisible. Static
+    // &lt;style> ships at HTML-parse time, so document.head is always
+    // queryable and there's no race.
+
+    // Plugin-id → key metadata. Mirrors Component_PluginsManager's
+    // pluginKeysMap. We don't reuse that one directly because the plugin
+    // registry also owns category/tier data only used by the Preferences
+    // hub — PKA needs a tighter contractual mapping that the cards can
+    // call into without a second copy of the catalog.
+    const PLUGIN_KEYS = {
+      weather: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+      celestial: { keyName: 'nasa', displayName: 'NASA API Key' },
+      lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
+      sky: { keyName: 'nasa', displayName: 'NASA API Key' },
+      geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
+      map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', storageKey: 'openrouteservice_api_key' },
+      // Pitch + Trends share Weather's openweather key. The literal
+      // keyName 'openweather' is the only field computeStatus reads;
+      // listing them here so applyDemoRender('trends', cardEl) and the
+      // corresponding renderPluginCard branch both work without future
+      // regressions when more "implicitly weather-keyed" plugins are
+      // added to the catalog.
+      trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+      pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' }
+    };
+
+    const DEMO_BADGE_CLASS = 'plugin-demo-badge';
+    const DEMO_BADGE_LABEL = 'DEMO';
+
+    /**
+     * Compute availability for a plugin id.
+     * @returns {{available: boolean, demo: boolean, keyName: string|null, reason: string}}
+     */
+    function computeStatus(pluginId) {
+      const meta = PLUGIN_KEYS[pluginId];
+      if (!meta) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+      const keyName = meta.keyName;
+      if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
+      const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+      const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+      const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
+      const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
+      if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
+      const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+      if (devEnvSet) return { available: true, demo: false, keyName, reason: 'dev-env' };
+      if (meta.storageKey) {
+        try {
+          const v = localStorage.getItem(meta.storageKey);
+          if (v && String(v).trim()) return { available: true, demo: false, keyName, reason: 'local-storage' };
+        } catch (e) { /* ignore */ }
       }
+      return { available: false, demo: true, keyName, reason: 'key-missing' };
     }
-    slots.forEach(function (slot) {
-      if (!slot.el) return;
-      const status = computeStatus(slot.id);
-      if (status.demo) applyDemoRender(slot.id, slot.el, opts);
-      else removeDemoRender(slot.id, slot.el);
-    });
-  }
 
-  return {
-    PLUGIN_KEYS: PLUGIN_KEYS,
-    DEMO_BADGE_CLASS: DEMO_BADGE_CLASS,
-    DEMO_BADGE_LABEL: DEMO_BADGE_LABEL,
-    computeStatus: computeStatus,
-    applyDemoRender: applyDemoRender,
-    removeDemoRender: removeDemoRender,
-    refresh: refresh,
-    // Phase 13.7 — expose the badge click handler so PluginsPresenter.js
-    // can wire the same routing on its yellow div.plugin-status chip
-    // (which doesn't use the .plugin-demo-badge class). Returning the
-    // string from a getter keeps the handler logic in one place.
-    getBadgeClickHandler: getBadgeClickHandler,
-    // Phase-13-naming alias — AstroEventsService.js:150 comment
-    // references `PluginKeyAvailability.applyUnavailableToCard`. Keep
-    // both names exported so future code can wire the helper without
-    // the original method name drifting from the comment.
-    applyUnavailableToCard: applyDemoRender
-  };
-})();// Phase 13.7 — Universal badge click-handler string. Exposed so the
+    /**
+     * Apply demo-mode rendering to a card: prepend a DEMO badge to the
+     * summary wrapper and toggle `.plugin-demo` class on the root. If the
+     * key is actually configured, this is a no-op (clears any prior
+     * demo state). Idempotent — safe to call on every re-render.
+     *
+     * @param {string} pluginId
+     * @param {HTMLElement} cardEl
+     * @param {Object} [options]
+     * @param {string} [options.tooltip] - Custom tooltip text
+     * @param {string} [options.label]   - Override the default 'DEMO' label
+     * @param {string} [options.icon]    - Override the default 🎭 emoji
+     */
+    function applyDemoRender(pluginId, cardEl, options) {
+      if (!cardEl) return;
+      const status = computeStatus(pluginId);
+      if (status.available) {
+        removeDemoRender(pluginId, cardEl);
+        return;
+      }
+      cardEl.classList.add('plugin-demo');
+      // Phase 13.5 cleanup — strip any Phase 12 / 13 `.api-key-missing-*`
+      // class the older pipelines painted on this same card. We scan
+      // classList at apply time (vs. a static string list) so a future
+      // plugin adopting the same convention is automatically cleaned up
+      // — important because those rules use `!important` on
+      // `background-image` and would otherwise mask the demo treatment.
+      // The lifecycle is one-way: removeDemoRender does NOT restore the
+      // gray-out class — Phase 12 re-applies it on its next draw if the
+      // response still doesn't carry a key, so the simpler lifecycle
+      // is correct.
+      Array.from(cardEl.classList).forEach(function (cls) {
+        if (cls.indexOf('api-key-missing-') === 0) cardEl.classList.remove(cls);
+      });
+      const badgeId = 'plugin-demo-badge-' + pluginId;
+      if (cardEl.querySelector('#' + badgeId)) return;
+      const opts = options || {};
+      // Phase 13.7 — extend the target chain to include .pref-tile-title
+      // so the plugin tile inside Component_Preferences.html receives the
+      // same DEMO badge as the dashboard cards. Order matters: the
+      // pref-tile-title sits adjacent to the boilerplate pref-tile-name
+      // span and is the safest injection point (won't truncate the icon
+      // or the title). The dashboard-card summary-wrapper is still the
+      // preferred path so existing card layouts are untouched.
+      const target = cardEl.querySelector('.summary-wrapper')
+        || cardEl.querySelector('.pref-tile-title')
+        || cardEl.querySelector('.map-header h3')
+        || cardEl;
+      const badge = document.createElement('span');
+      badge.id = badgeId;
+      badge.className = DEMO_BADGE_CLASS;
+      badge.setAttribute('role', 'status');
+      // Phase 13.7 — wire the universal click handler. setAttribute keeps
+      // the routing string out of the innerHTML interpolation so a future
+      // CSP-driven addEventListener binding is still possible. The handler
+      // string comes from getBadgeClickHandler(), so every caller (card
+      // / plugin tile / future surface) shares the same routing.
+      badge.setAttribute('onclick', getBadgeClickHandler());
+      badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
+      badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '🎭') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
+      target.appendChild(badge);
+    }
+
+    // Pre-compute the host container for the map badge so we don't keep
+    // duplicating the selector chain across two callers (applyDemoRender
+    // and refresh). The .map-header h3 ends up appending after the
+    // mode subtitle text — workable but tight; if a future map redesign
+    // splits title/subtitle into separate spans, prefer migrating to
+    // a `.map-title-row` slot rather than re-using h3.
+    function _mapHeaderTarget(cardEl) {
+      return cardEl.querySelector('.summary-wrapper')
+        || cardEl.querySelector('.map-header h3')
+        || cardEl;
+    }
+
+    /**
+     * Reverse of applyDemoRender. Called when a key has been added, either
+     * after API-key save in Preferences or window.__developerEnvApiKeys
+     * bootstrap completes.
+     */
+    function removeDemoRender(pluginId, cardEl) {
+      if (!cardEl) return;
+      cardEl.classList.remove('plugin-demo');
+      const badge = cardEl.querySelector('.plugin-demo-badge');
+      if (badge) badge.remove();
+    }
+
+    /**
+     * Refresh all known plugin card slots. Idempotent. Safe to call after
+     * preferences changes (the existing Component_ApiKeyWarning listens
+     * for `plugin_*` storage events and re-evaluates; PKA does the
+     * same when the apiKeys map mutates).
+     */
+    function refresh(options) {
+      const opts = options || {};
+      const slots = [
+        { id: 'weather', el: document.getElementById('weather-card-id') },
+        { id: 'sky', el: document.getElementById('sky-timeline-card-id') },
+        { id: 'trends', el: document.getElementById('trends-card-id') },
+        { id: 'pitch', el: document.getElementById('pitch-assistant-card-id') },
+        { id: 'map', el: document.getElementById('map-view-modal') }
+      ];
+      // Phase 13.7 — also walk every plugin tile inside the currently-open
+      // Preferences dialog (each pref-tile is rendered with
+      // data-plugin-card="&lt;id>"). Without this scan, the dashboard cards
+      // flip to demo mode on key change but the Preferences tiles stay
+      // stale until the user manually reopens the dialog. Querying once
+      // here is cheap; removeDemoRender's classList tear-down ensures we
+      // don't duplicate badges on subsequent refresh() calls.
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        const prefCards = document.querySelectorAll('[data-plugin-card]');
+        for (let i = 0; i < prefCards.length; i++) {
+          const id = prefCards[i].getAttribute('data-plugin-card');
+          if (id && PLUGIN_KEYS[id]) slots.push({ id: id, el: prefCards[i] });
+        }
+      }
+      slots.forEach(function (slot) {
+        if (!slot.el) return;
+        const status = computeStatus(slot.id);
+        if (status.demo) applyDemoRender(slot.id, slot.el, opts);
+        else removeDemoRender(slot.id, slot.el);
+      });
+    }
+
+    return {
+      PLUGIN_KEYS: PLUGIN_KEYS,
+      DEMO_BADGE_CLASS: DEMO_BADGE_CLASS,
+      DEMO_BADGE_LABEL: DEMO_BADGE_LABEL,
+      computeStatus: computeStatus,
+      applyDemoRender: applyDemoRender,
+      removeDemoRender: removeDemoRender,
+      refresh: refresh,
+      // Phase 13.7 — expose the badge click handler so PluginsPresenter.js
+      // can wire the same routing on its yellow div.plugin-status chip
+      // (which doesn't use the .plugin-demo-badge class). Returning the
+      // string from a getter keeps the handler logic in one place.
+      getBadgeClickHandler: getBadgeClickHandler,
+      // Phase-13-naming alias — AstroEventsService.js:150 comment
+      // references `PluginKeyAvailability.applyUnavailableToCard`. Keep
+      // both names exported so future code can wire the helper without
+      // the original method name drifting from the comment.
+      applyUnavailableToCard: applyDemoRender
+    };
+  })();// Phase 13.7 — Universal badge click-handler string. Exposed so the
   // PluginsPresenter.js path (which renders a DIFFERENT chip shape \u2014 a
   // div.plugin-status, not the &lt;span class="plugin-demo-badge"> created
   // by applyDemoRender) can wire the same target behaviour (open API
@@ -10588,338 +10595,329 @@ window.PluginKeyAvailability = (function () {
       // apply time (see getBadgeClickHandler) — the cursor is the
       // visual contract that tells the user "you can click this".
       '.plugin-demo-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;background:rgba(241,196,15,0.18);color:#f1c40f;padding:2px 7px;border-radius:4px;font-weight:800;letter-spacing:0.5px;border:1px solid rgba(241,196,15,0.4);vertical-align:middle;text-transform:uppercase;margin-left:8px;cursor:pointer;user-select:none;transition:transform 0.15s ease,background 0.15s ease}' +
-    '.plugin-demo-badge:hover{background:rgba(241,196,15,0.28);transform:translateY(-1px)}' +
-    '.plugin-demo-badge-icon{font-size:11px;line-height:1}' +
-    '.plugin-demo{position:relative}' +
-    '.plugin-demo[data-plugin-demo-dim="true"]>[class*="summary-icon"],.plugin-demo[data-plugin-demo-dim="true"]>.map-header>h3{filter:grayscale(0.15) brightness(0.95)}';
-  // Append to &lt;head> if available, else fallback to &lt;body>. Both
-  // surfaces accept &lt;style> blocks; the fallback avoids the silent
-  // failure the previous implementation swallowed with try/catch.
-  (document.head || document.body || document.documentElement).appendChild(style);
-})();
+      '.plugin-demo-badge:hover{background:rgba(241,196,15,0.28);transform:translateY(-1px)}' +
+      '.plugin-demo-badge-icon{font-size:11px;line-height:1}' +
+      '.plugin-demo{position:relative}' +
+      '.plugin-demo[data-plugin-demo-dim="true"]>[class*="summary-icon"],.plugin-demo[data-plugin-demo-dim="true"]>.map-header>h3{filter:grayscale(0.15) brightness(0.95)}';
+    // Append to &lt;head> if available, else fallback to &lt;body>. Both
+    // surfaces accept &lt;style> blocks; the fallback avoids the silent
+    // failure the previous implementation swallowed with try/catch.
+    (document.head || document.body || document.documentElement).appendChild(style);
+  })();
 
-// Helper to convert hex to RGB for rgba() colors
-function hexToRgb(hex) {
-  const bigint = parseInt(hex.slice(1), 16);
-  const r = (bigint >> 16) & 255;
-  const g = (bigint >> 8) & 255;
-  const b = bigint & 255;
-  return `${r},${g},${b}`;
-}
-window.globalHexToRgb = hexToRgb;
-
-const globalGearUtils = {
-  normalize(s) {
-    if (!s) return "";
-    return s.toString()
-      .replace(/<[^>]*>?/gm, '') // Strip HTML tags
-      .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
-      .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
-      .replace(/\s+/g, ' ') // Collapse extra whitespace
-      .trim()
-      .toLowerCase();
+  // Helper to convert hex to RGB for rgba() colors
+  function hexToRgb(hex) {
+    const bigint = parseInt(hex.slice(1), 16);
+    const r = (bigint >> 16) & 255;
+    const g = (bigint >> 8) & 255;
+    const b = bigint & 255;
+    return `${r},${g},${b}`;
   }
-};
-window.globalGearUtils = globalGearUtils; // Expose globally
+  window.globalHexToRgb = hexToRgb;
 
-// window.ADVENTURE_IMAGES is now derived from the canonical
-// `window.UNSPLASH_ASSETS.adventures` sub-array via
-// `inlineUnsplashAssetsConfig` in server/build-legacy-pipeline.js
-// (Phase 6a §2.3 extension). The underlying SOT sits in
-// fixtures/unsplash-assets.json5 and the build pipeline emits the
-// derived flat-URL global immediately after the canonical emit so
-// the existing `ADVENTURE_IMAGES[Math.floor(Math.random() * N)]`
-// consumer contract continues to work unchanged.
+  const globalGearUtils = {
+    normalize(s) {
+      if (!s) return "";
+      return s.toString()
+        .replace(/<[^>]*>?/gm, '') // Strip HTML tags
+        .replace(/[\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF]/g, '') // Strip Emojis
+        .replace(/\b(ul|ultra-light|ultralight|technical|standard|extra|heavy duty|heavy|light|thin|thick)\b/gi, '') // Strip UL modifiers
+        .replace(/\s+/g, ' ') // Collapse extra whitespace
+        .trim()
+        .toLowerCase();
+    }
+  };
+  window.globalGearUtils = globalGearUtils; // Expose globally
 
-window.MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
+  // window.ADVENTURE_IMAGES is now derived from the canonical
+  // `window.UNSPLASH_ASSETS.adventures` sub-array via
+  // `inlineUnsplashAssetsConfig` in server/build-legacy-pipeline.js
+  // (Phase 6a §2.3 extension). The underlying SOT sits in
+  // fixtures/unsplash-assets.json5 and the build pipeline emits the
+  // derived flat-URL global immediately after the canonical emit so
+  // the existing `ADVENTURE_IMAGES[Math.floor(Math.random() * N)]`
+  // consumer contract continues to work unchanged.
 
-function globalGetSeasonFromMonth(m) {
-  if (m >= 2 && m <= 4) return "Spring 🌸";
-  if (m >= 5 && m <= 7) return "Summer ☀️";
-  if (m >= 8 && m <= 10) return "Autumn 🍂";
-  return "Winter ❄️";
-}
-window.globalGetSeasonFromMonth = globalGetSeasonFromMonth;
+  window.MISSION_TAGS = ['Fastpacking', 'Biking', 'Hunting', 'Fishing', 'Photography', 'Trail Running', 'Climbing', 'Backpacking', 'Solo', 'Winter', 'Summmit', 'Discovery', 'Training'];
 
-function globalIsValidUrl(string) {
-  if (!string || string.trim() === "") return true;
-  try {
-    const url = new URL(string);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch (_) {
-    return false;
+  function globalGetSeasonFromMonth(m) {
+    if (m >= 2 && m <= 4) return "Spring 🌸";
+    if (m >= 5 && m <= 7) return "Summer ☀️";
+    if (m >= 8 && m <= 10) return "Autumn 🍂";
+    return "Winter ❄️";
   }
-}
-window.globalIsValidUrl = globalIsValidUrl;
+  window.globalGetSeasonFromMonth = globalGetSeasonFromMonth;
 
-// Thematic colors for Journal sections (not directly tied to gear categories)
-window.globalUISectionColors = {
-  'blue': '#3498db',
-  'purple': '#9b59b6',
-  'yellow': '#f1c40f',
-  'red': '#e74c3c',
-  'green': '#2ecc71',
-  'orange': '#e67e22',
-  'violet': '#8b5cf6',
-  'gray': '#95a5a6',
-  'darkblue': '#1c4595',
-  'darkred': '#c0392b'
-};
-
-function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
-  const c = (condition || "").toLowerCase();
-  if (c.includes("thunderstorm")) return "⛈️";
-  if (c.includes("rain") || c.includes("drizzle")) return "🌧️";
-  if (c.includes("snow")) return "❄️";
-  if (temp !== null && temp <= 10) return "🧊"; // Prioritize cold visuals
-  if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
-  if (c.includes("cloud")) return "☁️";
-  if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
-  return isNight ? "🌙" : "🌡️";
-}
-window.globalGetWeatherEmoji = globalGetWeatherEmoji;
-
-/**
- * Returns a thematic background image URL based on weather conditions.
- */
-function globalGetWeatherBackground(condition) {
-  // Phase 6a §2.3 extension: weather-hero URLs moved to
-  // `window.UNSPLASH_ASSETS.weatherBackgrounds` (sourced from
-  // fixtures/unsplash-assets.json5 via inlineUnsplashAssetsConfig).
-  // The deep-path read matches the canonical SOT shape rather than
-  // building a flat derived global (preserves P-data taxonomy
-  // throughout the codebase). The closure alias `WB` keeps the
-  // read path compact over 5 condition branches.
-  const WB = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};
-  const cond = (condition || "").toLowerCase();
-  if (cond.includes("rain")) return WB.rain || WB.default || '';
-  if (cond.includes("clear") || cond.includes("sun")) return WB.clear || WB.default || '';
-  if (cond.includes("cloud")) return WB.clouds || WB.default || '';
-  if (cond.includes("fog") || cond.includes("mist")) return WB.fog || WB.default || '';
-  return WB.default || '';
-}
-window.globalGetWeatherBackground = globalGetWeatherBackground;
-
-/**
- * Returns true if the provided weather timestamp is between sunset and sunrise at the location.
- */
-function globalIsNight(w) {
-  if (!w || !w.dt) return false;
-  return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
-}
-window.globalIsNight = globalIsNight;
-window.globalGetWeatherEmoji = globalGetWeatherEmoji;
-
-function globalGetMoonEmoji(p) {
-  if (p < 0.05 || p > 0.95) return "🌑";
-  if (p < 0.2) return "🌒";
-  if (p < 0.3) return "🌓";
-  if (p < 0.45) return "🌔";
-  if (p < 0.55) return "🌕";
-  if (p < 0.7) return "🌖";
-  if (p < 0.8) return "🌗";
-  return "🌘";
-}
-window.globalGetMoonEmoji = globalGetMoonEmoji;
-
-/**
- * Centralized State Resolver: Unifies trip logic (Mock, Finished, Locked, etc.)
- * into a single source of truth for the entire UI.
- */
-window.globalTripStateResolver = {
-  resolve(r, options = {}) {
-    if (!r) return null;
-
-    const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-    const isFinished = !!options.isPastLog || (window.isMissionCompleted === true);
-    const isDashboard = !!options.isDashboard;
-    // Locked state for editing (Drafts on Dashboard are still editable)
-    const isLocked = isDashboard || !!r.deployedAt || (window.isMissionLocked === true) || isFinished;
-
-    const isCritical = r.briefing?.severityColor === 'severe';
-    const startIdx = parseInt(r.startDate || 0);
-    const status = r.briefing?.missionStatus || { isLive: true, label: 'ACTIVE' };
-    const isLockedState = !isFinished && (!!r.deployedAt || (window.isMissionLocked === true));
-
-    // Trip Data Context
-    const location = r.weather?.location || r.cityInput || "Location Unknown";
-    const activity = r.activity || "Adventure";
-    const intensityIndicator = r.briefing?.intensityIndicator || "";
-    const scoreValue = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
-    const scoreColor = r.briefing?.score?.color || 'rgba(255,255,255,0.2)';
-    const activityIcon = r.briefing?.activityIcon || '🥾';
-    const timestamp = r.timestamp || Date.now();
-
-    return {
-      isMock, isFinished, isLocked, isCritical, startIdx, status, isLockedState,
-      location, activity, intensityIndicator, scoreValue, scoreColor, activityIcon,
-      timestamp,
-      isUpcoming: !status.isLive && !isFinished && !isLockedState
-    };
-  }
-};
-
-// Environment Utilities for consistent naming and calculations
-window.EnvironmentUtils = {
-  /**
-   * Standard math for calculating lunar phase (0-1) from a unix timestamp.
-   */
-  calculateMoonPhase: function(dt) {
-    return (dt % 2551443) / 2551443;
-  },
-
-  getMoonPhaseName: function(p) {
-    if (p < 0.05 || p > 0.95) return "New Moon";
-    if (p < 0.2) return "Waxing Crescent";
-    if (p < 0.3) return "First Quarter";
-    if (p < 0.45) return "Waxing Gibbous";
-    if (p < 0.55) return "Full Moon";
-    if (p < 0.7) return "Waning Gibbous";
-    if (p < 0.8) return "Last Quarter";
-    return "Waning Crescent";
-  },
-  // Add other environment-related utilities here as needed
-  getEventIcon: function(type) {
-    switch(type) {
-      case 'meteor': return '🌠';
-      case 'neo': return '☄️';
-      case 'eclipse': return '🌗';
-      case 'planet': return '🪐';
-      case 'moon': return '🌙';
-      default: return '🌟';
+  function globalIsValidUrl(string) {
+    if (!string || string.trim() === "") return true;
+    try {
+      const url = new URL(string);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch (_) {
+      return false;
     }
   }
-};
+  window.globalIsValidUrl = globalIsValidUrl;
 
+  // Thematic colors for Journal sections (not directly tied to gear categories)
+  window.globalUISectionColors = {
+    'blue': '#3498db',
+    'purple': '#9b59b6',
+    'yellow': '#f1c40f',
+    'red': '#e74c3c',
+    'green': '#2ecc71',
+    'orange': '#e67e22',
+    'violet': '#8b5cf6',
+    'gray': '#95a5a6',
+    'darkblue': '#1c4595',
+    'darkred': '#c0392b'
+  };
 
-
-/**
- * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
- */
-function globalGetSlotSeverity(slot, isHighIntensity) {
-  if (!slot) return null;
-  const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
-  const f = parseInt(slot.feel.toString().replace('°C', ''));
-  const T = APP_CONFIG;
-  let reasons = [], severity = 0;
-
-  if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
-    severity = 2;
-    if (r >= T.RAIN_CRITICAL) reasons.push("⛈️ Heavy Rain");
-    if (w >= T.WIND_CRITICAL) reasons.push("🚩 High Wind");
-    if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push("🥵 Extreme Heat");
-    if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push("🧊 Freezing");
-  } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
-    severity = 1;
-    if (r >= T.RAIN_ADVISORY) reasons.push("🌧️ Rain");
-    if (w >= T.WIND_ADVISORY) reasons.push("💨 Breezy");
-    if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push("❄️ Chill");
-    if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push("🌡️ Warm");
+  function globalGetWeatherEmoji(condition, isNight = false, temp = null) {
+    const c = (condition || "").toLowerCase();
+    if (c.includes("thunderstorm")) return "⛈️";
+    if (c.includes("rain") || c.includes("drizzle")) return "🌧️";
+    if (c.includes("snow")) return "❄️";
+    if (temp !== null && temp <= 10) return "🧊"; // Prioritize cold visuals
+    if (c.includes("clear") || c.includes("sun")) return isNight ? "🌙" : "☀️";
+    if (c.includes("cloud")) return "☁️";
+    if (c.includes("mist") || c.includes("fog") || c.includes("haze")) return "🌫️";
+    return isNight ? "🌙" : "🌡️";
   }
-  return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
-}
-window.globalGetSlotSeverity = globalGetSlotSeverity;
+  window.globalGetWeatherEmoji = globalGetWeatherEmoji;
 
-/**
- * Calculates the breakdown of base, consumable, and worn weights from a list of items.
- * @param {Array&lt;Object>} totalList - The list of all items with weight, isWorn, and isConsumable properties.
- * @returns {{base: number, consumable: number, worn: number}} - The calculated weight breakdown.
- */
-function globalCalculateWeightBreakdown(totalList) {
-  let baseWeight = 0;
-  let consumableWeight = 0;
-  let wornWeight = 0;
-
-  if (totalList) {
-    totalList.forEach(item => {
-      const w = parseFloat(item.weight || 0);
-      if (item.isWorn) wornWeight += w;
-      else if (item.isConsumable) consumableWeight += w;
-      else baseWeight += w;
-    });
+  /**
+   * Returns a thematic background image URL based on weather conditions.
+   */
+  function globalGetWeatherBackground(condition) {
+    // Phase 6a §2.3 extension: weather-hero URLs moved to
+    // `window.UNSPLASH_ASSETS.weatherBackgrounds` (sourced from
+    // fixtures/unsplash-assets.json5 via inlineUnsplashAssetsConfig).
+    // The deep-path read matches the canonical SOT shape rather than
+    // building a flat derived global (preserves P-data taxonomy
+    // throughout the codebase). The closure alias `WB` keeps the
+    // read path compact over 5 condition branches.
+    const WB = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};
+    const cond = (condition || "").toLowerCase();
+    if (cond.includes("rain")) return WB.rain || WB.default || '';
+    if (cond.includes("clear") || cond.includes("sun")) return WB.clear || WB.default || '';
+    if (cond.includes("cloud")) return WB.clouds || WB.default || '';
+    if (cond.includes("fog") || cond.includes("mist")) return WB.fog || WB.default || '';
+    return WB.default || '';
   }
-  return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
-}
-window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
-// Phase 8g — first `globalShowErrorOverlay` declaration below (the
-// "basic" form at the original line 1036) was removed in the DRY audit:
-// sloppy-mode shadowing already silenced it at runtime, and the
-// canonical role-aware rendering below covers both dev and user
-// branches. See ARCHITECTURE.md §9.5 row 8g. Body collapsed: 14
-// lines of dead duplicate deleted, behaviour unchanged.
-function globalHandleGlobalError(err) {
-  isProcessing = false;
-  // Granular fast-hide on failure so the user sees the error overlay
-  // immediately rather than after a 450ms safety delay.
-  if (typeof globalHideLoader === 'function') {
-    globalHideLoader({ skipMinDelay: true });
-  } else {
-    const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
+  window.globalGetWeatherBackground = globalGetWeatherBackground;
+
+  /**
+   * Returns true if the provided weather timestamp is between sunset and sunrise at the location.
+   */
+  function globalIsNight(w) {
+    if (!w || !w.dt) return false;
+    return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
   }
+  window.globalIsNight = globalIsNight;
+  window.globalGetWeatherEmoji = globalGetWeatherEmoji;
 
-  // Re-enable Start Planning button if error occurred during initiation
-  const planBtn = document.querySelector('#step-3 .nav-buttons button:last-child');
-  if (planBtn) planBtn.disabled = false;
+  function globalGetMoonEmoji(p) {
+    if (p < 0.05 || p > 0.95) return "🌑";
+    if (p < 0.2) return "🌒";
+    if (p < 0.3) return "🌓";
+    if (p < 0.45) return "🌔";
+    if (p < 0.55) return "🌕";
+    if (p < 0.7) return "🌖";
+    if (p < 0.8) return "🌗";
+    return "🌘";
+  }
+  window.globalGetMoonEmoji = globalGetMoonEmoji;
 
-  const miniLoader = document.getElementById('loadout-mini-loader');
-  if (miniLoader) miniLoader.classList.add('hidden');
-  globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
-}
-window.globalHandleGlobalError = globalHandleGlobalError;
+  /**
+   * Centralized State Resolver: Unifies trip logic (Mock, Finished, Locked, etc.)
+   * into a single source of truth for the entire UI.
+   */
+  window.globalTripStateResolver = {
+    resolve(r, options = {}) {
+      if (!r) return null;
 
-// Phase — feature: critical-error dialog now branches on user role.
-// globalShowErrorOverlay (defined immediately above) is the renderer;
-// this file keeps a mirror so the canonical path works even when
-// Global_Core is loaded as the primary shell (mission control center).
-// The dev/user DIV here matches Component_Error.html's intent — keep
-// both in sync when this block is touched. The static HTML container
-// `#error-overlay` + `#report-bug-modal` previously lived in
-// Component_Error.html and are now imperatively mounted through the
-// canonical shared-modal subsystem (globalShowSharedModal with stable
-// ids `smc-server-error` + `smc-report-bug`).
-//
-// Phase 6a §4 — inverted the dev default. Previously required
-// `isDeveloper === true`; now defaults to DEV mode unless we have a
-// POSITIVE `isDeveloper === false` confirmation. Mirror of the
-// Client_System.html change — production-debug sessions no longer
-// lose the stack trace + COPY ERROR + CLEAR CACHE when the /api/auth/
-// check RPC hasn't resolved yet.
-//
-// Phase 17 + Phase 50: dialog now mounts through globalShowSharedModal.
-// See js/shared-modal/core.mjs for the canonical mount/stack/ESC contract.
-// Adds focus-trap + ESC + stack badge affordances; idempotent re-open
-// via stable ids. Z-index 100040 derives from stack position
-// (Phase 51 PR-N10 layering convention — Styles.html z-index registry).
-//
-// Trade-off + intentional non-change notes live in the
-// Client_System.html mirror; this is a 1:1 mirror so we don't repeat.
-function globalShowErrorOverlay(r) {
-  // Default-dev: see Client_System.html mirror for the full rationale.
-  const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
-  const errMsg = r.error || "Unknown Error";
-  const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-  const snippetTxt = r.snippet || "// No code snippet available.";
-  const stackTxt = r.stack || "No stack trace available.";
+      const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+      const isFinished = !!options.isPastLog || (window.isMissionCompleted === true);
+      const isDashboard = !!options.isDashboard;
+      // Locked state for editing (Drafts on Dashboard are still editable)
+      const isLocked = isDashboard || !!r.deployedAt || (window.isMissionLocked === true) || isFinished;
 
-  // Body content. Internal ids (error-msg, error-dev-details,
-  // error-dev-buttons, error-user-buttons) are scoped by the
-  // `#smc-server-error` ancestor selector at lookup time so they
-  // don't collide with anything else in the document. The legacy
-  // `.error-box` CSS prescription is preserved by wrapping the body
-  // in a `.error-box` div, which keeps the red border + readable
-  // developer-bucket `&lt;pre>` formatting without duplicating the
-  // (now-deprecated) `#error-overlay` rules.
-  const bodyHtml = `
-      <!-- Inner card. We keep the legacy `.error-box` class so the
-           existing Styles.html `.error-box pre` rule continues to
-           paint the dev-bucket stack-trace `&lt;pre>` blocks in
-           red-on-black without copy-paste. We override the
-           redundant background/border/padding/box-shadow inline
-           because `.smc-body` already provides 20px padding +
-           `.shared-modal-card` provides its own gradient chrome;
-           stacking creates a doubled gutter that's hard to read.
-           Mirror of Client_System.html — keep in sync. -->
+      const isCritical = r.briefing?.severityColor === 'severe';
+      const startIdx = parseInt(r.startDate || 0);
+      const status = r.briefing?.missionStatus || { isLive: true, label: 'ACTIVE' };
+      const isLockedState = !isFinished && (!!r.deployedAt || (window.isMissionLocked === true));
+
+      // Trip Data Context
+      const location = r.weather?.location || r.cityInput || "Location Unknown";
+      const activity = r.activity || "Adventure";
+      const intensityIndicator = r.briefing?.intensityIndicator || "";
+      const scoreValue = (r.briefing?.score?.value !== undefined) ? r.briefing.score.value : '--';
+      const scoreColor = r.briefing?.score?.color || 'rgba(255,255,255,0.2)';
+      const activityIcon = r.briefing?.activityIcon || '🥾';
+      const timestamp = r.timestamp || Date.now();
+
+      return {
+        isMock, isFinished, isLocked, isCritical, startIdx, status, isLockedState,
+        location, activity, intensityIndicator, scoreValue, scoreColor, activityIcon,
+        timestamp,
+        isUpcoming: !status.isLive && !isFinished && !isLockedState
+      };
+    }
+  };
+
+  // Environment Utilities for consistent naming and calculations
+  window.EnvironmentUtils = {
+    /**
+     * Standard math for calculating lunar phase (0-1) from a unix timestamp.
+     */
+    calculateMoonPhase: function (dt) {
+      return (dt % 2551443) / 2551443;
+    },
+
+    getMoonPhaseName: function (p) {
+      if (p < 0.05 || p > 0.95) return "New Moon";
+      if (p < 0.2) return "Waxing Crescent";
+      if (p < 0.3) return "First Quarter";
+      if (p < 0.45) return "Waxing Gibbous";
+      if (p < 0.55) return "Full Moon";
+      if (p < 0.7) return "Waning Gibbous";
+      if (p < 0.8) return "Last Quarter";
+      return "Waning Crescent";
+    },
+    // Add other environment-related utilities here as needed
+    getEventIcon: function (type) {
+      switch (type) {
+        case 'meteor': return '🌠';
+        case 'neo': return '☄️';
+        case 'eclipse': return '🌗';
+        case 'planet': return '🪐';
+        case 'moon': return '🌙';
+        default: return '🌟';
+      }
+    }
+  };
+
+
+
+  /**
+   * Client-side Severity Logic (SRP: Matches server-side thresholds for UI consistency)
+   */
+  function globalGetSlotSeverity(slot, isHighIntensity) {
+    if (!slot) return null;
+    const t = parseInt(slot.temp), w = parseInt(slot.wind), r = parseInt(slot.rain);
+    const f = parseInt(slot.feel.toString().replace('°C', ''));
+    const T = APP_CONFIG;
+    let reasons = [], severity = 0;
+
+    if (w >= T.WIND_CRITICAL || r >= T.RAIN_CRITICAL || t >= T.THERMAL_CRITICAL_HIGH || t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) {
+      severity = 2;
+      if (r >= T.RAIN_CRITICAL) reasons.push("⛈️ Heavy Rain");
+      if (w >= T.WIND_CRITICAL) reasons.push("🚩 High Wind");
+      if (t >= T.THERMAL_CRITICAL_HIGH) reasons.push("🥵 Extreme Heat");
+      if (t <= T.THERMAL_CRITICAL_LOW || f <= T.THERMAL_FEEL_LOW) reasons.push("🧊 Freezing");
+    } else if (w >= T.WIND_ADVISORY || r >= T.RAIN_ADVISORY || t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW || (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL)) {
+      severity = 1;
+      if (r >= T.RAIN_ADVISORY) reasons.push("🌧️ Rain");
+      if (w >= T.WIND_ADVISORY) reasons.push("💨 Breezy");
+      if (t < T.THERMAL_ADVISORY_LOW || f < T.THERMAL_ADVISORY_LOW) reasons.push("❄️ Chill");
+      if (isHighIntensity ? t >= T.THERMAL_ADVISORY_HIGH_INTENSITY : t >= T.THERMAL_ADVISORY_HIGH_NORMAL) reasons.push("🌡️ Warm");
+    }
+    return severity > 0 ? { severity, reason: reasons.join(" + ") } : null;
+  }
+  window.globalGetSlotSeverity = globalGetSlotSeverity;
+
+  /**
+   * Calculates the breakdown of base, consumable, and worn weights from a list of items.
+   * @param {Array&lt;Object>} totalList - The list of all items with weight, isWorn, and isConsumable properties.
+   * @returns {{base: number, consumable: number, worn: number}} - The calculated weight breakdown.
+   */
+  function globalCalculateWeightBreakdown(totalList) {
+    let baseWeight = 0;
+    let consumableWeight = 0;
+    let wornWeight = 0;
+
+    if (totalList) {
+      totalList.forEach(item => {
+        const w = parseFloat(item.weight || 0);
+        if (item.isWorn) wornWeight += w;
+        else if (item.isConsumable) consumableWeight += w;
+        else baseWeight += w;
+      });
+    }
+    return { base: baseWeight, consumable: consumableWeight, worn: wornWeight };
+  }
+  window.globalCalculateWeightBreakdown = globalCalculateWeightBreakdown;
+  // Phase 8g — first `globalShowErrorOverlay` declaration below (the
+  // "basic" form at the original line 1036) was removed in the DRY audit:
+  // sloppy-mode shadowing already silenced it at runtime, and the
+  // canonical role-aware rendering below covers both dev and user
+  // branches. See ARCHITECTURE.md §9.5 row 8g. Body collapsed: 14
+  // lines of dead duplicate deleted, behaviour unchanged.
+  function globalHandleGlobalError(err) {
+    isProcessing = false;
+    // Granular fast-hide on failure so the user sees the error overlay
+    // immediately rather than after a 450ms safety delay.
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
+
+    // Re-enable Start Planning button if error occurred during initiation
+    const planBtn = document.querySelector('#step-3 .nav-buttons button:last-child');
+    if (planBtn) planBtn.disabled = false;
+
+    const miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) miniLoader.classList.add('hidden');
+    globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+  }
+  window.globalHandleGlobalError = globalHandleGlobalError;
+
+  // Phase — feature: critical-error dialog now branches on user role.
+  // globalShowErrorOverlay (defined immediately above) is the renderer;
+  // this file keeps a mirror so the canonical path works even when
+  // Global_Core is loaded as the primary shell (mission control center).
+  // The dev/user DIV here matches Component_Error.html's intent — keep
+  // both in sync when this block is touched. The static HTML container
+  // `#error-overlay` + `#report-bug-modal` previously lived in
+  // Component_Error.html and are now imperatively mounted through the
+  // canonical shared-modal subsystem (globalShowSharedModal with stable
+  // ids `smc-server-error` + `smc-report-bug`).
+  //
+  // Phase 6a §4 — inverted the dev default. Previously required
+  // `isDeveloper === true`; now defaults to DEV mode unless we have a
+  // POSITIVE `isDeveloper === false` confirmation. Mirror of the
+  // Client_System.html change — production-debug sessions no longer
+  // lose the stack trace + COPY ERROR + CLEAR CACHE when the /api/auth/
+  // check RPC hasn't resolved yet.
+  //
+  // Phase 17 + Phase 50: dialog now mounts through globalShowSharedModal.
+  // See js/shared-modal/core.mjs for the canonical mount/stack/ESC contract.
+  // Adds focus-trap + ESC + stack badge affordances; idempotent re-open
+  // via stable ids. Z-index 100040 derives from stack position
+  // (Phase 51 PR-N10 layering convention — Styles.html z-index registry).
+  //
+  // Trade-off + intentional non-change notes live in the
+  // Client_System.html mirror; this is a 1:1 mirror so we don't repeat.
+  function globalShowErrorOverlay(r) {
+    // Default-dev: see Client_System.html mirror for the full rationale.
+    const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+    const errMsg = r.error || "Unknown Error";
+    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    const snippetTxt = r.snippet || "// No code snippet available.";
+    const stackTxt = r.stack || "No stack trace available.";
+
+    // Body content. Internal ids (error-msg, error-dev-details,
+    // error-dev-buttons, error-user-buttons) are scoped by the
+    // `#smc-server-error` ancestor selector at lookup time so they
+    // don't collide with anything else in the document. The legacy
+    // `.error-box` CSS prescription is preserved by wrapping the body
+    // in a `.error-box` div, which keeps the red border + readable
+    // developer-bucket `&lt;pre>` formatting without duplicating the
+    // (now-deprecated) `#error-overlay` rules.
+    const bodyHtml = `      
       <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
         <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
 
@@ -10944,53 +10942,53 @@ function globalShowErrorOverlay(r) {
         </div>
       </div>`;
 
-  if (typeof window.globalShowSharedModal !== 'function') {
-    console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-    alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
-    return;
-  }
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
+      alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+      return;
+    }
 
-  globalShowSharedModal({
-    id: 'smc-server-error',
-    icon: '🚨',
-    title: 'SERVER ERROR',
-    // noBackdropClose: server errors must demand explicit dismissal
-    // (button / ESC) so a stray mouse click outside the card never
-    // drops the diagnostic context mid-investigation. ESC still
-    // closes via the global keydown handler. No-op modal flag
-    // defined in js/shared-modal/core.mjs:globalShowSharedModal.
-    noBackdropClose: true,
-    bodyHtml: bodyHtml,
-    fullscreen: false
-  });
+    globalShowSharedModal({
+      id: 'smc-server-error',
+      icon: '🚨',
+      title: 'SERVER ERROR',
+      // noBackdropClose: server errors must demand explicit dismissal
+      // (button / ESC) so a stray mouse click outside the card never
+      // drops the diagnostic context mid-investigation. ESC still
+      // closes via the global keydown handler. No-op modal flag
+      // defined in js/shared-modal/core.mjs:globalShowSharedModal.
+      noBackdropClose: true,
+      bodyHtml: bodyHtml,
+      fullscreen: false
+    });
 
-  if (typeof globalHideLoader === 'function') {
-    globalHideLoader({ skipMinDelay: true });
-  } else {
-    const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
   }
-}
-window.globalShowErrorOverlay = globalShowErrorOverlay;
+  window.globalShowErrorOverlay = globalShowErrorOverlay;
 
-/**
- * Phase — feature: critical-error dialog Report Bug path. Mirror of
- * Client_System.html's dialog opener + submit handler so the report-bug
- * button wired by the (now-imperatively-mounted) smc-server-error
- * modal is reachable even when Global_Core.html is loaded without
- * Client_System.html (legacy landing-page bootstraps). Uses the
- * existing /api/feedback endpoint with type='bug'. 401 responses
- * surface an explicit toast so the user understands why the report
- * didn't submit; success closes the modal but leaves the underlying
- * smc-server-error mounted so the user can still copy/reload.
- */
-function globalShowReportBugDialog(errorContext) {
-  if (typeof window.globalShowSharedModal !== 'function') {
-    console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
-    alert('Report Bug dialog unavailable. Please reload and try again.');
-    return;
-  }
-  const bodyHtml = `
+  /**
+   * Phase — feature: critical-error dialog Report Bug path. Mirror of
+   * Client_System.html's dialog opener + submit handler so the report-bug
+   * button wired by the (now-imperatively-mounted) smc-server-error
+   * modal is reachable even when Global_Core.html is loaded without
+   * Client_System.html (legacy landing-page bootstraps). Uses the
+   * existing /api/feedback endpoint with type='bug'. 401 responses
+   * surface an explicit toast so the user understands why the report
+   * didn't submit; success closes the modal but leaves the underlying
+   * smc-server-error mounted so the user can still copy/reload.
+   */
+  function globalShowReportBugDialog(errorContext) {
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
+      alert('Report Bug dialog unavailable. Please reload and try again.');
+      return;
+    }
+    const bodyHtml = `
       <!-- Same chrome-override rationale as smc-server-error:
            shared-modal-card provides padding/gradient chrome,
            so inner .error-box only needs the .error-box pre
@@ -11008,280 +11006,279 @@ function globalShowReportBugDialog(errorContext) {
           <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; flex:1; margin:0;">SUBMIT REPORT</button>
         </div>
       </div>`;
-  globalShowSharedModal({
-    id: 'smc-report-bug',
-    icon: '🐛',
-    title: 'REPORT A BUG',
-    bodyHtml: bodyHtml,
-    fullscreen: false
-  });
-  setTimeout(function () {
-    var ta = document.querySelector('#smc-report-bug #report-bug-text');
-    if (ta) {
-      ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
-      try { ta.focus(); } catch (_) {}
-    }
-  }, 60);
-}
-window.globalShowReportBugDialog = globalShowReportBugDialog;
-
-/**
- * Collects the current error message text (used by the user-bucket
- * "REPORT BUG" button on smc-server-error to forward just the
- * user-facing error, no stack trace). Mirror of Client_System.html
- * helper — both files define this because the whole dialog stays in
- * its own realm (no cross-realm lookup).
- */
-function globalCollectErrorMessage() {
-  const el = document.querySelector('#smc-server-error #error-msg');
-  return el ? el.innerText : '';
-}
-window.globalCollectErrorMessage = globalCollectErrorMessage;
-
-function globalCollectErrorContext() {
-  const root = document.querySelector('#smc-server-error');
-  if (!root) return '';
-  const get = function (id) {
-    const el = root.querySelector('#' + id);
-    return el ? el.innerText : '';
-  };
-  return [
-    'Message: ' + get('error-msg'),
-    'Location: ' + get('error-loc'),
-    '\nFailing snippet:\n' + get('error-snippet'),
-    '\nFull stack:\n' + get('error-stack')
-  ].join('\n');
-}
-window.globalCollectErrorContext = globalCollectErrorContext;
-
-function globalCopyErrorContext() {
-  const ctx = globalCollectErrorContext();
-  if (typeof window.globalCopyToClipboard === 'function') {
-    window.globalCopyToClipboard(ctx, 'Error copied!');
-  }
-}
-window.globalCopyErrorContext = globalCopyErrorContext;
-
-function globalSubmitBugReport() {
-  const textEl = document.querySelector('#smc-report-bug #report-bug-text');
-  const text = textEl ? textEl.value.trim() : '';
-  if (!text) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
-    return;
-  }
-
-  const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
-  const origText = btn ? btn.innerText : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = "SENDING...";
-  }
-
-  fetch('/api/feedback', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, type: 'bug' })
-  })
-  .then(res => {
-    if (btn) { btn.disabled = false; btn.innerText = origText; }
-    if (res.ok) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
-      if (typeof window.globalCloseSharedModal === 'function') {
-        window.globalCloseSharedModal('smc-report-bug');
-      } else {
-        const modal = document.getElementById('smc-report-bug');
-        if (modal) modal.remove();
-      }
-    } else if (res.status === 401) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
-    } else {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
-    }
-  })
-  .catch(_ => {
-    if (btn) { btn.disabled = false; btn.innerText = origText; }
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
-  });
-}
-window.globalSubmitBugReport = globalSubmitBugReport;
-
-// Lean-fallback for escapeHtml — same as Client_System.html. The
-// shared-modal core module (js/shared-modal/core.mjs) defines this
-// on window via Object.assign, but if the module fails to load the
-// regex-based fallback keeps the error overlay rendering. Output is
-// byte-identical for any input that matches the canonical 5-char map.
-if (typeof window.escapeHtml !== 'function') {
-  window.escapeHtml = function (s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    globalShowSharedModal({
+      id: 'smc-report-bug',
+      icon: '🐛',
+      title: 'REPORT A BUG',
+      bodyHtml: bodyHtml,
+      fullscreen: false
     });
-  };
-}
-
-function globalShowToast(message, type = 'info', duration = 3500) {
-  let toast = document.getElementById('app-toast');
-  if (!toast) {
-    toast = document.createElement('div');
-    toast.id = 'app-toast';
-    document.body.appendChild(toast);
+    setTimeout(function () {
+      var ta = document.querySelector('#smc-report-bug #report-bug-text');
+      if (ta) {
+        ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+        try { ta.focus(); } catch (_) { }
+      }
+    }, 60);
   }
+  window.globalShowReportBugDialog = globalShowReportBugDialog;
 
-  // Apply specialized styling based on toast type
-  toast.className = 'toast-notification';
-  if (type === 'ready') toast.classList.add('toast-ready');
-  else if (type === 'success') toast.classList.add('toast-success');
-  else if (type === 'error') toast.classList.add('toast-error');
-
-  toast.innerHTML = `🚀 ${message}`;
-  toast.classList.add('show');
-  // Auto-hide after duration
-  setTimeout(() => toast.classList.remove('show'), duration);
-}
-window.globalShowToast = globalShowToast;
-
-/**
- * Granular loader-progress API for the dashboard overlay.
- * Updates text, sub-text, and progress bar of `#loader` and optionally shows it.
- * Safe to call before the loader DOM is mounted — early calls are queued and
- * flushed on DOMContentLoaded so first-run scripts can stage progress immediately.
- *
- * `globalHideLoader` enforces a minimum display time so fast cache hits don't
- * cause the overlay to flicker on and off; it pairs the existing fade-out
- * transition with a stable visual baseline.
- */
-window._globalLoaderState = {
-  displayedAt: 0,
-  minDurationMs: 450,
-  queue: []
-};
-
-function globalUpdateLoader(percent, message, subMessage, showLoader) {
-  const loaderEl = document.getElementById('loader');
-
-  // Queue calls arriving before the loader DOM is mounted so the first stage
-  // ("Booting Trip Planner…") still appears during the very early boot window.
-  if (!loaderEl) {
-    window._globalLoaderState.queue.push({ percent, message, subMessage, showLoader });
-    return;
+  /**
+   * Collects the current error message text (used by the user-bucket
+   * "REPORT BUG" button on smc-server-error to forward just the
+   * user-facing error, no stack trace). Mirror of Client_System.html
+   * helper — both files define this because the whole dialog stays in
+   * its own realm (no cross-realm lookup).
+   */
+  function globalCollectErrorMessage() {
+    const el = document.querySelector('#smc-server-error #error-msg');
+    return el ? el.innerText : '';
   }
+  window.globalCollectErrorMessage = globalCollectErrorMessage;
 
-  if (typeof message === 'string') {
-    const el = document.getElementById('loader-message');
-    if (el) el.innerText = message;
+  function globalCollectErrorContext() {
+    const root = document.querySelector('#smc-server-error');
+    if (!root) return '';
+    const get = function (id) {
+      const el = root.querySelector('#' + id);
+      return el ? el.innerText : '';
+    };
+    return [
+      'Message: ' + get('error-msg'),
+      'Location: ' + get('error-loc'),
+      '\nFailing snippet:\n' + get('error-snippet'),
+      '\nFull stack:\n' + get('error-stack')
+    ].join('\n');
   }
-  if (typeof subMessage === 'string') {
-    const el = document.getElementById('loader-sub-message');
-    if (el) el.innerText = subMessage;
-  }
-  if (typeof percent === 'number' && !isNaN(percent)) {
-    const el = document.getElementById('main-loader-progress');
-    if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
-  }
+  window.globalCollectErrorContext = globalCollectErrorContext;
 
-  if (showLoader && loaderEl.classList.contains('hidden')) {
-    loaderEl.classList.remove('hidden');
-    loaderEl.classList.remove('loader-fade-out');
-    if (!window._globalLoaderState.displayedAt) {
-      window._globalLoaderState.displayedAt = Date.now();
+  function globalCopyErrorContext() {
+    const ctx = globalCollectErrorContext();
+    if (typeof window.globalCopyToClipboard === 'function') {
+      window.globalCopyToClipboard(ctx, 'Error copied!');
     }
   }
-}
-window.globalUpdateLoader = globalUpdateLoader;
+  window.globalCopyErrorContext = globalCopyErrorContext;
 
-function globalHideLoader(opts) {
-  const loaderEl = document.getElementById('loader');
-  if (!loaderEl) return;
+  function globalSubmitBugReport() {
+    const textEl = document.querySelector('#smc-report-bug #report-bug-text');
+    const text = textEl ? textEl.value.trim() : '';
+    if (!text) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+      return;
+    }
 
-  const options = opts || {};
+    const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
+    const origText = btn ? btn.innerText : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = "SENDING...";
+    }
 
-  // Hardened primitive: always wait two animation frames before any hide
-  // logic so the destination view has been unpainted and composited.
-  // A single rAF runs before the browser has composited; the second rAF
-  // guarantees the destination is on screen before the loader fade starts.
-  // This eliminates the dark-frame gap regardless of which caller (errors,
-  // dashboard render repeat, fast-path nav) drove the hide.
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const currentLoader = document.getElementById('loader');
-      if (!currentLoader) return;
+    fetch('/api/feedback', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, type: 'bug' })
+    })
+      .then(res => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (res.ok) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+          if (typeof window.globalCloseSharedModal === 'function') {
+            window.globalCloseSharedModal('smc-report-bug');
+          } else {
+            const modal = document.getElementById('smc-report-bug');
+            if (modal) modal.remove();
+          }
+        } else if (res.status === 401) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+        } else {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+        }
+      })
+      .catch(_ => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+      });
+  }
+  window.globalSubmitBugReport = globalSubmitBugReport;
 
-      // `skipMinDelay` is reserved for fast paths (errors, top-level nav).
-      // The double-rAF is honored BEFORE the hide so the error overlay or
-      // destination view draws on top in the same frame instead of racing
-      // the fade-out animation.
-      if (options.skipMinDelay) {
-        currentLoader.classList.add('hidden');
-        window._globalLoaderState.displayedAt = 0;
-        return;
+  // Lean-fallback for escapeHtml — same as Client_System.html. The
+  // shared-modal core module (js/shared-modal/core.mjs) defines this
+  // on window via Object.assign, but if the module fails to load the
+  // regex-based fallback keeps the error overlay rendering. Output is
+  // byte-identical for any input that matches the canonical 5-char map.
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    };
+  }
+
+  function globalShowToast(message, type = 'info', duration = 3500) {
+    let toast = document.getElementById('app-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'app-toast';
+      document.body.appendChild(toast);
+    }
+
+    // Apply specialized styling based on toast type
+    toast.className = 'toast-notification';
+    if (type === 'ready') toast.classList.add('toast-ready');
+    else if (type === 'success') toast.classList.add('toast-success');
+    else if (type === 'error') toast.classList.add('toast-error');
+
+    toast.innerHTML = `🚀 ${message}`;
+    toast.classList.add('show');
+    // Auto-hide after duration
+    setTimeout(() => toast.classList.remove('show'), duration);
+  }
+  window.globalShowToast = globalShowToast;
+
+  /**
+   * Granular loader-progress API for the dashboard overlay.
+   * Updates text, sub-text, and progress bar of `#loader` and optionally shows it.
+   * Safe to call before the loader DOM is mounted — early calls are queued and
+   * flushed on DOMContentLoaded so first-run scripts can stage progress immediately.
+   *
+   * `globalHideLoader` enforces a minimum display time so fast cache hits don't
+   * cause the overlay to flicker on and off; it pairs the existing fade-out
+   * transition with a stable visual baseline.
+   */
+  window._globalLoaderState = {
+    displayedAt: 0,
+    minDurationMs: 450,
+    queue: []
+  };
+
+  function globalUpdateLoader(percent, message, subMessage, showLoader) {
+    const loaderEl = document.getElementById('loader');
+
+    // Queue calls arriving before the loader DOM is mounted so the first stage
+    // ("Booting Trip Planner…") still appears during the very early boot window.
+    if (!loaderEl) {
+      window._globalLoaderState.queue.push({ percent, message, subMessage, showLoader });
+      return;
+    }
+
+    if (typeof message === 'string') {
+      const el = document.getElementById('loader-message');
+      if (el) el.innerText = message;
+    }
+    if (typeof subMessage === 'string') {
+      const el = document.getElementById('loader-sub-message');
+      if (el) el.innerText = subMessage;
+    }
+    if (typeof percent === 'number' && !isNaN(percent)) {
+      const el = document.getElementById('main-loader-progress');
+      if (el) el.style.width = Math.min(100, Math.max(0, percent)) + '%';
+    }
+
+    if (showLoader && loaderEl.classList.contains('hidden')) {
+      loaderEl.classList.remove('hidden');
+      loaderEl.classList.remove('loader-fade-out');
+      if (!window._globalLoaderState.displayedAt) {
+        window._globalLoaderState.displayedAt = Date.now();
       }
+    }
+  }
+  window.globalUpdateLoader = globalUpdateLoader;
 
-      // Anti-flash: enforce the minimum display window so a cache hit doesn't
-      // flicker the overlay on/off faster than the user can perceive it.
-      // `displayedAt` is only stamped on the first `showLoader: true` call
-      // per session; subsequent text updates deliberately don't reset it so
-      // the anti-flash window elapses from the original show moment.
-      const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
-      const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
+  function globalHideLoader(opts) {
+    const loaderEl = document.getElementById('loader');
+    if (!loaderEl) return;
 
-      setTimeout(() => {
-        currentLoader.classList.add('loader-fade-out');
-        setTimeout(() => {
+    const options = opts || {};
+
+    // Hardened primitive: always wait two animation frames before any hide
+    // logic so the destination view has been unpainted and composited.
+    // A single rAF runs before the browser has composited; the second rAF
+    // guarantees the destination is on screen before the loader fade starts.
+    // This eliminates the dark-frame gap regardless of which caller (errors,
+    // dashboard render repeat, fast-path nav) drove the hide.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const currentLoader = document.getElementById('loader');
+        if (!currentLoader) return;
+
+        // `skipMinDelay` is reserved for fast paths (errors, top-level nav).
+        // The double-rAF is honored BEFORE the hide so the error overlay or
+        // destination view draws on top in the same frame instead of racing
+        // the fade-out animation.
+        if (options.skipMinDelay) {
           currentLoader.classList.add('hidden');
           window._globalLoaderState.displayedAt = 0;
-        }, 400); // matches the existing loader-fade-out transition duration
-      }, waitMs);
-    });
-  });
-}
-window.globalHideLoader = globalHideLoader;
+          return;
+        }
 
-// Drain queued progress updates once the loader DOM is in place.
-document.addEventListener('DOMContentLoaded', () => {
-  const queue = window._globalLoaderState.queue;
-  while (queue.length > 0) {
-    const q = queue.shift();
-    globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
-  }
-});
+        // Anti-flash: enforce the minimum display window so a cache hit doesn't
+        // flicker the overlay on/off faster than the user can perceive it.
+        // `displayedAt` is only stamped on the first `showLoader: true` call
+        // per session; subsequent text updates deliberately don't reset it so
+        // the anti-flash window elapses from the original show moment.
+        const elapsed = Date.now() - (window._globalLoaderState.displayedAt || 0);
+        const waitMs = Math.max(0, window._globalLoaderState.minDurationMs - elapsed);
 
-/**
- * Updates the storage quota indicator in the global menu.
- */
-function updateStorageUsageIndicator() {
-  // UserProperties are no longer used for state, so this indicator is obsolete.
-};
-window.updateStorageUsageIndicator = updateStorageUsageIndicator; // Expose globally
-
-/**
- * Global function to copy text to clipboard.
- */
-function globalCopyToClipboard(text, msg) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text)
-      .then(() => {
-        if (msg) globalShowToast(msg);
-      })
-      .catch(err => {
-        console.warn("Modern clipboard write failed, using fallback:", err);
-        fallbackCopyToClipboard(text, msg);
+        setTimeout(() => {
+          currentLoader.classList.add('loader-fade-out');
+          setTimeout(() => {
+            currentLoader.classList.add('hidden');
+            window._globalLoaderState.displayedAt = 0;
+          }, 400); // matches the existing loader-fade-out transition duration
+        }, waitMs);
       });
-  } else {
-    fallbackCopyToClipboard(text, msg);
+    });
   }
-}
-function fallbackCopyToClipboard(text, msg) {
-  const textArea = document.createElement("textarea");
-  textArea.value = text;
-  document.body.appendChild(textArea);
-  textArea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textArea);
-  if (msg) globalShowToast(msg);
-}
-window.globalCopyToClipboard = globalCopyToClipboard;
-</script>
+  window.globalHideLoader = globalHideLoader;
 
+  // Drain queued progress updates once the loader DOM is in place.
+  document.addEventListener('DOMContentLoaded', () => {
+    const queue = window._globalLoaderState.queue;
+    while (queue.length > 0) {
+      const q = queue.shift();
+      globalUpdateLoader(q.percent, q.message, q.subMessage, q.showLoader);
+    }
+  });
+
+  /**
+   * Updates the storage quota indicator in the global menu.
+   */
+  function updateStorageUsageIndicator() {
+    // UserProperties are no longer used for state, so this indicator is obsolete.
+  };
+  window.updateStorageUsageIndicator = updateStorageUsageIndicator; // Expose globally
+
+  /**
+   * Global function to copy text to clipboard.
+   */
+  function globalCopyToClipboard(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => {
+          if (msg) globalShowToast(msg);
+        })
+        .catch(err => {
+          console.warn("Modern clipboard write failed, using fallback:", err);
+          fallbackCopyToClipboard(text, msg);
+        });
+    } else {
+      fallbackCopyToClipboard(text, msg);
+    }
+  }
+  function fallbackCopyToClipboard(text, msg) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (msg) globalShowToast(msg);
+  }
+  window.globalCopyToClipboard = globalCopyToClipboard;
+</script>
   <script>
 /**     * Global_Roster.html
  * Centralized state management and rendering for the Adventure Team.
@@ -21235,9 +21232,8 @@ document.addEventListener('click', (event) => {
  *     (e.g. after a soft re-render) doesn't double-bind listeners.
  */
 function globalAttachTripCardHoverTooltip() {
-  const card = document.getElementById('active-mission-summary-card');
-  if (!card || card.dataset.hoverTooltipDelegationBound === '1') return;
-  card.dataset.hoverTooltipDelegationBound = '1';
+  if (document.body.dataset.hoverTooltipDelegationBound === '1') return;
+  document.body.dataset.hoverTooltipDelegationBound = '1';
 
   const resolveBaseClass = (content) => {
     if (content.classList.contains('score-tooltip')) return 'score-tooltip';
@@ -21247,22 +21243,20 @@ function globalAttachTripCardHoverTooltip() {
 
   const handleOver = (event) => {
     const trigger = event.target && event.target.closest
-      ? event.target.closest('.has-tooltip, .mission-score-badge')
+      ? event.target.closest('.active-mission-bg .has-tooltip, .active-mission-bg .mission-score-badge')
       : null;
-    if (!trigger || !card.contains(trigger)) return;
+    if (!trigger) return;
+    
+    // Respect click-pinned tooltips: don't replace them with a
+    // hover-only ephemeral re-show.
+    if (trigger.classList.contains('tooltip-open')) return;
+
     // Mouse moved WITHIN the same trigger (e.g. from title span to
     // pencil icon inside the .has-tooltip parent): skip so we don't
     // re-show/hide and flicker the floating tooltip.
     const related = event.relatedTarget;
     if (related && (trigger === related || trigger.contains(related))) return;
-    // Respect click-pinned tooltips: don't replace them with a
-    // hover-only ephemeral re-show.
-    if (trigger.classList.contains('tooltip-open')) return;
-    // Only handle triggers whose inner tooltip content lives inside
-    // the trigger (the existing convention from
-    // globalToggleCustomTooltip — every .has-tooltip in
-    // Component_TripCommonCard.html puts the tooltip as a direct
-    // child, so `:scope >` is both correct and precise).
+
     const content = trigger.querySelector(':scope > .custom-tooltip, :scope > .score-tooltip, :scope > .location-tooltip');
     if (!content) return;
     if (typeof globalHideFloatingTooltip !== 'function' || typeof globalShowFloatingTooltip !== 'function') return;
@@ -21272,25 +21266,24 @@ function globalAttachTripCardHoverTooltip() {
 
   const handleOut = (event) => {
     const trigger = event.target && event.target.closest
-      ? event.target.closest('.has-tooltip, .mission-score-badge')
+      ? event.target.closest('.active-mission-bg .has-tooltip, .active-mission-bg .mission-score-badge')
       : null;
-    if (!trigger || !card.contains(trigger)) return;
+    if (!trigger) return;
+
     const related = event.relatedTarget;
     if (related && (trigger === related || trigger.contains(related))) return;
+
     // Keep click-pinned tooltips open until the user clicks elsewhere.
     if (trigger.classList.contains('tooltip-open')) return;
     if (typeof globalHideFloatingTooltip === 'function') globalHideFloatingTooltip();
   };
 
-  card.addEventListener('mouseover', handleOver);
-  card.addEventListener('mouseout', handleOut);
+  document.body.addEventListener('mouseover', handleOver);
+  document.body.addEventListener('mouseout', handleOut);
 }
 window.globalAttachTripCardHoverTooltip = globalAttachTripCardHoverTooltip;
 
-// Auto-bind when the trip card first appears in the DOM. `defer`-ish
-// scripts in this GAS-include pipeline typically execute in &lt;head>-
-// adjacent positions before the dashboard step renders, so we cover
-// both states.
+// Auto-bind when the page loads.
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', globalAttachTripCardHoverTooltip);
 } else {
@@ -21376,6 +21369,7 @@ if (document.readyState === 'loading') {
     { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'activities', label: 'Activities Customisation', icon: '🏃‍♂️', desc: 'Configure active sports, customise visible activities, and toggle individual selection options.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
@@ -21438,6 +21432,7 @@ if (document.readyState === 'loading') {
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
     const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const activitiesPlugin = localStorage.getItem('plugin_activities') !== 'false';
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
@@ -21508,10 +21503,11 @@ if (document.readyState === 'loading') {
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
     const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesEnabled = activitiesPlugin && userIsPro;
     let showActivitiesSection = false;
 
     const actSelect = document.getElementById('act-in');
-    if (actSelect) {
+    if (actSelect && activitiesEnabled) {
       activities.forEach(act => {
         const isEnabled = localStorage.getItem(`activity_${act.label}`) !== 'false';
         if (isEnabled) showActivitiesSection = true;
@@ -21528,13 +21524,24 @@ if (document.readyState === 'loading') {
       }
     }
 
-    if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
-    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
+    if (actOpts) actOpts.style.display = (showActivitiesSection && activitiesEnabled) ? 'grid' : 'none';
+    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = (showActivitiesSection && activitiesEnabled) ? 'block' : 'none';
 
     const teamLabel = document.getElementById('adventure-team-label');
     const teamRow = document.getElementById('adventure-team-row');
-    if (teamLabel) teamLabel.style.display = (adventureTeam && userIsPro) ? 'block' : 'none';
-    if (teamRow) teamRow.style.display = (adventureTeam && userIsPro) ? 'flex' : 'none';
+    const adventureTeamEnabled = adventureTeam && userIsPro;
+    if (teamLabel) teamLabel.style.display = adventureTeamEnabled ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = adventureTeamEnabled ? 'flex' : 'none';
+
+    if (!adventureTeamEnabled) {
+      const dogComingCheckbox = document.getElementById('dog-coming');
+      if (dogComingCheckbox && dogComingCheckbox.checked) {
+        dogComingCheckbox.checked = false;
+        if (typeof globalSetDogComing === 'function') {
+          globalSetDogComing(false);
+        }
+      }
+    }
 
     const nutritionCard = document.getElementById('nutrition-card');
     if (nutritionCard) nutritionCard.style.display = nutrition ? 'block' : 'none';
@@ -21545,7 +21552,7 @@ if (document.readyState === 'loading') {
     if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
 
     const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
-    if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
+    if (trendsCard) trendsCard.style.display = (trends && weather) ? 'block' : 'none';
 
     const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
     if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
@@ -21587,20 +21594,40 @@ if (document.readyState === 'loading') {
       pwGroup.style.display = packwizard ? 'block' : 'none';
     }
 
+    const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
+    const mockEnabled = mock && userIsPro;
+
+    const liveOptBtn = document.querySelector('#forecast-opts [data-value="live"]');
+    if (liveOptBtn) liveOptBtn.style.display = weatherEnabled ? '' : 'none';
+    const liveSelectOpt = document.querySelector('#logic-in option[value="live"]');
+    if (liveSelectOpt) liveSelectOpt.disabled = !weatherEnabled;
+
     const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
-    if (mockOptBtn) mockOptBtn.style.display = (mock && userIsPro) ? '' : 'none';
-
+    if (mockOptBtn) mockOptBtn.style.display = mockEnabled ? '' : 'none';
     const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
-    if (mockSelectOpt) mockSelectOpt.disabled = !mock;
+    if (mockSelectOpt) mockSelectOpt.disabled = !mockEnabled;
 
-    if (!mock) {
-      const logicIn = document.getElementById('logic-in');
-      if (logicIn && logicIn.value === 'mock') {
+    const logicIn = document.getElementById('logic-in');
+    if (logicIn) {
+      if (logicIn.value === 'mock' && !mockEnabled) {
         logicIn.value = 'live';
         if (typeof globalSetForecastSource === 'function') {
           globalSetForecastSource('live');
         }
+      } else if (logicIn.value === 'live' && !weatherEnabled) {
+        logicIn.value = 'mock';
+        if (typeof globalSetForecastSource === 'function') {
+          globalSetForecastSource('mock');
+        }
       }
+    }
+
+    const forecastOpts = document.getElementById('forecast-opts');
+    const forecastLabel = forecastOpts ? forecastOpts.previousElementSibling : null;
+    const showForecastSection = weatherEnabled || mockEnabled;
+    if (forecastOpts) forecastOpts.style.display = showForecastSection ? 'grid' : 'none';
+    if (forecastLabel && forecastLabel.textContent === 'Forecast Source') {
+      forecastLabel.style.display = showForecastSection ? 'block' : 'none';
     }
 
     const dashboardHistoryBtn = document.getElementById('dashboard-history-btn');
@@ -22068,14 +22095,15 @@ if (document.readyState === 'loading') {
   //     appears when the user is on Basic User Mode).
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
 
     const activitiesHtml = `
-      <div class="pref-act-grid">
+      <div class="pref-act-grid" style="${activitiesPluginEnabled ? '' : 'pointer-events: none; opacity: 0.5;'}">
         ${activities.map(act => {
           const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
           const checked = localStorage.getItem('activity_' + act.label) !== 'false';
           return `<div class="pref-act-row">
-            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch"></button>
+            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch" ${activitiesPluginEnabled ? '' : 'disabled'}></button>
             <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
           </div>`;
         }).join('')}
@@ -22104,6 +22132,7 @@ if (document.readyState === 'loading') {
             icon: '🏃',
             title: 'Setup Activities',
             desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
+            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" plugin to configure</div>' : ''),
             extra: activitiesHtml
           })}
           ${renderPrefTile({
@@ -23219,6 +23248,31 @@ if (document.readyState === 'loading') {
         } catch (e) {}
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
+        }
+        if (id === 'activities') {
+          const actGrid = root.querySelector('.pref-act-grid');
+          if (actGrid) {
+            actGrid.style.pointerEvents = desired ? '' : 'none';
+            actGrid.style.opacity = desired ? '' : '0.5';
+            actGrid.querySelectorAll('button[data-pref-key^="activity__"]').forEach(btn => {
+              if (desired) btn.removeAttribute('disabled');
+              else btn.setAttribute('disabled', '');
+            });
+            const tile = actGrid.closest('.pref-tile');
+            if (tile) {
+              let footer = tile.querySelector('.pref-tile-footer');
+              if (!desired) {
+                if (!footer) {
+                  footer = document.createElement('div');
+                  footer.className = 'pref-tile-footer';
+                  tile.appendChild(footer);
+                }
+                footer.innerText = 'Enable the "Activities Customisation" plugin to configure';
+              } else {
+                if (footer) footer.remove();
+              }
+            }
+          }
         }
         // Re-check the dashboard missing-key banner after any plugin toggle —
         // the disabled-then-reenabled path doesn't write localStorage when
@@ -25787,6 +25841,7 @@ if (document.readyState === 'loading') {
     // against the helper loading AFTER this modal opens in any future
     // include-order reshuffle.
     const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const adventureTeamEnabled = profileUserIsPro && (localStorage.getItem('plugin_adventureTeam') !== 'false');
     // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
     // because the profile avatar is 56px tall (vs 28px for the dashboard
     // pill), so the pill is the natural focal point of the header.
@@ -25830,12 +25885,14 @@ if (document.readyState === 'loading') {
       </div>
     </div>
 
+    ${adventureTeamEnabled ? `
     <!-- Primary Action -->
     <div style="margin-bottom: 16px;">
       <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
+    ` : ''}
 
     <!-- Account Settings Section -->
     <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">
@@ -27406,118 +27463,109 @@ function globalSetSoloTeam(val) {
 </script>
 
   <script>
-/**
- * Client_System.html
- * Application lifecycle, error handling, storage, and external syncs.
- */
+  /**
+   * Client_System.html
+   * Application lifecycle, error handling, storage, and external syncs.
+   */
 
-async function globalOpenGearSheet() {
-  // Phase 1 migration: await API.rpc instead of the chained
-  // withSuccessHandler / withFailureHandler pattern. globalHandleGlobalError
-  // is preserved as the catch-side handler so the existing
-  // error-overlay / loader-hide UX is unchanged.
-  try {
-    const url = await window.API.rpc('getSheetUrl');
-    if (url) window.open(url, '_blank');
-    else globalShowToast("Could not open gear sheet.", "error");
-  } catch (err) {
-    window.globalHandleGlobalError && window.globalHandleGlobalError(err);
+  async function globalOpenGearSheet() {
+    // Phase 1 migration: await API.rpc instead of the chained
+    // withSuccessHandler / withFailureHandler pattern. globalHandleGlobalError
+    // is preserved as the catch-side handler so the existing
+    // error-overlay / loader-hide UX is unchanged.
+    try {
+      const url = await window.API.rpc('getSheetUrl');
+      if (url) window.open(url, '_blank');
+      else globalShowToast("Could not open gear sheet.", "error");
+    } catch (err) {
+      window.globalHandleGlobalError && window.globalHandleGlobalError(err);
+    }
   }
-}
-window.globalOpenGearSheet = globalOpenGearSheet;
+  window.globalOpenGearSheet = globalOpenGearSheet;
 
-function globalClearCache() {
-  globalExecuteFullReset();
-}
-window.globalClearCache = globalClearCache;
-
-function globalHandleGlobalError(err) {
-  isProcessing = false;
-  // Use the granular fast-hide path on RPC failures so the message surfaces
-  // immediately, not after the loader's anti-flash minimum delay.
-  if (typeof globalHideLoader === 'function') {
-    globalHideLoader({ skipMinDelay: true });
-  } else {
-    const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
+  function globalClearCache() {
+    globalExecuteFullReset();
   }
-  globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
-}
-window.globalHandleGlobalError = globalHandleGlobalError;
+  window.globalClearCache = globalClearCache;
 
-// Phase 8g+r17 — this `globalShowErrorOverlay` declaration duplicates the
-// role-aware canonical in Global_Core.html, but is kept intentionally:
-// Client_System.html is loaded into a separate realm (the second shell
-// for system controls: gear-sheet / logout / reset / cache-clear), so
-// a window.parent cross-realm lookup would be fragile across origins
-// and the iframe boundary. The duplication cost is bounded (~80 lines,
-// both files parallel-mirroring the same bodyHtml). An ARCHITECTURE.md
-// §9.5 row 8g followup plans the eventual unification once
-// Client_System.html is migrated into the same-realm user contexts
-// (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g for the
-// rationale.
-// Phase — feature: critical-error dialog now branches on user role.
-// window.currentUser.isDeveloper (canonical signal from /api/auth/check)
-// drives which DOM buckets are visible:
-//   - Developer bucket (id="error-dev-details" + "error-dev-buttons"):
-//     preserves the technical-detail layout (file:line / failing snippet /
-//     stack trace / 4-button action row incl. Report Bug). No change to
-//     the diagnostic flow for devs.
-//   - User bucket (id="error-user-buttons"):
-//     hides the technical-detail block. Shows only the friendly error
-//     message + Report Bug (primary CTA) + Reload App (escape hatch).
-// The stack trace + snippet are NEVER written into the DOM for non-dev
-// users — the read-from-r happens unconditionally but the DOM-text
-// assignment is gated so the values stay out of innerText.
-//
-// Phase 6a §4 — invert the dev default. The previous check
-// `!!(window.currentUser && window.currentUser.isDeveloper)` silently
-// collapsed the "auth RPC not yet resolved" + "auth RPC failed
-// silently" cases into the user branch, hiding the stack trace + COPY
-// ERROR + CLEAR CACHE actions during production-debug sessions.
-//
-// New contract: default to DEV mode UNLESS we have a POSITIVE
-// `isDeveloper === false` confirmation.
-//
-// Phase 17 + Phase 50: dialog now mounts through the canonical
-// shared-modal subsystem (globalShowSharedModal with stable id
-// `smc-server-error` + secondary `smc-report-bug`). Adds focus-trap,
-// ESC-to-close, and stack badge affordances (P8 in UX_AUDIT.md). On
-// idempotent re-open, the prior overlay is removed and the fresh
-// body is mounted, so fast double-fire on the same error payload no
-// longer strands the user on a stale message. Z-index 100040 derives
-// from stack position (Phase 51 PR-N10).
-function globalShowErrorOverlay(r) {
-  // Default-dev: only the explicit `isDeveloper === false` path
-  // demotes to the user-friendly branch. `window.currentUser`
-  // undefined (pre-auth-bootstrap) and `isDeveloper` undefined
-  // (RPC still in flight) both keep the dev mode so the diagnostic
-  // surface is available for whoever's on the other end.
-  const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
-  const errMsg = r.error || "Unknown Error";
-  const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-  const snippetTxt = r.snippet || "// No code snippet available.";
-  const stackTxt = r.stack || "No stack trace available.";
+  function globalHandleGlobalError(err) {
+    isProcessing = false;
+    // Use the granular fast-hide path on RPC failures so the message surfaces
+    // immediately, not after the loader's anti-flash minimum delay.
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
+    globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+  }
+  window.globalHandleGlobalError = globalHandleGlobalError;
 
-  // Compose the body content. Internal ids (`error-msg`,
-  // `error-dev-details`, `error-dev-buttons`, `error-user-buttons`)
-  // are scoped by the `#smc-server-error` ancestor selector at
-  // lookup time so they don't collide with anything else in the
-  // document. The legacy `.error-box` CSS prescription is
-  // preserved by wrapping the whole dialog in a `.error-box`
-  // div, which keeps the red border + 600px max-width + readable
-  // developer-bucket `&lt;pre>` formatting without duplicating the
-  // (now-deprecated) `#error-overlay` rules.
-  const bodyHtml = `
-      <!-- Inner card. We keep the legacy `.error-box` class so the
-           existing Styles.html `.error-box pre` rule continues to
-           paint the dev-bucket stack-trace `&lt;pre>` blocks in
-           red-on-black without copy-paste. We override the
-           redundant background/border/padding/box-shadow inline
-           because `.smc-body` already provides 20px padding +
-           `.shared-modal-card` provides its own gradient chrome;
-           stacking the legacy chrome creates a doubled gutter
-           that's hard to read. -->
+  // Phase 8g+r17 — this `globalShowErrorOverlay` declaration duplicates the
+  // role-aware canonical in Global_Core.html, but is kept intentionally:
+  // Client_System.html is loaded into a separate realm (the second shell
+  // for system controls: gear-sheet / logout / reset / cache-clear), so
+  // a window.parent cross-realm lookup would be fragile across origins
+  // and the iframe boundary. The duplication cost is bounded (~80 lines,
+  // both files parallel-mirroring the same bodyHtml). An ARCHITECTURE.md
+  // §9.5 row 8g followup plans the eventual unification once
+  // Client_System.html is migrated into the same-realm user contexts
+  // (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g for the
+  // rationale.
+  // Phase — feature: critical-error dialog now branches on user role.
+  // window.currentUser.isDeveloper (canonical signal from /api/auth/check)
+  // drives which DOM buckets are visible:
+  //   - Developer bucket (id="error-dev-details" + "error-dev-buttons"):
+  //     preserves the technical-detail layout (file:line / failing snippet /
+  //     stack trace / 4-button action row incl. Report Bug). No change to
+  //     the diagnostic flow for devs.
+  //   - User bucket (id="error-user-buttons"):
+  //     hides the technical-detail block. Shows only the friendly error
+  //     message + Report Bug (primary CTA) + Reload App (escape hatch).
+  // The stack trace + snippet are NEVER written into the DOM for non-dev
+  // users — the read-from-r happens unconditionally but the DOM-text
+  // assignment is gated so the values stay out of innerText.
+  //
+  // Phase 6a §4 — invert the dev default. The previous check
+  // `!!(window.currentUser && window.currentUser.isDeveloper)` silently
+  // collapsed the "auth RPC not yet resolved" + "auth RPC failed
+  // silently" cases into the user branch, hiding the stack trace + COPY
+  // ERROR + CLEAR CACHE actions during production-debug sessions.
+  //
+  // New contract: default to DEV mode UNLESS we have a POSITIVE
+  // `isDeveloper === false` confirmation.
+  //
+  // Phase 17 + Phase 50: dialog now mounts through the canonical
+  // shared-modal subsystem (globalShowSharedModal with stable id
+  // `smc-server-error` + secondary `smc-report-bug`). Adds focus-trap,
+  // ESC-to-close, and stack badge affordances (P8 in UX_AUDIT.md). On
+  // idempotent re-open, the prior overlay is removed and the fresh
+  // body is mounted, so fast double-fire on the same error payload no
+  // longer strands the user on a stale message. Z-index 100040 derives
+  // from stack position (Phase 51 PR-N10).
+  function globalShowErrorOverlay(r) {
+    // Default-dev: only the explicit `isDeveloper === false` path
+    // demotes to the user-friendly branch. `window.currentUser`
+    // undefined (pre-auth-bootstrap) and `isDeveloper` undefined
+    // (RPC still in flight) both keep the dev mode so the diagnostic
+    // surface is available for whoever's on the other end.
+    const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+    const errMsg = r.error || "Unknown Error";
+    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    const snippetTxt = r.snippet || "// No code snippet available.";
+    const stackTxt = r.stack || "No stack trace available.";
+
+    // Compose the body content. Internal ids (`error-msg`,
+    // `error-dev-details`, `error-dev-buttons`, `error-user-buttons`)
+    // are scoped by the `#smc-server-error` ancestor selector at
+    // lookup time so they don't collide with anything else in the
+    // document. The legacy `.error-box` CSS prescription is
+    // preserved by wrapping the whole dialog in a `.error-box`
+    // div, which keeps the red border + 600px max-width + readable
+    // developer-bucket `&lt;pre>` formatting without duplicating the
+    // (now-deprecated) `#error-overlay` rules.
+    const bodyHtml = `
       <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
         <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
 
@@ -27549,66 +27597,60 @@ function globalShowErrorOverlay(r) {
         </div>
       </div>`;
 
-  if (typeof window.globalShowSharedModal !== 'function') {
-    // Lean fallback — the shared-modal module failed to load. Fall
-    // back to a native confirm() so the user still sees the error
-    // message instead of a silent crash. (Never expected in prod
-    // because Phase 51 PR-N2's module load is unconditional.)
-    console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-    alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
-    return;
-  }
+    if (typeof window.globalShowSharedModal !== 'function') {
+      // Lean fallback — the shared-modal module failed to load. Fall
+      // back to a native confirm() so the user still sees the error
+      // message instead of a silent crash. (Never expected in prod
+      // because Phase 51 PR-N2's module load is unconditional.)
+      console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
+      alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+      return;
+    }
 
-  globalShowSharedModal({
-    id: 'smc-server-error',
-    icon: '🚨',
-    title: 'SERVER ERROR',
-    // noBackdropClose: server errors must demand explicit dismissal
-    // (button / ESC) so a stray mouse click outside the card never
-    // drops the diagnostic context mid-investigation. ESC still
-    // closes via the global keydown handler above.
-    noBackdropClose: true,
-    bodyHtml: bodyHtml,
-    fullscreen: false
-  });
+    globalShowSharedModal({
+      id: 'smc-server-error',
+      icon: '🚨',
+      title: 'SERVER ERROR',
+      // noBackdropClose: server errors must demand explicit dismissal
+      // (button / ESC) so a stray mouse click outside the card never
+      // drops the diagnostic context mid-investigation. ESC still
+      // closes via the global keydown handler above.
+      noBackdropClose: true,
+      bodyHtml: bodyHtml,
+      fullscreen: false
+    });
 
-  if (typeof globalHideLoader === 'function') {
-    globalHideLoader({ skipMinDelay: true });
-  } else {
-    const loader = document.getElementById('loader');
-    if (loader) loader.classList.add('hidden');
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
   }
-}
-window.globalShowErrorOverlay = globalShowErrorOverlay;
+  window.globalShowErrorOverlay = globalShowErrorOverlay;
 
-/**
- * Opens the Report Bug modal (mounted through the canonical shared-modal
- * subsystem with stable id `smc-report-bug`). The modal will stack on
- * top of `smc-server-error` (Phase 51 PR-N10 derives z-index from
- * stack position: smc-report-bug lands at 100041 since it's pushed
- * after smc-server-error is already mounted).
- *
- * Internal `report-bug-text` input is pre-filled with `errorContext`
- * (the user-facing error msg, optionally decorated with a stack trace
- * dump for the developer variant). Focused on open so users can type
- * immediately. Calling globalShowReportBugDialog a second time re-uses
- * the same id (idempotent re-mount), so the user's previous draft is
- * preserved unless the caller is reissuing a fresh payload (in which
- * case the textarea.value reset below overrides it).
- */
-function globalShowReportBugDialog(errorContext) {
-  if (typeof window.globalShowSharedModal !== 'function') {
-    console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
-    alert('Report Bug dialog unavailable. Please reload and try again.');
-    return;
-  }
-  const bodyHtml = `
-      <!-- Same chrome-override rationale as smc-server-error: drop
-           the legacy background/border/padding because the
-           shared-modal-card provides them. Keeps .error-box
-           class only so the .error-box pre formatter (unused
-           here) would still apply if a future caller embeds
-           dev context. -->
+  /**
+   * Opens the Report Bug modal (mounted through the canonical shared-modal
+   * subsystem with stable id `smc-report-bug`). The modal will stack on
+   * top of `smc-server-error` (Phase 51 PR-N10 derives z-index from
+   * stack position: smc-report-bug lands at 100041 since it's pushed
+   * after smc-server-error is already mounted).
+   *
+   * Internal `report-bug-text` input is pre-filled with `errorContext`
+   * (the user-facing error msg, optionally decorated with a stack trace
+   * dump for the developer variant). Focused on open so users can type
+   * immediately. Calling globalShowReportBugDialog a second time re-uses
+   * the same id (idempotent re-mount), so the user's previous draft is
+   * preserved unless the caller is reissuing a fresh payload (in which
+   * case the textarea.value reset below overrides it).
+   */
+  function globalShowReportBugDialog(errorContext) {
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
+      alert('Report Bug dialog unavailable. Please reload and try again.');
+      return;
+    }
+    const bodyHtml = `    
       <div class="error-box" style="max-width:560px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
         <h3 style="margin-top:0; color:#ff7675;">🐛 REPORT A BUG</h3>
         <p style="font-size:13px; color:#aaa; margin-bottom:12px;">
@@ -27622,291 +27664,290 @@ function globalShowReportBugDialog(errorContext) {
           <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; flex:1; margin:0;">SUBMIT REPORT</button>
         </div>
       </div>`;
-  globalShowSharedModal({
-    id: 'smc-report-bug',
-    icon: '🐛',
-    title: 'REPORT A BUG',
-    bodyHtml: bodyHtml,
-    fullscreen: false
-  });
-  // Pre-fill + focus on next tick so the modal has rendered before
-  // .focus() reads the textarea's dimensions. The prefill overwrites
-  // the idempotent re-mount, so a caller reissuing with a fresh
-  // errorContext (e.g. dev clicking REPORT BUG twice) sees the new
-  // payload in the textarea.
-  setTimeout(function () {
-    var ta = document.querySelector('#smc-report-bug #report-bug-text');
-    if (ta) {
-      ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
-      try { ta.focus(); } catch (_) {}
-    }
-  }, 60);
-}
-window.globalShowReportBugDialog = globalShowReportBugDialog;
+    globalShowSharedModal({
+      id: 'smc-report-bug',
+      icon: '🐛',
+      title: 'REPORT A BUG',
+      bodyHtml: bodyHtml,
+      fullscreen: false
+    });
+    // Pre-fill + focus on next tick so the modal has rendered before
+    // .focus() reads the textarea's dimensions. The prefill overwrites
+    // the idempotent re-mount, so a caller reissuing with a fresh
+    // errorContext (e.g. dev clicking REPORT BUG twice) sees the new
+    // payload in the textarea.
+    setTimeout(function () {
+      var ta = document.querySelector('#smc-report-bug #report-bug-text');
+      if (ta) {
+        ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+        try { ta.focus(); } catch (_) { }
+      }
+    }, 60);
+  }
+  window.globalShowReportBugDialog = globalShowReportBugDialog;
 
-/**
- * Collects the current error message text (used by the user-bucket
- * "REPORT BUG" button on smc-server-error to forward just the
- * user-facing error, no stack trace).
- */
-function globalCollectErrorMessage() {
-  const el = document.querySelector('#smc-server-error #error-msg');
-  return el ? el.innerText : '';
-}
-window.globalCollectErrorMessage = globalCollectErrorMessage;
-
-/**
- * Collects the full error context (message + file:line + snippet +
- * stack) for the developer-bucket "REPORT BUG" button. Kept as a
- * helper so globalShowErrorOverlay's bodyHtml isn't bloated with
- * inline escape calls.
- */
-function globalCollectErrorContext() {
-  const root = document.querySelector('#smc-server-error');
-  if (!root) return '';
-  const get = function (id) {
-    const el = root.querySelector('#' + id);
+  /**
+   * Collects the current error message text (used by the user-bucket
+   * "REPORT BUG" button on smc-server-error to forward just the
+   * user-facing error, no stack trace).
+   */
+  function globalCollectErrorMessage() {
+    const el = document.querySelector('#smc-server-error #error-msg');
     return el ? el.innerText : '';
-  };
-  return [
-    'Message: ' + get('error-msg'),
-    'Location: ' + get('error-loc'),
-    '\nFailing snippet:\n' + get('error-snippet'),
-    '\nFull stack:\n' + get('error-stack')
-  ].join('\n');
-}
-window.globalCollectErrorContext = globalCollectErrorContext;
-
-/**
- * Convenience helper backing the developer-bucket "COPY ERROR"
- * button. Mirrors the legacy inline copyToClipboard('Error: ...')
- * call site verbatim so a user pasting into a GitHub issue sees the
- * same shape they used to copy before the migration.
- */
-function globalCopyErrorContext() {
-  const ctx = globalCollectErrorContext();
-  if (typeof window.globalCopyToClipboard === 'function') {
-    window.globalCopyToClipboard(ctx, 'Error copied!');
   }
-}
-window.globalCopyErrorContext = globalCopyErrorContext;
+  window.globalCollectErrorMessage = globalCollectErrorMessage;
 
-/**
- * Submits the Report Bug modal contents to /api/feedback with type='bug'.
- * The endpoint is the existing trusted backend route (server.js
- * app.post('/api/feedback', ensureAuthenticated, ...)) that writes to
- * the `feedbacks` collection and emails both the user + admin. Uses the
- * globalShowToast helper for UX feedback. Anonymous (401) responses
- * surface an explicit toast so the user understands why the report
- * didn't submit.
- */
-function globalSubmitBugReport() {
-  const textEl = document.querySelector('#smc-report-bug #report-bug-text');
-  const text = textEl ? textEl.value.trim() : '';
-  if (!text) {
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
-    return;
+  /**
+   * Collects the full error context (message + file:line + snippet +
+   * stack) for the developer-bucket "REPORT BUG" button. Kept as a
+   * helper so globalShowErrorOverlay's bodyHtml isn't bloated with
+   * inline escape calls.
+   */
+  function globalCollectErrorContext() {
+    const root = document.querySelector('#smc-server-error');
+    if (!root) return '';
+    const get = function (id) {
+      const el = root.querySelector('#' + id);
+      return el ? el.innerText : '';
+    };
+    return [
+      'Message: ' + get('error-msg'),
+      'Location: ' + get('error-loc'),
+      '\nFailing snippet:\n' + get('error-snippet'),
+      '\nFull stack:\n' + get('error-stack')
+    ].join('\n');
   }
+  window.globalCollectErrorContext = globalCollectErrorContext;
 
-  // Scoped lookups: the submit button lives inside smc-report-bug.
-  const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
-  const origText = btn ? btn.innerText : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = "SENDING...";
-  }
-
-  fetch('/api/feedback', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, type: 'bug' })
-  })
-  .then(res => {
-    if (btn) { btn.disabled = false; btn.innerText = origText; }
-    if (res.ok) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
-      // Close the report-bug modal via the canonical shared-modal
-      // helper. The underlying smc-server-error stays mounted so the
-      // user can still copy the message or reload.
-      if (typeof window.globalCloseSharedModal === 'function') {
-        window.globalCloseSharedModal('smc-report-bug');
-      } else {
-        const modal = document.getElementById('smc-report-bug');
-        if (modal) modal.remove();
-      }
-    } else if (res.status === 401) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
-    } else {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+  /**
+   * Convenience helper backing the developer-bucket "COPY ERROR"
+   * button. Mirrors the legacy inline copyToClipboard('Error: ...')
+   * call site verbatim so a user pasting into a GitHub issue sees the
+   * same shape they used to copy before the migration.
+   */
+  function globalCopyErrorContext() {
+    const ctx = globalCollectErrorContext();
+    if (typeof window.globalCopyToClipboard === 'function') {
+      window.globalCopyToClipboard(ctx, 'Error copied!');
     }
-  })
-  .catch(_ => {
-    if (btn) { btn.disabled = false; btn.innerText = origText; }
-    if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
-  });
-}
-window.globalSubmitBugReport = globalSubmitBugReport;
-
-// Lean-fallback for the globalShowErrorOverlay / globalShowReportBugDialog
-// helpers — they reference `escapeHtml` for the error title / file:line /
-// snippet / stack strings. escapeHtml is attached to window by the
-// shared-modal core module (js/shared-modal/core.mjs, Phase 51 PR-N3).
-// If the module fails to load (network error, content-blocked CDN),
-// this regex-based escape fills in: 5 escaped chars vs the canonical
-// utility's same 5 — output is byte-identical for any input that
-// matches the canonical map. Used only as a graceful-degradation
-// fallback so the dialog keeps rendering error context if the shared-
-// modal module never resolves.
-if (typeof window.escapeHtml !== 'function') {
-  window.escapeHtml = function (s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-    });
-  };
-}
-
-function globalShowToast(message, type = 'info', duration = 3500) {
-  let toast = document.getElementById('app-toast');
-  if (!toast) {
-    toast = document.createElement('div');
-    toast.id = 'app-toast';
-    document.body.appendChild(toast);
   }
-  toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : '')));
-  toast.innerHTML = `🚀 ${message}`;
-  toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), duration);
-}
-window.globalShowToast = globalShowToast;
+  window.globalCopyErrorContext = globalCopyErrorContext;
 
-function globalSendBrowserNotification(title, body) {
-  if (!('Notification' in window)) {
-    console.warn("This browser does not support desktop notifications.");
-    return;
-  }
-  if (Notification.permission === 'granted') {
-    try {
-      new Notification(title, { body: body });
-    } catch (e) {
-      console.warn("Notification error:", e);
+  /**
+   * Submits the Report Bug modal contents to /api/feedback with type='bug'.
+   * The endpoint is the existing trusted backend route (server.js
+   * app.post('/api/feedback', ensureAuthenticated, ...)) that writes to
+   * the `feedbacks` collection and emails both the user + admin. Uses the
+   * globalShowToast helper for UX feedback. Anonymous (401) responses
+   * surface an explicit toast so the user understands why the report
+   * didn't submit.
+   */
+  function globalSubmitBugReport() {
+    const textEl = document.querySelector('#smc-report-bug #report-bug-text');
+    const text = textEl ? textEl.value.trim() : '';
+    if (!text) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+      return;
     }
-  } else if (Notification.permission !== 'denied') {
-    Notification.requestPermission().then(permission => {
-      if (permission === 'granted') {
-        try {
-          new Notification(title, { body: body });
-        } catch (e) {
-          console.warn("Notification error:", e);
-        }
-      }
-    });
-  }
-}
-window.globalSendBrowserNotification = globalSendBrowserNotification;
 
-function globalExecuteFullReset() {
-  document.getElementById('loader').classList.remove('hidden');
-  localStorage.clear();
-  sessionStorage.clear();
-  try {
-    indexedDB.deleteDatabase('GearDataDB');
-  } catch (e) {
-    console.warn("Failed to delete IndexedDB:", e);
-  }
+    // Scoped lookups: the submit button lives inside smc-report-bug.
+    const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
+    const origText = btn ? btn.innerText : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = "SENDING...";
+    }
 
-  fetch('/api/auth/reset', { method: 'POST' })
-    .then(() => {
-      window.location.href = '/login.html';
+    fetch('/api/feedback', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, type: 'bug' })
     })
-    .catch(err => {
-      console.error('Reset error:', err);
-      window.location.href = '/login.html';
-    });
-}
-window.globalExecuteFullReset = globalExecuteFullReset;
-
-function globalStartPlanning() {
-  if (typeof window.process === 'function') window.process(true);
-}
-window.globalStartPlanning = globalStartPlanning;
-
-function globalAddTripToCalendar() {
-  if (!lastApiResult) return;
-  const r = lastApiResult;
-  const dateStr = r.weather?.days?.[parseInt(r.startDate)||0]?.dateISO || new Date().toISOString();
-  const metadata = {
-    type: 'trip',
-    description: `Activity: ${r.activity}\nSafety Score: ${r.briefing?.score?.value}/100\nPack: ${r.weight}kg`,
-    location: r.weather?.location || r.cityInput
-  };
-  globalExecuteCalendarAdd(null, `Trip: ${r.activity}`, dateStr, metadata);
-}
-window.globalAddTripToCalendar = globalAddTripToCalendar;
-
-function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
-  const dStart = new Date(dateStr);
-  const dEnd = new Date(dStart.getTime() + 3600000);
-  const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
-  const params = [
-    `text=${encodeURIComponent(name)}`,
-    `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
-    `details=${encodeURIComponent(metadata.description || "")}`,
-    `location=${encodeURIComponent(metadata.location || "")}`
-  ];
-  window.open(`${baseUrl}&${params.join('&')}`, '_blank');
-}
-window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
-
-function _formatDateForCalendar(date) {
-  return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-}
-
-function globalUpdateActiveMissionBadgeVisibility() {
-  const badge = document.getElementById('active-mission-badge');
-  if (!badge) return;
-  const step0 = document.getElementById('step-0');
-  badge.classList.toggle('hidden', !(window.isMissionLocked && step0 && !step0.classList.contains('hidden')));
-}
-window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
-
-function globalDisplayMissionCompletedStatus() {
-  const statusEl = document.getElementById('mission-completed-status');
-  if (!statusEl) return;
-  if (localStorage.getItem('mission_just_completed') === 'true') {
-    statusEl.innerHTML = `<div style="background: rgba(46, 204, 113, 0.1); border: 1px solid #2ecc71; padding: 10px; color: #2ecc71; font-weight: bold;">✅ Mission Logged!</div>`;
-    statusEl.classList.remove('hidden');
-    localStorage.removeItem('mission_just_completed');
-  } else {
-    statusEl.classList.add('hidden');
+      .then(res => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (res.ok) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+          // Close the report-bug modal via the canonical shared-modal
+          // helper. The underlying smc-server-error stays mounted so the
+          // user can still copy the message or reload.
+          if (typeof window.globalCloseSharedModal === 'function') {
+            window.globalCloseSharedModal('smc-report-bug');
+          } else {
+            const modal = document.getElementById('smc-report-bug');
+            if (modal) modal.remove();
+          }
+        } else if (res.status === 401) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+        } else {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+        }
+      })
+      .catch(_ => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+      });
   }
-}
-window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
+  window.globalSubmitBugReport = globalSubmitBugReport;
 
-function globalCreateConfetti() {
-  const container = document.getElementById('confetti-container');
-  if (!container) return;
-  for (let i = 0; i < 50; i++) {
-    const piece = document.createElement('div');
-    piece.className = 'confetti-piece';
-    piece.style.left = Math.random() * 100 + 'vw';
-    piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f'][Math.floor(Math.random() * 3)];
-
-    // Fix: Missing duration/delay for the CSS animation to be visible
-    const duration = 2.5 + Math.random() * 2;
-    piece.style.animationDuration = duration + 's';
-    piece.style.animationDelay = (Math.random() * 1.5) + 's';
-    const size = 6 + Math.random() * 8;
-    piece.style.width = size + 'px';
-    piece.style.height = size + 'px';
-
-    container.appendChild(piece);
-    setTimeout(() => piece.remove(), 6000);
+  // Lean-fallback for the globalShowErrorOverlay / globalShowReportBugDialog
+  // helpers — they reference `escapeHtml` for the error title / file:line /
+  // snippet / stack strings. escapeHtml is attached to window by the
+  // shared-modal core module (js/shared-modal/core.mjs, Phase 51 PR-N3).
+  // If the module fails to load (network error, content-blocked CDN),
+  // this regex-based escape fills in: 5 escaped chars vs the canonical
+  // utility's same 5 — output is byte-identical for any input that
+  // matches the canonical map. Used only as a graceful-degradation
+  // fallback so the dialog keeps rendering error context if the shared-
+  // modal module never resolves.
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    };
   }
-}
-window.globalCreateConfetti = globalCreateConfetti;
+
+  function globalShowToast(message, type = 'info', duration = 3500) {
+    let toast = document.getElementById('app-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'app-toast';
+      document.body.appendChild(toast);
+    }
+    toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : '')));
+    toast.innerHTML = `🚀 ${message}`;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), duration);
+  }
+  window.globalShowToast = globalShowToast;
+
+  function globalSendBrowserNotification(title, body) {
+    if (!('Notification' in window)) {
+      console.warn("This browser does not support desktop notifications.");
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: body });
+      } catch (e) {
+        console.warn("Notification error:", e);
+      }
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          try {
+            new Notification(title, { body: body });
+          } catch (e) {
+            console.warn("Notification error:", e);
+          }
+        }
+      });
+    }
+  }
+  window.globalSendBrowserNotification = globalSendBrowserNotification;
+
+  function globalExecuteFullReset() {
+    document.getElementById('loader').classList.remove('hidden');
+    localStorage.clear();
+    sessionStorage.clear();
+    try {
+      indexedDB.deleteDatabase('GearDataDB');
+    } catch (e) {
+      console.warn("Failed to delete IndexedDB:", e);
+    }
+
+    fetch('/api/auth/reset', { method: 'POST' })
+      .then(() => {
+        window.location.href = '/login.html';
+      })
+      .catch(err => {
+        console.error('Reset error:', err);
+        window.location.href = '/login.html';
+      });
+  }
+  window.globalExecuteFullReset = globalExecuteFullReset;
+
+  function globalStartPlanning() {
+    if (typeof window.process === 'function') window.process(true);
+  }
+  window.globalStartPlanning = globalStartPlanning;
+
+  function globalAddTripToCalendar() {
+    if (!lastApiResult) return;
+    const r = lastApiResult;
+    const dateStr = r.weather?.days?.[parseInt(r.startDate) || 0]?.dateISO || new Date().toISOString();
+    const metadata = {
+      type: 'trip',
+      description: `Activity: ${r.activity}\nSafety Score: ${r.briefing?.score?.value}/100\nPack: ${r.weight}kg`,
+      location: r.weather?.location || r.cityInput
+    };
+    globalExecuteCalendarAdd(null, `Trip: ${r.activity}`, dateStr, metadata);
+  }
+  window.globalAddTripToCalendar = globalAddTripToCalendar;
+
+  function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
+    const dStart = new Date(dateStr);
+    const dEnd = new Date(dStart.getTime() + 3600000);
+    const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+    const params = [
+      `text=${encodeURIComponent(name)}`,
+      `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
+      `details=${encodeURIComponent(metadata.description || "")}`,
+      `location=${encodeURIComponent(metadata.location || "")}`
+    ];
+    window.open(`${baseUrl}&${params.join('&')}`, '_blank');
+  }
+  window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
+
+  function _formatDateForCalendar(date) {
+    return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  }
+
+  function globalUpdateActiveMissionBadgeVisibility() {
+    const badge = document.getElementById('active-mission-badge');
+    if (!badge) return;
+    const step0 = document.getElementById('step-0');
+    badge.classList.toggle('hidden', !(window.isMissionLocked && step0 && !step0.classList.contains('hidden')));
+  }
+  window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
+
+  function globalDisplayMissionCompletedStatus() {
+    const statusEl = document.getElementById('mission-completed-status');
+    if (!statusEl) return;
+    if (localStorage.getItem('mission_just_completed') === 'true') {
+      statusEl.innerHTML = `<div style="background: rgba(46, 204, 113, 0.1); border: 1px solid #2ecc71; padding: 10px; color: #2ecc71; font-weight: bold;">✅ Mission Logged!</div>`;
+      statusEl.classList.remove('hidden');
+      localStorage.removeItem('mission_just_completed');
+    } else {
+      statusEl.classList.add('hidden');
+    }
+  }
+  window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
+
+  function globalCreateConfetti() {
+    const container = document.getElementById('confetti-container');
+    if (!container) return;
+    for (let i = 0; i < 50; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + 'vw';
+      piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f'][Math.floor(Math.random() * 3)];
+
+      // Fix: Missing duration/delay for the CSS animation to be visible
+      const duration = 2.5 + Math.random() * 2;
+      piece.style.animationDuration = duration + 's';
+      piece.style.animationDelay = (Math.random() * 1.5) + 's';
+      const size = 6 + Math.random() * 8;
+      piece.style.width = size + 'px';
+      piece.style.height = size + 'px';
+
+      container.appendChild(piece);
+      setTimeout(() => piece.remove(), 6000);
+    }
+  }
+  window.globalCreateConfetti = globalCreateConfetti;
 </script>
-
   <script>
 /**
  * Component_NotificationCenter.html
@@ -35216,8 +35257,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // Ensure userWeight and dogWeight are always valid numbers within expected ranges, falling back to defaults if invalid.
   const userWeight = parseFloat(document.getElementById('user-weight-in').value);
   const finalUserWeight = (isNaN(userWeight) || userWeight < WEIGHT_SETTINGS.USER.MIN || userWeight > WEIGHT_SETTINGS.USER.MAX) ? APP_MISSION_DEFAULTS.USER_WEIGHT : userWeight;
-  const dogComing = document.getElementById('dog-coming').checked; // No change here
-  const dogWeight = parseFloat(document.getElementById('dog-weight-in').value);
+  const adventureTeamEnabled = (typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && (localStorage.getItem('plugin_adventureTeam') !== 'false');
+  const dogComing = adventureTeamEnabled && document.getElementById('dog-coming').checked;
+  const dogWeight = adventureTeamEnabled ? parseFloat(document.getElementById('dog-weight-in').value) : APP_MISSION_DEFAULTS.DOG_WEIGHT;
   const finalDogWeight = (isNaN(dogWeight) || dogWeight < WEIGHT_SETTINGS.DOG.MIN || dogWeight > WEIGHT_SETTINGS.DOG.MAX) ? APP_MISSION_DEFAULTS.DOG_WEIGHT : dogWeight;
   const duration = document.getElementById('duration-in').value;
   const sleepMode = document.getElementById('sleep-mode-in').value || SLEEP_MODE_COMFORT;
