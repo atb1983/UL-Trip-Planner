@@ -48,35 +48,18 @@
  *   window.Storage.mission.getLastApiResult();
  *
  * Phase 6a §10.5 — defensive-call pattern (READ CONTRACT):
- *   Every consumer of `Storage.<ns>.<method>(...)` should use
- *   optional chaining + a `??` default so the call survives:
- *     - Script-order races where `window.Storage` is not yet
- *       assigned (the Storage.mjs ESM is async; an inline script
- *       can fire before module evaluation completes).
- *     - Stale caches that omit the canonical namespace key
- *       (`agmFilter_brand` etc. — Phase 6a §10.5 hard-rename
- *       explicitly accepted this trade-off).
- *     - A future code path that re-evaluates the Storage export
- *       mid-page (e.g. a hot-swap from a debug console).
- *   Canonical read pattern:
- *     const v = Storage?.<ns>?.<method>?.(args) ?? <default>;
- *   Canonical write pattern (setters throw if the namespace is
- *   missing — wrap in try/catch so a failed write doesn't break
- *   the calling dialog):
- *     try { Storage?.<ns>?.<setter>?.(value); } catch (e) {}
- *   Examples (mirrored at the call sites):
- *     Storage?.agm?.getWeightUnit?.() ?? 'g'
+ *   Use optional chaining + an appropriate default so the call
+ *   survives: (a) script-order races where `window.Storage` is
+ *   not yet assigned, (b) stale caches that omit the canonical
+ *   key after the hard-rename, (c) future hot-swap re-evals.
+ *   Use `||` for string defaults (empty string must fall back),
+ *   `??` for booleans, and `?? null` before `JSON.parse(...)`.
+ *   Examples:
+ *     Storage?.agm?.getWeightUnit?.() || 'g'
  *     Storage?.lastAdventure?.isDismissed?.() ?? false
- *     try { Storage?.agm?.setWeightUnit?.('g'); } catch (e) {}
- *   This pattern was adopted after the user-reported runtime
- *   TypeError ("Storage.lastAdventure is undefined" /
- *   "Storage.agm is undefined") that broke the app when the
- *   Storage module's namespace shorthands were unavailable.
- *   The Proxy-based fallback was rejected because it would
- *   silently mask `Symbol.iterator` / `Symbol.toPrimitive` /
- *   `JSON.stringify` / `Object.keys` enumeration in
- *   consumer code — a worse trade-off than the verbose but
- *   predictable optional-chain pattern at each call site.
+ *     JSON.parse(Storage?.mission?.getLastApiResult?.() || 'null')
+ *   The Proxy-based fallback was REJECTED (it silently masks
+ *   Symbol/JSON/enumeration in consumer code) — see git log.
  */
 import { KEYS } from './storage-keys.mjs';
 

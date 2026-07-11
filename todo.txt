@@ -4,16 +4,15 @@
 - create more tests before refactoring those god files
 
 
+[node] [Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.
 
-⚠️ RPC Method 'addGearItemServer' not available on the server runtime
 
+email
  - verify domain (resend)
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
 
 
-- Welcome to Trip Dialed App! dialog is using the old system?
-- shared modals with full screen, or normal button should persist that boolean so next time we open the dialog it shows with the previous option
 
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
