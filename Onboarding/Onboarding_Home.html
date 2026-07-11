@@ -22,6 +22,12 @@
     --db-grad-btn: linear-gradient(135deg, var(--db-accent) 0%, var(--db-accent-strong) 100%);
     --db-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     --db-font-display: 'Outfit', 'Inter', sans-serif;
+    --db-content-max: 480px; /* Single source of truth for the dashboard's
+                                centered content column. Primary actions,
+                                management grid, and content cards all
+                                reference this — previously the cards were
+                                520px and the buttons 480px, creating a 40px
+                                visual jag in the central column. */
     color: var(--db-text);
     font-family: var(--db-font-body);
     /* Match the shared-modal-card chrome so the dashboard surface sits in
@@ -53,6 +59,80 @@
   .db-brand-mark svg {
     width: 18px;
     height: 18px;
+  }
+
+  /* Brand block — mirrors the login's brand-top (logo + wordmark + tagline)
+     so the post-auth dashboard reads as the same product. The login has a
+     full brand panel; the dashboard gets a compact horizontal lockup so
+     the product identity is anchored without competing with the time-of-
+     day greeting below it. The logo SVG is the canonical two-mountain +
+     sun that lives in the favicon — this replaces the one-off single-
+     mountain .db-brand-mark that previously sat here. The .db-brand-mark
+     class itself is still used by the lifetime stats card avatar at the
+     bottom of the dashboard, which is a separate use case (small accent,
+     not brand identity) and is intentionally untouched. */
+  .db-brand-block {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    /* margin: 0 auto is a no-op on inline-flex (auto margins only resolve
+       on block-level boxes). Centering actually comes from the parent
+       <div style="text-align: center;"> via text-align inheritance on the
+       inline-flex child. */
+    margin: 0 0 14px;
+  }
+  .db-brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--db-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px rgba(52, 152, 219, 0.4);
+    flex-shrink: 0;
+    /* Hover affordance for UX parity with the rest of the dashboard's
+       interactive cards (.db-card, .db-btn-primary, etc.). The login's
+       .brand-logo has a pulsing glow via ::after; the dashboard gets a
+       quieter scale + shadow lift because the brand block already
+       carries the time-of-day greeting below it and shouldn't compete
+       for attention. */
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .db-brand-logo:hover {
+    transform: scale(1.05);
+    box-shadow: 0 10px 26px rgba(52, 152, 219, 0.55);
+  }
+  .db-brand-logo svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+  .db-brand-text {
+    text-align: left;
+  }
+  .db-brand-name {
+    font-family: var(--db-font-display);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.2px;
+    color: var(--db-text);
+    line-height: 1.1;
+  }
+  .db-brand-tagline {
+    font-size: 11px;
+    color: var(--db-text-secondary);
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    margin-top: 2px;
+  }
+
+  /* Top padding so the hero content (brand block, weather widget, title,
+     subtitle) doesn't collide with the absolutely positioned status
+     badges (top-left, top: 12px, ~24px tall) and the user pill (top-right)
+     in the corners of #step-0. 60px clears them with breathing room. */
+  .dashboard-hero {
+    padding-top: 60px;
   }
 
   /* Primary action button — gradient pill with hover lift, matching
@@ -210,7 +290,7 @@
      backgrounds but ensure the gap is consistent. */
 #dashboard-api-warnings {
   margin: 18px auto 10px auto; /* Changed the 3rd value from 0 to 10px */
-  max-width: 480px;
+  max-width: var(--db-content-max);
   display: none;
   flex-direction: column;
   gap: 10px;
@@ -367,11 +447,24 @@
     <div class="dashboard-hero">
       <!-- Brand mark replaces the plain emoji so the dashboard top-of-page
            reads as a continuation of the login's brand panel. -->
-      <div id="dashboard-welcome-icon" class="db-brand-mark" style="margin: 0 auto 12px; transition: transform 0.3s ease;">
-        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M3 20h18L14 8l-4 7-3-4-4 9z" fill="rgba(255,255,255,0.95)" />
-          <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
-        </svg>
+      <div class="db-brand-block">
+        <div id="dashboard-welcome-icon" class="db-brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Trip Dialed">
+            <defs>
+              <linearGradient id="dashLogoBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4faafb"/>
+                <stop offset="100%" stop-color="#1d4ed8"/>
+              </linearGradient>
+            </defs>
+            <rect width="24" height="24" rx="5" fill="url(#dashLogoBg)"/>
+            <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
+            <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
+          </svg>
+        </div>
+        <div class="db-brand-text">
+          <div class="db-brand-name">Trip Dialed</div>
+          <div class="db-brand-tagline">Ultralight, dialed in.</div>
+        </div>
       </div>
       <div id="base-weather-widget" class="hidden"
         style="display: inline-flex; align-items: center; gap: 8px; background: var(--db-card); padding: 5px 12px; border-radius: 22px; border: 1px solid var(--db-border); margin-bottom: 12px; backdrop-filter: blur(8px);">
@@ -402,7 +495,7 @@
     <div id="dashboard-api-warnings"></div>
 
     <!-- Stale Data Refresh Notice for Briefing Tab -->
-    <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-top: 10px; margin: 0 auto 20px auto; max-width: 520px; display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
+    <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.1); border: 1px solid rgba(230, 126, 34, 0.3); border-left: 5px solid #e67e22; padding: 12px; margin-top: 10px; margin: 0 auto 20px auto; max-width: var(--db-content-max); display: flex; align-items: center; gap: 12px; text-align: left; animation: pulse-border 3s infinite ease-in-out;">
       <div style="font-size: 20px;">⏳</div>
       <div style="flex: 1;">
         <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
@@ -413,12 +506,12 @@
 
     <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
     <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
-      style="position: relative; margin: 18px auto 0 auto; max-width: 520px; overflow: hidden; cursor: pointer; text-align: left;">
+      style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
     <!-- Primary Actions — above the fold so users can start/triage trips immediately -->
-    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: 480px; margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
+    <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: var(--db-content-max); margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
       <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
         style="position: relative; height: 58px; font-size: 13px; letter-spacing: 1.2px;">
         <span style="font-size: 16px; margin-right: 6px;">🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
@@ -438,7 +531,7 @@
          Cards now share a neutral glass surface and use a coloured left-border
          accent for identity (yellow for Favourites, purple for Plugins). -->
     <div id="dashboard-mgmt-grid" class="management-grid db-card"
-      style="max-width: 480px; margin: 24px auto 20px auto; gap: 12px; padding: 14px;">
+      style="max-width: var(--db-content-max); margin: 24px auto 20px auto; gap: 12px; padding: 14px;">
       <div id="dashboard-saved-locations-card" class="mgmt-card db-card-accent-yellow has-tooltip"
         onclick="window.globalOpenBucketListModal(this)"
         style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important; position: relative;">
@@ -457,7 +550,7 @@
     </div>
 
     <!-- Trip Inspiration Section — moved below the management grid so it acts as secondary discovery -->
-    <div id="dashboard-inspiration-container" style="margin: 0 auto 22px auto; max-width: 520px; text-align: left;">
+    <div id="dashboard-inspiration-container" style="margin: 0 auto 22px auto; max-width: var(--db-content-max); text-align: left;">
       <?!= include('Component_Inspiration'); ?>
       <div id="inspiration-slot"></div>
     </div>
@@ -467,12 +560,12 @@
          Previously had style="display: flex" which conflicted with
          class="hidden" and caused a brief flash before the JS hid it. -->
     <div id="dashboard-featured-card" class="hidden"
-      style="width: 100%; max-width: 520px; margin: 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
+      style="width: 100%; max-width: var(--db-content-max); margin: 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
 
     <!-- Lifetime Stats Footer — glass card with the same gradient brand mark.
          Tappable: opens a comprehensive lifetime-stats modal (Component_LifetimeStats). -->
     <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalOpenLifetimeStatsModal(event)"
-      style="margin: 20px auto 20px auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; transition: all 0.2s;">
+      style="margin: 20px auto 20px auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; transition: all 0.2s; max-width: var(--db-content-max);">
       <div class="db-brand-mark" style="width: 38px; height: 38px; border-radius: 10px;">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <polyline points="3 17 9 11 13 15 21 7" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
