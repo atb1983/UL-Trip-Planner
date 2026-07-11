@@ -1115,10 +1115,19 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.closeWebAppModal = globalCloseWebAppModal;
 
   function globalShowModalLoading(titleText, messageText = "Loading...") {
-    document.getElementById('modal-title').innerText = titleText;
-    document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    
+    
+    
+    
+    
+    globalShowSharedModal({
+      id: 'smc-modal-loading',
+      icon: '',
+      title: titleText,
+      bodyHtml: `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`
+    });
   }
+  window.globalShowModalLoading = globalShowModalLoading;
   window.globalShowModalLoading = globalShowModalLoading;
 
   
@@ -1296,16 +1305,56 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
    *   can change (e.g. location, filter). The dialog itself should call
    *   `globalInvalidateDialogCache(cacheKey)` after such mutations.
    */
+  /**
+   * Internal helper — wrap server-rendered HTML in an `<iframe srcdoc="...">`
+   * for use as the bodyHtml of a shared-modal mount. The legacy
+   * `globalShowWebAppModal` used the same pattern:
+   *   `content.replace(/"/g, '&quot;').replace(/'/g, '&#039;')`
+   * inside a `srcdoc="..."` attribute. We deliberately do NOT escape `&`,
+   * `<`, `>` because (a) `<` and `>` are not special inside an HTML
+   * attribute value, and (b) escaping `&` would double-encode any
+   * pre-existing entities in the server HTML (e.g. `&nbsp;` →
+   * `&amp;nbsp;` → renders as the literal text "&nbsp;" instead of a
+   * non-breaking space). Only the attribute-quote characters need escaping
+   * to keep the `srcdoc="..."` boundary intact. NOT exported on window —
+   * internal to this file, mirroring the _smcEscape* / _smcSanitizeId
+   * pattern documented in the JSDoc above.
+   */
+  function _smcWrapServerHtmlInIframe(html) {
+    if (!html) return '';
+    const escaped = String(html).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    return '<iframe srcdoc="' + escaped + '" allow="popups" style="border:0; width:100%; height:70vh; min-height:500px; background:transparent;"></iframe>';
+  }
+
   async function globalOpenLazyModal(key, title, htmlRpcFn, cacheKey) {
     const effectiveKey = cacheKey || key;
     const cached = window.globalDialogHtmlCache[effectiveKey];
-    if (cached) {
-      globalShowWebAppModal(cached, title);
-      return;
-    }
 
     
     
+    
+    
+    
+    
+    
+    const id = 'lazy-' + key;
+    const iconMatch = title.match(/^(\p{Emoji})/u);
+    const icon = iconMatch ? iconMatch[1] : '';
+    const cleanTitle = iconMatch ? title.replace(/^\p{Emoji}\s*/u, '') : title;
+
+    
+    
+    if (cached) {
+      globalShowSharedModal({
+        id: id,
+        icon: icon,
+        title: cleanTitle,
+        fullscreen: false,
+        bodyHtml: _smcWrapServerHtmlInIframe(cached)
+      });
+      return;
+    }
+
     
     
     
@@ -1314,10 +1363,17 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     if (!skelFn) {
       console.warn('[globalOpenLazyModal] no skeleton registered for', key); return;
     }
-    document.getElementById('modal-title').innerText = title;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-    document.getElementById('modal-body').innerHTML = skelFn();
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: icon,
+      title: cleanTitle,
+      fullscreen: false,
+      bodyHtml: skelFn()
+    });
 
+    
+    
+    
     
     
     
@@ -1328,21 +1384,20 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       html = await htmlRpcFn();
     } catch (err) {
       console.error(`[globalOpenLazyModal:${key}] RPC failed:`, err && err.message ? err.message : err);
-      globalCloseWebAppModal();
+      globalCloseSharedModal(id);
       return;
     }
     if (!html) return;
     window.globalDialogHtmlCache[effectiveKey] = html;
 
     
-    
-    
-    const overlay = document.getElementById('webapp-modal-overlay');
-    if (overlay && !overlay.classList.contains('hidden')) {
-      globalShowWebAppModal(html, title);
+    if (overlay && overlay.isConnected) {
+      const body = overlay.querySelector('.smc-body');
+      if (body) body.innerHTML = _smcWrapServerHtmlInIframe(html);
     }
   }
   window.globalOpenLazyModal = globalOpenLazyModal;
+
 
   /**
    * Bust the dialog HTML cache. Called from inside the dialog (e.g.
@@ -1360,41 +1415,57 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalInvalidateDialogCache = globalInvalidateDialogCache;
 
   function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
-    if (!modalTitle || !modalBody) return;
-
-    modalTitle.innerText = title;
-    modalBody.innerHTML = `
-    <div style="text-align:center; padding: 30px 20px;">
-      <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
-      <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
-      <div style="display: flex; gap: 15px;">
-        <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+    
+    
+    
+    
+    
+    const id = 'smc-confirm-dialog';
+    globalShowSharedModal({
+      id: id,
+      icon: iconHtml,
+      title: title,
+      bodyHtml: `
+      <div style="text-align:center; padding: 30px 20px;">
+        <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
+        <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+        <div style="display: flex; gap: 15px;">
+          <button onclick="globalCloseSharedModal('${id}')" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+          <button onclick="globalCloseSharedModal('${id}'); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+        </div>
       </div>
-    </div>
-  `;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    `
+    });
   }
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
   window.globalShowConfirmDialog = globalShowConfirmDialog;
 
   function globalShowCalendarAuthModal(authUrl, message) {
+    
+    
+    
+    const id = 'smc-calendar-auth';
     const authHtml = `
     <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
-      <div style="font-size: 70px; margin-bottom: 30px;">🗓️</div>
+      <div style="font-size: 70px; margin-bottom: 30px;">📅</div>
       <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
       <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
       <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
-        <a href="${authUrl}" target="_blank" onclick="globalCloseWebAppModal()"
+        <a href="${authUrl}" target="_blank" onclick="globalCloseSharedModal('${id}')"
            style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
           GRANT ACCESS & SYNC →
         </a>
-        <button onclick="globalCloseWebAppModal()" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
+        <button onclick="globalCloseSharedModal('${id}')" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
       </div>
     </div>`;
-    globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
+    globalShowSharedModal({
+      id: id,
+      icon: '📅',
+      title: 'SYSTEM PERMISSIONS',
+      bodyHtml: authHtml
+    });
   }
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
   function globalLogout() {
@@ -1914,7 +1985,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     <!-- Primary Action -->
     <div style="margin-bottom: 16px;">
-      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
+      <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
@@ -1946,7 +2017,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     <span style="opacity:0.35; font-size:13px;">›</span>
   </button>
 
-  <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+  <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
     <span style="font-size: 15px; flex-shrink:0;">🚪</span>
     <span>Sign Out</span>
   </button>
@@ -1967,7 +2038,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   </style>
 `;
 
-    globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+    globalShowSharedModal({
+      id: 'smc-user-profile',
+      icon: '👥',
+      title: 'USER PROFILE',
+      bodyHtml: profileHtml
+    });
 
     
     
@@ -2301,7 +2377,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
           '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
         '</div>' +
       '</div>';
-    globalShowWebAppModal(html, "🛠️ DEVELOPER TOOLS", false);
+    globalShowSharedModal({
+      id: 'smc-developer-tools',
+      icon: '🛠',
+      title: 'DEVELOPER TOOLS',
+      bodyHtml: html
+    });
     
     
     

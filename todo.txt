@@ -18,6 +18,17 @@ Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we c
 
 Uncaught SyntaxError: export declarations may only appear at top level of a module 127.0.0.1:3000:2991:1 export const ApiKeyManager = {
 
+the whole different activities should be a plugin too.  if the plugin is enable we can configure it and hide and show those activities (running, cycling, walking etc) but if the whole plugin is disabled. we don´t need to show the step 2, Select Activity option.  this is for pro users. 
+if the adventure team plugin is disabled we don´t need to ask the for the Adventure Team ⚖️ on the step 2, and the user profile shouldn´t show that option nor the trip component card  etc. we assume the user goes ´solo´ if this plugin is disabled.
+Forecast Source´s options if the weather plugin is disabled and the mock plugin is disabled too. we don´t need to show that selection
+if the weather plugin is disabled we don´t need to show the LIVE button we can hide anything to do with the weather on the App
+
+
+On the app it self , we have the concept of current user location. teh user can override this at any point using its own lat,lon, or saved locations, or discovery ideas. but I wonder if the user could add a destionation as well so the user plans the trip based on the curernt location and its destination , including some route . this could affect the app a lot as for instance. what weather forecast shall we show? both ? and it comploicates things, what do you think it would be best ? hw o to tackle this ?
+
+the user is a dev and I see teh api keys autofileed on the preferences-> api key as it is a dev user. but you are not using when using those plugins
+
+
 
 user profile 
   0 Engine Rules 
