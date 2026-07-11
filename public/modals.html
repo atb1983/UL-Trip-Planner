@@ -126,24 +126,37 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   
   
   async function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal(
-      '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    const id = 'smc-pack-optimizer';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '⚙️',
+      title: 'PACK LIST OPTIMIZER',
+      
+      
+      
+      
+      
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
         '<div class="modal-loader-container">' +
           '<div class="spinner-ring" style="border-top-color: var(--accent);"></div>' +
           '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
             '🤖 Loading Pack Optimizer...' +
           '</p>' +
         '</div>' +
-      '</div>',
-      "⚙️ PACK LIST OPTIMIZER",
-      false
-    );
-
-    
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    const mb = document.getElementById('modal-body');
-    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
-    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+      '</div>'
+    });
 
     
     
@@ -155,13 +168,13 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     } catch (err) {
       console.error('[Pack Optimizer] Fragment load failed:', err);
       if (typeof globalShowToast === 'function') globalShowToast('Failed to load Pack Optimizer. Please try again.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     if (typeof loadGearLogicManager !== 'function') {
       console.error('[Pack Optimizer] loadGearLogicManager still not defined after fragment load.');
       if (typeof globalShowToast === 'function') globalShowToast('Pack Optimizer failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     loadGearLogicManager();
@@ -174,26 +187,38 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   
   async function globalOpenAllGearManagerDirect() {
     if (typeof window.invalidateAllGearCache === 'function') {
+      
+      
+      
+      
       window.invalidateAllGearCache();
     }
-    globalShowWebAppModal(
-      '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
+    
+    
+    
+    
+    
+    
+    const id = 'smc-gear-inventory';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '📦',
+      title: 'GEAR INVENTORY',
+      
+      
+      
+      
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
         '<div class="modal-loader-container">' +
           '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>' +
           '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
             '📦 Loading Gear Inventory...' +
           '</p>' +
         '</div>' +
-      '</div>',
-      "📦 GEAR INVENTORY",
-      false
-    );
-
-    
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    const mb = document.getElementById('modal-body');
-    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
-    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+      '</div>'
+    });
 
     try {
       if (window.FragmentLoader) {
@@ -202,13 +227,13 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     } catch (err) {
       console.error('[Gear Inventory] Fragment load failed:', err);
       if (typeof globalShowToast === 'function') globalShowToast('Failed to load Gear Inventory. Please try again.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     if (typeof loadAllGearManager !== 'function') {
       console.error('[Gear Inventory] loadAllGearManager still not defined after fragment load.');
       if (typeof globalShowToast === 'function') globalShowToast('Gear Inventory failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     loadAllGearManager();
@@ -670,6 +695,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
    *   sees it once per id and never again.
    * @param {boolean} [opts.fullscreen] — adds a ⛶ button next to the X. Toggles the
    *   overlay.fullscreen CSS class which expands the card to viewport-fill.
+   * @param {boolean} [opts.initialFullscreen] — when true, opens the dialog in
+   *   fullscreen mode immediately (adds `.fullscreen` modifier to the overlay
+   *   div + reports the toggle button as active). Pair with `fullscreen:true`
+   *   so the user has UI to collapse back to normal mode; the helper warns in
+   *   the console if `initialFullscreen:true` is passed without a toggle
+   *   button (footgun — user can never exit).
    * @returns {string} full overlay+card HTML string.
    */
   
@@ -731,6 +762,24 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const bodyHtml = opts.bodyHtml;
     const tour = opts.tour || null;
     const fullscreen = !!opts.fullscreen;
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    const initialFullscreen = !!opts.initialFullscreen;
+    
+    
+    
+    
+    if (initialFullscreen && !fullscreen) {
+      console.warn('[shared-modal] opts.initialFullscreen=true but opts.fullscreen=false — user has no UI to exit fullscreen. Pass fullscreen:true alongside.');
+    }
     const dismissKey = (tour && tour.dismissKey) ? tour.dismissKey : ('smc-tour-dismissed-' + id);
     const tourText = (tour && tour.text) ? String(tour.text) : '';
     const tourAlreadyDismissed = (() => { try { return localStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } })();
@@ -757,14 +806,21 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     
     
     
+    
+    
+    
+    
+    
+    
+    
     const fsHtml = fullscreen ? `
-      <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen" aria-pressed="false">⛶</button>` : '';
+      <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="${initialFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
 
     
     
     
     return `
-      <div id="${id}" class="shared-modal-overlay" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
+      <div id="${id}" class="${initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay'}" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
           <div class="smc-header">
             <div class="smc-header-leading">
