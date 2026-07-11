@@ -374,14 +374,15 @@
   //     appears when the user is on Basic User Mode).
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
 
     const activitiesHtml = `
-      <div class="pref-act-grid">
+      <div class="pref-act-grid" style="${activitiesPluginEnabled ? '' : 'pointer-events: none; opacity: 0.5;'}">
         ${activities.map(act => {
           const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
           const checked = localStorage.getItem('activity_' + act.label) !== 'false';
           return `<div class="pref-act-row">
-            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch"></button>
+            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch" ${activitiesPluginEnabled ? '' : 'disabled'}></button>
             <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
           </div>`;
         }).join('')}
@@ -410,6 +411,7 @@
             icon: '🏃',
             title: 'Setup Activities',
             desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
+            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" plugin to configure</div>' : ''),
             extra: activitiesHtml
           })}
           ${renderPrefTile({
@@ -1525,6 +1527,31 @@
         } catch (e) {}
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
+        }
+        if (id === 'activities') {
+          const actGrid = root.querySelector('.pref-act-grid');
+          if (actGrid) {
+            actGrid.style.pointerEvents = desired ? '' : 'none';
+            actGrid.style.opacity = desired ? '' : '0.5';
+            actGrid.querySelectorAll('button[data-pref-key^="activity__"]').forEach(btn => {
+              if (desired) btn.removeAttribute('disabled');
+              else btn.setAttribute('disabled', '');
+            });
+            const tile = actGrid.closest('.pref-tile');
+            if (tile) {
+              let footer = tile.querySelector('.pref-tile-footer');
+              if (!desired) {
+                if (!footer) {
+                  footer = document.createElement('div');
+                  footer.className = 'pref-tile-footer';
+                  tile.appendChild(footer);
+                }
+                footer.innerText = 'Enable the "Activities Customisation" plugin to configure';
+              } else {
+                if (footer) footer.remove();
+              }
+            }
+          }
         }
         // Re-check the dashboard missing-key banner after any plugin toggle —
         // the disabled-then-reenabled path doesn't write localStorage when

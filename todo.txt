@@ -1,4 +1,3 @@
-- dashboard. trip component card. tooltips need review as some of them are cutoff or behind other elements of the screen
 - audit every single page and see if we can mark them as complete finally
 - audit the json5 files can we improve the calculations or add more information there?
 - create more tests before refactoring those god files
@@ -7,9 +6,6 @@
 [node] [Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.
 
 
-
-
-ncaught SyntaxError: export declarations may only appear at top level of a module 
 
 email
  - verify domain (resend)
@@ -21,17 +17,6 @@ Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we c
 
 
 
-the whole different activities should be a plugin too.  if the plugin is enable we can configure it and hide and show those activities (running, cycling, walking etc) but if the whole plugin is disabled. we don´t need to show the step 2, Select Activity option.  this is for pro users. 
-if the adventure team plugin is disabled we don´t need to ask the for the Adventure Team ⚖️ on the step 2, and the user profile shouldn´t show that option nor the trip component card  etc. we assume the user goes ´solo´ if this plugin is disabled.
-Forecast Source´s options if the weather plugin is disabled and the mock plugin is disabled too. we don´t need to show that selection
-if the weather plugin is disabled we don´t need to show the LIVE button we can hide anything to do with the weather on the App
-
-
-On the app it self , we have the concept of current user location. teh user can override this at any point using its own lat,lon, or saved locations, or discovery ideas. but I wonder if the user could add a destionation as well so the user plans the trip based on the curernt location and its destination , including some route . this could affect the app a lot as for instance. what weather forecast shall we show? both ? and it comploicates things, what do you think it would be best ? hw o to tackle this ?
-
-the user is a dev and I see teh api keys autofileed on the preferences-> api key as it is a dev user. but you are not using when using those plugins
-
-create a small document with the loading process so I know what we load how much it takes and suggestions
 
 
 user profile 
@@ -48,11 +33,6 @@ saved locations dialog
  - component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
  - bulk selection only works shows for discovery items
 
-
-PAST TRIP LOGs
-- create or adapt our modal dialog creation so we have a shared modal component that allow us to have an icon, tittle, a full screen button and a X button. and that modal is the one that we will use across. the stlye of modal that I like is the one we have on ´gear-edit-modal-overlay´. it should support a tour feature (optional) a X button and a full screen mode (optional). it should have space for a badge for when we save the data . like an indicator
-
- - full screen button alignment
  
 
 Preferences

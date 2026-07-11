@@ -76,6 +76,7 @@
     { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'activities', label: 'Activities Customisation', icon: '🏃‍♂️', desc: 'Configure active sports, customise visible activities, and toggle individual selection options.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
@@ -138,6 +139,7 @@
     const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
     const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const activitiesPlugin = localStorage.getItem('plugin_activities') !== 'false';
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
@@ -208,10 +210,11 @@
     const actOpts = document.getElementById('activity-opts');
     const actLabel = actOpts ? actOpts.previousElementSibling : null;
     const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesEnabled = activitiesPlugin && userIsPro;
     let showActivitiesSection = false;
 
     const actSelect = document.getElementById('act-in');
-    if (actSelect) {
+    if (actSelect && activitiesEnabled) {
       activities.forEach(act => {
         const isEnabled = localStorage.getItem(`activity_${act.label}`) !== 'false';
         if (isEnabled) showActivitiesSection = true;
@@ -228,13 +231,24 @@
       }
     }
 
-    if (actOpts) actOpts.style.display = showActivitiesSection ? 'grid' : 'none';
-    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = showActivitiesSection ? 'block' : 'none';
+    if (actOpts) actOpts.style.display = (showActivitiesSection && activitiesEnabled) ? 'grid' : 'none';
+    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = (showActivitiesSection && activitiesEnabled) ? 'block' : 'none';
 
     const teamLabel = document.getElementById('adventure-team-label');
     const teamRow = document.getElementById('adventure-team-row');
-    if (teamLabel) teamLabel.style.display = (adventureTeam && userIsPro) ? 'block' : 'none';
-    if (teamRow) teamRow.style.display = (adventureTeam && userIsPro) ? 'flex' : 'none';
+    const adventureTeamEnabled = adventureTeam && userIsPro;
+    if (teamLabel) teamLabel.style.display = adventureTeamEnabled ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = adventureTeamEnabled ? 'flex' : 'none';
+
+    if (!adventureTeamEnabled) {
+      const dogComingCheckbox = document.getElementById('dog-coming');
+      if (dogComingCheckbox && dogComingCheckbox.checked) {
+        dogComingCheckbox.checked = false;
+        if (typeof globalSetDogComing === 'function') {
+          globalSetDogComing(false);
+        }
+      }
+    }
 
     const nutritionCard = document.getElementById('nutrition-card');
     if (nutritionCard) nutritionCard.style.display = nutrition ? 'block' : 'none';
@@ -245,7 +259,7 @@
     if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
 
     const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
-    if (trendsCard) trendsCard.style.display = trends ? 'block' : 'none';
+    if (trendsCard) trendsCard.style.display = (trends && weather) ? 'block' : 'none';
 
     const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
     if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
@@ -287,20 +301,40 @@
       pwGroup.style.display = packwizard ? 'block' : 'none';
     }
 
+    const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
+    const mockEnabled = mock && userIsPro;
+
+    const liveOptBtn = document.querySelector('#forecast-opts [data-value="live"]');
+    if (liveOptBtn) liveOptBtn.style.display = weatherEnabled ? '' : 'none';
+    const liveSelectOpt = document.querySelector('#logic-in option[value="live"]');
+    if (liveSelectOpt) liveSelectOpt.disabled = !weatherEnabled;
+
     const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
-    if (mockOptBtn) mockOptBtn.style.display = (mock && userIsPro) ? '' : 'none';
-
+    if (mockOptBtn) mockOptBtn.style.display = mockEnabled ? '' : 'none';
     const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
-    if (mockSelectOpt) mockSelectOpt.disabled = !mock;
+    if (mockSelectOpt) mockSelectOpt.disabled = !mockEnabled;
 
-    if (!mock) {
-      const logicIn = document.getElementById('logic-in');
-      if (logicIn && logicIn.value === 'mock') {
+    const logicIn = document.getElementById('logic-in');
+    if (logicIn) {
+      if (logicIn.value === 'mock' && !mockEnabled) {
         logicIn.value = 'live';
         if (typeof globalSetForecastSource === 'function') {
           globalSetForecastSource('live');
         }
+      } else if (logicIn.value === 'live' && !weatherEnabled) {
+        logicIn.value = 'mock';
+        if (typeof globalSetForecastSource === 'function') {
+          globalSetForecastSource('mock');
+        }
       }
+    }
+
+    const forecastOpts = document.getElementById('forecast-opts');
+    const forecastLabel = forecastOpts ? forecastOpts.previousElementSibling : null;
+    const showForecastSection = weatherEnabled || mockEnabled;
+    if (forecastOpts) forecastOpts.style.display = showForecastSection ? 'grid' : 'none';
+    if (forecastLabel && forecastLabel.textContent === 'Forecast Source') {
+      forecastLabel.style.display = showForecastSection ? 'block' : 'none';
     }
 
     const dashboardHistoryBtn = document.getElementById('dashboard-history-btn');

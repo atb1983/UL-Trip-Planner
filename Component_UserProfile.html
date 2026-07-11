@@ -44,6 +44,7 @@ async function globalOpenProfileModal() {
   // global avatar renderer adds across the rest of the app so the visual
   // status is consistent no matter how the user reaches their profile.
   const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+  const adventureTeamEnabled = profileUserIsPro && (localStorage.getItem('plugin_adventureTeam') !== 'false');
   // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
   // because the profile avatar is 58px tall (vs 28px for the dashboard
   // pill), so the pill is the natural focal point of the header.
@@ -88,6 +89,7 @@ async function globalOpenProfileModal() {
         </div>
       </div>
 
+      ${adventureTeamEnabled ? `
       <!-- Adventure Team -->
       <div style="margin-bottom: 20px;">
         <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);"
@@ -97,6 +99,7 @@ async function globalOpenProfileModal() {
           👥 ADVENTURE TEAM
         </button>
       </div>
+      ` : ''}
 
       <!-- Account Settings -->
       <h4 style="margin: 0 0 10px 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
