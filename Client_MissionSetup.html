@@ -488,41 +488,70 @@ window.addEventListener('load', function() {
  */
 window.globalUpdateDashboardDynamicGreeting = function() {
   const titleEl = document.getElementById('dashboard-title');
-  const iconEl = document.getElementById('dashboard-welcome-icon');
-  if (!titleEl || !iconEl) return;
+  const subEl = document.getElementById('dashboard-subtext');
+  if (!titleEl || !subEl) return;
 
   const hour = new Date().getHours();
-  let greeting = "Trip Dashboard";
-  let icon = "🏔️";
+  const month = new Date().getMonth(); // 0-11
+  const isCompleted = window.isMissionCompleted === true;
 
-  if (hour < 12) { greeting = "Good Morning, Scout"; icon = "🌄"; }
-  else if (hour < 18) { greeting = "Good Afternoon, Explorer"; icon = "☀️"; }
-  else { greeting = "Good Evening, Voyager"; icon = "🌌"; }
-
-  const logs = journalRepo.getAll();
-  if (logs.length > 5) {
-    greeting = greeting.replace(/Scout|Explorer|Voyager/, "Pathfinder");
+  // ── Title: time-of-day greeting (or "TRIP LOGGED" for completed) ──
+  // The prior revision wrote to `dashboard-welcome-icon` (the brand
+  // mark SVG) but that overwrote the inner SVG with a bare emoji, so
+  // the gradient mountain icon the CSS carefully composed was lost on
+  // every boot. The SVG is the better visual — the dynamic greeting
+  // now ignores the icon entirely. Title-only output.
+  if (isCompleted) {
+    titleEl.innerText = 'TRIP LOGGED';
+  } else {
+    let tod, suffix;
+    if (hour < 12) { tod = 'Good Morning'; suffix = 'Scout'; }
+    else if (hour < 18) { tod = 'Good Afternoon'; suffix = 'Explorer'; }
+    else { tod = 'Good Evening'; suffix = 'Voyager'; }
+    // Upgrade suffix based on trip history — matches the legacy
+    // Pathfinder rule from the prior implementation.
+    const logs = journalRepo.getAll();
+    if (logs.length > 5) suffix = 'Pathfinder';
+    let title = tod + ', ' + suffix;
+    // Append current location if selected (mirrors the prior contract
+    // — same defensive null/Object checks so a half-cleared
+    // localStorage.user_location_name can't poison the greeting).
+    const cachedName = localStorage.getItem('user_location_name');
+    if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
+      const cityName = cachedName.split(',')[0].trim();
+      if (cityName) title += ' near ' + cityName;
+    }
+    titleEl.innerText = title.toUpperCase();
   }
 
-  // Requirement: Append current location to greeting if selected
+  // ── Subtitle: season-aware copy ──
+  // Northern-hemisphere month buckets deliberately match the rest of
+  // the codebase: WeatherProcessingService.mjs (insect thresholds),
+  // Component_Inspiration.html (photo-idea season palette), and
+  // Component_LifetimeStats.html (season distribution). Completed
+  // trips get a fixed completion copy (the user has done their work).
+  let subtitle;
+  if (isCompleted) {
+    subtitle = 'Your adventure is complete and secured.';
+  } else if (month >= 2 && month <= 4) {
+    subtitle = 'Wildflowers are out — fresh trail ideas near you.';
+  } else if (month >= 5 && month <= 7) {
+    subtitle = 'Long days, big ambitions. Plan your next summit.';
+  } else if (month >= 8 && month <= 10) {
+    subtitle = 'Cool air, golden light. Perfect shoulder-season miles.';
+  } else {
+    subtitle = 'Short days, big climbs. Snow-ready kit starts here.';
+  }
+  subEl.innerText = subtitle;
+
+  // ── Base weather widget (unchanged from prior implementation) ──
   const cachedName = localStorage.getItem('user_location_name');
-  if (cachedName && cachedName !== "null" && cachedName !== "[object Object]") {
-    const cityName = cachedName.split(',')[0].trim();
-    if (cityName) greeting += ` near ${cityName}`;
-  }
-
-  titleEl.innerText = greeting.toUpperCase();
-  iconEl.innerText = icon;
-
-  // Hydrate Base Weather Widget if coordinates are available
-  const cachedCoords = localStorage.getItem('user_location_coords');
-  if (cachedName && cachedCoords && cachedName !== "null") {
+  if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
     const widget = document.getElementById('base-weather-widget');
     const iconSpot = document.getElementById('base-weather-icon');
     const tempSpot = document.getElementById('base-weather-temp');
     const locSpot = document.getElementById('base-weather-loc');
 
-    // If we have a recent result for the same location, use it to populate the "home" widget
     if (widget && lastApiResult?.weather?.current && cachedName === lastApiResult.weather.location) {
       widget.classList.remove('hidden');
       const isNight = window.globalIsNight ? window.globalIsNight(lastApiResult.weather) : false;
@@ -978,15 +1007,18 @@ function updateActiveMissionSummaryCard(r) {
     return;
   }
 
-  // UI Controls for Dashboard State
-  const dbTitle = document.getElementById('dashboard-title');
-  const dbSub = document.getElementById('dashboard-subtext');
-
+  // Dashboard state UI — title + subtitle are intentionally NOT touched
+  // here. They are owned by globalUpdateDashboardDynamicGreeting() (smart
+  // time-of-day greeting + season-aware subtitle), which is called at the
+  // bottom of this function and also on boot / every state transition.
+  // Previously this branch hard-coded "TRIP DASHBOARD" / "TRIP LOGGED" +
+  // a static subtitle, which silently clobbered the dynamic greeting
+  // AND produced the 3× "trip" duplication the user flagged (eyebrow +
+  // title + subtitle). The eyebrow was removed in Onboarding_Home.html
+  // for the same reason.
   if (window.isMissionCompleted) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
     if (inspContainer) inspContainer.classList.remove('hidden');
-    if (dbTitle) dbTitle.innerText = "TRIP LOGGED";
-    if (dbSub) dbSub.innerText = "Your adventure is complete and secured."; // No change here
     if (btnNew) {
       btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
       btnNew.style.setProperty('color', '#fff', 'important');
@@ -997,8 +1029,6 @@ function updateActiveMissionSummaryCard(r) {
   } else {
     if (container) container.classList.remove('hidden');
     if (inspContainer) inspContainer.classList.add('hidden');
-    if (dbTitle) dbTitle.innerText = "TRIP DASHBOARD";
-    if (dbSub) dbSub.innerText = "You can create a new trip or revisit old ones.";
     if (btnNew) {
       btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
       btnNew.style.setProperty('color', '#ff7675', 'important');
@@ -1044,6 +1074,21 @@ function updateActiveMissionSummaryCard(r) {
 
   // Initiate Countdown Timer
   startDashboardCountdown(r);
+
+  // Keep the smart greeting (title + subtitle) in sync with the
+  // current mission state. The bootup flow calls this once on load,
+  // but `updateActiveMissionSummaryCard` can be re-entered from any
+  // state transition (delete via globalConfirmDeleteActiveTrip,
+  // completion via globalDisplayMissionCompletedStatus, etc.) —
+  // without re-running the greeting here, the title/subtitle would
+  // freeze at whatever the boot set them to, even if the user just
+  // transitioned to a completed mission. The function is idempotent
+  // so a double-call (boot + here) is harmless. typeof-guard covers
+  // the rare case where this function runs before the dynamic
+  // greeting is defined (script-order race in cold-boot).
+  if (typeof globalUpdateDashboardDynamicGreeting === 'function') {
+    globalUpdateDashboardDynamicGreeting();
+  }
 }
 
 /**
