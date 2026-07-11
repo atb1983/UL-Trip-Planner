@@ -104,9 +104,26 @@ window.SKY_PALETTE = {
   DURATION: '#2ecc71'      // Green accent for duration and extract handle
 };
 
-// Mission Configuration Metadata (Synchronized with MissionWindowService logic)
-window.MISSION_START_DATE_OPTIONS = <?!= JSON.stringify(MissionWindowService.START_DATE_OPTIONS) ?>;
-window.MISSION_DURATION_OPTIONS = <?!= JSON.stringify(MissionWindowService.DURATION_OPTIONS) ?>;
+// Mission Configuration Metadata (Synchronized with MissionWindowService logic).
+// Phase 50 PR-N12.1 — hardcoded fallback for the static build. The original
+// was a `<?!= JSON.stringify(MissionWindowService.X) ?>` GAS scriptlet left
+// over from the Apps Script server runtime; the static-build pipeline doesn't
+// evaluate it, so the literal `<?!= ... ?>` text leaked into the bundle and
+// caused a SyntaxError cascade. Keep in sync with
+// MissionWindowService.mjs#START_DATE_OPTIONS / DURATION_OPTIONS (the canonical
+// source). `sub` fields are resolved from APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS
+// (Config.mjs:121-123). Same precedent as the globalUISectionColors preinit in
+// Client_Journal.html.
+window.MISSION_START_DATE_OPTIONS = [
+  { value: '0', label: 'Today', icon: '🗓️' },
+  { value: '1', label: 'Tomorrow', icon: '⏭️' },
+  { value: '2', label: 'Day After', icon: '📅' }
+];
+window.MISSION_DURATION_OPTIONS = [
+  { value: 'quick', label: 'Quick', sub: '2-4 hours', icon: '⚡' },
+  { value: 'day', label: 'Full Day', sub: 'Single day', todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+  { value: 'overnight', label: 'Overnight', sub: '2 Days / 1 Night', icon: '⛺' }
+];
 
 /**
  * Calculates the great-circle distance between two points (Haversine formula).
