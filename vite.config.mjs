@@ -180,23 +180,57 @@ const staticFilesPlugin = {
       if (fs.existsSync(p)) fs.unlinkSync(p);
     }
 
-    // js/*.js (minus *.tests.js) → public/js/
+    // js/ (recursive) → public/js/ — Phase 51 PR-N1 update.
+    // Phase 51 PR-N1: the original implementation only walked the
+    // `js/` directory flat (`fs.readdirSync(jsDir)`), which silently
+    // skipped any subdirectory like `js/shared-modal/`. The first
+    // ESM extraction (Phase 51 PR-N1, this PR) introduced a feature
+    // subdirectory under `js/`. Replace the flat walk with a
+    // recursive one so any future `js/<feature>/` also gets mirrored.
+    // SKIP_DIRS / SKIP_FILES mirror `scripts/audit-test-coverage.mjs`
+    // so the audit and the build agree on what counts as canonical
+    // source. *.tests.js files in subdirectories are excluded by the
+    // extension filter (matching the original top-level behaviour).
     const jsDir = path.join(projectRoot, 'js');
     if (fs.existsSync(jsDir)) {
       const publicJsDir = path.join(PUBLIC_DIR, 'js');
       if (!fs.existsSync(publicJsDir)) fs.mkdirSync(publicJsDir, { recursive: true });
-      // js/*.js (minus *.tests.js) and js/*.mjs → public/js/. The .mjs
-      // extension was added in Phase 1C's first ESM migration
-      // (js/DesignTokens.mjs) so Node can import it from a CJS test
-      // via `await import('./DesignTokens.mjs')` without needing a
-      // sub-`package.json` to set `"type": "module"` for the `js/`
-      // directory. Vite handles both extensions natively.
-      const jsFiles = fs.readdirSync(jsDir).filter(
-        f => (f.endsWith('.js') || f.endsWith('.mjs')) && !f.endsWith('.tests.js')
-      );
-      jsFiles.forEach(file => {
-        fs.copyFileSync(path.join(jsDir, file), path.join(publicJsDir, file));
-      });
+      // Recursive walker matching the Phase 8j audit convention:
+      // `*.js` or `*.mjs`, NOT `*.tests.js`, in any subdirectory
+      // under `js/` except `node_modules` / `.git` / `dist` /
+      // `fixtures` (mirrors audit-test-coverage.mjs:142-158 SKIP_DIRS
+      // set). Keeps the source-of-truth invariant: anything published
+      // to `public/js/` is a runtime-shippable canonical source.
+      const SKIP_JS_SUBDIRS = new Set(['node_modules', '.git', '.git', 'dist', 'fixtures', '.vscode']);
+      const copyJsFile = (absPath, relPath) => {
+        const target = path.join(publicJsDir, relPath);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(absPath, target);
+      };
+      const walkJs = (dir, rel = '') => {
+        for (const name of fs.readdirSync(dir)) {
+          const abs = path.join(dir, name);
+          // Phase 51 PR-N1 update: use `lstatSync` (not `statSync`) so
+          // symlinks are detected rather than followed. The previous
+          // `statSync` followed symlinks, which means a malicious or
+          // accidental symlink like `js/shared-modal/loop -> ../shared-modal`
+          // would infinite-recurse to OOM. `lstatSync` returns info
+          // about the link itself, so `isSymbolicLink()` can short-circuit
+          // before `statSync` accidentally dereferences a chain. Cheap
+          // insurance for the recursion that's been newly introduced.
+          let s;
+          try { s = fs.lstatSync(abs); } catch (_) { continue; }
+          if (s.isSymbolicLink()) continue;
+          const child = rel ? `${rel}/${name}` : name;
+          if (s.isDirectory()) {
+            if (SKIP_JS_SUBDIRS.has(name)) continue;
+            walkJs(abs, child);
+          } else if (s.isFile() && (name.endsWith('.js') || name.endsWith('.mjs')) && !name.endsWith('.tests.js')) {
+            copyJsFile(abs, child);
+          }
+        }
+      };
+      walkJs(jsDir);
     }
     // Root-level client scripts → public/
     // Config.mjs and Theme.mjs join the list in Phase 1D/2 so the
