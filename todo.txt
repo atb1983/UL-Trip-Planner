@@ -19,8 +19,7 @@ user profile
 
 
 
- inspiration card. the settings button is not great  I mean, the icon shoudl be bigger , and the refresh button is a button with a text that is outisde the inspiration card. which is not great. also it would nice that if teh user holds the refresh button it shows a small popover with types of ideas  (depending on what you have enabled in the condiguration of the inspriation card plugin), if the user single taps we keep doing the random idea generation. the plan this -> button should only show if there is a location for that idea i.e. mission tips don´t have alocation
-
+is there any legacy dialogs yet? are they all shared dialogs ?
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map

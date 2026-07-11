@@ -401,7 +401,16 @@
       font-weight: 800;
       font-size: 14px;
       letter-spacing: 1px;
-      z-index: 10002;
+      /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
+         / "Bug report sent" / etc. toasts render ABOVE the
+         shared-modal stack (100040-100057) and the legacy
+         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
+         (1000000) so a loading screen still covers the toast during
+         a page transition. The Dialog_SavedLocation.html copy of
+         this rule mirrors the same value. The build's staticFilesPlugin
+         mirrors this file to public/Styles.html so the runtime CSS
+         stays in lockstep with this source-of-truth. */
+      z-index: 200000;
       box-shadow: 0 15px 35px rgba(0,0,0,0.4);
       opacity: 0;
       transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
