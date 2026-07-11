@@ -4,6 +4,9 @@
 - audit the json5 files can we improve the calculations or add more information there?
 - create more tests before refactoring those god files
 
+- create a robust sync sytem that ocmbine our cache system with our mongo db. so we can add and remove data offline and if connection is available we can sync it to the server. we need some indictator on the row or dialog that we are syncing Data
+
+
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -12,8 +15,6 @@
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
-dashboard 
- - I don´t see console logs of lazy loading the engine rules and its counter
 
 user profile 
   0 Engine Rules 
