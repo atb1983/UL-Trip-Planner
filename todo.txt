@@ -12,7 +12,6 @@
  - do not use the DEV_DEV_to_email
 
 
-- dashboard, can we use a similar style as we use for the dialogs, in terms of the color scheme , especially the  id: setup_step bg
 - Welcome to Trip Dialed App! dialog is using the old system?
 - shared modals with full screen, or normal button should persist that boolean so next time we open the dialog it shows with the previous option
 
