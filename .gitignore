@@ -4,3 +4,4 @@ public/index.html
 .venv/
 public/assets/
 .build-cache/
+public/index.html

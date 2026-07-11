@@ -843,6 +843,14 @@ function setupAuthentication() {
     }
   });
 
+  // Health check endpoint — used by the dashboard status badges to
+  // verify server + MongoDB connectivity. Returns { ok, db } where
+  // db is true only when mongoose is fully connected.
+  app.get('/api/health', async (req, res) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    res.json({ ok: true, db: dbConnected });
+  });
+
 
   console.log('Authentication routes configured');
   console.log('Callback URL:', callbackURL);

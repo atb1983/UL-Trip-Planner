@@ -464,6 +464,15 @@ window.addEventListener('load', function() {
       // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
       if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
 
+      // Update status badges (location + connection) on boot and every 60s thereafter.
+      // Also listen for browser online/offline events for instant updates.
+      if (typeof globalUpdateStatusBadges === 'function') {
+        globalUpdateStatusBadges();
+        setInterval(globalUpdateStatusBadges, 60000);
+        window.addEventListener('online', globalUpdateStatusBadges);
+        window.addEventListener('offline', globalUpdateStatusBadges);
+      }
+
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
     }) // No change here
@@ -1063,72 +1072,18 @@ function globalRefreshDashboardExtras() {
 
   mgmtGrid.style.display = 'grid';
 
-  // 1. Lifetime Metrics — comprehensive breakdown
+  // 1. Lifetime Metrics — comprehensive breakdown (delegated to shared computeLifetimeStats)
   const logs = journalRepo.getAll();
-  const totalMissions = logs.length;
-  const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
-  const totalDurationHrs = logs.reduce((sum, log) => sum + (parseFloat(log.actualDur) || 0), 0);
-  const totalWeight = logs.reduce((sum, log) => {
-    const w = parseFloat(log.actualWeight)
-      || (log.totalList ? log.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-    return sum + w;
-  }, 0);
-  const avgScore = totalMissions > 0
-    ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
-    : 0;
-  const avgWeight = totalMissions > 0 ? (totalWeight / totalMissions) : 0;
+  const s = computeLifetimeStats(logs);
+  const streakText = s.recentTrips > 0 ? ` • ${s.recentTrips} this month 🔥` : '';
 
-  // Best & worst scores
-  const scoredLogs = logs.filter(l => l.briefing?.score?.value != null);
-  const bestScore = scoredLogs.length > 0 ? Math.max(...scoredLogs.map(l => l.briefing.score.value)) : 0;
-  const worstScore = scoredLogs.length > 0 ? Math.min(...scoredLogs.map(l => l.briefing.score.value)) : 0;
-
-  // Longest trip by distance
-  const longestTrip = logs.reduce((max, log) => {
-    const d = parseFloat(log.actualDist) || 0;
-    return d > max.dist ? { dist: d, title: log.title || log.missionParams?.locationLabel || 'Untitled' } : max;
-  }, { dist: 0, title: '' });
-
-  // Activity breakdown
-  const activityCounts = {};
-  logs.forEach(log => {
-    const act = log.missionParams?.activity || 'Unknown';
-    activityCounts[act] = (activityCounts[act] || 0) + 1;
-  });
-  const topActivities = Object.entries(activityCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-
-  // Vibe breakdown
-  const vibeCounts = { epic: 0, good: 0, meh: 0 };
-  logs.forEach(log => {
-    const v = log.tripVibe;
-    if (v && vibeCounts.hasOwnProperty(v)) vibeCounts[v]++;
-  });
-  const totalVibes = vibeCounts.epic + vibeCounts.good + vibeCounts.meh;
-
-  // Most visited location
-  const locCounts = {};
-  logs.forEach(log => {
-    const loc = (log.missionParams?.locationLabel || log.missionParams?.cityInput || '').split(',')[0].trim();
-    if (loc) locCounts[loc] = (locCounts[loc] || 0) + 1;
-  });
-  const topLocation = Object.entries(locCounts).sort((a, b) => b[1] - a[1])[0];
-
-  // First trip date (adventurer since)
-  const firstLog = logs.length > 0 ? logs[logs.length - 1] : null; // logs are sorted newest-first
-  const firstDate = firstLog?.timestamp ? new Date(firstLog.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-
-  // Calculate Momentum: trips in the last 30 days
-  const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
-  const recentTrips = logs.filter(l => l.timestamp > thirtyDaysAgo).length;
-  const streakText = recentTrips > 0 ? ` • ${recentTrips} this month 🔥` : '';
-
-  statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips${streakText}`;
+  statsLabel.innerHTML = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
 
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
   const tooltipTarget = statsTooltipInner || statsTooltip;
   if (tooltipTarget) {
-    if (totalMissions === 0) {
+    if (s.totalMissions === 0) {
       tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
     } else {
       // Helper for stat rows
@@ -1139,54 +1094,64 @@ function globalRefreshDashboardExtras() {
 
       // Overview section
       html += sectionHeader('Overview');
-      html += statRow('Total Missions', totalMissions, '🎯');
-      html += statRow('Cumulative Distance', `${totalKm.toFixed(1)} km`, '🧭');
-      html += statRow('Total Time Outdoors', `${totalDurationHrs.toFixed(0)} hrs`, '⏱️');
-      html += statRow('Avg Safety Score', `${avgScore}/100`, '🛡️');
-      html += statRow('Total Weight Carried', `${totalWeight.toFixed(1)} kg`, '🎒');
-      if (avgWeight > 0) html += statRow('Avg Pack Weight', `${avgWeight.toFixed(2)} kg`, '⚖️');
+      html += statRow('Total Missions', s.totalMissions, '🎯');
+      html += statRow('Cumulative Distance', `${s.totalKm.toFixed(1)} km`, '🧭');
+      html += statRow('Total Time Outdoors', `${s.totalDurationHrs.toFixed(0)} hrs`, '⏱️');
+      html += statRow('Avg Safety Score', `${s.avgScore}/100`, '🛡️');
+      html += statRow('Total Weight Carried', `${s.totalWeight.toFixed(1)} kg`, '🎒');
+      if (s.avgWeight > 0) html += statRow('Avg Pack Weight', `${s.avgWeight.toFixed(2)} kg`, '⚖️');
 
       // Records section
       html += sectionHeader('Records');
-      if (bestScore > 0) html += statRow('Best Score', `${bestScore}/100`, '🏅');
-      if (worstScore > 0 && worstScore !== bestScore) html += statRow('Lowest Score', `${worstScore}/100`, '⚠️');
-      if (longestTrip.dist > 0) html += statRow('Longest Trip', `${longestTrip.dist.toFixed(1)} km`, '🗺️');
-      if (topLocation) html += statRow('Most Visited', `${topLocation[0]} (${topLocation[1]}×)`, '📍');
+      if (s.bestScore > 0) html += statRow('Best Score', `${s.bestScore}/100`, '🏅');
+      if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
+      if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km`, '🗺️');
+      if (s.topLocation) html += statRow('Most Visited', `${s.topLocation[0]} (${s.topLocation[1]}×)`, '📍');
 
       // Activities section
-      if (topActivities.length > 0) {
+      if (s.topActivities.length > 0) {
         html += sectionHeader('Top Activities');
-        topActivities.forEach(([act, count]) => {
+        s.topActivities.forEach(([act, count]) => {
           html += statRow(act, `${count} trip${count > 1 ? 's' : ''}`, '');
         });
       }
 
       // Vibe distribution section
-      if (totalVibes > 0) {
+      if (s.totalVibes > 0) {
         html += sectionHeader('Trip Vibes');
         const vibeBar = (label, count, emoji, color) => {
-          const pct = totalVibes > 0 ? Math.round((count / totalVibes) * 100) : 0;
+          const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
           return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${label}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
         };
-        html += vibeBar('Epic', vibeCounts.epic, '🤩', '#2ecc71');
-        html += vibeBar('Good', vibeCounts.good, '🙂', '#3498db');
-        html += vibeBar('Meh', vibeCounts.meh, '😞', '#f1c40f');
+        html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
+        html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
+        html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
       }
 
       // Momentum + footer
       html += sectionHeader('Momentum');
-      html += statRow('Trips (30 days)', `${recentTrips}${recentTrips > 0 ? ' 🔥' : ''}`, '📅');
-      if (firstDate) html += statRow('Adventurer Since', firstDate, '🗓️');
+      html += statRow('Trips (30 days)', `${s.recentTrips}${s.recentTrips > 0 ? ' 🔥' : ''}`, '📅');
+      if (s.firstDate) html += statRow('Adventurer Since', s.firstDate, '🗓️');
 
       tooltipTarget.innerHTML = html;
     }
   }
 
+  // Hide the stats card entirely when there are zero logged trips — the
+  // plugin gate (globalApplyPlugins) controls plugin-level visibility
+  // but doesn't know about data emptiness; we handle that here.
+  // IMPORTANT: we only HIDE on empty (never force-show) so the plugin
+  // gate's tier + toggle check isn't overridden for users with trips.
+  const statsCard = document.getElementById('mgmt-stats-card');
+  if (statsCard && s.totalMissions === 0) {
+    statsCard.style.display = 'none';
+  }
+
   // Update History Badge
   const historyBadge = document.getElementById('history-count-badge');
   if (historyBadge) {
-      historyBadge.innerText = totalMissions;
-      historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
+      historyBadge.innerText = s.totalMissions;
+      historyBadge.style.display = s.totalMissions > 0 ? 'block' : 'none';
   }
 
   // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
@@ -1231,6 +1196,69 @@ function globalRefreshDashboardExtras() {
   }
 }
 // globalDismissLastAdventure moved to Component_LastAdventure.html (Phase 40 PR-N).
+
+// globalOpenLifetimeStatsModal is defined in Component_LifetimeStats.html via
+// computeLifetimeStats — extracted to its own component (Phase 51 PR-N).
+
+/**
+ * Updates the two dashboard status badges (top-left corner dots).
+ * 
+ * 📍 Location badge:
+ *   Blue glow — home base is set (localStorage.user_location_coords)
+ *   Gray      — no location configured
+ *
+ * 🔗 Connection badge:
+ *   Green glow — server reachable + MongoDB connected (api/health returns db:true)
+ *   Yellow     — server reachable but DB is not ready (api/health returns db:false)
+ *   Gray       — offline or server unreachable (fetch failed)
+ *
+ * Called on boot and periodically (every 60s) to keep indicators fresh.
+ */
+function globalUpdateStatusBadges() {
+  const locBadge = document.getElementById('status-badge-location');
+  const connBadge = document.getElementById('status-badge-connection');
+  if (!locBadge && !connBadge) return;
+
+  // ── Location badge ──
+  if (locBadge) {
+    const coords = localStorage.getItem('user_location_coords');
+    const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
+    const locTooltip = locBadge.querySelector('.custom-tooltip');
+    if (hasLocation) {
+      locBadge.style.background = '#3b82f6';
+      locBadge.style.boxShadow = '0 0 8px rgba(59,130,246,0.6)';
+      if (locTooltip) locTooltip.innerText = 'Home location is set.';
+    } else {
+      locBadge.style.background = '#4a5568';
+      locBadge.style.boxShadow = 'none';
+      if (locTooltip) locTooltip.innerText = 'Home location not set.';
+    }
+  }
+
+  // ── Connection badge (async health check) ──
+  if (connBadge) {
+    const connTooltip = connBadge.querySelector('.custom-tooltip');
+    fetch('/api/health')
+      .then(r => r.json())
+      .then(data => {
+        if (data.db === true) {
+          connBadge.style.background = '#2ecc71';
+          connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Connected — live data from server.';
+        } else {
+          connBadge.style.background = '#f59e0b';
+          connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Server reachable — database not ready.';
+        }
+      })
+      .catch(() => {
+        connBadge.style.background = '#4a5568';
+        connBadge.style.boxShadow = 'none';
+        if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
+      });
+  }
+}
+window.globalUpdateStatusBadges = globalUpdateStatusBadges;
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 

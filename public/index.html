@@ -4506,6 +4506,21 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     ☕ Buy me a coffee
   </a>
 
+  <!-- Status badges — top left. Subtle colored dots that show system health at a glance.
+       Location: blue when home base is set, gray when not.
+       Connection: green (live + DB), yellow (live + cached), gray (offline).
+       Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
+  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 10px; z-index: 5;">
+    <div id="status-badge-location" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
+      <div class="custom-tooltip" style="width: 140px; top: 130%; left: 0; transform: none;">Home location not set.</div>
+    </div>
+    <div id="status-badge-connection" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
+      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
+      <div class="custom-tooltip" style="width: 160px; top: 130%; left: 0; transform: none;">Checking connection…</div>
+    </div>
+  </div>
+
   <!-- User pill — top right, uses the brand gradient avatar -->
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
     <div id="user-info-display" class="db-user-pill has-tooltip"
@@ -6181,9 +6196,10 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     <div id="dashboard-featured-card" class="hidden"
       style="width: 100%; max-width: 520px; margin: 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
 
-    <!-- Lifetime Stats Footer — glass card with the same gradient brand mark -->
-    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="margin: 20px auto 0 auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: help; text-align: left; transition: all 0.2s;">
+    <!-- Lifetime Stats Footer — glass card with the same gradient brand mark.
+         Tappable: opens a comprehensive lifetime-stats modal (Component_LifetimeStats). -->
+    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalOpenLifetimeStatsModal(event)"
+      style="margin: 20px auto 20px auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; transition: all 0.2s;">
       <div class="db-brand-mark" style="width: 38px; height: 38px; border-radius: 10px;">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <polyline points="3 17 9 11 13 15 21 7" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -6196,6 +6212,8 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
           Lifetime Metrics</div>
         <div id="mgmt-stats-label" class="db-display" style="font-size: 16px; color: var(--db-text); margin-top: 2px;">0km • 0 trips</div>
       </div>
+      <!-- Tap indicator: subtle right chevron that reinforces the card is interactive -->
+      <span style="font-size: 13px; color: var(--db-text-muted); opacity: 0.5; transition: opacity 0.2s, transform 0.2s; flex-shrink: 0;" class="mgmt-tap-chevron">›</span>
       <div id="mgmt-stats-tooltip" class="custom-tooltip"
         style="width: 360px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
         <div id="mgmt-stats-tooltip-inner" style="padding: 14px 16px;">
@@ -7555,7 +7573,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
-  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
+  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalOpenLifetimeStatsModal(event)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
@@ -7702,7 +7720,7 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
     });
   }
 
-  return statusParts.map(p => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
+  return statusParts.map(p => `<span class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
 }
 
 /**
@@ -7746,16 +7764,16 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
 
   return `
     <div class="mission-card-specs-container">
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
         <span class="mission-card-spec-icon">${startIcon}</span>
         ${_renderEditable(startName, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom start time' : 'Trip start', isLocked, isFinished)}
       </div>
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
       ${((typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && localStorage.getItem('plugin_adventureTeam') !== 'false') ? `
-      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
@@ -7787,19 +7805,19 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
 
   return `
     <div class="mission-card-stats-bar">
-      <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="has-tooltip mission-card-stat-item" onclick="globalOpenLifetimeStatsModal(event)">
         <small class="mission-card-stat-label">WEIGHT</small>
         <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenLoadoutQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">⚖️ ${weight}kg</b>
         <div class="custom-tooltip" style="width: 180px;">Total verified pack weight. Tap to tune.</div>
       </div>
-      <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+      <div class="mission-card-stat-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
         <small class="mission-card-stat-label">ACTIVITY</small>
         <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenActivityQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">${s.intensityIndicator} ${s.activity}</b>
         <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
       </div>
       <div style="position: relative;">
         ${hazardBadge}
-        <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
+        <div class="has-tooltip mission-card-stat-item" onclick="globalOpenLifetimeStatsModal(event)">
           <small class="mission-card-stat-label">SAFETY SCORE</small>
           <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof s.scoreValue === 'number' && s.scoreValue < 60) ? '⚠️' : '🛡️'} ${s.scoreValue}</b>
           <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
@@ -8286,7 +8304,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
       <span>🧥 Clothing</span>
       <span style="display: flex; align-items: center; gap: 10px;">
-        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 20px; cursor: help;"></span>
         <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
         <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items">🎒</span>
       </span>
@@ -8353,7 +8371,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div>
   <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
   <div class="dashboard-topbar">
-    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
       ● STATUS: --
       <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Pack weight check.</div>
     </div>
@@ -8384,7 +8402,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     </div>
   </div>
 
-  <div class="tracker-bars has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+  <div class="tracker-bars has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
     <div class="segmented-bar">
       <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
       <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
@@ -8397,15 +8415,15 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   </div>
 
   <div class="telemetry-chips">
-    <div class="telemetry-chip worn-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+    <div class="telemetry-chip worn-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
       <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Worn Gear:</b> Total weight of items you are wearing. This is excluded from base pack weight.</div>
     </div>
-    <div class="telemetry-chip carry-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+    <div class="telemetry-chip carry-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
       <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Base Weight:</b> Total weight of non-consumable gear inside your pack.</div>
     </div>
-    <div class="telemetry-chip cons-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
+    <div class="telemetry-chip cons-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
       <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Consumables:</b> Total weight of food, water, and fuel. This weight reduces over the mission duration.</div>
     </div>
@@ -11650,7 +11668,7 @@ window._getCustomWindowTunerHtml = function() {
       <div style="position:absolute; top:8px; left:66.6%; transform:translateX(-50%); font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌙</span>+48H</div>
       <div style="position:absolute; top:8px; right:12px; font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌌</span>+72H</div>
 
-      <div id="custom-timeline-viz" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position: absolute; top: 48px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: none; box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box; cursor: help; transition: all 0.3s ease;"></div>
+      <div id="custom-timeline-viz" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="position: absolute; top: 48px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: none; box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box; cursor: help; transition: all 0.3s ease;"></div>
       <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('start', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')" aria-label="Trip Start Offset in Hours">
       <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('end', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')" aria-label="Trip End Offset in Hours">
     </div>
@@ -12751,7 +12769,7 @@ function globalRenderCategoryFooter(containerSelector, categoryKey) {
 
   return `
     <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
-      <div class="has-tooltip category-footer-stats" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
+      <div class="has-tooltip category-footer-stats" onclick="globalOpenLifetimeStatsModal(event)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
         <span class="footer-packed">✅ ${stats.packed} Packed</span>
         <span class="footer-left">🎒 ${remaining} Left</span>
         <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
@@ -12852,7 +12870,7 @@ function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null,
     const anims = classList.filter(c => c.includes('animation') || c.includes('pulse')).join(' ');
     const utils = classList.filter(c => !c.includes('animation') && !c.includes('pulse')).join(' ');
 
-    iconHtml = `<span class="has-tooltip ${utils}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">` +
+    iconHtml = `<span class="has-tooltip ${utils}" onclick="globalOpenLifetimeStatsModal(event)" style="display: inline-flex; line-height: 1; cursor: help;">` +
                  `<div class="${anims}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>` +
                  `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div>` +
                `</span>`;
@@ -28987,7 +29005,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const category = el.getAttribute('data-category') || 'Gear';
     const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
 
-    const itemHtml = `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
+    const itemHtml = `<div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
                       <span style="font-size:14px; color:#eee;">${icon} ${displayText}</span>
                       <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
                       <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${category.toUpperCase()} item &bull; ${isPacked ? 'Verified' : 'Requires verification'}.</div>
@@ -29189,13 +29207,13 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
   let content = `
     <div style="padding: 20px;">
       <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
-        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
+        <div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
           ${isPackedMode ? '✅' : (itemCount === 0 ? '✅' : '🎒')}
           <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${isPackedMode ? 'VERIFIED: Items ready in your pack.' : (itemCount === 0 ? 'GEAR READY: All checks passed for this adventure.' : 'PENDING: Some items require packing verification.')}</div>
         </div>
         <div style="font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Status</div>
         <div style="font-size: 22px; font-weight: 900; color: #fff;">${isPackedMode ? itemCount + ' ITEMS VERIFIED' : (itemCount === 0 ? 'TRIP READY' : itemCount + ' ITEMS REMAINING')}</div>
-        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
+        <div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
           Total Packed Weight: <b>${stats.weights.packed.toFixed(2)}kg</b>
           <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in your pack.</div>
         </div>
@@ -30134,11 +30152,11 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
             </span> <!-- No change here -->
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
                 <div class="slider-group" style="margin-bottom: 0;">
-                  <label>📏 Distance <span id="log-actual-dist-val" class="slider-value">${draft.dist || '5.0'} km</span> ${draft.isPreFilled ? `<span id="sparkle-dist" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
+                  <label>📏 Distance <span id="log-actual-dist-val" class="slider-value">${draft.dist || '5.0'} km</span> ${draft.isPreFilled ? `<span id="sparkle-dist" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
                   <input type="range" id="log-actual-dist" class="log-slider ${draft.isPreFilled ? 'sparkle-prefill' : ''}" min="0" max="100" step="0.5" value="${draft.dist || 5.0}" oninput="this.classList.remove('sparkle-prefill'); const s = document.getElementById('sparkle-dist'); if(s) s.remove(); document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; globalDebouncedSaveJournalDraft();">
                 </div>
                 <div class="slider-group" style="margin-bottom: 0;">
-                  <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span> ${draft.isPreFilled ? `<span id="sparkle-dur" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
+                  <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span> ${draft.isPreFilled ? `<span id="sparkle-dur" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
                   <input type="range" id="log-actual-dur" class="log-slider ${draft.isPreFilled ? 'sparkle-prefill' : ''}" min="0" max="24" step="0.5" value="${draft.dur || 2.0}" oninput="this.classList.remove('sparkle-prefill'); const s = document.getElementById('sparkle-dur'); if(s) s.remove(); document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; globalDebouncedSaveJournalDraft();">
                 </div>
               </div>
@@ -34695,6 +34713,304 @@ window.handleFirstRun = handleFirstRun;
 
   <script>
 /**
+ * Component_LifetimeStats.html
+ *
+ * Extracted lifetime-stats engine for the dashboard. Owns two concerns:
+ *
+ *   1. computeLifetimeStats(logs) — pure function, single-pass computation
+ *      of all lifetime adventure metrics. Used by both the hover tooltip
+ *      renderer (globalRefreshDashboardExtras) and the full stats modal
+ *      (globalOpenLifetimeStatsModal).
+ *
+ *   2. globalOpenLifetimeStatsModal(event) — opens a premium shared-modal
+ *      with a comprehensive, beautifully-organized lifetime stats dashboard.
+ *      Called from the Lifetime Metrics card's onclick on the dashboard.
+ *
+ * Phase 51 PR-N: extracted from Client_MissionSetup.html to eliminate the
+ * ~50-line stats-computation duplication between the tooltip renderer and
+ * the modal, and to keep the component self-contained per the project's
+ * Component_*.html convention.
+ *
+ * Included in: Dialog.html (before Client_MissionSetup so both the
+ *   dashboard renderer and the Onboarding/Onboarding_Home onclick
+ *   see the symbols).
+ */
+if (!window.__componentLifetimeStatsLoaded) {
+  window.__componentLifetimeStatsLoaded = true;
+
+  /**
+   * Computes all lifetime adventure stats from trip logs.
+   * @param {Array} logs — journalRepo.getAll() result (sorted newest-first)
+   * @returns {Object} stats object with all computed values
+   */
+  function computeLifetimeStats(logs) {
+    const totalMissions = logs.length;
+
+    if (totalMissions === 0) {
+      return {
+        totalMissions: 0, totalKm: 0, totalDurationHrs: 0, totalWeight: 0,
+        avgScore: 0, avgWeight: 0, avgDist: 0, avgDuration: 0,
+        bestScore: 0, worstScore: 0,
+        longestTrip: { dist: 0, title: '' },
+        heaviestTrip: { weight: 0, title: '' },
+        topActivities: [],
+        vibeCounts: { epic: 0, good: 0, meh: 0 }, totalVibes: 0,
+        topLocation: null, topLocations: [],
+        firstDate: '', daysSince: 0,
+        recentTrips: 0,
+        seasonCounts: { Spring: 0, Summer: 0, Autumn: 0, Winter: 0 },
+        seasonBars: '',
+        tripsPerMonth: 0
+      };
+    }
+
+    // ── Single-pass accumulators ──
+    let totalKm = 0, totalDurationHrs = 0, totalWeight = 0;
+    let scoreSum = 0, scoredCount = 0;
+    let bestScore = 0, worstScore = Infinity;
+    let longestDist = 0, longestTitle = '';
+    let heaviestWeight = 0, heaviestTitle = '';
+    const activityCounts = {};
+    const vibeCounts = { epic: 0, good: 0, meh: 0 };
+    const locCounts = {};
+    const seasonCounts = { Spring: 0, Summer: 0, Autumn: 0, Winter: 0 };
+    let firstLog = null;
+
+    logs.forEach(log => {
+      // Distances & durations
+      const dist = parseFloat(log.actualDist) || 0;
+      const dur = parseFloat(log.actualDur) || 0;
+      totalKm += dist;
+      totalDurationHrs += dur;
+
+      // Weight
+      const w = parseFloat(log.actualWeight)
+        || (log.totalList ? log.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+      totalWeight += w;
+      if (w > heaviestWeight) { heaviestWeight = w; heaviestTitle = log.title || log.missionParams?.locationLabel || 'Untitled'; }
+
+      // Score
+      const score = log.briefing?.score?.value;
+      if (score != null) {
+        scoreSum += score;
+        scoredCount++;
+        if (score > bestScore) bestScore = score;
+        if (score < worstScore) worstScore = score;
+      }
+
+      // Longest trip
+      if (dist > longestDist) { longestDist = dist; longestTitle = log.title || log.missionParams?.locationLabel || 'Untitled'; }
+
+      // Activity
+      const act = log.missionParams?.activity || 'Unknown';
+      activityCounts[act] = (activityCounts[act] || 0) + 1;
+
+      // Vibe
+      const v = log.tripVibe;
+      if (v && (v in vibeCounts)) vibeCounts[v]++;
+
+      // Location
+      const loc = (log.missionParams?.locationLabel || log.missionParams?.cityInput || '').split(',')[0].trim();
+      if (loc) locCounts[loc] = (locCounts[loc] || 0) + 1;
+
+      // Season
+      if (log.timestamp) {
+        const m = new Date(log.timestamp).getMonth();
+        if (m >= 2 && m <= 4) seasonCounts.Spring++;
+        else if (m >= 5 && m <= 7) seasonCounts.Summer++;
+        else if (m >= 8 && m <= 10) seasonCounts.Autumn++;
+        else seasonCounts.Winter++;
+      }
+
+      // First log tracking (newest-first, so last iterated = oldest)
+      firstLog = log;
+    });
+
+    // ── Derived values ──
+    const avgScore = scoredCount > 0 ? Math.round(scoreSum / scoredCount) : 0;
+    if (worstScore === Infinity) worstScore = 0;
+    const avgWeight = totalMissions > 0 ? (totalWeight / totalMissions) : 0;
+    const avgDist = totalMissions > 0 ? (totalKm / totalMissions) : 0;
+    const avgDuration = totalMissions > 0 ? (totalDurationHrs / totalMissions) : 0;
+
+    // Activities (top 5)
+    const topActivities = Object.entries(activityCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+    // Vibes
+    const totalVibes = vibeCounts.epic + vibeCounts.good + vibeCounts.meh;
+
+    // Locations
+    const topLocations = Object.entries(locCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const topLocation = topLocations[0] || null;
+
+    // Momentum
+    const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
+    const recentTrips = logs.filter(l => l.timestamp > thirtyDaysAgo).length;
+
+    // Timeline
+    const firstDate = firstLog?.timestamp
+      ? new Date(firstLog.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '';
+    const daysSince = firstLog?.timestamp
+      ? Math.floor((Date.now() - firstLog.timestamp) / (1000 * 60 * 60 * 24))
+      : 0;
+    const tripsPerMonth = daysSince > 30 ? (totalMissions / (daysSince / 30)).toFixed(1) : totalMissions;
+
+    // Seasonal bars HTML
+    const maxSeason = Math.max(1, ...Object.values(seasonCounts));
+    const seasonColors = { Spring: '#2ecc71', Summer: '#f39c12', Autumn: '#e67e22', Winter: '#3498db' };
+    const seasonIcons = { Spring: '🌸', Summer: '☀️', Autumn: '🍂', Winter: '❄️' };
+    const seasonBars = Object.entries(seasonCounts).map(([name, count]) => {
+      const pct = Math.round((count / maxSeason) * 100);
+      return `<div style="text-align:center; flex:1; min-width:50px;">
+        <div style="font-size:18px; margin-bottom:4px;">${seasonIcons[name]}</div>
+        <div style="font-size:10px; font-weight:700; color:#94a3b8; margin-bottom:4px;">${name}</div>
+        <div style="height:60px; background:rgba(255,255,255,0.04); border-radius:4px; position:relative; overflow:hidden;">
+          <div style="position:absolute; bottom:0; left:0; right:0; height:${pct}%; background:${seasonColors[name]}; border-radius:4px; opacity:0.7; transition:height 0.5s ease;"></div>
+        </div>
+        <div style="font-size:12px; font-weight:800; color:#e2e8f0; margin-top:4px;">${count}</div>
+      </div>`;
+    }).join('');
+
+    return {
+      totalMissions, totalKm, totalDurationHrs, totalWeight,
+      avgScore, avgWeight, avgDist, avgDuration,
+      bestScore, worstScore,
+      longestTrip: { dist: longestDist, title: longestTitle },
+      heaviestTrip: { weight: heaviestWeight, title: heaviestTitle },
+      topActivities, vibeCounts, totalVibes,
+      topLocation, topLocations,
+      firstDate, daysSince,
+      recentTrips,
+      seasonCounts, seasonBars,
+      tripsPerMonth
+    };
+  }
+  window.computeLifetimeStats = computeLifetimeStats;
+
+  /**
+   * Opens a premium shared-modal with comprehensive lifetime adventure stats.
+   * Called when the user taps/clicks the Lifetime Metrics card on the dashboard.
+   * Hover still shows the quick tooltip; this modal is the deep-dive view.
+   */
+  function globalOpenLifetimeStatsModal(event) {
+    if (event) event.stopPropagation();
+
+    const logs = journalRepo.getAll();
+    const s = computeLifetimeStats(logs);
+
+    if (s.totalMissions === 0) {
+      if (typeof globalShowSharedModal === 'function') {
+        globalShowSharedModal({
+          id: 'smc-lifetime-stats',
+          icon: '📈',
+          title: 'Lifetime Adventure Stats',
+          bodyHtml: `<div style="text-align:center; padding: 40px 20px; color: #94a3b8; font-family: 'Inter', sans-serif;">
+            <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">🏔️</div>
+            <div style="font-size: 16px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px;">No Adventures Yet</div>
+            <div style="font-size: 13px; line-height: 1.6;">Complete your first trip to unlock<br>your lifetime adventure stats!</div>
+          </div>`
+        });
+      }
+      return;
+    }
+
+    // ── Build the modal body HTML ──
+    const card = (value, label, icon, color) => `<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px 14px; text-align:center;">
+      <div style="font-size:18px; margin-bottom:4px;">${icon}</div>
+      <div style="font-size:20px; font-weight:800; color:${color || '#e2e8f0'}; letter-spacing:-0.3px;">${value}</div>
+      <div style="font-size:10px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">${label}</div>
+    </div>`;
+
+    const sectionHead = (title, icon) => `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:#3b82f6; margin:24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:6px;"><span>${icon}</span> ${title}</div>`;
+
+    const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px;"><span style="color:#94a3b8;">${icon || ''} ${label}</span><b style="color:#e2e8f0;">${value}</b></div>`;
+
+    let html = '';
+
+    // Hero metric cards (3x2 grid)
+    html += `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:4px;">`;
+    html += card(s.totalMissions, 'Total Missions', '🎯', '#60a5fa');
+    html += card(`${s.totalKm.toFixed(0)} km`, 'Total Distance', '🧭', '#34d399');
+    html += card(`${s.totalDurationHrs.toFixed(0)} hrs`, 'Time Outdoors', '⏱️', '#f59e0b');
+    html += card(`${s.avgScore}/100`, 'Avg Score', '🛡️', s.avgScore >= 80 ? '#34d399' : s.avgScore >= 60 ? '#f59e0b' : '#ef4444');
+    html += card(`${s.totalWeight.toFixed(1)} kg`, 'Weight Carried', '🎒', '#a78bfa');
+    html += card(`${s.avgWeight.toFixed(2)} kg`, 'Avg Pack Weight', '⚖️', '#94a3b8');
+    html += `</div>`;
+
+    // Per-trip averages
+    html += `<div style="display:flex; gap:16px; justify-content:center; padding:8px 0; font-size:11px; color:#64748b;">`;
+    html += `<span>📏 ${s.avgDist.toFixed(1)} km avg/trip</span>`;
+    html += `<span>⏳ ${s.avgDuration.toFixed(1)} hrs avg/trip</span>`;
+    html += `<span>🔥 ${s.recentTrips} trip${s.recentTrips !== 1 ? 's' : ''} last 30d</span>`;
+    html += `</div>`;
+
+    // Records section
+    html += sectionHead('Records & Achievements', '🏆');
+    if (s.bestScore > 0) html += statRow('Best Safety Score', `${s.bestScore}/100`, '🏅');
+    if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
+    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, '🗺️');
+    if (s.heaviestTrip.weight > 0) html += statRow('Heaviest Pack', `${s.heaviestTrip.weight.toFixed(1)} kg — ${s.heaviestTrip.title}`, '🏋️');
+    s.topLocations.forEach(([name, count], i) => {
+      html += statRow(`Top Location #${i + 1}`, `${name} (${count}×)`, i === 0 ? '📍' : '');
+    });
+
+    // Activity distribution
+    if (s.topActivities.length > 0) {
+      html += sectionHead('Activity Breakdown', '🎯');
+      const maxAct = s.topActivities[0][1];
+      s.topActivities.forEach(([act, count]) => {
+        const pct = Math.round((count / maxAct) * 100);
+        html += `<div style="margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${act}</span><span style="color:#64748b;">${count} trip${count > 1 ? 's' : ''}</span></div>
+          <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:linear-gradient(90deg,#3b82f6,#60a5fa); border-radius:2px;"></div></div>
+        </div>`;
+      });
+    }
+
+    // Vibe distribution
+    if (s.totalVibes > 0) {
+      html += sectionHead('Trip Vibes', '🎭');
+      const vibeBar = (label, count, emoji, color) => {
+        const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
+        return `<div style="margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${emoji} ${label}</span><span style="color:#64748b;">${count} (${pct}%)</span></div>
+          <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px;"></div></div>
+        </div>`;
+      };
+      html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
+      html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
+      html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
+    }
+
+    // Seasonal breakdown
+    if (s.totalMissions > 0) {
+      html += sectionHead('Seasonal Spread', '📅');
+      html += `<div style="display:flex; gap:8px; padding:0 4px;">${s.seasonBars}</div>`;
+    }
+
+    // Timeline footer
+    html += sectionHead('Adventure Timeline', '🗓️');
+    if (s.firstDate) html += statRow('Adventurer Since', `${s.firstDate} (${s.daysSince} days ago)`, '🏁');
+    html += statRow('Total Days Adventuring', `${s.totalDurationHrs > 0 ? (s.totalDurationHrs / 24).toFixed(1) : '0'} days`, '🌍');
+    html += statRow('Avg Trips / Month', s.tripsPerMonth, '📊');
+
+    // Open the modal
+    if (typeof globalShowSharedModal === 'function') {
+      globalShowSharedModal({
+        id: 'smc-lifetime-stats',
+        icon: '📈',
+        title: 'Lifetime Adventure Stats',
+        bodyHtml: `<div style="font-family:'Inter',-apple-system,sans-serif; color:#e2e8f0;">${html}</div>`
+      });
+    }
+  }
+  window.globalOpenLifetimeStatsModal = globalOpenLifetimeStatsModal;
+}
+</script>
+
+<script>
+/**
  * Client_MissionSetup.html
  * Handles application initialization, state restoration, and mission setup wizard logic.
  */
@@ -35158,6 +35474,15 @@ window.addEventListener('load', function() {
 
       // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
       if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+
+      // Update status badges (location + connection) on boot and every 60s thereafter.
+      // Also listen for browser online/offline events for instant updates.
+      if (typeof globalUpdateStatusBadges === 'function') {
+        globalUpdateStatusBadges();
+        setInterval(globalUpdateStatusBadges, 60000);
+        window.addEventListener('online', globalUpdateStatusBadges);
+        window.addEventListener('offline', globalUpdateStatusBadges);
+      }
 
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
@@ -35758,72 +36083,18 @@ function globalRefreshDashboardExtras() {
 
   mgmtGrid.style.display = 'grid';
 
-  // 1. Lifetime Metrics — comprehensive breakdown
+  // 1. Lifetime Metrics — comprehensive breakdown (delegated to shared computeLifetimeStats)
   const logs = journalRepo.getAll();
-  const totalMissions = logs.length;
-  const totalKm = logs.reduce((sum, log) => sum + (parseFloat(log.actualDist) || 0), 0);
-  const totalDurationHrs = logs.reduce((sum, log) => sum + (parseFloat(log.actualDur) || 0), 0);
-  const totalWeight = logs.reduce((sum, log) => {
-    const w = parseFloat(log.actualWeight)
-      || (log.totalList ? log.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
-    return sum + w;
-  }, 0);
-  const avgScore = totalMissions > 0
-    ? Math.round(logs.reduce((sum, log) => sum + (log.briefing?.score?.value || 0), 0) / totalMissions)
-    : 0;
-  const avgWeight = totalMissions > 0 ? (totalWeight / totalMissions) : 0;
+  const s = computeLifetimeStats(logs);
+  const streakText = s.recentTrips > 0 ? ` • ${s.recentTrips} this month 🔥` : '';
 
-  // Best & worst scores
-  const scoredLogs = logs.filter(l => l.briefing?.score?.value != null);
-  const bestScore = scoredLogs.length > 0 ? Math.max(...scoredLogs.map(l => l.briefing.score.value)) : 0;
-  const worstScore = scoredLogs.length > 0 ? Math.min(...scoredLogs.map(l => l.briefing.score.value)) : 0;
-
-  // Longest trip by distance
-  const longestTrip = logs.reduce((max, log) => {
-    const d = parseFloat(log.actualDist) || 0;
-    return d > max.dist ? { dist: d, title: log.title || log.missionParams?.locationLabel || 'Untitled' } : max;
-  }, { dist: 0, title: '' });
-
-  // Activity breakdown
-  const activityCounts = {};
-  logs.forEach(log => {
-    const act = log.missionParams?.activity || 'Unknown';
-    activityCounts[act] = (activityCounts[act] || 0) + 1;
-  });
-  const topActivities = Object.entries(activityCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-
-  // Vibe breakdown
-  const vibeCounts = { epic: 0, good: 0, meh: 0 };
-  logs.forEach(log => {
-    const v = log.tripVibe;
-    if (v && vibeCounts.hasOwnProperty(v)) vibeCounts[v]++;
-  });
-  const totalVibes = vibeCounts.epic + vibeCounts.good + vibeCounts.meh;
-
-  // Most visited location
-  const locCounts = {};
-  logs.forEach(log => {
-    const loc = (log.missionParams?.locationLabel || log.missionParams?.cityInput || '').split(',')[0].trim();
-    if (loc) locCounts[loc] = (locCounts[loc] || 0) + 1;
-  });
-  const topLocation = Object.entries(locCounts).sort((a, b) => b[1] - a[1])[0];
-
-  // First trip date (adventurer since)
-  const firstLog = logs.length > 0 ? logs[logs.length - 1] : null; // logs are sorted newest-first
-  const firstDate = firstLog?.timestamp ? new Date(firstLog.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-
-  // Calculate Momentum: trips in the last 30 days
-  const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
-  const recentTrips = logs.filter(l => l.timestamp > thirtyDaysAgo).length;
-  const streakText = recentTrips > 0 ? ` • ${recentTrips} this month 🔥` : '';
-
-  statsLabel.innerHTML = `${totalKm.toFixed(0)}km • ${totalMissions} trips${streakText}`;
+  statsLabel.innerHTML = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
 
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
   const tooltipTarget = statsTooltipInner || statsTooltip;
   if (tooltipTarget) {
-    if (totalMissions === 0) {
+    if (s.totalMissions === 0) {
       tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
     } else {
       // Helper for stat rows
@@ -35834,53 +36105,63 @@ function globalRefreshDashboardExtras() {
 
       // Overview section
       html += sectionHeader('Overview');
-      html += statRow('Total Missions', totalMissions, '🎯');
-      html += statRow('Cumulative Distance', `${totalKm.toFixed(1)} km`, '🧭');
-      html += statRow('Total Time Outdoors', `${totalDurationHrs.toFixed(0)} hrs`, '⏱️');
-      html += statRow('Avg Safety Score', `${avgScore}/100`, '🛡️');
-      html += statRow('Total Weight Carried', `${totalWeight.toFixed(1)} kg`, '🎒');
-      if (avgWeight > 0) html += statRow('Avg Pack Weight', `${avgWeight.toFixed(2)} kg`, '⚖️');
+      html += statRow('Total Missions', s.totalMissions, '🎯');
+      html += statRow('Cumulative Distance', `${s.totalKm.toFixed(1)} km`, '🧭');
+      html += statRow('Total Time Outdoors', `${s.totalDurationHrs.toFixed(0)} hrs`, '⏱️');
+      html += statRow('Avg Safety Score', `${s.avgScore}/100`, '🛡️');
+      html += statRow('Total Weight Carried', `${s.totalWeight.toFixed(1)} kg`, '🎒');
+      if (s.avgWeight > 0) html += statRow('Avg Pack Weight', `${s.avgWeight.toFixed(2)} kg`, '⚖️');
 
       // Records section
       html += sectionHeader('Records');
-      if (bestScore > 0) html += statRow('Best Score', `${bestScore}/100`, '🏅');
-      if (worstScore > 0 && worstScore !== bestScore) html += statRow('Lowest Score', `${worstScore}/100`, '⚠️');
-      if (longestTrip.dist > 0) html += statRow('Longest Trip', `${longestTrip.dist.toFixed(1)} km`, '🗺️');
-      if (topLocation) html += statRow('Most Visited', `${topLocation[0]} (${topLocation[1]}×)`, '📍');
+      if (s.bestScore > 0) html += statRow('Best Score', `${s.bestScore}/100`, '🏅');
+      if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
+      if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km`, '🗺️');
+      if (s.topLocation) html += statRow('Most Visited', `${s.topLocation[0]} (${s.topLocation[1]}×)`, '📍');
 
       // Activities section
-      if (topActivities.length > 0) {
+      if (s.topActivities.length > 0) {
         html += sectionHeader('Top Activities');
-        topActivities.forEach(([act, count]) => {
+        s.topActivities.forEach(([act, count]) => {
           html += statRow(act, `${count} trip${count > 1 ? 's' : ''}`, '');
         });
       }
 
       // Vibe distribution section
-      if (totalVibes > 0) {
+      if (s.totalVibes > 0) {
         html += sectionHeader('Trip Vibes');
         const vibeBar = (label, count, emoji, color) => {
-          const pct = totalVibes > 0 ? Math.round((count / totalVibes) * 100) : 0;
+          const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
           return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${label}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
         };
-        html += vibeBar('Epic', vibeCounts.epic, '🤩', '#2ecc71');
-        html += vibeBar('Good', vibeCounts.good, '🙂', '#3498db');
-        html += vibeBar('Meh', vibeCounts.meh, '😞', '#f1c40f');
+        html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
+        html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
+        html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
       }
 
       // Momentum + footer
       html += sectionHeader('Momentum');
-      html += statRow('Trips (30 days)', `${recentTrips}${recentTrips > 0 ? ' 🔥' : ''}`, '📅');
-      if (firstDate) html += statRow('Adventurer Since', firstDate, '🗓️');
+      html += statRow('Trips (30 days)', `${s.recentTrips}${s.recentTrips > 0 ? ' 🔥' : ''}`, '📅');
+      if (s.firstDate) html += statRow('Adventurer Since', s.firstDate, '🗓️');
 
       tooltipTarget.innerHTML = html;
     }
   }
 
+  // Hide the stats card entirely when there are zero logged trips — the
+  // plugin gate (globalApplyPlugins) controls plugin-level visibility
+  // but doesn't know about data emptiness; we handle that here.
+  // IMPORTANT: we only HIDE on empty (never force-show) so the plugin
+  // gate's tier + toggle check isn't overridden for users with trips.
+  const statsCard = document.getElementById('mgmt-stats-card');
+  if (statsCard && s.totalMissions === 0) {
+    statsCard.style.display = 'none';
+  }
+
   // Update History Badge
   const historyBadge = document.getElementById('history-count-badge');
   if (historyBadge) {
-      historyBadge.innerText = totalMissions;
+      historyBadge.innerText = s.totalMissions;
       historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
   }
 
@@ -35926,6 +36207,68 @@ function globalRefreshDashboardExtras() {
   }
 }
 // globalDismissLastAdventure moved to Component_LastAdventure.html (Phase 40 PR-N).
+
+// globalOpenLifetimeStatsModal is defined in Component_LifetimeStats.html via
+// computeLifetimeStats — extracted to its own component (Phase 51 PR-N).
+/**
+ * Updates the two dashboard status badges (top-left corner dots).
+ * 
+ * | Location badge:
+ *   Blue glow — home base is set (localStorage.user_location_coords)
+ *   Gray      — no location configured
+ *
+ * | Connection badge:
+ *   Green glow — server reachable + MongoDB connected (api/health returns db:true)
+ *   Yellow     — server reachable but DB is not ready (api/health returns db:false)
+ *   Gray       — offline or server unreachable (fetch failed)
+ *
+ * Called on boot and periodically (every 60s) to keep indicators fresh.
+ */
+function globalUpdateStatusBadges() {
+  const locBadge = document.getElementById('status-badge-location');
+  const connBadge = document.getElementById('status-badge-connection');
+  if (!locBadge && !connBadge) return;
+
+  // | Location badge |
+  if (locBadge) {
+    const coords = localStorage.getItem('user_location_coords');
+    const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
+    const locTooltip = locBadge.querySelector('.custom-tooltip');
+    if (hasLocation) {
+      locBadge.style.background = '#3b82f6';
+      locBadge.style.boxShadow = '0 0 8px rgba(59,130,246,0.6)';
+      if (locTooltip) locTooltip.innerText = 'Home location is set.';
+    } else {
+      locBadge.style.background = '#4a5568';
+      locBadge.style.boxShadow = 'none';
+      if (locTooltip) locTooltip.innerText = 'Home location not set.';
+    }
+  }
+
+  // | Connection badge (async health check) |
+  if (connBadge) {
+    const connTooltip = connBadge.querySelector('.custom-tooltip');
+    fetch('/api/health')
+      .then(r => r.json())
+      .then(data => {
+        if (data.db === true) {
+          connBadge.style.background = '#2ecc71';
+          connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Connected | live data from server.';
+        } else {
+          connBadge.style.background = '#f59e0b';
+          connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Server reachable | database not ready.';
+        }
+      })
+      .catch(() => {
+        connBadge.style.background = '#4a5568';
+        connBadge.style.boxShadow = 'none';
+        if (connTooltip) connTooltip.innerText = 'Offline | using cached data.';
+      });
+  }
+}
+window.globalUpdateStatusBadges = globalUpdateStatusBadges;
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 

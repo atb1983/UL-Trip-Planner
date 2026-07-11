@@ -1,0 +1,297 @@
+<script>
+/**
+ * Component_LifetimeStats.html
+ *
+ * Extracted lifetime-stats engine for the dashboard. Owns two concerns:
+ *
+ *   1. computeLifetimeStats(logs) — pure function, single-pass computation
+ *      of all lifetime adventure metrics. Used by both the hover tooltip
+ *      renderer (globalRefreshDashboardExtras) and the full stats modal
+ *      (globalOpenLifetimeStatsModal).
+ *
+ *   2. globalOpenLifetimeStatsModal(event) — opens a premium shared-modal
+ *      with a comprehensive, beautifully-organized lifetime stats dashboard.
+ *      Called from the Lifetime Metrics card's onclick on the dashboard.
+ *
+ * Phase 51 PR-N: extracted from Client_MissionSetup.html to eliminate the
+ * ~50-line stats-computation duplication between the tooltip renderer and
+ * the modal, and to keep the component self-contained per the project's
+ * Component_*.html convention.
+ *
+ * Included in: Dialog.html (before Client_MissionSetup so both the
+ *   dashboard renderer and the Onboarding/Onboarding_Home onclick
+ *   see the symbols).
+ */
+if (!window.__componentLifetimeStatsLoaded) {
+  window.__componentLifetimeStatsLoaded = true;
+
+  /**
+   * Computes all lifetime adventure stats from trip logs.
+   * @param {Array} logs — journalRepo.getAll() result (sorted newest-first)
+   * @returns {Object} stats object with all computed values
+   */
+  function computeLifetimeStats(logs) {
+    const totalMissions = logs.length;
+
+    if (totalMissions === 0) {
+      return {
+        totalMissions: 0, totalKm: 0, totalDurationHrs: 0, totalWeight: 0,
+        avgScore: 0, avgWeight: 0, avgDist: 0, avgDuration: 0,
+        bestScore: 0, worstScore: 0,
+        longestTrip: { dist: 0, title: '' },
+        heaviestTrip: { weight: 0, title: '' },
+        topActivities: [],
+        vibeCounts: { epic: 0, good: 0, meh: 0 }, totalVibes: 0,
+        topLocation: null, topLocations: [],
+        firstDate: '', daysSince: 0,
+        recentTrips: 0,
+        seasonCounts: { Spring: 0, Summer: 0, Autumn: 0, Winter: 0 },
+        seasonBars: '',
+        tripsPerMonth: 0
+      };
+    }
+
+    // ── Single-pass accumulators ──
+    let totalKm = 0, totalDurationHrs = 0, totalWeight = 0;
+    let scoreSum = 0, scoredCount = 0;
+    let bestScore = 0, worstScore = Infinity;
+    let longestDist = 0, longestTitle = '';
+    let heaviestWeight = 0, heaviestTitle = '';
+    const activityCounts = {};
+    const vibeCounts = { epic: 0, good: 0, meh: 0 };
+    const locCounts = {};
+    const seasonCounts = { Spring: 0, Summer: 0, Autumn: 0, Winter: 0 };
+    let firstLog = null;
+
+    logs.forEach(log => {
+      // Distances & durations
+      const dist = parseFloat(log.actualDist) || 0;
+      const dur = parseFloat(log.actualDur) || 0;
+      totalKm += dist;
+      totalDurationHrs += dur;
+
+      // Weight
+      const w = parseFloat(log.actualWeight)
+        || (log.totalList ? log.totalList.filter(i => !i.isWorn).reduce((acc, i) => acc + (parseFloat(i.weight) || 0), 0) : 0);
+      totalWeight += w;
+      if (w > heaviestWeight) { heaviestWeight = w; heaviestTitle = log.title || log.missionParams?.locationLabel || 'Untitled'; }
+
+      // Score
+      const score = log.briefing?.score?.value;
+      if (score != null) {
+        scoreSum += score;
+        scoredCount++;
+        if (score > bestScore) bestScore = score;
+        if (score < worstScore) worstScore = score;
+      }
+
+      // Longest trip
+      if (dist > longestDist) { longestDist = dist; longestTitle = log.title || log.missionParams?.locationLabel || 'Untitled'; }
+
+      // Activity
+      const act = log.missionParams?.activity || 'Unknown';
+      activityCounts[act] = (activityCounts[act] || 0) + 1;
+
+      // Vibe
+      const v = log.tripVibe;
+      if (v && (v in vibeCounts)) vibeCounts[v]++;
+
+      // Location
+      const loc = (log.missionParams?.locationLabel || log.missionParams?.cityInput || '').split(',')[0].trim();
+      if (loc) locCounts[loc] = (locCounts[loc] || 0) + 1;
+
+      // Season
+      if (log.timestamp) {
+        const m = new Date(log.timestamp).getMonth();
+        if (m >= 2 && m <= 4) seasonCounts.Spring++;
+        else if (m >= 5 && m <= 7) seasonCounts.Summer++;
+        else if (m >= 8 && m <= 10) seasonCounts.Autumn++;
+        else seasonCounts.Winter++;
+      }
+
+      // First log tracking (newest-first, so last iterated = oldest)
+      firstLog = log;
+    });
+
+    // ── Derived values ──
+    const avgScore = scoredCount > 0 ? Math.round(scoreSum / scoredCount) : 0;
+    if (worstScore === Infinity) worstScore = 0;
+    const avgWeight = totalMissions > 0 ? (totalWeight / totalMissions) : 0;
+    const avgDist = totalMissions > 0 ? (totalKm / totalMissions) : 0;
+    const avgDuration = totalMissions > 0 ? (totalDurationHrs / totalMissions) : 0;
+
+    // Activities (top 5)
+    const topActivities = Object.entries(activityCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+    // Vibes
+    const totalVibes = vibeCounts.epic + vibeCounts.good + vibeCounts.meh;
+
+    // Locations
+    const topLocations = Object.entries(locCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const topLocation = topLocations[0] || null;
+
+    // Momentum
+    const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
+    const recentTrips = logs.filter(l => l.timestamp > thirtyDaysAgo).length;
+
+    // Timeline
+    const firstDate = firstLog?.timestamp
+      ? new Date(firstLog.timestamp).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '';
+    const daysSince = firstLog?.timestamp
+      ? Math.floor((Date.now() - firstLog.timestamp) / (1000 * 60 * 60 * 24))
+      : 0;
+    const tripsPerMonth = daysSince > 30 ? (totalMissions / (daysSince / 30)).toFixed(1) : totalMissions;
+
+    // Seasonal bars HTML
+    const maxSeason = Math.max(1, ...Object.values(seasonCounts));
+    const seasonColors = { Spring: '#2ecc71', Summer: '#f39c12', Autumn: '#e67e22', Winter: '#3498db' };
+    const seasonIcons = { Spring: '🌸', Summer: '☀️', Autumn: '🍂', Winter: '❄️' };
+    const seasonBars = Object.entries(seasonCounts).map(([name, count]) => {
+      const pct = Math.round((count / maxSeason) * 100);
+      return `<div style="text-align:center; flex:1; min-width:50px;">
+        <div style="font-size:18px; margin-bottom:4px;">${seasonIcons[name]}</div>
+        <div style="font-size:10px; font-weight:700; color:#94a3b8; margin-bottom:4px;">${name}</div>
+        <div style="height:60px; background:rgba(255,255,255,0.04); border-radius:4px; position:relative; overflow:hidden;">
+          <div style="position:absolute; bottom:0; left:0; right:0; height:${pct}%; background:${seasonColors[name]}; border-radius:4px; opacity:0.7; transition:height 0.5s ease;"></div>
+        </div>
+        <div style="font-size:12px; font-weight:800; color:#e2e8f0; margin-top:4px;">${count}</div>
+      </div>`;
+    }).join('');
+
+    return {
+      totalMissions, totalKm, totalDurationHrs, totalWeight,
+      avgScore, avgWeight, avgDist, avgDuration,
+      bestScore, worstScore,
+      longestTrip: { dist: longestDist, title: longestTitle },
+      heaviestTrip: { weight: heaviestWeight, title: heaviestTitle },
+      topActivities, vibeCounts, totalVibes,
+      topLocation, topLocations,
+      firstDate, daysSince,
+      recentTrips,
+      seasonCounts, seasonBars,
+      tripsPerMonth
+    };
+  }
+  window.computeLifetimeStats = computeLifetimeStats;
+
+  /**
+   * Opens a premium shared-modal with comprehensive lifetime adventure stats.
+   * Called when the user taps/clicks the Lifetime Metrics card on the dashboard.
+   * Hover still shows the quick tooltip; this modal is the deep-dive view.
+   */
+  function globalOpenLifetimeStatsModal(event) {
+    if (event) event.stopPropagation();
+
+    const logs = journalRepo.getAll();
+    const s = computeLifetimeStats(logs);
+
+    if (s.totalMissions === 0) {
+      if (typeof globalShowSharedModal === 'function') {
+        globalShowSharedModal({
+          id: 'smc-lifetime-stats',
+          icon: '📈',
+          title: 'Lifetime Adventure Stats',
+          bodyHtml: `<div style="text-align:center; padding: 40px 20px; color: #94a3b8; font-family: 'Inter', sans-serif;">
+            <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">🏔️</div>
+            <div style="font-size: 16px; font-weight: 700; color: #e2e8f0; margin-bottom: 8px;">No Adventures Yet</div>
+            <div style="font-size: 13px; line-height: 1.6;">Complete your first trip to unlock<br>your lifetime adventure stats!</div>
+          </div>`
+        });
+      }
+      return;
+    }
+
+    // ── Build the modal body HTML ──
+    const card = (value, label, icon, color) => `<div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px 14px; text-align:center;">
+      <div style="font-size:18px; margin-bottom:4px;">${icon}</div>
+      <div style="font-size:20px; font-weight:800; color:${color || '#e2e8f0'}; letter-spacing:-0.3px;">${value}</div>
+      <div style="font-size:10px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px;">${label}</div>
+    </div>`;
+
+    const sectionHead = (title, icon) => `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:#3b82f6; margin:24px 0 12px 0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.06); display:flex; align-items:center; gap:6px;"><span>${icon}</span> ${title}</div>`;
+
+    const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:12px;"><span style="color:#94a3b8;">${icon || ''} ${label}</span><b style="color:#e2e8f0;">${value}</b></div>`;
+
+    let html = '';
+
+    // Hero metric cards (3x2 grid)
+    html += `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:4px;">`;
+    html += card(s.totalMissions, 'Total Missions', '🎯', '#60a5fa');
+    html += card(`${s.totalKm.toFixed(0)} km`, 'Total Distance', '🧭', '#34d399');
+    html += card(`${s.totalDurationHrs.toFixed(0)} hrs`, 'Time Outdoors', '⏱️', '#f59e0b');
+    html += card(`${s.avgScore}/100`, 'Avg Score', '🛡️', s.avgScore >= 80 ? '#34d399' : s.avgScore >= 60 ? '#f59e0b' : '#ef4444');
+    html += card(`${s.totalWeight.toFixed(1)} kg`, 'Weight Carried', '🎒', '#a78bfa');
+    html += card(`${s.avgWeight.toFixed(2)} kg`, 'Avg Pack Weight', '⚖️', '#94a3b8');
+    html += `</div>`;
+
+    // Per-trip averages
+    html += `<div style="display:flex; gap:16px; justify-content:center; padding:8px 0; font-size:11px; color:#64748b;">`;
+    html += `<span>📏 ${s.avgDist.toFixed(1)} km avg/trip</span>`;
+    html += `<span>⏳ ${s.avgDuration.toFixed(1)} hrs avg/trip</span>`;
+    html += `<span>🔥 ${s.recentTrips} trip${s.recentTrips !== 1 ? 's' : ''} last 30d</span>`;
+    html += `</div>`;
+
+    // Records section
+    html += sectionHead('Records & Achievements', '🏆');
+    if (s.bestScore > 0) html += statRow('Best Safety Score', `${s.bestScore}/100`, '🏅');
+    if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
+    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, '🗺️');
+    if (s.heaviestTrip.weight > 0) html += statRow('Heaviest Pack', `${s.heaviestTrip.weight.toFixed(1)} kg — ${s.heaviestTrip.title}`, '🏋️');
+    s.topLocations.forEach(([name, count], i) => {
+      html += statRow(`Top Location #${i + 1}`, `${name} (${count}×)`, i === 0 ? '📍' : '');
+    });
+
+    // Activity distribution
+    if (s.topActivities.length > 0) {
+      html += sectionHead('Activity Breakdown', '🎯');
+      const maxAct = s.topActivities[0][1];
+      s.topActivities.forEach(([act, count]) => {
+        const pct = Math.round((count / maxAct) * 100);
+        html += `<div style="margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${act}</span><span style="color:#64748b;">${count} trip${count > 1 ? 's' : ''}</span></div>
+          <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:linear-gradient(90deg,#3b82f6,#60a5fa); border-radius:2px;"></div></div>
+        </div>`;
+      });
+    }
+
+    // Vibe distribution
+    if (s.totalVibes > 0) {
+      html += sectionHead('Trip Vibes', '🎭');
+      const vibeBar = (label, count, emoji, color) => {
+        const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
+        return `<div style="margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:2px;"><span style="color:#cbd5e1;">${emoji} ${label}</span><span style="color:#64748b;">${count} (${pct}%)</span></div>
+          <div style="height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px;"></div></div>
+        </div>`;
+      };
+      html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
+      html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
+      html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
+    }
+
+    // Seasonal breakdown
+    if (s.totalMissions > 0) {
+      html += sectionHead('Seasonal Spread', '📅');
+      html += `<div style="display:flex; gap:8px; padding:0 4px;">${s.seasonBars}</div>`;
+    }
+
+    // Timeline footer
+    html += sectionHead('Adventure Timeline', '🗓️');
+    if (s.firstDate) html += statRow('Adventurer Since', `${s.firstDate} (${s.daysSince} days ago)`, '🏁');
+    html += statRow('Total Days Adventuring', `${s.totalDurationHrs > 0 ? (s.totalDurationHrs / 24).toFixed(1) : '0'} days`, '🌍');
+    html += statRow('Avg Trips / Month', s.tripsPerMonth, '📊');
+
+    // Open the modal
+    if (typeof globalShowSharedModal === 'function') {
+      globalShowSharedModal({
+        id: 'smc-lifetime-stats',
+        icon: '📈',
+        title: 'Lifetime Adventure Stats',
+        bodyHtml: `<div style="font-family:'Inter',-apple-system,sans-serif; color:#e2e8f0;">${html}</div>`
+      });
+    }
+  }
+  window.globalOpenLifetimeStatsModal = globalOpenLifetimeStatsModal;
+}
+</script>
