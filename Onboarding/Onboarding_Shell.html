@@ -1,10 +1,10 @@
 <style>
   /* Note: `.management-grid` and `.mgmt-card` styles below are the
      legacy Wizard defaults. They are still emitted here so any other
-     include order that lacks Step_Dashboard.html still gets a usable
+     include order that lacks Onboarding/Onboarding_Home.html still gets a usable
      grid. The dashboard overrides (single column, tinted blue glass,
      horizontal icon+label layout, 58px min-height) live at the bottom
-     of Step_Dashboard.html so its `!important` rules win regardless of
+     of Onboarding/Onboarding_Home.html so its `!important` rules win regardless of
      include order. */
   .management-grid {
     display: grid;
@@ -98,7 +98,7 @@
 <?!= include('Component_SetupHeader'); ?>
 <div id="setup-stepper"></div>
 
-<?!= include('Step_Dashboard'); ?>
+<?!= include('Onboarding/Onboarding_Home'); ?>
 <?!= include('Step_Environment'); ?>
 <?!= include('Step_TripProfile'); ?>
 <?!= include('Step_Duration'); ?>

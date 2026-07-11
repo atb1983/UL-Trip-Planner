@@ -234,8 +234,8 @@ function stripHtmlBlockComments(content) {
 
 /**
  * Resolves include directives in HTML files. Iterates until no more
- * directives remain so nested includes (e.g. Dialog → Wizard_TripSetup →
- * Step_Dashboard) are resolved in a single build pass. Without this loop,
+ * directives remain so nested includes (e.g. Dialog → Onboarding/Onboarding_Shell →
+ * Onboarding/Onboarding_Home) are resolved in a single build pass. Without this loop,
  * inner directives from an inlined file would leak into the bundle as
  * literal `<?!= include(...) ?>` text.
  */
@@ -299,7 +299,7 @@ function resolveIncludes(content, baseDir) {
  *   4. Done — FragmentLoader handles the rest.
  */
 const FRAGMENTS = [
-  { source: 'Component_LogicTuner.html',     output: 'fragments/logic-tuner.html' },
+  { source: 'Component_LogicTuner/Component_LogicTuner.html',     output: 'fragments/logic-tuner.html' },
   { source: 'Component_AllGearManager.html', output: 'fragments/all-gear-manager.html' },
   { source: 'Component_MapView.html',        output: 'fragments/map-view.html' }
 ];
@@ -364,8 +364,8 @@ function resolveBundleFromString(content, opts) {
     }
   }
 
-  // Now resolve any remaining nested includes (Dialog → Wizard_TripSetup
-  // → Step_Dashboard etc.) so the bundle is fully flattened.
+  // Now resolve any remaining nested includes (Dialog → Onboarding/Onboarding_Shell
+  // → Onboarding/Onboarding_Home etc.) so the bundle is fully flattened.
   content = resolveIncludes(content, COMPONENTS_DIR);
 
   if (!skipSOTs) {

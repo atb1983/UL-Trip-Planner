@@ -1,6 +1,5 @@
 <script>
-/**
- * Global_PDF_Utils.html
+/**     * Global_PDF.html
  * Centralized utilities for PDF generation and downloading.
  *
  * ── Phase 36 PR-N ───────────────────────────────────────────────────
@@ -108,7 +107,7 @@ function globalDownloadJournalOnlyPdf(event, planData) {
   // of bouncing the user with "No adventure data to export."
   let sourceResult = planData || lastApiResult;
   if (!sourceResult && window.journalRepo) {
-    // LocalJournalRepository.save uses `unshift` (Global_Journal_Utils.html:21),
+    // LocalJournalRepository.save uses `unshift` (Global_Journal.html:21),
     // so the most-recently-saved entry is at index 0 and the oldest is at
     // the tail. logs[0] is the "most recent" trip; logs.slice(-1)[0] would
     // be the oldest. The earlier draft used the wrong index — fixed in
@@ -175,7 +174,7 @@ function globalDownloadTripSummary(event, planData) {
   // will need explicit per-call data — a follow-up refactor.
   let sourceResult = planData || lastApiResult;
   if (!sourceResult && window.journalRepo) {
-    // LocalJournalRepository.save uses `unshift` (Global_Journal_Utils.html:21),
+    // LocalJournalRepository.save uses `unshift` (Global_Journal.html:21),
     // so the most-recently-saved entry is at index 0 and the oldest is at
     // the tail. logs[0] is the "most recent" trip; logs.slice(-1)[0] would
     // be the oldest. The earlier draft used the wrong index — fixed in

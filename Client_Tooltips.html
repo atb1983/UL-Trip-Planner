@@ -122,7 +122,7 @@ document.addEventListener('click', (event) => {
  *
  * Root cause: the trip-card wrapper #active-mission-summary-card has
  *   `overflow: hidden` inline AND `backdrop-filter: blur(10px)` in
- *   Step_Dashboard.html. Both contribute to a stacking/o-clipping
+ *   Onboarding/Onboarding_Home.html. Both contribute to a stacking/o-clipping
  *   problem for the inline `.custom-tooltip`/`.location-tooltip`/
  *   `.score-tooltip` children of `.has-tooltip` triggers inside the
  *   card. The CSS rule `.has-tooltip:hover .custom-tooltip` makes
@@ -132,7 +132,7 @@ document.addEventListener('click', (event) => {
  *   clipped at the card boundary (looks "behind" the card chrome) or
  *   stacked below other card siblings that win the in-card z-index
  *   competition. The card's `transform: scale(1.01)` hover lift
- *   (Wizard_TripSetup.html:82) and the standard `.card:hover`
+ *   (Onboarding/Onboarding_Shell.html:82) and the standard `.card:hover`
  *   translateY(-2px) further reinforce this stacking context.
  *
  * Fix: on hover of any `.has-tooltip` (or `.mission-score-badge`)

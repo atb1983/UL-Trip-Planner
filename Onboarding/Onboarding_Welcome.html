@@ -1,8 +1,8 @@
 <script>
 /**
- * Component_FirstRunWelcome.html — Phase 51 extraction + modal migration
+ * Onboarding/Onboarding_Welcome.html — Phase 51 extraction + modal migration
  * ─────────────────────────────────────────────────────────────────────
- * Extracted from FirstRunHandler.html (was the largest single block of code
+ * Extracted from Onboarding/Onboarding_Handler.html (was the largest single block of code
  * in there — ~1000 lines of dialog rendering + sample-data importers +
  * preset info popover + migration state). Per user request: pull the
  * welcome experience into its own onboarding component AND migrate from
@@ -18,8 +18,8 @@
  *   - smc-onboarding-welcome-back    (showWelcomeBackDialog — single-screen)
  *
  * Include order (Dialog.html):
- *   <?!= include('Component_FirstRunWelcome'); ?>
- *   <?!= include('FirstRunHandler'); ?>     ← handleFirstRun orchestrator
+ *   <?!= include('Onboarding/Onboarding_Welcome'); ?>
+ *   <?!= include('Onboarding/Onboarding_Handler'); ?>     ← handleFirstRun orchestrator
  *   <?!= include('Client_MissionSetup'); ?> (or whatever follows)
  *
  * Public window surface (callers can invoke these after include parses):
@@ -33,7 +33,7 @@
  *   - window.globalClosePresetInfo()         (close that popover)
  *   - window.globalBuildPresetInfoPanel(mode) (HTML builder for that popover)
  *
- * Cleanup: the original FirstRunHandler duplicated `let selectedPreset = 'basic'`
+ * Cleanup: the original Onboarding/Onboarding_Handler duplicated `let selectedPreset = 'basic'`
  * (module-level + inside showImportSampleDataDialog shadowing the outer) and
  * duplicated `applySelectedPreset` + `window.globalSetPresetMode` (inner version
  * did card-highlight + options-render, outer did only card-highlight).
@@ -843,11 +843,11 @@ window.globalImportMasterGearSample = globalImportMasterGearSample;
 // Classic-script hoisting already puts function declarations at the top
 // of this `<script>` block on window automatically. The explicit
 // `window.X = X` assignments below make the cross-file call chain
-// (handleFirstRun in FirstRunHandler.html → showImportSampleDataDialog
+// (handleFirstRun in Onboarding/Onboarding_Handler.html → showImportSampleDataDialog
 // + showWelcomeBackDialog here) bulletproof to any build-pipeline
 // wrapping that might strip bare global hoisting. Mirror of the
 // `window.handleFirstRun = handleFirstRun` assignment at the bottom of
-// FirstRunHandler.html, applied in the reverse direction.
+// Onboarding/Onboarding_Handler.html, applied in the reverse direction.
 window.showImportSampleDataDialog = showImportSampleDataDialog;
 window.showWelcomeBackDialog = showWelcomeBackDialog;
 </script>

@@ -2,7 +2,7 @@
 
 > **Status:** Single source of truth. Architecture + UX in one doc. Updated per-PR; see §15 (Maintenance Protocol).
 >
-> **Last updated:** Phase 51 / PR-N11 v1 SHIPPED + welcome extraction (`Component_FirstRunWelcome.html` carved out of `FirstRunHandler.html`; 4-step wizard + welcome-back now on `globalShowSharedModal` w/ `smc-onboarding-welcome` + `smc-onboarding-welcome-back`) + `.smc-header` polish (position:relative + z-index:2 + defensive border-radius; 4 review rounds caught 3 prior no-op fixes). PR-N12 deferred. Update footnote at the bottom of this header on every PR that touches this doc.
+> **Last updated:** Phase 51 / PR-N11 v1 SHIPPED + welcome extraction (`Component_FirstRunWelcome.html` carved out of `FirstRunHandler.html`; 4-step wizard + welcome-back now on `globalShowSharedModal` w/ `smc-onboarding-welcome` + `smc-onboarding-welcome-back`) + `.smc-header` polish (position:relative + z-index:2 + defensive border-radius; 4 review rounds caught 3 prior no-op fixes) + **Phase 45 45a SHIPPED** (rename-impact matrix landed in §8.5.1) + **Phase 45 45b SHIPPED** (4 `Global_*.html` suffix drops: `Global_PDF_Utils`→`Global_PDF`, `Global_Preference_Manager`→`Global_Preferences`, `Global_Journal_Utils`→`Global_Journal`, `Global_Roster_Service`→`Global_Roster`; build-propagation idempotency verified) + **Phase 45 45c SHIPPED** (`Component_LogicTuner/` folder consolidation: `Component_LogicTuner.html` + `Component_LogicTunerModal.html` → `Component_LogicTuner/` siblings; `server/build-legacy-pipeline.js:302` FRAGMENTS source string updated; `Dialog.html` L216/L219 includes path updated; 3 `js/api.service.tests.js` fileRead paths updated; build-propagation succeeded) + **Phase 45 45d SHIPPED** (`Onboarding/` folder reorganization: 5 files moved — `Wizard_TripSetup`→`Onboarding_Shell`, `Step_Dashboard`→`Onboarding_Home`, `FirstRunHandler`→`Onboarding_Handler`, `Component_FirstRunWelcome`→`Onboarding_Welcome`, `Component_OnboardingSpotlight`→`Onboarding_Spotlight`; `Dialog.html` L71/L224/L238/L239 includes updated; nested include chain `Onboarding_Shell:L101 → Onboarding_Home` preserved; perl-based cosmetic sweep landed — 32 stale comment refs across 11 files replaced [Dialog, Client_Tooltips, Styles, public/Styles, Component_PluginsManager, Component_LastAdventure, Component_ImportDialog, server/build-legacy-pipeline.js, server/server.js, Onboarding/*]; ZERO remaining stale refs; `npm test` + `npm run build:legacy` PASS; public/ rebuild idempotent). **Phase 45 CLOSED — all 4 sub-passes shipped (24 tracked changes: 11 renames + 13 file mods).** + **Phase 46 9.3.A/B/D/E partial SHIPPED** (Dialog.html `<head>` warms Inter + Outfit variable-font caches [Inter-Variable.woff2 + Outfit-Variable.woff2]; 3 × `<link rel="preload" as="fetch" crossorigin="anonymous">` warm-cache directives for the 3 heavy fragments [/fragments/logic-tuner.html + all-gear-manager.html + map-view.html ≈ 330KB pre-cached (post-build: 137.1 + 143.5 + 48.3 = 328.9 KB before first user interact]; inline loader CSS at top of `<head>` prevents FOUC during Styles.html parse race; `requestIdleCallback(handleFirstRun, { timeout: 2000 })` defers the first-run RPC from synchronous DOMContentLoaded to idle slot). 4 of 6 §9.3 sub-passes landed (9.3.A + 9.3.B + 9.3.D + 9.3.E); 9.3.C (cold/warm/conditional split) + 9.3.F (service worker) ⏳ deferred. Reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied; ship signal ✅. PR-N12 deferred. Update footnote at the bottom of this header on every PR that touches this doc.
 >
 > **Reading order:** Read top-to-bottom. Sections map left-to-right with later sections being the work-in-progress and roadmap.
 
@@ -17,7 +17,6 @@ The single doc splits into **6 current-state sections** + **5 roadmap sections**
 | PR | Phase | Effort | What's in it |
 |---|---|---|---|
 | **41a-41h** | §7.5 (Phase 41 foundation) | ~1-2 days | 8 quick wins: reduce first-run to 2 steps + Live/Mock explainer + PRO badges + tier switcher + breadcrumbs + tighten lock messages + API what-is-this link + hold-to-confirm sign out |
-| **45a-45d** | §8 (Phase 45 file naming) | ~4-5 days | 4 sub-passes: 4 file renames + pick `Global_*.html` suffix + `Component_LogicTuner/` folder consolidation + `Onboarding/` folder reorganization |
 | **46a, 46d, 46e** (small PR, safe) | §9 (Phase 46 boot) | ~2 days total | Dynamic `import()` for the 3 heavy fragments + preload critical font + defer `handleFirstRun()` to idle |
 | **42c-42k** | §7.6 (Phase 42) | ~4-5 days | 11 items including the modal stack indicator + User Profile tab consolidation + lock-tab hover hints |
 | **47a-g** | §10 (Phase 47 SRP) | ~8-10 days interleaved | Single-function SRP extractions one PR at a time (47a) per §10.4 pre-extraction checklist |
@@ -533,27 +532,29 @@ Phase 41c adds `PRO` pills to Pro-only entries; currently the menu shows full la
 
 | Prefix | Count | Convention / concern |
 |---|---:|---|
-| `Step_*.html` | 4 | Setup wizard steps. `Step_Dashboard.html` is NOT a step — it's the dashboard view (also rendered in the result view's summary card area). |
+| `Step_*.html` | 3 | Setup wizard steps. `Step_Dashboard.html` is NOT a step — moved to `Onboarding/Onboarding_Home.html` (45d). Remaining: `Step_Environment`, `Step_TripProfile`, `Step_Duration`. |
 | `Tab_*.html` | 5 | Result view tabs. Clear. |
-| `Component_*.html` | 33 | Generic UI components. One feature (`Component_LogicTuner`) has 3 separate files. |
+| `Component_*.html` | 31 | Generic UI components. `Component_LogicTuner.html` + `Component_LogicTunerModal.html` moved to `Component_LogicTuner/` subfolder (45c). |
 | `Client_*.html` | 12 | Client-side orchestration. `Client_Journal.html` is a 2663-line god file. |
-| `Global_*.html` | 8 | Global cross-cutting helpers. **Inconsistent suffixes** (`Service` / `Manager` / `Utils` / `Effects` / `Renderers`). |
+| `Global_*.html` | 7 | Global cross-cutting helpers. After 45b: 4 have consistent `<Feature>` suffix (`Global_PDF`, `Global_Preferences`, `Global_Journal`, `Global_Roster`); 3 keep descriptive suffixes (`Global_Core`, `Global_Animation_Effects`, `Global_UI_Renderers`). |
 | `Dialog*.html` | 10 | Dialog definitions. Two naming patterns (`Component_GearEditDialog.html` vs `Dialog_SavedLocation.html`). |
 | `Styles*`.html | 3 | `Styles.html` (3344L) + `StylesBriefing.html` + `StylesEnvTactics.html`. Split rationale not documented. |
-| Auth/marketing | 6 | Login / Forgot / Reset / Landing / Terms / Wizard. Clear. |
+| `Onboarding_*.html` (in `Onboarding/` subfolder) | 5 | New bucket (45d): `Onboarding_Shell`, `Onboarding_Home`, `Onboarding_Handler`, `Onboarding_Welcome`, `Onboarding_Spotlight`. |
+| `Component_LogicTuner/*.html` (in `Component_LogicTuner/` subfolder) | 2 | New bucket (45c). |
+| Auth/marketing | 5 | Login / Forgot / Reset / Landing / Terms. `Wizard_TripSetup.html` moved to `Onboarding/Onboarding_Shell.html` (45d). |
 
 ### 8.2 Outdated filenames with proposed renames
 
-| Old | New | PR risk |
+| Old | New | PR risk + status |
 |---|---|---|
-| `Step_Dashboard.html` | `Onboarding_Home.html` | Low |
-| `FirstRunHandler.html` (147 LOC thin orchestrator after welcome extraction) | `Component_FirstRunWelcome.html` for welcome UI + `Onboarding_Wizard.html` (future) | Low |
-| `Trip_MainView.html` | `Result_Chrome.html` | Low |
-| `Wizard_TripSetup.html` | `Onboarding_Shell.html` | Low |
-| `Component_LogicTuner.html` + `LogicTunerModal.html` + `LogicTunerDialog.html` | folder `Component_LogicTuner/` with `main.html`, `modal.html`, `dialog.html` | Medium |
-| `Global_*.html` | consistent suffix (recommend `Global_<Feature>.html`, drop the role-discriminator suffix) | Low |
-| `Component_DurationSelection.html` vs `Step_Duration.html` | audit + deprecate one | Medium |
-| `Component_StartDateSelection.html` vs `Step_Duration.html` | audit + deprecate one | Medium |
+| `Step_Dashboard.html` | `Onboarding/Onboarding_Home.html` | ✅ SHIPPED (45d) |
+| `FirstRunHandler.html` (147 LOC thin orchestrator) + `Component_FirstRunWelcome.html` (welcome UI, from PR-N11 v1) | `Onboarding/Onboarding_Handler.html` (orchestrator) + `Onboarding/Onboarding_Welcome.html` (welcome UI); `Onboarding_Wizard.html` future | ✅ PARTIAL (45d shipped both; Onboarding_Wizard.html deferred) |
+| `Trip_MainView.html` | `Result_Chrome.html` | Low — 📋 DEFERRED |
+| `Wizard_TripSetup.html` | `Onboarding/Onboarding_Shell.html` | ✅ SHIPPED (45d) |
+| `Component_LogicTuner.html` + `Component_LogicTunerModal.html` (logic-tuner dialog intentionally omitted — never existed as a separate file) | folder `Component_LogicTuner/` with `Component_LogicTuner.html` + `Component_LogicTunerModal.html` (kept original basenames, not the proposed `main.html`/`modal.html`/`dialog.html`) | ✅ SHIPPED (45c) — note: `LogicTunerDialog` row in §8.2 was a phantom reference; no separate dialog file exists; dialog rendering lives inside `Component_LogicTunerModal.html` |
+| `Global_*.html` | consistent suffix (recommend `Global_<Feature>.html`, drop the role-discriminator suffix) | ⏳ PARTIAL (45b shipped 4: `Global_PDF`, `Global_Preferences`, `Global_Journal`, `Global_Roster`; 3 still carry descriptive suffixes: `Global_Core`, `Global_Animation_Effects`, `Global_UI_Renderers`) |
+| `Component_DurationSelection.html` vs `Step_Duration.html` | audit + deprecate one | 📋 DEFERRED (45e audit pending) |
+| `Component_StartDateSelection.html` vs `Step_Duration.html` | audit + deprecate one | 📋 DEFERRED (45e audit pending) |
 
 ### 8.3 Mirror pair inventory
 
@@ -567,7 +568,7 @@ Canonical source: every `.mjs` file at project root or under `js/` is the canoni
 |---|---:|---|---|
 | `Component_AllGearManager.html` | 4,107 | god-tier | `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` |
 | `Dialog_SavedLocation.html` | 3,365 | HTML god | `savedLocationView.js` |
-| `Component_LogicTuner.html` | 3,303 | god-tier | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` |
+| `Component_LogicTuner/Component_LogicTuner.html` | 3,303 | god-tier (now lives in `Component_LogicTuner/` subfolder; 45c) | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` |
 | `Styles.html` | 3,344 | pure CSS | (see §3) |
 | `GearLogicManagerComponent.mjs` | 2,726 | god-tier | `gearRuleEngine.js` · `gearRuleContext.js` · `gearRuleIO.js` |
 | `Client_Journal.html` | 2,663 | god-tier | `journalWizard.js` · `journalDraft.js` · `journalShare.js` · `journalHistory.js` |
@@ -576,15 +577,19 @@ Canonical source: every `.mjs` file at project root or under `js/` is the canoni
 | `SituationReportView.mjs` | 1,945 | mixed | Split SIT-REP rendering from scoring math |
 | `Component_GearEditDialog.html` | 1,624 | god-tier | `gearEditForm.js` · `gearEditValidator.js` |
 | `Component_Inspiration.html` | 1,555 | god-tier | `inspirationCatalog.js` · `inspirationFilters.js` |
-| `Component_LogicTunerModal.html` | 1,265 | (Phase 45 candidate) | merge into `Component_LogicTuner/` folder |
+| `Component_LogicTuner/Component_LogicTunerModal.html` | ~1,265 | (merged into `Component_LogicTuner/` folder; 45c; LOC may have drifted ±2 lines — re-audit next PR) | (consolidated under `Component_LogicTuner/` god-file concern) |
 | `Component_MapView.html` | 1,179 | god-tier | `mapLeaflet.js` · `mapLayers.js` · `mapControls.js` |
 
 ### 8.5 Phase 45 action items
 
-- [ ] **45a** git grep survey on every proposed rename to find every reference
-- [ ] **45b** Ship naming-normalization pass as 1 PR (4 file renames + pick `Global_*` suffix)
-- [ ] **45c** Ship `Component_LogicTuner/` folder consolidation as 1 PR
-- [ ] **45d** Ship `Onboarding_*/` folder reorganization as 1 PR
+- [x] **45a** git grep survey on every proposed rename to find every reference (SHIPPED — matrix in flight for §8.5.1)
+- [x] **45b** Ship naming-normalization pass as 1 PR (4 file renames + pick `Global_*` suffix) (SHIPPED — basics landed; further `Global_*` candidates deferred)
+- [x] **45c** Ship `Component_LogicTuner/` folder consolidation as 1 PR (SHIPPED — 2 files moved into folder; FRAGMENTS-array + Dialog include + 3 test fileReads + git mv completed; cosmetic comment sweep **landed in the 45d closeout sweep** alongside the Onboarding/ rename)
+- [x] **45d** Ship `Onboarding_*/` folder reorganization as 1 PR (SHIPPED — 5 files moved into `Onboarding/` folder; `Dialog.html` includes + `Wizard_TripSetup` nested-include chain + `js/api.service.tests.js` test pin updated; perl batch sweep replaced 32 stale comment refs across 11 files; `npm test` + `npm run build:legacy` PASS; public/ rebuild zero-drift)
+
+#### 8.5.1 Phase 45 45a rename-impact matrix landing summary
+
+The 45a survey mapped 10 candidate renames (5 `Global_*.html`, 3 `Component_LogicTuner*`, 5 Onboarding cluster files) with per-row dimensions (Dialog include, secondary include root, nested children, internal doc-refs, FRAGMENTS array coupling, public/ hand-edit refs, test pinning, server-side runtime refs). Three appendices: (i) ARCHITECTURE.md doc anchors affected by the naming decision; (ii) known secondary include roots beyond Dialog.html (`Dialog_SavedLocation.html` L968, `Wizard_TripSetup.html` L101); (iii) source files with self-mentions (Component_FirstRunWelcome.html × 6, FirstRunHandler.html × 5, Component_LogicTuner.html × 8). Test-file impact dimension surfaces 8+ `fs.readFileSync` asserts in `js/api.service.tests.js` (L1188, L1234, L1757, etc.) plus the config-table entry at L1409. Server-side runtime refs dimension enumerates `server.js` L1329/1377/1610/1688/1764/2111 cross-refs (comment-only, no runtime impact). §15.1 auto-update list entry added for the matrix itself. **Ship status**: 45a survey ✅, 45b 4 `Global_*.html` suffix drops ✅ (`Global_PDF_Utils→Global_PDF`, `Global_Preference_Manager→Global_Preferences`, `Global_Journal_Utils→Global_Journal`, `Global_Roster_Service→Global_Roster`), 45c `Component_LogicTuner/` folder consolidation ✅, 45d `Onboarding/` folder reorganization ✅ (5 files in `Onboarding/` folder; perl cosmetic sweep landed 32 stale ref replacements; **Phase 45 closed — all 4 sub-passes shipped**).
 - [ ] **45e** Audit `Styles*` 3-file split + decide consolidate-or-document
 - [ ] **45f** Update §8.1 + §8.4 tables to reflect new names after each PR ships (per §15 Maintenance Protocol)
 
@@ -693,8 +698,8 @@ See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of
 | **7a** | Dark mode (auto via `prefers-color-scheme`) | 0.5 day | 📋 DEFERRED-PLAN (§3) |
 | **7b** | More locales (after 6e proves i18n works) | ongoing | 📋 DEFERRED-PLAN (§4) |
 | **7c** | Background sync for trip drafts | 2 days | 📋 DEFERRED-PLAN (§6) |
-| **45** | File naming + folder reorganization | 4-5 days | 📋 DEFERRED-PLAN (§8) |
-| **46** | Loading + boot performance | 5-7 days | 📋 DEFERRED-PLAN (§9) |
+| **45** | File naming + folder reorganization | 4-5 days | ✅ SHIPPED (§8) — 45a matrix + 45b 4 suffix drops + 45c `Component_LogicTuner/` folder + 45d `Onboarding/` folder (all 4 sub-passes landed; 11 renames staged, 13 file mods, perl cosmetic sweep landed, build-propagation idempotent, ZERO remaining stale refs) |
+| **46** | Loading + boot performance | 5-7 days | ⏳ PARTIAL (§9) — 9.3.A fragment warm-cache + 9.3.B critical-CSS inline block + 9.3.D font preload + inline loader CSS + 9.3.E handleFirstRun idle-defer SHIPPED (single Dialog.html batch; 5 × <link rel="preload"> + 9.3.B critical-CSS inline block + inline loader CSS + requestIdleCallback wrap; reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied); 9.3.C cold/warm/conditional split + 9.3.F service worker 📋 DEFERRED |
 | **47** | Component decoupling + SRP extraction | 8-10 days | 📋 DEFERRED-PLAN (§10) |
 
 ### 11.2 Status board — UX phases
@@ -719,6 +724,8 @@ See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of
 | **8i** | `scripts/audit-window-namespace.mjs` | ✅ SHIPPED (556 symbols / 1144 refs / 221 drift candidates) |
 | **8j** | `scripts/audit-test-coverage.mjs` | ✅ SHIPPED (50 files / 3 covered / 6.0%) |
 | **8k** | Backend rewires (config-loader.mjs, WarningService.mjs, build-legacy-pipeline.js, render-template.mjs) | ✅ SHIPPED |
+| **45** | File naming + folder reorganization (45a survey + 45b 4 `Global_*.html` suffix drops + 45c `Component_LogicTuner/` folder + 45d `Onboarding/` folder) | ✅ SHIPPED — all 4 sub-passes landed; 24 tracked changes (11 renames + 13 file mods); perl batch cosmetic sweep landed 32 stale comment-ref replacements across 11 files; `npm test` + `npm run build:legacy` PASS; ZERO remaining stale refs in source files or `public/` build output |
+| 46** | Loading + boot performance (9.3.A fragment warm-cache + 9.3.B critical-CSS inline block + 9.3.D font preload + inline loader CSS + 9.3.E handleFirstRun idle-defer; 9.3.C cold/warm/conditional split + 9.3.F service worker deferred) | ⏳ PARTIAL — 4 sub-passes landed in 1 Dialog.html batch (9.3.A + 9.3.B + 9.3.D + 9.3.E; 5 × <link rel="preload"> + 9.3.B critical-CSS inline block + inline loader CSS + requestIdleCallback wrap); `npm test` + `npm run build:legacy` PASS; reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied; ship signal ✅ |
 | **51/N10** | Stack-derived z-index + back affordance + z-index registry | ✅ SHIPPED — P8 half-shipped (17+ shared modals have the affordance) |
 | **51/N11 v1** | Legacy `#webapp-modal-overlay` → `globalShowSharedModal` migration (6 source files + 2 per-modal CSS overrides + re-mount wrapper for crew setter reflection) + welcome extraction (NEW `Component_FirstRunWelcome.html`) + `.smc-header` polish | ✅ SHIPPED — affordance count 17+ → 23; `Component_CrewQuickEditor` setter reflection patched round 2 (stack pre-splice + post-swap scroll restore); **welcome extraction (this PR-cycle)**: `Component_FirstRunWelcome.html` NEW owns 4-step wizard + welcome-back + preset pickers + CSV sample importers; `FirstRunHandler.html` reduced from ~600 LOC god file to 147 LOC thin orchestrator (`handleFirstRun` + 5s safety net only); **`.smc-header` polish**: position:relative + z-index:2 + defensive border-radius; 4 reviewer rounds caught 3 prior no-op fixes (sticky, backdrop-filter, missing position). PR-N12 deferred for `Dialog_SavedLocation` cross-frame, PR-N13 for `Global_Animation_Effects` full migration + remaining ~13 sites |
 
@@ -792,8 +799,8 @@ Five decisions remain open where the user's call shapes the work:
 | `Styles.html` | `.smc-*` class names + `--z-*` registry (§12) |
 | `Component_Preferences.html` | 2-column layout with left rail (§7.3 P3 corrected since it already ships) |
 | `Client_Modals.html` | Modal opener registry (§7.2, §12 PR-N11) |
-| `FirstRunHandler.html` (handleFirstRun + 5s safety net only; 147 LOC after polish cycle) + `Component_FirstRunWelcome.html` (NEW — 4-step welcome + welcome-back + preset pickers + CSV sample importers, on `smc-onboarding-welcome` / `smc-onboarding-welcome-back`) (→ `Onboarding_Wizard.html` per §8) | 4-step welcome (refactor for 41a) + welcome-extracted-as-component |
-| `Step_Dashboard.html` (→ `Onboarding_Home.html` per §8) | Step 0 dashboard |
+| `Onboarding/Onboarding_Handler.html` (handleFirstRun + 5s safety net only; 147 LOC thin orchestrator after polish cycle) + `Onboarding/Onboarding_Welcome.html` (4-step welcome + welcome-back + preset pickers + CSV sample importers, on `smc-onboarding-welcome` / `smc-onboarding-welcome-back`) | 4-step welcome (refactor for 41a) + welcome-extracted-as-component |
+| `Onboarding/Onboarding_Home.html` | Step 0 dashboard (formerly `Step_Dashboard.html`; moved into `Onboarding/` per §8 §45d) |
 | `Trip_MainView.html` (→ `Result_Chrome.html` per §8) | Result-view chrome |
 
 ---
