@@ -32,6 +32,7 @@
 import { execFileSync } from 'child_process';
 import { createTtlCache } from './Utils/Cache.mjs';
 import { formatDateYMD } from './Utils/Date.mjs';
+import { getApiKey } from './Utils/EnvKey.mjs';
 
 // ─── Native equivalents (replacing gas-shim globals) ─────────────
 
@@ -41,24 +42,20 @@ import { formatDateYMD } from './Utils/Date.mjs';
 const astroCache = createTtlCache();
 const ASTRO_CACHE_TTL_S = 43200; // 12 hours
 
-// 2) Per-user API-key readers (replace
-//    PropertiesService.getScriptProperties().getProperty("NASA_API_KEY")).
-//    The /api/rpc dispatcher in server.js sets `globalThis.currentUser`
-//    (mirror of `context.currentUser`) per request, including the
-//    user's `apiKeys` object.
+// 2) Per-user API-key readers — now routed through Utils/EnvKey.mjs
+//    so developers get their .env keys as a fallback (same priority
+//    order as WeatherService / WeatherCoordinator / JournalService).
+//    NASA keeps its 'DEMO_KEY' fallback when no key is found at all;
+//    IPGeolocation returns '' (the "missing" signal callers check for).
 function getNasaKey() {
-  const user = globalThis.currentUser;
-  if (user && user.apiKeys && user.apiKeys.nasa) return user.apiKeys.nasa;
-  return 'DEMO_KEY';
+  const key = getApiKey('NASA_API_KEY');
+  return key || 'DEMO_KEY';
 }
 function isNasaKeyMissing() {
-  const user = globalThis.currentUser;
-  return !(user && user.apiKeys && user.apiKeys.nasa);
+  return !getApiKey('NASA_API_KEY');
 }
 function getIpgKey() {
-  const user = globalThis.currentUser;
-  if (user && user.apiKeys && user.apiKeys.ipgeolocation) return user.apiKeys.ipgeolocation;
-  return '';
+  return getApiKey('IPGEOLOCATION_KEY');
 }
 
 // 5) Sync HTTP wrapper that mimics UrlFetchApp's response shape
