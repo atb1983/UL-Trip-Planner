@@ -298,6 +298,41 @@
     letter-spacing: 0.4px !important;
   }
 
+  /* Dashboard status badges — small icon + colored background indicator.
+     Replaces the old 10×10 colored dots so users can tell at a glance
+     what each badge tracks. The background color (set by
+     globalUpdateStatusBadges in Client_MissionSetup.html) is the live
+     status; the icon is the static identity (📍 = home base,
+     🔗 = server connection). The previous design was a 10×10 dot with
+     no icon, and the tooltip used `left: 0; transform: none` which
+     anchored the dark tooltip background to the badge's left edge
+     instead of centering it — making the background appear cut off on
+     the right. The new design centers the tooltip below the badge
+     (default `left: 50%; transform: translateX(-50%)` restored) and
+     uses a larger icon-only badge so the meaning is obvious without
+     needing to read the tooltip. */
+  .status-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .status-badge:hover {
+    transform: scale(1.1);
+  }
+  .status-badge-icon {
+    font-size: 13px;
+    line-height: 1;
+    color: #fff;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+    pointer-events: none;
+  }
+
   /* Honour reduced motion. */
   @media (prefers-reduced-motion: reduce) {
     .db-pulse-dot,
@@ -338,14 +373,16 @@
        Location: blue when home base is set, gray when not.
        Connection: green (live + DB), yellow (live + cached), gray (offline).
        Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
-  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 10px; z-index: 5;">
-    <div id="status-badge-location" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
-      <div class="custom-tooltip" style="width: 140px; top: 130%; left: 0; transform: none;">Home location not set.</div>
+  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; z-index: 5;">
+    <div id="status-badge-location" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
+      style="background: #4a5568;" aria-label="Home location status">
+      <span class="status-badge-icon" aria-hidden="true">📍</span>
+      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Home location not set.</div>
     </div>
-    <div id="status-badge-connection" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
-      <div class="custom-tooltip" style="width: 160px; top: 130%; left: 0; transform: none;">Checking connection…</div>
+    <div id="status-badge-connection" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
+      style="background: #4a5568;" aria-label="Server connection status">
+      <span class="status-badge-icon" aria-hidden="true">🔗</span>
+      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Checking connection…</div>
     </div>
   </div>
 

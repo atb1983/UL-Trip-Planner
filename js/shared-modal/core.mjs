@@ -162,6 +162,20 @@
  *                                    console if you pass initialFullscreen
  *                                    without fullscreen (footgun — user
  *                                    can never exit).
+ * @param {boolean} [opts.noClose] — when true, the modal is fully
+ *                                    unclosable: hides the X close button,
+ *                                    disables backdrop-click dismissal
+ *                                    (implies noBackdropClose), AND gates
+ *                                    the global ESC handler via the
+ *                                    `data-no-close` attribute so ESC
+ *                                    skips this modal. Use for
+ *                                    modality-critical dialogs (server
+ *                                    error overlay, unclosable
+ *                                    confirmations) where the user MUST
+ *                                    act via the dialog's action buttons.
+ *                                    Default false preserves the standard
+ *                                    modal UX for the ~47 shared-modal
+ *                                    callers.
  * @returns {string} overlay+card HTML string (one root div).
  */
 function globalRenderSharedModal(opts) {
@@ -173,6 +187,14 @@ function globalRenderSharedModal(opts) {
   const bodyHtml = opts.bodyHtml;
   const tour = opts.tour || null;
   const fullscreen = !!opts.fullscreen;
+  // Phase 24 PR-N13: noClose flag — for modality-critical dialogs
+  // (server error overlay, unclosable confirmations). Hides the X
+  // close button, forces noBackdropClose, AND gates the ESC handler
+  // via the data-no-close attribute (set in globalShowSharedModal).
+  // The user CANNOT dismiss the modal; they must use one of the
+  // action buttons (Copy / Clear Cache / Reload / Report Bug).
+  // Default false preserves the standard modal UX.
+  const noClose = !!opts.noClose;
   // Phase 51 PR-N12: fullscreen-toggle persistence. When the user
   // has the fullscreen toggle button AND hasn't explicitly set
   // `opts.initialFullscreen`, restore their last toggle choice
@@ -256,7 +278,7 @@ function globalRenderSharedModal(opts) {
               </div>
             <div class="smc-header-actions">
               ${fsHtml}
-              <button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="Close" title="Close">✕</button>
+              ${noClose ? '' : '<button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="Close" title="Close">✕</button>'}
             </div>
           </div>
           ${tourHtml}
@@ -312,7 +334,13 @@ function globalShowSharedModal(opts) {
   // and force explicit close (button / ESC / X). The escapeHtml
   // escape path is unaffected — ESC closes the topmost overlay
   // even when backdrop is locked.
-  const noBackdropClose = !!opts.noBackdropClose;
+  // Phase 24 PR-N13: noClose implies noBackdropClose. The flag combo
+  // covers the full "unclosable dialog" surface (X hidden + backdrop
+  // locked + ESC gated). noBackdropClose alone is kept for the rare
+  // caller that wants backdrop-dismiss disabled but X + ESC still
+  // active (e.g. dialogs with a destructive action that the user
+  // should be able to abandon via ESC).
+  const noBackdropClose = !!opts.noBackdropClose || !!opts.noClose;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
   if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }
@@ -326,6 +354,16 @@ function globalShowSharedModal(opts) {
   wrap.innerHTML = html;
   const overlay = wrap.firstElementChild;
   if (!overlay) throw new Error('globalShowSharedModal: render produced no overlay element');
+
+  // Phase 24 PR-N13: mark noClose modals so the global ESC handler
+  // can skip them. The attribute is the single source of truth so a
+  // per-call closure capture (vs a Set on window) keeps the contract
+  // self-contained: the DOM node carries the state. try/catch the
+  // setAttribute so a malformed overlay element (e.g. replaced by a
+  // cross-realm ref) never aborts the rest of the mount path.
+  if (noClose) {
+    try { overlay.setAttribute('data-no-close', 'true'); } catch (_) { /* non-fatal */ }
+  }
 
   // Delegated click handler — bound to the OVERLAY so any descendant
   // matching the data-action selectors fires without per-element
@@ -411,6 +449,18 @@ function globalShowSharedModal(opts) {
     const stack = window.__sharedModalStack || [];
     if (stack.length === 0) return;
     const topId = stack[stack.length - 1];
+    // Phase 24 PR-N13: skip noClose modals (server error overlay,
+    // unclosable confirmations). The data-no-close attribute was set
+    // by the mount path; we just check + bail. try/catch the lookup
+    // so a cross-realm getElementById (iframe parent on a different
+    // host) doesn't abort the no-op path — fall through to the
+    // standard close in that case. The "no close" guarantee is best-
+    // effort across realms; a same-origin mount is the contract.
+    try {
+      const _td = (window.parent && window.parent.document) ? window.parent.document : document;
+      const _topOverlay = _td.getElementById(topId);
+      if (_topOverlay && _topOverlay.getAttribute('data-no-close') === 'true') return;
+    } catch (_) { /* non-fatal — fall through to close */ }
     try { globalCloseSharedModal(topId); } catch (e) { console.warn('[shared-modal] esc close failed', e); }
   };
   if (!window.__sharedModalEscBound) {

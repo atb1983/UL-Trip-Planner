@@ -455,7 +455,16 @@
       font-weight: 800;
       font-size: 14px;
       letter-spacing: 1px;
-      z-index: 10002;
+      /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
+         / "Bug report sent" / etc. toasts render ABOVE the
+         shared-modal stack (100040-100057) and the legacy
+         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
+         (1000000) so a loading screen still covers the toast during
+         a page transition. The Dialog_SavedLocation.html copy of
+         this rule mirrors the same value. The build's staticFilesPlugin
+         mirrors this file to public/Styles.html so the runtime CSS
+         stays in lockstep with this source-of-truth. */
+      z-index: 200000;
       box-shadow: 0 15px 35px rgba(0,0,0,0.4);
       opacity: 0;
       transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -3801,82 +3810,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
     const SLEEP_MODE_COMFORT = 'comfort';
   </script>
 
-  <!--
-  Component_Error.html (Phase 6a §10.5+ §11 migration — see js/shared-modal/core.mjs).
-
-  Previously: this file held TWO inline dialogs as static HTML — `#error-overlay`
-  (legacy z-index 10000) and `#report-bug-modal` (legacy z-index 10001). Both
-  were toggled imperatively via `classList.add/remove('hidden')` from
-  `globalShowErrorOverlay` (in Client_System.html + Global_Core.html) and
-  `globalShowReportBugDialog`.
-
-  NOW: both dialogs mount through the canonical shared-modal subsystem
-  (see js/shared-modal/core.mjs:globalShowSharedModal). The static HTML is
-  gone — the dialog markup is generated imperatively by the mount call in
-  Client_System.html:globalShowErrorOverlay / globalShowReportBugDialog with
-  stable ids:
-    • `smc-server-error`  — full-screen error overlay (was #error-overlay).
-                           Mounted at shared-modal-stack base (100040).
-    • `smc-report-bug`   — sub-dialog opened from the error overlay
-                           (was #report-bug-modal). Mounted at 100041
-                           (next stack slot above smc-server-error).
-    • `smc-error-*`     — internal ids for the dev-bucket fields
-                           (msg / loc / snippet / stack) + dev/user
-                           button rows. Scoped under smc-server-error
-                           via the body's DOM tree, so the global ids
-                           won't collide with anything else in the app.
-
-  Migration wins (vs the legacy montage):
-    ✓ Focus trap — keyboard Tab loops inside the dialog instead of escaping
-      to the page. Phase 25 PR-F's FocusTrap.mjs is wired by the shared-modal
-      API (see Client_Modals.html:globalShowSharedModal — `FocusTrap` activation
-      block). Previously there was no trap; Tab on the user-bucket buttons
-      could focus the underlying page chrome and silently break the
-      error-context UI.
-    ✓ ESC to close — topmost modal in the stack closes on Escape; the
-      smc-report-bug → smc-server-error → none chain matches what users
-      intuitively reach for. Previously only the X button closed, and
-      ESC was unbound at this layer.
-    ✓ Back button + Stack badge — when smc-report-bug opens on top of
-      smc-server-error, the report dialog shows "← Back to Server Error"
-      + "2 / 2" badge so the user has a clear "where am I?" affordance.
-      Previously the user had to memorise "X closes report, then I'm
-      back to the error overlay" with no visible stack indicator.
-    ✓ Idempotent re-open — calling globalShowErrorOverlay twice with the
-      same payload reuses the existing smc-server-error overlay (idempotent
-      re-mount per globalShowSharedModal's `prior = getElementById(id)` branch).
-      Previously double-fire could trigger race conditions on the shared
-      imperative classList toggles.
-    ✓ Stack-derived z-index — globally uniform layering. A gear-edit modal
-      opened on top of smc-server-error stacks ABOVE it (next stack slot,
-      preserves the legacy "shared-modal above error" intent), instead of
-      being silhouetted incorrectly by DOM order on the legacy 10000-tier.
-    ✓ Single source of truth for modal chrome — the smc-header leading
-      row, save-state indicator slot, fullscreen toggle, stacking backdrop
-      all now render consistently with the other 47+ shared-modal dialogs.
-      Previously the error/report-bug modals had bespoke inline-styled chrome
-      (despite the existing "premium chrome" goal for shared-modals).
-
-  Intentional non-changes (preserve from previous behaviour):
-    • submit (REPORT BUG button) closes smc-report-bug via
-      globalCloseSharedModal but LEAVES smc-server-error mounted so the user
-      can still copy the message or reload. Same as the previous
-      imperative-modal `modal.classList.add('hidden')` flow.
-    • role-aware dev-bucket visibility stays inside
-      globalShowErrorOverlay's body render path (defaults to dev-mode to keep
-      Phase 6a §4's "positive isDeveloper === false" guard against a silent
-      non-dev commit). Mirrors Client_System.html's mirror definition.
-
-  See also:
-    • Client_System.html:globalShowErrorOverlay (canonical implementation)
-    • Global_Core.html:globalShowErrorOverlay (mirror definition — kept
-      intentionally so the legacy shell-mid-bootstrap error path still works
-      before Client_Modals.html has loaded; ARCHITECTURE.md §9.5 row 8g
-      tracks the eventual single-source merge post-csrf-cleanup).
-    • js/shared-modal/core.mjs:globalRenderSharedModal (the markup template).
-    • public/Styles.html:styles.shared-modal-card + .smc-* (the chrome).
--->
-
+  
 
   <!-- Email Verification Banner -->
   <div id="email-verification-banner" class="hidden"
@@ -4483,6 +4417,41 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     letter-spacing: 0.4px !important;
   }
 
+  /* Dashboard status badges — small icon + colored background indicator.
+     Replaces the old 10×10 colored dots so users can tell at a glance
+     what each badge tracks. The background color (set by
+     globalUpdateStatusBadges in Client_MissionSetup.html) is the live
+     status; the icon is the static identity (📍 = home base,
+     🔗 = server connection). The previous design was a 10×10 dot with
+     no icon, and the tooltip used `left: 0; transform: none` which
+     anchored the dark tooltip background to the badge's left edge
+     instead of centering it — making the background appear cut off on
+     the right. The new design centers the tooltip below the badge
+     (default `left: 50%; transform: translateX(-50%)` restored) and
+     uses a larger icon-only badge so the meaning is obvious without
+     needing to read the tooltip. */
+  .status-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .status-badge:hover {
+    transform: scale(1.1);
+  }
+  .status-badge-icon {
+    font-size: 13px;
+    line-height: 1;
+    color: #fff;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+    pointer-events: none;
+  }
+
   /* Honour reduced motion. */
   @media (prefers-reduced-motion: reduce) {
     .db-pulse-dot,
@@ -4506,21 +4475,6 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     ☕ Buy me a coffee
   </a>
 
-  <!-- Status badges — top left. Subtle colored dots that show system health at a glance.
-       Location: blue when home base is set, gray when not.
-       Connection: green (live + DB), yellow (live + cached), gray (offline).
-       Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
-  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 10px; z-index: 5;">
-    <div id="status-badge-location" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
-      <div class="custom-tooltip" style="width: 140px; top: 130%; left: 0; transform: none;">Home location not set.</div>
-    </div>
-    <div id="status-badge-connection" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)"
-      style="width: 10px; height: 10px; border-radius: 50%; background: #4a5568; transition: background 0.4s ease, box-shadow 0.4s ease; cursor: help;">
-      <div class="custom-tooltip" style="width: 160px; top: 130%; left: 0; transform: none;">Checking connection…</div>
-    </div>
-  </div>
-
   <!-- User pill — top right, uses the brand gradient avatar -->
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
     <div id="user-info-display" class="db-user-pill has-tooltip"
@@ -4531,6 +4485,23 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
       </div>
       <span id="user-name"
         style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+    </div>
+  </div>
+
+  <!-- Status badges — top left. Subtle colored dots that show system health at a glance.
+       Location: blue when home base is set, gray when not.
+       Connection: green (live + DB), yellow (live + cached), gray (offline).
+       Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
+  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; z-index: 5;">
+    <div id="status-badge-location" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
+      style="background: #4a5568;" aria-label="Home location status">
+      <span class="status-badge-icon" aria-hidden="true">📍</span>
+      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Home location not set.</div>
+    </div>
+    <div id="status-badge-connection" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
+      style="background: #4a5568;" aria-label="Server connection status">
+      <span class="status-badge-icon" aria-hidden="true">🔗</span>
+      <div class="custom-tooltip" style="width: 180px; top: calc(100% + 8px);">Checking connection…</div>
     </div>
   </div>
 
@@ -4649,20 +4620,20 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
      yellow tint vocabulary as the existing "missing key" UI. */
   .insp-settings-btn {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: #fff;
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 17px;
     z-index: 3;
     transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
     -webkit-backdrop-filter: blur(6px);
@@ -4696,36 +4667,37 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     align-self: center;
     margin-top: 2px;
   }
-  .insp-action-bar {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 10px;
-    width: 100%;
-    box-sizing: border-box;
-  }
+/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
+     INSIDE the .featured-inspiration-card (top-right, next to the
+     settings gear). Same visual vocabulary as .insp-settings-btn so the
+     two read as a paired control bar. Single tap = full-pool re-roll
+     (existing behavior); long-press (≥600ms) opens the idea-type
+     category popover via _inspirationInitLongPressHandlers delegation. */
   .insp-refresh-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #ccc;
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    cursor: pointer;
+    position: absolute;
+    top: 10px;
+    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    font-family: inherit;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.32);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08);
   }
   .insp-refresh-btn:disabled,
   .insp-refresh-btn[aria-busy="true"] {
@@ -4824,20 +4796,20 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
      vocabulary as the existing "missing key" UI. */
   .insp-settings-btn {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: #fff;
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 17px;
     z-index: 3;
     transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
     -webkit-backdrop-filter: blur(6px);
@@ -4871,36 +4843,37 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     align-self: center;
     margin-top: 2px;
   }
-  .insp-action-bar {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 10px;
-    width: 100%;
-    box-sizing: border-box;
-  }
+/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
+     INSIDE the .featured-inspiration-card (top-right, next to the
+     settings gear). Same visual vocabulary as .insp-settings-btn so the
+     two read as a paired control bar. Single tap = full-pool re-roll
+     (existing behavior); long-press (≥600ms) opens the idea-type
+     category popover via _inspirationInitLongPressHandlers delegation. */
   .insp-refresh-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #ccc;
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    cursor: pointer;
+    position: absolute;
+    top: 10px;
+    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    font-family: inherit;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.32);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08);
   }
   .insp-refresh-btn:disabled,
   .insp-refresh-btn[aria-busy="true"] {
@@ -5552,8 +5525,35 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
                        : '';
     // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
     // onclick attribute are safe because the attribute is double-quoted.
-    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;    const _demoBadgeHtml = _showDemo
+    // Phase 51 PR-N — "Plan this" only renders when the card has a
+    // usable location. Mirrors the `isActionable` guard in
+    // Component_Inspiration.mjs:render so the client-side renderer
+    // (this function) and the server-side renderer agree. A TIP idea
+    // (no place dependency) OR a non-TIP idea with null/missing
+    // lat OR lon will not show the CTA — otherwise the click would fire
+    // __startInspirationTrip with a null location and corrupt the
+    // setup wizard's pre-fill state. The place-name pill is still
+    // rendered (when present) so the user sees what the idea is, just
+    // can't Plan it. See Component_Inspiration.tests.js for the matching
+    // regression tests against the .mjs renderer.
+    const _isTip = choice.type === 'TIP';
+    const _hasLatLon = choice.place && choice.place.lat != null && choice.place.lon != null;
+    const _isActionable = !_isTip && _hasLatLon;
+    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;
+    // Phase 51 PR-N — refresh button now lives INSIDE the card
+    // (top-right, next to settings) so the old out-of-card text pill is
+    // gone. Long-press (≥600ms) still works because
+    // _inspirationInitLongPressHandlers uses event delegation on the
+    // parent #inspiration-slot, scoped to .insp-refresh-btn. Single tap
+    // = full-pool re-roll (existing behavior). The aria-busy toggle
+    // mirrors what the inline-onclick path does so the button shows
+    // the disabled state during the re-roll regardless of entry point.
+    const _refreshBtnHtml = `<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll ideas (long-press for a specific type)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄</button>`;
+    const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
+      : '';
+    const _ctaHtml = _isActionable
+      ? '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>'
       : '';
 
     // Phase 40 PR-N — centered-hero markup. Stacked column:
@@ -5565,7 +5565,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
     // read as "everything moved left" on cards with short copy.
     return (
       '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
-        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml +
+        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml + _refreshBtnHtml +
           '<div class="insp-badge-spacer" style="height: 4px;"></div>' +
         '<div class="insp-text-container">' +
           '<div class="insp-text-block" style="font-size: 15px; line-height: 1.4; color: #fff;">' + (choice.text || '') + '</div>' +
@@ -5575,13 +5575,10 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
             '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
             '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
           '</div>' +
-          '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>' +
+          _ctaHtml +
         _demoBadgeHtml +
         '</div>' +
-      '</div>' +
-      `<div class="insp-action-bar">
-      <button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>
-      </div>`
+      '</div>'
     );
   }
 
@@ -7573,7 +7570,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
 
   const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
   const displayTime = r.briefing?.currentWeather?.daylightRemaining || "INITIALIZING...";
-  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalOpenLifetimeStatsModal(event)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
+  const countdownHtml = weatherEnabled ? `<div ${isDashboard ? 'id="dashboard-mission-countdown"' : ''} class="has-tooltip" data-start-ts="${s.status.startTs || 0}" onclick="globalToggleCustomTooltip(event, this)" style="margin-top: 0; font-size: 11px; font-weight: 800; color: ${s.status.isLive ? 'var(--sun)' : '#fff'}; background: rgba(0,0,0,0.3); padding: 6px 14px; border-radius: 20px; border: 1px solid ${s.status.isLive ? 'rgba(241, 196, 15, 0.2)' : 'rgba(52, 152, 219, 0.3)'}; display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 0.5px;">⌛ DAYLIGHT ${displayTime}<div class="custom-tooltip" style="width: 200px;">Remaining daylight or nightlight.</div></div>` : '';
 
   const tagsHtml = (tags && tags.length > 0) ? tags.map(t => `
     <span style="background: rgba(162, 155, 254, 0.15); color: #a29bfe; padding: 2px 10px; border-radius: 15px; font-size: 10px; font-weight: 800; border: 1px solid rgba(162, 155, 254, 0.3); backdrop-filter: blur(4px); letter-spacing: 0.5px; margin-right: 4px;">${t}</span>
@@ -7720,7 +7717,7 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
     });
   }
 
-  return statusParts.map(p => `<span class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
+  return statusParts.map(p => `<span class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)">${p.text}<div class="custom-tooltip" style="width: 150px;">${p.tip}</div></span>`).join(' &bull; ');
 }
 
 /**
@@ -7764,16 +7761,16 @@ function _renderCardSpecs(r, isLocked = false, isFinished = false, isDashboard =
 
   return `
     <div class="mission-card-specs-container">
-      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">${startIcon}</span>
         ${_renderEditable(startName, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom start time' : 'Trip start', isLocked, isFinished)}
       </div>
-      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <span class="mission-card-spec-icon">🕒</span>
         ${_renderEditable(durationLabel, 'globalOpenWindowQuickEditor(event)', '', isCustom ? 'Custom duration' : 'Trip duration', isLocked, isFinished)}
       </div>
       ${((typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && localStorage.getItem('plugin_adventureTeam') !== 'false') ? `
-      <div class="mission-card-spec-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+      <div class="mission-card-spec-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         ${humanIcons} ${_renderEditable(weightDisplay, 'globalOpenSoloTeamQuickEditor(event)', '', 'Crew weights', isLocked, isFinished)}
         <div class="custom-tooltip" style="width: 250px; text-transform: none; letter-spacing: normal;">${crewTooltipHtml}</div>
       </div>
@@ -7805,19 +7802,19 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
 
   return `
     <div class="mission-card-stats-bar">
-      <div class="has-tooltip mission-card-stat-item" onclick="globalOpenLifetimeStatsModal(event)">
+      <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
         <small class="mission-card-stat-label">WEIGHT</small>
         <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenLoadoutQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">⚖️ ${weight}kg</b>
         <div class="custom-tooltip" style="width: 180px;">Total verified pack weight. Tap to tune.</div>
       </div>
-      <div class="mission-card-stat-item has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+      <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
         <small class="mission-card-stat-label">ACTIVITY</small>
         <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenActivityQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">${s.intensityIndicator} ${s.activity}</b>
         <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
       </div>
       <div style="position: relative;">
         ${hazardBadge}
-        <div class="has-tooltip mission-card-stat-item" onclick="globalOpenLifetimeStatsModal(event)">
+        <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
           <small class="mission-card-stat-label">SAFETY SCORE</small>
           <b id="${isDashboard ? 'active-mission-score' : ''}" class="mission-card-stat-value" style="color: ${scoreColor};">${(typeof s.scoreValue === 'number' && s.scoreValue < 60) ? '⚠️' : '🛡️'} ${s.scoreValue}</b>
           <div class="custom-tooltip" style="width: 240px; white-space: pre-line; text-align: left;"><b>${r.briefing?.score?.generalAdvice || ''}</b><br><br>${r.briefing?.score?.explanation || ''}</div>
@@ -8304,7 +8301,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
       <span>🧥 Clothing</span>
       <span style="display: flex; align-items: center; gap: 10px;">
-        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 20px; cursor: help;"></span>
+        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
         <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
         <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items">🎒</span>
       </span>
@@ -8371,7 +8368,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   <div id="gear-dashboard-spacer" style="padding-bottom: 160px;"></div>
   <div id="gear-packing-dashboard" class="packing-dashboard" data-sticky-state="true">
   <div class="dashboard-topbar">
-    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+    <div id="ft-legend" class="tracker-legend has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
       ● STATUS: --
       <div class="custom-tooltip" style="width: 180px;"><b>Trip Status:</b> Pack weight check.</div>
     </div>
@@ -8402,7 +8399,7 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
     </div>
   </div>
 
-  <div class="tracker-bars has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+  <div class="tracker-bars has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
     <div class="segmented-bar">
       <div id="ft-carry-segment" class="weight-segment carry-bg" style="width: 0%"></div>
       <div id="ft-cons-segment" class="weight-segment cons-bg" style="width: 0%"></div>
@@ -8415,15 +8412,15 @@ window.globalShuffleAdventurePhoto = globalShuffleAdventurePhoto;
   </div>
 
   <div class="telemetry-chips">
-    <div class="telemetry-chip worn-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+    <div class="telemetry-chip worn-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
       <span>👕</span> <span id="ft-worn-count">0</span> <small><span id="ft-worn-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Worn Gear:</b> Total weight of items you are wearing. This is excluded from base pack weight.</div>
     </div>
-    <div class="telemetry-chip carry-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+    <div class="telemetry-chip carry-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
       <span>🎒</span> <span id="ft-carry-count">0</span> <small><span id="ft-carry-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Base Weight:</b> Total weight of non-consumable gear inside your pack.</div>
     </div>
-    <div class="telemetry-chip cons-color has-tooltip" onclick="globalOpenLifetimeStatsModal(event)">
+    <div class="telemetry-chip cons-color has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
       <span>🍶</span> <span id="ft-cons-count">0</span> <small><span id="ft-cons-weight">0.00</span>kg</small>
       <div class="custom-tooltip" style="width: 180px;"><b>Consumables:</b> Total weight of food, water, and fuel. This weight reduces over the mission duration.</div>
     </div>
@@ -10376,6 +10373,10 @@ window.globalPreferenceManager = globalPreferenceManager;
       // added to the catalog.
       trends: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
       pitch: { keyName: 'openweather', displayName: 'OpenWeather API Key' },
+      // Unsplash key powers Journal photo search (JournalService.
+      // searchUnsplash via RPC). The inspiration card uses pre-inlined
+      // UNSPLASH_ASSETS fixtures, NOT the API, so it's deliberately
+      // NOT listed here to avoid a misleading DEMO badge.
       journal: { keyName: 'unsplash', displayName: 'Unsplash API Key' }
     };
 
@@ -11668,7 +11669,7 @@ window._getCustomWindowTunerHtml = function() {
       <div style="position:absolute; top:8px; left:66.6%; transform:translateX(-50%); font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌙</span>+48H</div>
       <div style="position:absolute; top:8px; right:12px; font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌌</span>+72H</div>
 
-      <div id="custom-timeline-viz" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="position: absolute; top: 48px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: none; box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box; cursor: help; transition: all 0.3s ease;"></div>
+      <div id="custom-timeline-viz" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position: absolute; top: 48px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: none; box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box; cursor: help; transition: all 0.3s ease;"></div>
       <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('start', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')" aria-label="Trip Start Offset in Hours">
       <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('end', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')" aria-label="Trip End Offset in Hours">
     </div>
@@ -12769,7 +12770,7 @@ function globalRenderCategoryFooter(containerSelector, categoryKey) {
 
   return `
     <div class="category-footer" style="align-items: center; justify-content: flex-end; position: relative; border-top: 1px dashed rgba(255,255,255,0.15); margin-top: 15px; padding-top: 10px;">
-      <div class="has-tooltip category-footer-stats" onclick="globalOpenLifetimeStatsModal(event)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
+      <div class="has-tooltip category-footer-stats" onclick="globalToggleCustomTooltip(event, this)" style="display: flex; gap: 10px; cursor: help; position: relative; justify-content: flex-end;">
         <span class="footer-packed">✅ ${stats.packed} Packed</span>
         <span class="footer-left">🎒 ${remaining} Left</span>
         <span class="footer-weight" style="color: var(--accent); font-weight: 800;">⚖️ ${weightDisplay}</span>
@@ -12870,7 +12871,7 @@ function globalRenderWeatherIcon(condition, isNight, size = '36px', temp = null,
     const anims = classList.filter(c => c.includes('animation') || c.includes('pulse')).join(' ');
     const utils = classList.filter(c => !c.includes('animation') && !c.includes('pulse')).join(' ');
 
-    iconHtml = `<span class="has-tooltip ${utils}" onclick="globalOpenLifetimeStatsModal(event)" style="display: inline-flex; line-height: 1; cursor: help;">` +
+    iconHtml = `<span class="has-tooltip ${utils}" onclick="globalToggleCustomTooltip(event, this)" style="display: inline-flex; line-height: 1; cursor: help;">` +
                  `<div class="${anims}" style="display: inline-flex; line-height: 1;">${iconHtml}</div>` +
                  `<div class="custom-tooltip" style="width: 220px; text-transform: none; font-weight: normal; letter-spacing: normal;">${tooltipHtml}</div>` +
                `</span>`;
@@ -21806,8 +21807,13 @@ if (document.readyState === 'loading') {
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } },
-    { keyName: "unsplash", icon: "📷", displayName: "Unsplash", signUpUrl: "https://unsplash.com/developers", usedBy: "Journal photos, Inspiration card backgrounds",
-      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: "20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)" } }
+    { keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
+      // Unsplash access keys are 43-character base64url strings
+      // (alphanumeric + `-` and `_`). The official sign-up flow generates
+      // them at https://unsplash.com/oauth/applications — free tier is
+      // 50 requests/hour, sufficient for the journal photo search +
+      // inspiration card use cases.
+      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' } }
   ];
 
   /**
@@ -27856,11 +27862,17 @@ function globalSetSoloTeam(val) {
       id: 'smc-server-error',
       icon: '🚨',
       title: 'SERVER ERROR',
-      // noBackdropClose: server errors must demand explicit dismissal
-      // (button / ESC) so a stray mouse click outside the card never
-      // drops the diagnostic context mid-investigation. ESC still
-      // closes via the global keydown handler above.
-      noBackdropClose: true,
+      // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
+      // flag). The server error dialog is fully unclosable — the X
+      // close button is hidden, the backdrop click is locked, AND
+      // the global ESC handler skips this modal via the
+      // data-no-close attribute (set in js/shared-modal/core.mjs).
+      // The user MUST act via the action buttons below (Copy Error /
+      // Clear Cache & Reset / Reload / Report Bug). The "copy error"
+      // success toast renders ABOVE the dialog (z-index bumped in
+      // Styles.html from 10002 → 200000) so the user gets visible
+      // confirmation of the clipboard write.
+      noClose: true,
       bodyHtml: bodyHtml,
       fullscreen: false
     });
@@ -29005,7 +29017,7 @@ function globalUpdateProgressBar(skipCelebration = false) {
     const category = el.getAttribute('data-category') || 'Gear';
     const wStr = weight < 1 ? Math.round(weight * 1000) + "g" : weight.toFixed(2) + "kg";
 
-    const itemHtml = `<div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
+    const itemHtml = `<div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; cursor: help;">
                       <span style="font-size:14px; color:#eee;">${icon} ${displayText}</span>
                       <b style="font-size:12px; color:rgba(255,255,255,0.4); font-family:monospace;">${wStr}</b>
                       <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${category.toUpperCase()} item &bull; ${isPacked ? 'Verified' : 'Requires verification'}.</div>
@@ -29207,13 +29219,13 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
   let content = `
     <div style="padding: 20px;">
       <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; text-align: center;">
-        <div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
+        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 32px; margin-bottom: 10px; cursor: help; display: inline-block;">
           ${isPackedMode ? '✅' : (itemCount === 0 ? '✅' : '🎒')}
           <div class="custom-tooltip" style="width:160px; top: 110%; bottom: auto;">${isPackedMode ? 'VERIFIED: Items ready in your pack.' : (itemCount === 0 ? 'GEAR READY: All checks passed for this adventure.' : 'PENDING: Some items require packing verification.')}</div>
         </div>
         <div style="font-size: 11px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px;">Status</div>
         <div style="font-size: 22px; font-weight: 900; color: #fff;">${isPackedMode ? itemCount + ' ITEMS VERIFIED' : (itemCount === 0 ? 'TRIP READY' : itemCount + ' ITEMS REMAINING')}</div>
-        <div class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
+        <div class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 12px; color: var(--accent); margin-top: 5px; cursor: help; display: inline-block;">
           Total Packed Weight: <b>${stats.weights.packed.toFixed(2)}kg</b>
           <div class="custom-tooltip" style="width:200px; top: 110%; bottom: auto;">Current weight of verified items in your pack.</div>
         </div>
@@ -30152,11 +30164,11 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
             </span> <!-- No change here -->
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 15px 0;">
                 <div class="slider-group" style="margin-bottom: 0;">
-                  <label>📏 Distance <span id="log-actual-dist-val" class="slider-value">${draft.dist || '5.0'} km</span> ${draft.isPreFilled ? `<span id="sparkle-dist" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
+                  <label>📏 Distance <span id="log-actual-dist-val" class="slider-value">${draft.dist || '5.0'} km</span> ${draft.isPreFilled ? `<span id="sparkle-dist" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
                   <input type="range" id="log-actual-dist" class="log-slider ${draft.isPreFilled ? 'sparkle-prefill' : ''}" min="0" max="100" step="0.5" value="${draft.dist || 5.0}" oninput="this.classList.remove('sparkle-prefill'); const s = document.getElementById('sparkle-dist'); if(s) s.remove(); document.getElementById('log-actual-dist-val').innerText = this.value + ' km'; globalDebouncedSaveJournalDraft();">
                 </div>
                 <div class="slider-group" style="margin-bottom: 0;">
-                  <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span> ${draft.isPreFilled ? `<span id="sparkle-dur" class="has-tooltip" onclick="globalOpenLifetimeStatsModal(event)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
+                  <label>⏱️ Duration <span id="log-actual-dur-val" class="slider-value">${draft.dur || '2.0'} hrs</span> ${draft.isPreFilled ? `<span id="sparkle-dur" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="cursor:help;">✨<div class="custom-tooltip" style="width:160px;">Autofilled based on mission activity.</div></span>` : ''}</label>
                   <input type="range" id="log-actual-dur" class="log-slider ${draft.isPreFilled ? 'sparkle-prefill' : ''}" min="0" max="24" step="0.5" value="${draft.dur || 2.0}" oninput="this.classList.remove('sparkle-prefill'); const s = document.getElementById('sparkle-dur'); if(s) s.remove(); document.getElementById('log-actual-dur-val').innerText = this.value + ' hrs'; globalDebouncedSaveJournalDraft();">
                 </div>
               </div>
@@ -35009,7 +35021,7 @@ if (!window.__componentLifetimeStatsLoaded) {
 }
 </script>
 
-<script>
+  <script>
 /**
  * Client_MissionSetup.html
  * Handles application initialization, state restoration, and mission setup wizard logic.
@@ -36162,7 +36174,7 @@ function globalRefreshDashboardExtras() {
   const historyBadge = document.getElementById('history-count-badge');
   if (historyBadge) {
       historyBadge.innerText = s.totalMissions;
-      historyBadge.style.display = totalMissions > 0 ? 'block' : 'none';
+      historyBadge.style.display = s.totalMissions > 0 ? 'block' : 'none';
   }
 
   // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
@@ -36210,14 +36222,15 @@ function globalRefreshDashboardExtras() {
 
 // globalOpenLifetimeStatsModal is defined in Component_LifetimeStats.html via
 // computeLifetimeStats — extracted to its own component (Phase 51 PR-N).
+
 /**
  * Updates the two dashboard status badges (top-left corner dots).
  * 
- * | Location badge:
+ * 📍 Location badge:
  *   Blue glow — home base is set (localStorage.user_location_coords)
  *   Gray      — no location configured
  *
- * | Connection badge:
+ * 🔗 Connection badge:
  *   Green glow — server reachable + MongoDB connected (api/health returns db:true)
  *   Yellow     — server reachable but DB is not ready (api/health returns db:false)
  *   Gray       — offline or server unreachable (fetch failed)
@@ -36229,7 +36242,7 @@ function globalUpdateStatusBadges() {
   const connBadge = document.getElementById('status-badge-connection');
   if (!locBadge && !connBadge) return;
 
-  // | Location badge |
+  // ── Location badge ──
   if (locBadge) {
     const coords = localStorage.getItem('user_location_coords');
     const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
@@ -36245,7 +36258,7 @@ function globalUpdateStatusBadges() {
     }
   }
 
-  // | Connection badge (async health check) |
+  // ── Connection badge (async health check) ──
   if (connBadge) {
     const connTooltip = connBadge.querySelector('.custom-tooltip');
     fetch('/api/health')
@@ -36254,17 +36267,17 @@ function globalUpdateStatusBadges() {
         if (data.db === true) {
           connBadge.style.background = '#2ecc71';
           connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
-          if (connTooltip) connTooltip.innerText = 'Connected | live data from server.';
+          if (connTooltip) connTooltip.innerText = 'Connected — live data from server.';
         } else {
           connBadge.style.background = '#f59e0b';
           connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
-          if (connTooltip) connTooltip.innerText = 'Server reachable | database not ready.';
+          if (connTooltip) connTooltip.innerText = 'Server reachable — database not ready.';
         }
       })
       .catch(() => {
         connBadge.style.background = '#4a5568';
         connBadge.style.boxShadow = 'none';
-        if (connTooltip) connTooltip.innerText = 'Offline | using cached data.';
+        if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
       });
   }
 }

@@ -840,19 +840,33 @@
 
   // -------- Directions (OpenRouteService foot-hiking) --------
   // Source priority for the ORS API key (centralized through the API
-  // key manager):
-  //   1. window.currentPluginsApiKeys.openrouteservice (server-provided
-  //      effectiveApiKeys from GET /api/auth/api-keys)
-  //   2. localStorage entry (legacy per-device fallback)
-  //   3. window.__developerEnvApiKeys.openrouteservice (dev .env fallback)
+  // key manager — no per-plugin key handling):
+  //   1. window.currentPluginsApiKeys.openrouteservice (the server-
+  //      provided effectiveApiKeys from GET /api/auth/api-keys, which
+  //      pre-merges user-saved keys + dev .env keys with the correct
+  //      priority + security gate).
+  //   2. localStorage entry (legacy per-device fallback for users who
+  //      set the key before the centralized manager shipped; kept so
+  //      existing users don't lose their key on upgrade).
+  //   3. window.__developerEnvApiKeys.openrouteservice (server-injected
+  //      OPEN_ROUTE_KEY from .env, only populated when the logged-in
+  //      user is flagged isDeveloper === true).
+  // The centralized source (#1) is the canonical path — a user who
+  // saves their ORS key in Preferences → API Keys gets it back here
+  // via the server's effectiveApiKeys response. The localStorage and
+  // dev-env fallbacks are kept for backward compat and developer
+  // convenience respectively.
   const orsKey = () => {
+    // 1. Centralized: server-provided effective key (canonical)
     if (typeof window !== 'undefined' && window.currentPluginsApiKeys) {
       const effective = (window.currentPluginsApiKeys.openrouteservice || '').trim();
       if (effective) return effective;
     }
+    // 2. Legacy: localStorage per-device key
     const config = getConfig();
     const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
     if (local) return local;
+    // 3. Developer .env fallback
     if (typeof window !== 'undefined' && window.__developerEnvApiKeys && window.__developerEnvApiKeys.openrouteservice) {
       return String(window.__developerEnvApiKeys.openrouteservice).trim();
     }

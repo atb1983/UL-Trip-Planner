@@ -2,7 +2,7 @@
 
 > **Status:** Single source of truth. Architecture + UX in one doc. Updated per-PR; see §15 (Maintenance Protocol).
 >
-> **Last updated:** Phase 51 / PR-N11 v1 SHIPPED + welcome extraction (`Component_FirstRunWelcome.html` carved out of `FirstRunHandler.html`; 4-step wizard + welcome-back now on `globalShowSharedModal` w/ `smc-onboarding-welcome` + `smc-onboarding-welcome-back`) + `.smc-header` polish (position:relative + z-index:2 + defensive border-radius; 4 review rounds caught 3 prior no-op fixes) + **Phase 45 45a SHIPPED** (rename-impact matrix landed in §8.5.1) + **Phase 45 45b SHIPPED** (4 `Global_*.html` suffix drops: `Global_PDF_Utils`→`Global_PDF`, `Global_Preference_Manager`→`Global_Preferences`, `Global_Journal_Utils`→`Global_Journal`, `Global_Roster_Service`→`Global_Roster`; build-propagation idempotency verified) + **Phase 45 45c SHIPPED** (`Component_LogicTuner/` folder consolidation: `Component_LogicTuner.html` + `Component_LogicTunerModal.html` → `Component_LogicTuner/` siblings; `server/build-legacy-pipeline.js:302` FRAGMENTS source string updated; `Dialog.html` L216/L219 includes path updated; 3 `js/api.service.tests.js` fileRead paths updated; build-propagation succeeded) + **Phase 45 45d SHIPPED** (`Onboarding/` folder reorganization: 5 files moved — `Wizard_TripSetup`→`Onboarding_Shell`, `Step_Dashboard`→`Onboarding_Home`, `FirstRunHandler`→`Onboarding_Handler`, `Component_FirstRunWelcome`→`Onboarding_Welcome`, `Component_OnboardingSpotlight`→`Onboarding_Spotlight`; `Dialog.html` L71/L224/L238/L239 includes updated; nested include chain `Onboarding_Shell:L101 → Onboarding_Home` preserved; perl-based cosmetic sweep landed — 32 stale comment refs across 11 files replaced [Dialog, Client_Tooltips, Styles, public/Styles, Component_PluginsManager, Component_LastAdventure, Component_ImportDialog, server/build-legacy-pipeline.js, server/server.js, Onboarding/*]; ZERO remaining stale refs; `npm test` + `npm run build:legacy` PASS; public/ rebuild idempotent). **Phase 45 CLOSED — all 4 sub-passes shipped (24 tracked changes: 11 renames + 13 file mods).** + **Phase 46 9.3.A/B/D/E partial SHIPPED** (Dialog.html `<head>` warms Inter + Outfit variable-font caches [Inter-Variable.woff2 + Outfit-Variable.woff2]; 3 × `<link rel="preload" as="fetch" crossorigin="anonymous">` warm-cache directives for the 3 heavy fragments [/fragments/logic-tuner.html + all-gear-manager.html + map-view.html ≈ 330KB pre-cached (post-build: 137.1 + 143.5 + 48.3 = 328.9 KB before first user interact]; inline loader CSS at top of `<head>` prevents FOUC during Styles.html parse race; `requestIdleCallback(handleFirstRun, { timeout: 2000 })` defers the first-run RPC from synchronous DOMContentLoaded to idle slot). 4 of 6 §9.3 sub-passes landed (9.3.A + 9.3.B + 9.3.D + 9.3.E); 9.3.C (cold/warm/conditional split) + 9.3.F (service worker) ⏳ deferred. Reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied; ship signal ✅. PR-N12 deferred. + **Phase 6a §2.3 SHIPPED** (drop the `Config.mjs#APP_CONSTANTS{SCORE_THRESHOLDS, GEAR_WEIGHT_ESTIMATES}` hand-maintained mirror — solves the P-data drift risk in §1.0 by routing every read through a new dual-mode accessor `config-accessor.mjs` exporting `getThresholds()` + `getGearEstimates()`; top-level-await dual-mode (browser: `window.X`, Node: `server/config-loader.mjs`); 18 read sites updated across 5 .mjs consumers [WeatherProcessingService 6 · WarningService 4 · LogisticsEvaluator 1 · MissionPlanner 3 · SituationReportView 4]; `Config.mjs` shed the dual-mode loader + final TLA call + stale JSDoc paragraphs + `public/Config.mjs` mirror byte-identical; both `score-thresholds.tests.js` + `gear-weight-estimates.tests.js` rewritten — drop 3 Config.js-overlay vm tests, add accessor source-pin + Node-runtime tests + build-pipeline wiring pins; `server/build-legacy-pipeline.js` doc comments + both fixtures JSON5 `_meta` blocks updated; `npm test` + `npm run build:legacy` PASS; ship signal ✅). + **Phase 6a §2.3 6a.2 SHIPPED** (`ajv ^8.17.1` added to production deps per §2.2 fail-loud-at-server-boot target; 5 strict `fixtures/*.schema.json` with `additionalProperties: false` at every level + `required` enumerating every present-day fixture key + numeric ranges where the source docstring defines units (WIND km/h 0-200, RAIN % 0-100, THERMAL °C -50 to 60, UVI 0-15, PENALTY 0-100, WEIGHT 0-50); new fixture keys fail CI loud unless the matching schema is updated in the same PR; `scripts/validate-config.mjs` thin CLI emits a green/red summary table by default + `--validate-only` one-line CI summary; exit codes 0 OK / 1 invalid / 2 missing-fixture-or-schema mirror `scripts/check-inline-json5-drift.mjs` precedent; wired into `npm run check:all` so a stale fixture shape blocks CI + `prebuild:legacy` so `npm run build:legacy` blocks on the same; `scripts/validate-config.tests.js` lib + CLI integration test sweep; ship signal ✅). Update footnote at the bottom of this header on every PR that touches this doc.
+> **Last updated:** Phase 51 / PR-N11 v1 SHIPPED + welcome extraction (`Component_FirstRunWelcome.html` carved out of `FirstRunHandler.html`; 4-step wizard + welcome-back now on `globalShowSharedModal` w/ `smc-onboarding-welcome` + `smc-onboarding-welcome-back`) + `.smc-header` polish (position:relative + z-index:2 + defensive border-radius; 4 review rounds caught 3 prior no-op fixes) + **Phase 45 45a SHIPPED** (rename-impact matrix landed in §8.5.1) + **Phase 45 45b SHIPPED** (4 `Global_*.html` suffix drops: `Global_PDF_Utils`→`Global_PDF`, `Global_Preference_Manager`→`Global_Preferences`, `Global_Journal_Utils`→`Global_Journal`, `Global_Roster_Service`→`Global_Roster`; build-propagation idempotency verified) + **Phase 45 45c SHIPPED** (`Component_LogicTuner/` folder consolidation: `Component_LogicTuner.html` + `Component_LogicTunerModal.html` → `Component_LogicTuner/` siblings; `server/build-legacy-pipeline.js:302` FRAGMENTS source string updated; `Dialog.html` L216/L219 includes path updated; 3 `js/api.service.tests.js` fileRead paths updated; build-propagation succeeded) + **Phase 45 45d SHIPPED** (`Onboarding/` folder reorganization: 5 files moved — `Wizard_TripSetup`→`Onboarding_Shell`, `Step_Dashboard`→`Onboarding_Home`, `FirstRunHandler`→`Onboarding_Handler`, `Component_FirstRunWelcome`→`Onboarding_Welcome`, `Component_OnboardingSpotlight`→`Onboarding_Spotlight`; `Dialog.html` L71/L224/L238/L239 includes updated; nested include chain `Onboarding_Shell:L101 → Onboarding_Home` preserved; perl-based cosmetic sweep landed — 32 stale comment refs across 11 files replaced [Dialog, Client_Tooltips, Styles, public/Styles, Component_PluginsManager, Component_LastAdventure, Component_ImportDialog, server/build-legacy-pipeline.js, server/server.js, Onboarding/*]; ZERO remaining stale refs; `npm test` + `npm run build:legacy` PASS; public/ rebuild idempotent). **Phase 45 CLOSED — all 4 sub-passes shipped (24 tracked changes: 11 renames + 13 file mods).** + **Phase 46 9.3.A/B/D/E partial SHIPPED** (Dialog.html `<head>` warms Inter + Outfit variable-font caches [Inter-Variable.woff2 + Outfit-Variable.woff2]; 3 × `<link rel="preload" as="fetch" crossorigin="anonymous">` warm-cache directives for the 3 heavy fragments [/fragments/logic-tuner.html + all-gear-manager.html + map-view.html ≈ 330KB pre-cached (post-build: 137.1 + 143.5 + 48.3 = 328.9 KB before first user interact]; inline loader CSS at top of `<head>` prevents FOUC during Styles.html parse race; `requestIdleCallback(handleFirstRun, { timeout: 2000 })` defers the first-run RPC from synchronous DOMContentLoaded to idle slot). 4 of 6 §9.3 sub-passes landed (9.3.A + 9.3.B + 9.3.D + 9.3.E); 9.3.C (cold/warm/conditional split) + 9.3.F (service worker) ⏳ deferred. Reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied; ship signal ✅. PR-N12 deferred. + **Phase 6a §2.3 SHIPPED** (drop the `Config.mjs#APP_CONSTANTS{SCORE_THRESHOLDS, GEAR_WEIGHT_ESTIMATES}` hand-maintained mirror — solves the P-data drift risk in §1.0 by routing every read through a new dual-mode accessor `config-accessor.mjs` exporting `getThresholds()` + `getGearEstimates()`; top-level-await dual-mode (browser: `window.X`, Node: `server/config-loader.mjs`); 18 read sites updated across 5 .mjs consumers [WeatherProcessingService 6 · WarningService 4 · LogisticsEvaluator 1 · MissionPlanner 3 · SituationReportView 4]; `Config.mjs` shed the dual-mode loader + final TLA call + stale JSDoc paragraphs + `public/Config.mjs` mirror byte-identical; both `score-thresholds.tests.js` + `gear-weight-estimates.tests.js` rewritten — drop 3 Config.js-overlay vm tests, add accessor source-pin + Node-runtime tests + build-pipeline wiring pins; `server/build-legacy-pipeline.js` doc comments + both fixtures JSON5 `_meta` blocks updated; `npm test` + `npm run build:legacy` PASS; ship signal ✅). + **Phase 6a §2.3 6a.2 SHIPPED** (`ajv ^8.17.1` added to production deps per §2.2 fail-loud-at-server-boot target; 5 strict `fixtures/*.schema.json` with `additionalProperties: false` at every level + `required` enumerating every present-day fixture key + numeric ranges where the source docstring defines units (WIND km/h 0-200, RAIN % 0-100, THERMAL °C -50 to 60, UVI 0-15, PENALTY 0-100, WEIGHT 0-50); new fixture keys fail CI loud unless the matching schema is updated in the same PR; `scripts/validate-config.mjs` thin CLI emits a green/red summary table by default + `--validate-only` one-line CI summary; exit codes 0 OK / 1 invalid / 2 missing-fixture-or-schema mirror `scripts/check-inline-json5-drift.mjs` precedent; wired into `npm run check:all` so a stale fixture shape blocks CI + `prebuild:legacy` so `npm run build:legacy` blocks on the same; `scripts/validate-config.tests.js` lib + CLI integration test sweep; ship signal ✅) + **Phase 24 PR-N13 §16 ADDED** (build-pipeline future direction; 16.4.a-e TODOs queued; §11.1 + §14 + §15.1 trigger list + top-of-doc stamp updated; §15.1 protocol followed). Update footnote at the bottom of this header on every PR that touches this doc.
 >
 > **Reading order:** Read top-to-bottom. Sections map left-to-right with later sections being the work-in-progress and roadmap.
 
@@ -702,6 +702,7 @@ See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of
 | **46** | Loading + boot performance | 5-7 days | ⏳ PARTIAL (§9) — 9.3.A fragment warm-cache + 9.3.B critical-CSS inline block + 9.3.D font preload + inline loader CSS + 9.3.E handleFirstRun idle-defer SHIPPED (single Dialog.html batch; 5 × <link rel="preload"> + 9.3.B critical-CSS inline block + inline loader CSS + requestIdleCallback wrap; reviewer-flagged 5s → 2s `requestIdleCallback` timeout fix applied); 9.3.C cold/warm/conditional split + 9.3.F service worker 📋 DEFERRED |
 | **6a** | JSON5 SOT validation + dedup + drop Config mirror | 1 day | ✅ SHIPPED (§2) — 6a.1 accessor landing (drop Config mirror + introduce `config-accessor.mjs` + 18 read sites + 2 test rewrites) + 6a.2 (`ajv ^8.17.1` + 5 strict `fixtures/*.schema.json` + `scripts/validate-config.mjs` with `--validate-only` + tests + wired into `npm run check:all` and `prebuild:legacy`) |
 | **47** | Component decoupling + SRP extraction | 8-10 days | 📋 DEFERRED-PLAN (§10) |
+| **48** | Build-pipeline future (consolidate to Vite-native + add parameterization) | 1-2 weeks | 📋 DEFERRED-PLAN (§16) |
 
 ### 11.2 Status board — UX phases
 
@@ -791,7 +792,9 @@ Five decisions remain open where the user's call shapes the work:
 | `scripts/validate-config.mjs` + `scripts/validate-config.tests.js` | ajv-backed fixture validator (§2.3); exit-code 0/1/2 mirrors `check-inline-json5-drift.mjs`; `--validate-only` emits a one-line CI summary per fixture |
 | `ajv ^8.17.1` (dep) | JSON Schema validator; v8 ships dual CJS/ESM so the server-boot followup (§2.2 fail-loud-at-boot) lands with no extra dep on Vite's resolution |
 | `server/config-loader.mjs` ✅ RENAMED | The previous `server/json5-loader.mjs` no longer exists |
-| `vite.config.mjs` | Build pipeline; `staticFilesPlugin` mirrors source-of-truth into `public/` (§8.3, §9) |
+| `vite.config.mjs` | Build pipeline; `staticFilesPlugin` mirrors source-of-truth into `public/` (§8.3, §9); the Vite-native plugin that should eventually replace the legacy `build-legacy-pipeline.js` entry (see §16.4.a, §16.4.d) |
+| `server/build-legacy-pipeline.js` | Legacy GAS-directive resolver (`resolveIncludes` + the 7 `inlineXxxConfig` helpers); superseded by `vite.config.mjs` (see §16) |
+| `server/template-strip-helpers.mjs` | Comment-aware pre-processor for the include regex; the one used by the build is `escapeIncludeDirectivesInComments` (see §16.2) |
 | `eslint.config.mjs` | `max-lines` + `window.X` allowlist (§10.2) |
 | `scripts/check-mirror-pairs.mjs` | Fail CI on `.mjs`/`.js` mirror divergence (§8.3, §10.2) |
 | `scripts/audit-god-files.mjs` | Regenerate §8.4 inventory (§10) |
@@ -842,6 +845,8 @@ When a PR ships, the PR description MUST update this doc. Specifically:
 - `js/shared-modal/core.mjs` → update §7.2 modal inventory if any new `global*` function lands
 - `scripts/audit-*.mjs` → update §10.2 row with the new finding, regenerate the relevant line counts
 - `vite.config.mjs` (any of the `HTML_BUNDLES` or `staticFilesPlugin` paths) → update §8.1 + §14 cross-reference
+- `server/build-legacy-pipeline.js` (any change to `resolveIncludes` or the `inlineXxxConfig` chain) → update §16.4 + §14
+- `server/template-strip-helpers.mjs` (any change to `escapeIncludeDirectivesInComments`) → update §16.2
 - `server/migration-plans/*.md` → update §14 cross-reference for the touched plan
 - `package.json` (any `npm run *` script change) → update §11.1 architecture status if it's the routing for a Phase row
 
@@ -863,3 +868,104 @@ If a section gets narrative-heavy, it gets trimmed in the next maintenance PR.
 This file (`ARCHITECTURE.md`) is the only architecture/UX doc.
 Other docs that referenced the old two-doc split:
 - `UX_AUDIT.md` — now a thin pointer (44 lines, mapping table only). Do not edit content there; edit here.
+
+---
+
+## 16. Build Pipeline — GAS `<?!= include ?>` Directives
+
+> **Status:** Question raised in Phase 24 chat — "why `<?!= include ?>`,
+> is it good, should we change?" Answer + sequenced TODOs below.
+> Source of truth: `vite.config.mjs:htmlEmitPlugin` +
+> `server/build-legacy-pipeline.js:resolveIncludes` +
+> `server/template-strip-helpers.mjs`.
+
+### 16.1 Why this syntax (history)
+
+The project was originally a Google Apps Script (GAS) HtmlService
+app. GAS uses `<?!= include('X'); ?>` as its native template
+directive for HTML partial inclusion. When the project migrated to
+Node (see `README.md`), the 80+ source-of-truth HTML files kept the
+same directive syntax verbatim — rewriting every source file to a
+different syntax was deferred to "later," and "later" is now.
+
+The Node build script (`server/build-legacy-pipeline.js`) reimplements
+GAS's resolution in JS, and `vite.config.mjs` reuses the same
+helpers via `resolveBundleFromString` (Phase 1A, in progress per
+`vite.config.mjs:1-30` Tier 1 toolchain migration comment).
+
+### 16.2 Current state
+
+Two parallel build paths exist:
+
+- `vite.config.mjs` `htmlEmitPlugin` + `fragmentsEmitPlugin` —
+  the modern path. Reads the 5 entry HTMLs, runs each through
+  `resolveBundleFromString`, emits to `public/`.
+- `server/build-legacy-pipeline.js` `build()` — the legacy path.
+  Same helpers, same resolution, invoked via
+  `node server/build-legacy-pipeline.js` (`npm run build:legacy`).
+  Redundant with Vite; kept for belt-and-suspenders while Phase 1A
+  matures.
+
+The directive resolution (`resolveIncludes`) needs the comment-aware
+pre-processor in `server/template-strip-helpers.mjs` to prevent
+documented include-literal examples in code comments from being
+interpreted as real directives. The current pre-processor is a
+single linear state-machine walker (`escapeIncludeDirectivesInComments`,
+~60 LOC) that escapes `<` to `&lt;` inside any comment region; the
+two sibling helpers (`stripJsLineComments`, `stripHtmlBlockComments`)
+are preserved from older inline versions but no longer used by the
+build.
+
+### 16.3 Tradeoffs (current state)
+
+**Pros:**
+- Zero rewrite of 80+ source files; migration was cheap.
+- Build system is just a string-replace loop; `resolveIncludes` is
+  <50 LOC.
+- Directives don't collide with HTML or JS syntax (XML
+  processing-instruction-style).
+
+**Cons / friction:**
+- Error reporting is weak — "Warning: Include file not found" tells
+  you nothing about WHERE the bad directive was. No line/column, no
+  source path.
+- No parameterization: every directive is a static include. The
+  80+ files have many "same-but-slightly-different" boilerplates
+  (e.g. shared-modal opener) that could be collapsed if includes
+  accepted data.
+- Dual pipeline (`vite build` + `npm run build:legacy`) duplicates
+  the entry point; helpers are shared but the wiring is not.
+- Opaque to anyone who hasn't seen GAS HtmlService.
+
+### 16.4 Future direction (sequenced TODOs)
+
+- [ ] **16.4.a** Phase out the legacy `node
+      server/build-legacy-pipeline.js` CLI entry. **Keep the file**
+      as the helper library that `vite.config.mjs:32-36` `require()`s
+      (`resolveBundleFromString`, `resolveIncludes`, `FRAGMENTS`,
+      etc.). Only the `if (require.main === module) { build(); }`
+      branch and the `build:legacy` npm script are removed. (⏳
+      In progress per `vite.config.mjs` Phase 1A comment — Vite is
+      the default build; legacy script still runs for
+      belt-and-suspenders.)
+- [ ] **16.4.b** Add position-aware error reporting to
+      `resolveIncludes`. When a directive fails to resolve,
+      surface the source file path + line + column, not just the
+      directive path. Requires tracking byte offsets in the
+      pre-processor.
+- [ ] **16.4.c** Add parameterized includes. Extend the syntax to
+      `<?!= include('X', { y: 1 }); ?>` and pass the data object
+      into a child template scope. The 80+ source files have many
+      repeated "same-but-slightly-different" boilerplates that
+      parameterized includes would collapse. The biggest win.
+- [ ] **16.4.d** Migrate to Vite-native `transformIndexHtml` /
+      `transformInclude`. Vite already has first-class hook surface
+      for transforming entry HTML. The existing `ul-html-emit`
+      plugin reimplements this in custom code; migrating means the
+      build becomes "Vite-standard" and any future Vite tooling
+      works without modification. Long-term, blocks **16.4.e**.
+- [ ] **16.4.e** (Optional, out-of-scope) Switch to a real
+      templating engine (EJS / Nunjucks) for files that need
+      conditionals, loops, or layout inheritance. The current
+      `<?!= include ?>` syntax handles static includes only.
+      Only worth doing if **16.4.c** proves insufficient.

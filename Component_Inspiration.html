@@ -26,20 +26,20 @@
      yellow tint vocabulary as the existing "missing key" UI. */
   .insp-settings-btn {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: #fff;
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 17px;
     z-index: 3;
     transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
     -webkit-backdrop-filter: blur(6px);
@@ -73,36 +73,37 @@
     align-self: center;
     margin-top: 2px;
   }
-  .insp-action-bar {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 10px;
-    width: 100%;
-    box-sizing: border-box;
-  }
+/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
+     INSIDE the .featured-inspiration-card (top-right, next to the
+     settings gear). Same visual vocabulary as .insp-settings-btn so the
+     two read as a paired control bar. Single tap = full-pool re-roll
+     (existing behavior); long-press (≥600ms) opens the idea-type
+     category popover via _inspirationInitLongPressHandlers delegation. */
   .insp-refresh-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #ccc;
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    cursor: pointer;
+    position: absolute;
+    top: 10px;
+    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    font-family: inherit;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.32);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08);
   }
   .insp-refresh-btn:disabled,
   .insp-refresh-btn[aria-busy="true"] {
@@ -201,20 +202,20 @@
      vocabulary as the existing "missing key" UI. */
   .insp-settings-btn {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 10px;
+    right: 10px;
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: #fff;
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
     padding: 0;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 13px;
+    font-size: 17px;
     z-index: 3;
     transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
     -webkit-backdrop-filter: blur(6px);
@@ -248,36 +249,37 @@
     align-self: center;
     margin-top: 2px;
   }
-  .insp-action-bar {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 10px;
-    width: 100%;
-    box-sizing: border-box;
-  }
+/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
+     INSIDE the .featured-inspiration-card (top-right, next to the
+     settings gear). Same visual vocabulary as .insp-settings-btn so the
+     two read as a paired control bar. Single tap = full-pool re-roll
+     (existing behavior); long-press (≥600ms) opens the idea-type
+     category popover via _inspirationInitLongPressHandlers delegation. */
   .insp-refresh-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #ccc;
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    cursor: pointer;
+    position: absolute;
+    top: 10px;
+    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-    font-family: inherit;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 17px;
+    z-index: 3;
+    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.11);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.32);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: scale(1.08);
   }
   .insp-refresh-btn:disabled,
   .insp-refresh-btn[aria-busy="true"] {
@@ -929,8 +931,35 @@
                        : '';
     // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
     // onclick attribute are safe because the attribute is double-quoted.
-    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;    const _demoBadgeHtml = _showDemo
+    // Phase 51 PR-N — "Plan this" only renders when the card has a
+    // usable location. Mirrors the `isActionable` guard in
+    // Component_Inspiration.mjs:render so the client-side renderer
+    // (this function) and the server-side renderer agree. A TIP idea
+    // (no place dependency) OR a non-TIP idea with null/missing
+    // lat OR lon will not show the CTA — otherwise the click would fire
+    // __startInspirationTrip with a null location and corrupt the
+    // setup wizard's pre-fill state. The place-name pill is still
+    // rendered (when present) so the user sees what the idea is, just
+    // can't Plan it. See Component_Inspiration.tests.js for the matching
+    // regression tests against the .mjs renderer.
+    const _isTip = choice.type === 'TIP';
+    const _hasLatLon = choice.place && choice.place.lat != null && choice.place.lon != null;
+    const _isActionable = !_isTip && _hasLatLon;
+    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;
+    // Phase 51 PR-N — refresh button now lives INSIDE the card
+    // (top-right, next to settings) so the old out-of-card text pill is
+    // gone. Long-press (≥600ms) still works because
+    // _inspirationInitLongPressHandlers uses event delegation on the
+    // parent #inspiration-slot, scoped to .insp-refresh-btn. Single tap
+    // = full-pool re-roll (existing behavior). The aria-busy toggle
+    // mirrors what the inline-onclick path does so the button shows
+    // the disabled state during the re-roll regardless of entry point.
+    const _refreshBtnHtml = `<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll ideas (long-press for a specific type)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄</button>`;
+    const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
+      : '';
+    const _ctaHtml = _isActionable
+      ? '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>'
       : '';
 
     // Phase 40 PR-N — centered-hero markup. Stacked column:
@@ -942,7 +971,7 @@
     // read as "everything moved left" on cards with short copy.
     return (
       '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
-        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml +
+        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml + _refreshBtnHtml +
           '<div class="insp-badge-spacer" style="height: 4px;"></div>' +
         '<div class="insp-text-container">' +
           '<div class="insp-text-block" style="font-size: 15px; line-height: 1.4; color: #fff;">' + (choice.text || '') + '</div>' +
@@ -952,13 +981,10 @@
             '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
             '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
           '</div>' +
-          '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>' +
+          _ctaHtml +
         _demoBadgeHtml +
         '</div>' +
-      '</div>' +
-      `<div class="insp-action-bar">
-      <button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>
-      </div>`
+      '</div>'
     );
   }
 
