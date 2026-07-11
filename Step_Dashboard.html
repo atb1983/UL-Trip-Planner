@@ -24,6 +24,17 @@
     --db-font-display: 'Outfit', 'Inter', sans-serif;
     color: var(--db-text);
     font-family: var(--db-font-body);
+    /* Match the shared-modal-card chrome so the dashboard surface sits in
+       the same dialog colour scheme as the rest of the app (gradient +
+       border + lifted shadow). Scoped to #step-0 only — the other wizard
+       steps (step-1 / step-2 / step-3) keep their existing chrome. The
+       --db-* tokens above still resolve for the inner .db-card instances.
+       No padding here because #setup-view already provides 20px; doubling
+       would shift the inner-card margin tuning. */
+    background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
   }
 
   /* Dashboard brand mark — same gradient rounded square as the login's
