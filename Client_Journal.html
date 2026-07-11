@@ -31,8 +31,67 @@
   if (typeof globalHandleGlobalError !== 'function') {
     globalHandleGlobalError = function defensiveGlobalHandleGlobalError(err) {
       try { console.error('[defensive] globalHandleGlobalError stub fired (should be rare):', err); } catch (_) {}
-      try { if (typeof window.globalHandleGlobalError === 'function') window.window.globalHandleGlobalError && window.globalHandleGlobalError(err); } catch (_) {}
+      try { if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err); } catch (_) {}
     };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `globalDisplayMissionCompletedStatus()` calls in
+  // Client_MissionSetup.html (5 sites: 417, 443, 454, 536, 687) throw
+  // ReferenceError because Vite bundles classic <script> blocks into
+  // IIFE closures, so the `function globalDisplayMissionCompletedStatus()
+  // { ... }` declaration in Client_System.html:466 is closure-local —
+  // only the `window.globalDisplayMissionCompletedStatus = ...`
+  // assignment at line 477 escapes. The bare-name call fires in a
+  // hot path (re-runs on every status-bar refresh), so without this
+  // preinit the cascade loop logs
+  // `[defensive] globalHandleGlobalError stub fired (should be rare)`
+  // continuously in the console. The preinit's bare-name delegate
+  // no-ops if the canonical hasn't loaded yet and passes through once
+  // Client_System.html's window.* assignment runs.
+  if (typeof globalDisplayMissionCompletedStatus !== 'function') {
+    globalDisplayMissionCompletedStatus = function defensiveGlobalDisplayMissionCompletedStatus() {
+      try { if (typeof window.globalDisplayMissionCompletedStatus === 'function') window.globalDisplayMissionCompletedStatus(); } catch (_) {}
+    };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `globalUpdateActiveMissionBadgeVisibility()` call in
+  // Client_ResultDisplay.html:281 was throwing ReferenceError in a
+  // cascade (caught by globalHandleGlobalError, which fires the
+  // defensive stub warning). Same Vite-IIFE-closure-scoping root
+  // cause as the globalDisplayMissionCompletedStatus preinit above:
+  // the function is defined in Client_System.html:454 + assigned to
+  // `window.globalUpdateActiveMissionBadgeVisibility` at line 464,
+  // but the bare-name reference at Client_ResultDisplay.html:281
+  // runs in a different IIFE closure and can't see the function
+  // declaration. The preinit's bare-name delegate no-ops if the
+  // canonical hasn't loaded yet and passes through once
+  // Client_System.html's window.* assignment runs.
+  if (typeof globalUpdateActiveMissionBadgeVisibility !== 'function') {
+    globalUpdateActiveMissionBadgeVisibility = function defensiveGlobalUpdateActiveMissionBadgeVisibility() {
+      try { if (typeof window.globalUpdateActiveMissionBadgeVisibility === 'function') window.globalUpdateActiveMissionBadgeVisibility(); } catch (_) {}
+    };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `lastApiResult` reference at bundle line 40658 (in
+  // globalRefreshDashboardExtras) was throwing ReferenceError.
+  // The `let lastApiResult = null;` declaration lives at bundle
+  // line 9830, but the function at 40658 runs in a script that
+  // loads BEFORE the script containing the let. In non-strict
+  // mode, a bare-name read for an undeclared identifier looks up
+  // the scope chain and ends up reading `window.lastApiResult`,
+  // which is `undefined` until a window.* assignment exists. By
+  // initializing `window.lastApiResult = null` here at preinit
+  // time, the bare reference at 40658 gets a safe fallback
+  // (the canonical `let lastApiResult = null;` at 9830 shadows
+  // the window property once that script runs, so the fallback
+  // is non-permanent). This is the same shape as the
+  // `globalDisplayMissionCompletedStatus` preinit above but
+  // applied to a value (not a function call).
+  if (typeof window.lastApiResult === 'undefined') {
+    window.lastApiResult = null;
   }
 
   window.currentJournalPhaseIdx = 0;

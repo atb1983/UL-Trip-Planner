@@ -226,6 +226,27 @@ function inlineAvatarAssetsConfig(content, componentsDir) {
   // (`</head>` first, then `</body>`, otherwise prepend). Order matters:
   // the explorers-derive runs first so window._EXPLORER_IMAGES is defined
   // before window._DOG_IMAGES (matching the historical source order).
+  // Phase 50 PR-N12.1 fix — DERIVE ORDERING: place the derives AFTER the
+  // canonical AVATAR_ASSETS script so document-order = evaluation-order.
+  // The previous implementation used `content.replace('</head>', derives + '</head>')`
+  // which inserted the derives BEFORE the canonical emit, putting the
+  // derives in a "AVATAR_ASSETS undefined" state at evaluation time. The
+  // `|| []` fallback saved it from throwing, but the legacy
+  // _EXPLORER_IMAGES / _DOG_IMAGES globals were silently broken
+  // (empty arrays instead of 8 + 4 URLs). This mirrors the fix in
+  // inlineUnsplashAssetsConfig above. Uses indexOf (not String.replace
+  // with a 3rd arg) to find the specific `</script>\n` after the
+  // canonical emit.
+  const canonicalTag = '<script>\nwindow.AVATAR_ASSETS = ';
+  const canonicalStart = content.indexOf(canonicalTag);
+  if (canonicalStart !== -1) {
+    const scriptClose = '</script>\n';
+    const scriptEnd = content.indexOf(scriptClose, canonicalStart);
+    if (scriptEnd !== -1) {
+      const insertAt = scriptEnd + scriptClose.length;
+      return content.slice(0, insertAt) + deriveExplorers + deriveDogs + content.slice(insertAt);
+    }
+  }
   if (content.includes('</head>'))      return content.replace('</head>', deriveExplorers + deriveDogs + '</head>');
   if (content.includes('</body>'))      return content.replace('</body>', deriveExplorers + deriveDogs + '</body>');
   return deriveExplorers + deriveDogs + content;
@@ -299,7 +320,42 @@ function inlineUnsplashAssetsConfig(content, componentsDir) {
     'window.APP_URLS = window.APP_URLS || {};\n' +
     'window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weatherBackgrounds) || {};\n' +
     '</script>\n';
+  // Phase 50 PR-N12.1 fix — DERIVE ORDERING.
+  // The previous implementation called `content.replace('</head>', bothDerives + '</head>')`
+  // which inserted the derives BEFORE the canonical UNSPLASH_ASSETS
+  // script. Result: the derives ran with `window.UNSPLASH_ASSETS === undefined`,
+  // silently degraded to `[]` / `{}` (the `||` fallback), and the canonical
+  // assignment ran AFTER. This was a latent bug masked by the `||` fallback —
+  // it never threw at derive-time, but it produced a broken ADVENTURE_IMAGES
+  // global (`[]` instead of the 8 hero URLs) and downstream consumers that
+  // ran between the derive and the canonical (rare, but possible) saw an
+  // empty array. The fix: insert the derives AFTER the canonical script
+  // in the head, not before. The same pattern is mirrored in
+  // inlineAvatarAssetsConfig for consistency. Placement: each derive is
+  // appended immediately after the canonical emit, so the consumer can
+  // rely on document order = evaluation order for the 3 globals.
   const bothDerives = deriveAdventureImages + deriveAPP_URLS_ASSETS;
+  // Insert immediately AFTER the canonical UNSPLASH_ASSETS <script> close
+  // tag, so document-order = evaluation-order. The canonical emit places
+  // its script as `<script>window.UNSPLASH_ASSETS = {...};</script>` at
+  // the head-body junction; the derives follow it. Uses indexOf (not
+  // String.replace with a 3rd arg — that overload doesn't exist on the
+  // string form) to find the specific `</script>\n` after the canonical
+  // emit. Falls through to the head/body insertion if the canonical tag
+  // isn't present (defensive: should never happen, but matches the
+  // pre-fix behaviour for malformed inputs).
+  const canonicalTag = '<script>\nwindow.UNSPLASH_ASSETS = ';
+  const canonicalStart = content.indexOf(canonicalTag);
+  if (canonicalStart !== -1) {
+    const scriptClose = '</script>\n';
+    const scriptEnd = content.indexOf(scriptClose, canonicalStart);
+    if (scriptEnd !== -1) {
+      const insertAt = scriptEnd + scriptClose.length;
+      return content.slice(0, insertAt) + bothDerives + content.slice(insertAt);
+    }
+  }
+  // Fallback (canonical tag not found, or no head/body tag): insert at
+  // the head boundary, matching the pre-fix fallback path.
   if (content.includes('</head>'))      return content.replace('</head>', bothDerives + '</head>');
   if (content.includes('</body>'))      return content.replace('</body>', bothDerives + '</body>');
   return bothDerives + content;

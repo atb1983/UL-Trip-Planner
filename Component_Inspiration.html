@@ -527,14 +527,25 @@
   // LOUD-FAILURE GUARD: if `window.UNSPLASH_ASSETS` is missing, the IIFE
   // would silently degrade — FALLBACK_IMAGES + 5 inner arrays below
   // would resolve to `[]` / `{}`, inspiration cards would render with
-  // `Math.random() * 0` → NaN image URLs. Throw loudly so a mis-configured
-  // build, hot-reload race, or someone-served-the-raw-html-but-forgot-to-
-  // build-it surface as a visible error rather than a silent broken UI.
-  // The pre-PR inline arrays had no such guard because the data lived
-  // in the same script; the SOT indirection introduces a "SOT loaded
-  // after IIFE" timing hole this guard closes.
+  // `Math.random() * 0` → NaN image URLs. Phase 50 PR-N12.1: softened
+  // from `throw new Error(...)` to a fail-open that lets the IIFE body
+  // continue. Code-reviewer round 2 caught a critical regression in the
+  // round-1 fix: `return`-ing early meant the rest of the IIFE never ran,
+  // so `globalSetInspirationMood`, `globalGenerateInspiration`,
+  // `globalRefreshInspiration`, `globalSendToBasecampSetup`, and
+  // `globalBootstrapInspirationMoodBar` were never assigned to `window.*`,
+  // and any subsequent click handler or script call would throw
+  // `ReferenceError: globalXxx is not defined` — re-firing the defensive
+  // stub loop we were trying to avoid. The round-2 fix: assign an empty
+  // object to `window.UNSPLASH_ASSETS` and let the IIFE body run to
+  // completion. The consumer code below already does
+  // `(window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.inspiration) || {}`
+  // so an empty object propagates as empty sub-arrays, and the global
+  // functions are still defined. The card renders "no ideas match"
+  // instead of a JS error storm.
   if (!window.UNSPLASH_ASSETS) {
-    throw new Error('Component_Inspiration: window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`.');
+    console.error('[Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Falling back to empty pools; inspiration card will render with no ideas.');
+    window.UNSPLASH_ASSETS = {};
   }
   // _UAL is the spec-sheet read path; the rest of this IIFE consumes
   // its sub-arrays via the same shape as the original inline arrays.
