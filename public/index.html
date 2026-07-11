@@ -14297,7 +14297,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
-          globalHandleGlobalError(err);
+          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
         });
     } else {
       window.API.rpc('getClothingLogicData', clientOverrides)
@@ -14305,7 +14305,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         .catch(err => {
           const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
           if (closeFn) closeFn();
-          globalHandleGlobalError(err);
+          window.globalHandleGlobalError && window.globalHandleGlobalError(err);
         });
     }
   }
@@ -27378,7 +27378,7 @@ async function globalOpenGearSheet() {
     if (url) window.open(url, '_blank');
     else globalShowToast("Could not open gear sheet.", "error");
   } catch (err) {
-    globalHandleGlobalError(err);
+    window.globalHandleGlobalError && window.globalHandleGlobalError(err);
   }
 }
 window.globalOpenGearSheet = globalOpenGearSheet;
@@ -28973,6 +28973,37 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
    * All globally exposed functions are now prefixed with `global`.
    */
 
+  // Phase 6a §10.5 defensive pre-init — Client_Journal.html's
+  // JOURNAL_SECTIONS_CONFIG array (defined immediately below) reads
+  // window.globalUISectionColors 11 times. If Global_Core.html's
+  // assignment (line ~879) hasn't fired yet (rare load-order race
+  // during a deferred boot path), those reads throw "can't access
+  // property 'X' of undefined" and the journal never renders. Same
+  // palette bytes as the canonical definition — overwritten when
+  // Global_Core.html's script-eval runs, identical colors either
+  // way so downstream code isn't affected.
+  if (typeof window.globalUISectionColors === 'undefined') {
+    window.globalUISectionColors = {
+      blue: '#3498db', purple: '#9b59b6', yellow: '#f1c40f', red: '#e74c3c',
+      green: '#2ecc71', orange: '#e67e22', violet: '#8b5cf6', gray: '#95a5a6',
+      darkblue: '#1c4595', darkred: '#c0392b'
+    };
+  }
+
+  // Phase 6a §10.5 defensive pre-init — the bare `globalHandleGlobalError(...)`
+  // Promise-rejection handlers below (line 471 + Client_MissionSetup.html +
+  // Component_LogicTuner fragment) throw ReferenceError if the canonical
+  // definition in Global_Core.html or Client_System.html hasn't run yet
+  // (rare race when an RPC errors before Client_System.html's script
+  // body has evaluated). Stub falls through to window.globalHandleGlobalError
+  // at CALL time, so the canonical impl still wins once it's exported.
+  if (typeof globalHandleGlobalError !== 'function') {
+    globalHandleGlobalError = function defensiveGlobalHandleGlobalError(err) {
+      try { console.error('[defensive] globalHandleGlobalError stub fired (should be rare):', err); } catch (_) {}
+      try { if (typeof window.globalHandleGlobalError === 'function') window.window.globalHandleGlobalError && window.globalHandleGlobalError(err); } catch (_) {}
+    };
+  }
+
   window.currentJournalPhaseIdx = 0;
   window.journalWizardConfig = null;
 
@@ -29437,7 +29468,7 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
           btn.disabled = false;
         }
         if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
-        globalHandleGlobalError(err);
+        window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   }
   window.globalShareAdventure = globalShareAdventure;
@@ -34764,7 +34795,7 @@ window.addEventListener('load', function() {
     .catch(function(err) {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
-      globalHandleGlobalError(err);
+      window.globalHandleGlobalError && window.globalHandleGlobalError(err);
     });
 });
 
@@ -35130,11 +35161,11 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       })
       .catch(err => {
         if (progressInterval) clearInterval(progressInterval);
-        console.error("> [RPC] getGearData Failed", err); globalHandleGlobalError(err);
+        console.error("> [RPC] getGearData Failed", err); window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   } catch (e) {
     console.error("> [PROCESS] Critical error during RPC initiation:", e);
-    globalHandleGlobalError(e);
+    window.globalHandleGlobalError && window.globalHandleGlobalError(e);
   }
   }; // end doRpcCall
 

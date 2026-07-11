@@ -14,7 +14,7 @@ async function globalOpenGearSheet() {
     if (url) window.open(url, '_blank');
     else globalShowToast("Could not open gear sheet.", "error");
   } catch (err) {
-    globalHandleGlobalError(err);
+    window.globalHandleGlobalError && window.globalHandleGlobalError(err);
   }
 }
 window.globalOpenGearSheet = globalOpenGearSheet;

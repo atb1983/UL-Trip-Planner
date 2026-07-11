@@ -246,17 +246,31 @@ const rpcSchemas = {
   // until then we rely on the dispatcher's contents-of-context guard.
   getGearData: permissive,
 
-  // Phase 25 PR-N: fetchNearbyLocations, called by Dialog_SavedLocation.html:1511
-  // → `srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius)` (the
-  // Discovery scan, a.k.a. "Explore Nearby"). Without an allowlist entry the
-  // dispatcher returns 404 / RPC Method '...' not found or not allowed and the
-  // dialog bails at `globalBackgroundLandmarks`. Audited signature is
-  // (lat:number, lon:number, forceRefresh:boolean, radius:number) where the
-  // third arg is a force-refresh flag (matches every other Phase 5+ discovery
-  // RPC pattern). Permissive schema covers the call as written today; tighten
-  // to `z.tuple([z.number(), z.number(), z.boolean(), z.number()])` during
-  // the Phase 7 audit. Server-side impl is the safety-net stub #12 in
-  // server.js (currently returns []; real OSM Overpass impl is a follow-up).
+  // Phase 25 PR-N — fetchNearbyLocations (OSM Overpass backend). Called by
+  // Dialog_SavedLocation.html:1658 → `srv.rpc('fetchNearbyLocations', lat,
+  // lon, false, radius, categoryFilter)` (the Discovery scan, a.k.a.
+  // "Explore Nearby"). Signature: (lat:number, lon:number,
+  // forceRefresh:boolean, radius:number, categoryFilter?: 'all'|'nature'|
+  // 'tourist'|'historic'). Server-side impl lives at
+  // server/overpass-discovery.mjs and is bound to context + globalThis in
+  // server.js's Phase 12 safety-net block (the slot the Phase 6 stub #12
+  // used to occupy).
+  //
+  // Schema decision (Phase 7 audit pre-emptive): keep `permissive` rather
+  // than `z.tuple([num, num, bool, num, enum.optional()])` for the
+  // immediate ship. Rationale:
+  //   - The helper module does its own defensive validation (lat in
+  //     [-90,90]; lon in [-180,180]; radius in (0,200_000]; category in
+  //     the allowlist). Bad inputs return [] cleanly.
+  //   - `permissive` survives a future caller tweak (e.g. adding a 6th
+  //     opts arg) without a Zod 400 on the dev path.
+  //   - Tightening to a 5-tuple when the dialog's `categoryFilter`
+  //     threading is the ONLY 5-arg caller is forward-only: once a second
+  //     5-arg caller appears (or a legacy 4-arg caller is deprecated),
+  //     the schema either splits into a union or the legacy path gets
+  //     Zod-rejected. Both are bigger PRs than this one.
+  // Audit-sweep target for Phase 7: tighten when N callers reaches 2+
+  // and every call site is grep-loggable.
   fetchNearbyLocations: permissive
 };
 

@@ -31,7 +31,7 @@
   if (typeof globalHandleGlobalError !== 'function') {
     globalHandleGlobalError = function defensiveGlobalHandleGlobalError(err) {
       try { console.error('[defensive] globalHandleGlobalError stub fired (should be rare):', err); } catch (_) {}
-      try { if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err); } catch (_) {}
+      try { if (typeof window.globalHandleGlobalError === 'function') window.window.globalHandleGlobalError && window.globalHandleGlobalError(err); } catch (_) {}
     };
   }
 
@@ -499,7 +499,7 @@
           btn.disabled = false;
         }
         if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
-        globalHandleGlobalError(err);
+        window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   }
   window.globalShareAdventure = globalShareAdventure;
