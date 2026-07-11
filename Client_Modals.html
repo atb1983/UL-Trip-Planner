@@ -106,24 +106,37 @@
   // content until the fragment is ready. The 50ms render delay is dropped
   // because the fragment load is now async-explicit.
   async function globalOpenGearConfigurationDirect() {
-    globalShowWebAppModal(
-      '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. fullscreen:true adds the ⛶ toggle button to the
+    // header, AND the `.fullscreen` class added IMMEDIATELY after mount
+    // (4 lines below) opens the dialog viewport-fill on first paint —
+    // same UX intent as the legacy `mc.style.maxWidth='100%' /
+    // borderRadius='0' / mb.style.maxHeight='calc(100vh - 55px)'`
+    // overrides this opener used to set. The toggle button's
+    // aria-pressed + glyph are synced to the active state so the user
+    // can collapse back to the default 760px max-width if they prefer
+    // the contained chrome look (preserves the prior toggle affordance).
+    const id = 'smc-pack-optimizer';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '⚙️',
+      title: 'PACK LIST OPTIMIZER',
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (matches the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block that manually added the
+      // .fullscreen class + synced the button attributes.
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
         '<div class="modal-loader-container">' +
           '<div class="spinner-ring" style="border-top-color: var(--accent);"></div>' +
           '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
             '🤖 Loading Pack Optimizer...' +
           '</p>' +
         '</div>' +
-      '</div>',
-      "⚙️ PACK LIST OPTIMIZER",
-      false
-    );
-
-    // Apply full-screen styles to the modal
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    const mb = document.getElementById('modal-body');
-    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
-    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+      '</div>'
+    });
 
     // GUARD RAIL: load the fragment BEFORE letting the user interact. If
     // the fragment is already in the script-executed cache (pre-warmed on
@@ -135,13 +148,13 @@
     } catch (err) {
       console.error('[Pack Optimizer] Fragment load failed:', err);
       if (typeof globalShowToast === 'function') globalShowToast('Failed to load Pack Optimizer. Please try again.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     if (typeof loadGearLogicManager !== 'function') {
       console.error('[Pack Optimizer] loadGearLogicManager still not defined after fragment load.');
       if (typeof globalShowToast === 'function') globalShowToast('Pack Optimizer failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     loadGearLogicManager();
@@ -154,26 +167,38 @@
   // usually already in cache by the time the user opens this dialog.
   async function globalOpenAllGearManagerDirect() {
     if (typeof window.invalidateAllGearCache === 'function') {
+      // Invalidate the client-side AllGearManager cache so the next RPC
+      // re-fetches fresh gear rows from the server. Kept verbatim from
+      // the legacy opener — purely a data-freshness flag, not related to
+      // the modal-flavor migration.
       window.invalidateAllGearCache();
     }
-    globalShowWebAppModal(
-      '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
+    // Phase 50 PR-N: route through globalShowSharedModal. Same mount +
+    // auto-fullscreen pattern as globalOpenGearConfigurationDirect. Stable
+    // id keeps reopen idempotent. The .fullscreen class added below opens
+    // the dialog viewport-fill on first paint (replaces the legacy
+    // mc.style.maxWidth='100%' override block that previously needed 6
+    // imperative DOM queries on every reopen).
+    const id = 'smc-gear-inventory';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '📦',
+      title: 'GEAR INVENTORY',
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (replaces the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block.
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
         '<div class="modal-loader-container">' +
           '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>' +
           '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
             '📦 Loading Gear Inventory...' +
           '</p>' +
         '</div>' +
-      '</div>',
-      "📦 GEAR INVENTORY",
-      false
-    );
-
-    // Apply full-screen styles to the modal
-    const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-    const mb = document.getElementById('modal-body');
-    if (mc) { mc.style.maxWidth = '100%'; mc.style.width = '100%'; mc.style.height = '100%'; mc.style.borderRadius = '0'; }
-    if (mb) { mb.style.maxHeight = 'calc(100vh - 55px)'; }
+      '</div>'
+    });
 
     try {
       if (window.FragmentLoader) {
@@ -182,13 +207,13 @@
     } catch (err) {
       console.error('[Gear Inventory] Fragment load failed:', err);
       if (typeof globalShowToast === 'function') globalShowToast('Failed to load Gear Inventory. Please try again.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     if (typeof loadAllGearManager !== 'function') {
       console.error('[Gear Inventory] loadAllGearManager still not defined after fragment load.');
       if (typeof globalShowToast === 'function') globalShowToast('Gear Inventory failed to initialize. Please reload.', 'error');
-      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
       return;
     }
     loadAllGearManager();
@@ -650,6 +675,12 @@
    *   sees it once per id and never again.
    * @param {boolean} [opts.fullscreen] — adds a ⛶ button next to the X. Toggles the
    *   overlay.fullscreen CSS class which expands the card to viewport-fill.
+   * @param {boolean} [opts.initialFullscreen] — when true, opens the dialog in
+   *   fullscreen mode immediately (adds `.fullscreen` modifier to the overlay
+   *   div + reports the toggle button as active). Pair with `fullscreen:true`
+   *   so the user has UI to collapse back to normal mode; the helper warns in
+   *   the console if `initialFullscreen:true` is passed without a toggle
+   *   button (footgun — user can never exit).
    * @returns {string} full overlay+card HTML string.
    */
   // Internal helpers — NOT exported on window to avoid namespace pollution.
@@ -711,6 +742,24 @@
     const bodyHtml = opts.bodyHtml;
     const tour = opts.tour || null;
     const fullscreen = !!opts.fullscreen;
+    // When true, the overlay opens in fullscreen mode (CSS rule at
+    // public/Styles.html expands the card to 100vw/100vh via the
+    // `.shared-modal-overlay.fullscreen` selector). The toggle button — if
+    // emitted at all via `fullscreen:true` — also reports the initial state
+    // (aria-pressed="true", glyph "⤡", title "Exit fullscreen") so the user
+    // sees a coherent UI without post-mount button-sync code at the caller.
+    // Independent from `fullscreen`: callers may want `fullscreen:true`
+    // (toggle button present) with `initialFullscreen:false` (open normal,
+    // user expands manually). Reads once via !! above — no behavior change
+    // when omitted (defaults false).
+    const initialFullscreen = !!opts.initialFullscreen;
+    // Footgun guard: initialFullscreen:true with no toggle button leaves the
+    // user stuck in fullscreen. Warn in console (low-friction — dev sees it,
+    // prod callers can ignore). Throw would be louder but harder to recover
+    // from in a hot patch.
+    if (initialFullscreen && !fullscreen) {
+      console.warn('[shared-modal] opts.initialFullscreen=true but opts.fullscreen=false — user has no UI to exit fullscreen. Pass fullscreen:true alongside.');
+    }
     const dismissKey = (tour && tour.dismissKey) ? tour.dismissKey : ('smc-tour-dismissed-' + id);
     const tourText = (tour && tour.text) ? String(tour.text) : '';
     const tourAlreadyDismissed = (() => { try { return localStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } })();
@@ -737,14 +786,21 @@
     // Fullscreen toggle button — only emitted when opts.fullscreen is true.
     // Toggles `.fullscreen` on the parent .shared-modal-overlay (CSS rule at
     // public/Styles.html:1910 cascades the expand into the child card).
+    // fsHtml is only emitted when opts.fullscreen is true (which controls
+    // the toggle-button presence independently of the open-state). The
+    // aria-pressed + glyph + title at emission time reflect the initial
+    // state derived from opts.initialFullscreen so the chip reads as a
+    // coherent fullscreen-at-open UI without post-mount button-sync at the
+    // caller. Click handlers re-sync these on toggle; no behavior change
+    // when initialFullscreen is omitted (defaults false → "⛶"/"Toggle"/"false").
     const fsHtml = fullscreen ? `
-      <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen" aria-pressed="false">⛶</button>` : '';
+      <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="${initialFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
 
     // API contract: z-index 100050 keeps shared-modal above #webapp-modal-overlay
     // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
     // Inline (not CSS) so the contract survives stylesheet refactors.
     return `
-      <div id="${id}" class="shared-modal-overlay" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
+      <div id="${id}" class="${initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay'}" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
           <div class="smc-header">
             <div class="smc-header-leading">
