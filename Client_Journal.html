@@ -1975,13 +1975,27 @@
       return;
     }
 
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
-    if (!modalTitle || !modalBody) return;
-
-    modalTitle.innerText = `📓 ${logEntry.title || logEntry.missionParams.locationLabel}`;
-    modalBody.innerHTML = _renderLogDetailsHtml(logEntry, originalIndex);
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    // modalTitle / modalBody legacy DOM IDs from the removed
+    // #webapp-modal-overlay are gone (Phase 51 PR-N8 migration).
+// Phase 51 PR-N8: migrated from the legacy `#webapp-modal-overlay`
+    // (dark gray chrome, z-index 10002, no focus-trap, no ESC LIFO) to the
+    // shared-modal system. The detail view is opened ON TOP of the list view
+    // (`globalShowPastLogs`, id `past-trip-logs`); the shared-modal stack
+    // handles layering — opening the detail mounts a fresh overlay with
+    // focus-trap, and closing the detail returns focus to the list view
+    // underneath. The CLOSE button at the bottom of the detail body (in
+    // _renderLogDetailsHtml) was also updated to call
+    // `globalCloseSharedModal('log-detail')` so it closes THIS modal, not
+    // the list view underneath. `fullscreen: true` matches the list view's
+    // UX and gives the multi-grid detail body enough vertical room without
+    // squashing into the modal's default 760px max-width.
+    globalShowSharedModal({
+      id: 'log-detail',
+      icon: '📓',
+      title: String(logEntry.title || (logEntry.missionParams && logEntry.missionParams.locationLabel) || 'MISSION DETAIL'),
+      fullscreen: true,
+      bodyHtml: _renderLogDetailsHtml(logEntry, originalIndex)
+    });
   }
   window.globalLoadLogEntry = globalLoadLogEntry;
 
@@ -2216,7 +2230,10 @@
 
       <div style="margin-top: 30px; display: flex; gap: 12px;">
         <button onclick="window.globalDownloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📝 DOWNLOAD MISSION PDF</button>
-        <button onclick="window.globalCloseSharedModal('past-trip-logs')" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
+        <!-- Phase 51 PR-N8: close the DETAIL view, not the list view underneath.
+             Pre-migration bug: the id 'past-trip-logs' is the list view's modal,
+             so closing the detail view inadvertently closed the list view. -->
+        <button onclick="window.globalCloseSharedModal('log-detail')" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
       </div>
     </div>
   `;

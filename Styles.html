@@ -1979,6 +1979,85 @@ body {
       border-radius: 50%;
       animation: spin 0.6s linear infinite;
     }
+
+    /* ═══════════ SHARED MODAL Z-INDEX REGISTRY (Phase 51 PR-N10) ═══════════
+       Single source of truth for the modal-layering z-index values. The
+       shared-modal's z-index is DERIVED from its position in the live stack
+       (--z-shared-modal-base + stackIndex) at mount time — see
+       js/shared-modal/core.mjs globalShowSharedModal. This eliminates the
+       "magic number" coupling between callers and the chrome z-index.
+
+       Layering convention (lowest → highest, ranges are gapped so future
+       additions don't collide):
+
+         --z-floating-tooltip      99999   hover tooltips, popovers (legacy)
+         --z-shared-modal-base    100040  shared-modal mount z-index (base)
+         --z-shared-modal-stack  +0..+17  stack depth (100040..100057 for 17+1)
+         --z-clothing-layout      100060  gear-preview overlay (Clothing/Sleep)
+         --z-clothing-tooltip     100070  gear-preview inline tooltip
+         --z-loading-overlay    1000000   full-screen loaders, confetti
+
+       Anything below --z-shared-modal-base will be hidden by the shared-modal
+       stack. Anything above --z-loading-overlay is impossible by convention.
+       Inline-style z-indexes elsewhere (e.g. #webapp-modal-overlay 10002,
+       #global-menu-overlay 10002) are LEGACY and are scheduled for
+       followup migration in a separate PR. */
+    :root {
+      --z-floating-tooltip: 99999;
+      --z-shared-modal-base: 100040;
+      --z-clothing-layout: 100060;
+      --z-clothing-tooltip: 100070;
+      --z-loading-overlay: 1000000;
+    }
+
+    /* Phase 51 PR-N10: "where am I?" affordance (P8 from UX_AUDIT.md).
+       Back button + "N of M" stack badge. Both are inline-flex by default
+       but set to display:none in the rendered HTML; the shared-modal core
+       flips them to inline-flex at mount time when the live stack has 2+
+       modals. Subtle chrome — same color tokens as .smc-btn so it reads
+       as part of the same control family. */
+    .smc-back-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+    .smc-back-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+      transform: translateX(-2px); /* small leftward nudge reinforces "back" semantics */
+    }
+    .smc-stack-badge {
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(52, 152, 219, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(52, 152, 219, 0.25);
+      margin-left: 8px;
+      flex-shrink: 0;
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-feature-settings: 'tnum' 1; /* tabular numbers so 1/3 + 2/3 + 3/3 don't jitter */
+    }
     /* Tour banner — dismissable single-tip rendered above the body.
        Dismissal is a localStorage sentinel so the user sees the
        banner once per id and never again. */
@@ -2240,6 +2319,72 @@ body {
   }
 
   /* System Options Menu Refinement */
+  /* Phase 51 PR-N7: premium blueish chrome matching the shared-modal
+     system (globalShowSharedModal). Mirrors the .shared-modal-overlay,
+     .shared-modal-card, and .smc-header rules from the SHARED MODAL
+     COMPONENT section above, scoped to #global-menu-overlay so the
+     other legacy modals (#webapp-modal-overlay, #sky-timeline-
+     fullscreen-overlay, etc.) keep their existing chrome.
+
+     Bump notes:
+       - z-index STAYS at 10002 (legacy modal-overlay). The full
+         migration to shared-modal would lift this to 100050 and
+         add focus-trap + live-prune stack + ESC-to-close, but
+         that's a larger UX change (centered modal vs. the current
+         320px dropdown). Deferred to a follow-up PR.
+       - max-width STAYS at the inline 320px the menu already has
+         (the shared-modal default is 760px — too wide for a
+         dropdown of action buttons).
+       - Entry animation (scale 0.96 → 1.0 + opacity 0 → 1) is
+         applied on `#global-menu-overlay:not(.hidden) .modal-content`
+         so opening the menu feels like the same modal family as
+         the shared-modal system. Matches the cubic-bezier
+         curve shared-modal uses for consistency.
+       - The `display: none` on the generic `.hidden` class still
+         applies, so when the menu is closed the .modal-content
+         is taken out of the layout entirely. */
+  #global-menu-overlay {
+    background: rgba(8, 12, 24, 0.75);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  #global-menu-overlay .modal-content {
+    background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+    font-family: 'Inter', -apple-system, sans-serif;
+    color: #fff;
+    transform: scale(0.96);
+    opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #global-menu-overlay:not(.hidden) .modal-content {
+    transform: scale(1);
+    opacity: 1;
+  }
+  #global-menu-overlay .modal-header {
+    background: rgba(0, 0, 0, 0.25);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 16px 20px;
+  }
+  #global-menu-overlay .modal-header h3 {
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  #global-menu-overlay .modal-close {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 18px;
+    transition: all 0.2s ease;
+  }
+  #global-menu-overlay .modal-close:hover {
+    color: #fff;
+    transform: scale(1.1);
+  }
   .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .menu-item {
     margin-top: 0;

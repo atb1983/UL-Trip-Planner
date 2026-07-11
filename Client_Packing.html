@@ -526,6 +526,16 @@ function globalOpenPackedGearOverview(mode = 'remaining') {
     </div>
   `;
 
+  // Phase 51 PR-N9: the `const titleText` was lost in the recent
+  // shared-modal migration (commit 198c111) — the legacy
+  // `modalTitle.innerText = isPackedMode ? "🔍 VERIFIED GEAR" :
+  // "🔍 GEAR CHECKLIST";` line was removed but the new
+  // `title: titleText` reference in the globalShowSharedModal call
+  // was never satisfied. Re-adding the local const here so the
+  // shared-modal title option is bound to the same isPackedMode
+  // conditional.
+  const titleText = isPackedMode ? "🔍 VERIFIED GEAR" : "🔍 GEAR CHECKLIST";
+
   globalShowSharedModal({
     id: 'smc-packed-gear-overview',
     icon: '📋',
