@@ -43,7 +43,15 @@ window.WEATHER_GEAR_CONFIG = {"thresholds":{"rain":{"advisoryMinPercent":20,"cri
 <script>
 window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveOffsetHrs":1,"dayWindowMaxHrs":18,"dayWindowActiveMaxHrs":10,"overnightActiveHrsPerDay":10,"overnightRestHrsPerDay":14},"intensity":{"rates":{"aerobic":{"hWR":8,"dWR":12,"hCR":10,"dCR":12},"standard":{"hWR":5,"dWR":8,"hCR":5.5,"dCR":7},"low":{"hWR":3.5,"dWR":5,"hCR":3.5,"dCR":4.5}}},"environment":{"tiers":[{"tempC":35,"envMult":1.5,"exclusive":false},{"tempC":28,"envMult":1.3,"exclusive":false},{"tempC":25,"envMult":1.1,"exclusive":true}]},"stressCal":{"thresholdEnvMult":1.3,"bonus":1},"electrolyte":{"intenseHeatEnvMult":1.4,"intenseHeatTabsPerL":2,"normalTabsPerL":1.5},"human":{"restWater":0.6,"restCal":1},"dog":{"restWater":0.9,"restCal":1.6},"consumables":{"kcalPerKg":4000,"electrolyteUnitKg":0.005}};
 </script>
-
+<!-- Phase 25 PR-F: focus-trap utility used by globalShowWebAppModal /
+     globalCloseWebAppModal below to keep keyboard focus inside the
+     modal until close. Loaded as an ESM module so the browser fetches
+     /js/focus-trap.mjs directly (Vite's /^\/js\// external regex leaves
+     this reference raw). The module's top-level side-effect
+     `window.FocusTrap = FocusTrap` exposes the class to the inline
+     script helpers below; ESM is naturally deferred, so opening
+     helpers that fire on user click after page load see it via
+     `window.FocusTrap`. -->
 <script type="module" src="/js/focus-trap.mjs"></script>
 <script type="module" src="/js/shared-modal/utils.mjs"></script>
 <script>
@@ -124,9 +132,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (isOpening) {
         if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
         window.updateStorageUsageIndicator();
-        
-        
-        
+        // Phase 12: removed `window.globalRefreshExcelStatus()` — the
+        // read-only Excel fallback status display in the menu footer
+        // was retired alongside the `getExcelSyncStatus` RPC.
       }
     }
   }
@@ -140,15 +148,15 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
-        
-        
-        
-        
-        
-        
-        
-        
-        
+        // Phase 51 PR-N5: dropped the globalOpenLazyModal abstraction
+        // (definition was removed in an earlier PR-N cleanup, leaving
+        // the 3 call sites ReferenceErroring on click). Mount a
+        // spinner instantly via globalShowSharedModal, then swap
+        // bodyHtml when the RPC resolves. The spinner is required
+        // because window.API.rpc is async (network fetch) — without
+        // it the user would see a dead-click for the round-trip
+        // duration. Re-opens hit globalShowSharedModal's idempotent
+        // stable-id mount, so no extra cache layer is needed.
         openLazySharedModal({
           id: 'smc-astro-events',
           icon: '🔭',
@@ -158,8 +166,8 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         });
         break;
       case 'lunar':
-        
-        
+        // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern
+        // as the astro case above. See that comment for the rationale.
         openLazySharedModal({
           id: 'smc-lunar-phase',
           icon: '🌙',
@@ -181,11 +189,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         window.globalLogout();
         break;
       case 'developer':
-        
-        
-        
-        
-        
+        // Phase 45 PR-N: Developer Tools modal (dev-flag gated).
+        // Defense in depth — menu-admin-section is hidden when !isDeveloper,
+        // and the function itself re-checks globalIsUserDeveloper() before
+        // showing the modal. This case is the canonical entry point for the
+        // menu button in Component_SystemOptions.html.
         if (typeof window.globalOpenDeveloperToolsModal === 'function') {
           window.globalOpenDeveloperToolsModal();
         }
@@ -235,12 +243,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       title: opts.title,
       bodyHtml: spinnerHtml
     });
-    
-    
-    
-    
-    
-    
+    // Resolve the body node AFTER mount — globalShowSharedModal
+    // returns the overlay synchronously, but the body child is
+    // injected by the mount fn. Use the stable id we set on the
+    // content wrapper; document.getElementById is the lowest-friction
+    // lookup and matches the globalOpenProfileModal stats-container
+    // pattern.
     Promise.resolve(window.API.rpc(opts.rpcName)).then(function (html) {
       const body = document.getElementById(bodyId);
       if (body) body.innerHTML = html;
@@ -257,9 +265,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.openLazySharedModal = openLazySharedModal;
 
   function globalOpenBucketListModal() {
-    
-    
-    
+    // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern as
+    // the astro/lunar menu cases above. See openLazySharedModal
+    // JSDoc for the contract.
     openLazySharedModal({
       id: 'smc-bucket-list',
       icon: '📂',
@@ -270,39 +278,39 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // Lazy-load the Gear Logic Manager fragment before letting the user in.
+  // Flow:
+  //   1. Show the modal immediately with a spinner — user sees instant feedback.
+  //   2. FragmentLoader.execScripts('logic-tuner') fetches the JS-only
+  //      fragment and re-executes its inline &lt;script> tags in the global
+  //      context, which defines `loadGearLogicManager` and friends.
+  //   3. After the fragment is loaded, call `loadGearLogicManager()` to
+  //      fetch the actual rules table from the server.
+  //   4. If the fragment fails to load, close the modal + show a toast.
+  // GUARD RAIL: the modal is shown but the user can't interact with the
+  // content until the fragment is ready. The 50ms render delay is dropped
+  // because the fragment load is now async-explicit.
   async function globalOpenGearConfigurationDirect() {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. fullscreen:true adds the ⛶ toggle button to the
+    // header, AND the `.fullscreen` class added IMMEDIATELY after mount
+    // (4 lines below) opens the dialog viewport-fill on first paint —
+    // same UX intent as the legacy `mc.style.maxWidth='100%' /
+    // borderRadius='0' / mb.style.maxHeight='calc(100vh - 55px)'`
+    // overrides this opener used to set. The toggle button's
+    // aria-pressed + glyph are synced to the active state so the user
+    // can collapse back to the default 760px max-width if they prefer
+    // the contained chrome look (preserves the prior toggle affordance).
     const id = 'smc-pack-optimizer';
     const overlay = globalShowSharedModal({
       id: id,
       icon: '⚙️',
       title: 'PACK LIST OPTIMIZER',
-      
-      
-      
-      
-      
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (matches the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block that manually added the
+      // .fullscreen class + synced the button attributes.
       fullscreen: true,
       initialFullscreen: true,
       bodyHtml: '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
@@ -315,9 +323,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       '</div>'
     });
 
-    
-    
-    
+    // GUARD RAIL: load the fragment BEFORE letting the user interact. If
+    // the fragment is already in the script-executed cache (pre-warmed on
+    // boot, or this is a re-open), this is a near-instant no-op.
     try {
       if (window.FragmentLoader) {
         await window.FragmentLoader.execScripts('logic-tuner');
@@ -338,33 +346,33 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
 
-  
-  
-  
-  
+  // Lazy-load the All Gear Manager fragment before letting the user in.
+  // Same pattern as the Pack Optimizer above. See that comment for the
+  // guard-rail rationale. The pre-warm on boot means the fragment is
+  // usually already in cache by the time the user opens this dialog.
   async function globalOpenAllGearManagerDirect() {
     if (typeof window.invalidateAllGearCache === 'function') {
-      
-      
-      
-      
+      // Invalidate the client-side AllGearManager cache so the next RPC
+      // re-fetches fresh gear rows from the server. Kept verbatim from
+      // the legacy opener — purely a data-freshness flag, not related to
+      // the modal-flavor migration.
       window.invalidateAllGearCache();
     }
-    
-    
-    
-    
-    
-    
+    // Phase 50 PR-N: route through globalShowSharedModal. Same mount +
+    // auto-fullscreen pattern as globalOpenGearConfigurationDirect. Stable
+    // id keeps reopen idempotent. The .fullscreen class added below opens
+    // the dialog viewport-fill on first paint (replaces the legacy
+    // mc.style.maxWidth='100%' override block that previously needed 6
+    // imperative DOM queries on every reopen).
     const id = 'smc-gear-inventory';
     const overlay = globalShowSharedModal({
       id: id,
       icon: '📦',
       title: 'GEAR INVENTORY',
-      
-      
-      
-      
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (replaces the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block.
       fullscreen: true,
       initialFullscreen: true,
       bodyHtml: '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
@@ -397,19 +405,19 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // Lazy-load the Map View fragment before letting the user in. The map
+  // fragment is HTML+JS (it has its own modal markup), so we use
+  // FragmentLoader.mount() which sets innerHTML + re-executes the
+  // fragment's &lt;script> tags. The IIFE inside Component_MapView.html
+  // assigns to `window.globalOpenMapView` AND `window.MapService.open` —
+  // the wrapper below is the SOLE public `window.globalOpenMapView` for
+  // the brief moment between boot and first use; after the IIFE runs,
+  // `window.globalOpenMapView` is reassigned to the real function. Both
+  // entry points are tested and the user never sees a "function not
+  // defined" error.
   async function ensureMapFragmentReady() {
     if (window.MapService && typeof window.MapService.open === 'function') {
-      
+      // Fragment already mounted — IIFE has run.
       return;
     }
     if (!window.FragmentLoader) {
@@ -418,21 +426,21 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     await window.FragmentLoader.mount('map-view', 'map-view-mount');
   }
 
-  
-  
-  
-  
-  
-  
-  
-  
+  // Install a guarded globalOpenMapView on first load. After the IIFE
+  // inside the map fragment re-assigns `window.globalOpenMapView` to the
+  // real function, this wrapper is replaced and direct calls bypass it
+  // (no perf cost on the warm path). On the cold path, the wrapper
+  // shows a toast + queues the call so the user can't open the map
+  // before Leaflet is ready. The underlying FragmentLoader.mount is
+  // itself in-flight-safe (concurrent calls share one fetch via
+  // _inflight tracking), so a double-click here can't double-mount.
   (function installLazyMapWrapper() {
     window.globalOpenMapView = async function lazyOpenMapView(arg1, arg2, arg3) {
       if (window.MapService && typeof window.MapService.open === 'function') {
         return window.MapService.open(arg1, arg2, arg3);
       }
-      
-      
+      // Fragment not loaded yet — show a one-shot toast so the user
+      // sees why their click didn't open the modal.
       if (typeof globalShowToast === 'function') {
         globalShowToast('🗺️ Loading map…', 'info');
       }
@@ -451,28 +459,28 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     };
   })();
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // FRAGMENT LOADER (Phase 17 — lazy-loaded heavy components)
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Central utility for fetching the 3 heavy components (Logic Tuner,
+  // All Gear Manager, Map View) as standalone HTML files and wiring them
+  // into the page. The build script (server/build-html.js) emits each
+  // as /public/fragments/&lt;id>.html; this loader fetches them on first use
+  // and re-executes any inline &lt;script> tags so the components can keep
+  // their self-contained IIFE pattern.
+  //
+  // Two entry points are exposed:
+  //   • execScripts(fragmentId) — for JS-only fragments (Logic Tuner,
+  //     All Gear Manager). Fetches + re-executes &lt;script> tags in the
+  //     global context so the fragment's function/var declarations land
+  //     on `window`. Idempotent (skips on second call).
+  //   • mount(fragmentId, mountNodeId) — for HTML+JS fragments (Map View).
+  //     Fetches + sets innerHTML on the mount node + re-executes the
+  //     fragment's &lt;script> tags. Idempotent (skips on second call).
+  //
+  // Both are backed by a `fetch` cache keyed by fragmentId. Pre-warm on
+  // boot (see prewarmLazyFragments below) so first-open clicks hit cache
+  // and resolve in &lt;5ms instead of doing a network round-trip mid-click.
   window.FragmentLoader = {
     _cache: new Map(),         // fragmentId -> HTML string (fetched payload)
     _executedScripts: new Set(),// fragmentId (JS-only fragments already executed)
@@ -495,17 +503,17 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     },
 
     /**
-     * Fetch a JS-only fragment and re-execute its inline <script> tags
-     * in the global context. Used for fragments that are just `<script>`
+     * Fetch a JS-only fragment and re-execute its inline &lt;script> tags
+     * in the global context. Used for fragments that are just `&lt;script>`
      * blocks (Logic Tuner, All Gear Manager). Idempotent.
      */
     async execScripts(fragmentId) {
       if (this._executedScripts.has(fragmentId)) return;
-      
-      
-      
-      
-      
+      // Concurrent-call safety: if another caller is already fetching +
+      // executing this fragment, share the in-flight promise instead of
+      // racing. Without this, a double-click on "Pack Optimizer" would
+      // execute the fragment's IIFE twice and double-bind any event
+      // listeners it registers at the global scope.
       const opKey = 'exec:' + fragmentId;
       if (this._inflight.has(opKey)) return this._inflight.get(opKey);
       const promise = this._execScriptsImpl(fragmentId).finally(() => {
@@ -523,163 +531,163 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         const oldScript = scripts[i];
         const src = oldScript.innerHTML || oldScript.textContent || '';
         if (!src) continue;
-        
-        
-        
-        
+        // Parse-only validation: `new Function(src)` throws SyntaxError
+        // without executing the body. Skipping a malformed fragment
+        // prevents a parse error from blocking the dialog open entirely
+        // and gives the caller a clean rejection to surface in a toast.
         try { new Function(src); } catch (parseErr) {
           console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
           continue;
         }
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
+        // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
+        // JS-only fragments (logic-tuner / all-gear-manager /
+        // map-view's inline scripts) are loaded TWICE in the page's
+        // lifecycle: once via Dialog.html's `&lt;?!= include() ?>`
+        // scriptlet at page load, and once via
+        // FragmentLoader.execScripts('xxx') on first user click.
+        // Both copies declare the same top-level `var X = ...` (the
+        // Phase 12 fix unified `let` → `var` to permit redeclaration,
+        // but at some point between the two runs the global binding
+        // has been upgraded to non-configurable — via either a
+        // fragment-tag attribute upgrade to `type="module"` (whose
+        // top-level `var` lands on globalThis as non-configurable per
+        // ESM spec) or an intervening `Object.defineProperty(window,
+        // 'X', { configurable: false })` call). When the second
+        // copy's `var X = null` hits the resulting non-configurable
+        // globalThis binding, V8/SpiderMonkey throw `SyntaxError:
+        // redeclaration of non-configurable global property
+        // cachedLogicHtml` (last observed variant on the 3 logic-tuner
+        // top-level vars: `cachedLogicHtml` / `cachedMasterGearList` /
+        // `cachedRichGearLibrary` — see Component_LogicTuner.html:46).
+        //
+        // The throw happens at script-tag execution time which is
+        // **uncaught by surrounding try/catch** — only `window.onerror`
+        // sees it (the user's stacktrace ended at `&lt;anonymous>
+        // injectedScript:1` with no enclosing catch). The only way to
+        // catch it pre-emptively is to evaluate the body via indirect
+        // `(1, eval)(src)` OURSELVES: indirect eval runs in the GLOBAL
+        // scope (Annex B ClassicScript), so a `var X` redeclaration
+        // hits the same SyntaxError, but unwinding through OUR
+        // try/catch lets us cleanly skip that block (the other copy
+        // already bound it). External scripts (`src=` attr) keep the
+        // original browser-fetch path because indirect eval can't
+        // fetch URLs across realms. Our 3 JS-only fragments have
+        // all-inlined `&lt;script>` tags, so this is the canonical
+        // execution path for them today.
         const isExternalScript = !!oldScript.src;
         if (isExternalScript) {
-          
-          
-          
-          
+          // External path: unchanged from prior behavior. Browser
+          // fetches + executes; collision risk applies only if the
+          // fragment author wires the same var X in the external
+          // src — none of our 3 do.
           const newScript = document.createElement('script');
           Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
           document.body.appendChild(newScript);
           continue;
         }
-        
-        
-        
-        
+        // INDIRECT-EVAL execution with collision guard. Catches the
+        // specific SyntaxError class that the prior document.body.
+        // appendChild path surfaced as an uncaught crash
+        // (injectedScript:1).
         let collision = false;
         try {
-          
-          
-          
-          
-          
-          
-          
-          
-          
+          // Indirect eval `(1, eval)(src)` forces global-scope eval
+          // (vs direct `eval(src)` which would run inside this
+          // enclosing FragmentLoader method's scope — useless for
+          // testing global-scope redeclaration). When `src` declares
+          // top-level vars, V8 hits the same Annex B.3.4
+          // CreateGlobalVarBinding path we'd hit via document.body.
+          // appendChild, throws the same SyntaxError, and our
+          // try/catch intercepts BEFORE the crash can land on
+          // `injectedScript:1`.
           (1, eval)(src);
         } catch (evalErr) {
           const msg = (evalErr && evalErr.message) || String(evalErr);
           if (/redeclaration of (?:non-configurable global property|const|let|class|function|var)\b(?:\s+\w+)?/i.test(msg)) {
-            
-            
-            
-            
-            
-            
-            
-            
+            // The other copy (Dialog.html's include OR an earlier
+            // FragmentLoader run) already bound this global; the
+            // fragment's function/var declarations from the first
+            // run are still on globalThis and reachable from
+            // loadGearLogicManager() / loadAllGearManager() below.
+            // Skip this script block — continuing would re-execute
+            // the body for nothing and risk duplicate side-effects
+            // (addEventListener double-fires, RPC double-fires).
             collision = true;
             if (!window.__flRedeclarationSkippedLogged) {
               window.__flRedeclarationSkippedLogged = true;
               console.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
             }
           } else {
-            
-            
-            
+            // Semantic errors propagate so the caller
+            // (globalOpenGearConfigurationDirect's catch) can surface
+            // them via toast — same contract as before the patch.
             throw evalErr;
           }
         }
         if (collision) continue;
-        
-        
-        
-        
-        
+        // Eval already executed the body. Skip the redundant
+        // document.body.appendChild step that would *re-execute* the
+        // same statements and double-bind event listeners / repeat
+        // fetches. Track the executed-script count via the existing
+        // _executedScripts Set (added below, post-loop).
       }
       this._executedScripts.add(fragmentId);
 
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
+      // Phase 33 PR-N — defensive polyfill: ensure
+      // `window.openLogicTunerModal` is always a callable function,
+      // even when the fragment that defines the canonical opener
+      // (Component_LogicTunerModal.html, inlined into Dialog.html
+      // via `&lt;?!= include() ?>`) hasn't loaded in the current
+      // context — e.g. an iframe-only fragment mount, an injected
+      // script context line that fires before the OP's HTML was
+      // parsed, or any future point-of-entry where the modal HTML
+      // is stripped. Mirrors the Phase 32 server-side stub pattern
+      // (idempotence guard + shape-consumer-safe default):
+      //   • typeof guard runs BEFORE any window.X assignment so a
+      //     canonical or previously-stubbed opener is never clobbered.
+      //   • Stub accepts (..._args) so callers passing the canonical
+      //     8-arg signature (logicKey, logicType, currentItem,
+      //     fullClothingObject, gearRange, logicSection, ruleActivity,
+      //     isAddMode) don't throw an arity mismatch — extra args
+      //     are simply ignored, matching JS call-site semantics.
+      //   • Once-per-doc debug log via `__phase33TunerStubLogged`
+      //     so the console isn't spammed by FragmentLoader.execScripts
+      //     firing on every fragment load (logic-tuner,
+      //     all-gear-manager, map-view). The flag persists across
+      //     fragment re-loads within the same document.
+      //   • globalThis mirror for any non-window consumer (tests,
+      //     ESM bundles via the build script, hypothetical future
+      //     consumers).
+      //   • Toast UX re-uses the Phase 18.3 fallback string so users
+      //     see the same message regardless of which call site
+      //     surfaced the missing modal — copy is preserved in ONE
+      //     place for future edits.
+      //   • All polyfill work is wrapped in try/catch so a malformed
+      //     fragment-loader environment can never abort the fragment
+      //     load path mid-mount.
       try {
         if (typeof window.openLogicTunerModal !== 'function') {
           window.__phase33TunerStubLogged = window.__phase33TunerStubLogged || false;
           window.openLogicTunerModal = function openLogicTunerModalStub(..._args) {
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
+            // Phase 33 PR-N3 — re-check the lookup ladder at call time.
+            // The canonical opener (Component_LogicTunerModal.html,
+            // inlined into Dialog.html via `&lt;?!= include() ?>`) may
+            // have bound itself since the stub was installed at
+            // FragmentLoader time — e.g., a cross-frame Dialog loaded
+            // AFTER our polyfill ran, or an iframe re-mounted, or a
+            // legitimate dual-window context the lookup ladder on the
+            // call site didn't traverse into before checking
+            // `window.openLogicTunerModal` (which the polyfill shadowed
+            // with the stub). Mirrors the Phase 18.3 ladder from
+            // Component_LogicTuner.html:175 +
+            // Component_GearPreviewOverlay.html:999. Each scope lookup
+            // is wrapped in try/catch so a cross-origin DOMException
+            // (iframe parent on a different host) doesn't abort the
+            // lookup flow. Skip self (this stub function) so we don't
+            // infinite-loop on `window.openLogicTunerModal ===
+            // openLogicTunerModalStub`. If the canonical is found via
+            // any reachable scope, delegate (preserving all 8 args) and
+            // skip the toast/log — the canonical handles it normally.
             let canonicalFn = null;
             try {
               const own = (typeof window.openLogicTunerModal === 'function') ? window.openLogicTunerModal : null;
@@ -722,14 +730,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     /**
      * Fetch an HTML+JS fragment, mount it into a DOM node, and re-execute
-     * any inline <script> tags. Used for fragments that include their own
+     * any inline &lt;script> tags. Used for fragments that include their own
      * markup (Map View's modal is the canonical example). Idempotent.
      */
     async mount(fragmentId, mountNodeId) {
       if (this._mounted.has(mountNodeId)) return;
-      
-      
-      
+      // Same concurrent-call safety as execScripts: a double-click
+      // would otherwise re-set innerHTML (wiping the modal) and re-run
+      // the IIFE (doubling event listeners on #map-view-close, etc.).
       const opKey = 'mount:' + fragmentId + ':' + mountNodeId;
       if (this._inflight.has(opKey)) return this._inflight.get(opKey);
       const promise = this._mountImpl(fragmentId, mountNodeId).finally(() => {
@@ -775,16 +783,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     }
   };
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // Pre-warm the 3 heavy fragments during idle time on boot, so the
+  // user's first click on "Pack Optimizer" / "Gear Inventory" / "Map"
+  // hits the in-memory cache and resolves in &lt;5ms instead of waiting on
+  // a network round-trip mid-click. The total payload is ~10-15KB
+  // gzipped across all 3, so this is a cheap warmth even on slow
+  // networks.
+  //
+  // requestIdleCallback is preferred when available (Chrome, Edge,
+  // modern Firefox) so the pre-warm doesn't compete with the boot
+  // critical path. setTimeout is the universal fallback.
   (function prewarmLazyFragments() {
     if (typeof window === 'undefined' || !window.FragmentLoader) return;
     var FRAGMENTS_TO_WARM = ['logic-tuner', 'all-gear-manager', 'map-view'];
@@ -800,7 +808,39 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
  
 </script>
+<!--
+  Phase 51 PR-N3: shared-modal core extracted to ESM (js/shared-modal/core.mjs).
+  The 5 inter-connected public functions of the shared-modal subsystem
+  (Phase 50 PR-N) now live at the canonical source-of-truth module:
+    • globalRenderSharedModal(opts)   — pure fn, returns overlay+card HTML.
+    • globalShowSharedModal(opts)    — mounts to live DOM, focus-trap +
+                                       live-prune stack + delegated click.
+    • globalCloseSharedModal(id)     — idempotent close-by-id.
+    • globalCloseTopmostModal()      — close top-of-stack with legacy fallback.
+    • globalSetModalSaveState(id, state) — save-badge data-state flipper.
+  Plus the no-underscore escape helpers `escapeHtml` / `escapeAttr` exposed
+  on window for cross-file callers (Component_GearEditDialog.html etc.).
 
+  Module-load contract (PR-N2-style lean fallback, but with a richer warn
+  because shared-modal has ~47 inline call sites globally — see js/shared-
+  modal/core.mjs JSDoc "Lean-fallback rationale" for the trade-off):
+    ✅ Normal path: ESM module loads → Object.assign(window, {...}) attaches
+       the 5 funcs to window BEFORE any user click. The ~47 inline-onclick
+       siblings resolve by literal name as before (no `import` needed).
+    ⚠️  Module-load failure path: this DOMContentLoaded-guarded check fires
+       once deferred modules have had their chance. If any of the 5 globals
+       is missing, a console.warn surfaces the affected subsystem name.
+       Callers with typeof guards (Component_GearEditDialog.html:1014/1378)
+       fail-open gracefully; other callers throw "is not a function" —
+       same trade-off PR-N2 chose for the gear-preview overlay.
+
+  Cross-realm contract (iframe parent → child / child → parent): every
+  DOM lookup in the module uses
+    `topDoc = (window.parent && window.parent.document) ? window.parent.document : document`
+  so the same code mounts to the right body regardless of iframe context.
+  Overlay z-index 100050 (inline in core.mjs) keeps shared-modal above
+  legacy webapp-modal (10002) + floating tooltips (99999).
+-->
 <script type="module" src="/js/shared-modal/core.mjs"></script>
 <script>
   /**
@@ -828,10 +868,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
    * the gear-preview overlay.
    */
   window.addEventListener('DOMContentLoaded', function () {
-    
-    
-    
-    
+    // Surface ALL 7 keys the module exports — a partial load (some keys
+    // present, others missing) would otherwise go undetected and produce
+    // confusing downstream ReferenceErrors when a sibling-mounted dialog
+    // clicks through before the missing one resolves.
     const requiredKeys = [
       'globalRenderSharedModal', 'globalShowSharedModal', 'globalCloseSharedModal',
       'globalCloseTopmostModal', 'globalSetModalSaveState', 'escapeHtml', 'escapeAttr'
@@ -849,18 +889,18 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   });
 
   function globalShowConfirmDialog(iconHtml, title, message, cancelText, confirmText, confirmBtnBg, onConfirmCallbackName) {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    // Idempotent stable id is checked BEFORE the inline onclick handlers
+    // are wired (openLazySharedModal above also uses a stable modal id
+    // first). The inline onclick handlers reference the modal-specific
+    // id so a confirm dialog stacked over another shared-modal pops only
+    // itself (not the underlying modal).
+    // Phase 51 PR-N4 fix: removed the orphan `&lt;\/script>` tag that was
+    // previously wedged between the DOMContentLoaded listener and the
+    // start of this function — parse5 in the user's render tool was
+    // tripping on JS operator `&lt;` chars (e.g. `length &lt; 6` inside the
+    // password handler further down) that follow loose JS without a
+    // wrapping `&lt;script>` block. The fix is a 1-line deletion; all
+    // body code below stays inside the same script block.
     const id = 'smc-confirm-dialog';
     globalShowSharedModal({
       id: id,
@@ -882,9 +922,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalShowConfirmDialog = globalShowConfirmDialog;
 
   function globalShowCalendarAuthModal(authUrl, message) {
-    
-    
-    
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. The grant-access link opens the OAuth flow in a
+    // new tab and closes the modal; the Maybe-Later button just closes.
     const id = 'smc-calendar-auth';
     const authHtml = `
     <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
@@ -910,10 +950,10 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
   function globalLogout() {
-    
-    
+    // The actual sign-out work — invoked from the branded confirmation modal
+    // (or the native fallback if the modal helper isn't loaded yet).
     const runLogout = () => {
-      
+      // Clear all local storage and IndexedDB
       localStorage.clear();
       try {
         indexedDB.deleteDatabase('GearDataDB');
@@ -921,28 +961,28 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         console.warn("Failed to delete IndexedDB:", e);
       }
 
-      
+      // Call server logout endpoint
       fetch('/api/auth/logout', { method: 'POST' })
         .then(() => {
-          
-          
-          
+          // Redirect to the login page (the established post-logout destination
+          // in this codebase). The marketing landing page (/landing.html) is
+          // not served on the GAS deployment and failed for signed-out users.
           window.location.href = '/';
         })
         .catch(err => {
           console.error('Logout error:', err);
-          
+          // Still redirect even if server call fails
           window.location.href = '/login.html';
         });
     };
 
-    
-    
-    
+    // Slim, neutral-styled sign-out confirmation modal. Separate from the
+    // destructive-styled `globalShowDeleteConfirmModal` because sign-out
+    // is a standard action, not a data-deletion event.
     if (typeof window.globalShowSignOutConfirmModal === 'function') {
       window.globalShowSignOutConfirmModal(runLogout);
     } else if (typeof window.globalShowDeleteConfirmModal === 'function') {
-      
+      // Fallback if the dedicated sign-out modal hasn't loaded yet.
       window.globalShowDeleteConfirmModal({
         title: 'Sign out?',
         message: "You'll need to sign back in to access your trips, gear lists, and crew data.",
@@ -950,7 +990,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         onConfirm: runLogout
       });
     } else {
-      
+      // Last-resort native fallback.
       if (!confirm("Are you sure you want to sign out?")) return;
       runLogout();
     }
@@ -960,32 +1000,32 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   function globalUpdateUserAvatar() {
     if (typeof window.globalRosterService === 'undefined') return;
     const mainMember = window.globalRosterService.getExplorers()[0];
-    
-    
-    
-    
-    
-    
-    
-    
+    // Read tier + dev-flag once per pass so every avatar keeps both badges in sync.
+    // 'pro' => amber PRO pill anchored top-right (negative offsets so it overlaps
+    //          the avatar edge and stays visible on any background).
+    // 'dev' => purple DEV pill anchored bottom-LEFT. PRO sits at top-right
+    //          and the dashboard pulse-dot sits at top-left of the parent,
+    //          so bottom-left is the only corner left for a 2nd pill that
+    //          doesn't overlap either. Both pills can co-exist on the same
+    //          avatar (e.g. a Pro+Dev user) without geometric conflict.
     const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
     const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const proPillHtml = userPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
       : '';
-    
-    
-    
-    
-    
-    
+    // Phase 45 PR-N: DEV pill (purple, bottom-left). Mirrors the PRO pill
+    // shape and z-index so both read as part of the same status system.
+    // White text on the purple gradient keeps the WCAG-AA contrast ratio
+    // at 4.5:1+ against the dark surface. pointer-events: none so a click
+    // on the pill never intercepts the parent's click handler (e.g.
+    // dashboard user-pill that opens the global menu).
     const devPillHtml = userDev
       ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`
       : '';
-    
-    
-    
-    
+    // Order: DEV first, then PRO. Both prepend to innerHTML so the avatar
+    // image (background-image) renders behind them. PRO's z-index is the
+    // same as DEV's (3) but the order doesn't matter for stacking since
+    // they sit in opposite corners.
     const pillsHtml = devPillHtml + proPillHtml;
     if (mainMember) {
       const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
@@ -1012,19 +1052,19 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalUpdateUserAvatar = globalUpdateUserAvatar;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // Phase 45 PR-N: Canonical DEV gate. Mirrors globalGetUserTier()'s
+  // defensive style: returns false on any missing source rather than
+  // throwing, so a future refactor that drops the dev flag from
+  // /api/auth/check (or a logout that clears window.__userIdentity) never
+  // raises a TypeError in a UI render path. Lookup ladder:
+  //   1. window.__userIdentity.isDeveloper (set by globalUpdateUserInfo on
+  //      successful /api/auth/check).
+  //   2. window.currentUser.isDeveloper (canonical signal used by
+  //      Client_System.html's error overlay + Component_Error.html).
+  //   3. window.__developerEnvApiKeysIsDev (set by
+  //      globalFetchDeveloperEnvApiKeys when the env-keys fetch
+  //      resolves; catches the race where user-info hasn't populated
+  //      __userIdentity yet but the dev-flag has been observed).
   function globalIsUserDeveloper() {
     try {
       if (window.__userIdentity && window.__userIdentity.isDeveloper) return true;
@@ -1059,19 +1099,19 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
 
-  
-  
-  
-  
-  
-  
-  
-  
+  // Phase 45 PR-N: Toggle the DEV badge on every visible avatar in place
+  // — parallel helper to globalApplyProBadgeToAvatars. Adds the purple
+  // DEV pill to the bottom-left corner when the user is a developer,
+  // removes it when they aren't. Called by the future "Developer Tools"
+  // menu handler (and any other code path that needs to refresh the dev
+  // badge without rebuilding the whole avatar). Idempotent: re-running
+  // on an avatar that already has the pill is a no-op (the .user-avatar-dev-pill
+  // child lookup fails and the !isDev branch deletes the existing pill).
   function globalApplyDevBadgeToAvatars() {
     const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
-    
-    
-    
+    // Same shape as the PRO pill HTML but with the purple DEV gradient
+    // and white text for contrast. Anchored bottom-left so it never
+    // collides with the top-right PRO pill or the top-left pulse-dot.
     const pillHtml = `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`;
     document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
       const pill = el.querySelector(':scope > .user-avatar-dev-pill');
@@ -1084,76 +1124,76 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalApplyDevBadgeToAvatars = globalApplyDevBadgeToAvatars;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
+  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
+  // the in-app map's ORS foot-hiking routing can fall back to the
+  // developer's shared env value when no localStorage key is set.
+  //
+  // Idempotent / promise-cached: only one /api/auth/api-keys request is
+  // ever in flight, regardless of how many callers race against boot
+  // (module load, user-info refresh, opportunistic re-fetch). The
+  // promise resolves once; later callers receive the same cached value.
+  //
+  // Fired at module load (further down in this file) so the cache is
+  // warm before any user can click 🗺️. If unauthenticated at boot the
+  // request 302-redirects to /login.html and the catch populates the
+  // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
+  // success handler below then refills it.
   function globalFetchDeveloperEnvApiKeys() {
     if (typeof fetch !== 'function') return Promise.resolve({});
-    
-    
-    
-    
-    
-    
-    
+    // Coalesce concurrent in-flight calls so a module-load fire + a
+    // same-tick post-login fire share one network round-trip. Once
+    // the promise settles we NULL the cached promise so subsequent
+    // calls fire fresh — but we ALSO track `isDeveloper` at
+    // resolve-time so globalUpdateUserInfo's re-fire can skip the
+    // round-trip when the dev flag hasn't changed (e.g. menu-open
+    // pings from globalApplyPlugins that ask "is user still dev?").
     if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
       return window.__developerEnvApiKeysPromise;
     }
     window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
       .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
       .then(d => {
-        
-        
-        
-        
-        
-        
+        // Phase 45 PR-N (review-tweaked) — generation guard. If
+        // globalClearDeveloperCache was called WHILE this fetch was
+        // in flight, the generation counter will have advanced. Skip
+        // the cache write so the cleared state is preserved; the next
+        // call to globalFetchDeveloperEnvApiKeys() will fire a fresh
+        // fetch with a higher generation and populate the cache.
         const currentGen = window.__developerEnvApiKeysFetchGeneration || 0;
         if (d && d.__fetchGeneration !== undefined && d.__fetchGeneration !== currentGen) {
           return {}; // Stale resolution — discard silently.
         }
         const isDev = !!(d && d.isDeveloper);
         const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
-        
-        
+        // Re-check the generation one more time AFTER parsing JSON so
+        // a clear-then-fire-during-parse race is also caught.
         if ((window.__developerEnvApiKeysFetchGeneration || 0) !== currentGen) {
           return {};
         }
         window.__developerEnvApiKeys = devKeys;
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
+        // Track the dev flag alongside the cache so the calling code
+        // can compare and skip a re-fire when nothing relevant has
+        // changed. We deliberately don't include `user.id` in this
+        // comparison — /api/auth/api-keys doesn't return the user
+        // document, and the flag flip covers the dev→non-dev and
+        // non-dev→dev transitions we're protecting against.
+        //
+        // Source-domain-only race note: the flag transitions through
+        // `undefined (pre-resolve) → false (unauth catch settled) →
+        // true (authed response)`. globalUpdateUserInfo reads the
+        // current value with `!!window.__developerEnvApiKeysIsDev`,
+        // so any undefined→false or false→true flip in the cache is
+        // a guaranteed re-fire (since the gate compares against the
+        // current user.devFlag). Coalescing on the in-flight Promise
+        // keeps concurrent calls to one round-trip.
         window.__developerEnvApiKeysIsDev = isDev;
         window.__developerEnvApiKeysPromise = null;
         return devKeys;
       })
       .catch(() => {
-        
-        
+        // Same generation guard on the catch path so a cleared cache
+        // stays cleared even if the in-flight fetch fails.
         if ((window.__developerEnvApiKeysFetchGeneration || 0) !==
             (window.__developerEnvApiKeysFetchGeneration || 0)) {
           return {};
@@ -1166,25 +1206,25 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     return window.__developerEnvApiKeysPromise;
   }
   window.globalFetchDeveloperEnvApiKeys = globalFetchDeveloperEnvApiKeys;
-  
-  
-  
+  // Kick off at script-load time so the dev fallback is ready before
+  // any user interaction. The helper itself short-circuits when fetch
+  // isn't a function, so no defensive wrapper is needed here.
   globalFetchDeveloperEnvApiKeys();
 
   function globalUpdateUserInfo() {
-    
-    
-    
-    
+    // Fetch user info from server
+    // (`devEnvKeys` cache is also repopulated in the success handler
+    // below via globalFetchDeveloperEnvApiKeys — that call is the
+    // idem-potent helper that fires once at module load time too.)
     fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
         if (data.authenticated && data.user) {
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
-          
-          
-          
+          // Cache identity for components that need to render a user chip
+          // (e.g. Component_Preferences.html's User Identity Header) without
+          // round-tripping /api/auth/check. Sync displays only, no auth here.
           window.__userIdentity = {
             displayName: user.displayName || user.username || 'User',
             email: user.email || '',
@@ -1196,14 +1236,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             isDeveloper: !!user.isDeveloper
           };
 
-          
+          // Initialise crew list with user's name if empty
           if (!localStorage.getItem('crew_explorers_list')) {
             const userName = user.displayName || user.username || 'Explorer 1';
             const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
             localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
           }
 
-          
+          // Update dashboard user info
           const userInfoDisplay = document.getElementById('user-info-display');
           const userAvatar = document.getElementById('user-avatar');
           const userName = document.getElementById('user-name');
@@ -1214,7 +1254,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             if (userName) userName.textContent = user.displayName || user.username || 'User';
           }
 
-          
+          // Update header user info (both setup and main headers)
           document.querySelectorAll('.header-user-info-container').forEach(container => {
             container.style.display = 'flex';
             const avatar = container.querySelector('.header-user-avatar');
@@ -1227,7 +1267,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
           const mainGear = document.getElementById('main-header-gear');
           if (mainGear) mainGear.style.display = 'none';
 
-          
+          // Update system options menu user info
           const menuUserInfo = document.getElementById('menu-user-info');
           const menuUserAvatar = document.getElementById('menu-user-avatar');
           const menuUserName = document.getElementById('menu-user-name');
@@ -1244,18 +1284,18 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             adminSec.style.display = user.isDeveloper ? 'block' : 'none';
           }
 
-          
+          // Apply avatar settings
           window.globalUpdateUserAvatar();
 
           if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
 
-          
-          
-          
-          
-          
-          
-          
+          // Repopulate the developer-only env API keys cache now that we
+          // know the user is authenticated and what their developer flag
+          // is. Use the cache's `isDeveloper` snapshot to skip the
+          // round-trip when the dev flag hasn't changed (e.g. menu-open
+          // pings). Only the dev→non-dev boundary forces a refresh —
+          // important because a stale dev cache otherwise leaks across
+          // logout/login.
           const devFlagNow = !!user.isDeveloper;
           const devFlagCached = !!window.__developerEnvApiKeysIsDev;
           if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
@@ -1285,11 +1325,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
-    
-    
-    
-    
-    
+    // Engine Rules counter: prefer the server-provided count (authoritative)
+    // from getUserProfileStats().engineRulesCount. Mirror it back into the
+    // legacy localStorage cache so offline reads + render() paths stay in
+    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
+    // hint when the user has never opened Pack Optimiser.
     let rulesCount;
     let rulesSource;
     if (typeof stats.engineRulesCount === 'number') {
@@ -1335,7 +1375,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const userName = document.getElementById('menu-user-name')?.textContent || 'User';
     const userEmail = document.getElementById('menu-user-email')?.textContent || '';
 
-    
+    // Fetch verification status from /api/auth/check
     let isEmailVerified = true;
     let isGoogleUser = false;
     try {
@@ -1353,7 +1393,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
          </div>`
       : '');
 
-    
+    // Get lead explorer avatar and emoji
     let imgUrl = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
     let userIcon = '👤';
     if (typeof window.globalRosterService !== 'undefined') {
@@ -1365,25 +1405,25 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       }
     }
 
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    // Phase 35 PR-N: Tier-aware PRO pill on the #profile-user-avatar.
+    // Mirror the pattern Component_UserProfile.html uses so the badge
+    // appears on the user-profile modal in BOTH canonical (this file,
+    // Client_Modals.html) and the parallel Component_UserProfile.html
+    // definitions. Previously the canonical version built the
+    // #profile-user-avatar innerHTML WITHOUT the inline pill and the
+    // parallel definition lost the load-order race, so the badge
+    // silently disappeared from the modal even when the user was pro.
+    //
+    // Gate mirrors Client_Modals.html's globalUpdateUserAvatar and
+    // Component_Preferences.html's isUserPro — every pro-gate in the
+    // app sources from window.globalGetUserTier (defined in
+    // Component_PluginsManager.html). A defensive typeof check guards
+    // against the helper loading AFTER this modal opens in any future
+    // include-order reshuffle.
     const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
-    
-    
-    
+    // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
+    // because the profile avatar is 56px tall (vs 28px for the dashboard
+    // pill), so the pill is the natural focal point of the header.
     const profileUserIsDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     const profileProPillHtml = profileUserIsPro
       ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>`
@@ -1395,7 +1435,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const profileHtml = `
   <div style="padding: 20px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
 
-    
+    <!-- User Identity Header -->
     <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
       <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
         ${profileDevPillHtml}${profileProPillHtml}
@@ -1409,14 +1449,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     ${verificationBanner}
 
-    
+    <!-- Stats Overview Heading Row (Fixed Single-Row Layout) -->
     <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
       <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
         📊 STATS OVERVIEW
       </span>
     </div>
 
-    
+    <!-- Stats Container Grid -->
     <div id="stats-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
       <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px 20px; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">
         <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0; margin: 0;"></span>
@@ -1424,14 +1464,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       </div>
     </div>
 
-    
+    <!-- Primary Action -->
     <div style="margin-bottom: 16px;">
       <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
 
-    
+    <!-- Account Settings Section -->
     <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">
   <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
     ⚙️ ACCOUNT SETTINGS
@@ -1464,7 +1504,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   </button>
 </div>
 
-  
+  <!-- Focused Account Action Overlay -->
   <div id="profile-action-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:20000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div id="profile-action-panel" style="background:linear-gradient(135deg,#1a1f35,#0f1225); border:1px solid rgba(52,152,219,0.25); border-radius:16px; padding:24px; max-width:370px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.7); animation: slideUpFade 0.25s ease;">
       <button onclick="window.globalCloseAccountDialog()" style="position:absolute;top:12px;right:14px;background:none;border:none;color:#667;font-size:20px;cursor:pointer;line-height:1;transition:color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
@@ -1486,23 +1526,23 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       bodyHtml: profileHtml
     });
 
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    // Phase 35 PR-N: safety-net re-application of the PRO pill. The
+    // modal render happens synchronously inside globalShowWebAppModal
+    // (useIframe=false), so #profile-user-avatar exists in the DOM by
+    // the time this line runs. globalUpdateUserAvatar() — defined
+    // elsewhere in this same file at globalUpdateUserAvatar — runs
+    // on user-info refresh and would replace innerHTML, wiping the
+    // inline pill we just injected. The targeted toggle helper
+    // (globalApplyProBadgeToAvatars) only touches the
+    // .user-avatar-pro-pill child and never disturbs the avatar image
+    // or icon, so it's safe to invoke once more as a last-mile guard.
+    //
+    // Phase 45 PR-N: same safety net for the DEV pill via
+    // globalApplyDevBadgeToAvatars. Both helpers run unconditionally —
+    // they only act on the children they're responsible for, so a
+    // non-pro/non-dev user costs nothing extra. The pair is the
+    // load-order-resilient way to ensure the profile modal always
+    // reflects the current dev+pro state.
     if (typeof window.globalApplyProBadgeToAvatars === 'function') {
       window.globalApplyProBadgeToAvatars();
     }
@@ -1510,7 +1550,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       window.globalApplyDevBadgeToAvatars();
     }
 
-    
+    // Asynchronously fetch stats in the background without blocking the modal
     window.API.rpc('getUserProfileStats')
       .then(stats => {
         window._cachedProfileStats = stats;
@@ -1676,8 +1716,8 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
         if (btn) btn.disabled = false;
         if (status === 200) {
           if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
-          
-          
+          // Redirect to login (post-logout destination). /landing.html is the
+          // marketing page and is not served on the GAS deployment.
           setTimeout(() => { window.location.href = '/login.html'; }, 1500);
         } else {
           if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
@@ -1730,16 +1770,16 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalHandleSendFeedback = globalHandleSendFeedback;
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  // ════════════════════════════════════════════════════════════════════════════
+  // DEVELOPER TOOLS (Phase 45 PR-N)
+  // ════════════════════════════════════════════════════════════════════════════
+  // Developer-only diagnostic panel: shows the cached dev-flag, env-keys
+  // cache, raw /api/auth/check response, and quick actions for clearing /
+  // refreshing the dev cache. The menu button that opens this lives in
+  // Component_SystemOptions.html's #menu-admin-section (display:none when
+  // !isDeveloper). The function itself re-checks globalIsUserDeveloper() as
+  // defense in depth so a direct call from a non-dev user never reaches the
+  // modal contents.
   function globalOpenDeveloperToolsModal() {
     if (typeof globalIsUserDeveloper === 'function' && !globalIsUserDeveloper()) {
       if (typeof globalShowToast === 'function') {
@@ -1752,9 +1792,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const currentUser = window.currentUser || {};
     const devKeys = window.__developerEnvApiKeys || {};
     const devKeysNames = Object.keys(devKeys);
-    
-    
-    
+    // Masked listing of env keys — never reveal the actual values (they're
+    // sensitive shared secrets, not user-controlled). Showing the prefix is
+    // enough for the developer to confirm a key is configured.
     const keysListHtml = devKeysNames.length === 0
       ? '<div style="color: #888; font-size: 11px; padding: 8px 0;">No env keys cached yet — click "Refresh Dev Status" to populate.</div>'
       : devKeysNames.map(function (name) {
@@ -1772,7 +1812,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     const userTierDisplay = (userInfo && userInfo.tier) || 'unknown';
     const html = '' +
       '<div style="padding: 20px; color: #f1f2f6; font-family: system-ui, -apple-system, sans-serif;">' +
-        
+        // Header banner — purple gradient mirrors the DEV pill, signals scope.
         '<div style="background: linear-gradient(135deg, rgba(155, 89, 182, 0.15), rgba(108, 92, 231, 0.08)); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 20px;">' +
           '<div style="display: flex; align-items: center; gap: 12px;">' +
             '<div style="font-size: 32px;">🛠️</div>' +
@@ -1783,7 +1823,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             '<div style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 4px 8px; border-radius: 6px; letter-spacing: 0.5px;">DEV</div>' +
           '</div>' +
         '</div>' +
-        
+        // Cached identity block — read-only snapshot of the dev-flag ladder.
         '<div style="margin-bottom: 18px;">' +
           '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🔐 Cached Identity</div>' +
           '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.6;">' +
@@ -1793,14 +1833,14 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             '<div><span style="color: #888;">email:</span> <span style="color: #ccc;">' + userEmailDisplay + '</span></div>' +
           '</div>' +
         '</div>' +
-        
+        // Env keys cache — masked values, counts at a glance.
         '<div style="margin-bottom: 18px;">' +
           '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🗝️ Env API Keys Cache (' + devKeysNames.length + ')</div>' +
           '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 4px 12px;">' +
             keysListHtml +
           '</div>' +
         '</div>' +
-        
+        // Quick actions — clear cache + refresh status.
         '<div style="margin-bottom: 18px;">' +
           '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">⚡ Quick Actions</div>' +
           '<div style="display: flex; flex-direction: column; gap: 8px;">' +
@@ -1812,7 +1852,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
             '</button>' +
           '</div>' +
         '</div>' +
-        
+        // Raw /api/auth/check response — pre-printed for debugging.
         '<div>' +
           '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">📋 Raw /api/auth/check Response</div>' +
           '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
@@ -1824,9 +1864,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       title: 'DEVELOPER TOOLS',
       bodyHtml: html
     });
-    
-    
-    
+    // Fetch and render the raw /api/auth/check response asynchronously.
+    // Catches any error so a non-dev user (who somehow reached the modal)
+    // never sees a thrown exception in the toast.
     fetch('/api/auth/check').then(function (r) { return r && typeof r.json === 'function' ? r.json() : {}; }).then(function (d) {
       const el = document.getElementById('dev-tools-check-response');
       if (el) el.textContent = JSON.stringify(d, null, 2);
@@ -1837,9 +1877,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalOpenDeveloperToolsModal = globalOpenDeveloperToolsModal;
 
-  
-  
-  
+  // Phase 45 PR-N: Clear dev cache helper — nulls the env-keys cache, the
+  // dev-flag snapshot, and the in-flight promise guard. The next call to
+  // globalFetchDeveloperEnvApiKeys() will re-populate from the server.
   function globalClearDeveloperCache() {
     window.__developerEnvApiKeys = {};
     window.__developerEnvApiKeysIsDev = false;
@@ -1850,15 +1890,15 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
   }
   window.globalClearDeveloperCache = globalClearDeveloperCache;
 
-  
-  
-  
-  
-  
+  // Phase 45 PR-N: Re-fetch /api/auth/check + /api/auth/api-keys to refresh
+  // the dev flag snapshot, then update the avatar (so the DEV pill appears
+  // or disappears in real time). Re-opens the modal so the user sees fresh
+  // data without a full page reload. Catches errors so a failed refresh
+  // never leaves the modal in a half-open state.
   async function globalRefreshDeveloperStatus() {
     try {
-      
-      
+      // Bust the in-flight promise guard so globalFetchDeveloperEnvApiKeys
+      // re-fires.
       window.__developerEnvApiKeysPromise = null;
       if (typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
         await window.globalFetchDeveloperEnvApiKeys();
@@ -1945,11 +1985,11 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     topDoc.body.appendChild(overlay);
 
-    
+    // Focus the cancel button by default (safer than focusing confirm)
     const cancelBtn = overlay.querySelector('#signout-cancel-btn');
     if (cancelBtn) setTimeout(() => cancelBtn.focus(), 50);
 
-    
+    // Wire up buttons
     const close = () => {
       overlay.remove();
       document.removeEventListener('keydown', onKey);
@@ -1960,12 +2000,12 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       if (typeof onConfirm === 'function') onConfirm();
     };
 
-    
+    // Close on backdrop click
     overlay.onclick = (e) => {
       if (e.target === overlay) close();
     };
 
-    
+    // Close on Escape
     const onKey = (e) => {
       if (e.key === 'Escape') close();
     };
@@ -2038,9 +2078,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
 
     topDoc.body.appendChild(overlay);
 
-    
-    
-    
+    // Focus the "Continue" button by default to avoid highlighting a
+    // destructive action that leads to a downgrade. Users who want
+    // Add Key can Tab once to reach it.
     const continueBtn = overlay.querySelector('#missing-api-key-continue-btn');
     if (continueBtn) setTimeout(() => continueBtn.focus(), 50);
 
@@ -2060,9 +2100,9 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
       };
     }
 
-    
-    
-    
+    // Backdrop click falls back to "Continue" (safer than blocking the
+    // user on a stray tap). The user can always re-trigger the gate
+    // by reloading / recomputing.
     overlay.onclick = (e) => {
       if (e.target === overlay) {
         close();

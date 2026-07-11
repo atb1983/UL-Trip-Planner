@@ -5,20 +5,48 @@
   <meta charset="UTF-8">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
-  
+  <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Outfit is for accent typography. Pre-parallel with Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/Outfit-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  
+  <!-- Phase 46 9.3.A: warm-cache the 3 heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
   <link rel="preload" href="/fragments/logic-tuner.html" as="fetch" crossorigin="anonymous">
   <link rel="preload" href="/fragments/all-gear-manager.html" as="fetch" crossorigin="anonymous">
   <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
-  
+  <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE Styles.html so the very
+     first paint already has theme tokens + body bg + base font, eliminating the
+     ~200-400ms white-on-white flash while Styles.html's 110KB rule set parses.
+     Only the truly pre-Styles.html selectors are extracted (theme :root vars,
+     box-sizing reset, html/body bg+font, html min-height for full-viewport
+     bg). The 9.3.D font preloads above ensure @font-face resolves from cache,
+     so first paint picks Inter and Outfit (no FOIT). The bulk (~110KB of
+     cards/modals/animations/themes) stays in Styles.html. Cost: ~700 bytes
+     of inline-block bloat in &lt;head>. Benefit: no theme-token FOUC. See
+     §9.4 acceptance metrics.
+
+     MAINTAINABILITY: the values below are a SUBSET of Styles.html's `:root`
+     + `*` + `body` rules (see Styles.html's "Theme Tokens" section near the
+     top of its &lt;style> block for the canonical source — marked
+     `PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE`). Styles.html overrides this
+     block at body-parse (~200-400ms later) with the same or more specific
+     values, so visual diff at frame N>1 is nil. If theme tokens change in
+     Styles.html, mirror the change here OR land the build-pipeline
+     auto-extraction pattern (server/build-legacy-pipeline.js) that emits
+     the marked section inline.
+     The font-family here intentionally matches Styles.html's first body
+     rule fallback chain (NO 'Inter' first) so the 9.3.D preload benefit
+     doesn't disappear at body-parse. Inter is still primary for
+     shared-modal chrome (see Styles.html's .shared-modal-card rule). -->
   <style>
     :root { --bg: #0b0f19; --card: #111a2e; --accent: #3b82f6; --text: #f3f4f6; --border: rgba(59, 130, 246, 0.25); --sun: hsl(45, 80%, 55%); --sky-extract: hsl(220, 65%, 45%); }
     *, *::before, *::after { box-sizing: border-box; }
     html, body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; min-height: 100%; }
   </style>
-  
+  <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of &lt;head> so the first
+     paint shows the spinner without a 200-400ms FOUC window while Styles.html
+     parses. The .hidden { display: none !important; } rule lives in this inline
+     block (BEFORE Styles.html's &lt;style>) so it survives a Styles.html parse
+     race. Order in &lt;head> for 9.3.D + 9.3.B: 9.3.B critical-CSS subset →
+     9.3.D loader CSS → Styles.html include (parsed last). -->
   <style>
     .mini-spinner { position: absolute; top: 15px; right: 15px; z-index: 100; width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.08); border-top-color: #3498db; border-radius: 50%; animation: spin 0.8s linear infinite; }
     .hidden { display: none !important; }
@@ -3410,7 +3438,14 @@ body {
     }
 .live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n</style>
 
-  
+  <!-- Inlined via GAS include() (NOT external &lt;script src="/...">) so Firefox
+       DevTools does not try to resolve a source-map URL on a script that
+       resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
+       The explicit `.js` extension here is REQUIRED: GAS's HtmlService
+       include() helper falls back to `&lt;name>.html` when no extension is
+       supplied, but only `ApiKeyManager.js` / `PluginsPresenter.js` exist
+       in the project (no .html wrappers). Omitting the extension triggers
+       `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script>
   /**
  * ApiKeyManager — minimal backward-compat shim.
@@ -3719,8 +3754,8 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
 
 <body>
   <script>
-    
-    
+    // Configuration constants for local Node.js development
+    // Note: When deployed to Google Apps Script, these values are injected via &lt; ?= ? > scriptlet tags.
     const APP_CONFIG = { SCORE_THRESHOLDS: {} };
     const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
     const THEME = {
@@ -3742,7 +3777,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
     const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
     const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
     const CLIENT_VERSION_ID = "local-dev";
-    
+    // Client-side constants for sleep modes
     const SLEEP_MODE_ULTRALIGHT = 'ultralight';
     const SLEEP_MODE_COMFORT = 'comfort';
   </script>
@@ -3808,7 +3843,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
 </div>
 
 
-  
+  <!-- Email Verification Banner -->
   <div id="email-verification-banner" class="hidden"
     style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
     <div style="font-size: 13px; font-weight: 500;">
@@ -13177,9 +13212,20 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     </div>
   </div>
 
-  
+  <!-- ── Lazy-loaded fragment mount points ──────────────────────────────────
+       The 3 heavy components (Logic Tuner, All Gear Manager, Map View) are
+       built as separate /public/fragments/&lt;id>.html files and fetched on
+       first use by Client_Modals.html's FragmentLoader. The build script
+       (server/build-html.js) inserts `&lt;div id="map-view-mount">` here
+       when it strips Component_MapView's include — that's the static
+       parent FragmentLoader.mount('map-view', 'map-view-mount') needs
+       for the map's modal markup. Logic Tuner and All Gear Manager are
+       JS-only fragments, so the build script strips their includes
+       without replacement (their callers create the mount div in
+       modal-body at open time).
+  -->
 
-  
+  <!-- Full-Screen Sky Timeline Overlay -->
   <div id="sky-timeline-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -13187,12 +13233,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <span class="modal-close" onclick="globalToggleSkyTimelineFullScreen()">✖️</span>
       </div>
       <div id="fullscreen-sky-timeline-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        
+        <!-- Sky Timeline content will be moved here -->
       </div>
     </div>
   </div>
 
-  
+  <!-- Full-Screen Trends Overlay -->
   <div id="trends-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -13200,12 +13246,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <span class="modal-close" onclick="globalToggleTrendsFullScreen()">✖️</span>
       </div>
       <div id="fullscreen-trends-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        
+        <!-- Trends content will be moved here -->
       </div>
     </div>
   </div>
 
-  
+  <!-- Full-Screen Temperature Graph Overlay -->
   <div id="temperature-graph-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -13213,12 +13259,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'temperature')">✖️</span>
       </div>
       <div id="fullscreen-temperature-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        
+        <!-- Temperature graph content will be moved here -->
       </div>
     </div>
   </div>
 
-  
+  <!-- Full-Screen Rain Graph Overlay -->
   <div id="rain-graph-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -13226,12 +13272,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'rain')">✖️</span>
       </div>
       <div id="fullscreen-rain-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        
+        <!-- Rain graph content will be moved here -->
       </div>
     </div>
   </div>
 
-  
+  <!-- Full-Screen Wind Graph Overlay -->
   <div id="wind-graph-fullscreen-overlay" class="modal-overlay hidden">
     <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
       <div class="modal-header">
@@ -13239,12 +13285,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')">✖️</span>
       </div>
       <div id="fullscreen-wind-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        
+        <!-- Wind graph content will be moved here -->
       </div>
     </div>
   </div>
 
-  
+  <!-- CSV Fallback Import Progress Modal -->
   <div id="import-progress-modal" class="modal-overlay hidden" style="z-index: 2000;">
     <div class="modal-content"
       style="max-width: 400px; text-align: center; padding: 30px 24px; background: rgba(15, 15, 15, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px;">
@@ -50430,13 +50476,13 @@ window.process = process;
 
 
   <script>
-      
-      
-      
-      
-      
-      
-      
+      // This logic runs after all includes are loaded.
+      // Emit granular progress so the dashboard loader has live context text
+      // during the very first paint — globalUpdateLoader is queue-safe and
+      // drains any pre-DOM updates once #loader is mounted.
+      // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
+      // Stage 30 ("Checking identity") is set by Onboarding/Onboarding_Handler just before
+      // its server RPC, so we don't double-update here.
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
           globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
@@ -50448,15 +50494,15 @@ window.process = process;
           globalApplyPlugins();
         }
         if (typeof handleFirstRun === 'function') {
-          
-          
-          
-          
-          
-          
-          
-          
-          
+          // Phase 46 9.3.E: defer handleFirstRun() to idle so DOM paint isn't
+          // blocked by the RPC chain (getAccountStatus → showWelcome / applyPreset).
+          // The fallback path is a 50ms setTimeout on browsers without
+          // requestIdleCallback (Safari &lt; 16.4, older mobile). The 2s
+          // timeout option inside requestIdleCallback guarantees the call
+          // isn't deferred past user-perceptible latency — on a packed
+          // main thread, falls back to a normal call within 2s (reviewer
+          // feedback: 5s was too lax; mandatory welcome dialog surfacing
+          // 5s late on a returning user feels like a glitch).
           const runHandleFirstRun = () => {
             if (typeof requestIdleCallback === 'function') {
               requestIdleCallback(handleFirstRun, { timeout: 2000 });
@@ -50478,13 +50524,13 @@ window.process = process;
     function globalRefreshMissionData(forceRefresh = false) {
       const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
 
-      
-      
-      
-      
-      
-      
-      
+      // Guard: never fire a blind RPC. getGearData() requires at least a
+      // cityInput or lat/lon — without it the server's InputValidator throws
+      // "Please enter a destination to fetch the forecast." and the response
+      // comes back as a 200-OK with { error: "..." } that the success path
+      // must then route to the error overlay. Skipping the call entirely when
+      // there's no mission to refresh is cleaner and matches the user mental
+      // model: "refresh" implies something to refresh.
       if (!p || !p.cityInput) {
         console.warn("> [REFRESH] No mission params in localStorage; skipping getGearData() RPC.");
         if (typeof window.globalHideLoader === 'function') {
@@ -50493,7 +50539,7 @@ window.process = process;
         return;
       }
 
-      
+      // Consolidate parameters into a single object to avoid positional argument bugs
       const rpcParams = {
         ...p,
         forceRefresh: forceRefresh,
@@ -50519,11 +50565,11 @@ window.process = process;
 
       window.API.rpc('getGearData', rpcParams)
         .then(res => {
-          
-          
-          
-          
-          
+          // Server-side errors come back as a 200-OK with a formatted error
+          // object (ErrorHandler.format wraps the thrown Error). Detect that
+          // shape here and route to the same error overlay that the failure
+          // handler would, so the loader doesn't get stuck on "Refreshing
+          // context" forever when the server rejects the params.
           if (res && res.error) {
             if (typeof window.globalHandleGlobalError === 'function') {
               window.globalHandleGlobalError(res);
@@ -50533,20 +50579,20 @@ window.process = process;
             return;
           }
 
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
+          // Render via globalDraw (the same renderer used by process() and the
+          // window.load restore path). The previous call site referenced
+          // `globalHandleMissionResult`, which is not defined anywhere in the
+          // codebase — that left the loader stuck on every refresh, regardless
+          // of whether the result was an error or valid data.
+          //
+          // If the user is on the dashboard (step 0), avoid yanking them to
+          // the briefing tab — just refresh the cached result and the summary
+          // card so the dashboard countdowns and metrics update in place.
+          // The loader is hidden here because `updateActiveMissionSummaryCard`
+          // and `globalRefreshDashboardExtras` don't tear it down on their
+          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
+          // anti-flash minimum is bypassed since the user already saw the
+          // "Refreshing context" overlay for the duration of the RPC.
           const step0 = document.getElementById('step-0');
           const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
           if (isOnDashboard) {
@@ -50567,16 +50613,16 @@ window.process = process;
         });
     }
 
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    // Phase 12: removed `globalRefreshExcelStatus` and its window
+    // assignment. The function was a read-only display of the Excel
+    // fallback file's last-sync timestamp in the System Options
+    // menu's footer (the "excel-status-display" span in
+    // Component_SystemOptions.html). The user no longer wants this
+    // surface, and the corresponding `getExcelSyncStatus` RPC was
+    // removed from server/rpc-schemas.js at the same time. The
+    // import flow below (`globalStartImportFlow`) is RETAINED — the
+    // user-facing "Sync from Excel" modal is unrelated to the
+    // read-only status display.
 
     function globalStartImportFlow() {
       const modal = document.getElementById('import-progress-modal');
@@ -50591,7 +50637,7 @@ window.process = process;
       msg.innerText = 'Starting import...';
       closeBtn.classList.add('hidden');
 
-      
+      // Trigger server-side import
       window.API.rpc('importFromExcelFallback')
         .then(res => {
           console.log('Import started on server:', res);
@@ -50601,7 +50647,7 @@ window.process = process;
           closeBtn.classList.remove('hidden');
         });
 
-      
+      // Start polling progress
       let intervalId = setInterval(() => {
         window.API.rpc('getImportProgress')
           .then(status => {
@@ -50613,12 +50659,12 @@ window.process = process;
               if (status.percent === 100) {
                 clearInterval(intervalId);
                 closeBtn.classList.remove('hidden');
-                
-                
-                
-                
-                
-                
+                // Phase 12: removed `window.globalRefreshExcelStatus()` —
+                // the read-only status display it triggered was retired
+                // alongside the `getExcelSyncStatus` RPC. The import
+                // completed successfully; just trigger the mission
+                // refresh to load the new gear list.
+                // If we are on dashboard or plan view, trigger refresh to load new gear list
                 if (typeof window.globalRefreshMissionData === 'function') {
                   window.globalRefreshMissionData();
                 }
@@ -50644,7 +50690,7 @@ window.process = process;
     function globalSelectLocation(name, lat, lon, activity = null, time = null, skipAutoPlan = false) {
       console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
-      
+      // Store coordinates if provided
       if (lat && lon) {
         localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
       }
@@ -50652,21 +50698,21 @@ window.process = process;
         localStorage.setItem('user_location_name', name);
       }
 
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
+      // Update the modern location component input (loc-in) in step 1.
+      // Apply three times to cover the realistic DOM timing windows after
+      // clicking "PLAN" on an inspiration card from the dashboard:
+      //   1. synchronously for an already-mounted input,
+      //   2. on the next animation frame in case globalChangeStep re-mounts
+      //      the input as part of switching to step 1,
+      //   3. ~250ms later in case the post-RPC success handler
+      //      (globalHandleMissionResult) re-renders the input area.
+      // The apply is idempotent: it returns early when the input already
+      // matches the suggested location, so the repeats are essentially free.
       const applyLocationToLocIn = () => {
         const locIn = document.getElementById('loc-in');
         if (!locIn || !name) return;
-        
-        
+        // Round to 4 decimals to avoid floating-point brittleness when the
+        // suggested lat/lon drift by sub-meter amounts across server calls.
         const round4 = n => Math.round(n * 10000) / 10000;
         const alreadyCorrect = locIn.value === name
           && locIn.dataset.resolvedName === name
@@ -50685,15 +50731,15 @@ window.process = process;
       requestAnimationFrame(applyLocationToLocIn);
       setTimeout(applyLocationToLocIn, 250);
 
-      
+      // Also update the legacy city-input if present
       const cityInput = document.getElementById('city-input');
       if (cityInput && name) {
         cityInput.value = name;
       }
 
-      
+      // Automatically set the activity on step 2 if provided
       if (activity && typeof window.globalSetActivity === 'function') {
-        
+        // Reconstruct full activity name with emoji, since globalSetActivity expects e.g. "Hiking 🏔️"
         const activityMap = {
           'Walk': 'Walk 🚶',
           'Hike': 'Hiking 🏔️',
@@ -50707,7 +50753,7 @@ window.process = process;
         window.globalSetActivity(fullActivity);
       }
 
-      
+      // Prefill mission parameters with the selected location
       if (typeof window.globalPreferenceManager !== 'undefined') {
         const currentParams = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
         const updatedParams = {
@@ -50720,7 +50766,7 @@ window.process = process;
         window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
       }
 
-      
+      // Navigate to wizard step 1 (Trip Profile) if not already there
       if (typeof window.globalChangeStep === 'function') {
         const setupView = document.getElementById('setup-view');
         if (setupView) {
@@ -50729,9 +50775,9 @@ window.process = process;
         window.globalChangeStep(1);
         window.globalDisplayMissionCompletedStatus(); // Clear any completion status
 
-        
-        
-        
+        // Focus the location input and scroll it into view so the user lands
+        // right on the field they just set. Mirrors the empty-state basecamp
+        // CTA pattern in Component_Inspiration.html.
         if (skipAutoPlan) {
           setTimeout(() => {
             const locIn = document.getElementById('loc-in');
@@ -50746,12 +50792,12 @@ window.process = process;
         }
       }
 
-      
-      
-      
-      
-      
-      
+      // Trigger mission data refresh with new location. Skipped when the
+      // caller wants to land the user on step 1 of the wizard (e.g. the
+      // inspiration card "PLAN" CTA), because the auto-refresh would
+      // transition to the result view via globalHandleMissionResult and
+      // yank the user away from the wizard before they can confirm the
+      // location.
       if (!skipAutoPlan && typeof window.globalRefreshMissionData === 'function') {
         window.globalRefreshMissionData(true);
       }
@@ -50761,7 +50807,7 @@ window.process = process;
   </script>
 
   <script>
-    
+    // Email verification banner logic
     function showVerificationBanner(isVerified) {
       const banner = document.getElementById('email-verification-banner');
       if (banner) {
@@ -50789,7 +50835,7 @@ window.process = process;
     }
   </script>
 
-  
+  <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
   <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
     style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
   </a>
@@ -50801,7 +50847,17 @@ window.process = process;
       background: rgba(17, 25, 40, 0.85);
     }
   </style>
-  
+  <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
+       Re-binds window.X IF the canonical script failed to load (mid-script syntax
+       error, hot-reload race, network blip), so the remaining 6 unguarded callers
+       (Client_MissionSetup.html:469, SituationReportView.mjs:102,
+       SituationReportPresenter.mjs:327/616/839) don't throw
+       "globalGetWeatherEmoji is not defined". One polyfill-point covers all
+       call sites without per-callsite typeof bloat. Mirrors the canonical
+       behavior 1:1 so the fallback is invisible in normal operation. The
+       re-bind only fires when `typeof window.X !== 'function'`, so the
+       canonical definition (which already assigns the same function to
+       window) is never overwritten when it loaded correctly. -->
   <script>
     if (typeof window.globalGetWeatherEmoji !== 'function') {
       window.globalGetWeatherEmoji = function (condition, isNight, temp) {

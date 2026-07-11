@@ -632,7 +632,7 @@
       font-size: 14px;
       line-height: 1.6;
     }
-    /* FAQ — native <details> elements styled to match the glass-morphism look */
+    /* FAQ — native &lt;details> elements styled to match the glass-morphism look */
     .faq {
       padding: 100px 0;
       border-top: 1px solid var(--border);
@@ -1070,7 +1070,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
   <div class="blob blob-1"></div>
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
-  
+  <!-- Header -->
   <header id="header">
     <div class="container nav-container">
       <a href="#" class="logo">
@@ -1105,7 +1105,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </button>
     </div>
   </header>
-  
+  <!-- Hero Section -->
   <section class="hero" id="home">
     <div class="container hero-grid">
       <div class="hero-content">
@@ -1188,7 +1188,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- Stats Strip — quick social proof between hero and features -->
   <section class="stats-strip">
     <div class="container stats-grid">
       <div class="stat-item">
@@ -1201,7 +1201,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- Features Section -->
   <section class="features" id="features">
     <div class="container">
       <div class="section-header">
@@ -1292,7 +1292,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- How It Works -->
   <section class="how-it-works">
     <div class="container">
       <div class="section-header">
@@ -1321,7 +1321,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- About Us Section -->
   <section class="about" id="about">
     <div class="container about-grid">
       <div class="about-text">
@@ -1357,7 +1357,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- FAQ -->
   <section class="faq">
     <div class="container">
       <div class="section-header">
@@ -1394,7 +1394,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- CTA Section -->
   <section class="cta">
     <div class="container">
       <div class="cta-card">
@@ -1405,14 +1405,14 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
       </div>
     </div>
   </section>
-  
+  <!-- Footer -->
   <footer>
     <div class="container footer-container">
       <a href="#" class="footer-logo">Trip Dialed</a>
       <ul class="footer-links">
         <li><a href="/terms.html" target="_blank">Terms</a></li>
         <li><a href="mailto:support@tripdialed.com">Contact Support</a></li>
-        <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener">☕ Support Us</a></li>
+        <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener">☕ Support Us&lt;/a>&lt;/li>
       </ul>
       <div class="copy">
         &copy; 2026 Trip Dialed. All rights reserved.
@@ -1420,7 +1420,7 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
     </div>
   </footer>
   <script>
-    
+    // Header background change on scroll
     window.addEventListener('scroll', () => {
       const header = document.getElementById('header');
       if (window.scrollY > 50) {
@@ -1429,14 +1429,14 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
         header.classList.remove('scrolled');
       }
     });
-    
+    // Mobile menu toggle
     const menuToggle = document.getElementById('menuToggle');
     const navLinks = document.getElementById('navLinks');
     const navActions = document.getElementById('navActions');
     menuToggle.addEventListener('click', () => {
       navLinks.classList.toggle('active');
       navActions.classList.toggle('active');
-      
+      // Burger icon animation
       const spans = menuToggle.querySelectorAll('span');
       spans[0].style.transform = navLinks.classList.contains('active') ? 'rotate(45deg) translate(5px, 6px)' : 'none';
       spans[1].style.opacity = navLinks.classList.contains('active') ? '0' : '1';

@@ -64,6 +64,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { escapeIncludeDirectivesInComments } from './template-strip-helpers.mjs';
+
 const PROJ_DIR = path.join(import.meta.dirname, '..');
 
 /**
@@ -157,6 +159,18 @@ export function renderTemplate(filename, templateVars = {}, _callStack = new Set
     }
 
     let content = fs.readFileSync(filePath, 'utf8');
+
+    // Comment-aware pre-process pass. Doc comments frequently contain
+    // literal examples of `<?!= include('X'); ?>` scriptlets (e.g. the
+    // JSDoc header in Onboarding/Onboarding_Welcome.html: lines 21-23
+    // that documents Dialog.html's include chain). Without this pass
+    // those example directives match the include regex below and cause
+    // a false self-reference cycle (Dialog → ... → Onboarding_Welcome
+    // → Onboarding_Welcome). HTML-escaping `<` inside comment regions
+    // defeats the regex match while letting the surrounding doc text
+    // survive verbatim so future maintainers can still read the include-
+    // order notes in the bundled output.
+    content = escapeIncludeDirectivesInComments(content);
 
     // Build the effective `with`-scope. globals first (template-resolved
     // shape), templateVars second (per-render shape, overrides).

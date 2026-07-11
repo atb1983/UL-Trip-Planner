@@ -6,6 +6,13 @@
 const fs = require('fs');
 const path = require('path');
 const configLoader = require('./config-loader.mjs');
+// Phase 6a §2.3 cycle-bug fix: the shared comment-aware pre-processor.
+// The function HTML-escapes `<` inside any comment region (HTML,
+// /* */, //) so the include regex below can't match a doc-style example
+// of `<?!= include('X'); ?>`. Replaces the older strip-first strategy
+// which deleted the doc comments outright — see the function's JSDoc for
+// the full rationale + the cycle-bug regression it closed.
+const { escapeIncludeDirectivesInComments } = require('./template-strip-helpers.mjs');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
@@ -385,16 +392,18 @@ function stripHtmlBlockComments(content) {
  * literal `<?!= include(...) ?>` text.
  */
 function resolveIncludes(content, baseDir) {
-  // Strip HTML block comments AND JS line comments BEFORE running the
-  // regex so a documented include reference in a comment (e.g.
-  // back-references in HTML doc-headers OR JSDoc / header notes)
-  // isn't matched as an actual directive. See `stripHtmlBlockComments`
-  // and `stripJsLineComments` for the safety properties. Order
-  // matches lexical nesting: a `<!-- -->` block could legitimately
-  // embed a `// ...` substring, so strip the outer HTML comment
-  // first and the inner JS comment second.
-  content = stripHtmlBlockComments(content);
-  content = stripJsLineComments(content);
+  // Phase 6a §2.3 cycle-bug fix: escape `<` inside any comment region
+  // BEFORE the regex runs so documented include references (e.g. the
+  // JSDoc / HTML-header examples in Onboarding/Onboarding_Welcome.html
+  // lines 21-23 — or any future comment-form example) can't trip the
+  // include detector with a self-referencing cycle. This pass MUTATES
+  // the text (replaces `<` with `&lt;` inside comment regions) rather
+  // than deleting comments outright, so the doc text survives in the
+  // bundle with the scriptlet syntax manged (`&lt;?!= include('Y');`)
+  // — manifestly distinct from a real directive, so the regex skip
+  // is correct, but still readable for future maintainers reading
+  // public/index.html directly.
+  content = escapeIncludeDirectivesInComments(content);
 
   const includeRegex = /<\?!= include\('([^']+)'\); \?>/g;
   let prev = '';
