@@ -95,13 +95,6 @@ export const APP_URLS = {
     WIKIVOYAGE: 'https://en.wikivoyage.org/wiki/Special:Search?search=',
     IP_GEOLOCATION: 'https://api.ipgeolocation.io/ipgeo',
     OPEN_AI: 'https://api.openai.com/v1/chat/completions'
-  },
-  ASSETS: {
-    WEATHER_RAIN: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1200&q=80',
-    WEATHER_CLEAR: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80',
-    WEATHER_CLOUDS: 'https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=1200&q=80',
-    WEATHER_FOG: 'https://images.unsplash.com/photo-1485236715568-ddc5ee6ca227?auto=format&fit=crop&w=1200&q=80',
-    WEATHER_DEFAULT: 'https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=1200&q=80'
   }
 };
 
