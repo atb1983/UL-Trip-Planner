@@ -4,6 +4,37 @@
    * All globally exposed functions are now prefixed with `global`.
    */
 
+  // Phase 6a §10.5 defensive pre-init — Client_Journal.html's
+  // JOURNAL_SECTIONS_CONFIG array (defined immediately below) reads
+  // window.globalUISectionColors 11 times. If Global_Core.html's
+  // assignment (line ~879) hasn't fired yet (rare load-order race
+  // during a deferred boot path), those reads throw "can't access
+  // property 'X' of undefined" and the journal never renders. Same
+  // palette bytes as the canonical definition — overwritten when
+  // Global_Core.html's script-eval runs, identical colors either
+  // way so downstream code isn't affected.
+  if (typeof window.globalUISectionColors === 'undefined') {
+    window.globalUISectionColors = {
+      blue: '#3498db', purple: '#9b59b6', yellow: '#f1c40f', red: '#e74c3c',
+      green: '#2ecc71', orange: '#e67e22', violet: '#8b5cf6', gray: '#95a5a6',
+      darkblue: '#1c4595', darkred: '#c0392b'
+    };
+  }
+
+  // Phase 6a §10.5 defensive pre-init — the bare `globalHandleGlobalError(...)`
+  // Promise-rejection handlers below (line 471 + Client_MissionSetup.html +
+  // Component_LogicTuner fragment) throw ReferenceError if the canonical
+  // definition in Global_Core.html or Client_System.html hasn't run yet
+  // (rare race when an RPC errors before Client_System.html's script
+  // body has evaluated). Stub falls through to window.globalHandleGlobalError
+  // at CALL time, so the canonical impl still wins once it's exported.
+  if (typeof globalHandleGlobalError !== 'function') {
+    globalHandleGlobalError = function defensiveGlobalHandleGlobalError(err) {
+      try { console.error('[defensive] globalHandleGlobalError stub fired (should be rare):', err); } catch (_) {}
+      try { if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err); } catch (_) {}
+    };
+  }
+
   window.currentJournalPhaseIdx = 0;
   window.journalWizardConfig = null;
 
@@ -386,7 +417,28 @@
 
     try {
       const text = await window.API.rpc('getShortAdventureNarrative', draft, lastApiResult);
-      if (text) copyToClipboard(text, "Social summary copied! 📋");
+      if (text) {
+        // Cross-realm ladder — mirrors Component_GearEditDialog.html:588
+        // contract for fragment-mounted dialogs. Phase 6a §10.5
+        // migrated the bare global `copyToClipboard` to
+        // `globalCopyToClipboard`, so this is the canonical pattern
+        // for journal-context calls (parent → self ladder via
+        // window.parent and itself). typeof guard before call
+        // keeps the path silent if a lean-fallback state has lost
+        // the helper elsewhere in the stack.
+        //
+        // Cross-origin iframe safety: a property access on a
+        // cross-origin window.parent throws SecurityError. Wrap the
+        // access in try/catch so the ladder cleanly degrades to
+        // `null` (vs. throwing into the unwrapped caller). Same
+        // shape as Component_LogicTuner.html:588's nested pattern,
+        // upgraded for cross-origin robustness per the round 2
+        // code-review suggestion.
+        let parentCopyFn = null;
+        try { parentCopyFn = window.parent && window.parent.globalCopyToClipboard; } catch (_) { parentCopyFn = null; }
+        const copyFn = window.globalCopyToClipboard || parentCopyFn;
+        if (typeof copyFn === 'function') copyFn(text, "Social summary copied! 📋");
+      }
     } catch (err) {
       console.error('[Journal] getShortAdventureNarrative failed:', err);
     }

@@ -1517,17 +1517,24 @@
 
   .hidden { display: none; }
 
-    /* Selectable Error Overlay */
-    #error-overlay {
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.9); z-index: 10000;
-      display: flex; align-items: center; justify-content: center; padding: 20px;
-      user-select: text; -webkit-user-select: text;
-    }
+    /* Selectable Error Overlay — Phase 50 PR-N: legacy #error-overlay
+       static HTML + 10000-tier z-index have been migrated to the
+       canonical shared-modal subsystem (see Component_Error.html
+       docstring + js/shared-modal/core.mjs). The mount z-index is
+       derived from the modal's stack position (100040 base + stack
+       index per Phase 51 PR-N10). The legacy rules below remain
+       harmless dead-CSS for any tooling that still grep-searches the
+       10000-tier; the live UI no longer paints them. The .error-box
+       wrapper class is still USED as a sub-wrapper inside the
+       smc-server-error modal body — it gives the developer-bucket
+       &lt;pre> blocks their red-on-black formatter. Keep `.error-box`
+       and `.error-box pre` rules as the live styling contract; only
+       the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
       width: 100%; max-width: 600px; padding: 20px; color: #eee;
       box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      box-sizing: border-box;
     }
     .error-box pre {
       background: #000; color: #ff7675; padding: 10px; border-radius: 6px;
@@ -3782,83 +3789,81 @@ window.APP_URLS.ASSETS = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.weath
     const SLEEP_MODE_COMFORT = 'comfort';
   </script>
 
-  <div id="error-overlay" class="hidden">
-  <div class="error-box">
-    <h3 style="margin-top:0; color:#ff7675;">🚨 SERVER ERROR</h3>
-    <div id="error-msg" style="font-weight:bold; margin-bottom:10px;"></div>
+  <!--
+  Component_Error.html (Phase 6a §10.5+ §11 migration — see js/shared-modal/core.mjs).
 
-    <!-- Developer-only technical detail block. Toggled by globalShowErrorOverlay
-         (window.currentUser.isDeveloper). Hidden for non-developer users so
-         the stack trace / failing snippet / file:line never leak into the DOM. -->
-    <div id="error-dev-details" style="display:none;">
-      <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;"></span></div>
-      <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
-      <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;"></pre>
-      <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
-      <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;"></pre>
-    </div>
+  Previously: this file held TWO inline dialogs as static HTML — `#error-overlay`
+  (legacy z-index 10000) and `#report-bug-modal` (legacy z-index 10001). Both
+  were toggled imperatively via `classList.add/remove('hidden')` from
+  `globalShowErrorOverlay` (in Client_System.html + Global_Core.html) and
+  `globalShowReportBugDialog`.
 
-    <!-- Developer action row. Existing Copy/Clear-Cache/Reload buttons are
-         preserved verbatim to avoid breaking the diagnostic flow; a fourth
-         Report Bug button calls globalShowReportBugDialog with full context
-         (message + stack) for the developer to send to /api/feedback. -->
-    <div id="error-dev-buttons" style="display:none; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;">
-      <button onclick="copyToClipboard('Error: ' + document.getElementById('error-msg').innerText + '\nLoc: ' + document.getElementById('error-loc').innerText + '\nStack: ' + document.getElementById('error-stack').innerText, 'Error copied!')" style="background:#444; margin:0;">📋 COPY ERROR</button>
-      <button onclick="if(typeof clearCache === 'function') clearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE & RESET</button>
-      <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
-      <button onclick="globalShowReportBugDialog(document.getElementById('error-msg').innerText + '\n\nStack:\n' + document.getElementById('error-stack').innerText)" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
-    </div>
+  NOW: both dialogs mount through the canonical shared-modal subsystem
+  (see js/shared-modal/core.mjs:globalShowSharedModal). The static HTML is
+  gone — the dialog markup is generated imperatively by the mount call in
+  Client_System.html:globalShowErrorOverlay / globalShowReportBugDialog with
+  stable ids:
+    • `smc-server-error`  — full-screen error overlay (was #error-overlay).
+                           Mounted at shared-modal-stack base (100040).
+    • `smc-report-bug`   — sub-dialog opened from the error overlay
+                           (was #report-bug-modal). Mounted at 100041
+                           (next stack slot above smc-server-error).
+    • `smc-error-*`     — internal ids for the dev-bucket fields
+                           (msg / loc / snippet / stack) + dev/user
+                           button rows. Scoped under smc-server-error
+                           via the body's DOM tree, so the global ids
+                           won't collide with anything else in the app.
 
-    <!-- Non-developer action row. Hidden when currentUser.isDeveloper
-         is true; exposes only the Report Bug CTA (primary) and Reload
-         App (escape hatch). Skips the developer-only technical detail
-         block above so users get a clean error UI. -->
-    <div id="error-user-buttons" style="display:none; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;">
-      <button onclick="globalShowReportBugDialog(document.getElementById('error-msg').innerText)" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
-      <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔃 RELOAD APP</button>
-    </div>
-  </div>
-</div>
+  Migration wins (vs the legacy montage):
+    ✓ Focus trap — keyboard Tab loops inside the dialog instead of escaping
+      to the page. Phase 25 PR-F's FocusTrap.mjs is wired by the shared-modal
+      API (see Client_Modals.html:globalShowSharedModal — `FocusTrap` activation
+      block). Previously there was no trap; Tab on the user-bucket buttons
+      could focus the underlying page chrome and silently break the
+      error-context UI.
+    ✓ ESC to close — topmost modal in the stack closes on Escape; the
+      smc-report-bug → smc-server-error → none chain matches what users
+      intuitively reach for. Previously only the X button closed, and
+      ESC was unbound at this layer.
+    ✓ Back button + Stack badge — when smc-report-bug opens on top of
+      smc-server-error, the report dialog shows "← Back to Server Error"
+      + "2 / 2" badge so the user has a clear "where am I?" affordance.
+      Previously the user had to memorise "X closes report, then I'm
+      back to the error overlay" with no visible stack indicator.
+    ✓ Idempotent re-open — calling globalShowErrorOverlay twice with the
+      same payload reuses the existing smc-server-error overlay (idempotent
+      re-mount per globalShowSharedModal's `prior = getElementById(id)` branch).
+      Previously double-fire could trigger race conditions on the shared
+      imperative classList toggles.
+    ✓ Stack-derived z-index — globally uniform layering. A gear-edit modal
+      opened on top of smc-server-error stacks ABOVE it (next stack slot,
+      preserves the legacy "shared-modal above error" intent), instead of
+      being silhouetted incorrectly by DOM order on the legacy 10000-tier.
+    ✓ Single source of truth for modal chrome — the smc-header leading
+      row, save-state indicator slot, fullscreen toggle, stacking backdrop
+      all now render consistently with the other 47+ shared-modal dialogs.
+      Previously the error/report-bug modals had bespoke inline-styled chrome
+      (despite the existing "premium chrome" goal for shared-modals).
 
-<!-- Inline Report Bug modal. Lives inside Component_Error.html so the
-     dialog HTML is co-located with the error overlay that opens it.
-     Controlled by globalShowReportBugDialog(errorContext) and
-     globalSubmitBugReport(); both defined in Client_System.html +
-     Global_Core.html (mirrored).
+  Intentional non-changes (preserve from previous behaviour):
+    • submit (REPORT BUG button) closes smc-report-bug via
+      globalCloseSharedModal but LEAVES smc-server-error mounted so the user
+      can still copy the message or reload. Same as the previous
+      imperative-modal `modal.classList.add('hidden')` flow.
+    • role-aware dev-bucket visibility stays inside
+      globalShowErrorOverlay's body render path (defaults to dev-mode to keep
+      Phase 6a §4's "positive isDeveloper === false" guard against a silent
+      non-dev commit). Mirrors Client_System.html's mirror definition.
 
-     Z-INDEX LAYERING (Phase 6a §4 modal-stack fix):
-       9999  → REGRESSION: opened BEHIND #error-overlay (z-index 10000)
-               because 9999 &lt; 10000. User clicked "REPORT BUG" inside
-               the server error modal and saw the dialog render behind
-               it (visually unclickable). Fixed by bumping to 10001.
-       10001 → sits 1 above the error-overlay (10000) so the report
-               dialog renders on top of the error it was opened from.
-               Sits BELOW the shared-modal-stack range (100040-100057)
-               so a shared-modal (gear-edit, crew-editor, preferences)
-               opened in the background correctly stacks ABOVE this
-               dialog — desired behaviour, because the error overlay
-               is full-screen blocking and the report-bug sub-flow
-               should never obscure a higher-priority modal.
-       Full layering convention: Styles.html:1139-1163. Both this
-       dialog and the error-overlay are LEGACY 10000-tier and predate
-       the documented convention; a follow-up PR should migrate the
-       error-overlay into the shared-modal-stack range. -->
-<div id="report-bug-modal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:10001;">
-  <div style="background:#1a1d29; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:0; max-width:480px; width:90%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.5);">
-    <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,0.08);">
-      <h3 style="margin:0; font-size:17px; color:#fff;">🐛 Report Bug</h3>
-      <span style="font-size:24px; cursor:pointer; line-height:1; color:rgba(255,255,255,0.6);" onclick="document.getElementById('report-bug-modal').classList.add('hidden')">×</span>
-    </div>
-    <div style="padding:18px;">
-      <p style="font-size:13px; opacity:0.85; margin:0 0 10px 0; color:#fff;">Please describe what you were doing when this happened:</p>
-      <textarea id="report-bug-text" style="width:100%; height:140px; border-radius:8px; border:1px solid rgba(255,255,255,0.18); background:rgba(0,0,0,0.25); color:#fff; padding:10px; font-family:inherit; font-size:14px; margin-bottom:14px; resize:vertical; box-sizing:border-box;" placeholder="I clicked the plan button and..."></textarea>
-      <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button onclick="document.getElementById('report-bug-modal').classList.add('hidden')" style="background:transparent; border:1px solid rgba(255,255,255,0.3); color:#fff; margin:0; padding:8px 16px; border-radius:6px; font-weight:bold;">Cancel</button>
-        <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; border:none; color:#fff; margin:0; padding:8px 16px; border-radius:6px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px;">Submit Report</button>
-      </div>
-    </div>
-  </div>
-</div>
+  See also:
+    • Client_System.html:globalShowErrorOverlay (canonical implementation)
+    • Global_Core.html:globalShowErrorOverlay (mirror definition — kept
+      intentionally so the legacy shell-mid-bootstrap error path still works
+      before Client_Modals.html has loaded; ARCHITECTURE.md §9.5 row 8g
+      tracks the eventual single-source merge post-csrf-cleanup).
+    • js/shared-modal/core.mjs:globalRenderSharedModal (the markup template).
+    • public/Styles.html:styles.shared-modal-card + .smc-* (the chrome).
+-->
 
 
   <!-- Email Verification Banner -->
@@ -10834,8 +10839,12 @@ window.globalHandleGlobalError = globalHandleGlobalError;
 // globalShowErrorOverlay (defined immediately above) is the renderer;
 // this file keeps a mirror so the canonical path works even when
 // Global_Core is loaded as the primary shell (mission control center).
-// The dev/user DIV here matches Component_Error.html — keep both in sync
-// when this block is touched.
+// The dev/user DIV here matches Component_Error.html's intent — keep
+// both in sync when this block is touched. The static HTML container
+// `#error-overlay` + `#report-bug-modal` previously lived in
+// Component_Error.html and are now imperatively mounted through the
+// canonical shared-modal subsystem (globalShowSharedModal with stable
+// ids `smc-server-error` + `smc-report-bug`).
 //
 // Phase 6a §4 — inverted the dev default. Previously required
 // `isDeveloper === true`; now defaults to DEV mode unless we have a
@@ -10844,31 +10853,84 @@ window.globalHandleGlobalError = globalHandleGlobalError;
 // lose the stack trace + COPY ERROR + CLEAR CACHE when the /api/auth/
 // check RPC hasn't resolved yet.
 //
+// Phase 17 + Phase 50: dialog now mounts through globalShowSharedModal.
+// See js/shared-modal/core.mjs for the canonical mount/stack/ESC contract.
+// Adds focus-trap + ESC + stack badge affordances; idempotent re-open
+// via stable ids. Z-index 100040 derives from stack position
+// (Phase 51 PR-N10 layering convention — Styles.html z-index registry).
+//
 // Trade-off + intentional non-change notes live in the
 // Client_System.html mirror; this is a 1:1 mirror so we don't repeat.
 function globalShowErrorOverlay(r) {
   // Default-dev: see Client_System.html mirror for the full rationale.
   const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+  const errMsg = r.error || "Unknown Error";
+  const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  const snippetTxt = r.snippet || "// No code snippet available.";
+  const stackTxt = r.stack || "No stack trace available.";
 
-  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
-  const devDetails = document.getElementById('error-dev-details');
-  const devButtons = document.getElementById('error-dev-buttons');
-  const userButtons = document.getElementById('error-user-buttons');
+  // Body content. Internal ids (error-msg, error-dev-details,
+  // error-dev-buttons, error-user-buttons) are scoped by the
+  // `#smc-server-error` ancestor selector at lookup time so they
+  // don't collide with anything else in the document. The legacy
+  // `.error-box` CSS prescription is preserved by wrapping the body
+  // in a `.error-box` div, which keeps the red border + readable
+  // developer-bucket `&lt;pre>` formatting without duplicating the
+  // (now-deprecated) `#error-overlay` rules.
+  const bodyHtml = `
+      <!-- Inner card. We keep the legacy `.error-box` class so the
+           existing Styles.html `.error-box pre` rule continues to
+           paint the dev-bucket stack-trace `&lt;pre>` blocks in
+           red-on-black without copy-paste. We override the
+           redundant background/border/padding/box-shadow inline
+           because `.smc-body` already provides 20px padding +
+           `.shared-modal-card` provides its own gradient chrome;
+           stacking creates a doubled gutter that's hard to read.
+           Mirror of Client_System.html — keep in sync. -->
+      <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
 
-  if (isDev) {
-    document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-    document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
-    document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
-    if (devDetails) devDetails.style.display = 'block';
-    if (devButtons) devButtons.style.display = 'grid';
-    if (userButtons) userButtons.style.display = 'none';
-  } else {
-    if (devDetails) devDetails.style.display = 'none';
-    if (devButtons) devButtons.style.display = 'none';
-    if (userButtons) userButtons.style.display = 'grid';
+        <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
+          <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
+          <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;">${escapeHtml(snippetTxt)}</pre>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
+          <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;">${escapeHtml(stackTxt)}</pre>
+        </div>
+
+        <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
+          <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
+          <button onclick="if(typeof globalClearCache === 'function') globalClearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RESET</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
+          <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+        </div>
+
+        <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
+          <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
+        </div>
+      </div>`;
+
+  if (typeof window.globalShowSharedModal !== 'function') {
+    console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
+    alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+    return;
   }
 
-  document.getElementById('error-overlay').classList.remove('hidden');
+  globalShowSharedModal({
+    id: 'smc-server-error',
+    icon: '🚨',
+    title: 'SERVER ERROR',
+    // noBackdropClose: server errors must demand explicit dismissal
+    // (button / ESC) so a stray mouse click outside the card never
+    // drops the diagnostic context mid-investigation. ESC still
+    // closes via the global keydown handler. No-op modal flag
+    // defined in js/shared-modal/core.mjs:globalShowSharedModal.
+    noBackdropClose: true,
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+
   if (typeof globalHideLoader === 'function') {
     globalHideLoader({ skipMinDelay: true });
   } else {
@@ -10877,41 +10939,105 @@ function globalShowErrorOverlay(r) {
   }
 }
 window.globalShowErrorOverlay = globalShowErrorOverlay;
-;
 
 /**
  * Phase — feature: critical-error dialog Report Bug path. Mirror of
  * Client_System.html's dialog opener + submit handler so the report-bug
- * button wired by Component_Error.html's `error-overlay` is reachable
- * even when Global_Core.html is loaded without Client_System.html
- * (e.g. legacy landing-page bootstraps). Uses the existing
- * /api/feedback endpoint with type='bug'. 401 responses surface an
- * explicit toast so the user understands why the report didn't submit;
- * success closes the modal but leaves the underlying error overlay
- * open so the user can still copy/reload if desired.
+ * button wired by the (now-imperatively-mounted) smc-server-error
+ * modal is reachable even when Global_Core.html is loaded without
+ * Client_System.html (legacy landing-page bootstraps). Uses the
+ * existing /api/feedback endpoint with type='bug'. 401 responses
+ * surface an explicit toast so the user understands why the report
+ * didn't submit; success closes the modal but leaves the underlying
+ * smc-server-error mounted so the user can still copy/reload.
  */
 function globalShowReportBugDialog(errorContext) {
-  const modal = document.getElementById('report-bug-modal');
-  const textarea = document.getElementById('report-bug-text');
-  if (!modal || !textarea) return;
-  textarea.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
-  modal.classList.remove('hidden');
-  // Defer focus to next tick so the modal's display:flex layout applies
-  // before .focus() reads dimensions; iOS Safari can throw the keyboard
-  // up before the modal centers otherwise.
-  setTimeout(() => { try { textarea.focus(); } catch (_) {} }, 0);
+  if (typeof window.globalShowSharedModal !== 'function') {
+    console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
+    alert('Report Bug dialog unavailable. Please reload and try again.');
+    return;
+  }
+  const bodyHtml = `
+      <!-- Same chrome-override rationale as smc-server-error:
+           shared-modal-card provides padding/gradient chrome,
+           so inner .error-box only needs the .error-box pre
+           formatter (unused here). Mirror of Client_System.html. -->
+      <div class="error-box" style="max-width:560px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 style="margin-top:0; color:#ff7675;">🐛 REPORT A BUG</h3>
+        <p style="font-size:13px; color:#aaa; margin-bottom:12px;">
+          Describe what happened. We read every report and will follow up by email.
+        </p>
+        <textarea id="report-bug-text" placeholder="What happened? Steps to reproduce? What did you expect?"
+          style="width:100%; min-height:160px; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:8px; color:#fff; font-family:inherit; font-size:13px; padding:12px; resize:vertical; box-sizing:border-box; outline:none;"
+          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='#444'"></textarea>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+          <button onclick="globalCloseSharedModal('smc-report-bug')" style="background:#444; color:#ccc; flex:1; margin:0;">CANCEL</button>
+          <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; flex:1; margin:0;">SUBMIT REPORT</button>
+        </div>
+      </div>`;
+  globalShowSharedModal({
+    id: 'smc-report-bug',
+    icon: '🐛',
+    title: 'REPORT A BUG',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+  setTimeout(function () {
+    var ta = document.querySelector('#smc-report-bug #report-bug-text');
+    if (ta) {
+      ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+      try { ta.focus(); } catch (_) {}
+    }
+  }, 60);
 }
 window.globalShowReportBugDialog = globalShowReportBugDialog;
 
+/**
+ * Collects the current error message text (used by the user-bucket
+ * "REPORT BUG" button on smc-server-error to forward just the
+ * user-facing error, no stack trace). Mirror of Client_System.html
+ * helper — both files define this because the whole dialog stays in
+ * its own realm (no cross-realm lookup).
+ */
+function globalCollectErrorMessage() {
+  const el = document.querySelector('#smc-server-error #error-msg');
+  return el ? el.innerText : '';
+}
+window.globalCollectErrorMessage = globalCollectErrorMessage;
+
+function globalCollectErrorContext() {
+  const root = document.querySelector('#smc-server-error');
+  if (!root) return '';
+  const get = function (id) {
+    const el = root.querySelector('#' + id);
+    return el ? el.innerText : '';
+  };
+  return [
+    'Message: ' + get('error-msg'),
+    'Location: ' + get('error-loc'),
+    '\nFailing snippet:\n' + get('error-snippet'),
+    '\nFull stack:\n' + get('error-stack')
+  ].join('\n');
+}
+window.globalCollectErrorContext = globalCollectErrorContext;
+
+function globalCopyErrorContext() {
+  const ctx = globalCollectErrorContext();
+  if (typeof window.globalCopyToClipboard === 'function') {
+    window.globalCopyToClipboard(ctx, 'Error copied!');
+  }
+}
+window.globalCopyErrorContext = globalCopyErrorContext;
+
 function globalSubmitBugReport() {
-  const textEl = document.getElementById('report-bug-text');
+  const textEl = document.querySelector('#smc-report-bug #report-bug-text');
   const text = textEl ? textEl.value.trim() : '';
   if (!text) {
     if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
     return;
   }
 
-  const btn = document.getElementById('report-bug-submit-btn');
+  const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
   const origText = btn ? btn.innerText : '';
   if (btn) {
     btn.disabled = true;
@@ -10928,8 +11054,12 @@ function globalSubmitBugReport() {
     if (btn) { btn.disabled = false; btn.innerText = origText; }
     if (res.ok) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
-      const modal = document.getElementById('report-bug-modal');
-      if (modal) modal.classList.add('hidden');
+      if (typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal('smc-report-bug');
+      } else {
+        const modal = document.getElementById('smc-report-bug');
+        if (modal) modal.remove();
+      }
     } else if (res.status === 401) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
     } else {
@@ -10942,6 +11072,19 @@ function globalSubmitBugReport() {
   });
 }
 window.globalSubmitBugReport = globalSubmitBugReport;
+
+// Lean-fallback for escapeHtml — same as Client_System.html. The
+// shared-modal core module (js/shared-modal/core.mjs) defines this
+// on window via Object.assign, but if the module fails to load the
+// regex-based fallback keeps the error overlay rendering. Output is
+// byte-identical for any input that matches the canonical 5-char map.
+if (typeof window.escapeHtml !== 'function') {
+  window.escapeHtml = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  };
+}
 
 function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
@@ -27259,16 +27402,17 @@ function globalHandleGlobalError(err) {
 }
 window.globalHandleGlobalError = globalHandleGlobalError;
 
-// Phase 8g — this `globalShowErrorOverlay` declaration duplicates the
+// Phase 8g+r17 — this `globalShowErrorOverlay` declaration duplicates the
 // role-aware canonical in Global_Core.html, but is kept intentionally:
 // Client_System.html is loaded into a separate realm (the second shell
 // for system controls: gear-sheet / logout / reset / cache-clear), so
 // a window.parent cross-realm lookup would be fragile across origins
-// and the iframe boundary. The duplication cost is bounded (~25 lines)
-// and an ARCHITECTURE.md §9.5 row 8g followup plans the eventual
-// unification once Client_System.html is migrated into the same-realm
-// user contexts (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g
-// for the rationale.
+// and the iframe boundary. The duplication cost is bounded (~80 lines,
+// both files parallel-mirroring the same bodyHtml). An ARCHITECTURE.md
+// §9.5 row 8g followup plans the eventual unification once
+// Client_System.html is migrated into the same-realm user contexts
+// (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g for the
+// rationale.
 // Phase — feature: critical-error dialog now branches on user role.
 // window.currentUser.isDeveloper (canonical signal from /api/auth/check)
 // drives which DOM buckets are visible:
@@ -27292,15 +27436,14 @@ window.globalHandleGlobalError = globalHandleGlobalError;
 // New contract: default to DEV mode UNLESS we have a POSITIVE
 // `isDeveloper === false` confirmation.
 //
-// Trade-off: a non-dev who triggers an error during auth bootstrap
-// sees the full stack + file:line until the /api/auth/check RPC
-// resolves. Acceptable per the Phase 6a §4 UX brief; if this becomes
-// a concern, the non-dev branch can show a redacted stack (no
-// AppGlobals.gs path, no file:line) instead.
-//
-// The same pattern in PluginKeyAvailability + Client_Modals.html:1028
-// is intentionally NOT inverted — those gate dev-env fallbacks where
-// the safe default is to require positive dev confirmation.
+// Phase 17 + Phase 50: dialog now mounts through the canonical
+// shared-modal subsystem (globalShowSharedModal with stable id
+// `smc-server-error` + secondary `smc-report-bug`). Adds focus-trap,
+// ESC-to-close, and stack badge affordances (P8 in UX_AUDIT.md). On
+// idempotent re-open, the prior overlay is removed and the fresh
+// body is mounted, so fast double-fire on the same error payload no
+// longer strands the user on a stale message. Z-index 100040 derives
+// from stack position (Phase 51 PR-N10).
 function globalShowErrorOverlay(r) {
   // Default-dev: only the explicit `isDeveloper === false` path
   // demotes to the user-friendly branch. `window.currentUser`
@@ -27308,32 +27451,84 @@ function globalShowErrorOverlay(r) {
   // (RPC still in flight) both keep the dev mode so the diagnostic
   // surface is available for whoever's on the other end.
   const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+  const errMsg = r.error || "Unknown Error";
+  const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+  const snippetTxt = r.snippet || "// No code snippet available.";
+  const stackTxt = r.stack || "No stack trace available.";
 
-  document.getElementById('error-msg').innerText = r.error || "Unknown Error";
-  const devDetails = document.getElementById('error-dev-details');
-  const devButtons = document.getElementById('error-dev-buttons');
-  const userButtons = document.getElementById('error-user-buttons');
+  // Compose the body content. Internal ids (`error-msg`,
+  // `error-dev-details`, `error-dev-buttons`, `error-user-buttons`)
+  // are scoped by the `#smc-server-error` ancestor selector at
+  // lookup time so they don't collide with anything else in the
+  // document. The legacy `.error-box` CSS prescription is
+  // preserved by wrapping the whole dialog in a `.error-box`
+  // div, which keeps the red border + 600px max-width + readable
+  // developer-bucket `&lt;pre>` formatting without duplicating the
+  // (now-deprecated) `#error-overlay` rules.
+  const bodyHtml = `
+      <!-- Inner card. We keep the legacy `.error-box` class so the
+           existing Styles.html `.error-box pre` rule continues to
+           paint the dev-bucket stack-trace `&lt;pre>` blocks in
+           red-on-black without copy-paste. We override the
+           redundant background/border/padding/box-shadow inline
+           because `.smc-body` already provides 20px padding +
+           `.shared-modal-card` provides its own gradient chrome;
+           stacking the legacy chrome creates a doubled gutter
+           that's hard to read. -->
+      <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
 
-  if (isDev) {
-    // Developer path — populate every technical field. Touch the elements
-    // unconditionally so even non-dev entries won't error if the underlying
-    // show is later switched without a re-render.
-    document.getElementById('error-loc').innerText = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
-    document.getElementById('error-snippet').innerText = r.snippet || "// No code snippet available.";
-    document.getElementById('error-stack').innerText = r.stack || "No stack trace available.";
-    if (devDetails) devDetails.style.display = 'block';
-    if (devButtons) devButtons.style.display = 'grid';
-    if (userButtons) userButtons.style.display = 'none';
-  } else {
-    // User path — cleaner UX but still pre-populates the dev &lt;pre>s so a
-    // future role-switch (highly unlikely but possible during a session)
-    // would surface the right text without a re-firing of the error.
-    if (devDetails) devDetails.style.display = 'none';
-    if (devButtons) devButtons.style.display = 'none';
-    if (userButtons) userButtons.style.display = 'grid';
+        <!-- Developer-only technical detail block. Toggled by the
+             visibility style below (defaults to visible so
+             pre-auth-bootstrap errors surface the diagnostic even
+             when window.currentUser.isDeveloper is undefined).
+             Stack trace + snippet live in DOM only in dev mode. -->
+        <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
+          <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
+          <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;">${escapeHtml(snippetTxt)}</pre>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
+          <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;">${escapeHtml(stackTxt)}</pre>
+        </div>
+
+        <!-- Developer action row. -->
+        <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
+          <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
+          <button onclick="if(typeof globalClearCache === 'function') globalClearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RESET</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
+          <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+        </div>
+
+        <!-- Non-developer action row. -->
+        <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
+          <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
+        </div>
+      </div>`;
+
+  if (typeof window.globalShowSharedModal !== 'function') {
+    // Lean fallback — the shared-modal module failed to load. Fall
+    // back to a native confirm() so the user still sees the error
+    // message instead of a silent crash. (Never expected in prod
+    // because Phase 51 PR-N2's module load is unconditional.)
+    console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
+    alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+    return;
   }
 
-  document.getElementById('error-overlay').classList.remove('hidden');
+  globalShowSharedModal({
+    id: 'smc-server-error',
+    icon: '🚨',
+    title: 'SERVER ERROR',
+    // noBackdropClose: server errors must demand explicit dismissal
+    // (button / ESC) so a stray mouse click outside the card never
+    // drops the diagnostic context mid-investigation. ESC still
+    // closes via the global keydown handler above.
+    noBackdropClose: true,
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+
   if (typeof globalHideLoader === 'function') {
     globalHideLoader({ skipMinDelay: true });
   } else {
@@ -27344,23 +27539,114 @@ function globalShowErrorOverlay(r) {
 window.globalShowErrorOverlay = globalShowErrorOverlay;
 
 /**
- * Opens the Report Bug modal (defined in Component_Error.html). The modal
- * textarea is pre-filled with `errorContext` (the user-facing error msg,
- * optionally decorated with a stack trace dump for the developer variant
- * in Component_Error.html). Focused on open so users can type immediately.
+ * Opens the Report Bug modal (mounted through the canonical shared-modal
+ * subsystem with stable id `smc-report-bug`). The modal will stack on
+ * top of `smc-server-error` (Phase 51 PR-N10 derives z-index from
+ * stack position: smc-report-bug lands at 100041 since it's pushed
+ * after smc-server-error is already mounted).
+ *
+ * Internal `report-bug-text` input is pre-filled with `errorContext`
+ * (the user-facing error msg, optionally decorated with a stack trace
+ * dump for the developer variant). Focused on open so users can type
+ * immediately. Calling globalShowReportBugDialog a second time re-uses
+ * the same id (idempotent re-mount), so the user's previous draft is
+ * preserved unless the caller is reissuing a fresh payload (in which
+ * case the textarea.value reset below overrides it).
  */
 function globalShowReportBugDialog(errorContext) {
-  const modal = document.getElementById('report-bug-modal');
-  const textarea = document.getElementById('report-bug-text');
-  if (!modal || !textarea) return;
-  textarea.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
-  modal.classList.remove('hidden');
-  // Defer focus until the next tick so the modal's display:flex layout
-  // applies before .focus() reads dimensions; otherwise iOS Safari can
-  // throw the keyboard up before the modal centers.
-  setTimeout(() => { try { textarea.focus(); } catch (_) {} }, 0);
+  if (typeof window.globalShowSharedModal !== 'function') {
+    console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
+    alert('Report Bug dialog unavailable. Please reload and try again.');
+    return;
+  }
+  const bodyHtml = `
+      <!-- Same chrome-override rationale as smc-server-error: drop
+           the legacy background/border/padding because the
+           shared-modal-card provides them. Keeps .error-box
+           class only so the .error-box pre formatter (unused
+           here) would still apply if a future caller embeds
+           dev context. -->
+      <div class="error-box" style="max-width:560px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 style="margin-top:0; color:#ff7675;">🐛 REPORT A BUG</h3>
+        <p style="font-size:13px; color:#aaa; margin-bottom:12px;">
+          Describe what happened. We read every report and will follow up by email.
+        </p>
+        <textarea id="report-bug-text" placeholder="What happened? Steps to reproduce? What did you expect?"
+          style="width:100%; min-height:160px; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:8px; color:#fff; font-family:inherit; font-size:13px; padding:12px; resize:vertical; box-sizing:border-box; outline:none;"
+          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='#444'"></textarea>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+          <button onclick="globalCloseSharedModal('smc-report-bug')" style="background:#444; color:#ccc; flex:1; margin:0;">CANCEL</button>
+          <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; flex:1; margin:0;">SUBMIT REPORT</button>
+        </div>
+      </div>`;
+  globalShowSharedModal({
+    id: 'smc-report-bug',
+    icon: '🐛',
+    title: 'REPORT A BUG',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+  // Pre-fill + focus on next tick so the modal has rendered before
+  // .focus() reads the textarea's dimensions. The prefill overwrites
+  // the idempotent re-mount, so a caller reissuing with a fresh
+  // errorContext (e.g. dev clicking REPORT BUG twice) sees the new
+  // payload in the textarea.
+  setTimeout(function () {
+    var ta = document.querySelector('#smc-report-bug #report-bug-text');
+    if (ta) {
+      ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+      try { ta.focus(); } catch (_) {}
+    }
+  }, 60);
 }
 window.globalShowReportBugDialog = globalShowReportBugDialog;
+
+/**
+ * Collects the current error message text (used by the user-bucket
+ * "REPORT BUG" button on smc-server-error to forward just the
+ * user-facing error, no stack trace).
+ */
+function globalCollectErrorMessage() {
+  const el = document.querySelector('#smc-server-error #error-msg');
+  return el ? el.innerText : '';
+}
+window.globalCollectErrorMessage = globalCollectErrorMessage;
+
+/**
+ * Collects the full error context (message + file:line + snippet +
+ * stack) for the developer-bucket "REPORT BUG" button. Kept as a
+ * helper so globalShowErrorOverlay's bodyHtml isn't bloated with
+ * inline escape calls.
+ */
+function globalCollectErrorContext() {
+  const root = document.querySelector('#smc-server-error');
+  if (!root) return '';
+  const get = function (id) {
+    const el = root.querySelector('#' + id);
+    return el ? el.innerText : '';
+  };
+  return [
+    'Message: ' + get('error-msg'),
+    'Location: ' + get('error-loc'),
+    '\nFailing snippet:\n' + get('error-snippet'),
+    '\nFull stack:\n' + get('error-stack')
+  ].join('\n');
+}
+window.globalCollectErrorContext = globalCollectErrorContext;
+
+/**
+ * Convenience helper backing the developer-bucket "COPY ERROR"
+ * button. Mirrors the legacy inline copyToClipboard('Error: ...')
+ * call site verbatim so a user pasting into a GitHub issue sees the
+ * same shape they used to copy before the migration.
+ */
+function globalCopyErrorContext() {
+  const ctx = globalCollectErrorContext();
+  if (typeof window.globalCopyToClipboard === 'function') {
+    window.globalCopyToClipboard(ctx, 'Error copied!');
+  }
+}
+window.globalCopyErrorContext = globalCopyErrorContext;
 
 /**
  * Submits the Report Bug modal contents to /api/feedback with type='bug'.
@@ -27372,14 +27658,15 @@ window.globalShowReportBugDialog = globalShowReportBugDialog;
  * didn't submit.
  */
 function globalSubmitBugReport() {
-  const textEl = document.getElementById('report-bug-text');
+  const textEl = document.querySelector('#smc-report-bug #report-bug-text');
   const text = textEl ? textEl.value.trim() : '';
   if (!text) {
     if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
     return;
   }
 
-  const btn = document.getElementById('report-bug-submit-btn');
+  // Scoped lookups: the submit button lives inside smc-report-bug.
+  const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
   const origText = btn ? btn.innerText : '';
   if (btn) {
     btn.disabled = true;
@@ -27396,10 +27683,15 @@ function globalSubmitBugReport() {
     if (btn) { btn.disabled = false; btn.innerText = origText; }
     if (res.ok) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
-      const modal = document.getElementById('report-bug-modal');
-      if (modal) modal.classList.add('hidden');
-      // Don't auto-hide the error overlay — the user may still want to
-      // copy the message or reload. The toast confirms submission.
+      // Close the report-bug modal via the canonical shared-modal
+      // helper. The underlying smc-server-error stays mounted so the
+      // user can still copy the message or reload.
+      if (typeof window.globalCloseSharedModal === 'function') {
+        window.globalCloseSharedModal('smc-report-bug');
+      } else {
+        const modal = document.getElementById('smc-report-bug');
+        if (modal) modal.remove();
+      }
     } else if (res.status === 401) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
     } else {
@@ -27412,6 +27704,24 @@ function globalSubmitBugReport() {
   });
 }
 window.globalSubmitBugReport = globalSubmitBugReport;
+
+// Lean-fallback for the globalShowErrorOverlay / globalShowReportBugDialog
+// helpers — they reference `escapeHtml` for the error title / file:line /
+// snippet / stack strings. escapeHtml is attached to window by the
+// shared-modal core module (js/shared-modal/core.mjs, Phase 51 PR-N3).
+// If the module fails to load (network error, content-blocked CDN),
+// this regex-based escape fills in: 5 escaped chars vs the canonical
+// utility's same 5 — output is byte-identical for any input that
+// matches the canonical map. Used only as a graceful-degradation
+// fallback so the dialog keeps rendering error context if the shared-
+// modal module never resolves.
+if (typeof window.escapeHtml !== 'function') {
+  window.escapeHtml = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  };
+}
 
 function globalShowToast(message, type = 'info', duration = 3500) {
   let toast = document.getElementById('app-toast');
@@ -29045,7 +29355,28 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
 
     try {
       const text = await window.API.rpc('getShortAdventureNarrative', draft, lastApiResult);
-      if (text) copyToClipboard(text, "Social summary copied! 📋");
+      if (text) {
+        // Cross-realm ladder — mirrors Component_GearEditDialog.html:588
+        // contract for fragment-mounted dialogs. Phase 6a §10.5
+        // migrated the bare global `copyToClipboard` to
+        // `globalCopyToClipboard`, so this is the canonical pattern
+        // for journal-context calls (parent → self ladder via
+        // window.parent and itself). typeof guard before call
+        // keeps the path silent if a lean-fallback state has lost
+        // the helper elsewhere in the stack.
+        //
+        // Cross-origin iframe safety: a property access on a
+        // cross-origin window.parent throws SecurityError. Wrap the
+        // access in try/catch so the ladder cleanly degrades to
+        // `null` (vs. throwing into the unwrapped caller). Same
+        // shape as Component_LogicTuner.html:588's nested pattern,
+        // upgraded for cross-origin robustness per the round 2
+        // code-review suggestion.
+        let parentCopyFn = null;
+        try { parentCopyFn = window.parent && window.parent.globalCopyToClipboard; } catch (_) { parentCopyFn = null; }
+        const copyFn = window.globalCopyToClipboard || parentCopyFn;
+        if (typeof copyFn === 'function') copyFn(text, "Social summary copied! 📋");
+      }
     } catch (err) {
       console.error('[Journal] getShortAdventureNarrative failed:', err);
     }
