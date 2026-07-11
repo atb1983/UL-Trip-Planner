@@ -1860,6 +1860,23 @@ body {
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       flex-shrink: 0;
       gap: 12px;
+      /* Phase 51 PR-N11 polish: visual alignment + stacking target.
+         - position: relative establishes a stacking context so the
+           z-index: 2 below actually participates in stacking
+           (default position: static ignores z-index entirely).
+         - z-index: 2 keeps the header above any future body content
+           that may use its own stacking context (e.g. absolute
+           child controls inside .smc-body).
+         - border-radius: 16px 16px 0 0 is defensive: the parent card's
+           overflow:hidden + border-radius:16px already clip the
+           header's outline, but this rule survives any future
+           loosening of the card's overflow.
+         Header is already pinned as the sibling above the only
+         overflow-y:auto child .smc-body; no sticky needed.
+         Mirrors verbatim in public/Styles.html. */
+      position: relative;
+      border-radius: 16px 16px 0 0;
+      z-index: 2;
     }
     .smc-header-leading {
       display: flex;
@@ -2074,6 +2091,18 @@ body {
       font-size: 12px;
       color: #cbd5e1;
       line-height: 1.4;
+      /* Phase 51 PR-N11 polish: defensive stacking target. The new
+         .smc-header has position:relative + z-index:2, but the banner
+         lives in .smc-body and doesn't visually overlap with the
+         header (flex-column sibling). Adding position:relative +
+         z-index:1 means: if a future call uses position:absolute on
+         the banner to escape its scroll container OR the body's
+         layout ever introduces overlap with the header region, the
+         banner still stacks below the header rather than being
+         clipped by it. Pure insurance; no visible change today.
+         Mirrors verbatim in public/Styles.html. */
+      position: relative;
+      z-index: 1;
     }
     .smc-tour-icon {
       font-size: 14px;
@@ -2385,6 +2414,17 @@ body {
     color: #fff;
     transform: scale(1.1);
   }
+  /* ═══════════ PHASE 51 PR-N11: per-modal CSS overrides ═══════════
+     Each rule is scoped to the shared-modal overlay's unique id so the
+     default 760px max-width + 20px body padding can be tuned per-modal
+     without bleeding into other shared-modals. */
+  .shared-modal-overlay#smc-crew-quick-editor .shared-modal-card {
+    max-width: 800px; /* Override the default 760px so the crew editor can fit the full team table */
+  }
+  .shared-modal-overlay#smc-saved-location-picker .smc-body {
+    padding: 0; /* Zero-out the body padding so the iframe picker fills the card edge-to-edge (PR-N12) */
+  }
+
   .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .menu-item {
     margin-top: 0;

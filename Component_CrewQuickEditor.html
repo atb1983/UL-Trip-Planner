@@ -25,18 +25,81 @@ window._DOG_IMAGES = [
 ];
 
 /**
+ * Reflect the latest render in the legacy hidden #modal-body into the
+ * live shared-modal surface so users see every crew state change.
+ *
+ * Phase 51 PR-N11: legacy `_renderCrewModalContent()` writes its HTML
+ * into `document.getElementById('modal-body').innerHTML` (a DOM leftover
+ * from the pre-shared-modal era). The live surface is in
+ * `#smc-crew-quick-editor .smc-body`. Re-calling globalShowSharedModal
+ * with the same stable id tears down the prior overlay and rebuilds
+ * identically (the shared-modal core's `prior.remove()` + identical-
+ * remount contract). This re-fires the card scale-in animation on
+ * every setter action -- a known tradeoff for v1; the future
+ * `inPlace: true` body-swap option on globalShowSharedModal will
+ * eliminate it.
+ *
+ * The stack pre-splice (below) keeps the modal-stack depth at exactly 1
+ * per setter call regardless of what the prune helper does internally;
+ * the post-swap re-query (below) restores scroll position on the new
+ * body because the captured pre-swap reference gets detached by
+ * `prior.remove()` inside the shared-modal core.
+ *
+ * Safe to call from any setter: if the modal isn't open the overlay
+ * has been pruned by globalCloseTopmostModal and we bail silently.
+ */
+window._syncCrewBodyToSharedModal = function() {
+  const overlay = document.getElementById('smc-crew-quick-editor');
+  // Modal closed -> overlay pruned by globalCloseTopmostModal.
+  if (!overlay || typeof window.globalShowSharedModal !== 'function') return;
+
+  const bodyHtml = document.getElementById('modal-body')?.innerHTML || '';
+  if (!bodyHtml) return;
+
+  // Capture scroll-top FROM the pre-swap body (only valid pre-remount).
+  const scrollTop = overlay.querySelector('.smc-body')?.scrollTop || 0;
+
+  // Defensive stack pre-splice: globalShowSharedModal does
+  // (teardown prior) + (_smcLivePruneStack) + (push id). Today that
+  // nets to 1 stack entry per setter, but only because the prune
+  // helper drops stale ids. Pre-splicing our own id future-proofs us
+  // against changes to the prune helper's contract. O(N) where N is
+  // the live stack depth (max 17 per the layering convention).
+  try {
+    if (Array.isArray(window.__sharedModalStack)) {
+      const idx = window.__sharedModalStack.lastIndexOf('smc-crew-quick-editor');
+      if (idx >= 0) window.__sharedModalStack.splice(idx, 1);
+    }
+  } catch (_) { /* non-fatal: stack hygiene is polish */ }
+
+  globalShowSharedModal({
+    id: 'smc-crew-quick-editor',
+    icon: '👥',
+    title: 'ADVENTURE TEAM',
+    bodyHtml
+  });
+
+  // Re-query post-swap: the captured pre-swap `.smc-body` reference
+  // is detached by globalShowSharedModal's prior.remove() call, so
+  // writing scrollTop on it would be a silent no-op. The new overlay
+  // is a fresh element with scrollTop=0 by default.
+  try {
+    const newSmcBody = document.getElementById('smc-crew-quick-editor')?.querySelector('.smc-body');
+    if (newSmcBody) newSmcBody.scrollTop = scrollTop;
+  } catch (_) { /* non-fatal: scroll preservation is polish */ }
+};
+
+/**
  * Opens a quick editor popover for crew weights and partner status.
  */
 function globalOpenCrewQuickEditor(event) {
   if (event) event.stopPropagation();
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
-
-  // Expand modal width for a more spacious crew management experience
-  const modalContent = document.querySelector('#webapp-modal-overlay .modal-content');
-  if (modalContent) modalContent.style.maxWidth = '800px';
-
+  // Phase 51 PR-N11: migrated from the legacy overlay chrome + .modal-content
+  // direct-DOM show + inline maxWidth mutation to the shared-modal system.
+  // The 800px max-width is now owned by a CSS rule (see
+  // `.shared-modal-overlay#smc-crew-quick-editor .shared-modal-card` in
+  // Styles.html + public mirror). Without the CSS rule, the default
+  // shared-modal cap of 760px would crop the full team table.
   window._activeEditIdx = -1; // Start in Preview mode (no active selection)
   window._draggedIdx = undefined;
   window._draggedType = undefined;
@@ -44,9 +107,18 @@ function globalOpenCrewQuickEditor(event) {
   window._crewExplorers = window.globalRosterService.getExplorers();
   window._crewPartners = window.globalRosterService.getPartners();
 
-  modalTitle.innerText = "👥 ADVENTURE TEAM";
+  // Render body synchronously and pass the resulting HTML to the shared-modal
+  // core. _renderCrewModalContent() is idempotent: it reads window._crewExplorers
+  // / window._crewPartners and writes into modalBody.innerHTML, so the call
+  // here just primes the captured HTML string before it's mounted.
   window._renderCrewModalContent();
-  document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+  const bodyHtml = document.getElementById('modal-body') ? document.getElementById('modal-body').innerHTML : '';
+  globalShowSharedModal({
+    id: 'smc-crew-quick-editor',
+    icon: '👥',
+    title: 'ADVENTURE TEAM',
+    bodyHtml: bodyHtml || window._renderCrewModalContent()
+  });
 }
 window.globalOpenCrewQuickEditor = globalOpenCrewQuickEditor;
 
@@ -594,6 +666,15 @@ window._renderCrewModalContent = function() {
       }
     </style>
   `;
+
+  // Phase 51 PR-N11: reflect this render into the live shared-modal so
+  // the user sees every state change. Sync bails on the initial open
+  // path (globalOpenCrewQuickEditor creates the overlay itself right
+  // after this call, so no overlay exists yet). On subsequent setter
+  // calls, the helper tears down + rebuilds with the same stable id
+  // (animation re-fires as a known v1 tradeoff) and handles scroll
+  // preservation + stack dedupe defensively.
+  window._syncCrewBodyToSharedModal();
 };
 
 window._setActiveMember = function(idx) {
@@ -771,11 +852,12 @@ function globalSaveCrewQuickEditor() {
 
   const totals = window.globalRosterService.getTotals();
   if (document.getElementById('user-weight-in')) document.getElementById('user-weight-in').value = totals.userWeight;
-  if (document.getElementById('dog-weight-in')) document.getElementById('dog-weight-in').value = totals.partnerWeight;
-
-  // Reset modal size to default
-  const mc = document.querySelector('#webapp-modal-overlay .modal-content');
-  if (mc) mc.style.maxWidth = '';
+  if (document.getElementById('dog-weight-in')) document.getElementById('dog-weight-in').value = totals.partnerWeight;      // Phase 51 PR-N11: the legacy inline `mc.style.maxWidth = ''` reset is
+      // gone — the modal width is now owned by the shared-modal system + the
+      // per-modal CSS rule in Styles.html
+      // (`.shared-modal-overlay#smc-crew-quick-editor .shared-modal-card
+      // { max-width: 800px }`). Closing through the stack path is also the
+      // PR-N11 default (see globalRenderSharedModal stack-prune).
 
   let dC = document.getElementById('dog-coming')?.checked || false;
   const hasActivePartners = window._crewPartners.filter(p => p.isActive !== false).length > 0;

@@ -2,7 +2,7 @@
 
 > **Status:** Single source of truth. Architecture + UX in one doc. Updated per-PR; see §15 (Maintenance Protocol).
 >
-> **Last updated:** Phase 51 / PR-N10 SHIPPED + PR-N11 deferred. Update footnote at the bottom of this header on every PR that touches this doc.
+> **Last updated:** Phase 51 / PR-N11 v1 SHIPPED + welcome extraction (`Component_FirstRunWelcome.html` carved out of `FirstRunHandler.html`; 4-step wizard + welcome-back now on `globalShowSharedModal` w/ `smc-onboarding-welcome` + `smc-onboarding-welcome-back`) + `.smc-header` polish (position:relative + z-index:2 + defensive border-radius; 4 review rounds caught 3 prior no-op fixes). PR-N12 deferred. Update footnote at the bottom of this header on every PR that touches this doc.
 >
 > **Reading order:** Read top-to-bottom. Sections map left-to-right with later sections being the work-in-progress and roadmap.
 
@@ -16,7 +16,6 @@ The single doc splits into **6 current-state sections** + **5 roadmap sections**
 
 | PR | Phase | Effort | What's in it |
 |---|---|---|---|
-| **PR-N11 v1** | §12 (modal migration) | ~30 min editing | 6 files: `Client_QuickEditors.html` (4 modals), `Component_StartDateSelection.html`, `Component_CrewQuickEditor.html`, `Component_Preferences.html` wrong-id lookups, `Global_UI_Renderers.html` shim rewrite + 2 per-modal CSS overrides in `Styles.html` |
 | **41a-41h** | §7.5 (Phase 41 foundation) | ~1-2 days | 8 quick wins: reduce first-run to 2 steps + Live/Mock explainer + PRO badges + tier switcher + breadcrumbs + tighten lock messages + API what-is-this link + hold-to-confirm sign out |
 | **45a-45d** | §8 (Phase 45 file naming) | ~4-5 days | 4 sub-passes: 4 file renames + pick `Global_*.html` suffix + `Component_LogicTuner/` folder consolidation + `Onboarding/` folder reorganization |
 | **46a, 46d, 46e** (small PR, safe) | §9 (Phase 46 boot) | ~2 days total | Dynamic `import()` for the 3 heavy fragments + preload critical font + defer `handleFirstRun()` to idle |
@@ -317,7 +316,7 @@ The 4 setup steps are a form wizard (env → profile → duration → start). Th
 **17+ shared-modal modals** on `globalShowSharedModal` (have the §12 back affordance + stack badge since PR-N10):
 Favourite Locations · Celestial Outlook · Lunar Forecast · Pack Optimizer / Logic Tuner · Gear Inventory / All Gear Manager · Map View · User Profile · Sign Out · Crew Quick Editor · Preferences · Sync / Import · Trends · Insights · Pitch Assistant · Notification Center · Calendar Auth · Preset info popover · Missing API key · Confirm dialog · Onboarding tour banners.
 
-**20+ legacy `#webapp-modal-overlay` modals** (lack the back affordance + stack badge until PR-N11 ships): Client_QuickEditors (4 modal triggers) + Component_StartDateSelection + Component_CrewQuickEditor's show-and-reset + Component_Preferences' wrong-id lookups (the modal IS already shared-modal `smc-preferences`, just the lookups target the wrong id) + Global_Animation_Effects' GEAR LOADOUT + MISSION DEPLOYED + Dialog_SavedLocation's cross-frame iframe + (the remaining ~8 are tracked in §12).
+**~14 legacy `#webapp-modal-overlay` modals remaining (as of PR-N11 v1 shipped)**: `Client_QuickEditors` (4) + `Component_StartDateSelection` + `Component_CrewQuickEditor` migrated via PR-N11 v1; `Component_Preferences` wrong-id lookups also fixed (the underlying modal `smc-preferences` was already shared-modal, just targetted the wrong DOM nodes); `Global_Animation_Effects` GEAR LOADOUT + MISSION DEPLOYED stub-marked deferring to PR-N13; `Dialog_SavedLocation` cross-frame iframe deferred to PR-N12; the remaining ~6 inventoried in §12.
 
 **Total: ~40 modals.**
 
@@ -346,7 +345,7 @@ The audit surfaced 30 pain points. Some were satisfied by code that was already 
 | **P5** | API key missing shows as banner but no "What is this?" link | `Component_ApiKeyWarning.html` |
 | **P6** | User Profile nests 3 sub-dialogs (password / feedback / delete) | `Client_Modals.html:globalOpenProfileModal` |
 | **P7** | Tab progression uses 🔒 toasts; no "what unlocks this?" hint | `Client_Navigation.html:globalSwitchMainTab` |
-| **P8** | 20+ legacy modals lack the central "where am I?" indicator (17+ shared have it) | **Half-shipped via PR-N10**; full via PR-N11 §12 |
+| **P8** | ~20 legacy modals lacked the central "where am I?" indicator (17+ shared have it) | ✅ SHIPPED for v1 (6 modals migrated via PR-N11 v1, affordance count rose 17+ → 23); PR-N12 + PR-N13 cover the remaining ~14 legacy sites |
 | **P10** | Sign Out has 2-step confirm (button → confirm modal) | `Client_Modals.html:globalLogout` |
 
 #### 🟡 Medium-impact (P11-P20)
@@ -440,7 +439,7 @@ The audit surfaced 30 pain points. Some were satisfied by code that was already 
 
 The audit established several factual diagrams that are still operative. Keep these as current-state references — they explain WHY specific Phase 41-44 TODOs exist.
 
-#### 7.10.1 4-step welcome flow (current state in `FirstRunHandler.html`)
+#### 7.10.1 4-step welcome flow (currently mounted from `FirstRunHandler.html:showImportSampleDataDialog`; implementation lives in `Component_FirstRunWelcome.html`)
 
 ```
 ┌─ first-run-step-1: Preset ────────────────────┐
@@ -548,7 +547,7 @@ Phase 41c adds `PRO` pills to Pro-only entries; currently the menu shows full la
 | Old | New | PR risk |
 |---|---|---|
 | `Step_Dashboard.html` | `Onboarding_Home.html` | Low |
-| `FirstRunHandler.html` | `Onboarding_Wizard.html` | Low |
+| `FirstRunHandler.html` (147 LOC thin orchestrator after welcome extraction) | `Component_FirstRunWelcome.html` for welcome UI + `Onboarding_Wizard.html` (future) | Low |
 | `Trip_MainView.html` | `Result_Chrome.html` | Low |
 | `Wizard_TripSetup.html` | `Onboarding_Shell.html` | Low |
 | `Component_LogicTuner.html` + `LogicTunerModal.html` + `LogicTunerDialog.html` | folder `Component_LogicTuner/` with `main.html`, `modal.html`, `dialog.html` | Medium |
@@ -721,6 +720,7 @@ See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of
 | **8j** | `scripts/audit-test-coverage.mjs` | ✅ SHIPPED (50 files / 3 covered / 6.0%) |
 | **8k** | Backend rewires (config-loader.mjs, WarningService.mjs, build-legacy-pipeline.js, render-template.mjs) | ✅ SHIPPED |
 | **51/N10** | Stack-derived z-index + back affordance + z-index registry | ✅ SHIPPED — P8 half-shipped (17+ shared modals have the affordance) |
+| **51/N11 v1** | Legacy `#webapp-modal-overlay` → `globalShowSharedModal` migration (6 source files + 2 per-modal CSS overrides + re-mount wrapper for crew setter reflection) + welcome extraction (NEW `Component_FirstRunWelcome.html`) + `.smc-header` polish | ✅ SHIPPED — affordance count 17+ → 23; `Component_CrewQuickEditor` setter reflection patched round 2 (stack pre-splice + post-swap scroll restore); **welcome extraction (this PR-cycle)**: `Component_FirstRunWelcome.html` NEW owns 4-step wizard + welcome-back + preset pickers + CSV sample importers; `FirstRunHandler.html` reduced from ~600 LOC god file to 147 LOC thin orchestrator (`handleFirstRun` + 5s safety net only); **`.smc-header` polish**: position:relative + z-index:2 + defensive border-radius; 4 reviewer rounds caught 3 prior no-op fixes (sticky, backdrop-filter, missing position). PR-N12 deferred for `Dialog_SavedLocation` cross-frame, PR-N13 for `Global_Animation_Effects` full migration + remaining ~13 sites |
 
 ### 11.4 Sequenced priority recommendation
 
@@ -732,21 +732,21 @@ See §0 TL;DR "Next PRs to ship (in priority order)" table for the canonical seq
 
 Full plan: **`server/migration-plans/phase-51-pr-n11-migration.md`**.
 
-| Metric | Today | After PR-N11 | After PR-N12 |
+| Metric | Before PR-N11 | After PR-N11 v1 (current) | After PR-N12 (target) |
 |---|---|---|---|
-| Modals on `#webapp-modal-overlay` (legacy) | ~20 sites / 7 files | -6 = ~14 sites | -1 (cross-frame) = ~13 sites |
-| Modals on `globalShowSharedModal` | 17+ | 17+ + 6 | 17+ + 7 |
+| Modals on `#webapp-modal-overlay` (legacy) | ~20 sites / 7 files | -6 migrated = ~14 sites (incl. 1 stub + 1 cross-frame resumable) | -1 (cross-frame) = ~13 sites |
+| Modals on `globalShowSharedModal` | 17+ | 17+ + 6 = 23 | 17+ + 7 = 24 |
 | Modals with "where am I?" affordance | 17+ | 17+ + 6 = 23 | 17+ + 7 = 24 |
-| Modals with focus-trap | 17+ | 17+ + 6 | 17+ + 7 |
-| Modals with ESC LIFO + live-prune stack | 17+ | 17+ + 6 | 17+ + 7 |
+| Modals with focus-trap | 17+ | 17+ + 6 = 23 | 17+ + 7 = 24 |
+| Modals with ESC LIFO + live-prune stack | 17+ | 17+ + 6 = 23 | 17+ + 7 = 24 |
 
-**PR-N11 v1 scope (6 files + CSS):**
+**PR-N11 v1 scope (6 files + CSS) — ✅ SHIPPED:**
 - `Client_QuickEditors.html` (4 modal triggers at L9/L64/L95/L126)
 - `Component_StartDateSelection.html` (1 trigger at L13)
-- `Component_CrewQuickEditor.html` (show + reset)
+- `Component_CrewQuickEditor.html` (show + reset + helper `_syncCrewBodyToSharedModal` for setter reflection — patched round 2 with stack pre-splice + post-swap scroll restore)
 - `Component_Preferences.html` (3 wrong-id lookups — Preferences IS already `smc-preferences`)
-- `Global_UI_Renderers.html` (rewrite `globalCloseWebAppModal` to delegate to `topmost`)
-- `Global_Animation_Effects.html` (stub-only)
+- `Global_UI_Renderers.html` (rewrote `globalCloseWebAppModal` to delegate to `topmost`)
+- `Global_Animation_Effects.html` (stub-only — full migration deferred to PR-N13)
 - `Styles.html` (+ `public/Styles.html`) — per-modal overrides for `smc-crew-quick-editor` + `smc-saved-location-picker`
 
 **PR-N12 deferred scope (cross-frame):**
@@ -792,7 +792,7 @@ Five decisions remain open where the user's call shapes the work:
 | `Styles.html` | `.smc-*` class names + `--z-*` registry (§12) |
 | `Component_Preferences.html` | 2-column layout with left rail (§7.3 P3 corrected since it already ships) |
 | `Client_Modals.html` | Modal opener registry (§7.2, §12 PR-N11) |
-| `FirstRunHandler.html` (→ `Onboarding_Wizard.html` per §8) | 4-step welcome (refactor for 41a) |
+| `FirstRunHandler.html` (handleFirstRun + 5s safety net only; 147 LOC after polish cycle) + `Component_FirstRunWelcome.html` (NEW — 4-step welcome + welcome-back + preset pickers + CSV sample importers, on `smc-onboarding-welcome` / `smc-onboarding-welcome-back`) (→ `Onboarding_Wizard.html` per §8) | 4-step welcome (refactor for 41a) + welcome-extracted-as-component |
 | `Step_Dashboard.html` (→ `Onboarding_Home.html` per §8) | Step 0 dashboard |
 | `Trip_MainView.html` (→ `Result_Chrome.html` per §8) | Result-view chrome |
 

@@ -2,6 +2,27 @@
 - audit every single page and see if we can mark them as complete finally
 - audit the json5 files can we improve the calculations or add more information there?
 - create more tests before refactoring those god files
+- globalGetGearIcon PERHAPS can be part of a json5 file instead of hardcoded 
+- detectRecommendations   PERHAPS can be part of a json5 file instead of hardcoded 
+- this is part of the adventure team plugin and it can be part of a json5 file instead of hardcoded 
+window._EXPLORER_IMAGES = [
+  'https://images.unsplash.com/photo-1551632811-561732d1e306?w=300&h=300&fit=crop', // Hiker Original
+  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&h=300&fit=crop', // Male portrait
+  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&h=300&fit=crop', // Male portrait
+  'https://images.unsplash.com/photo-1530648672449-81f6c723e2f1?w=300&h=300&fit=crop', // Hiker 2
+  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300&h=300&fit=crop', // Woman portrait
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop', // Man portrait
+  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&h=300&fit=crop', // Woman portrait
+  'https://images.unsplash.com/photo-1552058544-f2b08422138a?w=300&h=300&fit=crop'  // Man portrait
+];
+window._DOG_IMAGES = [
+  'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=300&h=300&fit=crop', // Golden
+  'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop', // Small dog
+  'https://images.unsplash.com/photo-1517849845537-4d257902454a?w=300&h=300&fit=crop', // Frenchie
+  'https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=300&h=300&fit=crop',  // Husky
+];
+
+
 
 - create a robust sync sytem that ocmbine our cache system with our mongo db. so we can add and remove data offline and if connection is available we can sync it to the server. we need some indictator on the row or dialog that we are syncing Data
 
