@@ -85,8 +85,13 @@ if (!window.__componentApiKeyWarningLoaded) {
       if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
       const keyInfo = keysMap[p.id];
       if (!keyInfo) return;
-      const haveKey = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
-      if (haveKey) return;
+      let isAvailable = false;
+      if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        isAvailable = window.PluginKeyAvailability.computeStatus(p.id).available;
+      } else {
+        isAvailable = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      }
+      if (isAvailable) return;
       if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
       if (!missingByKey.has(keyInfo.keyName)) {
         missingByKey.set(keyInfo.keyName, {

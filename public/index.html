@@ -6284,8 +6284,13 @@ if (!window.__componentApiKeyWarningLoaded) {
       if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
       const keyInfo = keysMap[p.id];
       if (!keyInfo) return;
-      const haveKey = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
-      if (haveKey) return;
+      let isAvailable = false;
+      if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        isAvailable = window.PluginKeyAvailability.computeStatus(p.id).available;
+      } else {
+        isAvailable = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      }
+      if (isAvailable) return;
       if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
       if (!missingByKey.has(keyInfo.keyName)) {
         missingByKey.set(keyInfo.keyName, {
@@ -10360,7 +10365,7 @@ window.globalPreferenceManager = globalPreferenceManager;
       if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
       const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
       const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-      const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
+      const isDeveloper = (typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper()) || !!(window.currentUser && window.currentUser.isDeveloper);
       const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
       if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
       const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
@@ -22038,16 +22043,21 @@ if (document.readyState === 'loading') {
   }
 
   function renderApiKeyCard(info, currentValue) {
-    const hasKey = (currentValue || '').trim().length > 0;
-    const maskedTail = hasKey ? ('••••••••' + currentValue.slice(-4)) : 'Paste your API key…';
-    const initialMsg = validationMessage(info, currentValue || '');
+    const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    const hasDevKey = isDev && !!(devKeys[info.keyName] && String(devKeys[info.keyName]).trim());
+    const hasKey = (currentValue || '').trim().length > 0 || hasDevKey;
+    const maskedTail = hasKey ? ('••••••••' + (currentValue ? currentValue.slice(-4) : (hasDevKey ? devKeys[info.keyName].slice(-4) : ''))) : 'Paste your API key…';
+    const initialMsg = hasDevKey && !(currentValue || '').trim()
+      ? { tone: 'ok', text: '✓ Active via developer .env config' }
+      : validationMessage(info, currentValue || '');
     return `
       <div class="pref-card" data-api-key-card="${info.keyName}">
         <div class="pref-card-icon">${info.icon}</div>
         <div class="pref-card-body" style="width: 100%;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
             <div class="pref-card-title">${info.displayName} API Key</div>
-            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" class="pref-api-status-badge" style="${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? '✓ Configured' : '⚠️ Missing'}</span>
+            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" class="pref-api-status-badge" style="${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? (hasDevKey && !(currentValue || '').trim() ? '✓ Configured (.env)' : '✓ Configured') : '⚠️ Missing'}</span>
           </div>
           <div class="pref-card-desc" style="margin-top: 2px;">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
           <div class="pref-api-format-hint">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
@@ -23462,7 +23472,12 @@ if (document.readyState === 'loading') {
         if (!val && input.dataset.userEdited !== 'true') {
           val = input.getAttribute('data-current-value') || '';
         }
-        const msg = validationMessage(info, val);
+        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+        const msg = (hasDevKey && !val)
+          ? { tone: 'ok', text: '✓ Active via developer .env config' }
+          : validationMessage(info, val);
         const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
         if (hintEl) {
           hintEl.textContent = msg.text;
@@ -23781,15 +23796,19 @@ if (document.readyState === 'loading') {
           ...(window.currentPluginsApiKeys || {}),
           ...((data && data.effectiveApiKeys) || payload)
         };
+        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
         const pill = root.querySelector('[data-api-status="' + keyName + '"]');
         const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
         if (pill) {
-          if (trimmed.length > 0) {
-            pill.textContent = '✓ Configured';
+          if (trimmed.length > 0 || hasDevKey) {
+            pill.textContent = hasDevKey && trimmed.length === 0 ? '✓ Configured (.env)' : '✓ Configured';
             pill.style.background = 'rgba(46,204,113,0.15)';
             pill.style.color = '#2ecc71';
             if (matchingInput) {
-              matchingInput.placeholder = '••••••••' + trimmed.slice(-4);
+              const displayVal = trimmed || (hasDevKey ? devKeys[keyName] : '');
+              matchingInput.placeholder = '••••••••' + displayVal.slice(-4);
               matchingInput.setAttribute('data-current-value', trimmed);
               delete matchingInput.dataset.userEdited;
             }
@@ -36799,7 +36818,7 @@ window.process = process;
     }
     if (typeof window.globalGetWeatherBackground !== 'function') {
       window.globalGetWeatherBackground = function (condition) {
-        return (window.APP_URLS && window.APP_URLS.ASSETS && window.APP_URLS.ASSETS.WEATHER_DEFAULT) || '';
+        return (window.APP_URLS && window.APP_URLS.ASSETS && (window.APP_URLS.ASSETS.default || window.APP_URLS.ASSETS.WEATHER_DEFAULT)) || '';
       };
     }
   </script>
