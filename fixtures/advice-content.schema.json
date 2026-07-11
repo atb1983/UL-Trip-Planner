@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/advice-content.schema.json",
+  "title": "Advice content",
+  "description": "Single source of truth for advice copy + tip pools. Severity enum pins the Info(0) / Advisory(1) / Critical(2) contract used by AdviceEngine.ThermalAdvice / WindAdvice / RainAdvice / UVAdvice. isForecast distinguishes forecast-derivable alerts (counted by SafetyScore) from context/general alerts (not counted). the {var} placeholder format inside text is enforced by advice-content.tests.js (semantic, not structural — JSON Schema can't usefully validate 'placeholder tokens are documented in the consumer').",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ul_tips_meta",
+    "ul_tips",
+    "sleep_ultralight_long",
+    "footwear_cold",
+    "intensity_high",
+    "nutrition_high_heat",
+    "nutrition_extreme_cold_long"
+  ],
+  "properties": {
+    "ul_tips_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "color_key", "type"],
+      "properties": {
+        "title":     { "type": "string", "minLength": 1 },
+        "color_key": { "type": "string", "minLength": 1 },
+        "type":      { "type": "string", "minLength": 1 }
+      }
+    },
+    "ul_tips": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "sleep_ultralight_long":      { "$ref": "#/$defs/dictionaryEntry" },
+    "footwear_cold":              { "$ref": "#/$defs/dictionaryEntry" },
+    "intensity_high":             { "$ref": "#/$defs/dictionaryEntry" },
+    "nutrition_high_heat":        { "$ref": "#/$defs/dictionaryEntry" },
+    "nutrition_extreme_cold_long": { "$ref": "#/$defs/dictionaryEntry" }
+  },
+  "$defs": {
+    "dictionaryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "type", "color_key", "severity", "isForecast", "text"],
+      "properties": {
+        "title":     { "type": "string", "minLength": 1 },
+        "type":      { "type": "string", "minLength": 1 },
+        "color_key": { "type": "string", "minLength": 1 },
+        "color":     { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "severity":  { "type": "integer", "enum": [0, 1, 2] },
+        "isForecast": { "type": "boolean" },
+        "text":      { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

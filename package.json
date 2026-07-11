@@ -20,14 +20,14 @@
     "audit:localstorage-namespace": "node scripts/audit-localstorage-namespace.mjs",
     "audit:window-namespace": "node scripts/audit-window-namespace.mjs",
     "audit:test-coverage": "node scripts/audit-test-coverage.mjs",
-    "check:all": "npm run lint && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run audit:localstorage-namespace && npm run audit:window-namespace && npm run audit:test-coverage && npm run check:rotate",
+    "check:all": "npm run lint && npm run validate-config -- --validate-only && npm run check:html-orphans && npm run check:html-scripts && npm run audit:parse5-fragile && npm run check:mirror-pairs && npm run audit:localstorage-namespace && npm run audit:window-namespace && npm run audit:test-coverage && npm run check:rotate",
     "check:install-precommit": "bash scripts/install-precommit.sh",
     "check:rotate": "node scripts/rotate-tool/rotate-tool.mjs --strict",
     "rotate:dry-run": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
     "rotate:apply": "node scripts/rotate-tool/rotate-tool.mjs",
     "rotate:strict": "node scripts/rotate-tool/rotate-tool.mjs --strict",
     "rotate": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
-    "test": "node js/api.service.tests.js && node js/Component_Inspiration.tests.js && node WeatherProcessingService.tests.js && node advice-content.tests.js && node gear-weight-estimates.tests.js && node score-thresholds.tests.js && node js/DesignTokens.tests.js && node js/shared-modal/utils.tests.js && node scripts/audit-html-orphans.tests.js",
+    "test": "node js/api.service.tests.js && node js/Component_Inspiration.tests.js && node WeatherProcessingService.tests.js && node advice-content.tests.js && node gear-weight-estimates.tests.js && node score-thresholds.tests.js && node js/DesignTokens.tests.js && node js/shared-modal/utils.tests.js && node scripts/audit-html-orphans.tests.js && node scripts/validate-config.tests.js",
     "assets:generate": "python3 scripts/generate-brand-assets.py",
     "assets:update-sources": "python3 scripts/update-favicons.py sources",
     "assets:update-static": "python3 scripts/update-favicons.py static",
@@ -36,7 +36,8 @@
     "prebuild": "npm run assets:all",
     "postbuild": "npm run assets:update-static",
     "sync:esm": "node scripts/sync-esm-mirrors.mjs",
-    "prebuild:legacy": "npm run sync:esm"
+    "validate-config": "node scripts/validate-config.mjs",
+    "prebuild:legacy": "npm run sync:esm && npm run validate-config"
   },
   "keywords": [
     "trip-planner",
@@ -47,6 +48,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "ajv": "^8.17.1",
     "bcrypt": "^5.1.1",
     "connect-mongo": "^6.0.0",
     "cors": "^2.8.5",
@@ -69,5 +71,8 @@
     "nodemon": "^3.1.14",
     "typescript-eslint": "^8.62.1",
     "vite": "^6.0.0"
+  },
+  "overrides": {
+    "ajv": "^8.17.1"
   }
 }

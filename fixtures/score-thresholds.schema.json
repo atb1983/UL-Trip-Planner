@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/score-thresholds.schema.json",
+  "title": "Score thresholds",
+  "description": "Single source of truth for advisory / safety thresholds that gate every planner alert, weather tooltip, and safety-score penalty. Pinned to byte-for-byte parity with the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js; the Config.mjs mirror is RETIRED in Phase 6a §2.3 (see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_meta",
+    "INTENSITY_PENALTY",
+    "WIND_ADVISORY", "WIND_CRITICAL", "WIND_PENALTY_FACTOR_NORMAL", "WIND_PENALTY_FACTOR_HIGH",
+    "RAIN_ADVISORY", "RAIN_CRITICAL", "RAIN_PENALTY_FACTOR",
+    "TEMP_SHIFT_THRESHOLD", "TEMP_SHIFT_PENALTY",
+    "WIND_SHIFT_THRESHOLD", "WIND_SHIFT_PENALTY",
+    "SEVERITY_RED_PENALTY", "SEVERITY_YELLOW_PENALTY",
+    "THERMAL_CRITICAL_HIGH", "THERMAL_CRITICAL_LOW", "THERMAL_FEEL_LOW",
+    "THERMAL_ADVISORY_LOW", "THERMAL_ADVISORY_HIGH_NORMAL", "THERMAL_ADVISORY_HIGH_INTENSITY",
+    "UVI_HIGH", "UVI_EXTREME", "UVI_PENALTY_HIGH", "UVI_PENALTY_EXTREME",
+    "RADIANT_HEAT_TEMP", "RADIANT_HEAT_PENALTY",
+    "DARK_START_PENALTY", "OVERNIGHT_DARK_PENALTY", "LOW_VISIBILITY_PENALTY", "NO_HEADLAMP_PENALTY",
+    "PACK_WEIGHT_LIMIT", "UL_TARGET_WEIGHT"
+  ],
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "schemaVersion", "consumedBy", "seeAlso", "units", "behaviourParity"],
+      "properties": {
+        "description":      { "type": "string", "minLength": 1 },
+        "schemaVersion":   { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "consumedBy":      { "type": "array",  "items": { "type": "string", "minLength": 1 },  "minItems": 1 },
+        "seeAlso":         { "type": "array",  "items": { "type": "string", "minLength": 1 } },
+        "units": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["WIND", "RAIN", "THERMAL", "UVI", "PENALTY", "PENALTY_FACTOR", "WEIGHT"],
+          "properties": {
+            "WIND":          { "type": "string", "minLength": 1 },
+            "RAIN":          { "type": "string", "minLength": 1 },
+            "THERMAL":       { "type": "string", "minLength": 1 },
+            "UVI":           { "type": "string", "minLength": 1 },
+            "PENALTY":       { "type": "string", "minLength": 1 },
+            "PENALTY_FACTOR": { "type": "string", "minLength": 1 },
+            "WEIGHT":        { "type": "string", "minLength": 1 }
+          }
+        },
+        "behaviourParity":  { "type": "string", "minLength": 1 }
+      }
+    },
+
+    "INTENSITY_PENALTY":              { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "WIND_ADVISORY":                  { "type": "number", "minimum": 0, "maximum": 200 },
+    "WIND_CRITICAL":                  { "type": "number", "minimum": 0, "maximum": 200 },
+    "WIND_PENALTY_FACTOR_NORMAL":     { "type": "number", "minimum": 0, "maximum": 10 },
+    "WIND_PENALTY_FACTOR_HIGH":       { "type": "number", "minimum": 0, "maximum": 10 },
+
+    "RAIN_ADVISORY":                  { "type": "number", "minimum": 0, "maximum": 100 },
+    "RAIN_CRITICAL":                  { "type": "number", "minimum": 0, "maximum": 100 },
+    "RAIN_PENALTY_FACTOR":            { "type": "number", "minimum": 0, "maximum": 10 },
+
+    "TEMP_SHIFT_THRESHOLD":           { "type": "number", "minimum": -50, "maximum": 60 },
+    "TEMP_SHIFT_PENALTY":             { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "WIND_SHIFT_THRESHOLD":           { "type": "number", "minimum": 0, "maximum": 200 },
+    "WIND_SHIFT_PENALTY":             { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "SEVERITY_RED_PENALTY":           { "type": "number", "minimum": 0, "maximum": 100 },
+    "SEVERITY_YELLOW_PENALTY":        { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "THERMAL_CRITICAL_HIGH":          { "type": "number", "minimum": -50, "maximum": 60 },
+    "THERMAL_CRITICAL_LOW":           { "type": "number", "minimum": -50, "maximum": 60 },
+    "THERMAL_FEEL_LOW":               { "type": "number", "minimum": -50, "maximum": 60 },
+    "THERMAL_ADVISORY_LOW":           { "type": "number", "minimum": -50, "maximum": 60 },
+    "THERMAL_ADVISORY_HIGH_NORMAL":   { "type": "number", "minimum": -50, "maximum": 60 },
+    "THERMAL_ADVISORY_HIGH_INTENSITY": { "type": "number", "minimum": -50, "maximum": 60 },
+
+    "UVI_HIGH":                       { "type": "number", "minimum": 0, "maximum": 15 },
+    "UVI_EXTREME":                    { "type": "number", "minimum": 0, "maximum": 15 },
+    "UVI_PENALTY_HIGH":               { "type": "number", "minimum": 0, "maximum": 100 },
+    "UVI_PENALTY_EXTREME":            { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "RADIANT_HEAT_TEMP":              { "type": "number", "minimum": -50, "maximum": 60 },
+    "RADIANT_HEAT_PENALTY":           { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "DARK_START_PENALTY":             { "type": "number", "minimum": 0, "maximum": 100 },
+    "OVERNIGHT_DARK_PENALTY":         { "type": "number", "minimum": 0, "maximum": 100 },
+    "LOW_VISIBILITY_PENALTY":         { "type": "number", "minimum": 0, "maximum": 100 },
+    "NO_HEADLAMP_PENALTY":            { "type": "number", "minimum": 0, "maximum": 100 },
+
+    "PACK_WEIGHT_LIMIT":              { "type": "number", "minimum": 0, "maximum": 50 },
+    "UL_TARGET_WEIGHT":               { "type": "number", "minimum": 0, "maximum": 50 }
+  }
+}

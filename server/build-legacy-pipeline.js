@@ -117,9 +117,12 @@ function inlineAdviceContentConfig(content, componentsDir) {
  * the full per-item weight (kg) + icon (emoji) lookup table at runtime.
  *
  * Consumers (MissionPlanner._getEstimatedWeight, GearLogicService.getAlternatives)
- * read `window.GEAR_WEIGHT_ESTIMATES` first and fall back to
- * `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` (the server-side mirror in Config.js)
- * for non-browser contexts. Same plumbing as the other SOT configs.
+ * read via `config-accessor.mjs → getGearEstimates()` which dual-mode reads
+ * `window.GEAR_WEIGHT_ESTIMATES` (browser) or `server/config-loader.mjs`
+ * (Node). Phase 6a §2.3 retired the prior hand-maintained
+ * `Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror — see ARCHITECTURE.md
+ * §1.0 + §2 + §11.1 for the P-data break context. Same plumbing as the other
+ * SOT configs.
  */
 function inlineGearWeightEstimatesConfig(content, componentsDir) {
   return inlineJSON5Config(
@@ -135,9 +138,10 @@ function inlineGearWeightEstimatesConfig(content, componentsDir) {
  * `<script>window.SCORE_THRESHOLDS = {...};</script>` so the bundle has the
  * full advisory / safety-threshold spec at runtime. Every planner, weather
  * processor, advice module, and situation-report view that consults a
- * wind/rain/temp/UV/penalty threshold reads this global first and falls back
- * to `APP_CONSTANTS.SCORE_THRESHOLDS` (the server-side mirror in Config.js)
- * for non-browser contexts.
+ * wind/rain/temp/UV/penalty threshold reads via `config-accessor.mjs →
+ * getThresholds()` which dual-mode reads `window.SCORE_THRESHOLDS` (browser)
+ * or `server/config-loader.mjs` (Node). Phase 6a §2.3 retired the prior
+ * hand-maintained `Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror.
  *
  * The 22 thresholds in this file are the ONLY place to retune planner
  * behaviour — the inlined JSON5 is consumed directly by every alert engine
@@ -151,6 +155,73 @@ function inlineScoreThresholdsConfig(content, componentsDir) {
     'SCORE_THRESHOLDS',
     'score-thresholds'
   );
+}
+
+/**
+ * Inline `/fixtures/avatar-assets.json5` into the HTML as
+ * `<script>window.AVATAR_ASSETS = { explorers: [...], dogs: [...] };</script>`
+ * so the bundle has the full Adventure Team crew avatar roster at runtime.
+ * Component_CrewQuickEditor.html (the Adventure Team plugin) reads this
+ * global via `_renderCrewModalContent` (the round-robin + random-pick
+ * avatar logic). The OLD inline shape was two raw URL arrays hard-coded at
+ * the top of the component (`window._EXPLORER_IMAGES` + `window._DOG_IMAGES`)
+ * — those globals are now DERIVED from `_AVATAR_ASSETS` via two additional
+ * `<script>` tags emitted immediately after the canonical one, so the
+ * existing 8+ consumer call sites (`window._EXPLORER_IMAGES[idx % X.length]`,
+ * `window._DOG_IMAGES[idx % X.length]`, random-pick helpers) keep working
+ * unchanged. Drift detection in `scripts/check-inline-json5-drift.mjs`
+ * compares the canonical `_AVATAR_ASSETS` global only — the two derived
+ * flat-URL globals are auto-generated from it and not registered in
+ * FIXTURE_TO_GLOBAL (that map tracks canonical fixtures, not derivatives).
+ *
+ * Same plumbing as the other SOT configs (delegates to `inlineJSON5Config`
+ * for the canonical emit), plus the two extra appends for backward compat.
+ */
+function inlineAvatarAssetsConfig(content, componentsDir) {
+  // Step 1: emit the canonical <script>window.AVATAR_ASSETS = {...};</script>
+  // tag via the shared helper. The helper handles _meta stripping (per
+  // its inlineJSON5Config header comment) so the canonical-vs-inline
+  // fingerprint matches exactly when drift-check runs.
+  content = inlineJSON5Config(
+    content,
+    path.join(componentsDir, 'fixtures', 'avatar-assets.json5'),
+    'AVATAR_ASSETS',
+    'avatar-assets'
+  );
+
+  // Step 2: append two derived <script> tags that produce the legacy
+  // flat-URL globals. The derivation MUST happen AFTER the canonical
+  // emit so JavaScript parse order sees AVATAR_ASSETS defined first.
+  // If a future contributor refactors to inline as object spread or a
+  // pre-computed IIFE, the placement order is the load-bearing contract:
+  //   <script>window.AVATAR_ASSETS = {...};</script>                   // canonical
+  //   <script>window._EXPLORER_IMAGES = AVATAR_ASSETS.explorers.map(...);</script>  // derived
+  //   <script>window._DOG_IMAGES = AVATAR_ASSETS.dogs.map(...);</script>           // derived
+  // Both derived scripts emit before </head> so they run synchronously
+  // during the head-parse phase — before any consumer that lives at
+  // top-level script (none in this codebase) would observe undefined
+  // globals on first access.
+  //
+  // DEFENSIVE READS: if a future fixture is accidentally missing the
+  // explorers/dogs arrays, the `|| []` + `|| ''` fallbacks keep the
+  // derived globals from throwing on .map. This is "fail open" for a
+  // broken fixture rather than "fail closed" — the precedent set by the
+  // other SOTs (which return empty `{}` on a missing file).
+  const deriveExplorers =
+    '\n<script>\n' +
+    'window._EXPLORER_IMAGES = (window.AVATAR_ASSETS && window.AVATAR_ASSETS.explorers || []).map(e => e.url);\n' +
+    '</script>\n';
+  const deriveDogs =
+    '\n<script>\n' +
+    'window._DOG_IMAGES = (window.AVATAR_ASSETS && window.AVATAR_ASSETS.dogs || []).map(d => d.url);\n' +
+    '</script>\n';
+  // The insertion map below mirrors the existing inlineJSON5Config pattern
+  // (`</head>` first, then `</body>`, otherwise prepend). Order matters:
+  // the explorers-derive runs first so window._EXPLORER_IMAGES is defined
+  // before window._DOG_IMAGES (matching the historical source order).
+  if (content.includes('</head>'))      return content.replace('</head>', deriveExplorers + deriveDogs + '</head>');
+  if (content.includes('</body>'))      return content.replace('</body>', deriveExplorers + deriveDogs + '</body>');
+  return deriveExplorers + deriveDogs + content;
 }
 
 /**
@@ -374,6 +445,7 @@ function resolveBundleFromString(content, opts) {
     content = inlineAdviceContentConfig(content, COMPONENTS_DIR);
     content = inlineGearWeightEstimatesConfig(content, COMPONENTS_DIR);
     content = inlineScoreThresholdsConfig(content, COMPONENTS_DIR);
+    content = inlineAvatarAssetsConfig(content, COMPONENTS_DIR);
   }
 
   return content;
@@ -527,6 +599,7 @@ module.exports = {
   inlineAdviceContentConfig,
   inlineGearWeightEstimatesConfig,
   inlineScoreThresholdsConfig,
+  inlineAvatarAssetsConfig,
   resolveBundleSync,
   resolveBundleFromString,
   buildHtmlBundle,

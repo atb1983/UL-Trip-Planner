@@ -1,6 +1,8 @@
 /**
  * SituationReportView: Pure HTML generation logic.
  */
+import { getThresholds } from './config-accessor.mjs';
+
 export const SituationReportView = {
   renderCard(text, type = 'info', title = '', color = null, id = null) {
     // Map internal advice types to defined gear categories for thematic coloring
@@ -307,7 +309,7 @@ export const SituationReportView = {
    * **/
   _getWeatherMetricStyle(val, type) {
     // No change here
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     if (type === 'temp' || type === 'feel') {
       if (val <= T.THERMAL_CRITICAL_LOW) return `color: ${THEME.PALETTE.BLUE_MAIN}; font-weight: ${TYPOGRAPHY.FONT_WEIGHTS.BLACK}; opacity: 1;`;
       if (val < T.THERMAL_ADVISORY_LOW) return `color: ${THEME.PALETTE.BLUE_LIGHT}; opacity: 1;`;
@@ -333,7 +335,7 @@ export const SituationReportView = {
    */
   _getWeatherMetricIcon(val, type) {
     // No change here
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     if (type === 'temp' || type === 'feel') {
       if (val <= T.THERMAL_CRITICAL_LOW || val >= T.THERMAL_CRITICAL_HIGH) return '🚨';
       if (val < T.THERMAL_ADVISORY_LOW || val >= 28) return '⚠️';
@@ -977,9 +979,9 @@ export const SituationReportView = {
     }
 
     let setupWarning = "";
-    if (data.minTemp <= APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_CRITICAL_LOW) { //
+    if (data.minTemp <= getThresholds().THERMAL_CRITICAL_LOW) { //
       setupWarning = `<span style="color: #e74c3c; font-weight: bold;">⚠️ CRITICAL COLD: Risk of frostbite/hypothermia.</span> Ensure adequate insulation and monitor exposure.`; //
-    } else if (data.minTemp < APP_CONSTANTS.SCORE_THRESHOLDS.THERMAL_ADVISORY_LOW) { //
+    } else if (data.minTemp < getThresholds().THERMAL_ADVISORY_LOW) { //
       setupWarning = `<span style="color: #f1c40f; font-weight: bold;">❄️ COLD ADVISORY:</span> Prepare for chilly conditions.`; //
     }
 

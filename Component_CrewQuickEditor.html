@@ -4,25 +4,19 @@
  * Handles the UI and logic for the Adventure Team roster and biometrics.
  */
 
-/**
- * Global Visual Assets for Roster Randomization
- */
-window._EXPLORER_IMAGES = [
-  'https://images.unsplash.com/photo-1551632811-561732d1e306?w=300&h=300&fit=crop', // Hiker Original
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&h=300&fit=crop', // Male portrait
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&h=300&fit=crop', // Male portrait
-  'https://images.unsplash.com/photo-1530648672449-81f6c723e2f1?w=300&h=300&fit=crop', // Hiker 2
-  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300&h=300&fit=crop', // Woman portrait
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&h=300&fit=crop', // Man portrait
-  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&h=300&fit=crop', // Woman portrait
-  'https://images.unsplash.com/photo-1552058544-f2b08422138a?w=300&h=300&fit=crop'  // Man portrait
-];
-window._DOG_IMAGES = [
-  'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=300&h=300&fit=crop', // Golden
-  'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop', // Small dog
-  'https://images.unsplash.com/photo-1517849845537-4d257902454a?w=300&h=300&fit=crop', // Frenchie
-  'https://images.unsplash.com/photo-1530281700549-e82e7bf110d6?w=300&h=300&fit=crop',  // Husky
-];
+// Avatar asset URLs are no longer hardcoded inline. The canonical roster
+// lives at `fixtures/avatar-assets.json5` (validated by
+// `fixtures/avatar-assets.schema.json` via `npm run validate-config`). At
+// build time, `server/build-legacy-pipeline.js → inlineAvatarAssetsConfig`
+// inlines three <script> tags before </head>:
+//
+//   <script>window.AVATAR_ASSETS    = { explorers: [{url,label},...], dogs: [...] };</script>
+//   <script>window._EXPLORER_IMAGES = window.AVATAR_ASSETS.explorers.map(e => e.url);</script>
+//   <script>window._DOG_IMAGES      = window.AVATAR_ASSETS.dogs.map(d => d.url);</script>
+//
+// All consumer call sites below (`window._EXPLORER_IMAGES[idx % length]`,
+// `window._DOG_IMAGES[idx % length]`, random-pick helpers) keep working
+// unchanged via the derived flat-URL globals.
 
 /**
  * Reflect the latest render in the legacy hidden #modal-body into the

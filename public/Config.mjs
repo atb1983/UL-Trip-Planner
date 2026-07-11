@@ -18,14 +18,12 @@
  *     The getter is a no-op on the browser side; consumers that need
  *     `CONFIG` for non-API_CONFIG keys (EMAIL, SHEETS, etc.) work fine.
  *
- * The JSON5 single-source-of-truth (GEAR_WEIGHT_ESTIMATES + SCORE_THRESHOLDS)
- * is loaded via the same dual-mode pattern as the old Config.js:
- *   • Browser: `window.GEAR_WEIGHT_ESTIMATES` / `window.SCORE_THRESHOLDS`,
- *     inlined at build time by `server/build-legacy-pipeline.js` + `vite.config.mjs`.
- *   • Node: `await import('./server/config-loader.mjs')` (lazy import so the
- *     JSON5 file is only parsed on first read; ESM dynamic import keeps
- *     the .mjs file loadable from the browser bundle too, which simply
- *     resolves to nothing on the browser side).
+ * Phase 6a §2.3 (P-data break): SCORE_THRESHOLDS + GEAR_WEIGHT_ESTIMATES
+ * are no longer mirrored here. The JSON5 fixtures are the single source
+ * of truth; consumers route through `config-accessor.mjs` which does the
+ * dual-mode read (`window.X` in browser, `server/config-loader.mjs` in
+ * Node). The ~100+ other call sites (CONFIG, APP_URLS, PLUGIN_TIERS,
+ * MAP_CONFIG, UNIFIED_ACTIVITIES, etc.) keep working unchanged.
  *
  * Browser compat: all the `window.X = X` assignments from the old Config.js
  * are preserved at the bottom of the file, so the ~100+ HTML/JS call sites
@@ -226,33 +224,15 @@ export const APP_CONSTANTS = {
 // detector. Classic-script callers and ES-module callers both see the
 // same value for `window` (object in browser, undefined in Node), so
 // the guard works the same way.
-let _json5LoaderPromise = null;
-async function loadJson5() {
-  if (_json5LoaderPromise) return _json5LoaderPromise;
-  if (typeof window !== 'undefined') {
-    // Browser: use whatever the build script inlined.
-    _json5LoaderPromise = Promise.resolve({
-      GEAR_WEIGHT_ESTIMATES: window.GEAR_WEIGHT_ESTIMATES || null,
-      SCORE_THRESHOLDS: window.SCORE_THRESHOLDS || null
-    });
-  } else {
-    // Node: dynamic import the shared JSON5 loader.
-    // The .js extension + relative path keeps the .mjs file parseable
-    // by Node's ESM loader (which requires explicit extensions).
-    const mod = await import('./server/config-loader.mjs');
-    _json5LoaderPromise = Promise.resolve({
-      GEAR_WEIGHT_ESTIMATES: mod.getGearWeightEstimates(),
-      SCORE_THRESHOLDS: mod.getScoreThresholds()
-    });
-  }
-  return _json5LoaderPromise;
-}
-
-// Phase 27 PR-N: JSON5 SOT enrichment relocated to the END of this file
-// (AFTER the window.X = X exports) so the synchronous body above populates
-// window.MAP_CONFIG / window.CONFIG / window.PLUGIN_TIERS / etc. before the
-// top-level-await yield. Only APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES and
-// APP_CONSTANTS.SCORE_THRESHOLDS now arrive at the TLA boundary.
+// ── JSON5 SOT access removed (Phase 6a §2.3 / P-data break) ────────
+//
+// The dual-mode `loadJson5()` helper that previously populated
+// APP_CONSTANTS.SCORE_THRESHOLDS + APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES is
+// RETIRED. Consumers route through `config-accessor.mjs` which reads
+// `window.X` (browser) or `server/config-loader.mjs` (Node) directly.
+// Hand-maintaining the mirror here was the P-data drift risk — editing
+// the JSON5 fixture required editing a copy of the same data in this file
+// too, with no compile/lint check that the two stayed in sync.
 
 export const PLUGIN_TIERS = {
   celestial: 'pro',
@@ -430,23 +410,11 @@ if (typeof window !== 'undefined') {
   window.SLEEP_MODE_COMFORT = SLEEP_MODE_COMFORT;
 }
 
-// Phase 27 PR-N: JSON5 SOT enrichment relocated from earlier in the file
-// to this end position. The synchronous body above populates window.MAP_CONFIG
-// / window.CONFIG / window.PLUGIN_TIERS / etc. BEFORE this await yield, so
-// ESM importers (`import { MAP_CONFIG } from './Config.mjs'`) and classic-
-// script consumers that fire after module evaluation see the populated values
-// synchronously. Only APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES and
-// APP_CONSTANTS.SCORE_THRESHOLDS still arrive at the TLA boundary.
-try {
-  const json5 = await loadJson5();
-  if (json5.GEAR_WEIGHT_ESTIMATES) {
-    APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES = json5.GEAR_WEIGHT_ESTIMATES;
-  }
-  if (json5.SCORE_THRESHOLDS) {
-    APP_CONSTANTS.SCORE_THRESHOLDS = json5.SCORE_THRESHOLDS;
-  }
-} catch (e) {
-  // JSON5 loader failure is non-fatal: consumers fall back to the
-  // built-in defaults baked into the relevant services.
-  console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal):', e.message);
-}
+// Phase 6a §2.3 closeout: the prior TLA-yield that mirrored JSON5 onto
+// APP_CONSTANTS is REMOVED. Consumers reach SCORE_THRESHOLDS +
+// GEAR_WEIGHT_ESTIMATES via `config-accessor.mjs` (see imports at the top
+// of WeatherProcessingService.mjs / WarningService.mjs / MissionPlanner.mjs
+// / SituationReportView.mjs / LogisticsEvaluator.mjs). The shared-modal
+// window.* assignments below stay — they cover the ~100+ other unrelated
+// call sites (UNIFIED_ACTIVITIES, MAP_CONFIG, CONFIG, etc.).
+

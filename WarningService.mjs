@@ -25,6 +25,8 @@
  * WarningService: Centralized source of truth for all mission alerts,
  * severity levels, and safety score calculation.
  */
+import { getThresholds } from './config-accessor.mjs';
+
 export const WarningService = {
   SEVERITY: {
     INFO: 0,
@@ -121,7 +123,7 @@ export const WarningService = {
    * Specific threshold logic to attribute forecast hazards to specific day windows.
    */
   summarizeDayHazards(day, forecastAlerts, isHighIntensity) {
-    const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+    const T = getThresholds();
     const relevant = (forecastAlerts || []).filter(a => {
       const title = a.title.toLowerCase();
       const dateLabel = day.dateLabel;
@@ -207,7 +209,7 @@ export const getTripAdvice = (p) => WarningService.getTripInsights(p).alerts;
 export const AdviceModules = {
   ThermalAdvice: {
     check(ctx) {
-      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+      const T = getThresholds();
       const hThreshold = ctx.isHighIntensity ? T.THERMAL_ADVISORY_HIGH_INTENSITY : T.THERMAL_ADVISORY_HIGH_NORMAL;
 
       // SINGLE SOURCE OF TRUTH: Analyze slots, not full days.
@@ -247,7 +249,7 @@ export const AdviceModules = {
   },
   WindAdvice: {
     check(ctx) {
-      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+      const T = getThresholds();
       const slots = ctx.weatherObj?.missionSlots || [];
 
       const dailyMaxWind = {};
@@ -388,7 +390,7 @@ export const AdviceModules = {
   },
   UVAdvice: {
     check(ctx) {
-      const T = APP_CONSTANTS.SCORE_THRESHOLDS;
+      const T = getThresholds();
       const slots = ctx.weatherObj?.missionSlots || [];
 
       const dailyMaxUvi = {};

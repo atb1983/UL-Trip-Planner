@@ -4,13 +4,15 @@
 //                    situation-report view consult to color alerts.
 // =============================================================================
 //
-//  It is inlined by `server/build-html.js → inlineScoreThresholdsConfig`
+//  It is inlined by `server/build-legacy-pipeline.js → inlineScoreThresholdsConfig`
 //  into every served HTML page as
 //    <script>window.SCORE_THRESHOLDS = {...};</script>
-//  Consumers (WeatherProcessingService, AdviceEngine, SituationReportView,
-//  LogisticsEvaluator, Client_ResultDisplay, Global_Core, MissionPlanner)
-//  read this global first and fall back to APP_CONSTANTS.SCORE_THRESHOLDS
-//  (server-side mirror in Config.js) for non-browser contexts.
+//  Consumers (WeatherProcessingService, WarningService, SituationReportView,
+//  LogisticsEvaluator, MissionPlanner) read via `config-accessor.mjs →
+//  getThresholds()` which dual-mode reads `window.SCORE_THRESHOLDS` (browser)
+//  or `server/config-loader.mjs` (Node). Phase 6a §2.3 retired the prior
+//  hand-maintained `Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror — the
+//  JSON5 alone is the canonical source.
 //
 //  ────────────────────────────────────────────────────────────────────────
 //  SCHEMA CHEAT SHEET  (read this before editing)
@@ -77,7 +79,7 @@
       PENALTY_FACTOR: "multiplier applied to a delta above the threshold",
       WEIGHT: "kilograms",
     },
-    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js (line 185+).",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js (line 185+); the Config.mjs mirror is RETIRED in Phase 6a §2.3 — see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break.",
   },
 
   // ─── Intensity ─────────────────────────────────────────────────────────

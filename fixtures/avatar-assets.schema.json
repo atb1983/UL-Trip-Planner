@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/avatar-assets.schema.json",
+  "title": "Avatar asset URLs for Adventure Team crew randomization",
+  "description": "Single source of truth for the Unsplash avatar URLs that the Adventure Team plugin (Component_CrewQuickEditor.html) uses to randomize the visual look of crew + their pets. 20 total entries (8 explorer + 4 dog). Schema validates the structural contract; the legacy flat-URL derived globals (window._EXPLORER_IMAGES / window._DOG_IMAGES) are emitted by server/build-legacy-pipeline.js → inlineAvatarAssetsConfig and consumed by the existing 8+ call sites without consumer-side changes. New URLs fail CI loud unless this schema is updated in the same PR.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_meta", "explorers", "dogs"],
+  "patternProperties": {
+    "^_": {
+      "description": "Documentation / annotation namespace (mirrors the OpenAPI extensions convention where `_`-prefixed keys are reserved for developer-facing metadata). Free-form: any key starting with `_` is allowed here. Currently present: `_meta` (declared explicitly in `properties` for strict-shape validation); future contributors can add `_someAnnotation` dev-only keys without schema churn.",
+      "additionalProperties": true
+    }
+  },
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "schemaVersion", "consumedBy", "seeAlso", "behaviourParity"],
+      "properties": {
+        "description":      { "type": "string", "minLength": 1 },
+        "schemaVersion":   { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "consumedBy":      { "type": "array",  "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
+        "seeAlso":         { "type": "string", "minLength": 1 },
+        "behaviourParity": { "type": "string", "minLength": 1 }
+      }
+    },
+    "explorers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/avatarEntry" }
+    },
+    "dogs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/avatarEntry" }
+    }
+  },
+  "$defs": {
+    "avatarEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "label"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "HTTPS Unsplash URL. The pattern keeps `https://images.unsplash.com/` as the only allowed origin so a future contributor pasting a non-Unsplash asset fails the gate (this is the project's curated-author surface; thumbshot-style extended providers are out of scope for this PR).",
+          "pattern": "^https://images\\.unsplash\\.com/.+$",
+          "minLength": 10
+        },
+        "label": {
+          "type": "string",
+          "description": "Short human-readable caption (`Hiker Original`, `Golden`, etc.). Originally inline `// comment` per URL — promoted to first-class so a future admin tool can display them as accessibility names or render context. Capped at 50 chars to keep audit output sane.",
+          "minLength": 1,
+          "maxLength": 50
+        }
+      }
+    }
+  }
+}

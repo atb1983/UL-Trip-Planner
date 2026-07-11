@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/nutrition-config.schema.json",
+  "title": "Nutrition + hydration rate engine",
+  "description": "Single source of truth for the hydration + nutrition rate engine (NutritionService.mjs). Schema validates the structural shape (per-key type + range). The engine's semantic ordering of environment.tiers (top-down scan) and exclusive-flag comparator logic is enforced at runtime — JSON Schema cannot express 'the first tier whose predicate wins'; the validation only guarantees each tier is a { tempC, envMult, exclusive: bool }.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["duration", "intensity", "environment", "stressCal", "electrolyte", "human", "dog", "consumables"],
+  "properties": {
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quickWindowMaxHrs", "quickWindowActiveOffsetHrs", "dayWindowMaxHrs", "dayWindowActiveMaxHrs", "overnightActiveHrsPerDay", "overnightRestHrsPerDay"],
+      "properties": {
+        "quickWindowMaxHrs":          { "type": "number", "minimum": 0, "maximum": 168 },
+        "quickWindowActiveOffsetHrs": { "type": "number", "minimum": 0, "maximum": 168 },
+        "dayWindowMaxHrs":            { "type": "number", "minimum": 0, "maximum": 168 },
+        "dayWindowActiveMaxHrs":      { "type": "number", "minimum": 0, "maximum": 168 },
+        "overnightActiveHrsPerDay":   { "type": "number", "minimum": 0, "maximum": 24 },
+        "overnightRestHrsPerDay":     { "type": "number", "minimum": 0, "maximum": 24 }
+      }
+    },
+    "intensity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rates"],
+      "properties": {
+        "rates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aerobic", "standard", "low"],
+          "properties": {
+            "aerobic":  { "$ref": "#/$defs/rateProfile" },
+            "standard": { "$ref": "#/$defs/rateProfile" },
+            "low":      { "$ref": "#/$defs/rateProfile" }
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tiers"],
+      "properties": {
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tempC", "envMult", "exclusive"],
+            "properties": {
+              "tempC":    { "type": "number", "minimum": -50, "maximum": 60 },
+              "envMult":  { "type": "number", "minimum": 0, "maximum": 5 },
+              "exclusive": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "stressCal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thresholdEnvMult", "bonus"],
+      "properties": {
+        "thresholdEnvMult": { "type": "number", "minimum": 0, "maximum": 5 },
+        "bonus":            { "type": "number", "minimum": 0, "maximum": 5 }
+      }
+    },
+    "electrolyte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intenseHeatEnvMult", "intenseHeatTabsPerL", "normalTabsPerL"],
+      "properties": {
+        "intenseHeatEnvMult":   { "type": "number", "minimum": 0, "maximum": 5 },
+        "intenseHeatTabsPerL":  { "type": "number", "minimum": 0, "maximum": 10 },
+        "normalTabsPerL":       { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "human": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["restWater", "restCal"],
+      "properties": {
+        "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
+        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "dog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["restWater", "restCal"],
+      "properties": {
+        "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
+        "restCal":   { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "consumables": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kcalPerKg", "electrolyteUnitKg"],
+      "properties": {
+        "kcalPerKg":         { "type": "number", "minimum": 0, "maximum": 10000 },
+        "electrolyteUnitKg": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "rateProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hWR", "dWR", "hCR", "dCR"],
+      "properties": {
+        "hWR": { "type": "number", "minimum": 0, "maximum": 100 },
+        "dWR": { "type": "number", "minimum": 0, "maximum": 100 },
+        "hCR": { "type": "number", "minimum": 0, "maximum": 100 },
+        "dCR": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    }
+  }
+}
