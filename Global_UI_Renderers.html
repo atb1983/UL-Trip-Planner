@@ -424,9 +424,32 @@ function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "
 window.globalRenderWeatherIconWithOverlay = globalRenderWeatherIconWithOverlay;
 
 function globalCloseWebAppModal(needsRefresh = false) {
-  document.getElementById('webapp-modal-overlay').classList.add('hidden');
-  document.getElementById('modal-body').innerHTML = '';
-  if (needsRefresh) {
+  // Phase 51 PR-N11: backward-compat shim. Migrated callers should use
+  // globalCloseTopmostModal() directly, but this shim keeps the legacy
+  // button onclick handlers (HTML inline + any unmigrated caller) working.
+  // The stack-length guard prevents infinite recursion: when
+  // globalCloseTopmostModal's stack is empty AND it has no shared-modal
+  // to pop, it falls back to this same function (per the comment in
+  // js/shared-modal/core.mjs L555-557). Checking length FIRST and
+  // bypassing the call when empty is the recursion-safe pattern.
+  //
+  // The `needsRefresh` arg is preserved verbatim so legacy callers that
+  // pass `globalCloseWebAppModal(true)` (used by edit-modals that change
+  // weights) still trigger globalProcess(true) on close. Migrated callers
+  // should pass `needsRefresh` to globalCloseTopmostModal if they need it,
+  // but the shared-modal core's close path already chains a refresh
+  // request via data attributes when the open caller passes one — so
+  // the explicit needsRefresh path is mostly belt-and-braces for the
+  // last few unmigrated callers.
+  if (window.__sharedModalStack && window.__sharedModalStack.length) {
+    if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
+    return;
+  }
+  const overlay = document.getElementById('webapp-modal-overlay');
+  if (overlay) overlay.classList.add('hidden');
+  const body = document.getElementById('modal-body');
+  if (body) body.innerHTML = '';
+  if (needsRefresh && typeof window.globalProcess === 'function') {
     window.globalProcess(true); // Auto-refresh results in case weights were modified
   }
 }

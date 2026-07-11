@@ -899,7 +899,12 @@
     // call so tier-switch soft refreshes (which replace the pref-root)
     // get the class toggled on the new element.
     function applyPrefsFullscreenStyles(on) {
-      const mc = document.querySelector('#webapp-modal-overlay .modal-content');
+      // Phase 51 PR-N11: shared-modal selector (the Preferences modal mounts
+      // via globalShowSharedModal with id 'smc-preferences'). The CARD is
+      // the structural equivalent of the legacy `.modal-content` — `.smc-body`
+      // is only the scrollable inner region inside it, so the legacy pattern
+      // would have targeted the wrong node.
+      const mc = document.querySelector('#smc-preferences .shared-modal-card');
       const mb = document.getElementById('modal-body');
       if (!mc) return;
       if (on) {
@@ -919,7 +924,9 @@
       // hasn't been rendered yet (or its bbox is 0 — display:none, etc.);
       // without the floor a 0px header would push `calc(100vh - 0px)` to
       // a value that overlaps the modal overlay's bottom margin.
-      const headerEl = document.querySelector('#webapp-modal-overlay .modal-header');
+      // Phase 51 PR-N11: shared-modal selector (paired with the mc lookup
+      // above). .smc-header is the shared-modal equivalent of .modal-header.
+      const headerEl = document.querySelector('#smc-preferences .smc-header');
       const headerHeight = Math.round(Math.max(40, ((headerEl && headerEl.getBoundingClientRect().height) || 40)));
       const bodyHeight = 'calc(100vh - ' + headerHeight + 'px)';
       // Both maxHeight AND height are needed: maxHeight caps when the
@@ -1050,7 +1057,9 @@
     // (only the modal-body innerHTML changes), and the defensive
     // stale.remove() at the top of the IIFE would just be a no-op.
     (function attachFullscreenToggleToModalHeader() {
-      const modalHeader = document.querySelector('#webapp-modal-overlay .modal-header');
+      // Phase 51 PR-N11: shared-modal selector (the second occurrence —
+      // used by `attachFullscreenToggleToModalHeader` IIFE).
+      const modalHeader = document.querySelector('#smc-preferences .smc-header');
       if (!modalHeader) return;
       // Defensive cleanup: any stale button from a prior prefs session
       // would accumulate if the modal is re-opened without a full close.

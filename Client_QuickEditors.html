@@ -6,8 +6,15 @@
 
 function globalOpenTitleEditor(event, currentTitle) {
   if (event) event.stopPropagation();
-  globalShowWebAppModal(`
-    <div style="padding: 20px;">
+  // Phase 51 PR-N11: migrated from the legacy modal-overlay to shared-modal
+  // system so the "where am I?" affordance (back button + N/M stack badge) +
+  // focus trap + ESC LIFO all light up automatically. Stable id
+  // `smc-title-editor` keeps re-opens idempotent.
+  globalShowSharedModal({
+    id: 'smc-title-editor',
+    icon: '📝',
+    title: 'EDIT MISSION TITLE',
+    bodyHtml: `
       <div class="log-textarea-group" style="margin-bottom: 5px;">
         <label style="font-size: 10px; display: flex; align-items: center; gap: 6px;">🆔 MISSION TITLE</label>
         <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:8px; height:44px;" maxlength="50"
@@ -15,8 +22,8 @@ function globalOpenTitleEditor(event, currentTitle) {
         <span id="edit-mission-title-input-counter" class="char-counter" style="position: static; display: block; text-align: right; margin-top: 4px;">0/50</span>
       </div>
       <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px; font-weight: 800; border-radius: 12px;">✅ SAVE</button>
-    </div>
-  `, "✏️ EDIT MISSION TITLE", false);
+  `
+  });
   // Initialize counter with a small delay for modal injection
   setTimeout(() => { if(window.globalUpdateCharCounter) window.globalUpdateCharCounter('edit-mission-title-input', 50); }, 50);
 }
@@ -43,7 +50,7 @@ function globalSaveMissionTitle() {
   if (window.globalUpdateJournalSectionVisuals) window.globalUpdateJournalSectionVisuals();
   if (window.globalUpdateAdventureNarrativePreview) window.globalUpdateAdventureNarrativePreview();
 
-  globalCloseWebAppModal();
+  globalCloseTopmostModal();
   globalShowToast("Mission title updated!");
 }
 window.globalSaveMissionTitle = globalSaveMissionTitle;
@@ -61,14 +68,18 @@ window.globalUpdateActiveMissionHeaderTitle = globalUpdateActiveMissionHeaderTit
 function globalOpenLocationQuickEditor(event) {
   if (event) event.stopPropagation();
   const cur = lastApiResult?.weather?.location || "";
-  globalShowWebAppModal(`
-    <div style="padding: 20px;">
+  // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  globalShowSharedModal({
+    id: 'smc-location-quick-editor',
+    icon: '📍',
+    title: 'EDIT LOCATION',
+    bodyHtml: `
       <div id="quick-loc-slot" style="display: flex; margin-bottom: 15px;">
         ${globalGetLocationInputHtml({ prefix: 'quick-loc', value: cur, height: '48px' })}
       </div>
       <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">✅ APPLY</button>
-    </div>
-  `, "📍 EDIT LOCATION", false);
+  `
+  });
   globalInitLocationComponent('quick-loc');
 }
 window.globalOpenLocationQuickEditor = globalOpenLocationQuickEditor;
@@ -83,7 +94,7 @@ function globalSaveLocationQuickEditor() {
     mainIn.dataset.lon = input.dataset.lon;
     mainIn.dataset.validated = input.dataset.validated;
   }
-  globalCloseWebAppModal();
+  globalCloseTopmostModal();
   window.process(true);
 }
 window.globalSaveLocationQuickEditor = globalSaveLocationQuickEditor;
@@ -92,8 +103,12 @@ function globalOpenWindowQuickEditor(event) {
   if (event) event.stopPropagation();
   const curIdx = lastApiResult?.startDate || "0";
   const curDur = lastApiResult?.duration || "day";
-  globalShowWebAppModal(`
-    <div style="padding: 20px;">
+  // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  globalShowSharedModal({
+    id: 'smc-window-quick-editor',
+    icon: '🪟',
+    title: 'MISSION WINDOW',
+    bodyHtml: `
       <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">START DATE</label>
       <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px;">
         <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span>🗓️</span>TODAY</div>
@@ -106,14 +121,15 @@ function globalOpenWindowQuickEditor(event) {
         <div class="option-opt ${curDur==='day'?'active':''}" onclick="globalSetMissionWindow(null,'day')"><span>☀️</span>DAY</div>
         <div class="option-opt ${curDur==='overnight'?'active':''}" onclick="globalSetMissionWindow(null,'overnight')"><span>⛺</span>NIGHT</div>
       </div>
-    </div>`, "🗓️ TIME WINDOW", false);
+  `
+  });
 }
 window.globalOpenWindowQuickEditor = globalOpenWindowQuickEditor;
 
 function globalSetMissionWindow(idx, dur) {
   if (idx !== null) globalSetStartDate(idx);
   if (dur !== null) globalSetDuration(dur);
-  globalCloseWebAppModal();
+  globalCloseTopmostModal();
   window.process(true);
 }
 
@@ -123,19 +139,24 @@ function globalSetMissionWindow(idx, dur) {
 function globalOpenSoloTeamQuickEditor(event) {
   if (event) event.stopPropagation();
   const isDog = lastApiResult?.dogComing;
-  globalShowWebAppModal(`
-    <div style="padding: 20px;">
+  // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  globalShowSharedModal({
+    id: 'smc-solo-team-quick-editor',
+    icon: '👥',
+    title: 'SOLO / TEAM',
+    bodyHtml: `
       <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">ADVENTURE MODE</label>
       <div class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
         <div class="option-opt ${!isDog ? 'active' : ''}" onclick="globalSetSoloTeam(false)"><span>👤</span>SOLO</div>
         <div class="option-opt ${isDog ? 'active' : ''}" onclick="globalSetSoloTeam(true)"><span>👥</span>TEAM</div>
       </div>
-    </div>`, "👥 TEAM MODE", false);
+  `
+  });
 }
 
 function globalSetSoloTeam(val) {
   globalSetDogComing(val);
-  globalCloseWebAppModal();
+  globalCloseTopmostModal();
   window.process(true);
 }
 </script>

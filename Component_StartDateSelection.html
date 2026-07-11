@@ -10,7 +10,16 @@ function globalToggleCustomWindow() {
   const tunerHtml = window._getCustomWindowTunerHtml();
 
   // Display in the standard Web App Modal
-  globalShowWebAppModal(`<div style="padding: 20px;">${tunerHtml}</div>`, "🛰️ MISSION WINDOW CONFIGURATION", false);
+  // Phase 51 PR-N11: migrated from the legacy modal-overlay to shared-modal
+  // system. Stable id `smc-mission-window-config` keeps re-opens idempotent
+  // and unlocks the 17+ -modal back+stack-badge affordance + focus trap +
+  // ESC LIFO for this 1 site.
+  globalShowSharedModal({
+    id: 'smc-mission-window-config',
+    icon: '🛰️',
+    title: 'MISSION WINDOW CONFIGURATION',
+    bodyHtml: tunerHtml
+  });
 
   // Defer initialization to ensure modal DOM is ready for the sliders
   setTimeout(() => globalUpdateCustomWindow(), 50);
@@ -280,8 +289,8 @@ function globalSaveCustomWindowSettings() {
   globalSetStartDate('custom'); // Ensure the main UI's hidden input is set to 'custom'
   globalRenderStartDateOptions(); // Refresh Step 3 cards to show the saved custom values
   console.log("> [CUSTOM_WINDOW] globalSetStartDate('custom') called.");
-  globalCloseWebAppModal();
-  console.log("> [CUSTOM_WINDOW] globalCloseWebAppModal() called.");
+  globalCloseTopmostModal();
+  console.log("> [CUSTOM_WINDOW] globalCloseTopmostModal() called.");
   if (window.globalShowToast) {
     globalShowToast("Custom mission window updated!", "success");
     console.log("> [CUSTOM_WINDOW] Confirmation toast triggered.");
