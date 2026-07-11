@@ -61,8 +61,32 @@ window.globalHandleGlobalError = globalHandleGlobalError;
 // The stack trace + snippet are NEVER written into the DOM for non-dev
 // users — the read-from-r happens unconditionally but the DOM-text
 // assignment is gated so the values stay out of innerText.
+//
+// Phase 6a §4 — invert the dev default. The previous check
+// `!!(window.currentUser && window.currentUser.isDeveloper)` silently
+// collapsed the "auth RPC not yet resolved" + "auth RPC failed
+// silently" cases into the user branch, hiding the stack trace + COPY
+// ERROR + CLEAR CACHE actions during production-debug sessions.
+//
+// New contract: default to DEV mode UNLESS we have a POSITIVE
+// `isDeveloper === false` confirmation.
+//
+// Trade-off: a non-dev who triggers an error during auth bootstrap
+// sees the full stack + file:line until the /api/auth/check RPC
+// resolves. Acceptable per the Phase 6a §4 UX brief; if this becomes
+// a concern, the non-dev branch can show a redacted stack (no
+// AppGlobals.gs path, no file:line) instead.
+//
+// The same pattern in PluginKeyAvailability + Client_Modals.html:1028
+// is intentionally NOT inverted — those gate dev-env fallbacks where
+// the safe default is to require positive dev confirmation.
 function globalShowErrorOverlay(r) {
-  const isDev = !!(window.currentUser && window.currentUser.isDeveloper);
+  // Default-dev: only the explicit `isDeveloper === false` path
+  // demotes to the user-friendly branch. `window.currentUser`
+  // undefined (pre-auth-bootstrap) and `isDeveloper` undefined
+  // (RPC still in flight) both keep the dev mode so the diagnostic
+  // surface is available for whoever's on the other end.
+  const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
 
   document.getElementById('error-msg').innerText = r.error || "Unknown Error";
   const devDetails = document.getElementById('error-dev-details');

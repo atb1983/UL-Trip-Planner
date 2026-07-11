@@ -388,7 +388,9 @@
       </div>
     `;
 
-    const currentSettingsUnit = Storage.agm.getWeightUnit() !== 'oz' ? 'g' : 'oz';
+    // Phase 6a §10.5 — defensive read (see Storage.mjs). Kept `||`
+    // (not `??`) for behavioral parity with the pre-fix intent.
+    const currentSettingsUnit = (Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
     const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
     const ultralightDisabledForBasic = !isUserPro();
@@ -1314,7 +1316,11 @@
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
         activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
-        Storage.agm.setWeightUnit('g');
+        // Phase 6a §10.5 — defensive write. Setter failures shouldn't
+        // break the prefs dialog (see Storage.mjs). Optional chaining
+        // alone prevents the TypeError; Storage.set() already handles
+        // localStorage errors internally and returns false.
+        Storage?.agm?.setWeightUnit?.('g');
         localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true' /* locked on for basic */);
         localStorage.setItem('plugin_history', 'true');
         if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
@@ -1421,7 +1427,8 @@
       btn.addEventListener('click', () => {
         const value = btn.getAttribute('data-pref-key').replace('unit__', '');
         root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
-        Storage.agm.setWeightUnit(value);
+        // Phase 6a §10.5 — defensive write. See Storage.mjs.
+        Storage?.agm?.setWeightUnit?.(value);
         if (typeof window.globalSetWeightUnit === 'function') {
           window.globalSetWeightUnit(value);
         }

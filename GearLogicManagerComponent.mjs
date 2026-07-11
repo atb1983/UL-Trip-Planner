@@ -1209,7 +1209,8 @@ export var GearLogicManagerComponent = {
 
     (function wireStickyHeader() {
       try {
-        var isNonSticky = Storage.glm.isNonStickyHeader() === 'true';
+        // Phase 6a §10.5 — defensive read (see Storage.mjs).
+        var isNonSticky = Storage?.glm?.isNonStickyHeader?.() === 'true';
         var doc = document;
         var iframe = doc.querySelector('#modal-body iframe');
         if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
@@ -2563,13 +2564,15 @@ export var GearLogicManagerComponent = {
     const panel = document.getElementById('glm-settings-column');
     if (panel) {
       const isHidden = panel.classList.toggle('glm-settings-hidden');
-      Storage.glm.setSettingsPanelOpen(isHidden ? 'false' : 'true');
+      // Phase 6a §10.5 — defensive write (see Storage.mjs).
+      Storage?.glm?.setSettingsPanelOpen?.(isHidden ? 'false' : 'true');
     }
   };
 
   window.globalToggleStickyHeader = function(sticky) {
     try {
-      Storage.glm.setNonStickyHeader(sticky ? 'false' : 'true');
+      // Phase 6a §10.5 — defensive write (see Storage.mjs).
+      Storage?.glm?.setNonStickyHeader?.(sticky ? 'false' : 'true');
       var doc = document;
       var iframe = doc.querySelector('#modal-body iframe');
       if (iframe && iframe.contentDocument) doc = iframe.contentDocument;

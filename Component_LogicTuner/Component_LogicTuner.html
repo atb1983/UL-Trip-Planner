@@ -1271,20 +1271,24 @@
 
       // Save global filters from the first/main section only for simplicity
       const mainSection = sections[0] || activeContainer;
-      Storage.glm.setSearch(query);
-      Storage.glm.setModifiedOnly(modifiedOnly ? 'true' : 'false');
-      Storage.glm.setActivity(mainSection.querySelector('.filter-select-activity')?.value || '');
-      Storage.glm.setTemp(mainSection.querySelector('.filter-select-temp')?.value || '');
-      Storage.glm.setMode(mainSection.querySelector('.filter-select-mode')?.value || '');
-      Storage.glm.setActive(mainSection.querySelector('.filter-select-active')?.value || '');
-      Storage.glm.setStatic(mainSection.querySelector('.filter-select-static')?.value || '');
-      Storage.glm.setShell(mainSection.querySelector('.filter-select-shell')?.value || '');
-      Storage.glm.setBottom(mainSection.querySelector('.filter-select-bottom')?.value || '');
-      Storage.glm.setSocks(mainSection.querySelector('.filter-select-socks')?.value || '');
-      Storage.glm.setShoes(mainSection.querySelector('.filter-select-shoes')?.value || '');
-      Storage.glm.setGloves(mainSection.querySelector('.filter-select-gloves')?.value || '');
-      Storage.glm.setAcc(mainSection.querySelector('.filter-select-acc')?.value || '');
-      Storage.glm.setDog(mainSection.querySelector('.filter-select-dog')?.value || '');
+      // Phase 6a §10.5 — defensive writes (see Storage.mjs). All 14
+      // filter setters now use optional chaining so a missing Storage.glm
+      // namespace doesn't throw a TypeError that loses the user's filter
+      // state. Storage.set() handles localStorage errors internally.
+      Storage?.glm?.setSearch?.(query);
+      Storage?.glm?.setModifiedOnly?.(modifiedOnly ? 'true' : 'false');
+      Storage?.glm?.setActivity?.(mainSection.querySelector('.filter-select-activity')?.value || '');
+      Storage?.glm?.setTemp?.(mainSection.querySelector('.filter-select-temp')?.value || '');
+      Storage?.glm?.setMode?.(mainSection.querySelector('.filter-select-mode')?.value || '');
+      Storage?.glm?.setActive?.(mainSection.querySelector('.filter-select-active')?.value || '');
+      Storage?.glm?.setStatic?.(mainSection.querySelector('.filter-select-static')?.value || '');
+      Storage?.glm?.setShell?.(mainSection.querySelector('.filter-select-shell')?.value || '');
+      Storage?.glm?.setBottom?.(mainSection.querySelector('.filter-select-bottom')?.value || '');
+      Storage?.glm?.setSocks?.(mainSection.querySelector('.filter-select-socks')?.value || '');
+      Storage?.glm?.setShoes?.(mainSection.querySelector('.filter-select-shoes')?.value || '');
+      Storage?.glm?.setGloves?.(mainSection.querySelector('.filter-select-gloves')?.value || '');
+      Storage?.glm?.setAcc?.(mainSection.querySelector('.filter-select-acc')?.value || '');
+      Storage?.glm?.setDog?.(mainSection.querySelector('.filter-select-dog')?.value || '');
 
     } else if (activeTab === 'sleep') {
       const sections = isGrouped
@@ -1351,7 +1355,8 @@
 
       // Save global filters from the first/main section only for simplicity
       const mainSection = sections[0] || activeContainer;
-      Storage.glm.setSearch(query);
+      // Phase 6a §10.5 — defensive write (see Storage.mjs).
+      Storage?.glm?.setSearch?.(query);
       Storage.glm.setModifiedOnly(modifiedOnly ? 'true' : 'false');
       Storage.glm.setSleep-mode(mainSection.querySelector('.filter-select-sleep-mode')?.value || '');
       Storage.glm.setSleep-temp(mainSection.querySelector('.filter-select-sleep-temp')?.value || '');

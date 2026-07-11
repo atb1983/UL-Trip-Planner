@@ -1562,7 +1562,8 @@
 
     // CLEANUP: Purge active session data from local storage now that it is archived.
     // This prevents the "Ghost Resume" bug where the trip reloads automatically on restart.
-    Storage.mission.clearLastApiResult();
+    // Phase 6a §10.5 — defensive write (see Storage.mjs).
+    Storage?.mission?.clearLastApiResult?.();
     lastApiResult = null; // Purge global variable to signal mission inactivity
     localStorage.removeItem('is_mission_locked');
     window.isMissionLocked = false; // Reset global lock state
@@ -2096,7 +2097,8 @@
           localStorage.removeItem('is_mission_locked');
           window.isMissionCompleted = false;
           localStorage.removeItem('is_mission_completed');
-          Storage.mission.clearLastApiResult();
+          // Phase 6a §10.5 — defensive write (see Storage.mjs).
+          Storage?.mission?.clearLastApiResult?.();
           localStorage.removeItem('mission_deployed_at');
           localStorage.removeItem('journal_draft');
           localStorage.removeItem('gear_checklist_state');
