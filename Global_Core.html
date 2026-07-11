@@ -593,7 +593,7 @@
       if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
       const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
       const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-      const isDeveloper = !!(window.currentUser && window.currentUser.isDeveloper);
+      const isDeveloper = (typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper()) || !!(window.currentUser && window.currentUser.isDeveloper);
       const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
       if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
       const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());

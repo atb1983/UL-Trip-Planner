@@ -782,9 +782,14 @@ export const SituationReportPresenter = {
     const slots = weatherObj.missionSlots || [check];
     const conditions = slots.map(s => (s.condition || "").toLowerCase());
 
-    if (conditions.some(c => c.includes("rain"))) return APP_URLS.ASSETS.WEATHER_RAIN;
-    if (conditions.some(c => c.includes("cloud"))) return APP_URLS.ASSETS.WEATHER_CLOUDS;
-    return APP_URLS.ASSETS.WEATHER_CLEAR;
+    const assets = (typeof APP_URLS !== 'undefined' && APP_URLS.ASSETS) || {};
+    const rain = assets.rain || assets.WEATHER_RAIN || '';
+    const clouds = assets.clouds || assets.WEATHER_CLOUDS || '';
+    const clear = assets.clear || assets.WEATHER_CLEAR || '';
+
+    if (conditions.some(c => c.includes("rain"))) return rain;
+    if (conditions.some(c => c.includes("cloud"))) return clouds;
+    return clear;
   },
 
   _getSeverityClass(color, severity, isMock = false) {

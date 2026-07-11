@@ -697,7 +697,7 @@
     }
     if (typeof window.globalGetWeatherBackground !== 'function') {
       window.globalGetWeatherBackground = function (condition) {
-        return (window.APP_URLS && window.APP_URLS.ASSETS && window.APP_URLS.ASSETS.WEATHER_DEFAULT) || '';
+        return (window.APP_URLS && window.APP_URLS.ASSETS && (window.APP_URLS.ASSETS.default || window.APP_URLS.ASSETS.WEATHER_DEFAULT)) || '';
       };
     }
   </script>
