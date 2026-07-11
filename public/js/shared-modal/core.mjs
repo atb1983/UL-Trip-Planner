@@ -220,14 +220,16 @@ function globalRenderSharedModal(opts) {
   // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
   // Inline (not CSS) so the contract survives stylesheet refactors.
   return `
-      <div id="${id}" class="${initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay'}" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
+            <div id="${id}" class="${initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay'}" data-open="true" role="presentation" style="z-index: 100040;" title="API contract: z-index is derived from stack position at mount (100040 + stackIndex). Layering convention: 100040-100057 = shared-modal stack; 100060 = clothing-layout; 100070 = clothing-tooltip; 1000000 = loading-overlay.">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
-          <div class="smc-header">
-            <div class="smc-header-leading">
-              ${icon ? `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>` : ''}
-              <h3 class="smc-title">${_smcEscapeHtml(title)}</h3>
-              ${saveHtml}
-            </div>
+                      <div class="smc-header">
+              <div class="smc-header-leading">
+                <button type="button" class="smc-back-btn" data-action="back-modal" data-smc-back-id="${id}" aria-label="Back" title="Back" style="display:none;">←</button>
+                ${icon ? `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>` : ''}
+                <h3 class="smc-title">${_smcEscapeHtml(title)}</h3>
+                ${saveHtml}
+                <span class="smc-stack-badge" data-smc-stack-badge-id="${id}" aria-live="polite" style="display:none;"></span>
+              </div>
             <div class="smc-header-actions">
               ${fsHtml}
               <button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="Close" title="Close">✕</button>
@@ -311,6 +313,9 @@ function globalShowSharedModal(opts) {
       target.setAttribute('aria-pressed', isFs ? 'true' : 'false');
       target.textContent = isFs ? '⤡' : '⛶';
       target.setAttribute('title', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+    } else if (action === 'back-modal') {
+      ev.stopPropagation();
+      try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] back failed', e); }
     } else if (action === 'dismiss-tour') {
       ev.stopPropagation();
       const banner = target.closest('.smc-tour-banner');
@@ -358,6 +363,38 @@ function globalShowSharedModal(opts) {
   const liveStack = _smcLivePruneStack(topDoc);
   liveStack.push(id);
 
+  // ── Phase 51 PR-N10: stack-derived z-index + back affordance + stack badge ──
+  // The shared-modal's z-index is derived from its position in the live
+  // stack (100040 + stackIndex), so the topmost modal is always visually
+  // on top — no magic numbers, no DOM-order ambiguity. The back button +
+  // "N of M" stack badge populate via refreshStackAffordances (called
+  // below in the loop) only when this modal is 2+ deep, giving the user
+  // a clear "where am I?" affordance (P8 from the UX audit). Sibling
+  // open/close also re-runs the loop via the callers (globalShowSharedModal
+  // re-runs after the push, globalCloseSharedModal re-runs after the splice).
+  // The layering convention (100040-100057 = shared-modal stack,
+  // 100060 = clothing-layout overlay, 100070 = clothing-tooltip,
+  // 1000000 = loading-overlay) is documented in Styles.html.
+  try {
+    const stackPosition = liveStack.length - 1;
+    overlay.style.zIndex = String(100040 + stackPosition);
+  } catch (_) { /* non-fatal: z-index is polish, not correctness */ }
+
+  topDoc.body.appendChild(overlay);
+
+  // Re-render the back button + stack badge for ALL modals in the stack
+  // (idempotent — the new modal's affordances were just set by the inline
+  // block above, but the helper is the single source of truth so we call
+  // it uniformly). Sibling modals' affordances update to reflect the
+  // new stack position (e.g. previous "1 / 2" → "1 / 3" when C opens on
+  // top of B and A). ~10 lines, O(N) where N is stack depth (max 17).
+  try {
+    for (let i = 0; i < liveStack.length; i++) {
+      const sibId = liveStack[i];
+      const sibOverlay = topDoc.getElementById(sibId);
+      if (sibOverlay) _smcRefreshStackAffordances(sibOverlay, liveStack, topDoc);
+    }
+  } catch (_) { /* non-fatal */ }
   topDoc.body.appendChild(overlay);
 
   // Focus first focusable inside the card for keyboard users (mirrors
@@ -399,6 +436,52 @@ function _releaseSharedModalFocusTrap(overlay) {
   try { delete overlay.__focusTrap; } catch (_) {}
 }
 
+// Phase 51 PR-N10: refresh the back button + stack badge of a single
+// overlay based on its current position in the live stack. Called by
+// globalShowSharedModal (after push) and globalCloseSharedModal (after
+// splice) so the affordances stay correct when sibling modals open or
+// close. The mount-time-only update was a real bug: modal B (mounted
+// at stack depth 1) would show "Back to A" and "1 / 2" forever, even
+// after modal A closed. With this helper, A's close refreshes B's
+// affordances to "no back button" + "1 / 1" (now alone). The function
+// is idempotent and O(1) per overlay; the loop in the callers iterates
+// over the entire stack (max 17) so the cost is bounded.
+function _smcRefreshStackAffordances(overlay, liveStack, topDoc) {
+  try {
+    const backBtn = overlay.querySelector('[data-smc-back-id]');
+    const stackBadge = overlay.querySelector('[data-smc-stack-badge-id]');
+    if (!backBtn && !stackBadge) return;
+
+    const overlayId = overlay.id;
+    const position = liveStack.indexOf(overlayId);
+
+    if (position <= 0) {
+      // Bottom of stack (position 0) or not in stack — no back button, no badge.
+      if (backBtn) backBtn.style.display = 'none';
+      if (stackBadge) stackBadge.style.display = 'none';
+      return;
+    }
+
+    // Has a parent. Show both affordances.
+    if (backBtn) {
+      backBtn.style.display = 'inline-flex';
+      const parentId = liveStack[position - 1];
+      const parentOverlay = topDoc.getElementById(parentId);
+      // Phase 51 PR-N10: trim() + || 'previous' so an empty parent
+      // title (modal mounted with `title: ''`) doesn't produce
+      // `aria-label="Back to "` (empty) for screen readers + hover.
+      // Optional chaining (ES2020) — same behavior, half the cognitive load.
+      const parentTitleEl = parentOverlay?.querySelector('.smc-title');
+      const parentTitle = (parentTitleEl?.textContent || '').trim() || 'previous';
+      backBtn.setAttribute('aria-label', 'Back to ' + parentTitle);
+      backBtn.setAttribute('title', 'Back to ' + parentTitle);
+    }
+    if (stackBadge) {
+      stackBadge.textContent = (position + 1) + ' / ' + liveStack.length;
+      stackBadge.style.display = 'inline-flex';
+    }
+  } catch (_) { /* non-fatal — affordances are polish, not correctness */ }
+}
 // ─── 3) globalCloseSharedModal ─────────────────────────────────────────
 
 /**
@@ -427,10 +510,26 @@ function globalCloseSharedModal(id) {
       return;
     }
   }
-  // Pop the id from the LIFO stack regardless of overlay state.
-  const stack2 = window.__sharedModalStack || [];
+  // Pop the id from the LIFO stack regardless of overlay state. Use the
+  // shared _smcLivePruneStack helper for consistency with globalShowSharedModal
+  // (Phase 51 PR-N10) — drops stale ids so the refresh loop below doesn't
+  // iterate over dead entries.
+  const stack2 = _smcLivePruneStack(topDoc);
   const idx = stack2.lastIndexOf(overlay.id);
   if (idx >= 0) stack2.splice(idx, 1);
+
+  // Phase 51 PR-N10: re-render the back button + stack badge for all
+  // remaining modals so they reflect the new stack position. Without
+  // this, a closed modal's children would still show "N / M" with the
+  // OLD denominator (e.g. "1 / 2" after the second modal closed would
+  // never become "1 / 1"). The helper is idempotent + O(1) per overlay.
+  try {
+    for (let i = 0; i < stack2.length; i++) {
+      const sibId = stack2[i];
+      const sibOverlay = topDoc.getElementById(sibId);
+      if (sibOverlay) _smcRefreshStackAffordances(sibOverlay, stack2, topDoc);
+    }
+  } catch (_) { /* non-fatal */ }
 
   _releaseSharedModalFocusTrap(overlay);
 

@@ -1,135 +1,74 @@
-# Architecture — Data, Theming, Fonts, i18n & Accessibility
+# Architecture + UX — UL Trip Planner Master Plan
 
-> **Status:** Planning document. Not implemented. Tracks the work needed to make the
-> app correct, efficient, and future-ready for themes / locales / fonts / a11y.
-> Last updated: Phase 24 / PR 5 (final GAS-shim retirement — all 8 GAS emulation-layer globals plus `server/gas-shim.js` itself are now gone). See `server/migration-plans/renderTemplate-scriptlet-VM.md` for the migration history.
-
----
-
-## 0. TL;DR
-
-The app has three layers of data that flow into the UI, and right now each layer
-has independent loading and caching logic that doesn't talk to the others. The
-theme, fonts, locale, and accessibility story is also ad-hoc — the pieces exist
-but they aren't first-class. This doc captures the concrete refactors that
-would tighten all of it.
-
-**Highest-leverage changes (do these first):**
-
-1. ✅ **Centralize JSON5 fixture loading** behind one `config-loader.mjs` that
-   validates + caches per-build. ~1 day of work originally; the file rename to
-   `config-loader.mjs` (plus `server/build-html.js` → `server/build-legacy-pipeline.js`)
-   SHIPPED (see §10 row 8k). Validation (`ajv`) and the
-   `APP_CONSTANTS.SCORE_THRESHOLDS` mirror removal from `Config.mjs` are still pending.
-2. **Add a `theme.css` token layer** that maps `THEME.PALETTE` to CSS custom
-   properties, then rip the `rgba(...)` literals out of every HTML inline
-   style. Required for dark mode and for theming to be tractable.
-3. **Wrap localStorage access in a `storage.mjs` adapter** with TTLs and a
-   single API surface. Prevents the 20+ files that all do their own
-   `localStorage.getItem('trip_dialed_xyz')` from drifting.
-4. **Add a real `i18n` module** with message catalogs. Even with one
-   locale, the API surface makes the second locale a 1-day add instead of
-   a 1-month audit.
-5. **Audit a11y**: focus trap in modals, ARIA live regions for toasts,
-   skip-to-content link, reduced-motion support. The HTML already has
-   decent `aria-*` coverage but the interactive widgets are uneven.
+> **Status:** Single source of truth. Architecture + UX in one doc. Updated per-PR; see §15 (Maintenance Protocol).
+>
+> **Last updated:** Phase 51 / PR-N10 SHIPPED + PR-N11 deferred. Update footnote at the bottom of this header on every PR that touches this doc.
+>
+> **Reading order:** Read top-to-bottom. Sections map left-to-right with later sections being the work-in-progress and roadmap.
 
 ---
 
-## 1. Current State — What We Have
+## 0. TL;DR — what's shipping next
+
+The single doc splits into **6 current-state sections** + **5 roadmap sections**. The roadmap updates on every PR (§15).
+
+**Next PRs to ship (in priority order):**
+
+| PR | Phase | Effort | What's in it |
+|---|---|---|---|
+| **PR-N11 v1** | §12 (modal migration) | ~30 min editing | 6 files: `Client_QuickEditors.html` (4 modals), `Component_StartDateSelection.html`, `Component_CrewQuickEditor.html`, `Component_Preferences.html` wrong-id lookups, `Global_UI_Renderers.html` shim rewrite + 2 per-modal CSS overrides in `Styles.html` |
+| **41a-41h** | §7.5 (Phase 41 foundation) | ~1-2 days | 8 quick wins: reduce first-run to 2 steps + Live/Mock explainer + PRO badges + tier switcher + breadcrumbs + tighten lock messages + API what-is-this link + hold-to-confirm sign out |
+| **45a-45d** | §8 (Phase 45 file naming) | ~4-5 days | 4 sub-passes: 4 file renames + pick `Global_*.html` suffix + `Component_LogicTuner/` folder consolidation + `Onboarding/` folder reorganization |
+| **46a, 46d, 46e** (small PR, safe) | §9 (Phase 46 boot) | ~2 days total | Dynamic `import()` for the 3 heavy fragments + preload critical font + defer `handleFirstRun()` to idle |
+| **42c-42k** | §7.6 (Phase 42) | ~4-5 days | 11 items including the modal stack indicator + User Profile tab consolidation + lock-tab hover hints |
+| **47a-g** | §10 (Phase 47 SRP) | ~8-10 days interleaved | Single-function SRP extractions one PR at a time (47a) per §10.4 pre-extraction checklist |
+
+---
+
+## 1. Current State — Data Loading + Pain Points
+
+### 1.0 Current SYSTEM-LEVEL pain points
+
+| # | Pain | Where it bites |
+|---|---|---|
+| **P-data** | JSON5 SOTs have a hand-maintained mirror in `Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` | §2 — drift risk; both sides can be edited independently |
+| **P-theme** | ~400 inline `rgba(...)` literals across HTML files; no CSS-variable layer | §3 — theming is un-tractable; dark mode would mean a full re-render |
+| **P-storage** | 20+ files each do their own `localStorage.getItem('trip_dialed_xyz')`; 50 namespace-violator keys found by the §10.5 audit | §10.5 — implicit key-namespace contract, no central TTL. UX impact: ~10 of the 50 violators are in user-facing flows (filter forms losing state across refreshes, gear closet not honoring last-selected tab, import flow silently failing on first try). |
+| **P-offline** | No service worker; second visit identical to first | §6 — backcountry users can't draft trips offline |
+
+§1.0 lists SYSTEM-LEVEL pain (code/config drift). §7.4 lists USER-FACING pain (what confuses the live user).
 
 ### 1.1 Data sources
 
 | Source        | Where                                  | Loaded by                                | Cached how                       |
 | ------------- | -------------------------------------- | ---------------------------------------- | -------------------------------- |
-| MongoDB Atlas | `mongodb://.../trip-planner`           | `GearRepository.mjs`, `server.js`        | None (per-request)               |
+| MongoDB Atlas | `mongodb://.../trip-planner`           | `GearRepository.mjs`, `JournalService.mjs`, `server.js` | None (per-request)               |
 | JSON5 SOTs    | `fixtures/*.json5`                     | `server/config-loader.mjs` (Node), build-time inline (browser) | None (re-read each import) |
 | `process.env` | `.env`                                 | `Config.mjs` (`readEnv`)                 | n/a (immutable per boot)         |
-| `localStorage` (client) | Browser storage               | 20+ files in HTML views + GearLogic/AllGear/... | None (per-call read)    |
+| `localStorage` (client) | Browser storage               | 20+ files in HTML views | None (per-call read)    |
 | `sessionStorage` / `req.session` | Express session + browser | `server.js` (express-session)            | Built-in (mongo store)           |
 
-> **Phase 24 / PR 5 status:** All 8 GAS emulation-layer globals (`PropertiesService` / `CacheService` / `UrlFetchApp` / `Session` / `Utilities` / `DriveApp` / `SpreadsheetApp` / `HtmlService`) have been retired. The 3 holdout `.mjs` consumers that previously reached for `PropertiesService` / `UrlFetchApp` (WeatherService, WeatherCoordinator, JournalService) ported to direct imports of `Utils/EnvKey.mjs#getApiKey` and `Utils/Net.mjs#httpFetch`. The template execution surface (marker resolution + recursive include + cycle detection + auto-escape) is owned entirely by `server/render-template-string.js`. See the closing cross-reference at the end of this doc + `server/migration-plans/renderTemplate-scriptlet-VM.md` for the full migration history.
-
-### 1.2 Pain points (today)
-
-- ✅ `Cache is just an in-process Map` — **ADDRESSED Phase 25** (`Utils/Cache.mjs`
-  `createTtlCache()` exists as canonical helper; 3 presenters
-  — AstroEventsService / LunarPhasePresenter / WeatherService — already
-  migrated post-Phase 7. Remaining raw `Map()` usages in
-  GearRepository.mjs (`alternatives`) and MissionWindowService.mjs
-  (`nightMinsByDay`) are session state for transient per-request
-  analysis, NOT caches — the docstring of `Utils/Cache.mjs` now has
-  a `Cache vs session-state taxonomy` block to prevent future
-  contributors from over-applying `createTtlCache()` to non-cache Maps).
-- ✅ `JSON5 fixtures` — **CENTRALIZED** Phase 24. The
-  former `server/json5-loader.js` is now `server/config-loader.mjs` (canonical,
-  ESM-form; the `.js`→`.mjs` extension flip landed together with the CJS→ESM
-  conversion); the former `server/build-html.js` is now `server/build-legacy-pipeline.js`.
-  Browser-side `<script>`-tag injection still happens through the legacy pipeline.
-  Validation (`ajv`) and removal of the `APP_CONSTANTS.SCORE_THRESHOLDS` mirror from
-  `Config.mjs` are still pending; full plan in `server/migration-plans/pain-points-1-7.md`.
-- 📋 `localStorage central API` — **DEFERRED-MULTI-TURN** Phase 25
-  PR-B/C. 993 occurrences across 20+ files. Multi-PR effort scoped
-  in the same migration plan.
-- ⏭️ `i18n` — **SKIPPED per user direction this turn.**
-- 📋 `No theme tokens as CSS variables` — **DEFERRED-MULTI-TURN**
-  Phase 25 PR-D. HTML-heavy, ~1-2 days.
-- 📋 `Self-host fonts` — **DEFERRED-PLAN** Phase 25 PR-E. Small
-  isolated refactor across 5 HTML files once font files are procured
-  (Inter + Outfit are SIL OFL — plan doc has download path).
-- 📋 `a11y polish` — **DEFERRED-PLAN** Phase 25 PR-F. Focus-trap
-  utility + live-region + skip-link, applied to 17 modal files.
-  Tractable as 2-3 PRs.
-- 📋 `No service worker` — **DEFERRED-MULTI-TURN** Phase 26+.
-  Out of scope for the Phase-25 sweep — weeks of work for
-  offline-first support.
-
----
-
-## 2. Target Data Loading Hierarchy
+### 1.2 Data-loading topology
 
 ```
-                  ┌──────────────────────────────────────────────┐
-                  │   Client (browser)                          │
-                  │                                              │
-   cold load ────►│  service worker cache ──► localStorage ──►  │  ◄── hot reload
-                  │  (HTML/CSS/JS bundles)  (user data)         │
-                  │                                              │
-                  │           ▲                                 │
-                  │           │ fetch                           │
-                  └───────────┼─────────────────────────────────┘
-                              │
-                              │  HTTPS
-                              ▼
-                  ┌──────────────────────────────────────────────┐
-                  │   Edge (Cloudflare / Vercel CDN)            │
-                  │   - static assets (immutable, 1y)           │
-                  │   - /api/* dynamic (no cache, or stale-     │
-                  │     while-revalidate for read-only RPCs)    │
-                  └──────────────┬───────────────────────────────┘
-                                 │
-                                 ▼
-                  ┌──────────────────────────────────────────────┐
-                  │   Server (Express on Node)                  │
-                  │                                              │
-                  │   server-side cache  ◄── in-process LRU      │
-                  │   (Redis-ready)        (30s-10min TTL)       │
-                  │           ▲                                 │
-                  │           │                                 │
-                  │   config-loader.mjs  (JSON5 SOT, validated) │
-                  │           ▲                                 │
-                  └───────────┼─────────────────────────────────┘
-                              │
-                              ▼
-                  ┌──────────────────────────────────────────────┐
-                  │   MongoDB Atlas                             │
-                  │   collections: trips, trip_logs,            │
-                  │   favorite_places, gear_logic_rules,        │
-                  │   feedbacks, users                          │
-                  └──────────────────────────────────────────────┘
+  Client (browser)
+    │ service worker cache  ◄─── 2nd visit: ~300ms paint (after §9 lands)
+    │ localStorage          ◄─── per-user state (TTL per resource)
+    │ fetch
+    ▼
+  Edge (Cloudflare / Vercel CDN)
+    │ static assets: immutable 1y
+    │ /api/*        : no cache, or stale-while-revalidate
+    ▼
+  Server (Express on Node)
+    │ server-side cache    ◄─── in-process LRU (30s-10min TTL)
+    │ config-loader.mjs    ◄─── JSON5 SOT, validated at boot
+    ▼
+  MongoDB Atlas
+    collections: trips · trip_logs · favorite_places · gear_logic_rules · feedbacks · users
 ```
 
-### 2.1 Per-resource-type rules
+### 1.3 Per-resource-type cache rules
 
 | Resource                  | Cache layer             | TTL      | Invalidation                |
 | ------------------------- | ----------------------- | -------- | --------------------------- |
@@ -144,85 +83,35 @@ would tighten all of it.
 | THEME tokens              | build-time CSS vars     | infinite | on `npm run build`          |
 | i18n message catalogs     | browser cache + SW      | 1 day    | on locale change            |
 
-### 2.2 The "single API per layer" rule
+### 1.4 The single-API-per-layer rule
 
-Every cache layer exposes ONE function per resource type — no "fast path"
-that bypasses the cache, no "direct DB read" for emergencies. This means
-invalidation works (one place to bust) and the storage strategy can
-change underneath without rewriting call sites.
-
-```js
-// server-side: src/server/storage/trips.mjs (future)
-export async function getTripsForUser(userId) {
-  return cache.getOrLoad(`trips:${userId}`, 60_000, () =>
-    db.collection('trips').find({ userId }).toArray()
-  );
-}
-
-// client-side: src/client/storage/trips.mjs (future)
-export async function getTripsForUser(userId) {
-  return localFirst(`trips:${userId}`, 86_400_000, () =>
-    fetch(`/api/trips?userId=${userId}`).then(r => r.json())
-  );
-}
-```
+Every cache layer exposes ONE function per resource type — no "fast path" that bypasses the cache. Invalidation works (one place to bust) and the storage strategy can change underneath without rewriting call sites.
 
 ---
 
-## 3. JSON5 Configuration — Centralize
+## 2. JSON5 Configuration — Centralize
 
-### 3.1 Today
+### 2.1 Current state
 
 ```
 fixtures/
-├── score-thresholds.json5         (173L, advisory / safety thresholds)
-├── advice-content.json5           (129L, recommendation copy)
-├── weather-gear-config.json5      (338L, weather → gear rule engine)
-├── gear-weight-estimates.json5    (166L, per-item kg lookup)
-└── nutrition-config.json5         (133L, kcal / hydration rates)
+├── score-thresholds.json5         (advisory / safety thresholds)
+├── advice-content.json5           (recommendation copy)
+├── weather-gear-config.json5      (weather → gear rule engine)
+├── gear-weight-estimates.json5    (per-item kg lookup)
+└── nutrition-config.json5         (kcal / hydration rates)
 ```
 
 Each is loaded by:
-- **Server (Node):** `server/config-loader.mjs` dynamic-imports on first
-  read. `Config.mjs` does `await loadJson5()` at module top-level (the loader
-  is pure ESM after PR-2's CJS→ESM conversion; sync CJS callers reach it via
-  `require(esm)` interop, stable in Node 22.12+).
-- **Browser:** `server/build-legacy-pipeline.js` inlines as
-  `<script>window.SCORE_THRESHOLDS = {...};</script>`. Vite handles
-  re-inlining in dev via `inlineJSON5Config` plugin.
+- **Server (Node):** `server/config-loader.mjs` dynamic-imports on first read. `Config.mjs` does `await loadJson5()` at module top-level (the loader is pure ESM after the CJS→ESM conversion; sync CJS callers reach it via `require(esm)` interop, stable in Node 22+).
+- **Browser:** `server/build-legacy-pipeline.js` inlines as `<script>window.SCORE_THRESHOLDS = {...};</script>`. Vite handles re-inlining in dev via the `htmlEmitPlugin` + `fragmentsEmitPlugin` (see `vite.config.mjs`).
 
-**The drift risk:** the comment in `score-thresholds.json5` says "this
-file is the source of truth; Config.js will be regenerated from it on
-the next refactor pass — do NOT edit both sides." That refactor hasn't
-happened, and `APP_CONSTANTS.SCORE_THRESHOLDS` is still in `Config.mjs`
-as a hard-coded mirror. Two sources of truth is a bug waiting to
-happen.
+**Known drift point:** `APP_CONSTANTS.SCORE_THRESHOLDS` is still hard-coded in `Config.mjs` as a mirror of `fixtures/score-thresholds.json5`. Two sources of truth.
 
-### 3.2 Target: One loader, one path, one mirror
-
-✅ Phase 24 delivered the file rename (precursor to all 5 steps below): `server/json5-loader.js` is now
-`server/config-loader.mjs` (with `.js` → `.mjs` extension flip and a full
-CJS → ESM conversion).Validation (`ajv`), frozen-object exposure, and `globalThis.X` mirroring are still pending for the full §3.2 ambition:
-
-1. Reads each fixture once at boot.
-2. Validates against a JSON Schema (use `ajv` — already in npm
-   ecosystem, ~50KB).
-3. Exposes a `getConfig(name)` function that returns the frozen object.
-4. Mirrors the validated config to `globalThis.X` AND `context.X` for
-   classic-script consumers (existing pattern from server.js's Phase 2
-   block).
-5. Drops the `APP_CONSTANTS.SCORE_THRESHOLDS` mirror from `Config.mjs`.
-   The fixtures become the only SOT; `APP_CONSTANTS` retains everything
-   else.
-
-### 3.3 Validation schema
-
-`fixtures/score-thresholds.json5` already has a `_meta` block with
-`schemaVersion`, `consumedBy`, and `units`. Promote this to a real JSON
-Schema file:
+### 2.2 Schema sketch (the shape `ajv` should validate)
 
 ```json5
-// fixtures/score-thresholds.schema.json
+// fixtures/score-thresholds.schema.json (target after Phase 6a)
 {
   "type": "object",
   "required": ["WIND_ADVISORY", "WIND_CRITICAL", "RAIN_ADVISORY",
@@ -231,201 +120,65 @@ Schema file:
     "WIND_ADVISORY":   { "type": "number", "minimum": 0, "maximum": 200 },
     "WIND_CRITICAL":   { "type": "number", "minimum": 0, "maximum": 200 },
     "RAIN_ADVISORY":   { "type": "number", "minimum": 0, "maximum": 100 },
-    "RAIN_CRITICAL":   { "type": "number", "minimum": 0, "maximum": 100 },
     "THERMAL_CRITICAL_HIGH": { "type": "number", "minimum": -50, "maximum": 60 },
-    "PACK_WEIGHT_LIMIT":     { "type": "number", "minimum": 0, "maximum": 50 },
-    "UL_TARGET_WEIGHT":      { "type": "number", "minimum": 0, "maximum": 50 }
+    "PACK_WEIGHT_LIMIT":     { "type": "number", "minimum": 0, "maximum": 50 }
   }
 }
 ```
 
-If a fixture fails validation at boot, the server should fail loudly
-(not silently fall back to defaults — the existing code's
-`console.warn('[Config.mjs] JSON5 SOT load failed (non-fatal)')` is a
-footgun).
+If a fixture fails validation at boot, server fails loud. No silent fallback.
 
-### 3.4 Action items
+### 2.3 Phase 6a — JSON5 SOT validation + dedup
 
-- [ ] Add `ajv` to dependencies.
-- [ ] Create `fixtures/*.schema.json` for each fixture.
-- [x] ✅ Rename `server/json5-loader.mjs` → `server/config-loader.mjs` and
-      add validation. (SHIPPED — `git log --follow -- server/config-loader.mjs`
-      is the migration-history path. Validation still pending.)
-- [ ] Remove `APP_CONSTANTS.SCORE_THRESHOLDS` + `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES`
-      from `Config.mjs` (the JSON5 loader now owns them).
-- [ ] Add a `npm run validate-config` script that runs the loader in
-      `--validate-only` mode (no server start) — useful in CI.
+- [ ] Add `ajv` to dependencies
+- [ ] Create `fixtures/*.schema.json` for each fixture
+- [ ] Remove `APP_CONSTANTS.SCORE_THRESHOLDS` + `APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` from `Config.mjs`
+- [ ] Add `npm run validate-config` script (CI-friendly --validate-only mode)
 
 ---
 
-## 4. Theme System — Tokens, Not Literals
+## 3. Theme + Fonts
 
-### 4.1 Today
+### 3.1 Theme tokens — current state
 
-`Theme.mjs` exports a JS object with PALETTE, SEMANTIC, GEAR_CATEGORIES,
-ATMOSPHERE, VISUALIZATION. The HTML inline styles use `rgba(...)` literals
-that don't reference the palette. Switching to a dark theme would mean
-re-rendering every component.
+`Theme.mjs` exports a JS object with PALETTE, SEMANTIC, GEAR_CATEGORIES, ATMOSPHERE, VISUALIZATION. HTML inline styles use `rgba(...)` literals that don't reference the palette → theming is un-tractable until those literals are tokenized.
 
-### 4.2 Target: CSS custom properties as the SOT
+### 3.2 Target (Phase 6b-6c)
 
-Keep `THEME` in `Theme.mjs` for JS-side reads (the gear-category color
-picker needs the JS object), but ALSO emit a `theme.css` at build time
-that defines CSS custom properties:
+Emit a build-time `public/styles/theme.css` that defines `:root --color-*` custom properties, then sweep HTML inline styles to swap literals for `color-mix(in srgb, var(--color-gear-environment) 15%, transparent)`.
 
-```css
-/* public/styles/theme.css (generated from Theme.mjs at build time) */
-:root {
-  --color-palette-white: #ffffff;
-  --color-palette-blue-main: #3498db;
-  --color-palette-orange: #e67e22;
-  /* ... one var per PALETTE entry ... */
+**Dark mode:** `prefers-color-scheme: dark` first (zero JS), manual toggle in follow-up.
 
-  --color-semantic-text-main: var(--color-palette-white);
-  --color-semantic-success: var(--color-palette-green);
-  --color-semantic-warning: var(--color-palette-orange);
-  --color-semantic-critical: var(--color-palette-red);
-  /* ... one var per SEMANTIC entry ... */
+### 3.3 Fonts — current state
 
-  --color-gear-strategy: #f1c40f;
-  --color-gear-logistics: #e67e22;
-  --color-gear-environment: #1abc9c;
-  /* ... one var per GEAR_CATEGORIES entry ... */
-}
+`public/landing.html` (and others) reference `https://fonts.googleapis.com/css2?family=Inter:...`. External dep, CLS during load, no preload.
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* same vars, different values */
-  }
-}
-```
+Inter + Outfit variable fonts are both SIL OFL and the Inter file is already in `public/assets/fonts/Inter-Variable.woff2`. Outfit also bundled there.
 
-Then `client.js` (or whichever component renders the inline style) does:
+### 3.4 Target (Phase 6c-6d)
+
+- [ ] Add `build-theme-css.mjs` that reads `Theme.mjs` → writes `public/styles/theme.css`; wire into npm run build
+- [ ] Add `theme-tokens.mjs` helper: `const style = tokens('gear-environment', { alpha: 0.15 })`
+- [ ] Sweep HTML inline styles to replace `rgba(46, 204, 113, 0.15)` → `color-mix(...)`
+- [ ] Add `prefers-color-scheme: dark` overrides in `theme.css`
+- [ ] Replace Google Fonts `<link>` in `Login.html`, `ForgotPassword.html`, `ResetPassword.html`, `Landing.html`, `public/landing.html` with local `@font-face`
+
+---
+
+## 4. Localization (i18n) — Plan, Don't Pain Later
+
+### 4.1 Why plan now, even with one locale
+
+Adding i18n AFTER strings are duplicated is a multi-week audit. Adding i18n BEFORE is a 1-day setup. Cost asymmetry is huge.
+
+### 4.2 Target: `i18n` module + message catalogs
 
 ```js
-// Before (today):
-style="background: rgba(46, 204, 113, 0.15); border: rgba(46, 204, 113, 0.4); color: #2ecc71;"
-
-// After (target):
-style="background: var(--color-gear-environment-15); border: var(--color-gear-environment-40); color: var(--color-gear-environment);"
-```
-
-The `THEME.GEAR_CATEGORIES['environment'].color` already exists in JS;
-the `theme.css` is the same data in a form CSS can use. A future
-`color-mix(in srgb, var(--color-gear-environment) 15%, transparent)`
-would let the alpha be parameterised without pre-baking `--15` / `--40`
-variants.
-
-### 4.3 Dark mode
-
-Two options:
-- **Respect OS preference** via `prefers-color-scheme`. Zero JS, zero
-  user config, just works for most users. Recommended for v1.
-- **Manual toggle** in the user preferences. Requires persisting the
-  choice in `users.preferences.theme = 'light' | 'dark' | 'auto'`.
-
-Recommendation: ship the `prefers-color-scheme` variant first, add the
-manual toggle in a follow-up.
-
-### 4.4 Action items
-
-- [ ] Add a `build-theme-css.mjs` script that reads `Theme.mjs` and
-      writes `public/styles/theme.css`. Wire it into `npm run build`
-      and Vite's dev plugin.
-- [ ] Add a `theme-tokens.mjs` that exposes a tiny helper:
-      `const style = tokens('gear-environment', { alpha: 0.15 })`
-      that returns `background: var(--color-gear-environment); opacity: 0.15;`
-      or `color-mix(...)`.
-- [ ] Sweep the HTML inline styles (20+ files) to replace `rgba(46, 204, 113, 0.15)`
-      with the token form. Use `code_searcher` to find all literal uses.
-- [ ] Add `prefers-color-scheme: dark` overrides in `theme.css`.
-- [ ] Add a theme toggle in `UserProfile` (follow-up — ship dark-mode
-      auto first).
-
----
-
-## 5. Font System — Self-Hosted, FOUT-Controlled
-
-### 5.1 Today
-
-`public/landing.html` (and others) have:
-```html
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet">
-```
-
-External dependency. CLS during load. No preload, no fallbacks tuned
-for the actual metrics of the web fonts.
-
-### 5.2 Target: Self-host the variable fonts
-
-Inter and Outfit are both open-source variable fonts. Self-hosting:
-
-1. Download the variable woff2 (Inter: ~180KB, Outfit: ~120KB).
-2. Drop in `public/assets/fonts/Inter-Variable.woff2` and
-   `public/assets/fonts/Outfit-Variable.woff2`.
-3. Declare in `theme.css` with `font-display: swap` + a metric-adjusted
-   fallback (`size-adjust`, `ascent-override`, `descent-override`).
-4. Preload the critical font (Inter) in the `<head>` of every page.
-
-```css
-/* theme.css */
-@font-face {
-  font-family: 'Inter';
-  src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Outfit';
-  src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-```
-
-```html
-<link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin>
-```
-
-### 5.3 Why not just keep the Google Fonts link?
-
-- **External dependency** — fonts.googleapis.com can be slow / blocked
-  in some regions. The app's brand promise is "works offline-ish".
-- **Privacy** — Google sees every page load.
-- **Variable fonts** — Inter Variable is one file for all weights;
-  Google Fonts serves a separate file per weight, which is wasteful.
-
-### 5.4 Action items
-
-- [ ] Download Inter + Outfit variable woff2 files into
-      `public/assets/fonts/`.
-- [ ] Replace `<link rel="stylesheet" href="https://fonts.googleapis.com/...">`
-      with the local `@font-face` in `theme.css`.
-- [ ] Add the preload link in `index.html` and `landing.html`.
-- [ ] Drop the Google Fonts link from `landing.html`'s `<head>`.
-
----
-
-## 6. Localization (i18n) — Plan, Don't Pain Later
-
-### 6.1 Why plan now, even with one locale
-
-Adding i18n to an app that hard-codes English strings in 50+ HTML
-files is a multi-week audit. Adding i18n BEFORE the strings are
-duplicated is a 1-day setup. The cost asymmetry is huge.
-
-### 6.2 Target: `i18n` module + message catalogs
-
-```js
-// src/i18n/index.mjs (future)
+// src/i18n/index.mjs (target after Phase 6e)
 const catalogs = {
   en: await import('./locales/en.json', { with: { type: 'json' } }),
   es: await import('./locales/es.json', { with: { type: 'json' } }),
 };
-
 let currentLocale = 'en';
 
 export function setLocale(loc) {
@@ -445,171 +198,52 @@ export function t(key, vars = {}) {
 }
 ```
 
-```json
-// src/i18n/locales/en.json
-{
-  "briefing.title": "Mission Briefing",
-  "briefing.subtitle": "Plan for {location} on {date}",
-  "gear.added": "{item} added to your pack",
-  "weather.alert.wind": "High winds expected ({wind} km/h) — pack a shell"
-}
-```
+### 4.3 Locale detection priority
 
-### 6.3 Where the strings live
+1. `users.preferences.locale` (MongoDB)
+2. `localStorage.trip_dialed_locale` (anonymous)
+3. `navigator.language.split('-')[0]`
 
-Today: 50+ HTML files with hard-coded English. Target: every user-facing
-string goes through `t('key')`. Server-rendered strings (the briefing
-PDF, the email templates) go through the same catalog on the Node side.
+### 4.4 Phase 6e — i18n module + second locale
 
-The audit to find every English string is mechanical:
-```bash
-grep -rE '>[A-Z][a-zA-Z ]{4,}<' public/*.html | head -50
-```
-
-A pragmatic 80/20 plan:
-1. Ship `i18n` module with `en` catalog only. Strings stay hard-coded
-   for now, but the API surface exists.
-2. Sweep the 20 most-trafficked strings (briefing titles, gear alerts,
-   error messages) into the catalog.
-3. Add `es` as the second locale to prove the system works.
-4. Sweep the remaining strings over time.
-
-### 6.4 Locale detection
-
-Three signals, in priority order:
-1. User preference (`users.preferences.locale` in MongoDB).
-2. `localStorage.trip_dialed_locale` (anonymous visitor).
-3. `navigator.language` (browser default, e.g. `en-US` → `en`).
-
-```js
-function detectLocale(user) {
-  if (user?.preferences?.locale) return user.preferences.locale;
-  const stored = localStorage.getItem('trip_dialed_locale');
-  if (stored) return stored;
-  const nav = navigator.language.split('-')[0]; // 'en-US' → 'en'
-  return catalogs[nav] ? nav : 'en';
-}
-```
-
-### 6.5 Action items
-
-- [ ] Create `src/i18n/` with `index.mjs`, `locales/en.json`.
-- [ ] Sweep the top-20 strings into `en.json` and replace inline with
-      `t('key')`.
-- [ ] Add `users.preferences.locale` to the MongoDB schema.
-- [ ] Add a locale switcher in `UserProfile` (UI).
-- [ ] Add `es` as the second locale (proof the system works).
+- [ ] Create `src/i18n/` with `index.mjs`, `locales/en.json`
+- [ ] Sweep top-20 strings into `en.json`; replace inline with `t('key')`
+- [ ] Add `es` second locale (proof)
+- [ ] Add locale switcher in `UserProfile`
 
 ---
 
-## 7. Accessibility — Make It First-Class
+## 5. Accessibility — Make It First-Class
 
-### 7.1 Current state (audit checklist)
+### 5.1 Current state
 
-- [x] `aria-label` on icon-only buttons (mostly).
-- [x] `role="button"` on clickable non-button elements (mostly).
-- [x] `tabindex` on focusable elements (mostly).
-- [ ] Focus trap in modals — NOT IMPLEMENTED. Tab key currently
-      escapes the modal and goes to the page behind.
-- [ ] ARIA live region for toasts — NOT IMPLEMENTED. Toasts are
-      visually announced but screen readers don't see them.
-- [ ] Skip-to-content link — NOT IMPLEMENTED. Keyboard users have to
-      Tab through the entire nav.
-- [ ] Reduced-motion support — NOT IMPLEMENTED. The `pulse-border`
-      animation runs even when the user has `prefers-reduced-motion: reduce`.
-- [ ] Color contrast audit — PARTIAL. The amber/blue palette is OK
-      for AA on dark backgrounds but the gray-on-gray "dim" text
-      fails AA in some places.
-- [ ] Form labels — INCONSISTENT. Some inputs have `<label>`, others
-      have only `placeholder`.
+| Concern | Status |
+|---|---|
+| `aria-label` on icon-only buttons | ✅ in place |
+| `role="button"` on clickable non-button elements | ✅ in place |
+| `tabindex` on focusable elements | ✅ in place |
+| Focus trap in modals | ⚠️ partial — shared-modal core `js/shared-modal/core.mjs` calls `_activateSharedModalFocusTrap()` / `_releaseSharedModalFocusTrap()` for the 17+ shared modals; the 20+ legacy `#webapp-modal-overlay` modals lack it until §12 ships |
+| ARIA live region for toasts | ❌ not implemented |
+| Skip-to-content link | ❌ not implemented |
+| Reduced-motion support | ❌ not implemented. `pulse-border` runs even when `prefers-reduced-motion: reduce` |
+| Color contrast audit | ⚠️ partial. Gray-on-gray "dim" text fails AA in some places |
+| Form labels | ⚠️ inconsistent |
 
-### 7.2 Focus trap in modals
+### 5.2 Focus trap recipe
 
-Every modal currently in the app (saved-locations, lunar-phase, astro-
-events, settings, etc.) needs:
+The shared-modal core already implements this for the 17+ shared modals. PR-N11 §12 extends it to the legacy `#webapp-modal-overlay` modals.
 
-```js
-// pseudocode
-function trapFocus(modalEl) {
-  const focusable = modalEl.querySelectorAll(
-    'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
-  );
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
+### 5.3 ARIA live region + skip link + reduced motion snippets
 
-  modalEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      if (e.shiftKey && document.activeElement === first) {
-        last.focus();
-        e.preventDefault();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        first.focus();
-        e.preventDefault();
-      }
-    }
-    if (e.key === 'Escape') {
-      closeModal();
-    }
-  });
-
-  first.focus(); // move focus into the modal on open
-}
-```
-
-Wrap the existing modal-render path with this and every modal gets
-focus trap for free.
-
-### 7.3 ARIA live region for toasts
-
-Add to every page:
-```html
-<div id="aria-live-polite" aria-live="polite" aria-atomic="true"
-     style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
-</div>
-<div id="aria-live-assertive" aria-live="assertive" aria-atomic="true"
-     style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
-</div>
-```
-
-Then the toast helper:
-```js
-function toast(message, severity = 'info') {
-  // visual toast
-  showVisualToast(message, severity);
-  // a11y toast
-  const region = severity === 'error' ? 'aria-live-assertive' : 'aria-live-polite';
-  document.getElementById(region).textContent = message;
-}
-```
-
-### 7.4 Skip-to-content link
-
-In every `<body>`:
 ```html
 <a href="#main-content" class="skip-link">Skip to main content</a>
-```
-With CSS:
-```css
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  z-index: 9999;
-  padding: 12px 16px;
-  background: var(--color-semantic-info);
-  color: white;
-  font-weight: bold;
-}
-.skip-link:focus {
-  left: 0;
-}
+...
+<div id="aria-live-polite" aria-live="polite" aria-atomic="true"
+     style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;"></div>
 ```
 
-And mark the main content region: `<main id="main-content" tabindex="-1">`.
+Plus the `prefers-reduced-motion` block in `theme.css`:
 
-### 7.5 Reduced motion
-
-In `theme.css`:
 ```css
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -621,241 +255,599 @@ In `theme.css`:
 }
 ```
 
-The existing `pulse-border` animation on the stale-data-notice will
-honor this automatically.
+### 5.4 Phase 6f — a11y polish
 
-### 7.6 Action items
-
-- [ ] Audit + add focus trap to every modal (5 modals).
-- [ ] Add the two ARIA live regions to every page; wire the toast
-      helper to populate them.
-- [ ] Add the skip-to-content link in every page; mark the main region.
-- [ ] Add the `prefers-reduced-motion` block in `theme.css`.
-- [ ] Run a color-contrast audit with `axe-core` (or similar) — fix
-      the failing combinations.
-- [ ] Add `axe-core` to a Playwright test that fails CI on new
-      a11y regressions.
+- [ ] Add focus trap to every legacy modal (PR-N11 §12)
+- [ ] Add the two ARIA live regions to every page
+- [ ] Add skip-to-content link in every page
+- [ ] Add `prefers-reduced-motion` block in `theme.css`
+- [ ] Color-contrast audit with `axe-core`
+- [ ] Add `axe-core` to a Playwright test
 
 ---
 
-## 8. Service Worker (PWA / Offline)
+## 6. Service Worker (PWA / Offline)
 
-### 8.1 Why
+### 6.1 Current state
 
-- **Cold load speed** — second visit is instant.
-- **Offline drafts** — the user can start a mission in the backcountry
-  with no signal, and it'll sync when they reconnect.
-- **Brand** — "Trip Dialed" implies a backcountry tool. PWA is the
-  right shape.
+No service worker shipped. Second visit is identical to the first. No offline drafts.
 
-### 8.2 Scope
+### 6.2 Phase 6h — PWA shell
 
-Phase 1 (ship after theme + i18n foundation):
-- Cache the HTML shell + JS bundles.
-- Network-first for `/api/*` (with offline fallback to a "you're
-  offline" page).
-- No background sync yet.
+Tooling: `vite-plugin-pwa` or hand-rolled SW (~100 LOC).
 
-Phase 2 (later):
-- Background sync for trip drafts.
-- Push notifications for weather alerts.
+**Phase 1 scope:**
+- Cache HTML shell + JS bundles
+- Network-first for `/api/*` (offline fallback to a "you're offline" page)
+- No background sync yet
 
-### 8.3 Tooling
+**Phase 2 (later):** Background sync + push notifications.
 
-- `vite-plugin-pwa` for build-time SW generation.
-- Workbox for the runtime caching strategies.
-- Or hand-rolled if the build is small enough — `service-worker.js` is
-  ~100 LOC.
+### 6.3 Action items
 
-### 8.4 Action items
-
-- [ ] Decide: `vite-plugin-pwa` or hand-rolled.
-- [ ] Add a manifest.json with the brand colors + icons.
-- [ ] Add the SW registration in `index.html` and `landing.html`.
-- [ ] Test offline behavior with Chrome DevTools "Offline" toggle.
+- [ ] Decide: `vite-plugin-pwa` or hand-rolled
+- [ ] Add `manifest.json` with brand colors + icons
+- [ ] Add SW registration in `index.html` + `landing.html`
+- [ ] Chrome DevTools "Offline" test
 
 ---
 
-## 9. Code Organization — SOLID Refactor Inventory
+## 7. User Experience — Current State
 
-> **Status:** 📋 DEFERRED-PLAN. Tracks the breakdown of monolithic "god files" into testable, single-responsibility modules. See also `server/migration-plans/pain-points-1-7.md` for related legacy cleanup.
+### 7.1 Top-level navigation
 
-The application has accumulated files that violate **Single Responsibility** (SRP — multiple unrelated domains in one file) and **Interface Segregation** (ISP — too many `window.*` globals leaking out). The goal is to map each top offender to concrete extract targets before any module is split, so the refactor stays scoped and test-driven.
-
-### 9.1 The Top God-File Inventory
-
-A file is flagged "god-tier" when it has both **≥2,000 lines AND ≥20 distinct top-level callable symbols** (`window.X = fn` + function declarations). The "Mostly HTML" row is flagged for a different reason — script + inline-style sprawl, not JS class size.
-
-| God File | Lines | Symbol mix | Status | Extract targets (SRP) |
-|---|---:|---|---|---|
-| `Component_AllGearManager.html` | **4,107** | 55 globals (52 `window.*` + 3 fn) | god-tier | `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` |
-| `Component_LogicTuner.html` | **3,221** | 63 globals (47 `window.*` + 16 fn) | god-tier | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` |
-| `Dialog_SavedLocation.html` | 3,200 | 2 fn + mostly inline markup | HTML god | Lift UI state out of markup into `savedLocationView.js` |
-| `server/server.js` | 2,854 | ~43 prod RPC + 20 Phase-32 stubs ≈ 63 `context.X` attachments · 40 Express routes | god-tier | `routes/` · `rpc/dispatcher.js` · `rpc/migrationStubs.js` · `rpc/handlers/<domain>/` |
-| `GearLogicManagerComponent.mjs` + `.js` | 2,706 × 2 | **mirror pair (DRY violation)** | dup | Deduplicate to one SOT (`.mjs`); retire the `.js` mirror |
-| `Client_Journal.html` | 2,482 | 31 globals | god-tier | `journalWizard.js` · `journalDraft.js` · `journalShare.js` · `journalHistory.js` |
-| `Component_Preferences.html` | 1,955 | many globals | god-tier | `userPreferencesStore.js` · `themeToggle.js` |
-| `SituationReportView.mjs` | 1,945 | view layered | mixed | Split SIT-REP rendering from scoring math |
-| `Client_Modals.html` | 1,834 | 20 globals | god-tier | Keep modal-opener orchestration; extract duplicated body concerns (auth/profile/share) |
-| `Styles.html` | 2,915 | pure CSS | out-of-scope | *(tracked under Section 4 — Theme System)* |
-
-> **Heuristic for the next sweep:** `grep -cE '^\s*window\.[A-Z]\w+\s*=\s*function'` per file. If the count is ≥ 20, the file is a god-tier candidate and SRP is almost certainly violated. Run against the whole tree before each Phase-8 refactor.
-
-### 9.2 Drift Prevention
-
-To prevent reconcentration after extraction:
-
-1. **Line ceilings** — enforce `eslint max-lines` per file (≈600 for HTML component files; ≈400 for `.mjs` modules). Add an `npm run lint:size` script that fails CI on violation.
-2. **Globals ceiling** — CI grep script flags any file that adds a new `window.X` outside an explicit allowlist in `eslint.config.mjs`. Allowlist excludes `Client_*` orchestration files; counts of accidental `window.X` in `Component_*` files drive the table above.
-3. **Mirror-pair detection** — fail CI if any `.mjs` and `.js` for the same component diverge beyond a tolerance of `0` lines (harness in `scripts/check-mirror-pairs.mjs`; the post-Phase-22 migration has been a recurring offender).
-
-### 9.3 Test Coverage Strategy
-
-Each extraction changes the test surface. As logic exits `.html` scriptlets into pure `.js` / `.mjs`:
-
-- **Unit-test on extraction day.** New pure domain functions (e.g., `gearValidator`, `filterEngine`) ship with corresponding `.tests.js` next to them, run via `node --test`.
-- **Reduce E2E burden.** Move validation logic out of Playwright E2E (slow, brittle) into fast local Node assertions on the decoupled module.
-- **Mirror-pair fixation = test consolidation.** When `GearLogicManagerComponent.{js,mjs}` collapses to one, the duplicate test files also collapse.
-
-### 9.4 Recommended First Extraction & Audit Infrastructure
-
-Three concrete steps in leverage order. **Do A first** to prove the SRP-extraction pattern works on a benign leaf node; **then codify** the guards in B so the next extractions inherit working CI rails; **then automate** §9.1 with C so the inventory never goes stale.
-
-#### A. First concrete extraction (proof-of-pattern)
-
-Pick **one** extract target from §9.1 and ship it as a paired `.mjs` + `.tests.js`:
-
-- `gearValidator.js` + `gearValidator.tests.js` — pure domain function over gear library data
-- `filterEngine.js` + `filterEngine.tests.js` — pure domain function over gear library + user filters
-
-Both extractions are **lowest risk**: the source data flows are local (no RPC), the function signatures are pure (no side effects), and the existing call sites can be migrated in one symbol-level rename once the test suite is green.
-
-Why these two first: they are **leaf-node SRP extractions** (no mutual dependencies, no dependencies on anything else inside `Component_AllGearManager.html` beyond their input args). This proves the §9.3 test strategy works before tackling anything that touches `window.*` or server calls.
-
-**Pre-extraction checklist** (per function unit) before moving a `Component_*.html` body into a standalone `.mjs`:
-
-- [ ] No `window.*` READS beyond a small allowlist (e.g. `window.GEAR_DATA` for read-only fixtures) — any other read is an implicit coupling that breaks in tests.
-- [ ] No DOM access (`document.querySelector`, `document.addEventListener`, etc.) — parametrize via injected refs.
-- [ ] No mutation of closer-captured top-level state.
-- [ ] PURE: body has no observable side effects beyond its return value.
-- [ ] After the extraction, verify via `npm run audit:god-files` that the source file's line count and globals count both drop below the §9.1 thresholds, and the new `.mjs` is well under 400 lines.
-
-#### B. Drift prevention infrastructure (codify the rules from §9.2)
-
-Wire the three §9.2 mechanisms as actual CI gates:
-
-1. **`scripts/check-mirror-pairs.mjs`** — fail CI if any pair of `.mjs` + `.js` for the same logical component diverges beyond 0 lines (or beyond a documented tolerance). Reusable for ALL existing mirror pairs: `GearLogicManagerComponent`, `Component_Inspiration.{js,mjs}`, etc. Drop this script into the same `npm run check:all` script that runs lint + tests.
-2. **`eslint.config.mjs` `max-lines` rule** — per file-class ceilings: ≈600 for HTML component files, ≈400 for `.mjs` modules. The current `eslint.config.mjs` has empty `rules: {}` per file-block (intentionally so lint doesn't fail-loud on the 1000+ pre-existing issues) — this is the natural extension point once the god-file extraction work begins producing measurable shrink.
-3. **CI grep guard for new `window.X` declarations** outside an explicit allowlist. Lives in `eslint.config.mjs` as a `no-restricted-globals`-style rule with file-targeted overrides: `Client_*` orchestration files are allowlisted; accidental additions inside `Component_*` files block merge with a "you added a new global symbol" PR-comment hook.
-
-Once all three guards land, any new accidental god-file growth fails CI at PR time.
-
-#### C. Periodic re-audit (keep §9.1 honest)
-
-Add `npm run audit:god-files` so the §9.1 inventory never goes stale:
-
-```js
-// scripts/audit-god-files.mjs (future)
-import { execSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
-
-const ROOTS = ['Component_', 'Client_', 'Dialog_', 'server/server.js', 'GearLogicManagerComponent'];
-const rows = [];
-for (const entry of readdirSync('.')) {
-  if (!ROOTS.some(r => entry.startsWith(r) || entry === r)) continue;
-  if (!statSync(entry).isFile()) continue;
-  const lines   = +execSync(`wc -l < ${entry}`).toString().trim();
-  const globals = +execSync(`grep -cE '^\\s*window\\.[A-Z]\\w+\\s*=\\s*function' ${entry}`).toString().trim() || 0;
-  if (lines >= 2000 || globals >= 20) rows.push({ file: entry, lines, globals });
-}
-console.table(rows.sort((a, b) => b.lines - a.lines));
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ App (Dialog.html entry → public/index.html)                       │
+│                                                                    │
+│  ┌─ Auth pages ─┐  ┌─ Setup wizard (4 steps) ─┐  ┌─ Result view ─┐│
+│  │ login.html   │  │ step 0: Dashboard         │  │ briefing      ││
+│  │ forgot.html  │  │ step 1: Environment      │  │ gear          ││
+│  │ reset.html   │  │ step 2: Trip Profile     │  │ summary       ││
+│  │ landing.html │  │ step 3: Duration         │  │ journal       ││
+│  └──────────────┘  └──────────────────────────┘  │ completed     ││
+│                                                   └───────────────┘│
+└────────────────────────────────────────────────────────────────────┘
 ```
 
-Wire into `package.json` alongside the existing `lint` / `build` scripts. Run weekly in CI; pipe output into the §9.1 table on every doc-build so the human-readable doc stays automatically consistent with the source of truth.
+The 4 setup steps are a form wizard (env → profile → duration → start). The 5 result tabs are a gated workspace (briefing → gear → summary → journal → completed).
 
-### 9.5 Adjacent Code-Organization Concerns ("Similar" Smells)
+### 7.2 Modal inventory — current state
 
-God files are the headline SRP violation, but the same diagnostic lens applies to four smaller categories. Each is a multi-PR effort; flag with new Phase-8 rows (8g–8j below) when prioritising — but they don't block the §9.4 work above.
+**17+ shared-modal modals** on `globalShowSharedModal` (have the §12 back affordance + stack badge since PR-N10):
+Favourite Locations · Celestial Outlook · Lunar Forecast · Pack Optimizer / Logic Tuner · Gear Inventory / All Gear Manager · Map View · User Profile · Sign Out · Crew Quick Editor · Preferences · Sync / Import · Trends · Insights · Pitch Assistant · Notification Center · Calendar Auth · Preset info popover · Missing API key · Confirm dialog · Onboarding tour banners.
 
-- **Test coverage gaps.** Several utils (`localStorage` adapter, `globalShowToast`, `globalShowErrorOverlay`) are referenced from 20+ files (§1.2 deferred plan) but never directly tested; failure modes surface only via Playwright E2E (slow, brittle). Apply the §9.3 "unit-test on extraction day" rule project-wide, not just for god-file extractions. **Phase 8j realization:** `scripts/audit-test-coverage.mjs` + `npm run audit:test-coverage` codify the test-coverage-gap signal as a CI-friendly reporter (mirrors Phase 8f / 8h / 8i pattern). First scan reveal (post-vite-mirror-skip): **50 source files in scope, 3 covered (6.0%), 47 missing `.tests.js` companions — 16 HIGH risk (Repositories / Services / Utils), 30 MEDIUM (root + `js/`), 1 LOW (`app.init.mjs`)**. Vite-external mirrors (`Config.mjs`, `Theme.mjs`, `PluginsPresenter.js` at root — canonical at runtime per `vite.config.mjs external:`) + same-dir `.js` / `.mjs` sibling mirrors (Phase 22 / 23 retroactive-cleanup artifacts) auto-skipped via basename walk; without the skip the count would inflate to 53 (4 spurious mirrors) and the % stat would drop ≈1pp.
-- **Error handling consistency.** `globalHandleGlobalError`, `globalShowErrorOverlay`, `globalShowReportBugDialog`, `globalSubmitBugReport` appear to be redefined across `Global_Core.html` AND `Client_System.html` (DRY violation). One canonical error pipeline (server side: `server/server.js` error envelope at line 2721; client side: `Global_Core.html` toast + overlay) + clear re-export semantics would prevent future divergence.
-- **Storage hygiene.** Beyond the §1.2 / Phase 25 PR-B/C `localStorage` adapter plan, the `localStorage.getItem('...')`/`setItem('...')` calls sprinkled across 20+ files imply an implicit key-namespace contract. Codifying the namespace map (e.g., `trip_dialed_*` prefix for user-scoped data, `insp_*` for inspiration cache, `journal_*` for draft state) inside the adapter is SRP-friendly follow-up. **Phase 8h realization:** `scripts/audit-localstorage-namespace.mjs` + `npm run audit:localstorage-namespace` codify the namespace map as a CI-friendly reporter (mirrors the `audit-god-files.mjs` + `check:mirror-pairs.mjs` pattern). First scan rewrote the §10 row 8h baseline: ~942 call sites, 140 distinct keys, **50 namespace-contract violators** (bare keys like `agm-filter-*`, `glm-filter-*`, `lastAdventureDismissed`, `sampleDataImported` that don't follow any of the 6 dominant prefixes — `plugin_*`, `journal_*`, `insp_*`, `gear_*`, `last_*`, `user_*`). The audit script does not block CI (exits 0 always); the namespace contract becomes enforceable once the §1.2 PR-B/C adapter consolidates storage behind one surface.
-- **Window namespace surface (meta-ISP).** The ~150+ `window.X` declarations across all `Component_*.html` files form an implicit public API surface. Grouping them into a single signature document (or a typed `.d.ts`-like index) would apply Interface Segregation at the meta-level — future devs know exactly which `window.X` symbols are public-API vs. accidental leaks. Combined with §9.4.B rule 3, this becomes enforceable. **Phase 8i realization:** `scripts/audit-window-namespace.mjs` + `npm run audit:window-namespace` codify the public-API surface + drift signals as a CI-friendly reporter. First scan reveal (post-bundle-skip): **556 distinct `window.X` symbols, 1144 total refs across the project, with 221 drift candidates** (symbols declared in > 1 source file — `globalShowToast` is one example, declared in many HTML pages because it's a top-level helper). Includes a TypeScript-style `interface Window { ... }` declaration block as the meta-ISP discovery surface; downstream refactors can pin the surface and surface any "accidental leak" additions via the `# files` column (>1 = under split ownership).
+**20+ legacy `#webapp-modal-overlay` modals** (lack the back affordance + stack badge until PR-N11 ships): Client_QuickEditors (4 modal triggers) + Component_StartDateSelection + Component_CrewQuickEditor's show-and-reset + Component_Preferences' wrong-id lookups (the modal IS already shared-modal `smc-preferences`, just the lookups target the wrong id) + Global_Animation_Effects' GEAR LOADOUT + MISSION DEPLOYED + Dialog_SavedLocation's cross-frame iframe + (the remaining ~8 are tracked in §12).
+
+**Total: ~40 modals.**
+
+### 7.3 Tier-aware design — current state
+
+**Basic user (default):** menu shows full layout but Pro-only items render locked/grayed-out (with `PRO` pill — Phase 41c adds this to the menu items specifically). Plugins section in Preferences shows the yellow "Basic User Mode" banner. Tier switcher in Preferences header lets them try Pro mode (persists to `user_tier='pro'` in localStorage + server).
+
+**Pro user:** all menu items functional. Pro-only Preferences sections visible. All plugin tiles enabled (subject to key configuration).
+
+**Developer user (server-flagged):** 🛠️ DEVELOPER section visible (`display:none` on `#menu-admin-section` for non-devs). Developer Tools modal with masked env-key list + dev cache controls.
+
+This is intentional. The "wall of options" for Pro users is their own choice (12 plugins enabled → 12 plugin-related menu items). The audit focus is affordance (badges), not removal.
+
+### 7.4 Open USER-FACING pain points (P1-P30)
+
+The audit surfaced 30 pain points. Some were satisfied by code that was already shipping (Preferences left-rail, menu grouping) and have been removed from this list. The remaining active pain points:
+
+#### 🔴 High-impact (P1-P10 excluding resolved)
+
+| # | Pain point | Evidence |
+|---|---|---|
+| **P1** | First-run has 4 sub-steps; user can't go back | `FirstRunHandler.html:530-650` |
+| **P2** | 4 setup + 5 result = 9 distinct screens; the 5 result tabs read as one workspace but the structure is implicit | `Wizard_TripSetup.html`, `Client_Navigation.html` |
+| **P3** | Pro-only menu items lack `PRO` badge (basic users see "Pack Optimizer" with no visual cue) | `Component_SystemOptions.html:32-90` |
+| **P4** | Live vs Mock toggle hidden in Step-1 with no explainer | `Step_Environment.html:7-13` |
+| **P5** | API key missing shows as banner but no "What is this?" link | `Component_ApiKeyWarning.html` |
+| **P6** | User Profile nests 3 sub-dialogs (password / feedback / delete) | `Client_Modals.html:globalOpenProfileModal` |
+| **P7** | Tab progression uses 🔒 toasts; no "what unlocks this?" hint | `Client_Navigation.html:globalSwitchMainTab` |
+| **P8** | 20+ legacy modals lack the central "where am I?" indicator (17+ shared have it) | **Half-shipped via PR-N10**; full via PR-N11 §12 |
+| **P10** | Sign Out has 2-step confirm (button → confirm modal) | `Client_Modals.html:globalLogout` |
+
+#### 🟡 Medium-impact (P11-P20)
+
+| # | Pain point | Evidence |
+|---|---|---|
+| **P11** | Inspired-by modal has no history of "what trips did I generate" | `Component_Inspiration.html` |
+| **P12** | Mock scenarios (clear/bad/extreme/heat/night) have no preview | `Step_Environment.html:35-46` |
+| **P13** | No way to rename a saved trip from the dashboard | `globalShowPastLogs` |
+| **P14** | "Pack Optimizer" and "Pack Wizard" both exist with overlapping scope; users don't know the difference | `Client_Modals.html` actions |
+| **P15** | Recent locations stack can grow unbounded | `Step_Environment.html:#recent-locations` |
+| **P16** | First-run "Welcome Back" dialog asks for preset even when user has data | `FirstRunHandler.html:showWelcomeBackDialog` |
+| **P17** | No "what changed" notification when a plugin toggle affects a flow | `Component_PluginsManager.html` |
+| **P18** | Forecast cache TTL not surfaced; users hit "stale data" without understanding why | `Step_Dashboard.html:#stale-data-notice` |
+| **P19** | Tier switcher is buried in Preferences header; should be in system options menu | `Component_Preferences.html:386-402` |
+| **P20** | Map, Favourites, Crew all require location to be useful; no "set home base" prompt | various |
+
+#### 🟢 Low-impact (P21-P30)
+
+| # | Pain point |
+|---|---|
+| **P21** | Mix of inline `onclick` and `addEventListener` (50/50) makes hover states inconsistent |
+| **P22** | No "back" button in modals; ESC/backdrop click is the only escape |
+| **P23** | Toast position is sometimes bottom-right, sometimes inline |
+| **P24** | Empty states are inconsistent |
+| **P25** | Loading states are inconsistent (spinner + text vs. skeleton) |
+| **P26** | Tooltips overlap each other on the dashboard |
+| **P27** | "Buy me a coffee" link is in dashboard bottom-right; no centralized help/support entry |
+| **P28** | No "dark mode / light mode" toggle (always dark) |
+| **P29** | `prefers-reduced-motion` not universally honored |
+| **P30** | Hard-coded English in 50+ files; no i18n layer (see §4) |
+
+### 7.5 Phase 41 — Foundation (Quick Wins) | ~1-2 days
+
+- [ ] **41a** Reduce first-run to 2 sub-steps (Preset+Gear Closet → single step; Importing+Success stay). Moves CSV import to Settings. (P1)
+- [ ] **41b** Add Live/Mock explainer tooltip on Step-1 ("🧪 Mock = sample data for testing"). (P4)
+- [ ] **41c** Add `PRO` badges to Pro-only menu items in system options menu. (P3)
+- [ ] **41d** Add tier switcher to system options menu (Personal section). (P19)
+- [ ] **41e** Add "where am I" breadcrumb to all modals — extends PR-N10's affordance to every modal context. (P8)
+- [ ] **41f** Tighten tab progression lock messages: "🔒 Mark 3 more items to unlock Summary" instead of just "🔒 Complete gear checklist". (P7)
+- [ ] **41g** Add "What is this?" link to API key warning. (P5)
+- [ ] **41h** Replace Sign Out 2-step with hold-to-confirm (300ms press). (P10)
+
+**Phase 41 acceptance:** new user completes first-run in 2 sub-steps · system options menu shows PRO badges on Pro-only items · tier switcher visible in system options menu · every modal has a breadcrumb at the top · lock messages tell users what to do to unlock.
+
+### 7.6 Phase 42 — Onboarding & Modal Flattening | ~4-5 days
+
+- [ ] **42a** Convert 5-tab result view to wizard-with-sticky-nav: add "Step 1/5" labels + sticky side-nav. (P2)
+- [ ] **42b** Add "what unlocks this tab" hover hint to the 🔒 lock icons in the Mission Stepper. (P7)
+- [ ] **42c** Add preview thumbnails to Mock scenarios (clear/bad/extreme/heat/night). (P12)
+- [ ] **42d** Add "Rename trip" affordance in Past Trip Logs modal. (P13)
+- [ ] **42e** Reduce Crew Quick Editor nesting — open directly from User Profile's "ADVENTURE TEAM" button (no double-modal). (P6)
+- [ ] **42f** Add "History of generated trips" list to Inspiration section. (P11)
+- [ ] **42g** Disambiguate "Pack Optimizer" vs "Pack Wizard". (P14)
+- [ ] **42h** Add "Set home base" prompt when location has never been set. (P20)
+- [ ] **42i** Consolidate User Profile sub-dialogs into a single modal with tabs (Profile / Password / Feedback / Account). (P6)
+- [ ] **42j** Add modal stack indicator with "← Back to ..." affordance — extends PR-N10's affordance visually. (P8)
+- [ ] **42k** Add empty-state for fresh-install dashboard (no trips, no favourites). (completeness)
+
+**Phase 42 acceptance:** 5 result tabs show "Step 1/5" labels with sticky side-nav · locked tabs have hover tooltip explaining the unlock condition · deepest modal stack is 2 levels instead of 3 · every modal has breadcrumb + back affordance · fresh-install dashboard shows a welcoming empty-state.
+
+### 7.7 Phase 43 — Architecture & Tier Polish (Large) | ~4-5 days
+
+- [ ] **43c** Build Help / Documentation page in global menu (keyboard shortcuts + FAQ + contact). (P19, P27)
+- [ ] **43d** Promote Lifetime Metrics to a first-class dashboard card with click-through to details. (completeness)
+- [ ] **43e** Add "tier explainer" first-time banner in system options menu (Personal section). (tier-aware)
+- [ ] **43f** Add bulk-action soft-cap warning when enabling >10 Pro plugins at once. (tier-aware)
+
+**Phase 43 acceptance:** Help page lives in system options menu · Lifetime Metrics is first-class dashboard card · first-time Basic user sees tier explainer banner before exploring · enabling >10 Pro plugins surfaces a soft-cap warning.
+
+### 7.8 Phase 44 — Polish (Final pass) | ~2-3 days
+
+- [ ] **44a** Standardize toast position to bottom-right globally. (P23)
+- [ ] **44b** Standardize empty states (every list/grid has friendly empty + CTA). (P24)
+- [ ] **44c** Standardize loading states (content-shaped skeletons). (P25)
+- [ ] **44d** Add reduced-motion CSS globally. (P29)
+- [ ] **44e** Audit tooltip z-stacking to prevent overlap on dashboard. (P26)
+- [ ] **44f** Migrate remaining inline `onclick` → `addEventListener` for consistency. (P21)
+
+**Phase 44 acceptance:** all toasts in the same position globally · all async fetches show content-shaped skeletons · no `prefers-reduced-motion` user sees animations they didn't opt into.
+
+### 7.9 Backlog (post-Phases 41-44)
+
+- [ ] **B1** Light mode toggle (currently always dark — Phase 7a after Phase 6c lands)
+- [ ] **B2** i18n layer with 1-2 locales (en + es) — Phase 6e
+- [ ] **B3** PWA / offline support — Phase 6h
+- [ ] **B4** Service-worker for offline trip drafts
+- [ ] **B5** Push notifications for weather alerts
+
+### 7.10 UX Architecture Reference (current-state diagrams)
+
+The audit established several factual diagrams that are still operative. Keep these as current-state references — they explain WHY specific Phase 41-44 TODOs exist.
+
+#### 7.10.1 4-step welcome flow (current state in `FirstRunHandler.html`)
+
+```
+┌─ first-run-step-1: Preset ────────────────────┐
+│  🟢 Basic Version  |  🚀 Pro Version          │
+│  [continue]                                   │
+└────────────────────┬──────────────────────────┘
+                     │ applySelectedPreset
+                     ▼
+┌─ first-run-step-2: Importing systems ─────────┐
+│  [progress bar: 10% → 80%]                    │
+│  (auto-advances when importSampleData done)   │
+└────────────────────┬──────────────────────────┘
+                     │
+                     ▼
+┌─ first-run-step-3: Gear Closet ───────────────┐
+│  📥 Use Sample Data (RECOMMENDED)             │
+│  📄 Import from Pack Wizard / CSV             │
+│  ✨ Start Empty                               │
+└────────────────────┬──────────────────────────┘
+                     │ globalHandleGearClosetChoice
+                     ▼
+┌─ first-run-step-4: Success ───────────────────┐
+│  "Setup Complete!"                            │
+│  [OK, Let's Go!]                              │
+└───────────────────────────────────────────────┘
+```
+
+Current 4-step structure. Phase 41a collapses step 1+3 into a single sub-step and moves CSV import to Settings → Import.
+
+#### 7.10.2 Modal deep nesting (current state — 8 examples at 3 levels max)
+
+| Level 1 | Level 2 | Level 3 | What it does |
+|---|---|---|---|
+| Global menu | User Profile | Change Password | Update password |
+| Global menu | User Profile | Feedback | Send feedback |
+| Global menu | User Profile | Delete Account | Delete account |
+| User Profile | Crew Quick Editor | (re-opens) | Edit team |
+| Global menu | Pack Optimizer | Logic Tuner | Edit rule |
+| Setup Step 1 | Favourite Locations | Add/Edit location | Save favourite |
+| Welcome dialog | Preset info popover | (no further) | View plugin list |
+| Global menu | Import Dialog | Onboarding import | Drop CSV |
+
+The User Profile → sub-dialog stack is the worst offender (P6). Phase 42i consolidates the 3 sub-dialogs into a single modal with tabs.
+
+#### 7.10.3 4+5 architecture decision record (current decision = light improvement)
+
+Current: 4 setup steps (Dashboard → Env → Profile → Duration) + 5 result tabs (Briefing → Gear → Summary → Journal → Completed) = 9 distinct screens.
+
+Alternatives considered and the reason current state stays:
+
+| Alternative | Why not adopted (factual record) |
+|---|---|
+| Single-page mission (all 5 sections stacked, scroll to navigate) | Requires scrolling past Briefing to reach Gear; loses the gantt-chart staging of the current tab structure |
+| Wizard-style mission (Step 4/9, 5/9 with Back/Next) | Tabs already allow non-linear switching between Briefing + Gear + Summary — wizard would force a linear sequence |
+| Dashboard-as-home-base (return to Dashboard with "Mission in Progress" card) | Requires redesigning the Dashboard component |
+| Kanban-style columns side-by-side, drag to advance | Requires drag-to-advance UX + Kanban concept training for returning users |
+| Notion-style blocks (one page, collapsible sections) | Reveals all 5 sections at once; conflicts with the staged summary model |
+
+Phase 42a applies the **light improvement** ("Step 1/5" labels + sticky side-nav) without refactoring the underlying 4+5 architecture.
+
+#### 7.10.4 Welcome vs tour — two distinct onboarding flows
+
+- **Welcome dialog** (`FirstRunHandler.html:showImportSampleDataDialog`): account setup, mandatory, once per browser (`localStorage.has_seen_welcome_message`). Initializes workspace (basic vs pro), imports rule systems, populates the gear closet.
+- **Tour banners** (`Component_OnboardingSpotlight.html`): feature discovery, opt-out (auto-dismiss 12-30s), once per browser per banner (`localStorage.pref_tour_dismissed`, `localStorage.agm_tour_dismissed`). Surfaces new features the user might not have noticed.
+
+Both ship. They serve different onboarding moments (account setup vs feature discovery). A new user sees both. A returning user sees the tour only if a new feature ships.
+
+#### 7.10.5 System options menu structure (current state — 6 grouped sections)
+
+```
+┌─ 🛠️ SYSTEM OPTIONS ────────────────────────┐
+│  👤 [user pill, clickable → profile]        │
+│                                              │
+│  📋 PLANNER DATA   🌟 Favourite Locations · 🗺️ Map
+│  📦 INVENTORY      ⚙️ Pack Optimizer · 📦 Gear Inventory
+│  🔭 ASTRONOMY      🔭 Celestial Outlook · 🌙 Lunar Forecast
+│  💖 COMMUNITY      ☕ Buy Me a Coffee
+│  ⚙️ PERSONAL       ⚙️ Preferences
+│  🛠️ DEVELOPER (dev-only, hidden by default)
+│                    🛠️ Developer Tools · 🗑️ Factory Reset
+└──────────────────────────────────────────────┘
+```
+
+Phase 41c adds `PRO` pills to Pro-only entries; currently the menu shows full layout for both Basic and Pro users with Pro items rendering as functional.
 
 ---
 
-## 10. Implementation Roadmap
+## 8. File Structure & Naming — Phase 45
 
-| Phase | Deliverable                                                              | Effort | Blocker for        |
-| ----- | ------------------------------------------------------------------------ | ------ | ------------------ |
-| 6a    | Centralize JSON5 config loader + validation                              | 1 day  | i18n, theme tokens |
-| 6b    | CSS custom-property theme layer + `theme-tokens.mjs`                     | 2 days | Dark mode, i18n    |
-| 6c    | Sweep HTML inline styles to use tokens                                    | 2 days | Brand consistency  |
-| 6d    | Self-host Inter + Outfit variable fonts                                   | 0.5 d  | CLS, offline       |
-| 6e    | `i18n` module + `en.json` + top-20 string sweep                          | 2 days | Second locale      |
-| 6f    | A11y audit + focus trap + live regions + skip link + reduced motion      | 2 days | WCAG AA            |
-| 6g    | `localStorage` adapter (`storage.mjs`) with TTLs                         | 1 day  | PWA, offline       |
-| 6h    | PWA shell (SW + manifest)                                                | 1 day  | Offline            |
-| 7a    | Dark mode (auto via `prefers-color-scheme`)                              | 0.5 d  | User pref toggle   |
-| 7b    | Second locale (`es.json`) to prove i18n works                            | 1 day  | More locales       |
-| 7c    | Background sync for trip drafts                                          | 2 days | True offline UX    |
-| 8a    | Decompose `Component_AllGearManager.html` → 4 modules (+ drop 55-globals leak) | 3 days | unit-testability   |
-| 8b ✅ | Retire 5 legacy `.js` mirror files (Phase 22 retroactive cleanup) — `GearLogicManagerComponent.js` (2,706L), `AdviceEngine.js` (890L), `Component_Inspiration.js` (290L), `WeatherProcessingService.js` (664L), `server/render-template-string.js` (197L); migrated `JournalService.mjs:34` import from `.js` to `.mjs`; removed ~4,747 duplicate lines; `node scripts/check-mirror-pairs.mjs --strict` now exits 0 with only `PluginsPresenter.{js,mjs}` remaining (the `.js` variant is Vite-canonical per `vite.config.mjs` `staticFilesPlugin`); **PR 8 freebies** (follow-up) retired `PluginsPresenter.mjs` (the actual mirror) + renamed `server/render-template-string.mjs` → `server/render-template.mjs` after Phase 8b's `renderTemplateString` → `renderTemplate` function rename landed; `check-mirror-pairs.mjs --strict` now exits 0 with **ZERO** mirror pairs remaining; decompose GearLogicManagerComponent.mjs itself moves to Phase 8a god-file extraction row | **SHIPPED** | DRY + SRP materialized for 5 of 6 historical mirror pairs; `PluginsPresenter.mjs` retired by PR 8 freebies; `audit-window-namespace` drift count drops from 229 → lower (the `--exclude-dir=public/fragments` basename bug in §10 audit-bug fix is a separate Phase 8k follow-up) |
-| 8c    | Decompose `server/server.js` → routes + RPC dispatcher + RPC handlers     | 2 days | SRP + handler tests|
-| 8d ✅ | `scripts/check-mirror-pairs.mjs` — fail CI on `.mjs`/`.js` mirror divergence | **SHIPPED** | §9.2 rule #3 materialized |
-| 8e ✅ | `eslint.config.mjs` `max-lines` per file-class (server: 800 · ESM Node: 1000 · GAS/browser: 2000) + `window.X` allowlist guard | **SHIPPED** | §9.2 rules #1 + #2 materialized |
-| 8f ✅ | `npm run audit:god-files` script that regenerates §9.1 table from grep   | **SHIPPED** | keeps §9.1 inventory honest |
-| 8g ✅ | Audit error-handler DRY (`globalHandleGlobalError` etc. duplicated across `Global_Core.html` + `Client_System.html`) | **SHIPPED** | within-file duplicate in `Global_Core.html` removed; `Client_System.html` keeps its own copy behind an inline `// Phase 8g` comment that names the separate-realm justification (cross-origin `window.parent` lookup is fragile across the iframe boundary); future unification is gated on the same-realm migration deferred to post-csrf-cleanup |
-| 8h ✅ | File-namespace map for `localStorage` keys — `scripts/audit-localstorage-namespace.mjs` + `npm run audit:localstorage-namespace` + appended to `check:all` | **SHIPPED** | §9.5 category #3: first scan found 942 call sites, 140 distinct keys, 50 namespace-contract violators (`agm-*`, `glm-*`, bare form-state keys) |
-| 8i ✅ | Single-window-API signature doc — `scripts/audit-window-namespace.mjs` + `npm run audit:window-namespace` + appended to `check:all`; emits markdown catalog + TypeScript-style `interface Window { ... }` block | **SHIPPED** | meta-ISP enforceability: first scan found 556 distinct symbols, 1144 refs, 221 drift candidates (post-bundle-skip) |
-| 8j ✅ | File-coverage audit — `scripts/audit-test-coverage.mjs` + `npm run audit:test-coverage` + appended to `check:all`; emits markdown catalog with HIGH / MEDIUM / LOW risk ranks + pairing-convention drift section | **SHIPPED** | §9.5 category #1: first scan reveal: **50 source files in scope, 3 covered (6.0%), 47 missing `.tests.js` companions — 16 HIGH risk (Repos / Services / Utils), 30 MEDIUM (root + js/), 1 LOW (`app.init.mjs`)**. Vite-external mirrors (`Config.mjs`, `Theme.mjs`, `PluginsPresenter.js` at root) + same-dir `.js` / `.mjs` sibling mirrors auto-skipped via basename walk; without the skip the count would inflate to 53 and the % stat would drop ≈1pp. |
-| 8k ✅ | **PR-2 backend rewires** (Phase 24 follow-up, see PR 8 freebies predecessor in row 8b). Renamed `server/render-template-string.mjs` → `server/render-template.mjs`; `AdviceEngine.mjs` → `WarningService.mjs` (basename now leads with the dominant exported surface); `server/build-html.js` → `server/build-legacy-pipeline.js`; `server/json5-loader.js` → `server/config-loader.mjs` (full CJS→ESM conversion with `.js`→`.mjs` extension flip in the same PR). Cascade coordinated atomically across `server.js` MIGRATED_FILES array, `vite.config.mjs` require path, `package.json` build:legacy script, and 4 affected test files, plus 6 docblock narrative updates across the cascaded `.mjs` / `.tests.js` files. | **SHIPPED** | 4 file renames + 1 CJS→ESM content conversion landed in 1 atomic PR. `node scripts/check-mirror-pairs.mjs --strict` continues to exit 0 with zero pairs. |
+### 8.1 Current top-level inventory
 
-**Total phase 6: ~10 days of focused work. The wins are large:**
-  mirror").
-- Themes are tractable (add a palette, regenerate `theme.css`, done).
-- A11y is no longer a fire drill before each release.
-- i18n is a 1-day add per locale from here on.
+| Prefix | Count | Convention / concern |
+|---|---:|---|
+| `Step_*.html` | 4 | Setup wizard steps. `Step_Dashboard.html` is NOT a step — it's the dashboard view (also rendered in the result view's summary card area). |
+| `Tab_*.html` | 5 | Result view tabs. Clear. |
+| `Component_*.html` | 33 | Generic UI components. One feature (`Component_LogicTuner`) has 3 separate files. |
+| `Client_*.html` | 12 | Client-side orchestration. `Client_Journal.html` is a 2663-line god file. |
+| `Global_*.html` | 8 | Global cross-cutting helpers. **Inconsistent suffixes** (`Service` / `Manager` / `Utils` / `Effects` / `Renderers`). |
+| `Dialog*.html` | 10 | Dialog definitions. Two naming patterns (`Component_GearEditDialog.html` vs `Dialog_SavedLocation.html`). |
+| `Styles*`.html | 3 | `Styles.html` (3344L) + `StylesBriefing.html` + `StylesEnvTactics.html`. Split rationale not documented. |
+| Auth/marketing | 6 | Login / Forgot / Reset / Landing / Terms / Wizard. Clear. |
+
+### 8.2 Outdated filenames with proposed renames
+
+| Old | New | PR risk |
+|---|---|---|
+| `Step_Dashboard.html` | `Onboarding_Home.html` | Low |
+| `FirstRunHandler.html` | `Onboarding_Wizard.html` | Low |
+| `Trip_MainView.html` | `Result_Chrome.html` | Low |
+| `Wizard_TripSetup.html` | `Onboarding_Shell.html` | Low |
+| `Component_LogicTuner.html` + `LogicTunerModal.html` + `LogicTunerDialog.html` | folder `Component_LogicTuner/` with `main.html`, `modal.html`, `dialog.html` | Medium |
+| `Global_*.html` | consistent suffix (recommend `Global_<Feature>.html`, drop the role-discriminator suffix) | Low |
+| `Component_DurationSelection.html` vs `Step_Duration.html` | audit + deprecate one | Medium |
+| `Component_StartDateSelection.html` vs `Step_Duration.html` | audit + deprecate one | Medium |
+
+### 8.3 Mirror pair inventory
+
+`scripts/check-mirror-pairs.mjs --strict` exits 0 with **ZERO** pairs.
+
+Canonical source: every `.mjs` file at project root or under `js/` is the canonical source. `public/js/<same-path>` is the Vite-built mirror. `staticFilesPlugin` in `vite.config.mjs:188-220` handles the recursive copy.
+
+### 8.4 God files at root level
+
+| File | Lines | Status | Extract targets (§10.4 / §10.6) |
+|---|---:|---|---|
+| `Component_AllGearManager.html` | 4,107 | god-tier | `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` |
+| `Dialog_SavedLocation.html` | 3,365 | HTML god | `savedLocationView.js` |
+| `Component_LogicTuner.html` | 3,303 | god-tier | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` |
+| `Styles.html` | 3,344 | pure CSS | (see §3) |
+| `GearLogicManagerComponent.mjs` | 2,726 | god-tier | `gearRuleEngine.js` · `gearRuleContext.js` · `gearRuleIO.js` |
+| `Client_Journal.html` | 2,663 | god-tier | `journalWizard.js` · `journalDraft.js` · `journalShare.js` · `journalHistory.js` |
+| `Client_Modals.html` | 2,079 | god-tier | extract modal-opener sub-concerns |
+| `Component_Preferences.html` | 1,974 | god-tier | `userPreferencesStore.js` · `themeToggle.js` |
+| `SituationReportView.mjs` | 1,945 | mixed | Split SIT-REP rendering from scoring math |
+| `Component_GearEditDialog.html` | 1,624 | god-tier | `gearEditForm.js` · `gearEditValidator.js` |
+| `Component_Inspiration.html` | 1,555 | god-tier | `inspirationCatalog.js` · `inspirationFilters.js` |
+| `Component_LogicTunerModal.html` | 1,265 | (Phase 45 candidate) | merge into `Component_LogicTuner/` folder |
+| `Component_MapView.html` | 1,179 | god-tier | `mapLeaflet.js` · `mapLayers.js` · `mapControls.js` |
+
+### 8.5 Phase 45 action items
+
+- [ ] **45a** git grep survey on every proposed rename to find every reference
+- [ ] **45b** Ship naming-normalization pass as 1 PR (4 file renames + pick `Global_*` suffix)
+- [ ] **45c** Ship `Component_LogicTuner/` folder consolidation as 1 PR
+- [ ] **45d** Ship `Onboarding_*/` folder reorganization as 1 PR
+- [ ] **45e** Audit `Styles*` 3-file split + decide consolidate-or-document
+- [ ] **45f** Update §8.1 + §8.4 tables to reflect new names after each PR ships (per §15 Maintenance Protocol)
 
 ---
 
-## 11. Open Questions for the User
+## 9. Loading & Boot Performance — Phase 46
 
-1. **Is dark mode auto + manual toggle the right priority**, or do you
-   want the user-pref toggle from day one (and skip `prefers-color-scheme`)?
-2. **Which second locale** would prove i18n end-to-end — Spanish
-   (largest non-English UL/backpacking community) or something else?
-3. **PWA scope** — full offline trip drafts is a 2-day effort after
-   the i18n + theme foundation; do you want it in the same milestone?
-4. **Font hosting** — do you want to drop the Google Fonts link
-   entirely (privacy + offline) or keep it as a fallback for users who
-   have a slow first paint?
-5. **Config validation strictness** — fail-loud at boot (recommended
-   for production) or warn-loud and fall back to defaults (current
-   behavior, easier for dev iteration)?
+### 9.1 Current boot path
+
+```
+User opens https://tripdialed.app/
+  ↓
+Express serves Dialog.html → server/render-template.mjs resolves all `<?!= include('X') ?>` markers
+  ↓
+public/index.html (the built output) — 32,406 lines, ~1.4MB
+  ↓
+Browser parses 80+ inline `<script>` blocks + 80+ `<style>` blocks
+  (every JS function and CSS rule ships in the initial HTML payload)
+  ↓
+DOMContentLoaded fires → globalApplyPlugins() + handleFirstRun() run synchronously
+  ↓
+First paint at ~1,200-1,800ms on 4G mobile
+```
+
+### 9.2 Where the bytes go
+
+| Source | Lines | Approx size |
+|---|---:|---:|
+| `public/index.html` | 32,406 | ~1.4 MB |
+| `Styles.html` | 3,344 | ~80 KB |
+| `Dialog.html` includes | ~80 files | ~500 KB |
+| First-run + auth pages | ~5 files | ~100 KB |
+| Server JSON5 SOTs (inlined as `<script>`) | 5 files | ~30 KB |
+
+### 9.3 Six concrete boot improvements
+
+- **9.3.A — Dynamic `import()` for the 3 heavy fragments** (Logic Tuner, All Gear Manager, Map View) — they're already in `public/fragments/` via `fragmentsEmitPlugin`; wire them through lazy `import()` instead of always-loaded `<script>` injection. **1 day, low risk.**
+- **9.3.B — Inline ONLY critical CSS in `<head>`** (theme tokens + layout primitives + the loader bar); defer the rest via `media="print"` + `onload="this.media='all'"` pattern. **1 day, medium risk** (needs CSS critical-path audit).
+- **9.3.C — Split cold/warm/conditional includes.** Cold (always needed): `Component_SetupStepper`, `Wizard_TripSetup`, `Global_Core`, `Client_Modals`, `Client_Navigation`, setup view, result view, footer. Warm (lazily fetched on first focus): `Component_LogicTuner`, `Component_AllGearManager`, `Component_MapView`, `Dialog_SavedLocation`. Conditional (fetched on route activate): `SettingsDialog`, `SyncDialog`, `LunarPhaseDialog`, `AstroEventsDialog`, `SocialShareCard`, `Component_GearEditDialog`. **2-3 days, medium risk.**
+- **9.3.D — Preload critical font + inline loader CSS.** `<link rel="preload" as="font">` for `Inter-Variable.woff2`; inline loader bar at top of `<head>`. **0.5 day, low risk.**
+- **9.3.E — Defer `handleFirstRun()` to idle.** `requestIdleCallback` (or `setTimeout(50)` fallback). **0.5 day, low risk.**
+- **9.3.F — Service worker** (see §6 Phase 6h).
+
+### 9.4 Phase 46 acceptance
+
+- First paint on 4G drops below **800ms** (from ~1500ms)
+- `public/index.html` resolved output drops from 32,406 lines to **<22,000 lines**
+- Cold-load HTML payload drops from **~1.4MB to ~900KB**
+- Second visit (warm SW cache) drops first paint to **<300ms**
+- TTI drops by **~40%**
 
 ---
 
-## 12. Cross-References
+## 10. Code Organization + Component Decoupling — Phase 47
 
-- `PROJECT_GUIDELINES.md` — project's coding style + testing rules.
-- `Config.mjs` — currently houses the JSON5 mirror that this doc says
-  to remove.
-- `Theme.mjs` / `Typography.mjs` — the JS SOT for design tokens.
-- `fixtures/*.json5` — the JSON5 SOTs.
-- `server/config-loader.mjs` ✅ RENAMED. The previous name `server/json5-loader.mjs`
-  no longer exists; migration history: `git log --follow -- server/config-loader.mjs`.
-- *(deleted in Phase 24 / PR 5)* `server/gas-shim.js` previously
-  hosted a GAS emulation layer (8 globals: `PropertiesService`,
-  `CacheService`, `UrlFetchApp`, `Session`, `Utilities`, `DriveApp`,
-  `SpreadsheetApp`, `HtmlService`). The file is gone: the 3 holdout
-  `.mjs` consumers (WeatherService / WeatherCoordinator / JournalService)
-  were ported to direct imports of `Utils/EnvKey.mjs#getApiKey` and
-  `Utils/Net.mjs#httpFetch`; the template execution surface (marker
-  resolution + recursive include + cycle detection + auto-escape) is
-  owned entirely by `server/render-template-string.js`. Server.js's
-  `context` identifier survives as a `Proxy({}, {get, set,
-  deleteProperty, has})` that forwards both reads and writes to
-  `globalThis`, so the ~58 `context.X = Y` / `context.X` reads scattered
-  through the boot sequence + safety-net stubs + `/api/rpc` dispatcher
-  keep working unchanged.
+### 10.1 Pre-extraction checklist (per function unit, before moving a `Component_*.html` body into a standalone `.mjs`)
+
+- [ ] No `window.*` READS beyond a small allowlist (e.g. `window.GEAR_DATA` for read-only fixtures)
+- [ ] No DOM access (`document.querySelector`, `document.addEventListener`) — parametrize via injected refs
+- [ ] No mutation of closer-captured top-level state
+- [ ] PURE: no observable side effects beyond return value
+- [ ] After extraction: source file line + globals count drop below §8.4 thresholds; the new `.mjs` is well under 400 lines
+
+### 10.2 Drift prevention (all SHIPPED, enforced going forward)
+
+| Mechanism | Status | Where |
+|---|---|---|
+| `eslint max-lines` per file-class (server: 800 · ESM Node: 1000 · GAS/browser: 2000) | ✅ Phase 8e | `eslint.config.mjs` |
+| `no-restricted-globals`-style rule fails CI on new `window.X` outside explicit allowlist | ✅ Phase 8e | `eslint.config.mjs` |
+| `scripts/check-mirror-pairs.mjs --strict` exits 0 with ZERO pairs | ✅ Phase 8d + 8k | `scripts/check-mirror-pairs.mjs` |
+| `scripts/audit-god-files.mjs` regenerates §8.4 inventory | ✅ Phase 8f | `scripts/audit-god-files.mjs` |
+| `scripts/audit-test-coverage.mjs` — 50 files, 3 covered (6.0%) | ✅ Phase 8j | `scripts/audit-test-coverage.mjs` |
+| `scripts/audit-localstorage-namespace.mjs` — 942 sites, 140 keys, 50 violators | ✅ Phase 8h | `scripts/audit-localstorage-namespace.mjs` |
+| `scripts/audit-window-namespace.mjs` — 556 distinct symbols, 1144 refs, 221 drift candidates | ✅ Phase 8i | `scripts/audit-window-namespace.mjs` |
+
+### 10.3 SRP extraction targets (consolidated from §8.4)
+
+See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of the target domains into its own `.mjs` per §10.1 checklist.
+
+### 10.4 Phase 47 action items
+
+- [ ] **47a** First leaf-node extraction: `gearValidator.js` + `filterEngine.js` from `Component_AllGearManager.html` (proof-of-pattern)
+- [ ] **47b** Bulk-extract `Client_Journal.html` → 4 modules (3-4 PRs)
+- [ ] **47c** Bulk-extract `Component_AllGearManager.html` → 4 modules (3-4 PRs)
+- [ ] **47d** Bulk-extract `Component_LogicTuner.html` (in `Component_LogicTuner/`) → 3 modules (3-4 PRs)
+- [ ] **47e** Decompose `Dialog_SavedLocation.html` (after PR-N12)
+- [ ] **47f** Every extraction ships with a `.tests.js` companion
+- [ ] **47g** Weekly re-run of `npm run audit:god-files`; pipe output into §8.4
+
+---
+
+## 11. Consolidated Roadmap
+
+### 11.1 Status board — Architecture phases
+
+| Phase | Deliverable | Effort | Status |
+|---|---|---|---|
+| **6a** | Centralize JSON5 config loader + ajv validation + drop `App_Constants` mirror | 1 day | 📋 DEFERRED-PLAN (§2) |
+| **6b** | CSS custom-property theme layer + `theme-tokens.mjs` | 2 days | 📋 DEFERRED-PLAN (§3) |
+| **6c** | Sweep HTML inline styles to use tokens | 2 days | 📋 DEFERRED-PLAN (§3) |
+| **6d** | Self-host Inter + Outfit variable fonts | 0.5 day | 📋 DEFERRED-PLAN (§3) |
+| **6e** | `i18n` module + second locale | 2 days | 📋 DEFERRED-PLAN (§4) |
+| **6f** | A11y polish (live regions, skip link, reduced motion) | 2 days | 📋 DEFERRED-PLAN (§5) |
+| **6g** | `localStorage` adapter with TTLs | 1 day | 📋 DEFERRED-PLAN (§10.2) |
+| **6h** | PWA shell (SW + manifest) | 1-2 days | 📋 DEFERRED-PLAN (§6) |
+| **7a** | Dark mode (auto via `prefers-color-scheme`) | 0.5 day | 📋 DEFERRED-PLAN (§3) |
+| **7b** | More locales (after 6e proves i18n works) | ongoing | 📋 DEFERRED-PLAN (§4) |
+| **7c** | Background sync for trip drafts | 2 days | 📋 DEFERRED-PLAN (§6) |
+| **45** | File naming + folder reorganization | 4-5 days | 📋 DEFERRED-PLAN (§8) |
+| **46** | Loading + boot performance | 5-7 days | 📋 DEFERRED-PLAN (§9) |
+| **47** | Component decoupling + SRP extraction | 8-10 days | 📋 DEFERRED-PLAN (§10) |
+
+### 11.2 Status board — UX phases
+
+| Phase | Items | Status |
+|---|---|---|
+| **41** — Foundation | 8 quick wins (41a-41h) | 📋 DEFERRED-PLAN (§7.5) |
+| **42** — Onboarding & Modal Flattening | 11 items (42a-42k) | 📋 DEFERRED-PLAN (§7.6) |
+| **43** — Architecture & Tier Polish | 4 items (43c-43f) | 📋 DEFERRED-PLAN (§7.7) |
+| **44** — Polish | 6 items (44a-44f) | 📋 DEFERRED-PLAN (§7.8) |
+
+### 11.3 Status board — Phase 8 series (audit infrastructure)
+
+| Phase | Deliverable | Status |
+|---|---|---|
+| **8b** | Retire 5 legacy `.js` mirror files (GearLogicManagerComponent.js, AdviceEngine.js, Component_Inspiration.js, WeatherProcessingService.js, server/render-template-string.js) | ✅ SHIPPED — ~4,747 duplicate lines removed; PluginsPresenter.mjs + server/render-template.mjs renamed |
+| **8d** | `scripts/check-mirror-pairs.mjs` fails CI on `.mjs`/`.js` divergence | ✅ SHIPPED |
+| **8e** | `eslint.config.mjs` `max-lines` + `window.X` allowlist | ✅ SHIPPED |
+| **8f** | `scripts/audit-god-files.mjs` regenerates §8.4 inventory | ✅ SHIPPED |
+| **8g** | Audit error-handler DRY (`globalHandleGlobalError`) | ✅ SHIPPED |
+| **8h** | `scripts/audit-localstorage-namespace.mjs` | ✅ SHIPPED (942 sites / 140 keys / 50 violators) |
+| **8i** | `scripts/audit-window-namespace.mjs` | ✅ SHIPPED (556 symbols / 1144 refs / 221 drift candidates) |
+| **8j** | `scripts/audit-test-coverage.mjs` | ✅ SHIPPED (50 files / 3 covered / 6.0%) |
+| **8k** | Backend rewires (config-loader.mjs, WarningService.mjs, build-legacy-pipeline.js, render-template.mjs) | ✅ SHIPPED |
+| **51/N10** | Stack-derived z-index + back affordance + z-index registry | ✅ SHIPPED — P8 half-shipped (17+ shared modals have the affordance) |
+
+### 11.4 Sequenced priority recommendation
+
+See §0 TL;DR "Next PRs to ship (in priority order)" table for the canonical sequencing.
+
+---
+
+## 12. PR-N11 Migration Plan — Cross-Reference
+
+Full plan: **`server/migration-plans/phase-51-pr-n11-migration.md`**.
+
+| Metric | Today | After PR-N11 | After PR-N12 |
+|---|---|---|---|
+| Modals on `#webapp-modal-overlay` (legacy) | ~20 sites / 7 files | -6 = ~14 sites | -1 (cross-frame) = ~13 sites |
+| Modals on `globalShowSharedModal` | 17+ | 17+ + 6 | 17+ + 7 |
+| Modals with "where am I?" affordance | 17+ | 17+ + 6 = 23 | 17+ + 7 = 24 |
+| Modals with focus-trap | 17+ | 17+ + 6 | 17+ + 7 |
+| Modals with ESC LIFO + live-prune stack | 17+ | 17+ + 6 | 17+ + 7 |
+
+**PR-N11 v1 scope (6 files + CSS):**
+- `Client_QuickEditors.html` (4 modal triggers at L9/L64/L95/L126)
+- `Component_StartDateSelection.html` (1 trigger at L13)
+- `Component_CrewQuickEditor.html` (show + reset)
+- `Component_Preferences.html` (3 wrong-id lookups — Preferences IS already `smc-preferences`)
+- `Global_UI_Renderers.html` (rewrite `globalCloseWebAppModal` to delegate to `topmost`)
+- `Global_Animation_Effects.html` (stub-only)
+- `Styles.html` (+ `public/Styles.html`) — per-modal overrides for `smc-crew-quick-editor` + `smc-saved-location-picker`
+
+**PR-N12 deferred scope (cross-frame):**
+- `Dialog_SavedLocation.html` (5+ cross-frame sites; requires browser smoke-test)
+
+**PR-N13 (further deferred — covers remaining ~13 legacy #webapp-modal-overlay sites):**
+The v1+v2 above migrates 6+1=7 of the ~20 legacy modals. The remaining ~13 sites (other Component_X's extra trigger points, full Global_Animation_Effects L25/L55 migration, more) need their own PR-N13 sweep to reach the "all modals have the affordance" goal (~17 shared + ~20 legacy = ~37 total; treat the ~41+ as aspirational). Until PR-N13, the §12 table "Modals with where-am-I affordance" row stays at "17+ + 7 (PR-N12)" and the missing ~13 modals still lack breadcrumb + stack badge.
+
+---
+
+## 13. Open Decisions for the User
+
+Five decisions remain open where the user's call shapes the work:
+
+1. **Font hosting (§3.4)** — drop Google Fonts `<link>` entirely (privacy + offline), OR keep as a fallback for slow first paint?
+2. **Phase 45 PR granularity (§8.5)** — ship all sub-passes (45b-45d) as 4 small PRs (each diff <30 min to review), OR as 1 big rename PR?
+3. **Phase 46 PR split (§9.3)** — ship 9.3.A + 9.3.D + 9.3.E (safe, mechanical, ~2 days) as 1 small PR, then 9.3.B + 9.3.C (CSS critical + include classification, ~3 days) as a separate PR?
+4. **`Component_LogicTuner/` folder vs file rename (§8.2)** — folder consolidation is cleaner but touches more imports; should we delay until after §10 Phase 47 SRP extractions so the folder contains already-decoupled modules?
+5. **§8/§9/§10 interleaving vs §7 UX phases** — should the structural phases (§45-47) interleave with the UX phases (41-44), OR sequence (finish UX first)?
+
+---
+
+## 14. Cross-References
+
+| Reference | Concern |
+|---|---|
+| `server/migration-plans/phase-51-pr-n11-migration.md` | PR-N11 detailed plan (modal migration §12) |
+| `server/migration-plans/pain-points-1-7.md` | Legacy cleanup sweep (Phase 25 PR-A-F) |
+| `server/migration-plans/renderTemplate-scriptlet-VM.md` | Boot pipeline (§9) + GAS retirement history |
+| `UX_AUDIT.md` | **DEPRECATED — pointer file only.** Edit ARCHITECTURE.md §7 instead. |
+| `Config.mjs` | Houses the JSON5 mirror that §2 says to remove |
+| `Theme.mjs` / `Typography.mjs` | The JS SOT for design tokens (§3) |
+| `fixtures/*.json5` / `fixtures/*.schema.json` (target) | The JSON5 SOTs (§2) |
+| `server/config-loader.mjs` ✅ RENAMED | The previous `server/json5-loader.mjs` no longer exists |
+| `vite.config.mjs` | Build pipeline; `staticFilesPlugin` mirrors source-of-truth into `public/` (§8.3, §9) |
+| `eslint.config.mjs` | `max-lines` + `window.X` allowlist (§10.2) |
+| `scripts/check-mirror-pairs.mjs` | Fail CI on `.mjs`/`.js` mirror divergence (§8.3, §10.2) |
+| `scripts/audit-god-files.mjs` | Regenerate §8.4 inventory (§10) |
+| `scripts/audit-test-coverage.mjs` | Regenerate test-coverage table (§10.2) |
+| `scripts/audit-localstorage-namespace.mjs` | Regenerate storage-namespace table (§10.2) |
+| `scripts/audit-window-namespace.mjs` | Regenerate window-namespace table (§10.2) |
+| `js/shared-modal/core.mjs` | Shared-modal API (`globalRenderSharedModal` · `globalShowSharedModal` · `globalCloseSharedModal` · `globalCloseTopmostModal` · `globalSetModalSaveState`) (§7.2, §12) |
+| `Styles.html` | `.smc-*` class names + `--z-*` registry (§12) |
+| `Component_Preferences.html` | 2-column layout with left rail (§7.3 P3 corrected since it already ships) |
+| `Client_Modals.html` | Modal opener registry (§7.2, §12 PR-N11) |
+| `FirstRunHandler.html` (→ `Onboarding_Wizard.html` per §8) | 4-step welcome (refactor for 41a) |
+| `Step_Dashboard.html` (→ `Onboarding_Home.html` per §8) | Step 0 dashboard |
+| `Trip_MainView.html` (→ `Result_Chrome.html` per §8) | Result-view chrome |
+
+---
+
+## 15. Maintenance Protocol
+
+This doc is the single source of truth for both architecture and UX. It updates on every PR that ships.
+
+### 15.1 How PRs interact with this doc
+
+When a PR ships, the PR description MUST update this doc. Specifically:
+
+**When a Phase 41-44 TODO ships:** change `- [ ] **41x**` → `- [x] **41x**` in the matching subsection.
+
+**When a phase status flips from 📋 to ✅ in the roadmap:** update the corresponding row in §11.
+
+**When a file is renamed (Phase 45):** update:
+- the row in §8.1 "Current top-level inventory"
+- the row in §8.4 "God files at root level"
+- the corresponding Cross-Reference in §14
+- the `git grep` survey results in the PR description
+
+**When a god-file is extracted (Phase 47):** update §8.4 + §11.1 (Status board — Architecture phases) + add a new `.tests.js` entry in §10.4.
+
+**When a new pain point is identified:** add a row to §7.4 with the next available P-number. If a previously-listed pain point is resolved by the PR, change `❌ P8 17+ shared have affordance` to `✅ P8 [all modals unblocked / shipped]`.
+
+**When the migration plan or any external companion changes:** update the corresponding Cross-Reference row in §14.
+
+**Stamp updates:** every PR that touches a file in the auto-update list below must update the `Last updated:` line at the top of this doc + bump the PR's row in the §11.1-§11.3 status boards.
+
+**Auto-update trigger list (a PR touching ANY of these paths requires a doc edit):**
+- Any `.html` file under root level → update §8.1 inventory + §8.4 god-file list + any related cross-reference
+- Any `.mjs` file under root level → update §8.4 if line count crosses 2000 (god-tier threshold)
+- `js/shared-modal/core.mjs` → update §7.2 modal inventory if any new `global*` function lands
+- `scripts/audit-*.mjs` → update §10.2 row with the new finding, regenerate the relevant line counts
+- `vite.config.mjs` (any of the `HTML_BUNDLES` or `staticFilesPlugin` paths) → update §8.1 + §14 cross-reference
+- `server/migration-plans/*.md` → update §14 cross-reference for the touched plan
+- `package.json` (any `npm run *` script change) → update §11.1 architecture status if it's the routing for a Phase row
+
+**Fallthrough rule** (for PRs touching files NOT in the auto-trigger list above, e.g. `.tests.js`, `.json5` fixtures, or new top-level dirs): the PR author bumps the `Last updated:` line, runs `npm run check:all`, and reviews whether §8.4 (god-file line counts) or §10.2 (namespace audit results) numbers have drifted. If they have, update them.
+
+**Maintenance frequency:** the doc is touched on every PR, not on a schedule. The `Last updated:` line is the audit-history; the per-phase status boards are the live state.
+
+### 15.2 What this doc is NOT
+
+This doc is NOT:
+- A reproduction of the source code (good docs explain intent; the code is the source of truth for behavior).
+- An audit debate document (`Audit said X. User countered. I would have...` belongs in the PR description, not in the patch).
+- A speculation document (if a phase is DEFERRED, list the items without arguing the alternatives — decisions go in §13).
+
+If a section gets narrative-heavy, it gets trimmed in the next maintenance PR.
+
+### 15.3 Single-doc invariant
+
+This file (`ARCHITECTURE.md`) is the only architecture/UX doc.
+Other docs that referenced the old two-doc split:
+- `UX_AUDIT.md` — now a thin pointer (44 lines, mapping table only). Do not edit content there; edit here.

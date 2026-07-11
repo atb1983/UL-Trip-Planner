@@ -3,7 +3,21 @@
  * ─────────────────────────────────────────────────────────────────────────
  * Extracted from Component_GearPreviewOverlay.html — a self-contained
  * reusable overlay that renders the 👕 Clothing Layout (or 🛌 Sleep
- * System) inside a beautiful z-index-99999 modal. The SVG figure is
+ * System) inside a beautiful z-index-100060 modal. The SVG figure is
+ * parametric on activity (hike/run/cycle) and gear dict keys; hotspots
+ * are clickable for tuner flow.
+ *
+ * Phase 51 PR-N6 — z-index bumped from 99999 to 100060: the prior value
+ * sat BELOW the shared-modal system's 100050, so opening the Pack
+ * List Optimizer (⚙️ PACK LIST OPTIMIZER, shared-modal at 100050)
+ * AFTER opening the Clothing Layout rendered the PLO on top of
+ * Clothing Layout — the user saw the clothing figure disappear
+ * underneath the PLO. 100060 places Clothing Layout exactly one
+ * tier above the shared-modal ceiling (100050) and well below the
+ * top-of-stack loading overlays (1000000 in Component_AllGearManager
+ * + Component_LogicTuner), preserving the "last-opened on top" rule
+ * for the most common access path (open PLO from menu → open
+ * Clothing Layout from the gear rules manager).
  * parametric on activity (hike/run/cycle) and gear dict keys; hotspots
  * are clickable for tuner flow.
  *
@@ -284,7 +298,10 @@ function globalShowGearPreview(params) {
   overlay.style.height = '100vh';
   overlay.style.backgroundColor = 'rgba(5, 7, 16, 0.85)';
   overlay.style.backdropFilter = 'blur(8px)';
-  overlay.style.zIndex = '99999';
+  // Phase 51 PR-N6: 99999 → 100060. See the file header for the full
+  // rationale. Sits one tier above the shared-modal ceiling (100050)
+  // and well below the loading-overlay top-of-stack (1000000).
+  overlay.style.zIndex = '100060';
   overlay.style.display = 'flex';
   overlay.style.alignItems = 'center';
   overlay.style.justifyContent = 'center';
@@ -375,7 +392,12 @@ function globalShowGearPreview(params) {
         padding: 4px 8px;
         border-radius: 6px;
         font-size: 10px;
-        z-index: 100000;
+        /* Phase 51 PR-N6: 100000 → 100070. The tooltip is appended to
+           document.body (not the overlay), so it must sit above the
+           overlay's z-index (100060) to remain visible while hovering
+           over a hotspot. 100070 is one tier above the overlay and
+           still well below the loading-overlay top-of-stack. */
+        z-index: 100070;
         pointer-events: none;
         box-shadow: 0 4px 10px rgba(0,0,0,0.5);
         display: none;
