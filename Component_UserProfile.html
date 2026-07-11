@@ -90,7 +90,7 @@ async function globalOpenProfileModal() {
 
       <!-- Adventure Team -->
       <div style="margin-bottom: 20px;">
-        <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);"
+        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);"
           style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s;"
           onmouseover="this.style.filter='brightness(1.12)'"
           onmouseout="this.style.filter='brightness(1)'">
@@ -129,7 +129,7 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);"
+        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalLogout(), 100);"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;"
           onmouseover="this.style.filter='brightness(0.88)'"
           onmouseout="this.style.filter='brightness(1)'">
@@ -158,7 +158,12 @@ async function globalOpenProfileModal() {
     </style>
   `;
 
-  globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+  globalShowSharedModal({
+      id: 'smc-user-profile',
+      icon: '👥',
+      title: 'USER PROFILE',
+      bodyHtml: profileHtml
+    });
 
   // Re-apply the PRO pill after the modal is shown. globalUpdateUserAvatar()
   // (in Client_Modals.html) may have replaced #profile-user-avatar's innerHTML

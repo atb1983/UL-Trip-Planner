@@ -1072,9 +1072,7 @@
             // `window.parent.setTimeout(...)` wrapper around the
             // open call.
             window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'My favorites' });
-            if (window.parent && typeof window.parent.globalCloseWebAppModal === 'function') {
-              window.parent.globalCloseWebAppModal();
-            }
+            if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
           })()"
         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;">
         <span style="font-size: 14px;">🗺️</span>
@@ -1170,6 +1168,32 @@
 
   <script>
     /**
+     * Phase 50 PR-N: migrated mount to globalShowSharedModal (iframe-wrapped
+     * via _smcWrapServerHtmlInIframe). The legacy call sites in this dialog
+     * HTML used `window.parent.closeTopmostModal()` which only closes
+     * `#webapp-modal-overlay` and does not pop the shared-modal stack. Install
+     * `closeTopmostModal()` on the parent window as a fallback chain that
+     * prefers the shared-modal close (which is the modal that's actually
+     * mounted now) and falls back to the legacy webapp-modal close for any
+     * dialog still on the legacy mount. This is a no-op if neither is open.
+     */
+    if (window.parent && !window.parent.closeTopmostModal) {
+      window.parent.closeTopmostModal = function () {
+        try {
+          if (typeof window.parent.globalCloseSharedModal === 'function') {
+            window.parent.globalCloseSharedModal();
+            return;
+          }
+        } catch (_) { /* shared-modal not loaded — fall through */ }
+        try {
+          if (typeof window.parent.globalCloseWebAppModal === 'function') {
+            window.parent.closeTopmostModal();
+          }
+        } catch (_) { /* legacy modal not loaded — silent */ }
+      };
+    }
+
+    /**
      * BUCKET LIST V2 ARCHITECTURE
      */
 
@@ -1223,7 +1247,7 @@
       // PluginsPresenter.js:116 pattern (close; setTimeout(open, 60)) \u2014
       // a synchronous close+open would land the map on top of a
       // dialog overlay that's still mid-fade for one frame.
-      return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView('${lat}', '${lon}', ${safeName}); if(window.parent && typeof window.parent.globalCloseWebAppModal === 'function') window.parent.globalCloseWebAppModal();" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
+      return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView('${lat}', '${lon}', ${safeName}); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
     }
 
     /**
@@ -1278,7 +1302,7 @@
       const PKA = window.PluginKeyAvailability;
       const pkgHandler = (typeof PKA.getBadgeClickHandler === 'function')
         ? PKA.getBadgeClickHandler()
-        : "if(window.parent && typeof window.parent.globalOpenPreferencesModal === 'function') window.parent.globalOpenPreferencesModal('apikeys'); if(window.parent && typeof window.parent.globalCloseWebAppModal === 'function') window.parent.globalCloseWebAppModal();";
+        : "if(window.parent && typeof window.parent.globalOpenPreferencesModal === 'function') window.parent.globalOpenPreferencesModal('apikeys'); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();";
       // Defense-in-depth escape. `getBadgeClickHandler()` is OUR own
       // code and shouldn't contain `"` or `&`, but if a future change
       // accidentally introduces one, this keeps the HTML onclick
@@ -2001,7 +2025,7 @@
         // rationale.
         window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'Discovery results' });
         if (typeof window.parent.globalCloseWebAppModal === 'function') {
-          window.parent.globalCloseWebAppModal();
+          window.parent.closeTopmostModal();
         }
       },
 
@@ -2542,7 +2566,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           // by the dialog's overlay chrome. The map modal stays
           // open because it lives on its own #map-view-modal overlay.
           if (typeof window.parent.globalCloseWebAppModal === 'function') {
-            window.parent.globalCloseWebAppModal();
+            window.parent.closeTopmostModal();
           }
         } else {
           // Fallback when the in-app map component isn't loaded

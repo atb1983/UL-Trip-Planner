@@ -444,7 +444,7 @@
             <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
             <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
             <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
-            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
+            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseSharedModal && window.globalCloseSharedModal('smc-preferences'); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
           </div>
         ` : `
           <div class="pref-card-grid">
@@ -670,7 +670,7 @@
       const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
       const identityHtml = `
         <div data-pref-identity-header
-          onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+          onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
           style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.15s; min-width: 0;"
           onmouseover="this.style.background='rgba(255,255,255,0.05)'"
           onmouseout="this.style.background='transparent'"
@@ -1035,7 +1035,12 @@
     }
 
     // ── Initial mount ──────────────────────────────────────────────────────
-    globalShowWebAppModal(getMarkup(), '⚙️ Preferences', false);
+    globalShowSharedModal({
+      id: 'smc-preferences',
+      icon: '⚙️',
+      title: 'Preferences',
+      bodyHtml: getMarkup()
+    });
 
     // Inject the fullscreen toggle into the OUTER modal-header (icon-only,
     // beside the close button). The button is mounted here (post-show)

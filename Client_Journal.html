@@ -1620,7 +1620,13 @@
   window.globalSaveCurrentTripLog = globalSaveCurrentTripLog;
 
   function globalClosePastLogs() {
-    document.getElementById('trip-logs-overlay').classList.add('hidden');
+    // Phase 50 PR-N: migrated from static `#trip-logs-overlay .hidden`
+    // toggle to the new globalShowSharedModal API. The shared-modal
+    // owns the overlay lifecycle (mount via show, fade-out + remove
+    // via close). Idempotent — no-op if the modal isn't open.
+    if (typeof window.globalCloseSharedModal === 'function') {
+      window.globalCloseSharedModal('past-trip-logs');
+    }
   }
   window.globalClosePastLogs = globalClosePastLogs;
 
@@ -1911,11 +1917,49 @@
   window.globalFilterTripLogs = globalFilterTripLogs;
 
   function globalShowPastLogs() {
-    const overlay = document.getElementById('trip-logs-overlay');
+    // Phase 50 PR-N: migrated to globalShowSharedModal for premium chrome
+    // (gradient bg, border, 16px radius, scale-in animation), z-index
+    // 100050, focus-trap, ESC LIFO. The body content (search toolbar +
+    // list) is built by globalBuildPastLogsBody() in
+    // Component_PastTripLogs.html — see that file for the element-ID
+    // contract that keeps globalRenderTripLogs and friends working
+    // unchanged.
+    const bodyHtml = (typeof window.globalBuildPastLogsBody === 'function')
+      ? window.globalBuildPastLogsBody()
+      : '<div class="past-trip-logs-body"><div id="logs-list-container" class="logs-list"></div></div>';
+    const overlay = window.globalShowSharedModal({
+      id: 'past-trip-logs',
+      icon: '📜',
+      title: 'PAST TRIP LOGS',
+      fullscreen: true,
+      bodyHtml: bodyHtml
+    });
+
+    // Restore the user's last fullscreen choice. The shared-modal's
+    // built-in ⛶ button handles toggling + visual feedback; we only
+    // persist the preference in localStorage so reopening remembers it.
+    // Mirrors the previous `#trip-logs-overlay` component's
+    // `past_logs_fullscreen` localStorage key so existing users keep
+    // their saved preference.
+    try {
+      if (localStorage.getItem('past_logs_fullscreen') === 'true') {
+        const fsBtn = overlay && overlay.querySelector('[data-action="toggle-fullscreen"]');
+        if (fsBtn) fsBtn.click();
+      }
+    } catch (_) { /* localStorage unavailable — non-fatal */ }
     if (overlay) {
-      overlay.classList.remove('hidden');
-      globalRenderTripLogs();
+      overlay.addEventListener('click', function (ev) {
+        const t = ev.target && ev.target.closest && ev.target.closest('[data-action="toggle-fullscreen"]');
+        if (!t) return;
+        const isFs = overlay.classList.contains('fullscreen');
+        try { localStorage.setItem('past_logs_fullscreen', isFs ? 'true' : 'false'); } catch (_) { /* non-fatal */ }
+      });
     }
+
+    // Populate the freshly-mounted list. globalRenderTripLogs reads the
+    // search input value (empty string on a fresh open) and rebuilds
+    // the list rows inside #logs-list-container.
+    globalRenderTripLogs();
   }
   window.globalShowPastLogs = globalShowPastLogs;
 

@@ -6878,123 +6878,47 @@ if (!window.__componentLastAdventureLoaded) {
   .journal-group.collapsed .journal-group-content { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 </style>
 
-  <!-- Component_PastTripLogs.html -->
-<div id="trip-logs-overlay" class="modal-overlay hidden" onclick="globalClosePastLogs()">
-  <div class="modal-content" style="max-width: 750px;" onclick="event.stopPropagation()">
-    <div class="modal-header">
-      <h3 id="trip-logs-title" class="trip-logs-header-title">📜 PAST TRIP LOGS</h3>
-      <button class="past-logs-fullscreen-btn" data-past-logs-fullscreen-btn="1" onclick="globalTogglePastLogsFullscreen()" aria-label="Expand to full screen" title="Expand to full screen" aria-pressed="false">⛶</button>
-      <span class="modal-close" onclick="globalClosePastLogs()" aria-label="Close past trip logs" role="button" tabindex="0">&times;</span>
-    </div>
-    <div class="logs-search-wrapper">
-      <div class="logs-search-input-wrap">
-        <span class="logs-search-icon" aria-hidden="true">🔍</span>
-        <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
-        <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
-      </div>
-      <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
-        <option value="date">📅 Sort by Date</option>
-        <option value="distance">📏 Sort by Distance</option>
-        <option value="score">🛡️ Sort by Safety Score</option>
-      </select>
-      <div class="logs-view-toggle" role="group" aria-label="View mode">
-        <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
-        <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
-      </div>
-    </div>
-    <div id="logs-list-container" class="logs-list"></div>
-  </div>
-</div>
+  <!-- Component_PastTripLogs.html — Phase 50 PR-N migration.
+     Migrated from a static `<div id="trip-logs-overlay">` overlay (legacy
+     `class="modal-overlay hidden"` + `classList.remove('hidden')` pattern)
+     to the new globalShowSharedModal API. The body content (search toolbar
+     + list container) now lives in the `bodyHtml` string returned by
+     `globalBuildPastLogsBody()` below, which is mounted into a shared
+     modal by `globalShowPastLogs()` in Client_Journal.html.
+
+     The static overlay element is GONE — the shared-modal mounts its
+     own `#past-trip-logs` overlay dynamically. Any leftover references
+     to `#trip-logs-overlay` in this file are dead and have been removed.
+
+     CSS selectors that used to scope to `#trip-logs-overlay .foo` have
+     been re-scoped to `.past-trip-logs-body .foo` (the new wrapper class
+     around the body content). All fullscreen-related rules were dropped
+     because the shared-modal's built-in `fullscreen: true` mode handles
+     the card expansion; only the card-view max-width cap (which the
+     shared-modal can't know about) is preserved as a scoped override. -->
+
 <style>
-  /* Fullscreen toggle button — mirrors the data-prefs-fullscreen-btn pattern in
-     Component_Preferences.html. margin-left: auto flex-pushes it (and the
-     trailing .modal-close) to the right edge of the flex .modal-header. */
-  .past-logs-fullscreen-btn {
-    background: rgba(255,255,255,0.10);
-    border: 1px solid rgba(255,255,255,0.22);
-    color: #fff;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 18px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
-    margin-left: auto;
-    margin-right: 10px;
-    flex-shrink: 0;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    position: relative;
-    z-index: 10;
-  }
-  .past-logs-fullscreen-btn:hover {
-    background: rgba(255,255,255,0.20);
-    border-color: rgba(255,255,255,0.40);
-  }
-  .past-logs-fullscreen-btn:active {
-    transform: scale(0.95);
-  }
+  /* ── Body scoping: re-targets all the inner toolbar/list styling ──
+     The shared-modal owns the overlay + chrome + fullscreen; this file
+     only styles the body content. */
 
-  /* Fullscreen mode: drop the modal padding/shadow and let cards span the
-     full bleed. Pairs with the 700px cap in Styles.html — fullscreen lifts
-     that cap entirely so the gallery card grows to fill the viewport. */
-  #trip-logs-overlay.fullscreen .modal-content {
-    border: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-  #trip-logs-overlay.fullscreen .modal-header {
-    border-bottom: 1px solid rgba(255,255,255,0.10);
-  }
-  #trip-logs-overlay.fullscreen .trip-log-history-card:has(.mission-card-compact),
-  #trip-logs-overlay.fullscreen .trip-log-history-card {
-    max-width: none;
-    width: 100%;
-    margin-left: 0;
-    margin-right: 0;
-  }
-
-  /* ── Past Trip Logs UX audit additions ──────────────────────────────
-     Header overflow, search input wrap, clear button, mobile responsive
-     stack, timeline group headers, and empty-state CTA. Mobile breakpoint
-     is 540px so iPad portrait (768px) still gets the desktop horizontal
-     toolbar. All rules are scoped to #trip-logs-overlay so they don't
-     leak into unrelated modals that may share class names. */
-
-  /* Header title — ellipsize on narrow viewports so the fullscreen + close
-     buttons never get pushed past the modal's right edge. */
-  #trip-logs-overlay .trip-logs-header-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    margin-right: 10px;
-  }
-
-  /* Search input wrap — hosts the leading icon + trailing clear button in a
-     positioned container so they stay anchored to the input as it resizes. */
-  #trip-logs-overlay .logs-search-input-wrap {
+  .past-trip-logs-body .logs-search-input-wrap {
     flex: 1 1 auto;
     position: relative;
     min-width: 0;
     display: flex;
     align-items: center;
   }
-  #trip-logs-overlay .logs-search-input-wrap .logs-search-icon {
+  .past-trip-logs-body .logs-search-input-wrap .logs-search-icon {
     left: 12px;
     top: 50%;
   }
-  #logs-search-input {
+  .past-trip-logs-body #logs-search-input {
     padding-right: 40px;
     width: 100%;
     min-width: 0;
   }
-  #trip-logs-overlay .logs-search-clear {
+  .past-trip-logs-body .logs-search-clear {
     position: absolute;
     right: 6px;
     top: 50%;
@@ -7017,11 +6941,11 @@ if (!window.__componentLastAdventureLoaded) {
     transition: background 0.15s, color 0.15s, transform 0.1s;
     z-index: 2;
   }
-  #trip-logs-overlay .logs-search-clear:hover {
+  .past-trip-logs-body .logs-search-clear:hover {
     background: rgba(255, 255, 255, 0.15);
     color: #fff;
   }
-  #trip-logs-overlay .logs-search-clear:active {
+  .past-trip-logs-body .logs-search-clear:active {
     transform: translateY(-50%) scale(0.92);
   }
 
@@ -7029,41 +6953,41 @@ if (!window.__componentLastAdventureLoaded) {
      tap targets to ≥44px per WCAG 2.5.5 / iOS HIG. Activates below 540px
      so small windows and most phones land on this layout. */
   @media (max-width: 540px) {
-    #trip-logs-overlay .logs-search-wrapper {
+    .past-trip-logs-body .logs-search-wrapper {
       height: auto;
       flex-wrap: wrap;
       padding: 10px 12px;
       gap: 8px;
     }
-    #trip-logs-overlay .logs-search-input-wrap {
+    .past-trip-logs-body .logs-search-input-wrap {
       flex: 1 1 100%;
       order: 1;
     }
-    #trip-logs-overlay .logs-sort-select {
+    .past-trip-logs-body .logs-sort-select {
       flex: 1 1 calc(100% - 90px);
       order: 2;
       height: 44px !important;
       line-height: 42px !important;
       width: auto !important;
     }
-    #trip-logs-overlay .logs-view-toggle {
+    .past-trip-logs-body .logs-view-toggle {
       flex: 0 0 82px;
       order: 3;
       margin-left: auto;
     }
-    #trip-logs-overlay #logs-search-input {
+    .past-trip-logs-body #logs-search-input {
       height: 44px;
       line-height: 44px;
       padding-top: 0;
       padding-bottom: 0;
       flex: 1 1 auto;
     }
-    #trip-logs-overlay .view-mode-btn {
+    .past-trip-logs-body .view-mode-btn {
       width: 44px !important;
       height: 44px !important;
       font-size: 18px !important;
     }
-    #trip-logs-overlay .timeline-group-header {
+    .past-trip-logs-body .timeline-group-header {
       padding: 8px 14px;
       font-size: 11px;
     }
@@ -7072,7 +6996,7 @@ if (!window.__componentLastAdventureLoaded) {
   /* Card view: ellipsize long trip titles so a 60-char title doesn't push
      the stats bar off the card. (List view already has this rule applied
      to .row-title in Styles.html.) */
-  #trip-logs-overlay .trip-log-history-card .mission-card-title {
+  .past-trip-logs-body .trip-log-history-card .mission-card-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -7083,7 +7007,7 @@ if (!window.__componentLastAdventureLoaded) {
      batches in list view. Sits at the top of the .logs-list scroll
      container; holds sticky while the user scrolls through that
      month's rows, then the next month's header pushes it up. */
-  #trip-logs-overlay .timeline-group-header {
+  .past-trip-logs-body .timeline-group-header {
     position: sticky;
     top: 0;
     z-index: 5;
@@ -7103,12 +7027,12 @@ if (!window.__componentLastAdventureLoaded) {
     gap: 8px;
     border-radius: 6px;
   }
-  #trip-logs-overlay .timeline-group-header:first-of-type {
+  .past-trip-logs-body .timeline-group-header:first-of-type {
     margin-top: 0;
   }
-  #trip-logs-overlay .timeline-group-icon { font-size: 14px; }
-  #trip-logs-overlay .timeline-group-label { flex: 1; min-width: 0; }
-  #trip-logs-overlay .timeline-group-count {
+  .past-trip-logs-body .timeline-group-icon { font-size: 14px; }
+  .past-trip-logs-body .timeline-group-label { flex: 1; min-width: 0; }
+  .past-trip-logs-body .timeline-group-count {
     color: #888;
     font-size: 9px;
     letter-spacing: 0.5px;
@@ -7118,7 +7042,7 @@ if (!window.__componentLastAdventureLoaded) {
   /* View-mode aria-pressed support — when aria-pressed="true", give the
      button a subtle accent outline so the active mode is visually
      distinguishable even without focus on the button. */
-  #trip-logs-overlay .view-mode-btn[aria-pressed="true"] {
+  .past-trip-logs-body .view-mode-btn[aria-pressed="true"] {
     background: var(--accent) !important;
     opacity: 1;
     border: 1px solid rgba(255, 255, 255, 0.25);
@@ -7127,7 +7051,7 @@ if (!window.__componentLastAdventureLoaded) {
   /* Empty state CTA — converts the 🤷 empty list into a proactive
      starting point. Click triggers globalStartFreshTrip so users landing
      on an empty history get a one-tap path back to planning. */
-  #trip-logs-overlay .empty-state-cta {
+  .past-trip-logs-body .empty-state-cta {
     background: linear-gradient(135deg, var(--accent), #2980b9);
     color: #fff;
     margin: 18px auto 0 auto;
@@ -7145,66 +7069,83 @@ if (!window.__componentLastAdventureLoaded) {
     transition: all 0.2s;
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25);
   }
-  #trip-logs-overlay .empty-state-cta:hover {
+  .past-trip-logs-body .empty-state-cta:hover {
     filter: brightness(1.1);
     border-color: rgba(255, 255, 255, 0.4);
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
   }
-</style>
-<script>
-/**
- * PAST TRIP LOGS — fullscreen toggle.
- *
- * Mirrors applyPrefsFullscreenStyles + globalTogglePrefsFullscreen from
- * Component_Preferences.html. Persists preference in localStorage under
- * 'past_logs_fullscreen' so the chosen layout survives closes + page loads.
- */
-(function () {
-  const KEY = 'past_logs_fullscreen';
-  const overlay = document.getElementById('trip-logs-overlay');
-  if (!overlay) return;
-  const modalContent = overlay.querySelector('.modal-content');
-  const btn = overlay.querySelector('[data-past-logs-fullscreen-btn]');
-  if (!btn || !modalContent) return;
 
-  function apply(on) {
-    overlay.classList.toggle('fullscreen', !!on);
-    if (on) {
-      modalContent.style.maxWidth = '100%';
-      modalContent.style.width = '100%';
-      modalContent.style.height = '100%';
-      modalContent.style.borderRadius = '0';
-    } else {
-      // Restore the inline defaults declared on the element in this template.
-      modalContent.style.maxWidth = '750px';
-      modalContent.style.width = '';
-      modalContent.style.height = '';
-      modalContent.style.borderRadius = '';
-    }
-    btn.textContent = on ? '⤡' : '⛶';
-    btn.setAttribute('aria-label', on ? 'Restore to normal size' : 'Expand to full screen');
-    btn.setAttribute('title', on ? 'Restore to normal size' : 'Expand to full screen');
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  /* Card-view fullscreen override: drop the 700px cap so the gallery
+     card fills the viewport when the user toggles the shared-modal's
+     built-in ⛶ button. Mirrors the previous `#trip-logs-overlay.fullscreen
+     .trip-log-history-card` rule but scopes through the shared-modal's
+     fullscreen class (.shared-modal-overlay.fullscreen) so it activates
+     when the user clicks the chrome ⛶ button (not a custom one). */
+  .shared-modal-overlay.fullscreen .past-trip-logs-body .trip-log-history-card:has(.mission-card-compact),
+  .shared-modal-overlay.fullscreen .past-trip-logs-body .trip-log-history-card {
+    max-width: none;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
   }
 
-  window.globalTogglePastLogsFullscreen = function () {
-    const next = !overlay.classList.contains('fullscreen');
-    apply(next);
-    try { localStorage.setItem(KEY, next ? 'true' : 'false'); } catch (e) { /* storage may be unavailable */ }
-  };
-
-  // Initialize from saved preference. Re-runs on each script-evaluation
-  // because the injection only happens once per page load.
-  try {
-    if (localStorage.getItem(KEY) === 'true') apply(true);
-  } catch (e) { /* storage may be unavailable */ }
-})();
+  /* Phase 50 PR-N: zero out the shared-modal's 20px body padding so the
+     past-trip-logs body sits flush with the card chrome — matches the
+     pre-migration `.modal-content` no-padding layout. The old static
+     overlay had no padding around the search wrapper / list, and the
+     list rows had their own internal padding via `.logs-list`. Specificity
+     0,3,0 > the shared-modal's `.smc-body { padding: 20px }` rule (0,1,0). */
+  .shared-modal-overlay .smc-body:has(.past-trip-logs-body) {
+    padding: 0;
+  }
+</style>
+<script>
+  /**
+   * Build the body HTML for the Past Trip Logs modal.
+   *
+   * Phase 50 PR-N: migrated from a static overlay to the new
+   * globalShowSharedModal API. The body content (search toolbar + list
+   * container) is now returned as an HTML string, which the opener in
+   * Client_Journal.html (globalShowPastLogs) wraps in a shared-modal call.
+   *
+   * Element IDs (`#logs-search-input`, `#logs-sort-select`,
+   * `#logs-list-container`, `#logs-search-clear`, `#logs-view-card`,
+   * `#logs-view-list`) are preserved verbatim so the existing
+   * globalRenderTripLogs / globalFilterTripLogs / globalSortTripLogs /
+   * globalSetLogsViewMode / globalToggleSearchClear / globalClearLogSearch
+   * functions in Client_Journal.html continue to work without any
+   * changes. The shared-modal mounts a fresh overlay per open, so the
+   * IDs are scoped to the new overlay subtree and don't collide with
+   * anything outside.
+   *
+   * @returns {string} body HTML to pass to globalShowSharedModal({bodyHtml: ...})
+   */
+  function globalBuildPastLogsBody() {
+    return `
+      <div class="past-trip-logs-body">
+        <div class="logs-search-wrapper">
+          <div class="logs-search-input-wrap">
+            <span class="logs-search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+            <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
+          </div>
+          <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
+            <option value="date">📅 Sort by Date</option>
+            <option value="distance">📏 Sort by Distance</option>
+            <option value="score">🛡️ Sort by Safety Score</option>
+          </select>
+          <div class="logs-view-toggle" role="group" aria-label="View mode">
+            <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
+            <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
+          </div>
+        </div>
+        <div id="logs-list-container" class="logs-list"></div>
+      </div>
+    `;
+  }
+  window.globalBuildPastLogsBody = globalBuildPastLogsBody;
 </script>
-<!-- (The `<div id="logs-details-toggle-label">` placeholder was removed in the
-     Past Trip Logs UX audit — it never had any content or styles and the JS
-     that referenced it was dead code. Renderer sync still works via
-     journalRepo + globalRenderTripLogs in Client_Journal.html.) -->
 
   <script>
 /**
@@ -19278,7 +19219,7 @@ if (document.readyState === 'loading') {
             <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
             <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
             <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
-            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseWebAppModal(); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
+            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseSharedModal && window.globalCloseSharedModal('smc-preferences'); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
           </div>
         ` : `
           <div class="pref-card-grid">
@@ -19504,7 +19445,7 @@ if (document.readyState === 'loading') {
       const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
       const identityHtml = `
         <div data-pref-identity-header
-          onclick="if (window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+          onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
           style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.15s; min-width: 0;"
           onmouseover="this.style.background='rgba(255,255,255,0.05)'"
           onmouseout="this.style.background='transparent'"
@@ -19869,7 +19810,12 @@ if (document.readyState === 'loading') {
     }
 
     // ── Initial mount ──────────────────────────────────────────────────────
-    globalShowWebAppModal(getMarkup(), '⚙️ Preferences', false);
+    globalShowSharedModal({
+      id: 'smc-preferences',
+      icon: '⚙️',
+      title: 'Preferences',
+      bodyHtml: getMarkup()
+    });
 
     // Inject the fullscreen toggle into the OUTER modal-header (icon-only,
     // beside the close button). The button is mounted here (post-show)
@@ -22625,10 +22571,19 @@ if (document.readyState === 'loading') {
   window.closeWebAppModal = globalCloseWebAppModal;
 
   function globalShowModalLoading(titleText, messageText = "Loading...") {
-    document.getElementById('modal-title').innerText = titleText;
-    document.getElementById('modal-body').innerHTML = `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    // Phase 50 PR-N: route through globalShowSharedModal so the loader
+    // pops on the shared-modal stack (z 100050) instead of the legacy
+    // webapp-modal (z 10002). Stable id keeps reopen idempotent — the
+    // shared-modal helper removes any prior overlay with the same id
+    // before mounting a new one.
+    globalShowSharedModal({
+      id: 'smc-modal-loading',
+      icon: '',
+      title: titleText,
+      bodyHtml: `<div class="modal-loader-container"><div class="spinner-ring"></div><p style="color:#888; font-size:14px;">${messageText}</p></div>`
+    });
   }
+  window.globalShowModalLoading = globalShowModalLoading;
   window.globalShowModalLoading = globalShowModalLoading;
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -22806,53 +22761,99 @@ if (document.readyState === 'loading') {
    *   can change (e.g. location, filter). The dialog itself should call
    *   `globalInvalidateDialogCache(cacheKey)` after such mutations.
    */
+  /**
+   * Internal helper — wrap server-rendered HTML in an `<iframe srcdoc="...">`
+   * for use as the bodyHtml of a shared-modal mount. The legacy
+   * `globalShowWebAppModal` used the same pattern:
+   *   `content.replace(/"/g, '&quot;').replace(/'/g, '&#039;')`
+   * inside a `srcdoc="..."` attribute. We deliberately do NOT escape `&`,
+   * `<`, `>` because (a) `<` and `>` are not special inside an HTML
+   * attribute value, and (b) escaping `&` would double-encode any
+   * pre-existing entities in the server HTML (e.g. `&nbsp;` →
+   * `&amp;nbsp;` → renders as the literal text "&nbsp;" instead of a
+   * non-breaking space). Only the attribute-quote characters need escaping
+   * to keep the `srcdoc="..."` boundary intact. NOT exported on window —
+   * internal to this file, mirroring the _smcEscape* / _smcSanitizeId
+   * pattern documented in the JSDoc above.
+   */
+  function _smcWrapServerHtmlInIframe(html) {
+    if (!html) return '';
+    const escaped = String(html).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    return '<iframe srcdoc="' + escaped + '" allow="popups" style="border:0; width:100%; height:70vh; min-height:500px; background:transparent;"></iframe>';
+  }
+
   async function globalOpenLazyModal(key, title, htmlRpcFn, cacheKey) {
     const effectiveKey = cacheKey || key;
     const cached = window.globalDialogHtmlCache[effectiveKey];
+
+    // Phase 50 PR-N: stable id so reopen is idempotent (shared-modal removes
+    // any prior overlay with the same id before mounting a new one, see
+    // globalShowSharedModal line 783-784). Split the leading emoji from the
+    // title string ('🔭 CELESTIAL OUTLOOK' → icon='🔭', title='CELESTIAL
+    // OUTLOOK') so the shared-modal chrome shows the icon in the dedicated
+    // .smc-icon slot and the title text in .smc-title. The `\p{Emoji}` regex
+    // requires the `u` flag for Unicode property escapes (ES2015+).
+    const id = 'lazy-' + key;
+    const iconMatch = title.match(/^(\p{Emoji})/u);
+    const icon = iconMatch ? iconMatch[1] : '';
+    const cleanTitle = iconMatch ? title.replace(/^\p{Emoji}\s*/u, '') : title;
+
+    // Cache hit: instant mount of iframe-wrapped cached HTML. Skips the
+    // skeleton + RPC + swap entirely — reopens feel instant.
     if (cached) {
-      globalShowWebAppModal(cached, title);
+      globalShowSharedModal({
+        id: id,
+        icon: icon,
+        title: cleanTitle,
+        fullscreen: false,
+        bodyHtml: _smcWrapServerHtmlInIframe(cached)
+      });
       return;
     }
 
-    // Phase A: instant skeleton mount. We render into the existing
-    // modal-body via the same path `globalShowModalLoading` already
-    // exposes (`document.getElementById('webapp-modal-overlay').classList
-    // .remove('hidden')`). The modal-title is set immediately via the
-    // shared overload so the chrome header is visible before the
-    // skeleton swap completes inside.
+    // Phase A: instant content-shaped skeleton mount via shared-modal. The
+    // skeleton library (window._DIALOG_SKELETONS) is registered earlier in
+    // this file for the 3 known dialogs (bucketList / astro / lunar) — a
+    // missing skeleton is a developer error and the function no-ops.
     const skelFn = (window._DIALOG_SKELETONS && window._DIALOG_SKELETONS[key]);
     if (!skelFn) {
       console.warn('[globalOpenLazyModal] no skeleton registered for', key); return;
     }
-    document.getElementById('modal-title').innerText = title;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
-    document.getElementById('modal-body').innerHTML = skelFn();
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: icon,
+      title: cleanTitle,
+      fullscreen: false,
+      bodyHtml: skelFn()
+    });
 
-    // Phase B: parallel fetch + iframe swap. We don't run two parallel
-    // RPCs because today the dialog HTML is server-templated with data
-    // baked in; pre-fetching the data separately would only help once
-    // we move the templated data to the dialog's own client-side fetch
-    // (see Phase 10 followup). For now: one RPC, one iframe, one swap.
+    // Phase B: parallel fetch + in-place body swap. We mutate the existing
+    // overlay's .smc-body innerHTML rather than close+reopen, so the user
+    // doesn't see a 320ms fade-out/fade-in flicker. The shared-modal's
+    // delegated data-action handlers (close, fullscreen, dismiss-tour) are
+    // bound on the overlay at mount time and survive the body swap. The
+    // FocusTrap re-queries focusable elements on each Tab press (see
+    // public/js/focus-trap.mjs), so the swapped iframe inherits trap
+    // coverage.
     let html = null;
     try {
       html = await htmlRpcFn();
     } catch (err) {
       console.error(`[globalOpenLazyModal:${key}] RPC failed:`, err && err.message ? err.message : err);
-      globalCloseWebAppModal();
+      globalCloseSharedModal(id);
       return;
     }
     if (!html) return;
     window.globalDialogHtmlCache[effectiveKey] = html;
 
-    // Only swap if the modal is still open. Without this guard, a
-    // user-initiated close mid-fetch could leave a stale iframe in the
-    // background — harmless visually, but wasteful.
-    const overlay = document.getElementById('webapp-modal-overlay');
-    if (overlay && !overlay.classList.contains('hidden')) {
-      globalShowWebAppModal(html, title);
+    // Only swap if the modal is still open (user could have closed mid-fetch).
+    if (overlay && overlay.isConnected) {
+      const body = overlay.querySelector('.smc-body');
+      if (body) body.innerHTML = _smcWrapServerHtmlInIframe(html);
     }
   }
   window.globalOpenLazyModal = globalOpenLazyModal;
+
 
   /**
    * Bust the dialog HTML cache. Called from inside the dialog (e.g.
@@ -22870,41 +22871,57 @@ if (document.readyState === 'loading') {
   window.globalInvalidateDialogCache = globalInvalidateDialogCache;
 
   function globalShowConfirmDialog(title, message, confirmText, cancelText, onConfirmCallbackName, iconHtml = '⚠️', confirmBtnBg = '#e74c3c') {
-    const modalTitle = document.getElementById('modal-title');
-    const modalBody = document.getElementById('modal-body');
-    if (!modalTitle || !modalBody) return;
-
-    modalTitle.innerText = title;
-    modalBody.innerHTML = `
-    <div style="text-align:center; padding: 30px 20px;">
-      <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
-      <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
-      <div style="display: flex; gap: 15px;">
-        <button onclick="globalCloseWebAppModal()" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-        <button onclick="globalCloseWebAppModal(); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent (shared-modal removes prior overlay with the same
+    // id first). The inline onclick handlers reference the modal-specific
+    // id so a confirm dialog stacked over another shared-modal pops only
+    // itself (not the underlying modal).
+    const id = 'smc-confirm-dialog';
+    globalShowSharedModal({
+      id: id,
+      icon: iconHtml,
+      title: title,
+      bodyHtml: `
+      <div style="text-align:center; padding: 30px 20px;">
+        <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
+        <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+        <div style="display: flex; gap: 15px;">
+          <button onclick="globalCloseSharedModal('${id}')" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+          <button onclick="globalCloseSharedModal('${id}'); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+        </div>
       </div>
-    </div>
-  `;
-    document.getElementById('webapp-modal-overlay').classList.remove('hidden');
+    `
+    });
   }
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
   window.globalShowConfirmDialog = globalShowConfirmDialog;
 
   function globalShowCalendarAuthModal(authUrl, message) {
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. The grant-access link opens the OAuth flow in a
+    // new tab and closes the modal; the Maybe-Later button just closes.
+    const id = 'smc-calendar-auth';
     const authHtml = `
     <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
-      <div style="font-size: 70px; margin-bottom: 30px;">🗓️</div>
+      <div style="font-size: 70px; margin-bottom: 30px;">📅</div>
       <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
       <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
       <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
-        <a href="${authUrl}" target="_blank" onclick="globalCloseWebAppModal()"
+        <a href="${authUrl}" target="_blank" onclick="globalCloseSharedModal('${id}')"
            style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
           GRANT ACCESS & SYNC →
         </a>
-        <button onclick="globalCloseWebAppModal()" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
+        <button onclick="globalCloseSharedModal('${id}')" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
       </div>
     </div>`;
-    globalShowWebAppModal(authHtml, "🗓️ SYSTEM PERMISSIONS", false);
+    globalShowSharedModal({
+      id: id,
+      icon: '📅',
+      title: 'SYSTEM PERMISSIONS',
+      bodyHtml: authHtml
+    });
   }
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
   window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
 
   function globalLogout() {
@@ -23424,7 +23441,7 @@ if (document.readyState === 'loading') {
 
     <!-- Primary Action -->
     <div style="margin-bottom: 16px;">
-      <button onclick="globalCloseWebAppModal(); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
+      <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
         👥 ADVENTURE TEAM
       </button>
     </div>
@@ -23456,7 +23473,7 @@ if (document.readyState === 'loading') {
     <span style="opacity:0.35; font-size:13px;">›</span>
   </button>
 
-  <button onclick="globalCloseWebAppModal(); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+  <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
     <span style="font-size: 15px; flex-shrink:0;">🚪</span>
     <span>Sign Out</span>
   </button>
@@ -23477,7 +23494,12 @@ if (document.readyState === 'loading') {
   </style>
 `;
 
-    globalShowWebAppModal(profileHtml, "👥 USER PROFILE", false);
+    globalShowSharedModal({
+      id: 'smc-user-profile',
+      icon: '👥',
+      title: 'USER PROFILE',
+      bodyHtml: profileHtml
+    });
 
     // Phase 35 PR-N: safety-net re-application of the PRO pill. The
     // modal render happens synchronously inside globalShowWebAppModal
@@ -23811,7 +23833,12 @@ if (document.readyState === 'loading') {
           '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
         '</div>' +
       '</div>';
-    globalShowWebAppModal(html, "🛠️ DEVELOPER TOOLS", false);
+    globalShowSharedModal({
+      id: 'smc-developer-tools',
+      icon: '🛠',
+      title: 'DEVELOPER TOOLS',
+      bodyHtml: html
+    });
     // Fetch and render the raw /api/auth/check response asynchronously.
     // Catches any error so a non-dev user (who somehow reached the modal)
     // never sees a thrown exception in the toast.
@@ -27978,7 +28005,13 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
   window.globalSaveCurrentTripLog = globalSaveCurrentTripLog;
 
   function globalClosePastLogs() {
-    document.getElementById('trip-logs-overlay').classList.add('hidden');
+    // Phase 50 PR-N: migrated from static `#trip-logs-overlay .hidden`
+    // toggle to the new globalShowSharedModal API. The shared-modal
+    // owns the overlay lifecycle (mount via show, fade-out + remove
+    // via close). Idempotent — no-op if the modal isn't open.
+    if (typeof window.globalCloseSharedModal === 'function') {
+      window.globalCloseSharedModal('past-trip-logs');
+    }
   }
   window.globalClosePastLogs = globalClosePastLogs;
 
@@ -28269,11 +28302,49 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
   window.globalFilterTripLogs = globalFilterTripLogs;
 
   function globalShowPastLogs() {
-    const overlay = document.getElementById('trip-logs-overlay');
+    // Phase 50 PR-N: migrated to globalShowSharedModal for premium chrome
+    // (gradient bg, border, 16px radius, scale-in animation), z-index
+    // 100050, focus-trap, ESC LIFO. The body content (search toolbar +
+    // list) is built by globalBuildPastLogsBody() in
+    // Component_PastTripLogs.html — see that file for the element-ID
+    // contract that keeps globalRenderTripLogs and friends working
+    // unchanged.
+    const bodyHtml = (typeof window.globalBuildPastLogsBody === 'function')
+      ? window.globalBuildPastLogsBody()
+      : '<div class="past-trip-logs-body"><div id="logs-list-container" class="logs-list"></div></div>';
+    const overlay = window.globalShowSharedModal({
+      id: 'past-trip-logs',
+      icon: '📜',
+      title: 'PAST TRIP LOGS',
+      fullscreen: true,
+      bodyHtml: bodyHtml
+    });
+
+    // Restore the user's last fullscreen choice. The shared-modal's
+    // built-in ⛶ button handles toggling + visual feedback; we only
+    // persist the preference in localStorage so reopening remembers it.
+    // Mirrors the previous `#trip-logs-overlay` component's
+    // `past_logs_fullscreen` localStorage key so existing users keep
+    // their saved preference.
+    try {
+      if (localStorage.getItem('past_logs_fullscreen') === 'true') {
+        const fsBtn = overlay && overlay.querySelector('[data-action="toggle-fullscreen"]');
+        if (fsBtn) fsBtn.click();
+      }
+    } catch (_) { /* localStorage unavailable — non-fatal */ }
     if (overlay) {
-      overlay.classList.remove('hidden');
-      globalRenderTripLogs();
+      overlay.addEventListener('click', function (ev) {
+        const t = ev.target && ev.target.closest && ev.target.closest('[data-action="toggle-fullscreen"]');
+        if (!t) return;
+        const isFs = overlay.classList.contains('fullscreen');
+        try { localStorage.setItem('past_logs_fullscreen', isFs ? 'true' : 'false'); } catch (_) { /* non-fatal */ }
+      });
     }
+
+    // Populate the freshly-mounted list. globalRenderTripLogs reads the
+    // search input value (empty string on a fresh open) and rebuilds
+    // the list rows inside #logs-list-container.
+    globalRenderTripLogs();
   }
   window.globalShowPastLogs = globalShowPastLogs;
 
