@@ -35,7 +35,7 @@ user profile
 
 
 lifetime metrics
- - add a X button to dismiss 
+ - add a X button to dismiss position
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map

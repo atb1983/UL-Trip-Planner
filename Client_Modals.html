@@ -677,6 +677,31 @@
     return id;
   }
 
+  // Walk `window.__sharedModalStack` and remove any ids whose overlays
+  // no longer live in `topDoc`. Called before push (mount path) and
+  // before topmost-id resolution (close-topmost path) so stale entries
+  // can't silently no-op the actual close. Persists the (possibly
+  // freshly-created or reset) array BACK to `window.__sharedModalStack`
+  // so the returned reference always matches the global — without this
+  // back-assignment, a first-mount with an undefined global would push
+  // onto a phantom array invisible to subsequent callers. Also guards
+  // `Array.isArray` so a corrupted non-array global (e.g. a future buggy
+  // caller setting `"not-an-array"`) resets to `[]` instead of throwing
+  // at `.splice`. Private helper (underscore prefix, NOT exported on
+  // window) — mirrors the `_smcEscapeHtml` / `_smcSanitizeId` pattern
+  // at the top of this file's modal section.
+  function _smcLivePruneStack(topDoc) {
+    let stack = window.__sharedModalStack;
+    if (!Array.isArray(stack)) stack = [];
+    for (let i = stack.length - 1; i >= 0; i--) {
+      try {
+        if (!topDoc.getElementById(stack[i])) stack.splice(i, 1);
+      } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
+    }
+    window.__sharedModalStack = stack;
+    return stack;
+  }
+
   function globalRenderSharedModal(opts) {
     if (!opts || !opts.id) throw new Error('globalRenderSharedModal: opts.id required');
     if (typeof opts.bodyHtml !== 'string') throw new Error('globalRenderSharedModal: opts.bodyHtml (string) required');
@@ -850,20 +875,12 @@
       topDoc.addEventListener('keydown', _sharedModalEscHandler);
       window.__sharedModalEscBound = true;
     }
-    // LIVE PRUNE: walk the existing modal stack and remove any IDs that
-    // no longer resolve to a live overlay in topDoc. Handles the rare case
-    // where a caller bypassed globalCloseSharedModal and called
-    // overlay.parentNode.removeChild directly — without pruning, the Escape
-    // handler accumulates dead IDs and stops responding for live modals
-    // underneath. Iterate from the tail so splice doesn't shift indices
-    // we haven't visited yet.
-    const liveStack = window.__sharedModalStack || [];
-    for (let i = liveStack.length - 1; i >= 0; i--) {
-      try {
-        if (!topDoc.getElementById(liveStack[i])) liveStack.splice(i, 1);
-      } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
-    }
-    window.__sharedModalStack = liveStack;
+    // LIVE PRUNE: delegate to _smcLivePruneStack (mount-path helper).
+    // The helper prunes stale ids, persists `window.__sharedModalStack`,
+    // and returns the live reference so we can `.push(id)` directly.
+    // Bypassing globalCloseSharedModal (e.g. overlay.parentNode.removeChild)
+    // leaves dead ids on the stack that drop out at the next prune.
+    const liveStack = _smcLivePruneStack(topDoc);
     liveStack.push(id);
 
     topDoc.body.appendChild(overlay);
@@ -952,6 +969,39 @@
     }, 320);
   }
   window.globalCloseSharedModal = globalCloseSharedModal;
+
+  /**
+   * Phase 50 PR-N: "close whichever modal is on top" helper. Tries the
+   * shared-modal-stack top first (so shared-modal-mounted dialogs close
+   * cleanly), then falls back to the legacy globalCloseWebAppModal which
+   * closes the standalone #webapp-modal-overlay. Use this from inline
+   * onclick handlers where the dialog's shared-modal id isn't known or
+   * where the dialog could be either legacy-mounted or shared-modal-
+   * mounted depending on the call site. Idempotent on an empty stack.
+   */
+  function globalCloseTopmostModal() {
+    // LIVE PRUNE: delegate to _smcLivePruneStack (shared helper). The
+    // helper absorbs the micro-prune loop AND the cross-origin / TypeError
+    // try/catch that the inline block carried. Stale-id defence: without
+    // this, a `parentNode.removeChild` bypass leaves a dead id on top of
+    // the stack and the close-by-id call would silently no-op, then
+    // fall through to legacy globalCloseWebAppModal which could close
+    // the WRONG modal.
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    _smcLivePruneStack(topDoc);
+    try {
+      const stack = window.__sharedModalStack || [];
+      if (stack.length > 0) {
+        const topId = stack[stack.length - 1];
+        globalCloseSharedModal(topId);
+        return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+    } catch (_) { /* non-fatal */ }
+  }
+  window.globalCloseTopmostModal = globalCloseTopmostModal;
 
   /**
    * Update the save-indicator badge for a mounted modal. Safe to call from

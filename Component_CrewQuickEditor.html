@@ -247,7 +247,7 @@ window._renderCrewModalContent = function() {
       </div>`}
 
       <div class="crew-footer-actions">
-        <button onclick="globalCloseWebAppModal(); const mc = document.querySelector('#webapp-modal-overlay .modal-content'); if(mc) mc.style.maxWidth='';" class="crew-modal-btn secondary">❌ CANCEL</button>
+        <button onclick="globalCloseTopmostModal();" class="crew-modal-btn secondary">❌ CANCEL</button>
         <button onclick="globalSaveCrewQuickEditor()" class="crew-modal-btn primary">💾 UPDATE ROSTER</button>
       </div>
     </div>
@@ -786,7 +786,7 @@ function globalSaveCrewQuickEditor() {
   if (typeof globalSetDogComing === 'function') globalSetDogComing(dC);
 
   window.globalShowToast("Updating team details...", "info");
-  window.globalCloseWebAppModal();
+  window.globalCloseTopmostModal();
 }
 window.globalSaveCrewQuickEditor = globalSaveCrewQuickEditor;
 

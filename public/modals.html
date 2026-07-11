@@ -697,6 +697,31 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     return id;
   }
 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  function _smcLivePruneStack(topDoc) {
+    let stack = window.__sharedModalStack;
+    if (!Array.isArray(stack)) stack = [];
+    for (let i = stack.length - 1; i >= 0; i--) {
+      try {
+        if (!topDoc.getElementById(stack[i])) stack.splice(i, 1);
+      } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
+    }
+    window.__sharedModalStack = stack;
+    return stack;
+  }
+
   function globalRenderSharedModal(opts) {
     if (!opts || !opts.id) throw new Error('globalRenderSharedModal: opts.id required');
     if (typeof opts.bodyHtml !== 'string') throw new Error('globalRenderSharedModal: opts.bodyHtml (string) required');
@@ -875,15 +900,7 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     
     
     
-    
-    
-    const liveStack = window.__sharedModalStack || [];
-    for (let i = liveStack.length - 1; i >= 0; i--) {
-      try {
-        if (!topDoc.getElementById(liveStack[i])) liveStack.splice(i, 1);
-      } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
-    }
-    window.__sharedModalStack = liveStack;
+    const liveStack = _smcLivePruneStack(topDoc);
     liveStack.push(id);
 
     topDoc.body.appendChild(overlay);
@@ -972,6 +989,39 @@ window.NUTRITION_CONFIG = {"duration":{"quickWindowMaxHrs":6,"quickWindowActiveO
     }, 320);
   }
   window.globalCloseSharedModal = globalCloseSharedModal;
+
+  /**
+   * Phase 50 PR-N: "close whichever modal is on top" helper. Tries the
+   * shared-modal-stack top first (so shared-modal-mounted dialogs close
+   * cleanly), then falls back to the legacy globalCloseWebAppModal which
+   * closes the standalone #webapp-modal-overlay. Use this from inline
+   * onclick handlers where the dialog's shared-modal id isn't known or
+   * where the dialog could be either legacy-mounted or shared-modal-
+   * mounted depending on the call site. Idempotent on an empty stack.
+   */
+  function globalCloseTopmostModal() {
+    
+    
+    
+    
+    
+    
+    
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    _smcLivePruneStack(topDoc);
+    try {
+      const stack = window.__sharedModalStack || [];
+      if (stack.length > 0) {
+        const topId = stack[stack.length - 1];
+        globalCloseSharedModal(topId);
+        return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+    } catch (_) { /* non-fatal */ }
+  }
+  window.globalCloseTopmostModal = globalCloseTopmostModal;
 
   /**
    * Update the save-indicator badge for a mounted modal. Safe to call from

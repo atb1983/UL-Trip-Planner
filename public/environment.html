@@ -47,14 +47,19 @@ function globalOpenLunarForecast(event, el, location) {
   window.API.rpc('showLunarPhaseDialog', location)
     .then(html => {
       if (html) {
-        globalShowWebAppModal(html, '🌙 LUNAR PHASE FORECAST');
+        globalShowSharedModal({
+          id: 'smc-environment-detail',
+          icon: '🌙',
+          title: 'LUNAR PHASE FORECAST',
+          bodyHtml: html
+        });
       } else {
-        globalCloseWebAppModal();
+        globalCloseSharedModal('smc-environment-detail');
       }
     })
     .catch(err => {
       console.error("Failed to load lunar forecast:", err);
-      globalCloseWebAppModal();
+      globalCloseSharedModal('smc-environment-detail');
     });
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
@@ -109,8 +114,13 @@ function globalHandleAstroModal(el, type, loc) {
   const successHandler = html => {
     el.classList.remove('header-loading');
     el.innerHTML = originalHtml;
-    if (html && typeof window.globalShowWebAppModal === 'function') {
-      window.globalShowWebAppModal(html, type === 'astro' ? '🔭 CELESTIAL OUTLOOK' : '🌙 LUNAR PHASE FORECAST');
+    if (html) {
+      globalShowSharedModal({
+        id: 'smc-environment-detail',
+        icon: type === 'astro' ? '🔭' : '🌙',
+        title: type === 'astro' ? 'CELESTIAL OUTLOOK' : 'LUNAR PHASE FORECAST',
+        bodyHtml: html
+      });
     }
   };
 
