@@ -26777,9 +26777,26 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
           btn.disabled = false;
         }
         if (html) {
-          globalShowWebAppModal(html, "📲 SOCIAL CARD PREVIEW");
+          // Phase 50 PR-N: migrate social-share preview to globalShowSharedModal for
+          // premium chrome (gradient bg, border, 16px radius, scale-in animation),
+          // z-index 100050, focus-trap, ESC LIFO. Wrap server-rendered HTML in
+          // an iframe so the card's scoped <style> stays isolated — same isolation
+          // the legacy globalShowWebAppModal default useIframe=true provided.
+          // Escape `&<>"` (not just `"`) so any pre-encoded entities in the
+          // server HTML (e.g. `&quot;` in a tag string) survive the srcdoc
+          // attribute boundary un-double-encoded.
+          const escapedHtml = String(html).replace(/[&<>"]/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+          });
+          globalShowSharedModal({
+            id: 'social-card-preview',
+            icon: '📲',
+            title: 'SOCIAL CARD PREVIEW',
+            fullscreen: true,
+            bodyHtml: '<iframe srcdoc="' + escapedHtml + '" allow="popups" style="border:0; width:100%; height:80vh; min-height:600px; background:transparent; border-radius:8px;"></iframe>'
+          });
         } else {
-          if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+          if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal('social-card-preview');
         }
       })
       .catch(err => {
