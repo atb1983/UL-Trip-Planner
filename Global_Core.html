@@ -765,10 +765,25 @@ window.PluginKeyAvailability = (function () {
       + "    if (link) link.classList.add('active');"
       + "  }"
       + "} else {"
-      + "  if (window.globalCloseWebAppModal) window.globalCloseWebAppModal();"
-      + "  setTimeout(function(){"
-      + "    if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys');"
-      + "  }, 60);"
+      // Open-then-close (NOT close-then-setTimeout). This handler is
+      // invoked from BOTH a parent-resident badge (dashboard cards,
+      // plugin tiles, PluginsPresenter catalog chip) AND an iframe-
+      // resident badge (the FAVOURITE LOCATIONS banner inside
+      // Dialog_SavedLocation.html's srcdoc modal). When the click fires
+      // from inside the saved dialog iframe, the synchronous close
+      // tears down the iframe's `window` and any `setTimeout` callback
+      // scheduled on it dies before the parent-side Preferences modal
+      // can mount → silent no-op. Mount Preferences on the parent
+      // overlay FIRST so it survives the iframe tear-down. Scope via
+      // `window.parent || window` so the same handler string works in
+      // BOTH contexts: from a parent-resident badge, `window.parent`
+      // is undefined and we fall through to `window`; from an iframe-
+      // resident badge, `window.parent` is the parent window and we
+      // use it. Same open-then-close reorder proven in
+      // Dialog_SavedLocation.html `_renderInAppMapBtn`.
+      + "  var w = (window.parent && window.parent.globalOpenPreferencesModal) ? window.parent : window;"
+      + "  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
+      + "  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
       + "}";
   }
   // NOTE: getBadgeClickHandler is intentionally NOT exposed on `window`

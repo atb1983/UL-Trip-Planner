@@ -20,11 +20,6 @@ user profile
   0 Engine Rules 
 
 
- 📂 FAVOURITE LOCATIONS probably needs an apikey for discoverying location. we need to add teh demo badge and shortcut to preferences-> api key
- - view on map option shows teh map behind the dialog.
-
-e
-
 lifetime metrics
  - add a X button to dismiss 
 
@@ -37,7 +32,7 @@ saved locations dialog
 
 
 PAST TRIP LOGs
-- create or adapt or modal dialog creation so we have a shared modal component that allow us to have an icon, tittle, a full screen button and a X button. and that modal is the one that we will use across
+- create or adapt our modal dialog creation so we have a shared modal component that allow us to have an icon, tittle, a full screen button and a X button. and that modal is the one that we will use across. the stlye of modal that I like is the one we have on ´gear-edit-modal-overlay´. it should support a tour feature (optional) a X button and a full screen mode (optional). it should have space for a badge for when we save the data . like an indicator
 
  - full screen button alignment
  
@@ -58,10 +53,6 @@ Preferences
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 - group the quick edit and edit options on the bulk bar with some similar colors and separations 
 
-👕 Clothing Layout
-   - we shouln´t be able to change the activity or temperature when editing mode (only when we add new rules)
-
-
 
  ✏️ Edit Gear Item
    - add the quick edit toggle so we can switch between those dialog
@@ -70,8 +61,6 @@ Preferences
  - "💡
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 
-
-    - it seems we are getting the gear closet data from the CSV . this is not correct. we should do it from mongodb or cache.
 
  ✏️ Edit Gear Item
     globalShowEditGearModal

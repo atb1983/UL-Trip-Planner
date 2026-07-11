@@ -84,6 +84,11 @@ async function rpcOfflineSafe(method, ...args) {
     // methods not in the whitelist go through plain rpc — throws as today
     return rpc(method, ...args);
   }
+  // ⚠️ capture user-action moment BEFORE the rpc call. If the call
+  // fails after, say, a 4-second in-flight window, we still want the
+  // queued `ts` to reflect "when the user clicked Save," not "when
+  // the TCP RST landed." This is the value the server's LWW uses.
+  const opTimestamp = Date.now();
   try {
     return await rpc(method, ...args);
   } catch (err) {
@@ -91,8 +96,11 @@ async function rpcOfflineSafe(method, ...args) {
     // queue the call and resolve — optimistic UI stays alive
     if (err instanceof TypeError || !navigator.onLine) {
       const id = crypto.randomUUID();
-      Storage.syncQueue.push({ id, method, args, ts: Date.now(), attempts: 0 });
-      syncIndicator.bumpPending(+1);
+      Storage.syncQueue.push({ id, method, args, ts: opTimestamp, attempts: 0 });
+      // (No indicator-counter mutation here — the indicator derives its
+      // pending count from Storage.syncQueue.length on every render, so the
+      // push above is the single source of truth. The namespace method fires
+      // a `storage:queue-mutated` CustomEvent that the indicator listens for.)
       return null; // resolves; UI keeps the optimistic state
     }
     // Validation / server-side errors (4xx/5xx with data.error) still throw
@@ -113,6 +121,7 @@ A small internal function in `api.service.mjs`:
 - Retries failed items with exponential backoff, capped at 8 attempts.
 - Removes an item only on server success (`200 OK` + `data.result`).
 - On server rejection (validity conflict, validation error): pops the item, surfaces a warning toast, leaves the user to fix manually — this is the explicit "lost write" signal.
+- **(Single source of truth for the indicator)** — the indicator's "X writes pending" count is derived from `Storage.syncQueue.length` on every render. There is no separate counter to drift. `Storage.syncQueue.push()` and `Storage.syncQueue.remove()` are the only state-mutating operations; each fires a `storage:queue-mutated` `CustomEvent` and the indicator re-derives. Eliminates the partial-failure class of bugs (queue has the item but the indicator counter never incremented; a hard page-reload after a crash leaves the indicator reading zero, etc.).
 
 ### Sync indicator (recommended UX)
 
@@ -127,6 +136,36 @@ Add a small badge near `#active-mission-title` in `Client_Navigation.html`. Driv
 | Last flush succeeded | green `✅ Synced` | Fade out after 3 s |
 
 **Not recommended:** per-row spinners on each pending row — they clutter the table, break the fast-app illusion, and make individual rows look broken. Trust the bar.
+
+### Replay-targeting model on flush
+
+Each operation type needs a deterministic replay address. The optimistic UI keys entries by a local UUID, but the server URLs continue to address by `name` for back-compat. We surface both into the queued `args`:
+
+| Operation | Queue `args` carry | Server targets by |
+|-----------|---------------------|-------------------|
+| `addFavoritePlace` | `{ id: uuid, name, lat, lon, ... }` (used as idempotencyKey) | server `findOne({ idempotencyKey })` → `{ row, replayed: true }` if found |
+| `editFavoritePlace` | `{ name, updates, clientOpId: uuid }` (no server `_id`) | `name` (URL-keyed today); `clientOpId` tags the local optimistic entry for post-flush UI confirmation |
+| `deleteFavoritePlace` | `{ name, clientOpId: uuid }` | `name` (URL-keyed today); same `clientOpId` post-flush hook |
+| `saveTripLog` | `{ id: uuid, ...tripData }` (idempotencyKey) | `findOne({ idempotencyKey })` → `{ row, replayed: true }` |
+| `customGearAdd` | `{ id: uuid, ...gear }` (idempotencyKey) | `findOne({ idempotencyKey })` |
+| `customGearEdit` | `{ name, updates, clientOpId: uuid }` | `name` (canonical gear library writes are server-restricted — CSV import only; user-custom items address by `name`); `clientOpId` post-flush hook |
+| `customGearDelete` | `{ name, clientOpId: uuid }` | `name` |
+| `bulkGearModify` | `{ itemNames: [], action, clientOpBatchId: uuid }` | per-item `name`; drainer emits one `sync:write-reconciled` event PER item so each optimistic row stamps independently. Original atom-shape preserved on the client (each queue entry); the server applies them in drainer order. |
+| `bulkLogicRuleDelete` | `{ ruleKeys: [], clientOpBatchId: uuid }` | per-rule key; same per-item event semantics as `bulkGearModify` |
+
+The optimistic entry's UUID lives in `clientOpId` for delete/edit, and inline as `id` for add — letting the drainer publish a `sync:write-reconciled` `CustomEvent` that the local entry's renderer listens for to stamp "synced ✓" or "lost ⚠" on the optimistic row. For bulk operations, the `clientOpBatchId` groups the events for the indicator's "X writes reconciled this session" counter; per-item outcomes are still individual.
+
+**Event survival across close/reopen.** If the user closes an editor dialog between save-quench and the eventual flush (e.g. closes `AllGearManager` while offline then opens it again tomorrow), the original DOM element carrying the `clientOpId` attribute is gone. To support reuse-with-stamp the drainer writes the reconciliation outcome to a small log in `Storage.mjs`:
+
+```json
+{
+  "sync-reconciliation-log": {
+    "<clientOpId>": { "outcome": "synced|lost|lww-replayed|lww-replaced", "serverId": "...", "ts": 1721000000000 }
+  }
+}
+```
+
+Ring-buffer capped at **~500 entries** with a **24-hour TTL** (older entries evicted on each successful flush — keeps localStorage usage modest). Editor components, on (re)mount, query this log for any pending `clientOpId` they own and stamp `synced ✓` / `lost ⚠` accordingly. The log also drives the indicator's count of "X writes reconciled this session."
 
 ---
 
@@ -144,6 +183,7 @@ ID semantics — keep **`name` as the natural primary key**, treat the client UU
 - The `idempotencyKey` is searchable: on POST, the server first does `findOne({ idempotencyKey: clientId })` to detect replays; if found, it echoes the existing record back instead of creating a duplicate.
 - Future PUT/DELETE-by-`name` calls continue to address by `name` exactly as today. No URL routing changes, no breaking changes.
 - `FavoritePlacesRepository.mjs`, `TripLogsRepository.mjs`: their `insertOne` accept an optional `idempotencyKey`; on collision (same `idempotencyKey` already in DB), return the existing record with `{ replayed: true }` instead of a `DUPLICATE_KEY` error.
+- **`GearRepository.mjs` canonical-library protection**: every Mongo gear row carries a `source` field (`'csv-import'` for canonical library rows, `'user'` for user-custom items). The `customGearEdit`, `customGearDelete`, and `bulkGearModify` server routes reject any mutation whose matched item has `source === 'csv-import'` — returning `403` with `error.code = 'CANONICAL_PROTECTED'`. Without this, an offline-queued edit could mutate a canonical item's `name` or `weight`, breaking downstream sync-tooling users (CSV imports, gear-library seeds, third-party Pack-Wizard integrations). The replay-targeting table for those rows assumes this validation fires server-side.
 
 This change is back-compatible. When `id` is absent in the body, the server falls back to today's auto-id behaviour.
 
@@ -155,7 +195,9 @@ This change is back-compatible. When `id` is absent in the body, the server fall
 
 **Files touched**
 
-- `public/js/storage-keys.mjs` — add `syncQueue` registry entry (`type: 'json'`, `defaultValue: []`, no migration)
+- `public/js/storage-keys.mjs` — add **two** registry entries:
+  - `syncQueue` (`type: 'json'`, `defaultValue: []`, no migration) — see "The queue" subsection above.
+  - `sync-reconciliation-log` (`type: 'json'`, `defaultValue: {}`, no migration) — keyed by `clientOpId`; ring-buffer capped at ~500 entries; eviction method `Storage.reconciliation.evictOlderThan(Date.now() - 86_400_000)` (24 h TTL). See "Event survival across close/reopen" subsection below. (Listed under PR-1 explicitly because the wrapper's `rpcOfflineSafe` and the drainer both touch it during the queue lifecycle — deferring to PR-3 leaves a one-PR-1 window where the spec and code drift.)
 - `public/js/Storage.mjs` — add `syncQueue` namespace (`push`, `peek`, `drain`, `clear`)
 - `public/js/api.service.mjs` — add `rpcOfflineSafe`, `OFFLINE_SAFE_METHODS` Map (start empty), internal `_performFlush()`, `navigator.onLine` listeners
 - New: `public/js/sync-indicator.client.mjs` — small DOM-driven badge component + state store
@@ -175,7 +217,9 @@ This change is back-compatible. When `id` is absent in the body, the server fall
 
 ### PR 2 — Backend accepts client-side idempotency keys
 
-**Spec routes to touch (use this list — not "all POST routes" generically)**
+> **Pre-PR-2 discovery step** — before locking the route list, run a code-search over `await API.rpc(` (and `globalAPI.rpc`, `API.rpc`, `window.API.rpc`) in `public/index.html` + the standalone headers + `public/js/*.mjs`. Filter for verbs that mutate (`add*`, `edit*`, `delete*`, `save*`, `write*`, `update*`, `remove*`, `toggle*`, **`bulk*`**, `mark*`, `clear*`, `share*`). Also investigate method names that end in `-Adventure`, `-Process`, `-Import`, or `-Demo` (verbs can be domain-named rather than CRUD-prefixed — `completeAdventure`, `shareAdventureNarrative`, `importFullPackWizardLibrary`, `loadDemo`, etc.). PR-2 must cover **every** mutating call-site that flows user data — not just the obvious three. Suspect locations: `Client_Journal.html`, `Component_Preferences.html`, `Component_UserProfile.html`, `Component_ImportDialog.html`, `Component_AllGearManager.html`, **`GearLogicManagerComponent.mjs`** (has `bulkDeleteRules` per pre-existing code-search). If the search surfaces an unanticipated route, decide explicitly: add it to PR-2 (offline-safe) or to PR-2's exclusion list (must be online). Update the table in this section to reflect the discovery result before merge.
+
+**Spec routes to touch (use this list — run the discovery step first to verify)**
 
 | Method | Path | Change |
 |--------|------|--------|
@@ -217,7 +261,7 @@ After this PR, every user-authored mutation is offline-tolerant.
 public/js/
   api.service.mjs              ← extend: rpcOfflineSafe, OFFLINE_SAFE_METHODS, _performFlush
   Storage.mjs                  ← namespace: Storage.syncQueue.{push,peek,drain,clear}
-  storage-keys.mjs             ← add: syncQueue
+  storage-keys.mjs             ← add: syncQueue, sync-reconciliation-log
   sync-indicator.client.mjs    ← new: <sync-indicator> + state store + CustomEvent bus
 
 server/
@@ -244,12 +288,15 @@ tests/
 6. **Quota math** — localStorage is 5 MB. A typical queue entry is ~500 bytes (uuid + method + ~few args). Worst case is a long journal-entry text body — say 4 KB per item. So:
    - Average queue size ceiling: **5 MB ÷ 500 B ≈ 10 000 entries**
    - Worst-case (long-body): **5 MB ÷ 4 KB ≈ 1 200 entries**
-   - Software cap: **200 pending writes** — beyond that, refuse to queue further offline writes and surface an explanatory toast ("Sync queue is full; please come back online to free space"). Adjust empirically.
+   - **Hard cap (byte-based, primary)** — `JSON.stringify(queue).length + newEntryBytes ≥ 4 MB` (i.e. 80 % of the 5 MB quota). When this trips, refuse the next offline write with a toast ("Sync queue is full; please come back online to free space"). The byte measurement matches the actual failure mode — `localStorage.setItem` throws once full.
+   - **Soft warning (count-based, secondary)** — at ~200 pending writes, the indicator turns amber and shows a hint toast. The queue still accepts new writes below the byte cap, but the user gets a heads-up so they're not blindsided by a hard refusal 1000 entries later.
+   - The byte cap is the **source of truth**; the count is a UX hint, not a hard limit. Tune both empirically after PR-1 ships.
 7. **Indicator only on `Client_Navigation.html`** — modals rendered into `<iframe srcdoc>` (e.g., `AllGearManager`, `LogicTuner` dialogs) won't show the badge. Either inject per-iframe (cheap) or rely on the toasts (acceptable for v1).
 8. **Multi-device collision (the biggest hole)** — if the user logs in on a desktop and a phone, both go offline, and both add a favorite place with the same `name`, the queue replays from both → server gets two records with the same `name`. Mitigation:
-   - **Server-side unique index** on `favorite_places` for the compound `(userId, name)`. On duplicate-key error, the server keeps the record with the **higher `ts`** (latest write wins) and echoes a `SERVER_LWW_REPLACED` soft-failure to the older queue.
+   - **Server-side unique index** on `favorite_places` for the compound `(userId, name)`. On duplicate-key error, the server keeps the record with the **higher optimistic `ts`** — explicitly the timestamp from the **queue item** (captured at the moment the user clicked Save), **NOT** the server's `Date.now()` at insert. This preserves the "user's last edit wins" semantics from the TL;DR across multi-device replays (e.g., phone edit happens at noon offline; desktop edit happens at 3pm offline; desktop wins because its `ts` is later — even if the desktop's queue drains *first* on reconnect).
+   - The losing queue entry is echoed back as a `SERVER_LWW_REPLACED` soft-failure.
    - Drainer handles `SERVER_LWW_REPLACED` by popping the older item and surfacing a toast: *"Synced: 1 conflict resolved (latest entry kept)."* This is acceptable because the user has access to both devices; one of them "wins" and the loss is identical-by-design.
-   - **Trip-log dedup key**: choose `(userId, normalizedTripDate, round(lat,4), round(lon,4))` rounded to ~11m precision — pick one tuple and enforce a unique index in the same way.
+   - **Trip-log dedup key**: choose `(userId, normalizedTripDate, round(lat,4), round(lon,4))` rounded to ~11m precision (above GPS noise floor, below user-meaningful distance). Enforce a unique index on the same tuple using the **same optimistic-`ts`-based LWW** rule.
    - This is a **v1 must-have** — without the unique index, two-device offline use silently produces duplicates the user has to clean up manually.
 
 ---
