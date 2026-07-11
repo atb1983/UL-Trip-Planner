@@ -1,0 +1,80 @@
+// =============================================================================
+//  CURATED LOCATIONS — ICONIC FALLBACK DESTINATIONS FOR NEW USERS
+// =============================================================================
+//
+//  This file is the single source of truth for the 3 hand-picked fallback
+//  destinations used by `Component_Inspiration.mjs:InspirationComponent
+//  .selectLocation` when the user has zero favourites AND zero recent
+//  locations cached. Before this PR these 3 entries lived as an inline
+//  `const fallbacks = [...]` array inside Component_Inspiration.mjs. After
+//  this PR they're a SOT — edit here, no JS rewrite required.
+//
+//  DUAL-MODE NOTE
+//  --------------
+//  This file is read ONLY in Node (server-side) by Component_Inspiration.mjs
+//  via the shared `config-loader.mjs#loadJson5Config()` helper. It is
+//  intentionally NOT inlined into the browser bundle via
+//  `inlineJSON5Config` because nothing in the browser consumes it directly
+//  — keeping it server-only saves a few KB in public/index.html and avoids
+//  a pointless build-pipeline hook.
+//
+//  If a future browser-side caller needs the same fallback pool, the
+//  recommended pattern is to either:
+//    (a) add a `inlineCuratedLocationsConfig` step in
+//        server/build-legacy-pipeline.js (mirror the avatar-assets PR)
+//        and emit `<script>window.CURATED_LOCATIONS = ...;</script>`, or
+//    (b) colocate these locations under the existing
+//        `fixtures/unsplash-assets.json5` (rename to `assets`) so both
+//        readers share one inline. Option (a) keeps a strict Node/ESM
+//        from browser coupling; option (b) is the pragmatic consolidation
+//        path.
+//  For now: server-only.
+//
+//  =============================================================================
+
+{
+
+  // ── METADATA ─────────────────────────────────────────────────────────────
+  _meta: {
+    description: "3 curated fallback destinations for new-user inspiration picks (server-only SOT).",
+    schemaVersion: "0.1.0",
+    consumedBy: [
+      "Component_Inspiration.mjs (InspirationComponent.selectLocation)",
+    ],
+    seeAlso: "fixtures/unsplash-assets.json5 — sibling fixture for inspiration imagery CDN",
+    behaviourParity: "1.0.0 byte-for-byte equivalent to pre-extraction inline `fallbacks` array literal in Component_Inspiration.mjs.selectLocation.",
+  },
+
+  // ── LOCATIONS ────────────────────────────────────────────────────────────
+  // Each entry is the same shape selectLocation() returned before extraction:
+  //   { name: string,          // "City, CC" label
+  //     details: string,       // 1-line marketing copy
+  //     img: string,           // unsplash URL (uses ?w=600 to keep ImgProxy small)
+  //     lat: number  [-90..90],
+  //     lon: number [-180..180] }
+  // The pool is consumed via `randomPick(pool)` when both favourites and
+  // recents are empty for the user.
+  locations: [
+    {
+      name: "Chamonix, FR",
+      details: "The heart of the French Alps. Iconic trails and high-alpine views.",
+      img: "https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600",
+      lat: 45.9237,
+      lon: 6.8694,
+    },
+    {
+      name: "Yosemite, US",
+      details: "Vast wilderness and granite monoliths. A must-do for any hiker.",
+      img: "https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600",
+      lat: 37.8651,
+      lon: -119.5383,
+    },
+    {
+      name: "Dolomites, IT",
+      details: "Sharp limestone peaks and perfect alpine meadows.",
+      img: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600",
+      lat: 46.41,
+      lon: 11.84,
+    },
+  ],
+}

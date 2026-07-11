@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "curated-locations",
+  "description": "Canonical SOT for 3 curated fallback destinations (Node-only, read server-side via config-loader.mjs#loadJson5Config).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_meta", "locations"],
+  "patternProperties": { "^_": {} },
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "schemaVersion", "consumedBy"],
+      "properties": {
+        "description":     { "type": "string", "minLength": 1, "maxLength": 300 },
+        "schemaVersion":   { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "consumedBy": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "seeAlso":         { "type": "string", "minLength": 1 },
+        "behaviourParity": { "type": "string", "minLength": 1 }
+      }
+    },
+    "locations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "details", "img", "lat", "lon"],
+        "properties": {
+          "name":    { "type": "string", "minLength": 1,  "maxLength": 80  },
+          "details": { "type": "string", "minLength": 1,  "maxLength": 300 },
+          "img":     { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+          "lat":     { "type": "number", "minimum": -90,  "maximum": 90   },
+          "lon":     { "type": "number", "minimum": -180, "maximum": 180  }
+        }
+      }
+    }
+  }
+}

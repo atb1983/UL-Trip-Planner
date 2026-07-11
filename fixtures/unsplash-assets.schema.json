@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "unsplash-assets",
+  "description": "Canonical SOT for all Unsplash CDN URLs used across the planner (browser-only).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_meta", "weatherBackgrounds", "adventures", "inspiration"],
+  "patternProperties": { "^_": {} },
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "schemaVersion", "consumedBy"],
+      "properties": {
+        "description":     { "type": "string", "minLength": 1, "maxLength": 300 },
+        "schemaVersion":   { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "consumedBy": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "seeAlso":         { "type": "string", "minLength": 1 },
+        "behaviourParity": { "type": "string", "minLength": 1 }
+      }
+    },
+    "weatherBackgrounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rain", "clear", "clouds", "fog", "default"],
+      "properties": {
+        "rain":    { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+        "clear":   { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+        "clouds":  { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+        "fog":     { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+        "default": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+      }
+    },
+    "adventures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "label"],
+        "properties": {
+          "url":   { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 }
+        }
+      }
+    },
+    "inspiration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fallbacks", "newMoon", "fullMoon", "quarterMoon", "magicHour", "seasons"],
+      "properties": {
+        "fallbacks": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+        },
+        "newMoon": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+        },
+        "fullMoon": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+        },
+        "quarterMoon": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+        },
+        "magicHour": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+        },
+        "seasons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["spring", "summer", "autumn", "winter"],
+          "properties": {
+            "spring": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+            "summer": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+            "autumn": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 },
+            "winter": { "type": "string", "pattern": "^https://images\\.unsplash\\.com/.+$", "minLength": 10 }
+          }
+        }
+      }
+    }
+  }
+}

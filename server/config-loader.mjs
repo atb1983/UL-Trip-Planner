@@ -140,9 +140,27 @@ function getNutritionConfig() {
   return loadJson5Config(filePath).parsed;
 }
 
+/**
+ * Convenience: load `fixtures/weather-gear-config.json5`.
+ * Resolves the path relative to the project root (one level up from `server/`).
+ *
+ * Sister to `getGearWeightEstimates` / `getScoreThresholds` / `getNutritionConfig`.
+ * One accessor per JSON5 SOT keeps the Node-side read path symmetric with
+ * the Browser-side `window.WEATHER_GEAR_CONFIG` global injected by
+ * `server/build-legacy-pipeline.js → inlineWeatherGearConfig`. Both reach
+ * the same canonical fixture, closing the P-data drift hazard that the
+ * pre-Phase-6a manual `FALLBACK_WEATHER_GEAR_CONFIG` JS mirror at the top
+ * of `WeatherProcessingService.mjs` used to encode.
+ */
+function getWeatherGearConfig() {
+  const filePath = path.join(__dirname, '..', 'fixtures', 'weather-gear-config.json5');
+  return loadJson5Config(filePath).parsed;
+}
+
 export {
   loadJson5Config,
   getGearWeightEstimates,
   getScoreThresholds,
   getNutritionConfig,
+  getWeatherGearConfig,
 };
