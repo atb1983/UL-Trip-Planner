@@ -3084,11 +3084,14 @@ const PluginsPresenter = {
     try {
       const res = await fetch('/api/auth/api-keys');
       const data = await res.json();
-      // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
+      // Phase 36 PR-N — the server pre-merges user.apiKeys + devEnvKeys
       // into `effectiveApiKeys` (dev-priority, user-floor). Reading
-      // effectiveApiKeys removes the need for the per-consumer
-      // isDeveloper short-circuit below. Legacy `data.apiKeys` is the
-      // floor for pre-PR-N backends.
+      // effectiveApiKeys removes the need for each PluginsPresenter
+      // consumer to gate on isDeveloper — for non-devs the server
+      // passes {} as devEnvKeys, so effectiveApiKeys is identical to
+      // the user's saved keys; for devs, devEnvKeys already populate
+      // the merged object. Legacy `data.apiKeys` is the floor for
+      // pre-PR-N backends.
       const userKeys = (data && (data.effectiveApiKeys || data.apiKeys)) || {};
       const isDeveloper = data.isDeveloper || false;
 
@@ -4958,8 +4961,7 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
                        : '';
     // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
     // onclick attribute are safe because the attribute is double-quoted.
-    const _settingsBtnHtml = '<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>';
-    const _demoBadgeHtml = _showDemo
+    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;    const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
       : '';
 
@@ -4986,9 +4988,9 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
         _demoBadgeHtml +
         '</div>' +
       '</div>' +
-      '<div class="insp-action-bar"'+">' +
-        '<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>' +
-      '</div>' +
+      `<div class="insp-action-bar">
+      <button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll the inspiration pool (uses cached data)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄 Refresh Ideas</button>
+      </div>`
     );
   }
 
@@ -9717,15 +9719,10 @@ function runIpGeolocationFallbackGate(onContinueSilent) {
   // — the helper below is a tiny one-off RPC and adding it to the
   // cache would require threading apiKeys alongside devEnvKeys.
   const tryGate = (data) => {
-    // Phase 36 PR-N — server pre-merges; effectiveApiKeys is the new
-    // canonical truth source. Legacy apikeys / devKeys / isDev trio
-    // stays as the floor for pre-PR-N backends.
-    const effectiveKeys = (data && data.effectiveApiKeys) || {};
     const apikeys = (data && data.apiKeys) || {};
     const devKeys = (data && data.devEnvKeys) || {};
     const isDev = !!(data && data.isDeveloper);
-    const userOrEnvIp = effectiveKeys.ipgeolocation || apikeys.ipgeolocation || (isDev ? devKeys.ipgeolocation : '');
-    const userKeySet = !!(userOrEnvIp && String(userOrEnvIp).trim());
+    const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
     const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
     // Dev user OR non-dev with the key saved → no modal needed. The
     // existing Phase 10/13 dev-env fallback on the server covers devs;
@@ -19572,14 +19569,15 @@ if (document.readyState === 'loading') {
   }
 
   function fetchUserApiKeys() {
-    // Failure-tolerant: any throw / non-2xx / non-JSON response falls back
-    // to {}. The promise resolution path itself acts as the safety net;
-    // there's no outer try/catch because every failure mode is already
-    // covered by the .catch() and the `res.json && ...` guard.
+    // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys into
+    // `effectiveApiKeys` (dev-priority, user-floor). Prefer it; legacy
+    // `data.apiKeys` is the floor for old backends that haven't shipped
+    // the merge yet. The returned shape stays
+    // `{ openweather, nasa, ipgeolocation, openrouteservice }` on every
+    // path (never `undefined`), so consumers like renderPluginsPanel
+    // can index straight in.
     if (typeof fetch !== 'function') return Promise.resolve({});
     return new Promise(resolve => {
-      // Phase 36 PR-N — prefer the server-merged effectiveApiKeys.
-      // Backward-compat floor for pre-PR-N backends: data.apiKeys.
       fetch('/api/auth/api-keys')
         .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
         .then(data => resolve((data && (data.effectiveApiKeys || data.apiKeys)) || {}))
@@ -20282,10 +20280,13 @@ if (document.readyState === 'loading') {
           }
           return;
         }
-        // Phase 36 PR-N — mirror of Component_Preferences.html:
-        // trust the server's freshly merged effectiveApiKeys for the
-        // runtime view, fall back to the local payload if pre-PR-N
-        // backend.
+        // Phase 36 PR-N — trust the server's freshly merged
+        // `effectiveApiKeys` for the runtime view of
+        // `currentPluginsApiKeys` instead of locally merging the
+        // just-sent payload. Dev users get their .env key back as the
+        // effective runtime key, even if the just-sent
+        // user.apiKeys.<key> is blank. Fall back to the local payload
+        // for pre-PR-N backends.
         window.currentPluginsApiKeys = {
           ...(window.currentPluginsApiKeys || {}),
           ...((data && data.effectiveApiKeys) || payload)
@@ -31643,24 +31644,24 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     fetch('/api/auth/api-keys')
       .then(r => r.json())
       .then(data => {
-        // Phase 10 — read BOTH the user's saved key AND the dev-only
-        // `devEnvKeys.openweather` slot (exposed by GET /api/auth/api-keys
-        // only for isDeveloper sessions, same policy as OPEN_ROUTE_KEY).
-        // The legacy gate `!data.isDeveloper && !data.apiKeys.openweather`
-        // produced a false-positive for any dev whose .env OPENWEATHER_KEY
-        // was set but who hadn't manually entered the key in Preferences —
-        // they'd see "key not set" toast even though the WeatherService.
-        // OpenWeatherMapProvider constructor resolved via the dev fallback.
-        // The mirrored symmetry is: warn only when no source is available
-        // (neither user-saved nor dev-env).
-        const userKeySet = !!(data.apiKeys && typeof data.apiKeys.openweather === 'string' && data.apiKeys.openweather.trim());
-        const devEnvSet = !!(data.isDeveloper && data.devEnvKeys && typeof data.devEnvKeys.openweather === 'string' && data.devEnvKeys.openweather.trim());
+        // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
+        // into `effectiveApiKeys` (dev-priority, user-floor). A single
+        // check here is enough; the legacy split (userKeySet || devEnvSet)
+        // existed because the server didn't do the merge, and any new
+        // consumer would have to know the rule. The merge contract makes
+        // effectiveApiKeys guaranteed-shaped `{ ..., openweather: '' }`
+        // (never undefined) so the trim check below is type-safe even
+        // when both sources are empty.
+        const weatherKeySet = !!(data.effectiveApiKeys && typeof data.effectiveApiKeys.openweather === 'string' && data.effectiveApiKeys.openweather.trim());
         // Phase 12 — gate with a blocking modal in place of the
         // Phase-10 soft-warn toast. Either of the two sources resolves
         // the key — call doRpcCall() and exit. sessionStorage flag
         // prevents the modal from re-gating on every subsequent
         // process() call in the same session.
-        if (userKeySet || devEnvSet) {
+        // Phase 12 gate uses weatherKeySet (post-merge). The devEnvSet
+        // branch is no longer needed because effectiveApiKeys already
+        // encodes the dev .env contribution for isDeveloper sessions.
+        if (weatherKeySet) {
           doRpcCall();
           return;
         }
