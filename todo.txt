@@ -35,10 +35,6 @@ saved locations dialog
 
  
 
-Preferences
-  - correct place of the full screen icon
-  - tint selected group works for
-  - create a segmented control that allow us to switch betweeen a table row view and allow the user to toggle betweem them  (put this segemneted control aside of the search input  component)
 
 
 ⚙️ PACK LIST OPTIMIZER´s
