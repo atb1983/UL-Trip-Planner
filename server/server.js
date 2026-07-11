@@ -1295,6 +1295,19 @@ async function startServer() {
         globalThis[exp] = val;  // visible to any other .mjs file
       }
     }
+// Phase 50 PR-N12.1 — eager warm-up of server-side overpass-discovery.
+// The MIGRATED_FILES loop above handles project-root .mjs files; overpass-discovery.mjs lives in `server/` so it can't ride that loop.
+// Same pattern: import + mirror each named export onto context + globalThis.
+try {
+  const mod = await import('./overpass-discovery.mjs');
+  for (const [exp, val] of Object.entries(mod)) {
+    context[exp] = val;
+    globalThis[exp] = val;
+  }
+} catch (e) {
+  console.error('[Phase 50 PR-N12.1] Failed to eager-load overpass-discovery.mjs:', e.message);
+}
+
 
     // Wire the HtmlService shim to this server.js's renderTemplate().
     // Must be called AFTER renderTemplate is defined (function
@@ -2719,42 +2732,18 @@ async function startServer() {
       globalThis.getGearData = getGearData;
     }
 
-    // 12) fetchNearbyLocations — Phase 25 PR-N safety-net stub. Call
-    //     site: Dialog_SavedLocation.html:1511 in `globalBackgroundLandmarks`,
-    //     invoked with `(cleanLat, cleanLon, false, radius)` →
-    //     (lat:number, lon:number, forceRefresh:boolean, radius:number).
-    //     The bucket-list dialog USES this to drive the "Explore Nearby"
-    //     radar scan — absent a real impl, the scan failed with
-    //     `RPC Method 'fetchNearbyLocations' not found or not allowed`
-    //     (404 from the dispatcher). Returning [] keeps the dialog
-    //     mountable and degrades gracefully (`No new regional highlights
-    //     identified within ${radius/1000}km`) so the user can still
-    //     validate locations, browse saved favourites, and otherwise
-    //     interact with the dialog while the OSM Overpass backend is
-    //     pending. Real impl — an Overpass QL query against
-    //     `around(${radius},${lat},${lon})` filtered by `category`
-    //     (nature/historic/tourist — the dialog-side filter passed
-    //     through globalStartDiscoveryScan but NOT forwarded to the RPC)
-    //     — is deliberately out of scope here; this stub matches the
-    //     Phase 16 getFavoritePlaces precedent and follows the same
-    //     `typeof context.X !== 'function'` guard so a future real
-    //     .mjs impl can override without a server restart.
+        // Phase 50 PR-N12.1 — safety-net stub for fetchNearbyLocations.
+    // The canonical Overpass API client is eager-loaded during startServer();
+    // this stub only fires if that load failed. Returns [] so the consumer
+    // (Dialog_SavedLocation.html) never sees a thrown error.
     if (typeof context.fetchNearbyLocations !== 'function') {
-      // Phase 25 PR-N safety-net stub. Returns [] intentionally so the
-      // dialog's per-card happy-path (highlight newly-added, persist to
-      // localStorage, render card grid) is preserved even with no real
-      // backend. console.warn fires once at install time so it's not
-      // spammed on every scan.
-      console.warn('[Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.');
-      // Phase 25 PR-N: real OSM Overpass backend. Replaces the safety-net
-      // stub (was returning []). See server/overpass-discovery.mjs for
-      // query shape, 6h LRU cache, error handling, and OSM policy
-      // (User-Agent header) compliance details.
-      const { fetchNearbyLocations } = await import('./overpass-discovery.mjs');
-      context.fetchNearbyLocations = fetchNearbyLocations;
-      globalThis.fetchNearbyLocations = fetchNearbyLocations;
+      const fetchNearbyLocationsStub = async (..._args) => {
+        console.error('[Phase 50 PR-N12.1] no-op stub (eager load failed); returning []');
+        return [];
+      };
+      context.fetchNearbyLocations = fetchNearbyLocationsStub;
+      globalThis.fetchNearbyLocations = fetchNearbyLocationsStub;
     }
-
     }
 
 

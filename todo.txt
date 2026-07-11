@@ -7,6 +7,13 @@
 [node] [Phase 25 PR-N] fetchNearbyLocations stub: returning []; implement OSM Overpass backend to surface real landmarks.
 
 
+
+> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N). 127.0.0.1:3000:34758:21
+The resource at “http://127.0.0.1:3000/assets/fonts/Inter-Variable.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. 127.0.0.1:3000
+The resource at “http://127.0.0.1:3000/assets/fonts/Outfit-Variable.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. 127.0.0.1:3000
+
+ncaught SyntaxError: export declarations may only appear at top level of a module 
+
 email
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -16,7 +23,6 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
 
-Uncaught SyntaxError: export declarations may only appear at top level of a module 127.0.0.1:3000:2991:1 export const ApiKeyManager = {
 
 the whole different activities should be a plugin too.  if the plugin is enable we can configure it and hide and show those activities (running, cycling, walking etc) but if the whole plugin is disabled. we don´t need to show the step 2, Select Activity option.  this is for pro users. 
 if the adventure team plugin is disabled we don´t need to ask the for the Adventure Team ⚖️ on the step 2, and the user profile shouldn´t show that option nor the trip component card  etc. we assume the user goes ´solo´ if this plugin is disabled.
