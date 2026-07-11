@@ -5123,14 +5123,19 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
   // LOUD-FAILURE GUARD: if `window.UNSPLASH_ASSETS` is missing, the IIFE
   // would silently degrade — FALLBACK_IMAGES + 5 inner arrays below
   // would resolve to `[]` / `{}`, inspiration cards would render with
-  // `Math.random() * 0` → NaN image URLs. Throw loudly so a mis-configured
-  // build, hot-reload race, or someone-served-the-raw-html-but-forgot-to-
-  // build-it surface as a visible error rather than a silent broken UI.
-  // The pre-PR inline arrays had no such guard because the data lived
-  // in the same script; the SOT indirection introduces a "SOT loaded
-  // after IIFE" timing hole this guard closes.
+  // `Math.random() * 0` → NaN image URLs. Phase 50 PR-N12.1: softened
+  // from `throw new Error(...)` to `console.error(...)` + early return.
+  // A throw here cascades into a global error handler loop on any
+  // load-order race, stale browser cache, or partial-bundle situation
+  // (e.g. dev server serving a half-rebuilt file while Vite watch is
+  // mid-write). The console.error + return degrades the inspiration
+  // card to empty pools — the user sees a single "ideas pool is empty"
+  // toast instead of a JS error storm. The previous throw text is
+  // preserved in the log so the diagnostic message that pointed at
+  // the build pipeline bug is still discoverable via DevTools.
   if (!window.UNSPLASH_ASSETS) {
-    throw new Error('Component_Inspiration: window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`.');
+    console.error('[Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Returning early; inspiration card will render with empty pools.');
+    return;
   }
   // _UAL is the spec-sheet read path; the rest of this IIFE consumes
   // its sub-arrays via the same shape as the original inline arrays.
@@ -29000,7 +29005,46 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
   if (typeof globalHandleGlobalError !== 'function') {
     globalHandleGlobalError = function defensiveGlobalHandleGlobalError(err) {
       try { console.error('[defensive] globalHandleGlobalError stub fired (should be rare):', err); } catch (_) {}
-      try { if (typeof window.globalHandleGlobalError === 'function') window.window.globalHandleGlobalError && window.globalHandleGlobalError(err); } catch (_) {}
+      try { if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err); } catch (_) {}
+    };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `globalDisplayMissionCompletedStatus()` calls in
+  // Client_MissionSetup.html (5 sites: 417, 443, 454, 536, 687) throw
+  // ReferenceError because Vite bundles classic &lt;script> blocks into
+  // IIFE closures, so the `function globalDisplayMissionCompletedStatus()
+  // { ... }` declaration in Client_System.html:466 is closure-local —
+  // only the `window.globalDisplayMissionCompletedStatus = ...`
+  // assignment at line 477 escapes. The bare-name call fires in a
+  // hot path (re-runs on every status-bar refresh), so without this
+  // preinit the cascade loop logs
+  // `[defensive] globalHandleGlobalError stub fired (should be rare)`
+  // continuously in the console. The preinit's bare-name delegate
+  // no-ops if the canonical hasn't loaded yet and passes through once
+  // Client_System.html's window.* assignment runs.
+  if (typeof globalDisplayMissionCompletedStatus !== 'function') {
+    globalDisplayMissionCompletedStatus = function defensiveGlobalDisplayMissionCompletedStatus() {
+      try { if (typeof window.globalDisplayMissionCompletedStatus === 'function') window.globalDisplayMissionCompletedStatus(); } catch (_) {}
+    };
+  }
+
+  // Phase 50 PR-N12.1 defensive pre-init — the bare
+  // `globalUpdateActiveMissionBadgeVisibility()` call in
+  // Client_ResultDisplay.html:281 was throwing ReferenceError in a
+  // cascade (caught by globalHandleGlobalError, which fires the
+  // defensive stub warning). Same Vite-IIFE-closure-scoping root
+  // cause as the globalDisplayMissionCompletedStatus preinit above:
+  // the function is defined in Client_System.html:454 + assigned to
+  // `window.globalUpdateActiveMissionBadgeVisibility` at line 464,
+  // but the bare-name reference at Client_ResultDisplay.html:281
+  // runs in a different IIFE closure and can't see the function
+  // declaration. The preinit's bare-name delegate no-ops if the
+  // canonical hasn't loaded yet and passes through once
+  // Client_System.html's window.* assignment runs.
+  if (typeof globalUpdateActiveMissionBadgeVisibility !== 'function') {
+    globalUpdateActiveMissionBadgeVisibility = function defensiveGlobalUpdateActiveMissionBadgeVisibility() {
+      try { if (typeof window.globalUpdateActiveMissionBadgeVisibility === 'function') window.globalUpdateActiveMissionBadgeVisibility(); } catch (_) {}
     };
   }
 
