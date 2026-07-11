@@ -1,12 +1,12 @@
 - take a look to the structure of the project. name of the files. and give me some suggestions to improve it. I know some filenames are old are they do not reflect the real funcitonality 
-
+- dashboard. trip component card. tooltips need review as some of them are cutoff or behind other elements of the screen
 - audit every single page and see if we can mark them as complete finally
 - audit the json5 files can we improve the calculations or add more information there?
 - create more tests before refactoring those god files
 
 - create a robust sync sytem that ocmbine our cache system with our mongo db. so we can add and remove data offline and if connection is available we can sync it to the server. we need some indictator on the row or dialog that we are syncing Data
 
-
+⚠️ RPC Method 'addGearItemServer' not available on the server runtime
 
  - verify domain (resend)
  - do not allow to sign in without a verified account
@@ -14,6 +14,9 @@
 
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
+
+
+Uncaught SyntaxError: export declarations may only appear at top level of a module 127.0.0.1:3000:2991:1 export const ApiKeyManager = {
 
 
 user profile 

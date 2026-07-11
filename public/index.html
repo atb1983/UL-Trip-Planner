@@ -1790,6 +1790,250 @@ body {
       to { transform: translateY(0); opacity: 1; }
     }
 
+    /* ═══════════ SHARED MODAL COMPONENT (Phase 50) ═══════════
+       Premium gradient chrome for `globalShowSharedModal` callers
+       (Component_GearEditDialog.html + future migrations). The
+       z-index (100050) is set inline in the rendered template so
+       the API contract is visible from the calling code. Mirror
+       verbatim in public/Styles.html (auto-generated static bundle). */
+    .shared-modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 24, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 20px;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      /* API contract: z-index must stay above #webapp-modal-overlay (10002)
+         and floating tooltips (99999). Also set inline in
+         Client_Modals.html:globalRenderSharedModal so the contract
+         survives inline-style stripping refactors. */
+      z-index: 100050;
+    }
+    .shared-modal-overlay[data-open="true"] {
+      opacity: 1;
+    }
+    .shared-modal-card {
+      position: relative;
+      background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 760px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, sans-serif;
+      color: #fff;
+      transform: scale(0.92);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .shared-modal-overlay[data-open="true"] .shared-modal-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+    /* Fullscreen mode — toggled via .fullscreen class on the overlay.
+       Expands the card to viewport-fill so users can work with long
+       forms without the 760px max-width cramping the layout. */
+    .shared-modal-overlay.fullscreen {
+      padding: 0;
+    }
+    .shared-modal-overlay.fullscreen .shared-modal-card {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+    }
+    /* Header row — flex layout: leading (icon + title + save badge)
+       on the left, actions (fullscreen + close) on the right. */
+    .smc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .smc-header-leading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .smc-icon {
+      font-size: 20px;
+      line-height: 1;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .smc-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .smc-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    /* Header buttons (close, fullscreen) — 32x32 transparent buttons
+       with hover bg + color transitions. Close button gets a
+       red-tinted hover state to signal destructive intent. */
+    .smc-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+    .smc-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .smc-btn-close:hover {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+    }
+    /* Body region — scrollable. The inner component decides its own
+       padding (e.g. .edit-modal-card sets padding via the
+       nested-chrome reset). */
+    .smc-body {
+      padding: 20px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+    /* Save indicator slot — sits next to the title. data-state drives
+       the visual variant: idle (hidden), saving (yellow), saved
+       (green, auto-revert 2s), error (red, persistent). */
+    .smc-save-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+    .smc-save-indicator[data-state="saving"] {
+      opacity: 1;
+      background: rgba(241, 196, 15, 0.15);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.3);
+    }
+    .smc-save-indicator[data-state="saved"] {
+      opacity: 1;
+      background: rgba(46, 204, 113, 0.15);
+      color: #2ecc71;
+      border: 1px solid rgba(46, 204, 113, 0.3);
+    }
+    .smc-save-indicator[data-state="error"] {
+      opacity: 1;
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+    }
+    .smc-save-spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(241, 196, 15, 0.3);
+      border-top-color: #f1c40f;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    /* Tour banner — dismissable single-tip rendered above the body.
+       Dismissal is a localStorage sentinel so the user sees the
+       banner once per id and never again. */
+    .smc-tour-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(162, 155, 254, 0.05);
+      border: 1px solid rgba(162, 155, 254, 0.15);
+      border-left: 4px solid #a29bfe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .smc-tour-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .smc-tour-text {
+      flex: 1;
+    }
+    .smc-tour-dismiss {
+      background: rgba(162, 155, 254, 0.15);
+      border: 1px solid rgba(162, 155, 254, 0.3);
+      color: #a29bfe;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      font-family: inherit;
+      margin: 0;
+      width: auto;
+      height: auto;
+    }
+    .smc-tour-dismiss:hover {
+      background: rgba(162, 155, 254, 0.25);
+      border-color: rgba(162, 155, 254, 0.5);
+    }
+
     .option-opt, .duration-opt {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -3868,13 +4112,13 @@ window.globalRenderSetupStepper = globalRenderSetupStepper;
 
   /* Missing-API-key warnings container — let children render their own
      backgrounds but ensure the gap is consistent. */
-  #dashboard-api-warnings {
-    margin: 18px auto 0 auto;
-    max-width: 480px;
-    display: none;
-    flex-direction: column;
-    gap: 10px;
-  }
+#dashboard-api-warnings {
+  margin: 18px auto 10px auto; /* Changed the 3rd value from 0 to 10px */
+  max-width: 480px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
 
   /* Active mission summary card — JS-generated content, so we only set
      outer card chrome here to keep it on-theme without rewriting the
@@ -10035,10 +10279,25 @@ window.PluginKeyAvailability = (function () {
       + "    if (link) link.classList.add('active');"
       + "  }"
       + "} else {"
-      + "  if (window.globalCloseWebAppModal) window.globalCloseWebAppModal();"
-      + "  setTimeout(function(){"
-      + "    if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys');"
-      + "  }, 60);"
+      // Open-then-close (NOT close-then-setTimeout). This handler is
+      // invoked from BOTH a parent-resident badge (dashboard cards,
+      // plugin tiles, PluginsPresenter catalog chip) AND an iframe-
+      // resident badge (the FAVOURITE LOCATIONS banner inside
+      // Dialog_SavedLocation.html's srcdoc modal). When the click fires
+      // from inside the saved dialog iframe, the synchronous close
+      // tears down the iframe's `window` and any `setTimeout` callback
+      // scheduled on it dies before the parent-side Preferences modal
+      // can mount → silent no-op. Mount Preferences on the parent
+      // overlay FIRST so it survives the iframe tear-down. Scope via
+      // `window.parent || window` so the same handler string works in
+      // BOTH contexts: from a parent-resident badge, `window.parent`
+      // is undefined and we fall through to `window`; from an iframe-
+      // resident badge, `window.parent` is the parent window and we
+      // use it. Same open-then-close reorder proven in
+      // Dialog_SavedLocation.html `_renderInAppMapBtn`.
+      + "  var w = (window.parent && window.parent.globalOpenPreferencesModal) ? window.parent : window;"
+      + "  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
+      + "  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
       + "}";
   }
   // NOTE: getBadgeClickHandler is intentionally NOT exposed on `window`
@@ -14176,6 +14435,53 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
   <style>
   /* Scoped styles for the Edit Gear Item dialog.
      All selectors are prefixed with .edit-modal-card to prevent global leakage. */
+
+  /* ═══════════ NESTED CHROME RESET (Phase 50 PR-N) ═══════════
+     When this component is mounted via `globalShowSharedModal` (Phase 50
+     proof-of-concept migration), `.edit-modal-card` nests under
+     `.shared-modal-card > .smc-body`. The outer `.shared-modal-card`
+     already provides the premium gradient chrome (background, border,
+     760px width, 16px border-radius, padding, box-shadow, scale-in
+     transform + transition, max-height). Without this reset, the inner
+     card re-applies the same chrome and we get a double-up: a 760px box
+     inside a 760px box, gradient stacked on gradient, two nested
+     rounded frames.
+
+     The selector specificity (`.shared-modal-card .smc-body > .edit-modal-card`)
+     is high enough to override any inline style on `.edit-modal-card`
+     except `style="..."` attributes set directly. Quick-Edit uses
+     `style="width:100%;max-width:none"` on its inner card — keep that
+     inline so Quick-Edit's narrower footprint remains deliberate if a
+     future caller wants to constrain it via inline width.
+
+     What we keep: the *flex-column container* behaviour (`display:flex;
+     flex-direction:column; overflow:hidden; font-family`). The wizard
+     step panels + form + footer rely on this layout, and
+     `.shared-modal-card .smc-body` is itself a (non-scrolling) flex
+     column — so the inner card just adds ONE MORE scroll container
+     bound to `.emc-wizard-panel.active` (overflow-y:auto). That nested
+     scrollbar is correct: it scopes the wizard scroll to a known
+     container, while the outer shared-modal-card scrolls as a fallback
+     for forms taller than 90vh. */
+  .shared-modal-card .smc-body > .edit-modal-card {
+    background: none;
+    border: none;
+    box-shadow: none;
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+    padding: 0;
+    max-height: none;
+    transform: none;
+    transition: none;
+    /* Keep — shape the wizard layout: */
+    display: flex;
+    flex-direction: column;
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    box-sizing: border-box;
+    color: #fff;
+  }
   .edit-modal-card {
     background: linear-gradient(135deg, #131a35 0%, #0b0f19 100%);
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -14442,45 +14748,47 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
    */
 
   /**
-   * Phase 43 PR-N — Activate a FocusTrap on the gear-edit modal so it climbs
-   * to the top of the FocusTrap LIFO stack. Without this, a parent modal's
-   * already-active trap (e.g. All Gear Manager) yanks focus back from this
-   * modal's inputs via its capture-phase focusin listener, blocking typing.
-   * The console.warn calls surface the silent-failure modes that hid this
-   * bug originally — anyone seeing typing regress can find the root cause
-   * in DevTools without bisecting the code.
+   * ═══════════ Phase 50 PR-N — FocusTrap shims ═══════════
+   * PRE-MIGRATION RECAP (Phase 43 PR-N): these helpers installed a per-modal
+   * FocusTrap so the gear-edit dialog could climb to the top of the FocusTrap
+   * LIFO stack. Without it, a parent modal's already-active trap (e.g. All
+   * Gear Manager) yanked focus from this modal's inputs via its
+   * capture-phase focusin listener, blocking typing. The console.warn calls
+   * surfaced the silent-failure modes for DevTools debugging.
    *
-   * Defined on `window` to match this file's `window.foo = function...` pattern
-   * so readers don't assume false privacy. The once-per-session flags prevent
-   * log spam when `focus-trap.mjs` genuinely fails to load (50 modal opens
-   * would otherwise emit 50 identical warnings).
+   * POST-MIGRATION (Phase 50 PR-N): now both modals mount through
+   * `globalShowSharedModal`, which handles focus-trap activation,
+   * LIFO-stack insert, and release-on-close automatically (see
+   * Client_Modals.html's `globalShowSharedModal` / `globalCloseSharedModal`).
+   * Calling the trap helpers here would create a duplicate trap instance
+   * keyed off the SHARED overlay element, racing the shared-modal API's own
+   * `overlay.__focusTrap` for control on every focusin event. That race
+   * would manifest as: (a) double console.warn spam from this file's
+   * missing-warn flag colliding with shared-modal's; (b) focus stealing
+   * where shared-modal's trap activates AFTER our trap's already-active
+   * listener claims the input; (c) an extra deactivate() on close that
+   * runs against the SAME trap reference — harmless but wasteful.
+   *
+   * Solution: keep the function names on `window` so any historical
+   * external caller (none currently, but Phase 43 PR-N rollout notes
+   * mention a future auto-installer in Dialog.html) doesn't trip a
+   * "function undefined" error, but make them true no-ops. The block
+   * comment above is preserved verbatim for archeology so anyone reading
+   * git blame can trace the migration rationale without bisecting the
+   * Phase 43 PR-N patch.
+   *
+   * The once-per-session console.warn flags (`_phase43FocusTrapMissingWarned`,
+   * `_phase43FocusTrapActivateFailedWarned`) are also intentionally kept
+   * dormant — with no work to do, the warnings would never fire. They're
+   * harmless dead state and keep the symbol surface stable for any
+   * subsequent re-introduction if the migration is ever undone.
    */
-  window._setupGearModalFocusTrap = function (overlay) {
-    if (!overlay || overlay.__focusTrap) return;
-    try {
-      if (typeof window.FocusTrap === 'function') {
-        overlay.__focusTrap = new window.FocusTrap(overlay);
-        overlay.__focusTrap.activate();
-      } else if (!window._phase43FocusTrapMissingWarned) {
-        window._phase43FocusTrapMissingWarned = true;
-        // focus-trap.mjs is an ESM module; on rare async loads it may not
-        // be ready when this modal opens. Surface once so future regressions
-        // are debuggable instead of silently broken.
-        console.warn('[gear-modal] FocusTrap not loaded — focus-conflict may reappear on parent modal');
-      }
-    } catch (e) {
-      if (!window._phase43FocusTrapActivateFailedWarned) {
-        window._phase43FocusTrapActivateFailedWarned = true;
-        console.warn('[gear-modal] FocusTrap activate failed; typing may regress', e);
-      }
-    }
+  window._setupGearModalFocusTrap = function (_overlay) {
+    // No-op: shared-modal API handles focus-trap activation.
   };
 
-  /** Phase 43 PR-N — Pop the FocusTrap and restore parent control. */
-  window._releaseGearModalFocusTrap = function (overlay) {
-    if (!overlay || !overlay.__focusTrap) return;
-    try { overlay.__focusTrap.deactivate(); } catch (_e) { /* already detached */ }
-    delete overlay.__focusTrap;
+  window._releaseGearModalFocusTrap = function (_overlay) {
+    // No-op: shared-modal API handles focus-trap release on close.
   };
   const GEAR_EDIT_CATEGORIES = [
     "Active Layer (Moving) 🏃",
@@ -14899,25 +15207,33 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const currentBestForActivity = itemData.bestForActivity || 'any';
     const currentWeightType = parseInt(itemData.weightType || '0', 10);
 
-    const doc = window.globalGetActiveDocument();
+    // Component_AllGearManager is lazy-loaded — its globalGetActiveDocument
+    // may not exist on the cold path (first Add click before fragment is
+    // cached). Fall back through parent.document (iframe case) to current
+    // document. Mirrors the Quick Edit guard.
+    const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || (window.parent && window.parent.document) || document;
 
-    // Gather unique brands, categories and tags for autocompletion
+    // Gather unique brands, categories and tags for autocompletion. The
+    // `if (doc)` guard that used to wrap this block was removed in
+    // Phase 50 PR-N — the previous `const doc = window.globalGetActiveDocument()`
+    // line above was upgraded to a defensive fallback chain that ALWAYS
+    // resolves to a truthy document (window.parent.document or document).
+    // The guard became dead code, and the simpler unconditional gather is
+    // easier to read.
     const brandsSet = new Set();
     const categoriesSet = new Set();
     const tagsSet = new Set();
-    if (doc) {
-      const allRows = doc.querySelectorAll('.agm-gear-row');
-      allRows.forEach(r => {
-        const b = r.querySelector('.badge-brand')?.textContent?.trim();
-        const c = r.querySelector('.badge-category')?.textContent?.trim();
-        if (b && b !== '-') brandsSet.add(b);
-        if (c && c !== '-') categoriesSet.add(c);
-        try {
-          const rowTags = JSON.parse(r.getAttribute('data-tags') || '[]');
-          rowTags.forEach(t => { if (t) tagsSet.add(t); });
-        } catch (e) { }
-      });
-    }
+    const allRows = doc.querySelectorAll('.agm-gear-row');
+    allRows.forEach(r => {
+      const b = r.querySelector('.badge-brand')?.textContent?.trim();
+      const c = r.querySelector('.badge-category')?.textContent?.trim();
+      if (b && b !== '-') brandsSet.add(b);
+      if (c && c !== '-') categoriesSet.add(c);
+      try {
+        const rowTags = JSON.parse(r.getAttribute('data-tags') || '[]');
+        rowTags.forEach(t => { if (t) tagsSet.add(t); });
+      } catch (e) { }
+    });
     window._allAvailableGearTags = tagsSet;
 
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
@@ -14936,39 +15252,34 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
 
     const topDoc = window.parent?.document || document;
-    let overlay = topDoc.getElementById('gear-edit-modal-overlay');
-    if (overlay) overlay.remove();
 
-    overlay = topDoc.createElement('div');
-    overlay.id = 'gear-edit-modal-overlay';
-    overlay.style.position = 'fixed';
-    overlay.style.top = '0';
-    overlay.style.left = '0';
-    overlay.style.width = '100vw';
-    overlay.style.height = '100vh';
-    overlay.style.backgroundColor = 'rgba(8, 12, 24, 0.75)';
-    overlay.style.zIndex = '99999';
-    overlay.style.display = 'flex';
-    overlay.style.alignItems = 'center';
-    overlay.style.justifyContent = 'center';
-    overlay.style.backdropFilter = 'blur(20px)';
-    overlay.style.transition = 'opacity 0.3s ease';
-    overlay.style.opacity = '0';
-    overlay.style.pointerEvents = 'none';
+    // (Overlay element creation moved into globalShowSharedModal below — it
+    //  appends to topDoc.body with z-index 99999, backdrop-filter blur(20px),
+    //  fade-in [data-open] CSS animation, focus-trap activation, ESC LIFO
+    //  handling, save-indicator slot, fullscreen toggle, and the X chip.
+    //  See Client_Modals:globalShowSharedModal for the canonical mount.
+    //  Historical Phase 43 PR-N `let overlay = ...; overlay.remove()`
+    //  idempotent-reopen guard is now redundant — globalShowSharedModal's
+    //  `prior = topDoc.getElementById(id); if (prior) { ...; prior.remove(); }`
+    //  performs the same dedup BEFORE creating the new overlay.)
 
     const inputStyle = `background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit;`;
     const selectStyle = `background: rgba(0,0,0,0.35) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center; background-size: 12px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 24px 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 42px; font-family: inherit; cursor: pointer; box-sizing: border-box;`;
     const inputFocusEvents = `onfocus="this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';" onblur="this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)';"`;
 
-    overlay.innerHTML = `
-      <div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="emc-title">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px;">
-          <h3 id="emc-title" style="margin: 0; font-size: 20px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">
-            ${itemData.name ? '✏️ Edit Gear Item' : '➕ Create New Gear Item'}
-          </h3>
-          <button type="button" class="emc-close-chip" aria-label="Close dialog" title="Close (Esc)">&times;</button>
-        </div>
-
+    // Inner body — rendered inside .shared-modal-card > .smc-body when
+    // handed to globalShowSharedModal below. The previous h3 title + close
+    // chip header row inside `<div class="edit-modal-card">` is intentionally
+    // absent: the shared modal renders BOTH via `.smc-header` (icon + title +
+    // save indicator + optional fullscreen + X), and adding them here would
+    // double the title bar + double the close button. The `<style>` block at
+    // the top of this file overrides the `.edit-modal-card` premium chrome
+    // (gradient / border / 760px / 16px radius / padding / box-shadow /
+    // transform / scale-in transition) when nested under
+    // `.shared-modal-card .smc-body`, so this inner div is just a
+    // flex-column container shaping the wizard steps + form + footer.
+    const bodyHtml = `
+      <div class="edit-modal-card">
         <!-- ============ WIZARD STEP INDICATOR ============ -->
         <div class="emc-wizard-steps">
           <div class="emc-wizard-step" onclick="window.globalGoToGearWizardStep(1)">
@@ -15125,25 +15436,26 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       </div>
     `;
 
-    // Wire up: close chip, ESC, backdrop click, form submit, auto-detect auto-form
-    const card = overlay.querySelector('.edit-modal-card');
-    const closeChip = overlay.querySelector('.emc-close-chip');
-    if (closeChip) closeChip.onclick = () => window.globalCloseEditGearModal();
-
-    overlay.onclick = function (e) {
-      if (e.target === overlay) {
-        window.globalCloseEditGearModal();
-      }
-    };
-
-    const escHandler = (e) => {
-      if (e.key === 'Escape') {
-        window.globalCloseEditGearModal();
-        topDoc.removeEventListener('keydown', escHandler);
-      }
-    };
-    topDoc.addEventListener('keydown', escHandler);
-
+    // Mount via shared-modal API. Handles ESC LIFO, backdrop click closure,
+    // focus-trap activation, X button, fullscreen toggle, fade-in CSS
+    // animation (scale(0.92) → scale(1) via .shared-modal-overlay
+    // [data-open="true"] toggle), save indicator badge wiring
+    // (data-smc-save-id="<id>"), and iframe-safe topDoc.body.appendChild.
+    // Returns the overlay element but we don't need to mutate it here —
+    // globalSetModalSaveState('gear-edit-modal-overlay', ...) is the
+    // canonical way to update save progress from the save path.
+    const __gearEditTitle = itemData.name ? '✏️ Edit Gear Item' : '➕ Create New Gear Item';
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[GearEdit] FATAL: window.globalShowSharedModal is NOT a function! Client_Modals.html may not have loaded yet. Aborting gear-edit modal mount.');
+      return;
+    }
+    window.globalShowSharedModal({
+      id: 'gear-edit-modal-overlay',
+      icon: '✨',
+      title: __gearEditTitle,
+      fullscreen: true,
+      bodyHtml: bodyHtml
+    });
     // Form submit: validate then save. Enter on steps 1-2 advances; Enter on step 3 saves.
     const form = topDoc.getElementById('gear-edit-form');
     if (form) {
@@ -15169,20 +15481,24 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       });
     }
 
-    topDoc.body.appendChild(overlay);
-    _setupGearModalFocusTrap(overlay);
-
-    // Respect dismissed hint preference
+    // Respect dismissed hint preference (legacy localStorage key from
+    // before the migration — still honoured here so users who dismissed
+    // the hint on the previous version don't see it again).
     if (typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('emc-hint-dismissed') === '1') {
       const hint = topDoc.getElementById('emc-wizard-hint');
       if (hint) hint.style.display = 'none';
     }
 
-    // Render tags
+    // Render tags + initial save-button state.
     window.globalRenderEditGearTags();
     window.globalUpdateEditGearSaveButton();
 
-    // Auto-focus first input and select content (small delay so transition kicks in cleanly)
+    // Auto-focus the name input (the canonical primary field of this dialog).
+    // 100ms delay so the shared-modal's CSS scale-in transition doesn't
+    // steal focus mid-flight. The shared modal API ALSO runs a generic
+    // first-focusable.focus() 60ms after mount; our explicit retargeting
+    // runs AFTER that, ensuring the name input (not whichever generic
+    // input landed) is the focused element + setting selection range.
     setTimeout(() => {
       const nameInput = topDoc.getElementById('edit-gear-name');
       if (nameInput) {
@@ -15194,26 +15510,22 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         }
       }
     }, 100);
-
-    // Trigger transitions
-    setTimeout(() => {
-      overlay.style.opacity = '1';
-      overlay.style.pointerEvents = 'auto';
-      if (card) card.style.transform = 'scale(1)';
-    }, 20);
+    // (No more fade-in setTimeout — the shared-modal card animates via the
+    //  CSS `[data-open="true"]` trigger transitioning `.shared-modal-card`
+    //  from `scale(0.92)` to `scale(1)`, which fires once when
+    //  globalShowSharedModal writes the overlay to topDoc.body.)
   };
 
   /**
-   * Closes the modal with the standard fade-out.
+   * Closes the Edit Gear modal. 1-line alias for `globalCloseSharedModal` —
+   * handles fade-out, focus-trap release, LIFO-stack splice, and DOM
+   * cleanup automatically. Kept as a separate function so existing ~10
+   * callers in the codebase (refs in save success / failure paths,
+   * dialog close chrome, gear grid refresh triggers, ESC handlers) don't
+   * need to know about the shared-modal id namespace.
    */
   window.globalCloseEditGearModal = function () {
-    const topDoc = window.parent?.document || document;
-    const overlay = topDoc.getElementById('gear-edit-modal-overlay');
-    if (!overlay) return;
-    _releaseGearModalFocusTrap(overlay);
-    overlay.style.opacity = '0';
-    overlay.style.pointerEvents = 'none';
-    setTimeout(() => overlay.remove(), 300);
+    window.globalCloseSharedModal('gear-edit-modal-overlay');
   };
 
   /**
@@ -15256,6 +15568,16 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
 
     if (saveBtn) saveBtn.disabled = true;
     if (saveLabel) saveLabel.innerHTML = '<span class="spinner-ring" style="display:inline-block;width:12px;height:12px;border-width:2px;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 4px 0 0;vertical-align:middle;"></span>Saving…';
+    // Mirror the inline save button's spinner to the shared-modal-card's
+    // `.smc-save-indicator[data-smc-save-id="gear-edit-modal-overlay"]` slot.
+    // The badge (yellow 'SAVING…' on the left side of the title row) is the
+    // title-area feedback; the button spinner is the click-target feedback.
+    // Both are visible simultaneously during the round-trip — belt-and-braces
+    // is acceptable here because the user clicks the button but their eyes
+    // scan the title area first.
+    if (typeof window.globalSetModalSaveState === 'function') {
+      window.globalSetModalSaveState('gear-edit-modal-overlay', 'saving');
+    }
 
     const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
     const listTitle = window._editingGearItemData?.listTitle || '';
@@ -15299,6 +15621,14 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     };
 
     const handleSuccess = () => {
+      // Brief green 'SAVED ✓' badge flicker before close. globalSetModalSaveState
+      // auto-reverts to idle after 2s but the modal closes via
+      // globalCloseSharedModal in ~320ms, so the user sees the green tick
+      // during the entire fade-out — strong confirmation signal that the
+      // write succeeded before the modal disappears.
+      if (typeof window.globalSetModalSaveState === 'function') {
+        window.globalSetModalSaveState('gear-edit-modal-overlay', 'saved');
+      }
       window.globalCloseEditGearModal();
       if (typeof window._onEditGearSaveCallback === 'function') {
         window._onEditGearSaveCallback(updatedItem);
@@ -15308,6 +15638,15 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const handleFailure = (err) => {
       restoreSaveButton();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      // Mirror the error to the shared-modal-card's save-indicator slot (persistent
+      // red '⚠ SAVE FAILED' badge next to the title — stays until the next
+      // setState call). The inline `#emc-save-err` strip in the footer is kept
+      // alongside it because long error messages (network errors with stack
+      // traces) wrap differently than the tag-line badge — the badge is the
+      // at-a-glance cue, the strip is the detail.
+      if (typeof window.globalSetModalSaveState === 'function') {
+        window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
+      }
       // Inline error stylised via inline message strip rather than native alert()
       const footer = topDoc.querySelector('.edit-modal-card .emc-footer');
       if (footer) {
@@ -15354,18 +15693,19 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
 
     const doc = (typeof window.globalGetActiveDocument === 'function' && window.globalGetActiveDocument()) || document;
 
-    // Brand + category autocomplete gather (same logic as the wizard)
+    // Brand + category autocomplete gather (same logic as the wizard).
+    // The `if (doc) { ... }` wrapper was removed in Phase 50 PR-N — the
+    // `const doc = ...` line above falls back to `document` when the
+    // helper is undefined, so doc is always truthy.
     const brandsSet = new Set();
     const categoriesSet = new Set();
-    if (doc) {
-      const allRows = doc.querySelectorAll('.agm-gear-row');
-      allRows.forEach(r => {
-        const b = r.querySelector('.badge-brand')?.textContent?.trim();
-        const c = r.querySelector('.badge-category')?.textContent?.trim();
-        if (b && b !== '-') brandsSet.add(b);
-        if (c && c !== '-') categoriesSet.add(c);
-      });
-    }
+    const allRows = doc.querySelectorAll('.agm-gear-row');
+    allRows.forEach(r => {
+      const b = r.querySelector('.badge-brand')?.textContent?.trim();
+      const c = r.querySelector('.badge-category')?.textContent?.trim();
+      if (b && b !== '-') brandsSet.add(b);
+      if (c && c !== '-') categoriesSet.add(c);
+    });
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => '<option value="' + b.replace(/"/g, '&quot;') + '">').join('');
     const categoryDatalistOptions = Array.from(categoriesSet).sort().map(c => '<option value="' + c.replace(/"/g, '&quot;') + '">').join('');
 
@@ -15380,33 +15720,40 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     }
 
     const inputStyle = 'background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 0 12px; color: #fff; font-size: 13px; outline: none; transition: all 0.25s ease; height: 42px; box-sizing: border-box; font-family: inherit; width: 100%;';
-    const focusEvents = "onfocus=\"this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';\" onblur=\"this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35);\"";
+    const focusEvents = "onfocus=\"this.style.borderColor='#3498db'; this.style.boxShadow='0 0 8px rgba(52,152,219,0.3)'; this.style.background='rgba(0,0,0,0.5)';\" onblur=\"this.style.borderColor='rgba(255,255,255,0.1)'; this.style.boxShadow='none'; this.style.background='rgba(0,0,0,0.35)'\"";
 
     const topDoc = window.parent?.document || document;
-    let overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
-    if (overlay) overlay.remove();
 
-    overlay = topDoc.createElement('div');
-    overlay.id = 'gear-quick-edit-modal-overlay';
-    overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(8, 12, 24, 0.75); z-index: 99999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(20px); transition: opacity 0.3s ease; opacity: 0; pointer-events: none;';
+    // (Overlay element creation moved into globalShowSharedModal below — it
+    //  appends to topDoc.body with z-index 99999, backdrop-filter blur(20px),
+    //  fade-in [data-open] CSS animation, focus-trap activation, ESC LIFO
+    //  handling, save-indicator slot, fullscreen toggle, and the X chip.
+    //  See Client_Modals:globalShowSharedModal for the canonical mount.
+    //  Historical Phase 43 PR-N `let overlay = ...; overlay.remove()`
+    //  idempotent-reopen guard is now redundant — globalShowSharedModal's
+    //  `prior = topDoc.getElementById(id); if (prior) { ...; prior.remove(); }`
+    //  performs the same dedup BEFORE creating the new overlay.)
 
-    overlay.innerHTML = ''
-      + '<div class="edit-modal-card" role="dialog" aria-modal="true" aria-labelledby="qem-title" style="width: 560px; max-width: 95vw; max-height: 90vh;">'
-      +   '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px;">'
-      +     '<h3 id="qem-title" style="margin: 0; font-size: 18px; font-weight: 700; background: linear-gradient(90deg, #ffffff 0%, #a5b4fc 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: flex; align-items: center; gap: 8px;">'
-      +       '⚡ ' + (itemData.name ? 'Quick Edit' : 'New Gear Item')
-      +     '</h3>'
-      +     '<div style="display: flex; gap: 6px; align-items: center;">'
-      +       '<button type="button" class="emc-wizard-nav-btn primary" id="qem-upgrade-full" title="Open full editor with all fields" style="padding: 6px 12px; font-size: 11px;">⚙️ Full Editor</button>'
-      +       '<button type="button" class="emc-close-chip" aria-label="Close" title="Close (Esc)">&times;</button>'
-      +     '</div>'
-      +   '</div>'
+    // Inner body — rendered inside .shared-modal-card > .smc-body. The
+    // previous h3+close-chip header row is dropped (shared-modal-card's
+    // .smc-header handles title + X). The "⚙️ Full Editor" upgrade button
+    // is preserved by relocating it INSIDE the form at the top — the
+    // upgrade-to-full-wizard affordance is unique to Quick Edit so we
+    // don't want to lose it. The inline `width: 560px` overlay on
+    // .edit-modal-card is dropped: the nested-chrome CSS reset (see
+    // <style> at the top of this file) gives the inner card `width:100%`
+    // by default, which fits comfortably inside the 760px shared-modal-card.
+    const bodyHtml = ''
+      + '<div class="edit-modal-card">'
       +   '<form id="qem-form" style="display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0;">'
+      +     '<div style="display: flex; justify-content: flex-end; margin-bottom: -4px;">'
+      +       '<button type="button" class="emc-wizard-nav-btn primary" id="qem-upgrade-full" title="Open full editor with all fields" style="padding: 6px 12px; font-size: 11px; margin: 0;">⚙️ Full Editor</button>'
+      +     '</div>'
       +     '<datalist id="qem-brand-suggestions">' + brandDatalistOptions + '</datalist>'
       +     '<datalist id="qem-category-suggestions">' + categoryDatalistOptions + '</datalist>'
       +     '<div style="display: flex; flex-direction: column; gap: 4px;">'
       +       '<label for="qem-name" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">'
-      +         '🏷️ Item Name <span style="color: #ff7675;">*</span>'
+      +         '<span aria-hidden="true">🏷️</span> Item Name <span style="color: #ff7675;">*</span>'
       +       '</label>'
       +       '<div style="display: flex; gap: 6px; align-items: center;">'
       +         '<input type="text" id="qem-name" value="' + currentName.replace(/"/g, '&quot;') + '" required placeholder="e.g. Therm-a-Rest NeoAir XLite" style="' + inputStyle + ' flex: 1;" ' + focusEvents + ' oninput="window._gearFieldsTouched = true; window.globalUpdateQuickEditSaveButton();">'
@@ -15454,8 +15801,28 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       +   '</div>'
       + '</div>';
 
-    // Wire weight-type segmented control
-    const qwtButtons = overlay.querySelectorAll('.qwt-btn');
+    // Mount via shared-modal API. Handles ESC LIFO, backdrop click closure,
+    // focus-trap activation, X button, fade-in CSS animation (scale(0.92)
+    // → scale(1) via .shared-modal-overlay [data-open="true"]), save
+    // indicator badge wiring (data-smc-save-id), and iframe-safe
+    // topDoc.body.appendChild. NOT requesting fullscreen here — Quick Edit's
+    // narrower 5-field footprint fits comfortably in the default 760px
+    // shared-modal-card without entering fullscreen mode.
+    const __qemTitle = itemData.name ? '⚡ Quick Edit' : '➕ New Gear Item';
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[GearEdit] FATAL: window.globalShowSharedModal is NOT a function! Client_Modals.html may not have loaded yet. Aborting gear-quick-edit modal mount.');
+      return;
+    }
+    window.globalShowSharedModal({
+      id: 'gear-quick-edit-modal-overlay',
+      icon: '⚡',
+      title: __qemTitle,
+      bodyHtml: bodyHtml
+    });
+    // Wire weight-type segmented control (.qwt-btn elements are scoped
+    // inside .edit-modal-card → .smc-body → .shared-modal-card, so the
+    // topDoc query is unambiguous given the id-namespace contract).
+    const qwtButtons = topDoc.querySelectorAll('.qwt-btn');
     qwtButtons.forEach(btn => {
       btn.onclick = function () {
         const val = parseInt(btn.getAttribute('data-qwt'), 10);
@@ -15465,26 +15832,17 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         window._gearFieldsTouched = true;
       };
     });
-    const initialActive = overlay.querySelector('.qwt-btn[data-qwt="' + currentWeightType + '"]');
+    const initialActive = topDoc.querySelector('.qwt-btn[data-qwt="' + currentWeightType + '"]');
     if (initialActive) initialActive.classList.add('active');
 
-    const closeChip = overlay.querySelector('.emc-close-chip');
-    if (closeChip) closeChip.onclick = function () { window.globalCloseQuickEditGearModal(); };
-
-    const cancelBtn = overlay.querySelector('#qem-cancel-btn');
+    // Cancel button — closes the modal. (X button in shared-modal header
+    // handles ESC + click-on-card-outside, so no per-element close listener
+    // needed here for the previously-inline emc-close-chip — that chip
+    // was removed when we dropped the in-body header row.)
+    const cancelBtn = topDoc.querySelector('#qem-cancel-btn');
     if (cancelBtn) cancelBtn.onclick = function () { window.globalCloseQuickEditGearModal(); };
 
-    overlay.onclick = function (e) { if (e.target === overlay) window.globalCloseQuickEditGearModal(); };
-
-    const escHandler = function (e) {
-      if (e.key === 'Escape') {
-        window.globalCloseQuickEditGearModal();
-        topDoc.removeEventListener('keydown', escHandler);
-      }
-    };
-    topDoc.addEventListener('keydown', escHandler);
-
-    const upgradeBtn = overlay.querySelector('#qem-upgrade-full');
+    const upgradeBtn = topDoc.querySelector('#qem-upgrade-full');
     if (upgradeBtn) upgradeBtn.onclick = function () {
       // Snapshot the user's Quick-mode edits into _editingGearItemData BEFORE closing
       // so the wizard opens with the in-progress values rather than the original snapshot.
@@ -15508,9 +15866,10 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     };
 
     // Wand → auto-detect
-    const wandBtn = overlay.querySelector('#qem-wand-btn');
+    const wandBtn = topDoc.querySelector('#qem-wand-btn');
     if (wandBtn) wandBtn.onclick = function () { window.globalQuickAutoRecommend(); };
 
+    // Form submit + Enter key on inputs → save
     const form = topDoc.getElementById('qem-form');
     if (form) {
       form.addEventListener('submit', function (e) { e.preventDefault(); window.globalSaveQuickGearEdit(); });
@@ -15522,14 +15881,11 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
       });
     }
 
-    topDoc.body.appendChild(overlay);
-    _setupGearModalFocusTrap(overlay);
-    setTimeout(function () {
-      overlay.style.opacity = '1';
-      overlay.style.pointerEvents = 'auto';
-      const card = overlay.querySelector('.edit-modal-card');
-      if (card) card.style.transform = 'scale(1)';
-    }, 20);
+    // Auto-focus the name input. 150ms delay (slightly longer than the
+    // wizard's 100ms) gives the shared modal's CSS scale-in transition
+    // a chance to settle before focus lands, ensuring setSelectionRange
+    // works consistently on Safari/iOS which occasionally drops the
+    // selection during animation.
     setTimeout(function () {
       const nameInput = topDoc.getElementById('qem-name');
       if (nameInput) {
@@ -15540,6 +15896,8 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
         }
       }
     }, 150);
+    // (No more manual overlay.appendChild + focus-trap setup + fade-in
+    //  setTimeout — globalShowSharedModal handles all three.)
 
     window.globalUpdateQuickEditSaveButton();
   };
@@ -15599,6 +15957,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     }
     if (saveErr) { saveErr.style.display = 'none'; saveErr.textContent = ''; }
     if (saveErrSpacer) saveErrSpacer.style.display = 'block';
+    // Mirror the inline save button's spinner state onto the shared-modal-card's
+    // `.smc-save-indicator[data-smc-save-id="gear-quick-edit-modal-overlay"]`
+    // slot. Yellow 'SAVING…' badge visible for the duration of the round-trip.
+    if (typeof window.globalSetModalSaveState === 'function') {
+      window.globalSetModalSaveState('gear-quick-edit-modal-overlay', 'saving');
+    }
 
     const originalName = window._editingGearItemData?.originalName || window._editingGearItemData?.name || '';
     const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && localStorage.getItem('agm-weight-unit')) || 'g';
@@ -15636,6 +16000,12 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     };
 
     const handleSuccess = function () {
+      // Brief green 'SAVED ✓' badge flicker before close — user sees confirmation
+      // feedback during the 320ms fade-out. globalSetModalSaveState would
+      // auto-revert to idle at 2s but the modal closes well before that.
+      if (typeof window.globalSetModalSaveState === 'function') {
+        window.globalSetModalSaveState('gear-quick-edit-modal-overlay', 'saved');
+      }
       window.globalCloseQuickEditGearModal();
       if (typeof window._onEditGearSaveCallback === 'function') {
         window._onEditGearSaveCallback(updatedItem);
@@ -15645,6 +16015,13 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     const handleFailure = function (err) {
       restoreBtn();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      // Mirror error to the shared-modal-card's save-indicator slot (persistent
+      // red '⚠ SAVE FAILED' badge stays until next setState call). The inline
+      // #qem-save-err strip in the footer is kept alongside it for long-
+      // message wrapping support.
+      if (typeof window.globalSetModalSaveState === 'function') {
+        window.globalSetModalSaveState('gear-quick-edit-modal-overlay', 'error');
+      }
       if (saveErr) {
         saveErr.style.display = 'block';
         saveErr.style.flex = '1';
@@ -15668,14 +16045,15 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     }
   };
 
+  /**
+   * Closes the Quick Edit modal. 1-line alias for `globalCloseSharedModal` —
+   * handles fade-out, focus-trap release, LIFO-stack splice, and DOM
+   * cleanup automatically. Kept as a separate function so the Quick Edit's
+   * cancel button, success path, and upgrade-trigger paths don't need to
+   * know about the shared-modal id namespace.
+   */
   window.globalCloseQuickEditGearModal = function () {
-    const topDoc = window.parent?.document || document;
-    const overlay = topDoc.getElementById('gear-quick-edit-modal-overlay');
-    if (!overlay) return;
-    _releaseGearModalFocusTrap(overlay);
-    overlay.style.opacity = '0';
-    overlay.style.pointerEvents = 'none';
-    setTimeout(function () { overlay.remove(); }, 300);
+    window.globalCloseSharedModal('gear-quick-edit-modal-overlay');
   };
 </script>
 
@@ -21748,6 +22126,414 @@ if (document.readyState === 'loading') {
     }
   })();
 
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SHARED MODAL COMPONENT (Phase 50) — Icon + Title + X + optional Fullscreen,
+  // optional Tour tip, and a save-indicator badge slot. Style mirrors
+  // `.shared-modal-card` (premium gradient chrome defined in
+  // public/Styles.html:1778-1911) so callers get one consistent look across
+  // the app instead of bespoke header markup per modal.
+  //
+  // API surface (each helper exported on `window` for cross-file access):
+  //   • globalRenderSharedModal(opts) → string
+  //       Returns the inner modal markup (overlay + card + header + tour
+  //       banner + body slot). Use with the existing globalShowWebAppModal
+  //       helper only when the caller wants the legacy chrome; otherwise
+  //       prefer globalShowSharedModal which handles focus-trap, teardown,
+  //       save-state wiring for you.
+  //   • globalShowSharedModal(opts) → mounts into the live DOM and returns
+  //       the overlay element so callers can post-mutate (e.g. set save state).
+  //   • globalCloseSharedModal(id) → teardown by id. Idempotent. Mirrors the
+  //       close semantics of globalCloseWebAppModal (focus-trap released,
+  //       overlay removed, fade-out transition).
+  //   • globalSetModalSaveState(id, state ∈ {idle, saving, saved, error})
+  //       Updates the save-indicator badge in place; safe to call from any
+  //       async callback (save pipeline, error path). Mirrors the established
+  //       visual cue palette: yellow `#f1c40f` saving, green `#2ecc71`
+  //       saved (auto-revert 2s), red `#ff7675` error (persistent).
+  //
+  // Iframe safety: every DOM lookup uses topDoc =
+  //   `window.parent?.document || document` so the same component works for
+  //   parent-resident mount points (Component_GearEditDialog.html direct
+  //   calls) and srcdoc iframe launches (Dialog_SavedLocation.html's
+  //   favourite-place tile). The overlay is appended to topDoc.body so its
+  //   z-index (99999 + focus-trap) sits above any parent stacking context.
+  //
+  // Migration policy: opt-in per caller. Existing globalShowWebAppModal
+  // callers (~47 across the app) keep their bare `.modal-content` chrome
+  // until individually migrated. Component_GearEditDialog.html is the
+  // proof-of-concept migration this round — its `gear-edit-modal-overlay`
+  // and `gear-quick-edit-modal-overlay` DOM elements are replaced by calls
+  // to globalShowSharedModal/globalCloseSharedModal.
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Build the modal markup string. Pure function — no DOM side-effects.
+   * @param {Object} opts
+   * @param {string} opts.id — REQUIRED. Stable DOM id used by close/save-state helpers.
+   * @param {string} [opts.icon] — emoji/icon glyph rendered in the icon slot.
+   * @param {string} [opts.title] — modal title text rendered next to the icon.
+   * @param {string} opts.bodyHtml — REQUIRED. Inner body content.
+   * @param {string} [opts.saveIdLabel] — optional visible label next to save badge (rarely needed).
+   * @param {Object} [opts.tour] — { text, dismissKey }. Renders a dismissible single-tip
+   *   banner above the body. Dismissal is a localStorage sentinel so the user
+   *   sees it once per id and never again.
+   * @param {boolean} [opts.fullscreen] — adds a ⛶ button next to the X. Toggles the
+   *   overlay.fullscreen CSS class which expands the card to viewport-fill.
+   * @returns {string} full overlay+card HTML string.
+   */
+  // Internal helpers — NOT exported on window to avoid namespace pollution.
+  // The reviewer flagged this as a leak in the Phase 50 PR-N1 pass; kept
+  // local because no cross-file caller needs HTML-escaping utilities today
+  // (only globalRenderSharedModal uses them). If a future caller needs
+  // them, export deliberately rather than blindly.
+  function _smcEscapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function _smcEscapeAttr(s) { return _smcEscapeHtml(s); }
+
+  // Validate id is a strict HTML5 id-safe token (letters, digits, dash,
+  // underscore). The previous regex silently stripped invalid chars,
+  // producing a "sanitized" id that no longer matched the caller's intent —
+  // the caller's `overlay = topDoc.getElementById('my-id')` would return
+  // null. Throw on invalid instead so the caller sees the typo immediately.
+  function _smcSanitizeId(raw) {
+    const id = String(raw == null ? '' : raw);
+    if (!/^[a-zA-Z][a-zA-Z0-9_\-]{0,63}$/.test(id)) {
+      throw new Error('globalRenderSharedModal: opts.id must match /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/, got: ' + JSON.stringify(id));
+    }
+    return id;
+  }
+
+  function globalRenderSharedModal(opts) {
+    if (!opts || !opts.id) throw new Error('globalRenderSharedModal: opts.id required');
+    if (typeof opts.bodyHtml !== 'string') throw new Error('globalRenderSharedModal: opts.bodyHtml (string) required');
+    const id = _smcSanitizeId(opts.id);
+    const icon = opts.icon || '';
+    const title = opts.title || '';
+    const bodyHtml = opts.bodyHtml;
+    const tour = opts.tour || null;
+    const fullscreen = !!opts.fullscreen;
+    const dismissKey = (tour && tour.dismissKey) ? tour.dismissKey : ('smc-tour-dismissed-' + id);
+    const tourText = (tour && tour.text) ? String(tour.text) : '';
+    const tourAlreadyDismissed = (() => { try { return localStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } })();
+
+    // Tour banner: rendered above the body, lives inside the card (so the
+    // card's overflow:hidden clips it cleanly during fullscreen scale).
+    // The dismiss button uses a delegated click handler installed by
+    // globalShowSharedModal via data-action="dismiss-tour" — keeps the
+    // markup declarative instead of inlining onclick.
+    const tourHtml = (tour && !tourAlreadyDismissed) ? `
+      <div class="smc-tour-banner" data-smc-tour-id="${id}" data-dismiss-key="${_smcEscapeAttr(dismissKey)}" role="note" aria-live="polite">
+        <span class="smc-tour-icon" aria-hidden="true">💡</span>
+        <span class="smc-tour-text">${_smcEscapeHtml(tourText)}</span>
+        <button type="button" class="smc-tour-dismiss" data-action="dismiss-tour" aria-label="Dismiss tip">GOT IT</button>
+      </div>` : '';
+
+    // Save indicator slot. Visual variants are driven by
+    // [data-state] in CSS (see public/Styles.html). Default state 'idle'
+    // is opacity 0 so the slot is invisible until the caller invokes
+    // globalSetModalSaveState.
+    const saveHtml = `
+      <span class="smc-save-indicator" data-smc-save-id="${id}" data-state="idle" aria-live="polite"></span>`;
+
+    // Fullscreen toggle button — only emitted when opts.fullscreen is true.
+    // Toggles `.fullscreen` on the parent .shared-modal-overlay (CSS rule at
+    // public/Styles.html:1910 cascades the expand into the child card).
+    const fsHtml = fullscreen ? `
+      <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen" aria-pressed="false">⛶</button>` : '';
+
+    // API contract: z-index 100050 keeps shared-modal above #webapp-modal-overlay
+    // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
+    // Inline (not CSS) so the contract survives stylesheet refactors.
+    return `
+      <div id="${id}" class="shared-modal-overlay" data-open="true" role="presentation" style="z-index: 100050;" title="API contract: always above #webapp-modal-overlay (10002) and floating tooltips (99999)">
+        <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
+          <div class="smc-header">
+            <div class="smc-header-leading">
+              ${icon ? `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>` : ''}
+              <h3 class="smc-title">${_smcEscapeHtml(title)}</h3>
+              ${saveHtml}
+            </div>
+            <div class="smc-header-actions">
+              ${fsHtml}
+              <button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="Close" title="Close">✕</button>
+            </div>
+          </div>
+          ${tourHtml}
+          <div class="smc-body" data-smc-body-id="${id}">
+            ${bodyHtml}
+          </div>
+        </div>
+      </div>`;
+  }
+  window.globalRenderSharedModal = globalRenderSharedModal;
+
+  // Tiny helpers used by the renderer — kept as window globals so other
+  // files (e.g. Component_GearEditDialog.html) can reuse the same
+  // escape utilities without a second implementation drifting.
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  window.escapeHtml = escapeHtml;
+
+  function escapeAttr(s) {
+    return escapeHtml(s);
+  }
+  window.escapeAttr = escapeAttr;
+
+  /**
+   * Mount the shared modal into the live DOM. Returns the overlay element so
+   * the caller can post-mutate (set save state, swap body HTML on async
+   * completion). Internally:
+   *   1. Removes any prior overlay with the same id (idempotent re-open).
+   *   2. Appends the overlay (with `data-open="true"` immediately to skip the
+   *      fade-in if re-opening within the same tick — fade-in is the
+   *      scale(0.92)→scale(1) CSS animation on .shared-modal-card).
+   *   3. Focuses the first focusable inside the card for keyboard users.
+   *   4. Attaches a delegated click handler on the overlay for the three
+   *      `data-action` affordances (close, toggle-fullscreen, dismiss-tour) —
+   *      keeps per-element listeners to zero, so a tour banner or fullscreen
+   *      button added/swapped in place stays bound.
+   *   5. Backdrop-click + Escape close the modal.
+   *   6. Activates the FocusTrap if `window.FocusTrap` is loaded (ESM
+   *      deferred — may not be ready on first click after cold boot).
+   * @param {Object} opts — same as globalRenderSharedModal
+   * @returns {HTMLElement} the overlay element appended to topDoc.body
+   */
+  function globalShowSharedModal(opts) {
+    if (!opts || !opts.id) throw new Error('globalShowSharedModal: opts.id required');
+    const id = String(opts.id).replace(/[^a-z0-9_\-]/gi, '');
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    // Remove any prior overlay with the same id (idempotent re-open).
+    const prior = topDoc.getElementById(id);
+    if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }
+
+    const html = globalRenderSharedModal(opts);
+    // Use a detached wrapper so we can parse the fragment as a real element
+    // (textContent / querySelector on arbitrary HTML strings requires a
+    // DOM context, and creating the element via innerHTML lets the
+    // bounding focus-trap see the right subtree).
+    const wrap = topDoc.createElement('div');
+    wrap.innerHTML = html;
+    const overlay = wrap.firstElementChild;
+    if (!overlay) throw new Error('globalShowSharedModal: render produced no overlay element');
+
+    // Delegated click handler — bound to the OVERLAY so any descendant
+    // matching the data-action selectors fires without per-element
+    // listeners (which would be lost when the body is re-rendered).
+    overlay.addEventListener('click', function (ev) {
+      const target = ev.target instanceof Element
+        ? ev.target.closest('[data-action]')
+        : null;
+      if (!target || !overlay.contains(target)) return;
+      const action = target.getAttribute('data-action');
+      if (action === 'close-modal') {
+        ev.stopPropagation();
+        try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] close failed', e); }
+      } else if (action === 'toggle-fullscreen') {
+        ev.stopPropagation();
+        const isFs = overlay.classList.toggle('fullscreen');
+        target.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+        target.textContent = isFs ? '⤡' : '⛶';
+        target.setAttribute('title', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+      } else if (action === 'dismiss-tour') {
+        ev.stopPropagation();
+        const banner = target.closest('.smc-tour-banner');
+        if (banner) {
+          const key = banner.getAttribute('data-dismiss-key');
+          if (key) { try { localStorage.setItem(key, '1'); } catch (_) {} }
+          // CSS rule expects data-tour="dismissed" on the CARD (.shared-modal-card),
+          // not the overlay wrapper — see public/Styles.html `.shared-modal-card
+          // [data-tour="dismissed"] .smc-tour-banner` rule. banner.remove() also
+          // hides it, but setting the attribute keeps the CSS-driven path live
+          // for any future overlay-state styling that branches on this.
+          const card = overlay.querySelector('.shared-modal-card');
+          if (card) card.setAttribute('data-tour', 'dismissed');
+          banner.remove();
+        }
+      }
+    });
+
+    // Backdrop-click closes the modal (click on overlay outside the card).
+    overlay.addEventListener('click', function (ev) {
+      if (ev.target === overlay) {
+        try { globalCloseSharedModal(id); } catch (e) { console.warn('[shared-modal] close failed', e); }
+      }
+    });
+
+    // Escape closes the modal — only the topmost overlay responds so a
+    // nested modal (e.g. confirm over gear-edit) doesn't both close on one
+    // keypress. We track the latest-shown id on a module-level stack.
+    _sharedModalEscHandler = _sharedModalEscHandler || function (ev) {
+      if (ev.key !== 'Escape') return;
+      const stack = window.__sharedModalStack || [];
+      if (stack.length === 0) return;
+      const topId = stack[stack.length - 1];
+      try { globalCloseSharedModal(topId); } catch (e) { console.warn('[shared-modal] esc close failed', e); }
+    };
+    if (!window.__sharedModalEscBound) {
+      topDoc.addEventListener('keydown', _sharedModalEscHandler);
+      window.__sharedModalEscBound = true;
+    }
+    // LIVE PRUNE: walk the existing modal stack and remove any IDs that
+    // no longer resolve to a live overlay in topDoc. Handles the rare case
+    // where a caller bypassed globalCloseSharedModal and called
+    // overlay.parentNode.removeChild directly — without pruning, the Escape
+    // handler accumulates dead IDs and stops responding for live modals
+    // underneath. Iterate from the tail so splice doesn't shift indices
+    // we haven't visited yet.
+    const liveStack = window.__sharedModalStack || [];
+    for (let i = liveStack.length - 1; i >= 0; i--) {
+      try {
+        if (!topDoc.getElementById(liveStack[i])) liveStack.splice(i, 1);
+      } catch (_) { /* cross-origin DOM access on dead ref — non-fatal */ }
+    }
+    window.__sharedModalStack = liveStack;
+    liveStack.push(id);
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus first focusable inside the card for keyboard users (mirrors
+    // globalShowWebAppModal's autofocus but with our DOM identifiers).
+    try {
+      const card = overlay.querySelector('.shared-modal-card');
+      if (card) {
+        const focusable = card.querySelector('input, select, textarea, button:not([data-action="close-modal"])');
+        // Defer one tick so the scale-in transition doesn't steal focus
+        // while the CSS animation is mid-flight.
+        setTimeout(function () { try { focusable && focusable.focus({ preventScroll: true }); } catch (_) {} }, 60);
+      }
+    } catch (_) { /* non-fatal — keyboard users still get tab order */ }
+
+    // FocusTrap if loaded. Mirrors the Phase 25 PR-F pattern from
+    // globalShowWebAppModal but no-ops if focus-trap.mjs hasn't loaded
+    // (ESM is deferred; first click after cold boot may race).
+    try {
+      if (typeof window.FocusTrap === 'function' && !overlay.__focusTrap) {
+        overlay.__focusTrap = new window.FocusTrap(overlay);
+        overlay.__focusTrap.activate();
+      }
+    } catch (_) { /* non-fatal — focus-trap is a polish, not a correctness gate */ }
+
+    return overlay;
+  }
+  window.globalShowSharedModal = globalShowSharedModal;
+
+  // Module-level Escape handler reference so we never bind twice on the
+  // same topDoc across calls.
+  var _sharedModalEscHandler = null;
+
+  function _releaseSharedModalFocusTrap(overlay) {
+    if (!overlay || !overlay.__focusTrap) return;
+    try { overlay.__focusTrap.deactivate(); } catch (_) { /* already detached */ }
+    try { delete overlay.__focusTrap; } catch (_) {}
+  }
+
+  /**
+   * Close + remove the modal registered under `id`. Idempotent. Falls back
+   * to globalCloseWebAppModal if the id isn't any shared-modal id (so
+   * callers can chain close without distinguishing modal flavours).
+   *
+   * Idempotency note: if the overlay isn't in the DOM (already closed),
+   * the helper is a silent no-op so users can double-tap the close button
+   * + hit Escape without exploding.
+   * @param {string} id
+   */
+  function globalCloseSharedModal(id) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = null;
+    if (id) overlay = topDoc.getElementById(String(id).replace(/[^a-z0-9_\-]/gi, ''));
+    // Fallback: if the id resolves to nothing, close any open shared modal —
+    // mirrors globalCloseWebAppModal's behaviour of "any modal closes".
+    if (!overlay) {
+      const stack = window.__sharedModalStack || [];
+      if (stack.length === 0) return;
+      const topId = stack[stack.length - 1];
+      overlay = topDoc.getElementById(topId);
+      if (!overlay) {
+        // Stale id on the stack — drop it so the next close doesn't loop.
+        stack.pop();
+        return;
+      }
+    }
+    // Pop the id from the LIFO stack regardless of overlay state.
+    const stack2 = window.__sharedModalStack || [];
+    const idx = stack2.lastIndexOf(overlay.id);
+    if (idx >= 0) stack2.splice(idx, 1);
+
+    _releaseSharedModalFocusTrap(overlay);
+
+    // Fade-out mirrors the existing globalShowWebAppModal/close-then-setTimeout
+    // pattern (CSS transition + 300ms cleanup timeout). The data-open flip
+    // is the same toggle the open transition uses, so the overlay fades
+    // out via opacity:0 → display:none via the CSS rule.
+    try {
+      overlay.setAttribute('data-open', 'false');
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+    } catch (_) {}
+    setTimeout(function () {
+      try { if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); } catch (_) {}
+    }, 320);
+  }
+  window.globalCloseSharedModal = globalCloseSharedModal;
+
+  /**
+   * Update the save-indicator badge for a mounted modal. Safe to call from
+   * any async callback (save pipeline, error path). Safe to call before
+   * mount (no-ops silently) so handlers can fire `state='saving'` before
+   * await globalShowSharedModal resolves visually.
+   *
+   * Visual variants — driven by [data-state] in CSS:
+   *   • 'idle'   — opacity 0, slot invisible
+   *   • 'saving' — opacity 1, yellow `#f1c40f` tint (matches the saving
+   *                pull-quote + toast palette elsewhere in the app)
+   *   • 'saved'  — opacity 1, green `#2ecc71` tint, auto-revert to idle
+   *                after 2s so the user gets confirmation feedback without
+   *                permanent clutter
+   *   • 'error'  — opacity 1, red `#ff7675` tint, persistent until next
+   *                setState call
+   *
+   * @param {string} id
+   * @param {'idle'|'saving'|'saved'|'error'} state
+   */
+  function globalSetModalSaveState(id, state) {
+    const valid = { idle: 1, saving: 1, saved: 1, error: 1 };
+    if (!valid[state]) state = 'idle';
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    const safeId = String(id || '').replace(/[^a-z0-9_\-]/gi, '');
+    const badge = topDoc.querySelector('[data-smc-save-id="' + safeId + '"]');
+    if (!badge) return;
+    badge.setAttribute('data-state', state);
+    if (state === 'saving') {
+      badge.innerHTML = '<span class="smc-save-spinner" aria-hidden="true"></span>SAVING…';
+    } else if (state === 'saved') {
+      badge.textContent = 'SAVED ✓';
+      // Auto-revert: cancel any prior timer first so successive saves
+      // don't queue overlapping reverts that flicker the badge.
+      if (badge.__saveRevertTimer) clearTimeout(badge.__saveRevertTimer);
+      badge.__saveRevertTimer = setTimeout(function () {
+        // Guard: only revert if still in 'saved' state — if the caller
+        // already moved to 'saving' (next save), skip the revert.
+        if (badge.getAttribute('data-state') === 'saved') {
+          globalSetModalSaveState(safeId, 'idle');
+        }
+      }, 2000);
+    } else if (state === 'error') {
+      badge.textContent = '⚠ SAVE FAILED';
+      if (badge.__saveRevertTimer) { clearTimeout(badge.__saveRevertTimer); badge.__saveRevertTimer = null; }
+    } else {
+      // idle: clear text + cancel any pending revert.
+      badge.textContent = '';
+      if (badge.__saveRevertTimer) { clearTimeout(badge.__saveRevertTimer); badge.__saveRevertTimer = null; }
+    }
+  }
+  window.globalSetModalSaveState = globalSetModalSaveState;
 
   function globalShowWebAppModal(content, title, useIframe = true) {
     const titleEl = document.getElementById('modal-title');
