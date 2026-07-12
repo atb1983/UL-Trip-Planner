@@ -31,8 +31,13 @@
  *     for a 60-file scan.
  *   - Trade-off: `vm.Script` parses as a Script (not a Module), so bodies that
  *     use `import`/`export` will fail with a clear "outside a module" error.
- *     This is desirable for this project: GAS HtmlService inline scripts can't
- *     use ESM imports, so flagging them is a feature, not a bug.
+ *     For module scripts (`<script type="module">`), we strip the top-level
+ *     `import`/`export` statements before parsing — the tool still catches
+ *     syntax errors in the non-ESM parts of the body. ESM-specific errors
+ *     (missing modules, invalid export names) are caught by the browser at
+ *     load time, not by this tool. This was needed because Dialog.html uses
+ *     2 `<script type="module">` tags (the i18n bridge bootstrap + the
+ *     post-auth dashboard init) that pull in /js/*.mjs.
  *   - Line-number translation: we compute the line of the body's FIRST
  *     character (not the line of <script), so the reported absolute line is
  *     correct whether the body starts on the same line as the tag or on the
@@ -153,6 +158,8 @@ function stripGasTemplates(body) {
 // `bodyStartLine` is the 1-indexed line of the BODY's first character (i.e.
 // the line immediately after the opening tag's '>'). This is the right anchor
 // for line-number translation: body-relative line N → HTML line bodyStartLine + N - 1.
+// `type` is 'classic' (the default) or 'module' — used to decide whether to
+// strip import/export statements before vm.Script parses the body.
 // ---------------------------------------------------------------------------
 function extractInlineScripts(html) {
   // Strip HTML comments first so `<script>` mentioned inside a comment (e.g.
@@ -170,6 +177,7 @@ function extractInlineScripts(html) {
     if (ATTR_SRC_RE.test(attrs)) continue;
     // Non-JS types — skip
     const typeMatch = ATTR_TYPE_RE.exec(attrs);
+    let scriptType = 'classic';
     if (typeMatch) {
       const t = typeMatch[1].toLowerCase();
       const isJs =
@@ -178,6 +186,7 @@ function extractInlineScripts(html) {
         t === 'application/x-javascript' ||
         t === 'text/javascript';
       if (!isJs) continue;
+      if (t === 'module') scriptType = 'module';
     }
     // Find where the body actually starts. m[0] = <tag>body</tag>, so the opening
     // tag's length is m[0].length - body.length - '</script>'.length.
@@ -185,17 +194,59 @@ function extractInlineScripts(html) {
     const bodyStartInHtml = m.index + openTagLength;
     const bodyStartLine = cleanHtml.slice(0, bodyStartInHtml).split('\n').length;
     // Pre-process GAS server-side template tags so vm.Script can parse the body.
-    scripts.push({ index: scripts.length + 1, bodyStartLine, body: stripGasTemplates(body) });
+    scripts.push({
+      index: scripts.length + 1,
+      bodyStartLine,
+      type: scriptType,
+      body: stripGasTemplates(body),
+    });
   }
   return scripts;
 }
 
 // ---------------------------------------------------------------------------
+// Strip top-level ESM import/export statements so vm.Script can parse a module
+// body. We only do this for `<script type="module">` bodies — classic scripts
+// are passed through unchanged so the tool still catches accidental ESM usage
+// in them (which would break at runtime in a non-module context).
+//
+// What we strip:
+//   - `import ... from '...';`  (named, default, namespace, side-effect-only)
+//   - `import '...';`           (side-effect-only)
+//   - `export const/let/var/function/class ...;`
+//   - `export default ...;`
+//   - `export { foo, bar };`
+//   - `export * from '...';`
+//
+// What we DON'T strip:
+//   - Dynamic `import('...')` (function call, not a top-level statement — safe
+//     in classic scripts too)
+//   - `import`/`export` inside strings or comments (we match line-start only)
+//
+// The regex is line-anchored (`^[ \t]*` + `$` with the `m` flag) and uses
+// `[\s\S]*?` to span multi-line statements until the terminating `;` at end
+// of line. Statements without a trailing `;` (rare in modern JS) are caught
+// by the second pass.
+// ---------------------------------------------------------------------------
+// Consolidated to 2 regexes (was 4): the `;?` makes the semicolon optional so
+// both `import 'mod';` and `import 'mod'` (no semi) are matched in a single pass.
+const ESM_IMPORT_RE = /^[ \t]*import\s+[\s\S]*?;?[ \t]*$/gm;
+const ESM_EXPORT_RE = /^[ \t]*export\s+(?:default\s+)?[\s\S]*?;?[ \t]*$/gm;
+function stripEsmSyntax(body) {
+  return body
+    .replace(ESM_IMPORT_RE, '')
+    .replace(ESM_EXPORT_RE, '');
+}
+
+// ---------------------------------------------------------------------------
 // Syntax check one body via vm.Script
 // ---------------------------------------------------------------------------
-function checkBody(body) {
+function checkBody(body, scriptType = 'classic') {
+  // For module scripts, strip ESM import/export so vm.Script can parse the
+  // rest of the body. See stripEsmSyntax() for the trade-off rationale.
+  const parseBody = scriptType === 'module' ? stripEsmSyntax(body) : body;
   try {
-    new vm.Script(body, { filename: 'inline-script.js' });
+    new vm.Script(parseBody, { filename: 'inline-script.js' });
     return { ok: true };
   } catch (e) {
     // V8 SyntaxError stack format:
@@ -256,7 +307,7 @@ for (const file of targetFiles) {
       process.stdout.write(`· ${relative(projectRoot, file)} script #${s.index} (empty)\n`);
       continue;
     }
-    const result = checkBody(s.body);
+    const result = checkBody(s.body, s.type);
     if (!result.ok) {
       fileFailed = true;
       failedScripts++;

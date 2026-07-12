@@ -33,6 +33,10 @@
 // Boot-phase loader markers (handleFirstRun's safety net scans for these
 // exact strings). Hoisted as module-level constants so a future boot copy
 // reword doesn't silently disable the safety-net below.
+// §17.1 row 8 — i18n hooks: the i18n attribute keys below (`onboarding.boot.*`)
+// mark these strings as localizable. The actual localized value will be
+// resolved by a future globalUpdateLoader i18n bridge; until then the
+// English fallback is correct per the locale-default convention.
 const FIRST_RUN_STUCK_MSG = 'Checking identity';
 const FIRST_RUN_STUCK_SUB = 'Verifying gear data on server…';
 
@@ -46,8 +50,14 @@ const FIRST_RUN_STUCK_SUB = 'Verifying gear data on server…';
 async function handleFirstRun() {
   // The first-run check stalls on a server RPC — surface what the loader is
   // doing so the user isn't staring at a spinner with no context.
+  // The 3rd + 4th args pass i18n keys so a future l10n bridge can resolve
+  // them per locale. Falls back to the literal English for the current
+  // globalUpdateLoader shim which doesn't read the keys yet.
   if (typeof globalUpdateLoader === 'function') {
-    globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…');
+    globalUpdateLoader(35, 'Checking identity', 'Verifying gear data on server…', {
+      msgKey: 'onboarding.boot.checkingMsg',
+      subKey: 'onboarding.boot.checkingSub'
+    });
   }
   let hasServerData = false;
   if (typeof window.API !== 'undefined' && window.API.rpc) {

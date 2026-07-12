@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Trip Dialed - Modern Ultralight Trip Planner</title>
+  <meta name="description" content="Free ultralight trip planner for backpackers. Optimize gear, sync weather + lunar forecasts, coordinate crew logistics. 20+ free plugins.">
+  <!-- OpenGraph + Twitter Card meta for social-share previews (marketing-page standard, see ARCHITECTURE.md §17.1 row 19). -->
+  <meta property="og:title" content="Trip Dialed - Modern Ultralight Trip Planner">
+  <meta property="og:description" content="Active beta · 20+ free plugins · weather + lunar forecasts · crew logistics · gear optimizer. Sponsor placements launching 2026.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tripdialed.com/landing.html">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tripdialed.com/landing.html">
+  <!-- hreflang: this page switches locale client-side via `localStorage.td_locale` (no URL differentiation). Per the hreflang spec, alternates MUST point at DIFFERENT variant URLs — same-URL pointings get treated as duplicate content by Google. We therefore ship only canonical + x-default. Real multilingual SEO support requires URL-level locale differentiation (`?lang=es`, `/es/landing.html`, or a dedicated /es/ route) — see ARCHITECTURE.md §7.11 for the deferred work item. -->
+  <link rel="alternate" hreflang="x-default" href="https://tripdialed.com/landing.html">
+  <!-- TODO PR-NEXT: generate /og-image.png (1200x630) from the hero mockup, served at https://tripdialed.com/og-image.png. Absolute URL required by FB/Twitter/LinkedIn scrapers — relative paths fail silently. -->
+  <meta property="og:image" content="https://tripdialed.com/og-image.png">
+  <meta property="og:image:alt" content="Trip Dialed — Ultralight trip planner with gear optimizer, weather + lunar forecasts, crew coordination.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Trip Dialed - Modern Ultralight Trip Planner">
+  <meta name="twitter:description" content="Active beta · 20+ free plugins · weather + lunar forecasts · crew logistics · gear optimizer.">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
   <link
@@ -22,8 +38,16 @@
       --accent-secondary: #10b981;
       --accent-secondary-grad: linear-gradient(135deg, #10b981 0%, #047857 100%);
       --glow: rgba(59, 130, 246, 0.15);
-      --glow-secondary: rgba(16, 185, 129, 0.15);
-      --font-display: 'Outfit', sans-serif;
+  --glow-secondary: rgba(16, 185, 129, 0.15);
+  /* PR-N14 polish — additional theme tokens extracted so a future light-mode
+     swap is `var()`-rename only, no body-class edits required. */
+  --sponsor-accent: #60a5fa;
+  --sponsor-accent-border: rgba(59, 130, 246, 0.35);
+  --sponsor-accent-hover-start: var(--sponsor-accent-hover-start);
+  --sponsor-accent-hover-end: var(--sponsor-accent-hover-end);
+  --sponsor-accent-hover-border: rgba(59, 130, 246, 0.6);
+  --warning-yellow: #ffdd00;
+  --font-display: 'Outfit', sans-serif;
       --font-body: 'Inter', sans-serif;
     }
     * {
@@ -960,7 +984,7 @@
       display: inline-block;
       background: rgba(59, 130, 246, 0.15);
       border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #60a5fa;
+      color: var(--sponsor-accent);
       padding: 6px 16px;
       border-radius: 100px;
       font-size: 12px;
@@ -1007,7 +1031,7 @@
       transition: color 0.2s ease;
     }
     .support-sponsor-text a:hover {
-      color: #60a5fa;
+      color: var(--sponsor-accent);
       text-decoration: underline;
     }
     .store-badge.disabled-badge {
@@ -1019,6 +1043,524 @@
       border-color: var(--border);
       box-shadow: none;
     }
+    /* ── Accessibility — keyboard focus ring (universal :focus-visible) ── */
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    [tabindex]:focus-visible,
+    [role="button"]:focus-visible,
+    [role="switch"]:focus-visible,
+    [role="region"]:focus-visible {
+      outline: 2px solid rgba(52, 152, 219, 0.65);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+    /* ── Section padding helper for new sections ── */
+    .section-pad {
+      padding: 100px 0;
+      border-top: 1px solid var(--border);
+    }
+    /* ── Screenshots Placeholder Section ── */
+    .screenshot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .screenshot-tile {
+      position: relative;
+      background: linear-gradient(135deg, rgba(17, 25, 40, 0.85) 0%, rgba(10, 15, 30, 0.95) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      cursor: pointer;
+      aspect-ratio: 16 / 10;
+      display: block;
+    }
+    .screenshot-tile:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-hover);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(var(--accent-rgb), 0.15) inset;
+    }
+    .screenshot-tile-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .screenshot-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      padding: 16px;
+      background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.65) 100%);
+      pointer-events: none;
+    }
+    .screenshot-overlay-text {
+      color: #fff;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+    }
+    .screenshot-tag {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid var(--sponsor-accent-border);
+      color: var(--sponsor-accent);
+      font-size: 9px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+    /* ── Sponsor Section ── */
+    .sponsors {
+      background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.06) 0%, transparent 80%);
+    }
+    .sponsor-marquee {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .sponsor-slot {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0.05) 100%);
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 1px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .sponsor-slot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 0%, rgba(59, 130, 246, 0.08) 50%, transparent 100%);
+      animation: sponsor-shimmer 3s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes sponsor-shimmer {
+      0%, 100% { transform: translateX(-100%); }
+      50% { transform: translateX(100%); }
+    }
+    .sponsor-slot:hover {
+      border-color: rgba(59, 130, 246, 0.35);
+      border-style: solid;
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .sponsor-slot-icon {
+      font-size: 22px;
+      filter: grayscale(0.4) opacity(0.7);
+    }
+    @media (max-width: 768px) {
+      .sponsor-marquee { grid-template-columns: repeat(2, 1fr); }
+    }
+    .sponsor-cta-card {
+      background: linear-gradient(135deg, rgba(17, 25, 40, 0.9) 0%, rgba(10, 15, 30, 0.95) 100%);
+      border: 1px solid rgba(52, 152, 219, 0.35);
+      border-radius: 24px;
+      padding: 40px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      display: block;
+      text-decoration: none;
+      color: inherit;
+    }
+    .sponsor-cta-card:hover {
+      border-color: rgba(52, 152, 219, 0.65);
+      transform: translateY(-2px);
+      box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
+    }
+    .sponsor-cta-pill {
+      display: inline-block;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid var(--sponsor-accent-border);
+      color: var(--sponsor-accent);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 6px 16px;
+      border-radius: 100px;
+      margin-bottom: 18px;
+    }
+    .sponsor-cta-icon {
+      font-size: 40px;
+      margin-bottom: 14px;
+      display: inline-block;
+      animation: sponsor-cta-bounce 2.5s ease-in-out infinite;
+    }
+    @keyframes sponsor-cta-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .sponsor-cta-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+    .sponsor-cta-desc {
+      color: var(--text-secondary);
+      font-size: 15px;
+      max-width: 540px;
+      margin: 0 auto 22px;
+      line-height: 1.6;
+    }
+    .sponsor-cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid var(--sponsor-accent-border);
+      color: var(--sponsor-accent);
+      padding: 10px 22px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+    }
+    /* ── Tier Section (Basic vs Pro) ── */
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+      .tiers-grid { grid-template-columns: 1fr; }
+    }
+    .tier-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      transition: all 0.3s ease;
+      position: relative;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .tier-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-hover);
+    }
+    .tier-card.basic { border-color: rgba(46, 204, 113, 0.25); }
+    .tier-card.pro { border-color: rgba(241, 196, 15, 0.25); }
+    .tier-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 4px;
+      border: 1px solid currentColor;
+      margin-bottom: 16px;
+    }
+    .tier-card.basic .tier-badge { color: #2ecc71; }
+    .tier-card.pro .tier-badge { color: #f1c40f; }
+    .tier-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .tier-tagline {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .tier-features {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tier-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .tier-features li::before {
+      content: '✓';
+      font-weight: 900;
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+    .tier-card.basic .tier-features li::before { color: #2ecc71; }
+    .tier-card.pro .tier-features li::before { color: #f1c40f; }
+    .tiers-footer {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+      padding: 18px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .tiers-footer strong { color: var(--accent); font-weight: 700; }
+    /* ── Plugin Showcase Section ── */
+    .plugins-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .plugin-tile-showcase {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      transition: transform 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .plugin-tile-showcase:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-hover);
+      background-color: rgba(17, 25, 40, 0.85);
+    }
+    .plugin-tile-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .plugin-tile-icon {
+      font-size: 28px;
+      width: 44px;
+      height: 44px;
+      background: rgba(59, 130, 246, 0.1);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .plugin-tile-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .plugin-tile-meta {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .plugin-tile-meta.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
+    .plugin-tile-meta.pro { background: rgba(241, 196, 15, 0.15); color: #f1c40f; }
+    .plugin-tile-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    /* ── Buy Me a Coffee strip ── */
+    .bmc-strip {
+      padding: 60px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(255, 221, 0, 0.05) 0%, rgba(241, 196, 15, 0.04) 50%, transparent 100%);
+    }
+    .bmc-strip-inner {
+      display: grid;
+      /* minmax(0, 1fr) on the middle column lets the long BMC heading
+         word-wrap on narrow viewports instead of overflowing the
+         two fixed-width siblings (emoji + CTA). overflow-wrap:anywhere
+         on the body ensures the "If Trip Dialed Helps You Plan Better
+         Adventures..." text breaks at any character on 320 px screens. */
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: center;
+      padding: 24px;
+      background: linear-gradient(135deg, rgba(17, 25, 40, 0.85) 0%, rgba(10, 15, 30, 0.95) 100%);
+      border: 1px solid rgba(241, 196, 15, 0.25);
+      border-radius: 20px;
+    }
+    .bmc-strip-body { min-width: 0; }
+    .bmc-strip-body h3,
+    .bmc-strip-body p { overflow-wrap: anywhere; }
+    @media (max-width: 768px) {
+      .bmc-strip-inner {
+        grid-template-columns: 1fr;
+        text-align: center;
+        justify-items: center;
+      }
+    }
+    .bmc-emoji {
+      font-size: 56px;
+      animation: bmc-wobble 3s ease-in-out infinite;
+    }
+    @keyframes bmc-wobble {
+      0%, 100% { transform: translateY(0) rotate(-4deg); }
+      50% { transform: translateY(-5px) rotate(4deg); }
+    }
+    .bmc-strip-body h3 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .bmc-strip-body p {
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .bmc-strip-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%);
+      color: #1a1a1a;
+      border: none;
+      padding: 14px 26px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 2px 8px rgba(241, 196, 15, 0.25);
+      white-space: nowrap;
+    }
+    .bmc-strip-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(241, 196, 15, 0.4);
+      filter: brightness(1.05);
+    }
+    /* Always-visible pill in the header nav (next to Login + Get Started). */
+    .bmc-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, rgba(255, 221, 0, 0.15) 0%, rgba(241, 196, 15, 0.1) 100%);
+      border: 1px solid rgba(241, 196, 15, 0.35);
+      color: #f1c40f;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .bmc-badge:hover {
+      background: linear-gradient(135deg, rgba(255, 221, 0, 0.28) 0%, rgba(241, 196, 15, 0.22) 100%);
+      border-color: rgba(241, 196, 15, 0.6);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(241, 196, 15, 0.25);
+    }
+    /* Always-visible pill in the header nav (anchors in-page to #h-sponsors,
+       the dedicated Sponsor section further down). Uses the same blue accent
+       as the .sponsor-cta-pill / .sponsor-cta-card on the sponsor section so
+       visitors see a coherent "sponsor" visual cue from page-top to CTA. */
+    .sponsor-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(29, 78, 216, 0.1) 100%);
+      border: 1px solid var(--sponsor-accent-border);
+      color: var(--sponsor-accent);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .sponsor-badge:hover {
+      background: linear-gradient(135deg, var(--sponsor-accent-hover-start) 0%, var(--sponsor-accent-hover-end) 100%);
+      border-color: var(--sponsor-accent-hover-border);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+    }
+    /* ── Locale switcher ── */
+    .locale-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .locale-switch:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    /* Visible only when JS is disabled (noscript fallback). Yellow-ribbon
+       banner explains JS-required state — honors §17.1 row 18 + ARCHITECTURE
+       §5.8 Noscript Fallback standard (CSS class so it stays consistent with
+       the page's :root-token discipline; no inline hex). */
+    .noscript-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: var(--warning-yellow);
+      color: #1a1a1a;
+      padding: 10px 16px;
+      text-align: center;
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 13px;
+      z-index: 99999;
+      line-height: 1.4;
+    }
+    /* WCAG 2.3.3 (Animation from Interactions) — disable non-essential
+       animations + transitions + smooth-scroll for users who request
+       reduced motion (vestibular-disorder accessibility). Currently
+       impacts the page's @keyframes: sponsor-shimmer, bmc-wobble,
+       sponsor-cta-bounce, float-blob, spin-slow, fadeInUp, float.
+       See ARCHITECTURE.md §17.1 row 17. */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1026,7 +1568,7 @@
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
   <!-- Header -->
-  <header id="header">
+  <header id="header" role="banner">
     <div class="container nav-container">
       <a href="#" class="logo">
         <div class="logo-icon">
@@ -1044,14 +1586,22 @@
         </div>
         Trip Dialed
       </a>
-      <ul class="nav-links" id="navLinks">
-        <li><a href="#home">Home</a></li>
-        <li><a href="#features">Features</a></li>
-        <li><a href="#about">About</a></li>
+      <ul class="nav-links" id="navLinks" role="navigation" aria-label="Primary navigation">
+        <li><a href="#home" data-i18n="nav.home">Home</a></li>
+        <li><a href="#features" data-i18n="nav.features">Features</a></li>
+        <li><a href="#about" data-i18n="nav.about">About</a></li>
       </ul>
       <div class="nav-actions" id="navActions">
-        <a href="/login.html" class="btn btn-text">Login</a>
-        <a href="/login.html?mode=register" class="btn btn-primary">Get Started</a>
+        <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" class="bmc-badge" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
+          <span aria-hidden="true">☕</span>
+          <span data-i18n="bmc.badge">Support Us</span>
+        </a>
+        <a href="#h-sponsors" class="sponsor-badge" aria-label="Become a sponsor — jump to sponsorship section">
+          <span aria-hidden="true">💼</span>
+          <span data-i18n="sponsors.badge">Sponsor Us</span>
+        </a>
+        <a href="/login.html" class="btn btn-text" data-i18n="nav.login">Login</a>
+        <a href="/login.html?mode=register" class="btn btn-primary" data-i18n="nav.getStarted">Get Started</a>
       </div>
       <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">
         <span></span>
@@ -1061,21 +1611,22 @@
     </div>
   </header>
   <!-- Hero Section -->
-  <section class="hero" id="home">
+  <main role="main" aria-label="Landing page content">
+  <section class="hero" id="home" role="region" aria-labelledby="h-hero">
     <div class="container hero-grid">
       <div class="hero-content">
         <div class="hero-badge">
           <svg class="sparkle" viewBox="0 0 24 24">
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
-          Active Beta &bull; Free Forever &bull; Looking for Sponsors
+          <span data-i18n="hero.badge">Active Beta &bull; Free Forever &bull; Looking for Sponsors</span>
         </div>
-        <h1 class="hero-title">Your Backpack, <br><span>Fully Dialed.</span></h1>
-        <p class="hero-subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize
+        <h1 id="h-hero" class="hero-title"><span data-i18n="hero.title1">Your Backpack,</span> <br><span data-i18n="hero.title2">Fully Dialed.</span></h1>
+        <p class="hero-subtitle" data-i18n="hero.subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize
           base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.</p>
         <div class="hero-actions">
-          <a href="/login.html" class="btn btn-primary">Launch Web App</a>
-          <a href="#features" class="btn btn-secondary">Learn More</a>
+          <a href="/login.html" class="btn btn-primary" data-i18n="hero.launch">Launch Web App</a>
+          <a href="#features" class="btn btn-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
         <div class="app-stores">
           <a href="#" class="store-badge disabled-badge" onclick="alert('iOS App coming soon to the App Store!')">
@@ -1084,8 +1635,8 @@
                 d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.57 2.95-1.39z" />
             </svg>
             <div class="store-badge-text">
-              <span>Download on the</span>
-              <span>App Store (Coming Soon)</span>
+              <span data-i18n="store.iosLine1">Download on the</span>
+              <span data-i18n="store.iosLine2">App Store (Coming Soon)</span>
             </div>
           </a>
           <a href="#" class="store-badge disabled-badge" onclick="alert('Android App coming soon to Google Play!')">
@@ -1094,8 +1645,8 @@
                 d="M3 5.27v13.46c0 .88.75 1.57 1.62 1.39l11.45-6.62c.7-.4 1.11-1.12 1.11-1.9s-.41-1.5-1.11-1.9L4.62 3.88c-.87-.18-1.62.51-1.62 1.39zM19.15 11l-3.32-1.92-3.1 3.1 3.1 3.1L19.15 13c1.13-.65 1.13-2.35 0-3z" />
             </svg>
             <div class="store-badge-text">
-              <span>Get it on</span>
-              <span>Google Play (Coming Soon)</span>
+              <span data-i18n="store.androidLine1">Get it on</span>
+              <span data-i18n="store.androidLine2">Google Play (Coming Soon)</span>
             </div>
           </a>
         </div>
@@ -1108,12 +1659,12 @@
               <span class="mockup-dot"></span>
               <span class="mockup-dot"></span>
             </div>
-            <span class="mockup-title">Live Weight Stats</span>
+            <span class="mockup-title" data-i18n="mockup.title">Live Weight Stats</span>
           </div>
           <div class="mockup-weight-circle">
             <div class="mockup-weight-circle-content">
               <div class="mockup-weight-display">4.2 kg</div>
-              <div class="mockup-weight-lbl">Base Weight</div>
+              <div class="mockup-weight-lbl" data-i18n="mockup.weightLabel">Base Weight</div>
             </div>
           </div>
           <div class="mockup-item-list">
@@ -1136,32 +1687,32 @@
         <div class="floating-accent-card">
           <div class="floating-card-icon">✓</div>
           <div class="floating-card-text">
-            <span>Ultralight Class</span>
-            <span>Pack Status: Dialed</span>
+            <span data-i18n="mockup.ultralight">Ultralight Class</span>
+            <span data-i18n="mockup.dialed">Pack Status: Dialed</span>
           </div>
         </div>
       </div>
     </div>
   </section>
   <!-- Stats Strip — quick social proof between hero and features -->
-  <section class="stats-strip">
+  <section class="stats-strip" role="region" aria-label="Project at a glance">
     <div class="container stats-grid">
       <div class="stat-item">
         <div class="stat-value">🧭</div>
-        <div class="stat-label">Active Beta</div>
+        <div class="stat-label" data-i18n="stats.activeBeta">Active Beta</div>
       </div>
       <div class="stat-item">
         <div class="stat-value">🏔️</div>
-        <div class="stat-label">Built by Hikers</div>
+        <div class="stat-label" data-i18n="stats.builtByHikers">Built by Hikers</div>
       </div>
     </div>
   </section>
   <!-- Features Section -->
-  <section class="features" id="features">
+  <section class="features" id="features" role="region" aria-labelledby="h-features">
     <div class="container">
       <div class="section-header">
-        <h2>Engineered for the Backcountry</h2>
-        <p>A full suite of professional tools built to get your gear list down to the essentials so you can cover more
+        <h2 id="h-features" data-i18n="features.title">Engineered for the Backcountry</h2>
+        <p data-i18n="features.subtitle">A full suite of professional tools built to get your gear list down to the essentials so you can cover more
           ground.</p>
       </div>
       <div class="feature-grid">
@@ -1174,8 +1725,8 @@
               <path d="M8 5h8" />
             </svg>
           </div>
-          <h3>Packing Analyzer</h3>
-          <p>Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint
+          <h3 data-i18n="features.gear.title">Packing Analyzer</h3>
+          <p data-i18n="features.gear.desc">Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint
             weight-saving opportunities.</p>
         </div>
         <div class="feature-card">
@@ -1186,8 +1737,8 @@
                 d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
             </svg>
           </div>
-          <h3>Weather Intelligence</h3>
-          <p>Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind
+          <h3 data-i18n="features.weather.title">Weather Intelligence</h3>
+          <p data-i18n="features.weather.desc">Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind
             speeds, and solar indexes.</p>
         </div>
         <div class="feature-card">
@@ -1200,8 +1751,8 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
           </div>
-          <h3>Crew Logistics</h3>
-          <p>Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water
+          <h3 data-i18n="features.crew.title">Crew Logistics</h3>
+          <p data-i18n="features.crew.desc">Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water
             filters, and safety beacons.</p>
         </div>
         <div class="feature-card">
@@ -1213,8 +1764,8 @@
               <path d="M2 12h20" />
             </svg>
           </div>
-          <h3>Sky Tracker</h3>
-          <p>Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries
+          <h3 data-i18n="features.sky.title">Sky Tracker</h3>
+          <p data-i18n="features.sky.desc">Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries
             and capture clear stargazing nights.</p>
         </div>
         <div class="feature-card">
@@ -1226,8 +1777,8 @@
               <path d="M8 7h8M8 11h6" />
             </svg>
           </div>
-          <h3>Trip Journal</h3>
-          <p>Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure
+          <h3 data-i18n="features.journal.title">Trip Journal</h3>
+          <p data-i18n="features.journal.desc">Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure
             that informs your next pack list.</p>
         </div>
         <div class="feature-card">
@@ -1240,50 +1791,304 @@
               <path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
           </div>
-          <h3>Smart Sync</h3>
-          <p>Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from
+          <h3 data-i18n="features.sync.title">Smart Sync</h3>
+          <p data-i18n="features.sync.desc">Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from
             the trail — no manual exports.</p>
         </div>
       </div>
     </div>
   </section>
-  <!-- How It Works -->
-  <section class="how-it-works">
+  <!-- Plugin Showcase — quick preview of the 6 most compelling surfaces -->
+  <section class="section-pad plugins-showcase" role="region" aria-labelledby="h-plugins">
     <div class="container">
       <div class="section-header">
-        <h2>How It Works</h2>
-        <p>Three steps from planning to trailhead. No spreadsheet fatigue.</p>
+        <h2 id="h-plugins"><span data-i18n="plugins.title">20+ Plugins, One Subscription-Free Workspace</span></h2>
+        <p data-i18n="plugins.subtitle">From weather overlays to celestial events, every plugin is opt-in and free. Here's a taste of what powers the platform.</p>
+      </div>
+      <div class="plugins-grid" role="list">
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Sky Map plugin — Pro tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">🌌</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.sky.name">Sky Map</span></div>
+              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.sky.desc">Interactive night-sky timelines, star transits, and stargazing guides.</p>
+        </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Detailed Forecast plugin — Basic tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">🌤️</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.weather.name">Detailed Forecast</span></div>
+              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.weather.desc">Hourly atmospheric conditions, solar data, and wind tracking.</p>
+        </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Lunar Forecast plugin — Pro tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">🌙</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.lunar.name">Lunar Forecast</span></div>
+              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.lunar.desc">Moon phases, orbital data, and night-hike advisories.</p>
+        </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="In-App Map plugin — Pro tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">🗺️</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.map.name">In-App Map</span></div>
+              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.map.desc">Explore your location with foot-hiking routes (OpenRouteService key required).</p>
+        </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Travel Tips plugin — Basic tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">💡</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.tips.name">Travel Tips</span></div>
+              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">BASIC</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.tips.desc">Safety checklists, tactical warnings, and trip-prep advice.</p>
+        </article>
+        <article class="plugin-tile-showcase" role="listitem" aria-label="Pack Optimizer plugin — Pro tier">
+          <div class="plugin-tile-header">
+            <div class="plugin-tile-icon" aria-hidden="true">⚙️</div>
+            <div>
+              <div class="plugin-tile-name"><span data-i18n="plugins.logicManager.name">Pack Optimizer</span></div>
+              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">PRO</span>
+            </div>
+          </div>
+          <p class="plugin-tile-desc" data-i18n="plugins.logicManager.desc">Access clothing recommendation logic and tuner rules.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy -->
+  <section class="section-pad tiers" role="region" aria-labelledby="h-tiers">
+    <div class="container">
+      <div class="section-header">
+        <h2 id="h-tiers"><span data-i18n="tiers.title">Two Free Modes, Your Call</span></h2>
+        <p data-i18n="tiers.subtitle">Trip Dialed ships with every feature unlocked. Switch between user modes any time — no paywall, no upgrade prompt.</p>
+      </div>
+      <div class="tiers-grid">
+        <article class="tier-card basic" aria-labelledby="tier-basic-title">
+          <span class="tier-badge" data-i18n="tiers.basic.badge">🟢 BASIC</span>
+          <h3 id="tier-basic-title" class="tier-title" data-i18n="tiers.basic.title">Sensible Defaults, Ready to Go</h3>
+          <p class="tier-tagline" data-i18n="tiers.basic.tagline">Perfect for hikers who want to plan, not configure.</p>
+          <ul class="tier-features" role="list">
+            <li role="listitem"><span data-i18n="tiers.basic.f1">Core planning engine: gear, nutrition, safety scoring</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f2">Daily weather forecast + 24h timeline</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f3">Trip history + activity toggles</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f4">Travel-tips wisdom cards</span></li>
+          </ul>
+        </article>
+        <article class="tier-card pro" aria-labelledby="tier-pro-title">
+          <span class="tier-badge" data-i18n="tiers.pro.badge">⭐ PRO</span>
+          <h3 id="tier-pro-title" class="tier-title" data-i18n="tiers.pro.title">Fully Customizable, Bring Your Own</h3>
+          <p class="tier-tagline" data-i18n="tiers.pro.tagline">For experts who want every setting, every plugin, every override.</p>
+          <ul class="tier-features" role="list">
+            <li role="listitem"><span data-i18n="tiers.pro.f1">Everything in Basic, plus:</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f2">Sky Map, Lunar Forecast, Celestial Outlook</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f3">In-App Map with OpenRouteService foot-hiking</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f4">Pack Optimizer logic-tuner + Gear Closet</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f5">Notifications for celestial + weather advisories</span></li>
+          </ul>
+        </article>
+      </div>
+      <div class="tiers-footer">
+        <span data-i18n="tiers.footer">Both modes are <strong>free forever</strong>. Switch any time from Settings → User Mode. Your data, your choice.</span>
+      </div>
+    </div>
+  </section>
+  <!-- Buy Me a Coffee — soft support ask for individual hikers -->
+  <section class="bmc-strip" role="region" aria-labelledby="h-bmc">
+    <div class="container">
+      <div class="bmc-strip-inner">
+        <span class="bmc-emoji" aria-hidden="true">☕</span>
+        <div class="bmc-strip-body">
+          <h3 id="h-bmc" data-i18n="bmc.title">If Trip Dialed Helps You Plan Better Adventures…</h3>
+          <p data-i18n="bmc.desc">Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.</p>
+        </div>
+        <a class="bmc-strip-cta" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" aria-label="Buy the development team a coffee (opens in new tab)">
+          <span aria-hidden="true">☕</span>
+          <span data-i18n="bmc.cta">Buy Me a Coffee</span>
+        </a>
+      </div>
+    </div>
+  </section>
+  <!-- Screenshots Placeholder — visual proof of the experience -->
+  <section class="section-pad screenshots" role="region" aria-labelledby="h-screenshots">
+    <div class="container">
+      <div class="section-header">
+        <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
+        <p data-i18n="screenshots.subtitle">Screenshots and live captures coming soon — placeholders below show the layout of each surface.</p>
+      </div>
+      <div class="screenshot-grid">
+        <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <defs>
+              <linearGradient id="ss1bg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0f1225"/>
+                <stop offset="100%" stop-color="#0b1021"/>
+              </linearGradient>
+            </defs>
+            <rect width="320" height="200" fill="url(#ss1bg)"/>
+            <rect x="16" y="20" width="288" height="36" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+            <circle cx="32" cy="38" r="4" fill="#ef4444"/>
+            <circle cx="46" cy="38" r="4" fill="#eab308"/>
+            <circle cx="60" cy="38" r="4" fill="#22c55e"/>
+            <rect x="16" y="72" width="180" height="112" rx="10" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.3)"/>
+            <text x="106" y="120" font-family="Inter" font-size="11" fill="#60a5fa" text-anchor="middle" font-weight="700">MISSION WINDOW</text>
+            <text x="106" y="140" font-family="Outfit" font-size="22" fill="#fff" text-anchor="middle" font-weight="900">May 12–15</text>
+            <rect x="208" y="72" width="96" height="112" rx="10" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.3)"/>
+            <text x="256" y="120" font-family="Inter" font-size="9" fill="#5eead4" text-anchor="middle" font-weight="700">SCORE</text>
+            <text x="256" y="148" font-family="Outfit" font-size="28" fill="#fff" text-anchor="middle" font-weight="900">87</text>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.dashboard">Trip Dashboard</span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot-tile" role="img" aria-label="Gear Optimizer placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <rect width="320" height="200" fill="#0f1225"/>
+            <rect x="16" y="20" width="120" height="22" rx="6" fill="rgba(255,255,255,0.06)"/>
+            <rect x="16" y="50" width="288" height="28" rx="8" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.35)"/>
+            <circle cx="32" cy="64" r="6" fill="#10b981"/>
+            <rect x="50" y="58" width="180" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
+            <rect x="270" y="58" width="30" height="6" rx="3" fill="#10b981"/>
+            <rect x="16" y="86" width="288" height="28" rx="8" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.35)"/>
+            <circle cx="32" cy="100" r="6" fill="#3b82f6"/>
+            <rect x="50" y="94" width="200" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
+            <rect x="270" y="94" width="30" height="6" rx="3" fill="#3b82f6"/>
+            <rect x="16" y="122" width="288" height="28" rx="8" fill="rgba(241,196,15,0.15)" stroke="rgba(241,196,15,0.35)"/>
+            <circle cx="32" cy="136" r="6" fill="#f1c40f"/>
+            <rect x="50" y="130" width="160" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
+            <rect x="270" y="130" width="30" height="6" rx="3" fill="#f1c40f"/>
+            <rect x="16" y="160" width="288" height="20" rx="6" fill="rgba(255,255,255,0.04)"/>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.gearOpt">Gear Optimizer</span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot-tile" role="img" aria-label="Weather Forecast placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <rect width="320" height="200" fill="#0f1225"/>
+            <polyline points="20,150 50,120 80,100 110,130 140,80 170,90 200,60 230,75 260,50 290,65" stroke="#60a5fa" stroke-width="2" fill="none"/>
+            <polyline points="20,170 50,160 80,150 110,170 140,140 170,160 200,130 230,150 260,120 290,140" stroke="#f1c40f" stroke-width="2" fill="none" stroke-dasharray="4,3"/>
+            <circle cx="290" cy="65" r="4" fill="#60a5fa"/>
+            <circle cx="290" cy="140" r="4" fill="#f1c40f"/>
+            <text x="20" y="32" font-family="Inter" font-size="10" fill="#888">°C</text>
+            <text x="20" y="190" font-family="Inter" font-size="9" fill="#60a5fa">TEMP</text>
+            <text x="160" y="190" font-family="Inter" font-size="9" fill="#f1c40f">RAIN %</text>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Forecast</span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot-tile" role="img" aria-label="Sky Tracker placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <rect width="320" height="200" fill="#0b1021"/>
+            <circle cx="160" cy="100" r="50" fill="rgba(220,220,255,0.9)"/>
+            <circle cx="50" cy="40" r="1.5" fill="#fff"/>
+            <circle cx="280" cy="60" r="1" fill="#fff"/>
+            <circle cx="100" cy="150" r="1.5" fill="#fff"/>
+            <circle cx="240" cy="170" r="1" fill="#fff"/>
+            <circle cx="80" cy="80" r="1" fill="#fff"/>
+            <circle cx="220" cy="40" r="1" fill="#fff"/>
+            <circle cx="180" cy="170" r="1.2" fill="#fff"/>
+            <circle cx="40" cy="130" r="1" fill="#fff"/>
+            <circle cx="290" cy="120" r="1.5" fill="#fff"/>
+            <text x="160" y="105" font-family="Inter" font-size="8" fill="#aaa" text-anchor="middle">🌙 MOON</text>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Sky Tracker</span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot-tile" role="img" aria-label="Crew Coordination placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <rect width="320" height="200" fill="#0f1225"/>
+            <circle cx="80" cy="100" r="22" fill="rgba(59,130,246,0.2)" stroke="#3b82f6" stroke-width="2"/>
+            <text x="80" y="104" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">A</text>
+            <circle cx="160" cy="80" r="22" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/>
+            <text x="160" y="84" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">B</text>
+            <circle cx="240" cy="100" r="22" fill="rgba(241,196,15,0.2)" stroke="#f1c40f" stroke-width="2"/>
+            <text x="240" y="104" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">C</text>
+            <line x1="100" y1="92" x2="138" y2="84" stroke="rgba(255,255,255,0.2)"/>
+            <line x1="182" y1="84" x2="220" y2="92" stroke="rgba(255,255,255,0.2)"/>
+            <text x="160" y="170" font-family="Inter" font-size="10" fill="#888" text-anchor="middle">CREW · 3 MEMBERS</text>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.crew">Crew Coordination</span>
+          </figcaption>
+        </figure>
+        <figure class="screenshot-tile" role="img" aria-label="Trip Journal placeholder — replace SVG inside to override">
+          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+          <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
+            <rect width="320" height="200" fill="#0f1225"/>
+            <rect x="20" y="20" width="280" height="160" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
+            <rect x="36" y="40" width="150" height="10" rx="3" fill="#fff" opacity="0.8"/>
+            <rect x="36" y="58" width="220" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
+            <rect x="36" y="70" width="200" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
+            <rect x="36" y="82" width="180" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
+            <rect x="36" y="110" width="240" height="60" rx="6" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.25)"/>
+            <text x="156" y="146" font-family="Inter" font-size="9" fill="#60a5fa" text-anchor="middle">📸 PHOTO THUMBNAIL</text>
+            <text x="280" y="170" font-family="Inter" font-size="9" fill="#888" text-anchor="end">— DRAFT</text>
+          </svg>
+          <figcaption class="screenshot-overlay">
+            <span class="screenshot-overlay-text" data-i18n="screenshots.journal">Trip Journal</span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <!-- How It Works -->
+  <section class="how-it-works" role="region" aria-labelledby="h-how">
+    <div class="container">
+      <div class="section-header">
+        <h2 id="h-how" data-i18n="howItWorks.title">How It Works</h2>
+        <p data-i18n="howItWorks.subtitle">Three steps from planning to trailhead. No spreadsheet fatigue.</p>
       </div>
       <div class="steps-grid">
         <div class="step-card">
           <div class="step-number">1</div>
-          <h3>Plan Your Route</h3>
-          <p>Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal
+          <h3 data-i18n="howItWorks.step1.title">Plan Your Route</h3>
+          <p data-i18n="howItWorks.step1.desc">Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal
             conditions automatically based on elevation, weather, and celestial data.</p>
         </div>
         <div class="step-card">
           <div class="step-number">2</div>
-          <h3>Dial In Your Pack</h3>
-          <p>Build your gear list from the shared library. Watch your base weight update in real time as you swap
+          <h3 data-i18n="howItWorks.step2.title">Dial In Your Pack</h3>
+          <p data-i18n="howItWorks.step2.desc">Build your gear list from the shared library. Watch your base weight update in real time as you swap
             items, and run the Pack Optimizer to surface the heaviest offenders.</p>
         </div>
         <div class="step-card">
           <div class="step-number">3</div>
-          <h3>Hit The Trail</h3>
-          <p>Export a printable PDF, sync your trip to your phone, and check conditions one last time before you
+          <h3 data-i18n="howItWorks.step3.title">Hit The Trail</h3>
+          <p data-i18n="howItWorks.step3.desc">Export a printable PDF, sync your trip to your phone, and check conditions one last time before you
             go. The journal is waiting when you get back.</p>
         </div>
       </div>
     </div>
   </section>
   <!-- About Us Section -->
-  <section class="about" id="about">
+  <section class="about" id="about" role="region" aria-labelledby="h-about">
     <div class="container about-grid">
       <div class="about-text">
-        <h2>Built by Hikers, <br>For Wilderness Explorers</h2>
-        <p>At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a
+        <h2 id="h-about"><span data-i18n="about.title1">Built by Hikers,</span> <br><span data-i18n="about.title2">For Wilderness Explorers</span></h2>
+        <p data-i18n="about.p1">At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a
           multi-day trip should be as clean and satisfying as the hike itself.</p>
-        <p>Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight
+        <p data-i18n="about.p2">Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight
           calculations, astronomical schedules, and deep weather tracking, Trip Dialed gets you ready for any
           environment.</p>
       </div>
@@ -1291,85 +2096,129 @@
         <div class="value-item">
           <div class="value-icon-circle">✓</div>
           <div class="value-content">
-            <h4>Precision Planning</h4>
-            <p>Every gram counts. We focus on accurate calculations and simple breakdowns.</p>
+            <h4 data-i18n="about.precision.title">Precision Planning</h4>
+            <p data-i18n="about.precision.desc">Every gram counts. We focus on accurate calculations and simple breakdowns.</p>
           </div>
         </div>
         <div class="value-item">
           <div class="value-icon-circle">✓</div>
           <div class="value-content">
-            <h4>Safety Syncing</h4>
-            <p>Integrating real-time weather and celestial data to prevent hazardous encounters.</p>
+            <h4 data-i18n="about.safety.title">Safety Syncing</h4>
+            <p data-i18n="about.safety.desc">Integrating real-time weather and celestial data to prevent hazardous encounters.</p>
           </div>
         </div>
         <div class="value-item">
           <div class="value-icon-circle">✓</div>
           <div class="value-content">
-            <h4>No Spreadsheet Fatigue</h4>
-            <p>Say goodbye to copy-pasting tables. Create, clone, and build your lists in a gorgeous UI.</p>
+            <h4 data-i18n="about.noFatigue.title">No Spreadsheet Fatigue</h4>
+            <p data-i18n="about.noFatigue.desc">Say goodbye to copy-pasting tables. Create, clone, and build your lists in a gorgeous UI.</p>
           </div>
         </div>
       </div>
     </div>
   </section>
   <!-- FAQ -->
-  <section class="faq">
+  <section class="faq" role="region" aria-labelledby="h-faq">
     <div class="container">
       <div class="section-header">
-        <h2>Frequently Asked Questions</h2>
-        <p>Quick answers to the things hikers ask most.</p>
+        <h2 id="h-faq" data-i18n="faq.title">Frequently Asked Questions</h2>
+        <p data-i18n="faq.subtitle">Quick answers to the things hikers ask most.</p>
       </div>
       <div class="faq-list">
         <details class="faq-item">
-          <summary>Is Trip Dialed really free?</summary>
-          <p>Yes — 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools.
+          <summary data-i18n="faq.q1">Is Trip Dialed really free?</summary>
+          <p data-i18n="faq.a1">Yes — 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools.
             We&rsquo;re supported by optional sponsorships from the hiking community.</p>
         </details>
         <details class="faq-item">
-          <summary>Do I need an account?</summary>
-          <p>To save your trips, sync across devices, and share with crew, yes. Account creation takes about
+          <summary data-i18n="faq.q2">Do I need an account?</summary>
+          <p data-i18n="faq.a2">To save your trips, sync across devices, and share with crew, yes. Account creation takes about
             30 seconds and you can sign in with Google or email.</p>
         </details>
         <details class="faq-item">
-          <summary>Can I import my existing gear list?</summary>
-          <p>Yes. The Pack Wizard accepts both CSV and JSON imports. There&rsquo;s a sample CSV
+          <summary data-i18n="faq.q3">Can I import my existing gear list?</summary>
+          <p data-i18n="faq.a3">Yes. The Pack Wizard accepts both CSV and JSON imports. There&rsquo;s a sample CSV
             (<code>atb1983&rsquo;s Pack</code>) to get you started, plus a curated Master Gear Library you can
             sync in one click.</p>
         </details>
         <details class="faq-item">
-          <summary>Does it work offline?</summary>
-          <p>Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts
+          <summary data-i18n="faq.q4">Does it work offline?</summary>
+          <p data-i18n="faq.a4">Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts
             and celestial data need an internet connection to refresh.</p>
         </details>
         <details class="faq-item">
-          <summary>Will my data be there tomorrow?</summary>
-          <p>Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching
+          <summary data-i18n="faq.q5">Will my data be there tomorrow?</summary>
+          <p data-i18n="faq.a5">Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching
             devices or clearing your browser cache won&rsquo;t lose anything.</p>
         </details>
       </div>
     </div>
   </section>
+  <!-- Sponsor Placeholder — animated, B2B-facing, click → mailto -->
+  <section class="section-pad sponsors" role="region" aria-labelledby="h-sponsors">
+    <div class="container">
+      <div class="section-header">
+        <h2 id="h-sponsors"><span data-i18n="sponsors.title">Your Logo Could Be Here</span></h2>
+        <p data-i18n="sponsors.subtitle">Trip Dialed is a high-intent audience of active ultralight hikers. Sponsor placements launch in 2026 — claim a slot now.</p>
+      </div>
+      <div class="sponsor-marquee" aria-label="Available sponsor slots (placeholders)">
+        <div class="sponsor-slot">
+          <span class="sponsor-slot-icon" aria-hidden="true">📷</span>
+          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
+        </div>
+        <div class="sponsor-slot">
+          <span class="sponsor-slot-icon" aria-hidden="true">🏕️</span>
+          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
+        </div>
+        <div class="sponsor-slot">
+          <span class="sponsor-slot-icon" aria-hidden="true">🧭</span>
+          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
+        </div>
+        <div class="sponsor-slot">
+          <span class="sponsor-slot-icon" aria-hidden="true">🥾</span>
+          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
+        </div>
+      </div>
+      <a class="sponsor-cta-card"
+         href="mailto:sponsors@tripdialed.com?subject=Sponsorship%20Inquiry%20%E2%80%93%20Trip%20Dialed&amp;body=Hi%20Trip%20Dialed%20team%2C%0A%0AWe%27re%20interested%20in%20a%20sponsor%20placement%20on%20your%20landing%20page.%0A%0ACompany%3A%0AName%3A%0AWebsite%3A%0A%0AThanks%21"
+         aria-label="Email Trip Dialed about a sponsorship placement (opens your mail client)"
+         onclick="if(typeof globalShowToast==='function'){globalShowToast('Opening your mail client to sponsors@tripdialed.com','info',3500);}">
+        <span class="sponsor-cta-pill" data-i18n="sponsors.cta.pill">SPONSOR A PLACEMENT</span>
+        <div class="sponsor-cta-icon" aria-hidden="true">💌</div>
+        <div class="sponsor-cta-title" data-i18n="sponsors.cta.title">Become a Sponsor</div>
+        <div class="sponsor-cta-desc" data-i18n="sponsors.cta.desc">Click below to email our partnerships team. We'll send you media kit, audience stats, and slot availability within 48 hours.</div>
+        <span class="sponsor-cta-btn">
+          <span aria-hidden="true">📧</span>
+          <span data-i18n="sponsors.cta.button">Email sponsors@tripdialed.com</span>
+        </span>
+      </a>
+    </div>
+  </section>
   <!-- CTA Section -->
-  <section class="cta">
+  <section class="cta" role="region" aria-labelledby="h-cta">
     <div class="container">
       <div class="cta-card">
-        <h2 class="cta-title">Ready to Trip Dialed?</h2>
-        <p class="cta-desc">Start building your optimal gear list today. Access all tools completely free on the web or
+        <h2 id="h-cta" class="cta-title" data-i18n="cta.title">Ready to Trip Dialed?</h2>
+        <p class="cta-desc" data-i18n="cta.desc">Start building your optimal gear list today. Access all tools completely free on the web or
           on your mobile device.</p>
-        <a href="/login.html?mode=register" class="btn btn-primary">Create Your Free Account</a>
+        <a href="/login.html?mode=register" class="btn btn-primary" data-i18n="cta.cta">Create Your Free Account</a>
       </div>
     </div>
   </section>
+  </main>
   <!-- Footer -->
-  <footer>
+  <footer role="contentinfo">
     <div class="container footer-container">
       <a href="#" class="footer-logo">Trip Dialed</a>
       <ul class="footer-links">
-        <li><a href="/terms.html" target="_blank">Terms</a></li>
-        <li><a href="mailto:support@tripdialed.com">Contact Support</a></li>
-        <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener">☕ Support Us</a></li>
+        <li><a href="/terms.html" target="_blank" data-i18n="brand.terms">Terms</a></li>
+        <li><a href="mailto:support@tripdialed.com" data-i18n="footer.support">Contact Support</a></li>
+        <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">☕
+          <span data-i18n="bmc.badge">Support Us</span>
+        </a></li>
+        <li><button type="button" class="locale-switch" data-locale-target="toggle" data-i18n-aria-label="locale.switch" aria-label="Switch interface language"><span aria-hidden="true">🌐</span> <span data-i18n="locale.current">English</span> | <span data-i18n="locale.target">Español</span></button></li>
       </ul>
-      <div class="copy">
+      <div class="copy" data-i18n="footer.copyright">
         &copy; 2026 Trip Dialed. All rights reserved.
       </div>
     </div>
@@ -1397,6 +2246,378 @@
       spans[1].style.opacity = navLinks.classList.contains('active') ? '0' : '1';
       spans[2].style.transform = navLinks.classList.contains('active') ? 'rotate(-45deg) translate(5px, -6px)' : 'none';
     });
+
+    // ── i18n minimal helper ──
+    // English + Spanish parallel keys for the 5 new sections (plugins,
+    // tiers, bmc, screenshots, sponsors) — added to satisfy the
+    // "i18n-ready" landing-page requirement. No async fetch, no plural
+    // rules; markup uses single lookups via dotted paths ("plugins.title").
+    const i18nDict = {
+      en: {
+        'plugins.title': '20+ Plugins, One Subscription-Free Workspace',
+        'plugins.subtitle': 'From weather overlays to celestial events, every plugin is opt-in and free. Here\u2019s a taste of what powers the platform.',
+        'plugins.tier.basic': 'BASIC',
+        'plugins.tier.pro': 'PRO',
+        'plugins.sky.name': 'Sky Map',
+        'plugins.sky.desc': 'Interactive night-sky timelines, star transits, and stargazing guides.',
+        'plugins.weather.name': 'Detailed Forecast',
+        'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind tracking.',
+        'plugins.lunar.name': 'Lunar Forecast',
+        'plugins.lunar.desc': 'Moon phases, orbital data, and night-hike advisories.',
+        'plugins.map.name': 'In-App Map',
+        'plugins.map.desc': 'Explore your location with foot-hiking routes (OpenRouteService key required).',
+        'plugins.tips.name': 'Travel Tips',
+        'plugins.tips.desc': 'Safety checklists, tactical warnings, and trip-prep advice.',
+        'plugins.logicManager.name': 'Pack Optimizer',
+        'plugins.logicManager.desc': 'Access clothing recommendation logic and tuner rules.',
+        'tiers.title': 'Two Free Modes, Your Call',
+        'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Switch between user modes any time \u2014 no paywall, no upgrade prompt.',
+        'tiers.basic.badge': '\ud83d\udfe2 BASIC',
+        'tiers.basic.title': 'Sensible Defaults, Ready to Go',
+        'tiers.basic.tagline': 'Perfect for hikers who want to plan, not configure.',
+        'tiers.basic.f1': 'Core planning engine: gear, nutrition, safety scoring',
+        'tiers.basic.f2': 'Daily weather forecast + 24h timeline',
+        'tiers.basic.f3': 'Trip history + activity toggles',
+        'tiers.basic.f4': 'Travel-tips wisdom cards',
+        'tiers.pro.badge': '\u2b50 PRO',
+        'tiers.pro.title': 'Fully Customizable, Bring Your Own',
+        'tiers.pro.tagline': 'For experts who want every setting, every plugin, every override.',
+        'tiers.pro.f1': 'Everything in Basic, plus:',
+        'tiers.pro.f2': 'Sky Map, Lunar Forecast, Celestial Outlook',
+        'tiers.pro.f3': 'In-App Map with OpenRouteService foot-hiking',
+        'tiers.pro.f4': 'Pack Optimizer logic-tuner + Gear Closet',
+        'tiers.pro.f5': 'Notifications for celestial + weather advisories',
+        'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
+        'bmc.title': 'If Trip Dialed Helps You Plan Better Adventures\u2026',
+        'bmc.desc': 'Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.',
+        'bmc.badge': 'Support Us',
+        'bmc.cta': 'Buy Me a Coffee',
+        // Locale-switch button halves — both have their own data-i18n so the
+        // [data-i18n] walker updates them independently (no JS-side wiring).
+        'locale.current': 'English',
+        'locale.target': 'Español',
+        'screenshots.title': 'A Glimpse of the Interface',
+        'screenshots.subtitle': 'Screenshots and live captures coming soon \u2014 placeholders below show the layout of each surface.',
+        'screenshots.tag.placeholder': 'PLACEHOLDER',
+        'screenshots.dashboard': 'Trip Dashboard',
+        'screenshots.gearOpt': 'Gear Optimizer',
+        'screenshots.weather': 'Weather Forecast',
+        'screenshots.sky': 'Sky Tracker',
+        'screenshots.crew': 'Crew Coordination',
+        'screenshots.journal': 'Trip Journal',
+        'sponsors.badge': 'Sponsor Us',
+        'sponsors.title': 'Your Logo Could Be Here',
+        'sponsors.subtitle': 'Trip Dialed is a high-intent audience of active ultralight hikers. Sponsor placements launch in 2026 \u2014 claim a slot now.',
+        'sponsors.slot.yourLogo': 'YOUR LOGO',
+        'sponsors.cta.pill': 'SPONSOR A PLACEMENT',
+        'sponsors.cta.title': 'Become a Sponsor',
+        'sponsors.cta.desc': 'Click below to email our partnerships team. We\u2019ll send you media kit, audience stats, and slot availability within 48 hours.',
+        'sponsors.cta.button': 'Email sponsors@tripdialed.com',
+        // ── Phase 24 PR-N14e: i18n expansion for hardcoded marketing sections ──
+        // Closes the user's "half of the English words aren't translated" gap on
+        // Landing. All keys use namespace.* shape to match the existing flat
+        // i18nDict contract (no nested traversal). The walker picks these up on
+        // the next i18n.apply() call; no DOM markup changes are required beyond
+        // the data-i18n wrappers in the body above.
+        'nav.home': 'Home',
+        'nav.features': 'Features',
+        'nav.about': 'About',
+        'nav.login': 'Login',
+        'nav.getStarted': 'Get Started',
+        'hero.badge': 'Active Beta • Free Forever • Looking for Sponsors',
+        'hero.title1': 'Your Backpack,',
+        'hero.title2': 'Fully Dialed.',
+        'hero.subtitle': 'Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.',
+        'hero.launch': 'Launch Web App',
+        'hero.learn': 'Learn More',
+        'store.iosLine1': 'Download on the',
+        'store.iosLine2': 'App Store (Coming Soon)',
+        'store.androidLine1': 'Get it on',
+        'store.androidLine2': 'Google Play (Coming Soon)',
+        'mockup.title': 'Live Weight Stats',
+        'mockup.weightLabel': 'Base Weight',
+        'mockup.ultralight': 'Ultralight Class',
+        'mockup.dialed': 'Pack Status: Dialed',
+        'stats.activeBeta': 'Active Beta',
+        'stats.builtByHikers': 'Built by Hikers',
+        'features.title': 'Engineered for the Backcountry',
+        'features.subtitle': 'A full suite of professional tools built to get your gear list down to the essentials so you can cover more ground.',
+        'features.gear.title': 'Packing Analyzer',
+        'features.gear.desc': 'Break down gear lists by categories. Instantly calculate base weight, track consumable ratios, and pinpoint weight-saving opportunities.',
+        'features.weather.title': 'Weather Intelligence',
+        'features.weather.desc': 'Get exact elevation-adjusted climate forecasts. Track expected temperatures, precipitation risks, wind speeds, and solar indexes.',
+        'features.crew.title': 'Crew Logistics',
+        'features.crew.desc': 'Coordinate packing lists with travel companions. Easily assign shared group gear like cook kits, water filters, and safety beacons.',
+        'features.sky.title': 'Sky Tracker',
+        'features.sky.desc': 'Track lunar phases, moonrise/moonset timestamps, and solar transitions to perfect night-hiking itineraries and capture clear stargazing nights.',
+        'features.journal.title': 'Trip Journal',
+        'features.journal.desc': 'Log past trips with notes, photos, and lessons learned. Build a personal archive of every adventure that informs your next pack list.',
+        'features.sync.title': 'Smart Sync',
+        'features.sync.desc': 'Your trips, gear, and crew sync across every device. Plan on the desktop, reference the dashboard from the trail \u2014 no manual exports.',
+        'howItWorks.title': 'How It Works',
+        'howItWorks.subtitle': 'Three steps from planning to trailhead. No spreadsheet fatigue.',
+        'howItWorks.step1.title': 'Plan Your Route',
+        'howItWorks.step1.desc': 'Pick a location, set your dates, and invite your crew. The dashboard calculates your window of optimal conditions automatically based on elevation, weather, and celestial data.',
+        'howItWorks.step2.title': 'Dial In Your Pack',
+        'howItWorks.step2.desc': 'Build your gear list from the shared library. Watch your base weight update in real time as you swap items, and run the Pack Optimizer to surface the heaviest offenders.',
+        'howItWorks.step3.title': 'Hit The Trail',
+        'howItWorks.step3.desc': 'Export a printable PDF, sync your trip to your phone, and check conditions one last time before you go. The journal is waiting when you get back.',
+        'about.title1': 'Built by Hikers,',
+        'about.title2': 'For Wilderness Explorers',
+        'about.p1': 'At Trip Dialed, we grew tired of clunky spreadsheets, static checklists, and guesswork. Preparing for a multi-day trip should be as clean and satisfying as the hike itself.',
+        'about.p2': 'Our mission is to help you pack lighter, travel safer, and coordinate effortlessly. By combining lightweight calculations, astronomical schedules, and deep weather tracking, Trip Dialed gets you ready for any environment.',
+        'about.precision.title': 'Precision Planning',
+        'about.precision.desc': 'Every gram counts. We focus on accurate calculations and simple breakdowns.',
+        'about.safety.title': 'Safety Syncing',
+        'about.safety.desc': 'Integrating real-time weather and celestial data to prevent hazardous encounters.',
+        'about.noFatigue.title': 'No Spreadsheet Fatigue',
+        'about.noFatigue.desc': 'Say goodbye to copy-pasting tables. Create, clone, and build your lists in a gorgeous UI.',
+        'faq.title': 'Frequently Asked Questions',
+        'faq.subtitle': 'Quick answers to the things hikers ask most.',
+        'faq.q1': 'Is Trip Dialed really free?',
+        'faq.a1': 'Yes \u2014 100% free with all features unlocked, forever. No paywalls, no "Pro" tier for the core tools. We\u2019re supported by optional sponsorships from the hiking community.',
+        'faq.q2': 'Do I need an account?',
+        'faq.a2': 'To save your trips, sync across devices, and share with crew, yes. Account creation takes about 30 seconds and you can sign in with Google or email.',
+        'faq.q3': 'Can I import my existing gear list?',
+        'faq.a3': 'Yes. The Pack Wizard accepts both CSV and JSON imports. There\u2019s a sample CSV (<code>atb1983\u2019s Pack</code>) to get you started, plus a curated Master Gear Library you can sync in one click.',
+        'faq.q4': 'Does it work offline?',
+        'faq.a4': 'Your saved gear lists and trip data are cached locally, so they work offline. Weather forecasts and celestial data need an internet connection to refresh.',
+        'faq.q5': 'Will my data be there tomorrow?',
+        'faq.a5': 'Yes. Trips, gear, and crew data are stored in your account and backed up on the server. Switching devices or clearing your browser cache won\u2019t lose anything.',
+        'cta.title': 'Ready to Trip Dialed?',
+        'cta.desc': 'Start building your optimal gear list today. Access all tools completely free on the web or on your mobile device.',
+        'cta.cta': 'Create Your Free Account',
+        'footer.support': 'Contact Support',
+        'footer.copyright': '© 2026 Trip Dialed. All rights reserved.',
+        'brand.terms': 'Terms',
+        'locale.switch': 'Switch interface language'
+      },
+      es: {
+        'plugins.title': '20+ Plugins, Una Plataforma Sin Suscripci\u00f3n',
+        'plugins.subtitle': 'Desde overlays meteorol\u00f3gicos hasta eventos celestes, cada plugin es opcional y gratis. Aqu\u00ed va una muestra de los que dan vida a la plataforma.',
+        'plugins.tier.basic': 'B\u00c1SICO',
+        'plugins.tier.pro': 'PRO',
+        'plugins.sky.name': 'Mapa del Cielo',
+        'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
+        'plugins.weather.name': 'Pron\u00f3stico Detallado',
+        'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares y seguimiento del viento.',
+        'plugins.lunar.name': 'Pron\u00f3stico Lunar',
+        'plugins.lunar.desc': 'Fases lunares, datos orbitales y avisos para rutas nocturnas.',
+        'plugins.map.name': 'Mapa en la App',
+        'plugins.map.desc': 'Explora tu ubicaci\u00f3n con rutas a pie (requiere clave de OpenRouteService).',
+        'plugins.tips.name': 'Consejos de Viaje',
+        'plugins.tips.desc': 'Listas de seguridad, avisos t\u00e1cticos y consejos de preparaci\u00f3n.',
+        'plugins.logicManager.name': 'Optimizador de Carga',
+        'plugins.logicManager.desc': 'Accede a la l\u00f3gica de recomendaci\u00f3n de ropa y reglas afinables.',
+        'tiers.title': 'Dos Modos Gratis, T\u00fa Decides',
+        'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. Cambia de modo cuando quieras \u2014 sin muros de pago ni mensajes de upgrade.',
+        'tiers.basic.badge': '\ud83d\udfe2 B\u00c1SICO',
+        'tiers.basic.title': 'Ajustes Sensatos, Listo Para Salir',
+        'tiers.basic.tagline': 'Para excursionistas que quieren planificar, no configurar.',
+        'tiers.basic.f1': 'Motor principal: equipamiento, nutrici\u00f3n, puntuaci\u00f3n de seguridad',
+        'tiers.basic.f2': 'Pron\u00f3stico diario + l\u00ednea temporal de 24h',
+        'tiers.basic.f3': 'Historial de viajes + actividades conmutables',
+        'tiers.basic.f4': 'Tarjetas de consejos de senderismo',
+        'tiers.pro.badge': '\u2b50 PRO',
+        'tiers.pro.title': 'Totalmente Personalizable, Trae Lo Tuyo',
+        'tiers.pro.tagline': 'Para expertos que quieren cada ajuste, cada plugin, cada override.',
+        'tiers.pro.f1': 'Todo lo del modo B\u00e1sico, adem\u00e1s:',
+        'tiers.pro.f2': 'Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
+        'tiers.pro.f3': 'Mapa en la app con rutas a pie (OpenRouteService)',
+        'tiers.pro.f4': 'Optimizador de carga afinable + Armario de Equipo',
+        'tiers.pro.f5': 'Avisos celestiales y meteorol\u00f3gicos',
+        'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
+        'bmc.title': 'Si Trip Dialed Te Ayuda a Planificar Mejores Aventuras\u2026',
+        'bmc.desc': 'Considera apoyar la pr\u00f3xima actualizaci\u00f3n con un caf\u00e9. Cada contribuci\u00f3n financia cuotas de APIs, tiempo del servidor y la base de datos de equipo.',
+        'bmc.badge': 'Apóyanos',
+        'bmc.cta': 'Invítame un Café',
+        'locale.current': 'Español',
+        'locale.target': 'English',
+        'screenshots.title': 'Un Vistazo a la Interfaz',
+        'screenshots.subtitle': 'Pronto publicaremos capturas reales \u2014 los placeholders muestran la disposici\u00f3n de cada pantalla.',
+        'screenshots.tag.placeholder': 'PLACEHOLDER',
+        'screenshots.dashboard': 'Panel de Viaje',
+        'screenshots.gearOpt': 'Optimizador de Equipo',
+        'screenshots.weather': 'Pron\u00f3stico Meteorol\u00f3gico',
+        'screenshots.sky': 'Rastreador del Cielo',
+        'screenshots.crew': 'Coordinaci\u00f3n de Equipo',
+        'screenshots.journal': 'Diario de Viaje',
+        'sponsors.badge': 'Patroc\u00ednanos',
+        'sponsors.title': 'Tu Logo Podr\u00eda Estar Aqu\u00ed',
+        'sponsors.subtitle': 'Trip Dialed es una audiencia muy espec\u00edfica de senderistas ultraligeros. Lanzamos plazas de sponsor en 2026 \u2014 reserva ya.',
+        'sponsors.slot.yourLogo': 'TU LOGO',
+        'sponsors.cta.pill': 'PATROCINAR',
+        'sponsors.cta.title': 'Convi\u00e9rtete en Patrocinador',
+        'sponsors.cta.desc': 'Haz clic abajo para escribir a nuestro equipo de partnerships. Te enviaremos el media kit, las estad\u00edsticas de audiencia y la disponibilidad en 48 horas.',
+        'sponsors.cta.button': 'Escribir a sponsors@tripdialed.com',
+        // ── Phase 24 PR-N14e: Spanish counterpart of the en expansion above ──
+        // Reviewer-passed natural es-ES phrasing (e.g. "Categoría Ultraligera"
+        // for "Ultralight Class" — "Categoría" maps cleanly to weight classes;
+        // "Clase" can read as a school classroom). Brand-name product strings
+        // (Zpacks Duplex Tent, Enlightened Equipment Quilt) stay as English in
+        // the source — proper nouns, not translated.
+        'nav.home': 'Inicio',
+        'nav.features': 'Funciones',
+        'nav.about': 'Acerca de',
+        'nav.login': 'Iniciar sesión',
+        'nav.getStarted': 'Empezar',
+        'hero.badge': 'Beta Activo • Gratis Siempre • Buscando Patrocinadores',
+        'hero.title1': 'Tu Mochila,',
+        'hero.title2': 'Totalmente Optimizada.',
+        'hero.subtitle': 'Mejora tus aventuras en la naturaleza con el mejor planificador ultraligero. Optimiza el peso base, analiza listas de equipo, sincroniza pronósticos meteorológicos en tiempo real y sigue las condiciones astronómicas.',
+        'hero.launch': 'Abrir la Web',
+        'hero.learn': 'Saber Más',
+        'store.iosLine1': 'Descargar en',
+        'store.iosLine2': 'App Store (Próximamente)',
+        'store.androidLine1': 'Disponible en',
+        'store.androidLine2': 'Google Play (Próximamente)',
+        'mockup.title': 'Estadísticas en Vivo',
+        'mockup.weightLabel': 'Peso Base',
+        'mockup.ultralight': 'Categoría Ultraligera',
+        'mockup.dialed': 'Estado: Optimizado',
+        'stats.activeBeta': 'Beta Activo',
+        'stats.builtByHikers': 'Creado por Senderistas',
+        'features.title': 'Diseñado para la Montaña',
+        'features.subtitle': 'Un conjunto completo de herramientas profesionales para reducir tu lista de equipo a lo esencial y cubrir más terreno.',
+        'features.gear.title': 'Analizador de Carga',
+        'features.gear.desc': 'Desglosa las listas de equipo por categorías. Calcula al instante el peso base, controla la proporción de consumibles y detecta oportunidades para ahorrar peso.',
+        'features.weather.title': 'Inteligencia Meteorológica',
+        'features.weather.desc': 'Obtén pronósticos ajustados por elevación. Sigue temperaturas, riesgo de lluvia, velocidad del viento e índices solares.',
+        'features.crew.title': 'Logística del Grupo',
+        'features.crew.desc': 'Coordina listas de equipo con tus compañeros. Asigna fácilmente material compartido como kits de cocina, filtros de agua y balizas de seguridad.',
+        'features.sky.title': 'Rastreador del Cielo',
+        'features.sky.desc': 'Sigue las fases lunares, horarios de salida y puesta de la luna y las transiciones solares para planificar rutas nocturnas y aprovechar noches estrelladas.',
+        'features.journal.title': 'Diario de Viaje',
+        'features.journal.desc': 'Registra viajes pasados con notas, fotos y lecciones aprendidas. Construye un archivo personal de cada aventura para mejorar tu próxima lista.',
+        'features.sync.title': 'Sincronización Inteligente',
+        'features.sync.desc': 'Tus viajes, equipo y grupo se sincronizan en todos los dispositivos. Planifica en el escritorio, consulta el panel desde la ruta \u2014 sin exportaciones manuales.',
+        'howItWorks.title': 'Cómo Funciona',
+        'howItWorks.subtitle': 'Tres pasos, de la planificación al sendero. Sin fatiga de hojas de cálculo.',
+        'howItWorks.step1.title': 'Planifica Tu Ruta',
+        'howItWorks.step1.desc': 'Elige una ubicación, marca las fechas e invita a tu grupo. El panel calcula automáticamente la ventana de condiciones óptimas según elevación, clima y datos celestes.',
+        'howItWorks.step2.title': 'Optimiza Tu Carga',
+        'howItWorks.step2.desc': 'Crea tu lista de equipo desde la biblioteca compartida. Observa cómo el peso base se actualiza al instante y usa el Optimizador para localizar los elementos más pesados.',
+        'howItWorks.step3.title': 'Sal a la Ruta',
+        'howItWorks.step3.desc': 'Exporta un PDF imprimible, sincroniza tu viaje al móvil y consulta las condiciones una última vez antes de partir. El diario te espera al volver.',
+        'about.title1': 'Creado por Senderistas,',
+        'about.title2': 'Para Exploradores de la Naturaleza',
+        'about.p1': 'En Trip Dialed nos cansamos de las hojas de cálculo incómodas, las listas estáticas y las suposiciones. Preparar un viaje de varios días debería ser tan limpio y satisfactorio como la propia caminata.',
+        'about.p2': 'Nuestra misión es ayudarte a llevar menos peso, viajar más seguro y coordinarte sin esfuerzo. Combinando cálculos ligeros, horarios astronómicos y seguimiento meteorológico profundo, Trip Dialed te prepara para cualquier entorno.',
+        'about.precision.title': 'Planificación Precisa',
+        'about.precision.desc': 'Cada gramo cuenta. Nos centramos en cálculos exactos y desgloses sencillos.',
+        'about.safety.title': 'Sincronización Segura',
+        'about.safety.desc': 'Integramos datos meteorológicos y celestes en tiempo real para prevenir situaciones de riesgo.',
+        'about.noFatigue.title': 'Sin Fatiga de Hojas de Cálculo',
+        'about.noFatigue.desc': 'Adiós al copiar y pegar tablas. Crea, clona y construye tus listas en una interfaz cuidada.',
+        'faq.title': 'Preguntas Frecuentes',
+        'faq.subtitle': 'Respuestas rápidas a lo que más preguntan los senderistas.',
+        'faq.q1': '¿Trip Dialed es realmente gratis?',
+        'faq.a1': 'Sí \u2014 100% gratis con todas las funciones desbloqueadas, para siempre. Sin muros de pago, sin nivel "Pro" para las herramientas principales. Nos sostienen patrocinios opcionales de la comunidad senderista.',
+        'faq.q2': '¿Necesito una cuenta?',
+        'faq.a2': 'Para guardar tus viajes, sincronizar entre dispositivos y compartir con el grupo, sí. Crearla lleva unos 30 segundos y puedes entrar con Google o email.',
+        'faq.q3': '¿Puedo importar mi lista de equipo?',
+        'faq.a3': 'Sí. El Asistente de Carga acepta CSV y JSON. Hay una muestra CSV (<code>atb1983\u2019s Pack</code>) para empezar, más una Biblioteca Maestra curada que puedes sincronizar con un clic.',
+        'faq.q4': '¿Funciona sin conexión?',
+        'faq.a4': 'Tus listas de equipo y datos de viaje se guardan en caché local, así que funcionan sin conexión. Los pronósticos y datos celestes requieren internet para actualizarse.',
+        'faq.q5': '¿Mis datos seguirán ahí mañana?',
+        'faq.a5': 'Sí. Viajes, equipo y grupo se guardan en tu cuenta con copia de seguridad en el servidor. Cambiar de dispositivo o borrar la caché del navegador no perderá nada.',
+        'cta.title': '¿Listo para Trip Dialed?',
+        'cta.desc': 'Empieza hoy a construir tu lista de equipo óptima. Accede a todas las herramientas gratis en la web o en tu móvil.',
+        'cta.cta': 'Crea Tu Cuenta Gratis',
+        'footer.support': 'Contactar con Soporte',
+        'footer.copyright': '© 2026 Trip Dialed. Todos los derechos reservados.',
+        'brand.terms': 'Términos',
+        'locale.switch': 'Cambiar idioma de la interfaz'
+      }
+    };
+    const i18n = {
+      locale: 'en',
+      t(key) {
+        // FLAT-key lookup. The i18nDict shape uses literal dotted strings
+        // like 'tiers.title' / 'plugins.sky.name' as top-level keys,
+        // NOT nested { tiers: { title: ... } } objects. Earlier code did
+        // a .split('.').forEach walk which silently missed every key
+        // because `dict['tiers']` is undefined; the fallback return was
+        // the raw key, so the page rendered literal "tiers.title" etc.
+        const localized = i18nDict[this.locale];
+        if (localized && localized[key] != null) return localized[key];
+        const fallback = i18nDict.en;
+        if (fallback && fallback[key] != null) return fallback[key];
+        return key;
+      },
+      apply() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const v = this.t(el.getAttribute('data-i18n'));
+          // Preserve embedded <strong> markup for keys that include HTML
+          // (tiers.footer carries a free-forever emphasis span).
+          // SAFETY: only safe because every translation is hardcoded by
+          // us in this same file. Never load translations from a network
+          // source — `innerHTML` below would execute any attacker-controlled
+          // <script> tag embedded in the value.
+          if (typeof v === 'string' && v.indexOf('<') !== -1) {
+            el.innerHTML = v;
+          } else {
+            el.textContent = v;
+          }
+        });
+        // ── Phase 24 PR-N14d: i18n attr-bridge ──────────────────────
+        // Walk 4 attribute hooks (title / aria-label / placeholder /
+        // alt) so screen-reader labels + native UI affordances flip on
+        // locale change. Symmetric with `data-i18n` textContent walker
+        // above: dict-key-driven, missing-key behaves gracefully (the
+        // hardcoded English fallback in the DOM stays). Each hook uses
+        // setAttribute (works identically for HTML and SVG elements).
+        // Forward-compat for the 4 Onboarding fragments' `data-i18n-
+        // aria-label` + `data-i18n-title` attrs shipped in PR-N14's
+        // onboarding pass (those previously had English fallback only —
+        // now they actually localize when i18n.apply runs on the SPA).
+        ['title', 'aria-label', 'placeholder', 'alt'].forEach((attr) => {
+          document.querySelectorAll(`[data-i18n-${attr}]`).forEach((el) => {
+            // Phase 24 PR-N14d followup: cache key once so the
+            // missing-key guard compares `v !== key` instead of
+            // re-querying the DOM. Same behaviour, one fewer read per
+            // element (matters on pages with 100+ hook elements).
+            const key = el.getAttribute(`data-i18n-${attr}`);
+            const v = this.t(key);
+            // t() returns the raw key when missing in both locales —
+            // skip in that case so the English fallback attr stays in
+            // place. setAttribute only fires when there's a real value.
+            if (v && typeof v === 'string' && v !== key) {
+              el.setAttribute(attr, v);
+            }
+          });
+        });
+        document.documentElement.setAttribute('lang', this.locale);
+      },
+      init() {
+        try {
+          const saved = localStorage.getItem('td_locale');
+          if (saved && i18nDict[saved]) this.locale = saved;
+        } catch (e) { /* localStorage may be unavailable */ }
+        this.apply();
+      },
+      setLocale(loc) {
+        if (!i18nDict[loc]) return;
+        this.locale = loc;
+        try { localStorage.setItem('td_locale', loc); } catch (e) {}
+        this.apply();
+      }
+    };
+    i18n.init();
+    // Locale-switch button: toggles between the two supported locales on
+    // each click rather than routing through a fixed target. The
+    // `data-locale-target="toggle"` value acts as a sentinel so the
+    // handler doesn't depend on any markup change to flip behaviour.
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-locale-target]');
+      if (!btn) return;
+      if (btn.getAttribute('data-locale-target') === 'toggle') {
+        i18n.setLocale(i18n.locale === 'es' ? 'en' : 'es');
+      }
+    });
   </script>
+  <noscript>
+    <div class="noscript-banner">Trip Dialed needs JavaScript for the locale switcher + interactive features. Without it, the page renders in English by default.</div>
+  </noscript>
 </body>
 </html>

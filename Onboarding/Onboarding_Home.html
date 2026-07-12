@@ -416,22 +416,25 @@
   }
 </style>
 
-<div id="step-0" class="setup-step" style="position: relative;">
+<div id="step-0" class="setup-step" role="region" aria-labelledby="dashboard-title" style="position: relative;">
   <!-- Buy Me a Coffee — subtle fixed corner badge -->
-  <a href="https://buymeacoffee.com/atb1983" target="_blank" id="bmc-corner-btn"
-    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;">
-    ☕ Buy me a coffee
+  <a href="https://buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="bmc-corner-btn"
+    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;"
+    aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
+    <span aria-hidden="true">☕</span> <span data-i18n="bmc.badge">Buy me a coffee</span>
   </a>
 
   <!-- User pill — top right, uses the brand gradient avatar -->
   <div style="position: absolute; top: 0; right: 0; padding: 10px; display: flex; align-items: center; gap: 8px;">
-    <div id="user-info-display" class="db-user-pill has-tooltip"
-      onclick="globalToggleGlobalMenu(event)" title="Account & System Status">
+    <div id="user-info-display" class="db-user-pill has-tooltip" role="button" tabindex="0"
+      onclick="globalToggleGlobalMenu(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleGlobalMenu(event);}"
+      title="Account & System Status" data-i18n-title="dashboard.userPill.tooltip"
+      aria-label="Account & System Status" data-i18n-aria-label="dashboard.userPill.ariaLabel">
       <div style="position: relative; width: 28px; height: 28px; flex-shrink: 0;">
         <div id="user-avatar" class="db-user-avatar" style="width: 100%; height: 100%; margin: 0;">U</div>
       </div>
       <span id="user-name"
-        style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+        style="font-size: 11px; font-weight: 700; color: var(--db-text); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-i18n="user.defaultName">User</span>
     </div>
   </div>
 
@@ -440,13 +443,17 @@
        Connection: green (live + DB), yellow (live + cached), gray (offline).
        Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
   <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; z-index: 5;">
-    <div id="status-badge-location" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
-      style="background: #4a5568;" aria-label="Home location status">
+    <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
+      onclick="globalToggleCustomTooltip(event, this)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+      style="background: #4a5568;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
       <span class="status-badge-icon" aria-hidden="true">📍</span>
       <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
     </div>
-    <div id="status-badge-connection" class="has-tooltip status-badge" onclick="globalToggleCustomTooltip(event, this)"
-      style="background: #4a5568;" aria-label="Server connection status">
+    <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
+      onclick="globalToggleCustomTooltip(event, this)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+      style="background: #4a5568;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
       <span class="status-badge-icon" aria-hidden="true">🔗</span>
       <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
     </div>
@@ -472,7 +479,7 @@
         </div>
         <div class="db-brand-text">
           <div class="db-brand-name">Trip Dialed</div>
-          <div class="db-brand-tagline">Ultralight, dialed in.</div>
+          <div class="db-brand-tagline" data-i18n="brand.tagline">Ultralight, dialed in.</div>
         </div>
       </div>
       <div id="base-weather-widget" class="hidden"
@@ -496,8 +503,8 @@
         (eyebrow + title + subtitle) the user flagged.
       -->
       <h2 id="dashboard-title" class="db-display db-grad-text"
-        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;">TRIP DASHBOARD</h2>
-      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;">Your next adventure, planned.</p>
+        style="margin: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px;" data-i18n="dashboard.title">TRIP DASHBOARD</h2>
+      <p id="dashboard-subtext" style="color: var(--db-text-secondary); font-size: 12px; margin-top: 8px; font-weight: 500;" data-i18n="dashboard.subtext">Your next adventure, planned.</p>
     </div>
 
     <!-- Missing-API-key warnings — populated by globalCheckMissingApiKeys -->
@@ -510,12 +517,14 @@
         <div style="font-weight: 800; color: #e67e22; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
         <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
       </div>
-      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;">🔄 REFRESH</button>
+      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;"><span aria-hidden="true">🔄</span> <span data-i18n="dashboard.refresh">REFRESH</span></button>
     </div>
 
     <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
-    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip()"
-      style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;">
+    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
+      style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;"
+      tabindex="0" role="button" aria-label="Resume active trip">
       <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
     </div>
 
@@ -523,13 +532,13 @@
     <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: var(--db-content-max); margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
       <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
         style="position: relative; height: 58px; font-size: 13px; letter-spacing: 1.2px;">
-        <span style="font-size: 16px; margin-right: 6px;">🆕</span> <b>NEW TRIP</b> <span id="new-trip-warning-badge"
+        <span style="font-size: 16px; margin-right: 6px;" aria-hidden="true">🆕</span> <span data-i18n="dashboard.newTrip"><b>NEW TRIP</b></span> <span id="new-trip-warning-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--db-bg); font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
       </button>
       <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-secondary has-tooltip"
         style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 58px; font-size: 12px;">
-        <span style="margin-right: 6px;">📜</span> <b>HISTORY</b> <span id="history-count-badge"
+        <span style="margin-right: 6px;" aria-hidden="true">📜</span> <span data-i18n="dashboard.history"><b>HISTORY</b></span> <span id="history-count-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg);">0</span>
         <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
       </button>
@@ -542,18 +551,25 @@
     <div id="dashboard-mgmt-grid" class="management-grid db-card"
       style="max-width: var(--db-content-max); margin: 24px auto 20px auto; gap: 12px; padding: 14px;">
       <div id="dashboard-saved-locations-card" class="mgmt-card db-card-accent-yellow has-tooltip"
+        role="button" tabindex="0"
         onclick="window.globalOpenBucketListModal(this)"
-        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important; position: relative;">
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalOpenBucketListModal(this);}"
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important; position: relative;"
+        aria-label="Favourite Locations">
         <span id="saved-locations-count-badge"
           style="position: absolute; top: -5px; right: -5px; background: var(--db-accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg); font-weight: 900; z-index: 10;">0</span>
-        <span class="mgmt-icon db-accent-yellow">🌟</span>
-        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Favourite Locations</span>
+        <span class="mgmt-icon db-accent-yellow" aria-hidden="true">🌟</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;" data-i18n="dashboard.favourites">Favourite Locations</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
       </div>
-      <div id="dashboard-plugins-card" class="mgmt-card db-card-accent-purple has-tooltip" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"
-        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important;">
-        <span class="mgmt-icon db-accent-purple">🧩</span>
-        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;">Plugins</span>
+      <div id="dashboard-plugins-card" class="mgmt-card db-card-accent-purple has-tooltip"
+        role="button" tabindex="0"
+        onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins');}"
+        style="background: transparent !important; color: var(--db-text) !important; padding: 18px 10px !important;"
+        aria-label="Plugins">
+        <span class="mgmt-icon db-accent-purple" aria-hidden="true">🧩</span>
+        <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;" data-i18n="dashboard.plugins">Plugins</span>
         <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
       </div>
     </div>
@@ -573,8 +589,12 @@
 
     <!-- Lifetime Stats Footer — glass card with the same gradient brand mark.
          Tappable: opens a comprehensive lifetime-stats modal (Component_LifetimeStats). -->
-    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip" onclick="globalOpenLifetimeStatsModal(event)"
-      style="margin: 20px auto 20px auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; transition: all 0.2s; max-width: var(--db-content-max);">
+    <div id="mgmt-stats-card" class="db-card db-card-accent-blue has-tooltip"
+      role="button" tabindex="0"
+      onclick="globalOpenLifetimeStatsModal(event)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenLifetimeStatsModal(event);}"
+      style="margin: 20px auto 20px auto; padding: 14px 18px; display: inline-flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; transition: all 0.2s; max-width: var(--db-content-max);"
+      aria-label="Lifetime Metrics">
       <div class="db-brand-mark" style="width: 38px; height: 38px; border-radius: 10px;">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <polyline points="3 17 9 11 13 15 21 7" stroke="rgba(255,255,255,0.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -583,7 +603,8 @@
       </div>
       <div>
         <div class="db-display"
-          style="font-size: 9px; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;">
+          style="font-size: 9px; color: var(--db-accent); text-transform: uppercase; letter-spacing: 1px;"
+          data-i18n="dashboard.lifetimeMetrics">
           Lifetime Metrics</div>
         <div id="mgmt-stats-label" class="db-display" style="font-size: 16px; color: var(--db-text); margin-top: 2px;">0km • 0 trips</div>
       </div>

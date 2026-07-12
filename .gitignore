@@ -4,4 +4,10 @@ public/index.html
 .venv/
 public/assets/
 .build-cache/
-public/index.html
+# Phase 24 PR-N14f: ignore all of public/ (it's a build output directory).
+# The build pipeline (npm run build) regenerates every file in public/
+# from sources at the project root (see AGENTS.md "never edit public/").
+# public/.gitkeep ensures the directory itself exists on fresh clones
+# (git doesn't track empty directories).
+public/*
+!public/.gitkeep

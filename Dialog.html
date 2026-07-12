@@ -781,6 +781,55 @@
       };
     }
   </script>
+  <!-- Phase 24 PR-N14d: i18n attr-bridge activation for Dialog.html.
+       Dialog.html is the SPA host for the 5 GAS-injected Onboarding/*
+       fragments but ships without an inline i18n.apply() walker, so
+       the 4 forward-compat `data-i18n-aria-label` / `data-i18n-title`
+       attrs on Onboarding_Home.html (user pill + 2 status badges,
+       all with hardcoded English fallback) would otherwise stay
+       dormant. The bridge module walks `[data-i18n-*]` on the live
+       document and resolves each via the dict below. Runs on
+       DOMContentLoaded so the GAS-included fragments are already
+       in the DOM (include() is a server-side template directive).
+       Locale persisted via `localStorage.td_locale` (matches the
+       convention used on the 4 standalone pages). The dict covers
+       the 4 forward-compat hooks + the dashboard greeting
+       (title/subtext, picked up by the bridge too). See
+       ARCHITECTURE.md §17.5 for the full audit + scope matrix.
+       Maintenance note: if the English fallback text on the
+       Onboarding_Home.html hooks changes, the `en` dict below
+       must change in lockstep. -->
+  <script type="module">
+    import { applyI18nBridge } from '/js/i18n-bridge.mjs';
+    const TD_ATTR_BRIDGE_DICT = {
+      en: {
+        'dashboard.userPill.tooltip': 'Account & System Status',
+        'dashboard.userPill.ariaLabel': 'Account & System Status',
+        'dashboard.statusBadge.location': 'Home location status',
+        'dashboard.statusBadge.connection': 'Server connection status',
+        'dashboard.title': 'TRIP DASHBOARD',
+        'dashboard.subtext': 'Your next adventure, planned.',
+      },
+      es: {
+        'dashboard.userPill.tooltip': 'Estado de cuenta y del sistema',
+        'dashboard.userPill.ariaLabel': 'Estado de cuenta y del sistema',
+        'dashboard.statusBadge.location': 'Estado de la ubicación',
+        'dashboard.statusBadge.connection': 'Estado de la conexión',
+        'dashboard.title': 'PANEL DE VIAJE',
+        'dashboard.subtext': 'Tu próxima aventura, planificada.',
+      },
+    };
+    function tdGetLocale() {
+      try {
+        const saved = localStorage.getItem('td_locale');
+        if (saved === 'es' || saved === 'en') return saved;
+      } catch (_) { /* localStorage may be unavailable */ }
+      return 'en';
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      applyI18nBridge(document, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    });
+  </script>
 </body>
 
 </html>

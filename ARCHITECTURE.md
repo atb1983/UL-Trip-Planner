@@ -264,6 +264,32 @@ Plus the `prefers-reduced-motion` block in `theme.css`:
 
 ---
 
+### 5.7 Reduced Motion (WCAG 2.3.3 — Animation from Interactions)
+
+Non-essential animations + transitions + smooth-scroll MUST be disabled when the user system-preference `prefers-reduced-motion: reduce`. Vestibular-disorder accessibility is a hard requirement on every page. The standard pattern:
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+```
+(NOTE: §5.5 and §5.6 are intentionally reserved for future A11y sub-sections; not yet required.)
+
+**Per-page enumeration guidance:** Each page's `prefers-reduced-motion` rule must cover ALL `@keyframes` defined in its `<style>` block. Authors should enumerate the affected keyframes in an inline comment (e.g. "covers: sponsor-shimmer, bmc-wobble, sponsor-cta-bounce, float-blob, spin-slow, fadeInUp, float") so future maintainers don't add an un-guarded keyframe. See `Landing.html` source for the canonical example.
+
+### 5.8 Noscript Fallback
+
+Every page MUST ship a `<noscript>` fallback block above `</body>` explaining the JS-required state when scripts are disabled. The fallback prevents silent ghost UI for features that depend on JS (locale switcher, interactive optimizations, etc.). The banner MUST use a CSS class (`.noscript-banner` is the standard name) so it stays consistent with the page's theme-token discipline; no inline hex colors. Pattern:
+```html
+<noscript>
+  <div class="noscript-banner">JS is required for the locale switcher + interactive features. Page renders in default locale without it.</div>
+</noscript>
+```
+
 ## 6. Service Worker (PWA / Offline)
 
 ### 6.1 Current state
@@ -526,6 +552,21 @@ Phase 41c adds `PRO` pills to Pro-only entries; currently the menu shows full la
 
 ---
 
+### 7.11 SEO + Meta Tags (Marketing Landing Pages)
+
+Marketing landing pages (e.g. `/landing.html`) MUST ship with:
+- `<meta name="description">` (≤160 chars — Google typically truncates at 155–160; one-sentence value-prop focused).
+- **OpenGraph set**: `og:title` + `og:description` + `og:type` (typically `website`) + `og:url` + **`og:image`** (1200×630 recommended; falls back to generic site icon if absent).
+- **Twitter Card**: `twitter:card` (typically `summary_large_image`) + `twitter:title` + `twitter:description`.
+- Tag ordering convention: `<title>` → `description` → OpenGraph → Twitter Card.
+- A side-banner `<noscript>` (see §5.8) explaining JS-required state.
+- **`<link rel="canonical">`** pointing at the canonical absolute URL of the page.
+- **`<link rel="alternate" hreflang="x-default">`** as the ONLY `<link rel="alternate">` if the page handles locale client-side WITHOUT URL differentiation.
+
+**Hreflang caveat (important):** Per the hreflang spec, `<link rel="alternate" hreflang="...">` MUST point at DIFFERENT variant URLs. Pages that switch locale client-side (e.g. via `localStorage` like `Landing.html`) cannot publish `en` + `es` hreflang tags pointing at the SAME URL — Google treats this as duplicate content. Pattern: ship canonical + x-default only; for real SEO multilingual support, future PR adds URL-level locale differentiation (e.g. `?lang=es`, `/es/landing.html`, or a route-mapped `/es/`). Deferred to **post-Phase-51** SEO PR, NOT PR-N14 polish.
+
+`og:image` asset generation is OUT of scope for any single PR; ship the meta tag referencing a future `/og-image.png` path with an inline `<!-- TODO PR-NEXT: -->` comment. The PR that adds the asset uncomments + updates the path.
+
 ## 8. File Structure & Naming — Phase 45
 
 ### 8.1 Current top-level inventory
@@ -733,6 +774,7 @@ See §8.4 for the full God-File Inventory. Each Phase 47 extraction pulls one of
 | **51/N11 v1** | Legacy `#webapp-modal-overlay` → `globalShowSharedModal` migration (6 source files + 2 per-modal CSS overrides + re-mount wrapper for crew setter reflection) + welcome extraction (NEW `Component_FirstRunWelcome.html`) + `.smc-header` polish | ✅ SHIPPED — affordance count 17+ → 23; `Component_CrewQuickEditor` setter reflection patched round 2 (stack pre-splice + post-swap scroll restore); **welcome extraction (this PR-cycle)**: `Component_FirstRunWelcome.html` NEW owns 4-step wizard + welcome-back + preset pickers + CSV sample importers; `FirstRunHandler.html` reduced from ~600 LOC god file to 147 LOC thin orchestrator (`handleFirstRun` + 5s safety net only); **`.smc-header` polish**: position:relative + z-index:2 + defensive border-radius; 4 reviewer rounds caught 3 prior no-op fixes (sticky, backdrop-filter, missing position). PR-N12 deferred for `Dialog_SavedLocation` cross-frame |
 | **51/N13 r1+g** | 5 static fullscreen chart overlays (sky-timeline, trends, temperature, rain, wind) migrated via the new `mountFullscreenChart(cfg, wrapper)` helper in `Client_Environment_UI.html` + per-modal CSS overrides (Styles.html ~L2452 + public/Styles.html same) + MutationObserver rescue pattern to move the chart DOM back to its resting home on `data-open="false"`. The static `<div id="*-fullscreen-overlay">` blocks deleted from Dialog.html wholesale | ✅ SHIPPED — 5 chart modals (`smc-sky-timeline-fullscreen` / `smc-trends-fullscreen` / `smc-graph-{temperature|rain|wind}-fullscreen`) now on `globalShowSharedModal` w/ `fullscreen:true` + `initialFullscreen:true`. The `globalToggleIndividualGraphFullScreen(event, type)` function that was referenced by 6 inline-onclick strings in `SituationReportView.mjs` / `Dialog.html` / `public/index.html` but NEVER DEFINED — temperature / rain / wind fullscreen buttons were silently dead — is now landed (also fixed: the dead-button bug as part of the same PR) |
 | **51/N13 r2+g** | 3 more legacy sites migrated + cross-frame path staged. Site A: `Global_Animation_Effects.html`'s modal mounting portions extracted (pure openers) to `Global_UI_Renderers.html` as `globalShowGearLoadoutModal()` + `globalShowMissionDeployedModal()`; the confetti + result-view shake stays in `Global_Animation_Effects.html` (animation territory). Site B: `Dialog.html`'s `globalStartImportFlow()` rewritten to mount `smc-import-progress` via `globalShowSharedModal` with a 320ms-ghost-tick `MutationObserver` cleanup pattern matching `mountFullscreenChart` (the import-progress static overlay div deleted). Site C: `Global_Core.html` L808 string-embedded `w.globalCloseWebAppModal()` retained with documented PR-N12 dependency — a `globalCloseTopmostModal()` swap would pop just-opened `smc-preferences` in both parent-resident AND iframe-resident badge contexts; the post-PR-N12 swap is `w.globalCloseSharedModal('smc-saved-location-picker')` on the parent realm | ✅ SHIPPED — 3 sites migrated (`smc-gear-loadout` / `smc-mission-deployed` / `smc-import-progress`); cross-frame PR-N12 staged; `Global_Animation_Effects.html` LOC dropped from ~140 to ~70 (extraction; see §10.4 47h for the SRP trail) |
+| **51/N13 LP** | Marketing landing page (`Landing.html`) redesign shipped: 5 new sections (Plugin Showcase — 6 tiles w/ tier badges, Basic-vs-Pro Tier cards — both FREE w/ `globalGetUserTier()`/`globalSetUserTierPersist()` user-toggle, Buy Me a Coffee strip — `bmc-wobble` animated emoji + yellow-gradient CTA, Screenshots placeholder — 6 override-able SVG mockup tiles w/ `role="img"` + `aria-label`, Sponsor placeholder — 4-slot shimmer-marquee + `mailto:sponsors@tripdialed.com` w/ pre-filled subject + body + click-to-open mail-client toast) + cross-page polish (`<header role="banner">` + `<main role="main">` + `<footer role="contentinfo">` landmarks; universal `:focus-visible` ring; ARIA `aria-labelledby` per section; hero normalized from `aria-label="Introduction"` to `aria-labelledby="h-hero"`) + i18n infrastructure (`en` + `es` flat-key dict, 70 wrapped attrs, localStorage `td_locale` persistence, `<html lang>` swap, locale switcher in footer, sync walker preserves `<strong>` markup for `tiers.footer`) + always-visible `.bmc-badge` yellow pill in header `nav-actions` (with new `bmc.badge` key in both locales — `Support Us` / `Apóyanos`) + always-visible `.sponsor-badge` blue pill in nav-actions (in-page anchor to `#h-sponsors`; new `sponsors.badge` key in both locales — `Sponsor Us` / `Patrocínanos`). **Amendment #2:** sponsor-badge added via the same always-visible-affordance pattern as BMC. BMC pill = direct mailto (micro-action); sponsor pill = in-page anchor (context-before-action — visitors can read the mid-page sponsor section with 4-slot shimmer + animated marquee + dedicated B2B details before being asked for a partnership email). See **§17 Page Standards** for the full standardized contract this row satisfies. + extracted `.sponsor-cta-btn` CSS class (drops inline-styled copy of sponsor-CTA inner span) + XSS-safety comment above `i18n.apply()` innerHTML branch. Mobile-ready: viewport meta + 968px/768px/600px/500px/440px breakpoints + burger menu + auto-fit minmax grids + `min-width:0` + `overflow-wrap:anywhere` on bmc body. Live `mailto:mailto:sponsors@tripdialed.com?subject=Sponsorship%20Inquiry...` uses HTML-entity `&amp;` correctly between params. 3 code-reviewer rounds + 1 final-ship reviewer all returned ship-ready. **Amendment #1 (same PR):** `i18n.t()` was using NESTED lookup (`split('.').forEach`) on a FLAT-key dict (literal dotted names like `'tiers.title'`), so every lookup returned the raw key — page rendered literal `"tiers.title"` / `"plugins.sky.name"` etc. Fixed to direct `dict[key]` lookup with per-locale first / EN fallback / raw-key-on-miss for debug visibility. Inline FLAT-key comment in source now pins the contract so a future maintainer doesn't rewrite t() back to nested. **Backlog (i18n-PR-2):** extend `data-i18n` to legacy sections (Hero / Features / How It Works / About / FAQ / CTA / Stats strip / Mockup card / Footer nav links); localize locale-switcher `aria-label`; extract `--sponsor-accent` CSS variable (currently hardcoded `#60a5fa` + `rgba(59,130,246,0.35)` border, duplicated between `.sponsor-cta-btn` and `.sponsor-cta-pill`); consider Option C (extract the 1,449 LOC `<style>` block into sibling `landing.css` to ease editor navigability — pure ergonomics, no runtime cost since gzipped payload stays ~18.6 KB). | ✅ SHIPPED — `Landing.html` ~92 KB on disk / 18.6 KB gzipped (single round-trip, 1 cache key, 1 etag); `npm run build:legacy` propagated to `public/landing.html`; `npm test` baseline 213 pass + 24 pre-existing `Component_GearPreviewOverlay` failures; i18n Node-sandbox eval (EN lookup / ES lookup / unknown-locale → EN fallback / missing-key → raw key / `<strong>` markup preserved) all pass; flat-key bug caught + fixed in same PR. Architecturally done. |
 | **51/N12** | Cross-frame modal migration — `Dialog_SavedLocation.html` (srcdoc iframe via parent realm) + `AstroEventsDialog.html` mount via `globalShowSharedModal`; co-update the `getBadgeClickHandler` string swap from `w.globalCloseWebAppModal()` to `w.globalCloseSharedModal('smc-saved-location-picker')` once both realms are on the shared-modal stack | 📋 DEFERRED — browser smoke-test gate (no manual verify possible) |
 
 ### 11.4 Sequenced priority recommendation
@@ -973,3 +1015,76 @@ build.
       conditionals, loops, or layout inheritance. The current
       `<?!= include ?>` syntax handles static includes only.
       Only worth doing if **16.4.c** proves insufficient.
+
+---
+
+## 17. Page Standards — Compliance Checklist (Every Page)
+
+The standards below are **mandatory for every HTML surface in this codebase** — both the SPA runtime surfaces (`/index.html`, `/login.html`, `/landing.html`, etc.) and the legacy/auth surfaces (`/terms.html`, `/onboarding/`, `/reset-password.html`, etc.). The marketing landing page (`Landing.html`, Phase 51 PR-N13 LP SHIPPED, mirrored to `public/landing.html` via `npm run build:legacy`) is the **canonical reference implementation**; diff any new page against it. Detail + rationale for each standard lives in the relevant depth-section (§3 theme, §4 i18n, §5 a11y, §7 UX, §9 perf). This section enumerates the contract.
+
+### 17.1 Compliance Table
+
+| # | Standard | Cross-ref | Landing.html audit (PR-N13 LP SHIPPED) |
+|---|---|---|---|
+| 1 | `<meta name="viewport" content="width=device-width, initial-scale=1.0">` in `<head>` | §7.1, §9.1 | ✅ |
+| 2 | `<html lang="en">` initial; mutated to active locale by `i18n.apply()` | §4.1 | ✅ |
+| 3 | `<header role="banner">` + `<main role="main">` + `<footer role="contentinfo">` landmarks | §5.3 | ✅ |
+| 4 | All regions use `aria-labelledby="h-..."` OR `aria-label="..."` (label required for landmark-without-heading, e.g. stats strip) | §5.3 | ✅ Hero + 5 new sections + stats + how + about + faq + cta all conform |
+| 5 | Universal `:focus-visible` ring on all interactives (`a / button / summary / [tabindex] / [role="button"] / [role="switch"] / [role="region"]`) | §5.4 | ✅ Single rule covering all interactives |
+| 6 | ≥3 responsive breakpoints; ≤968 px → burger nav; ≤768 px → multi-col grids → single-col | §7.4 | ✅ 968/768/600/500/440 px + burger + tier/sponsor/bmc collapses |
+| 7 | Tap-target button padding ≥8 px vertical, ≥12 px horizontal | §5.5 | ✅ 8–14 px on btn-* + .bmc-badge + .sponsor-badge |
+| 8 | All new string copy wrapped with `data-i18n="key"` referencing i18n dict | §4.2 | ✅ 72 attrs; 36+ en/es string pairs populated |
+| 9 | i18n at minimum: en + es dict; localStorage persistence (e.g. `td_locale`); locale switcher with both halves independently `data-i18n`-wrapped | §4 | ✅ `td_locale` key; both halves `data-i18n="locale.current\|target"` |
+| 10 | i18n helper MUST use FLAT-key lookup (`dict[key]`) when the dict shape is FLAT keys. Inline comment MUST pin the contract (NESTED `split('.')`-forEach silently fails — see PR-N13 LP Amendment #1) | §4.5 | ✅ FLAT-key comment in source pins the contract |
+| 11 | i18n key carrying `<` markup MUST be applied via `innerHTML` (preserves `<strong>`). XSS-safety comment REQUIRED above the innerHTML branch | §4.6 | ✅ `tiers.footer` carries `<strong>free forever</strong>`; helper detects `<` and routes to innerHTML; XSS-safety comment present |
+| 12 | Every external CTA link opens in new tab: `target="_blank" rel="noopener noreferrer"` | §7.7 | ✅ BMC badge, BMC strip, footer Support link all conform |
+| 13 | `mailto:` href uses HTML-entity `&amp;` between params (subject + body percent-encoded for newlines `%0A` + non-ASCII). Click should also trigger `globalShowToast` (if available) to confirm the mail client was opened | §7.8 | ✅ Sponsor section uses `mailto:sponsors@tripdialed.com?subject=...&amp;body=...` w/ inline `globalShowToast` confirmation |
+| 14 | Long copy in narrow grids: `min-width: 0` on the middle flex/grid child + `overflow-wrap: anywhere` on the text node (prevents 320 px overflow) | §7.4 | ✅ BMC strip body has both; BMC heading wraps on tiny phones |
+| 15 | Marketing pages add always-visible support affordances for B2C fund-me (BMC) AND B2B partner-me (Sponsor). BMC = direct mailto (micro-action). Sponsor = anchor to mid-page section (context-before-action) | §7.7 | ✅ `.bmc-badge` mailto pill + `.sponsor-badge` anchor pill + mid-page sponsor section |
+| 16 | Theme CSS custom properties on `:root` (`--bg`, `--accent`, etc.) — NO inline hex colors in body classes. (Sponsor-blue accent token is PR-N14 polish; current code shares `#60a5fa` + `rgba(59,130,246,0.35)` across 3 pill/badge/card sites) | §3.2 | ✅ 11+ tokens defined on `:root`; minor extraction debt noted |
+| 17 | `@media (prefers-reduced-motion: reduce)` guard on `*, *::before, *::after` disables non-essential animations + transitions + smooth-scroll (WCAG 2.3.3 — Animation from Interactions) | §5.7 | ✅ `prefers-reduced-motion` media query added this PR-cycle |
+| 18 | `<noscript>` fallback notice above `</body>` explaining JS-required state, NOT silent ghost UI for locale switcher + interactive features | §5.8 | ✅ Yellow-ribbon noscript block added this PR-cycle |
+| 19 | `<meta name="description">` (≤160 chars) + OpenGraph (`og:title` / `og:description` / `og:type` / `og:url` / **`og:image`**) + Twitter Card (`twitter:card` / `twitter:title` / `twitter:description`) meta tags set on marketing landing pages (SEO + social-share previews) | §7.11 | ✅ Shortened meta description + 11 OG/Twitter tags added this PR-cycle (incl. `og:image` w/ TODO PR-NEXT comment for the asset) |
+
+### 17.2 Compliance Audit Procedure
+
+For any new HTML page in PR-N+1:
+1. Open the page (or read it for static surfaces like `/terms.html`).
+2. Walk the compliance table above; FAIL any row missing.
+3. Fix any failure before merging.
+4. Diff against `Landing.html` PR-N13 LP SHIPPED for canonical patterns.
+
+For existing pages, the §10 audit scripts + future PR-N14 i18n runtime test stub surface regressions automatically.
+
+### 17.3 Known Compliance Debt (this codebase)
+
+- ~~`--sponsor-accent` CSS variable extraction~~ — DONE in PR-N14 polish round (token added to `:root`; 3 sponsor sites now reference `var(--sponsor-accent)` + `var(--sponsor-accent-border)`). Future light-mode swap is `:root` override only.
+- Legacy sections of `Landing.html` (Hero h1 / Features 6 cards / How It Works 3 steps / About / FAQ / CTA / Stats strip / Mockup card / Footer nav links) not yet i18n-wrapped. **`i18n-PR-2.`**
+- Locale-switcher's `aria-label` not localized yet (constant `"Switch interface language"` English). **`i18n-PR-2.`**
+- No automated compliance test stub; manual audit only. **PR-N14 polish** to wire `scripts/audit-i18n-helper.tests.mjs` + page-level compliance checker into `npm test`.
+- ~~`--warning-yellow` CSS variable extraction~~ — DONE in PR-N14 polish round (token added to `:root`; `.noscript-banner` background now uses `var(--warning-yellow)`).
+- **URL-level locale differentiation for proper hreflang support** — current `Landing.html` switches locale client-side via `localStorage.td_locale` (single URL across `en` + `es`), so hreflang alternates can't point at different variant URLs (Google treats this as duplicate content). Real SEO multilingual support requires URL-level locale differentiation (`?lang=es`, `/es/landing.html`, or route-mapped `/es/`).  See §7.11 Hreflang caveat. **Deferred to post-Phase-51 SEO PR, NOT PR-N14 polish (structural change).**
+
+### 17.4 Landed-and-marked-done (this PR-cycle)
+
+- **`/landing.html` (marketing, public-facing)** — Phase 51 PR-N13 LP ✅ SHIPPED + 2 amendments (flat-key helper fix Amendment #1; sponsor-badge pill Amendment #2). Audit: **19 of 19 standards met** (rows above all ✅). Standards added this PR-cycle (closes 3 reviewer-identified gaps): row 17 reduced-motion guard, row 18 noscript fallback, row 19 meta description + OpenGraph + Twitter Card set. **Marked DONE** in §11.3 row 51/N13 LP + §17.4 here. Last verified: **2026-07-12** (commit `17d60f4`, pre-PR-N14 polish). Re-audit gate: any PR that touches `Landing.html` must re-run the §17.1 row-by-row audit against this canonical reference. **FINAL: marked DONE — locked.**
+- **`/login.html` (auth-shell, sign-in + register + Google OAuth)** — Phase 51 PR-N14 auth-shell pass ✅ SHIPPED. Auth-page subset of §17.1 (rows 15 BMC/Sponsor pills + 19 meta description/OpenGraph cards are NOT required for auth, marked N/A): **14 of 14 applicable standards met**, plus 5 marketing-only rows marked N/A. New structural additions this pass: `<html lang="en">` initial + i18n swap, universal `:focus-visible` ring covering tabs/forms/toggles, `<header role="banner">` + `<footer role="contentinfo">` landmarks wrapping brand-top + brand-bottom, `aria-labelledby="brand-title"` + `aria-labelledby="form-title"` wiring brand-panel + form-card, `<noscript>` fallback banner + `noscript .form-card { opacity:0.5; pointer-events:none }` defensive rule (auth pages: fetch POST requires JS), i18n flat-key en/es dict (`auth.*` namespace) + DOM walker, locale switcher button (English | Español), mailto support link with `?subject=Trip%20Dialed%20Support`, switchTab dynamic-title localization (sets `data-i18n` attr + calls `i18n.apply()`). Last verified: **2026-07-12** (commit TBD, post-PR-N14 polish). **Marked DONE.**
+- **`/forgot-password.html` (auth-shell, password-reset request)** — Phase 51 PR-N14 auth-shell pass ✅ SHIPPED. Same auth-page subset audit as `/login.html`: **14 of 14 applicable standards met**, plus 5 marketing-only rows marked N/A. Same structural additions. Last verified: **2026-07-12**. **Marked DONE.**
+- **`/reset-password.html` (auth-shell, password-reset confirm; URL ?token=)** — Phase 51 PR-N14 auth-shell pass ✅ SHIPPED. Same auth-page subset audit as `/login.html`: **14 of 14 applicable standards met**, plus 5 marketing-only rows marked N/A. Same structural additions. Last verified: **2026-07-12**. **Marked DONE.**
+- **`/Onboarding/*` GAS-injected fragments (5 files: Shell/Home/Welcome/Spotlight/Handler rendered inside the SPA shell)** — Phase 51 PR-N14 onboarding-bundle pass ✅ SHIPPED. These are NOT standalone HTTP pages — they're `<?!= include(); ?>` snippets injected into the index.html SPA template. Standards marked ALREADY-PROVIDED-BY-PARENT (no per-fragment work needed): rows 1 viewport, 2 html lang, 3 page-level landmarks, 5 universal :focus-visible, 6 breakpoints, 14 long-copy wrapping, 16 theme tokens at `:root` of host page. Fragment-applicable audit: **11 of 11 applicable standards met** (rows 4 aria-labelledby on `#step-0`, 7 tap-targets on `.db-btn-*`, 8 data-i18n hooks on every static + injected user-visible string, 9 i18n key annotations on loader strings, 10 i18n attr-key contract wired across Welcome + Spotlight, 11 XSS-safety preserved (data-i18n attrs are inert on innerHTML until SPA walker fills them), 12 `rel="noopener noreferrer"` added to `#bmc-corner-btn`, 13 no mailto in onboarding, 15 BMC already on every page). New structural additions: `role="button" tabindex="0" onkeydown` (Enter/Space) wired onto 7 interactive divs in Onboarding_Home (`#user-info-display`, `#status-badge-location`, `#status-badge-connection`, `#active-mission-summary-card`, `#dashboard-saved-locations-card`, `#dashboard-plugins-card`, `#mgmt-stats-card`) + 5 dynamically-injected preset/gear-closet cards in Onboarding_Welcome, plus `role="status" aria-live="polite"` on the 2 spotlight tour banners for screen-reader announcement. Last verified: **2026-07-12**. **Marked DONE.**
+
+### 17.5 i18n attr-bridge + shared-modal injection invariant (Phase 24 PR-N14d)
+
+✅ SHIPPED.
+
+- **i18n attr-bridge**: `i18n.apply()` resolves 4 attribute hooks (`title`/`aria-label`/`placeholder`/`alt`) alongside `[data-i18n]`, via `i18n.t()` + `el.setAttribute()` with a missing-key guard that skips the assignment.
+- **Cross-host activation**: `Dialog.html` activates the same walker for its GAS-injected `Onboarding/*` fragments via `js/i18n-bridge.mjs` on `DOMContentLoaded`, sharing `localStorage.td_locale`.
+- **shared-modal injection invariant**: every `innerHTML =` site in `js/shared-modal/` + `public/js/shared-modal/` must use an escape helper — no static-literal exceptions, auditable via a one-liner grep.
+
+Last verified: **2026-07-12**. **Marked DONE.**
+
+### 17.6 i18n expansion + auth-page banner row (Phase 24 PR-N14e)
+
+✅ SHIPPED. ~100 new i18n keys across 4 i18n-capable pages; auth-banner with BMC + Sponsor + locale pills on Login/Forgot/Reset. Session notes: `migration-plans/PR-N14E-i18n-expansion.md`.
+
+Last verified: **2026-07-12**. **Marked DONE.**

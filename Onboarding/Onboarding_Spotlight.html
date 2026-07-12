@@ -18,6 +18,8 @@
 
       const banner = document.createElement('div');
       banner.id = 'pref-onboarding-banner';
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
       banner.style.cssText = `
         position: fixed; bottom: 16px; left: 16px; right: 16px; max-width: 460px;
         margin: 0 auto; padding: 14px 16px; z-index: 15000;
@@ -30,14 +32,14 @@
         transition: opacity 0.35s ease, transform 0.35s ease;
       `;
       banner.innerHTML = `
-        <div style="font-size: 24px; flex-shrink: 0;">🎯</div>
+        <div style="font-size: 24px; flex-shrink: 0;" aria-hidden="true">🎯</div>
         <div style="flex: 1; min-width: 0;">
-          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;">New: Preferences Hub</div>
-          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
+          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;" data-i18n="onboarding.spotlight.pref.title">New: Preferences Hub</div>
+          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.pref.desc">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">OPEN</button>
-          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'">Got it</button>
+          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" aria-label="Open preferences"><span data-i18n="onboarding.spotlight.pref.open">OPEN</span></button>
+          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'" data-i18n="onboarding.spotlight.pref.gotIt">Got it</button>
         </div>
       `;
       document.body.appendChild(banner);
@@ -132,14 +134,16 @@
         opacity: 0; transform: translateY(20px);
         transition: opacity 0.35s ease, transform 0.35s ease;
       `;
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
       banner.innerHTML = `
-        <div style="font-size: 24px; flex-shrink: 0;">🎒</div>
+        <div style="font-size: 24px; flex-shrink: 0;" aria-hidden="true">🎒</div>
         <div style="flex: 1; min-width: 0;">
-          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;">Gear Inventory</div>
-          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;">This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.</div>
+          <div style="font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 0.2px;" data-i18n="onboarding.spotlight.gear.title">Gear Inventory</div>
+          <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.gear.desc">This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">GOT IT</button>
+          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="onboarding.spotlight.gear.gotIt">GOT IT</button>
         </div>
       `;
       document.body.appendChild(banner);
