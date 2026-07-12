@@ -4,7 +4,7 @@
  * Drop-in replacement for server/gas-shim.js's
  * `PropertiesService.getScriptProperties().getProperty(key)` — the GAS-
  * shaped API that Phase 22 left behind in three .mjs holdouts
- * (WeatherService.mjs, WeatherCoordinator.mjs, JournalService.mjs).
+ * (src/services/WeatherService.mjs, src/services/WeatherCoordinator.mjs, src/services/JournalService.mjs).
  *
  * Mirrors the same per-user priority order the shim used, so call sites
  * don't change behavior:

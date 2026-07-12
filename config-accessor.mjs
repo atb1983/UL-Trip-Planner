@@ -1,7 +1,7 @@
 /**
  * config-accessor.mjs
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 6a §2.3 / P-data resolver: drop Config.mjs#APP_CONSTANTS mirror,
+ * Phase 6a §2.3 / P-data resolver: drop src/utils/Config.mjs#APP_CONSTANTS mirror,
  * route every SCORE_THRESHOLDS + GEAR_WEIGHT_ESTIMATES read through this
  * dual-mode accessor so the JSON5 fixtures (`fixtures/score-thresholds.json5`,
  * `fixtures/gear-weight-estimates.json5`) are the single source of truth.
@@ -29,7 +29,7 @@
  *     if (maxWind >= T.WIND_ADVISORY) { ... }
  *
  * — no `await`, no nullable returns, no drift risk between the inlined
- * JSON5 and a hand-maintained Config.mjs mirror.
+ * JSON5 and a hand-maintained src/utils/Config.mjs mirror.
  */
 
 let _syncThresholds = null;
@@ -63,7 +63,7 @@ async function _init() {
 // Top-level await: the parser halts here until JSON5 is loaded OR the
 // build-pipeline inlined `window.X` is confirmed present. Any static
 // importer (`import { getThresholds } from './config-accessor.mjs'` in
-// WeatherProcessingService.mjs et al) is evaluated AFTER `_init()`
+// src/services/WeatherProcessingService.mjs et al) is evaluated AFTER `_init()`
 // resolves, so subsequent sync reads are guaranteed defined.
 await _init();
 
@@ -105,7 +105,7 @@ export function getGearEstimates() {
  *
  * Phase 6a §2.3 follow-up: replaces the pre-PR hand-maintained JS mirror
  * literal (`FALLBACK_WEATHER_GEAR_CONFIG` at the top of
- * `WeatherProcessingService.mjs`) so `fixtures/weather-gear-config.json5`
+ * `src/services/WeatherProcessingService.mjs`) so `fixtures/weather-gear-config.json5`
  * is the single source of truth in both browser (via
  * `<script>window.WEATHER_GEAR_CONFIG = ...</script>` injected by
  * `server/build-legacy-pipeline.js → inlineWeatherGearConfig`) and Node
@@ -127,14 +127,14 @@ export function getWeatherGearConfig() {
  * rate tables + tiered env-escalation tiers).
  *
  * Phase 6a §2.3 follow-up: replaces the pre-PR hand-maintained
- * `FALLBACK_CONFIG` literal at the top of `NutritionService.mjs`. The
+ * `FALLBACK_CONFIG` literal at the top of `src/services/NutritionService.mjs`. The
  * fixture was always canonical via the server-side mirror in
  * `server/build-legacy-pipeline.js → `inlineNutritionConfig` (browser;
  * `<script>window.NUTRITION_CONFIG = ...</script>`) and
  * `server/config-loader.mjs#getNutritionConfig` (Node) — this accessor
  * bridges the two reads behind a single throw-on-null surface so the
  * legacy `globalThis.NUTRITION_CONFIG || FALLBACK_CONFIG` resolver
- * pattern in NutritionService.mjs can collapse to a one-liner.
+ * pattern in src/services/NutritionService.mjs can collapse to a one-liner.
  */
 export function getNutritionConfig() {
   if (!_syncNutritionConfig) {

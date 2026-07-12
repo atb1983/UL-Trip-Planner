@@ -7,12 +7,12 @@
  * `[data-i18n-aria-label]`, `[data-i18n-placeholder]`, `[data-i18n-alt]`.
  *
  * Mirrors the same pattern used in the inline `i18n.apply()` extensions on
- * Landing.html / Auth/{Login,ForgotPassword,ResetPassword}.html
+ * src/views/Landing.html / Auth/{Login,ForgotPassword,ResetPassword}.html
  * (see ARCHITECTURE.md §17.5). The 4 pages wire the bridge inline because
  * they already have a `i18n` object with a `t()` method that knows
  * the locale and dict — adding a sync inline forEach is the cheapest move.
  *
- * `Dialog.html` is the SPA host for the 5 GAS-injected `Onboarding/*`
+ * `Dialog.html` is the SPA host for the 5 GAS-injected `src/onboarding/*`
  * fragments, but it ships WITHOUT an inline `i18n.apply()` walker — the
  * host relies on the legacy client-side translation system. Without a
  * walker, the 4 forward-compat `data-i18n-aria-label` /
@@ -77,7 +77,7 @@ function lookupKey(key, dict, locale) {
  */
 export function applyI18nBridge(doc, dict, locale) {
   if (!doc || !dict || !locale) return;
-  // Symmetric with the inline walker on Landing.html + 3 auth pages:
+  // Symmetric with the inline walker on src/views/Landing.html + 3 auth pages:
   // forEach over a small static list of supported attribute hooks.
   // setAttribute is the single sink for all 4 hook types and works
   // identically on HTML and SVG elements.

@@ -8,13 +8,13 @@
  * regex over the file raw text WITHOUT knowing whether the next chars were
  * inside a comment. The result: a JSdoc / HTML comment that documents
  * another file's include chain (e.g. the header in
- * Onboarding/Onboarding_Welcome.html: lines 21–23 listing the include
+ * src/onboarding/Onboarding_Welcome.html: lines 21–23 listing the include
  * order from Dialog.html) matched the include regex legitimately — and
  * triggered a self-referencing cycle that the safety cap caught with:
  *
- *   [node] Include failed for Onboarding/Onboarding_Welcome:
- *   Include cycle detected: Dialog → Onboarding/Onboarding_Welcome
- *                              → Onboarding/Onboarding_Welcome
+ *   [node] Include failed for src/onboarding/Onboarding_Welcome:
+ *   Include cycle detected: Dialog → src/onboarding/Onboarding_Welcome
+ *                              → src/onboarding/Onboarding_Welcome
  *
  * Fix:
  *   Run a comment-state linear walk that HTML-escapes `<` to `&lt;` when

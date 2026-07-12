@@ -55,12 +55,12 @@ const projectGlobals = {
 // fails the lint gate immediately. Use `// eslint-disable-next-line
 // no-restricted-globals` for legitimate one-off cases (e.g. migration
 // scripts + the legacy `globalPreferenceManager` shim in
-// `Global_Preferences.html`).
+// `src/utils/GlobalPreferences.html`).
 const BARE_LOCALSTORAGE_BAN_FILES = [
   'public/js/Storage.mjs',                  // the abstraction layer itself
   'scripts/migrate-violators.mjs',          // one-shot migration script
   'scripts/audit-localstorage-namespace.mjs', // the audit reporter
-  'Global_Preferences.html',               // legacy `globalPreferenceManager` shim (retiring in PR-N+1)
+  'src/utils/GlobalPreferences.html',               // legacy `globalPreferenceManager` shim (retiring in PR-N+1)
 ];
 
 export default [

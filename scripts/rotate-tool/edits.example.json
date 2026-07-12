@@ -5,8 +5,8 @@
   "strict": false,
   "files": [
     {
-      "path": "Config.mjs",
-      "mirrorOf": "public/Config.mjs",
+      "path": "src/utils/Config.mjs",
+      "mirrorOf": "public/src/utils/Config.mjs",
       "edits": [
         { "label": "narrative: build-html.js → build-legacy-pipeline.js (backticked prose, line 24 + 215)", "from": "`server/build-html.js`", "to": "`server/build-legacy-pipeline.js`" },
         { "label": "narrative: ./server/json5-loader.mjs → ./server/config-loader.mjs (backticked prose)",      "from": "`./server/json5-loader.mjs`", "to": "`./server/config-loader.mjs`" },
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "public/Config.mjs",
+      "path": "public/src/utils/Config.mjs",
       "edits": [
         { "label": "narrative: build-html.js → build-legacy-pipeline.js (backticked prose)",                    "from": "`server/build-html.js`", "to": "`server/build-legacy-pipeline.js`" },
         { "label": "narrative: ./server/json5-loader.mjs → ./server/config-loader.mjs",                          "from": "`./server/json5-loader.mjs`", "to": "`./server/config-loader.mjs`" },

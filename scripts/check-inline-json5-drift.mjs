@@ -30,7 +30,7 @@ const FIXTURES_DIR = path.join(PROJ, 'fixtures');
 const BUILT_FILES = [
   path.join(PROJ, 'public', 'index.html'),
   path.join(PROJ, 'public', 'landing.html'),
-  path.join(PROJ, 'Landing.html'),
+  path.join(PROJ, 'src/views/Landing.html'),
   // Add other served pages as build pipeline expands.
 ];
 

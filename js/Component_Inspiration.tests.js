@@ -7,7 +7,7 @@
  * clickable?" decision. That's wrong on a non-tip card whose `place`
  * object exists but has no `lat` / `lon` — typically the
  * `{ name: 'Dark Sky Area' }` fallback that slips past
- * `__isUsablePlace` in Component_Inspiration.html when the user has
+ * `__isUsablePlace` in src/components/Inspiration.html when the user has
  * zero favorites + zero discovery places. Clicking that card
  * unconditionally called
  * `window.globalSelectLocation('Dark Sky Area', 'null', 'null', ...)`
@@ -20,7 +20,7 @@
  * Test strategy: load the source via `vm.runInContext` with a minimal
  * `THEME` stub so we don't need GAS globals (PropertiesService,
  * UrlFetchApp, etc) just to read the renderer. This matches the
- * project's minimal-deps test style (see MissionWindowServiceTests.js
+ * project's minimal-deps test style (see src/services/MissionWindowServiceTests.js
  * and api.service.tests.js — both avoid jest/vitest/node:test).
  *
  * Run with:    node js/Component_Inspiration.tests.js
@@ -36,7 +36,7 @@ const vm = require('vm');
 
 // ─────────────────────────────────────────────────────────────────────────
 // SimpleTester — minimal no-deps test runner. Mirrors the style of
-// MissionWindowServiceTests.js + api.service.tests.js so the project
+// src/services/MissionWindowServiceTests.js + api.service.tests.js so the project
 // stays on a single in-house harness.
 // ─────────────────────────────────────────────────────────────────────────
 

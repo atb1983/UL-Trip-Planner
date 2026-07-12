@@ -5,7 +5,7 @@
  *
  * Replaces the Phase 6 safety-net stub in server.js (~line 2748) that
  * returned `[]` for every call. The Discovery tab in
- * `Dialog_SavedLocation.html` was showing "No unarchived highlights
+ * `src/views/DialogSavedLocation.html` was showing "No unarchived highlights
  * identified" on every scan because the backend had no landmarks.
  *
  * ## Behaviour
@@ -46,7 +46,7 @@
  *    sends navigator.User-Agent; server-side fetch MUST set one
  *    explicitly or OSM may block).
  *  - `https://overpass-api.de/api/interpreter` endpoint (the public main
- *    instance, free, no key — matches the consumer at Component_MapView.html:766).
+ *    instance, free, no key — matches the consumer at src/components/MapView.html:766).
  *  - 10,000 queries/day / 1 GB data/day cap on the same instance: bounded
  *    by the in-process cache so a hot reload + re-scan pattern stays well
  *    under the cap.
@@ -268,7 +268,7 @@ function _cacheSize() {
  * OSM tag selectors per dialog category. Each entry is an inline-ready
  * `{{B}}` template that get replaced with the bbox string by the caller.
  * Mirrors the dialog's `modalCategoryFilter` dropdown options (line 308
- * of Dialog_SavedLocation.html): nature / tourist / historic / all.
+ * of src/views/DialogSavedLocation.html): nature / tourist / historic / all.
  *
  * Multi-tag features are categorized once at map time via
  * `categorizeElement()` — single QL UNION is cheaper than 3 round-trips.

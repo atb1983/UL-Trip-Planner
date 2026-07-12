@@ -10,25 +10,18 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 -  shall we have a staging environemnt ? where?
 
+preset-info-popover-wrapper  need some audit (baed on the agents.md file)
+
+
 - user profile 
   0 Engine Rules . the engine rule stats should be updated
 
-welcome dialog ´start wit ha blank database ´button doesn´t work, it doesn´t close the dialog
  - bulk selection only works shows for discovery items
 
  have a retro theme like pixelated 
 
-SYSTEM OPTIONS, don´t show 
-- 📋 PLANNER DATA
-- 📦 INVENTORY  sections if there is not pluggins visible inside those sections
 
-Component_RecommendedGearAside can we remove it ?  and rename RecommendedGearPresenter perhaps? now this presenter is more about sponsoring
 
-the sponsorslidesshow is also a basic plugin
-
-dashboard-status-badges make them a bit samller, maybe same size as the user-info-display
-
-confirmation dialogs are still using the legacy dialog? the fontsize is wrong and the dialog putting teh text on the wrong places. and teh confirm button doesn´t work because of that
 
 create ui ux test files for lading,login and onboarding, make sure they follow the agents checklist 
 

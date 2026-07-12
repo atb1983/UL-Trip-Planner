@@ -127,7 +127,7 @@ function inlineAdviceContentConfig(content, componentsDir) {
  * read via `config-accessor.mjs → getGearEstimates()` which dual-mode reads
  * `window.GEAR_WEIGHT_ESTIMATES` (browser) or `server/config-loader.mjs`
  * (Node). Phase 6a §2.3 retired the prior hand-maintained
- * `Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror — see ARCHITECTURE.md
+ * `src/utils/Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror — see ARCHITECTURE.md
  * §1.0 + §2 + §11.1 for the P-data break context. Same plumbing as the other
  * SOT configs.
  */
@@ -148,7 +148,7 @@ function inlineGearWeightEstimatesConfig(content, componentsDir) {
  * wind/rain/temp/UV/penalty threshold reads via `config-accessor.mjs →
  * getThresholds()` which dual-mode reads `window.SCORE_THRESHOLDS` (browser)
  * or `server/config-loader.mjs` (Node). Phase 6a §2.3 retired the prior
- * hand-maintained `Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror.
+ * hand-maintained `src/utils/Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror.
  *
  * The 22 thresholds in this file are the ONLY place to retune planner
  * behaviour — the inlined JSON5 is consumed directly by every alert engine
@@ -168,7 +168,7 @@ function inlineScoreThresholdsConfig(content, componentsDir) {
  * Inline `/fixtures/avatar-assets.json5` into the HTML as
  * `<script>window.AVATAR_ASSETS = { explorers: [...], dogs: [...] };</script>`
  * so the bundle has the full Adventure Team crew avatar roster at runtime.
- * Component_CrewQuickEditor.html (the Adventure Team plugin) reads this
+ * src/components/CrewQuickEditor.html (the Adventure Team plugin) reads this
  * global via `_renderCrewModalContent` (the round-robin + random-pick
  * avatar logic). The OLD inline shape was two raw URL arrays hard-coded at
  * the top of the component (`window._EXPLORER_IMAGES` + `window._DOG_IMAGES`)
@@ -258,13 +258,13 @@ function inlineAvatarAssetsConfig(content, componentsDir) {
  * full weather-background + adventure-image + inspiration-pool spec sheet
  * at runtime. Three consumer surfaces read from this single SOT:
  *
- *   • Global_Core.html:globalGetWeatherBackground — reads
+ *   • src/utils/GlobalCore.html:globalGetWeatherBackground — reads
  *     `window.UNSPLASH_ASSETS.weatherBackgrounds.rain` etc.
- *   • Global_Core.html's adventure-image random pick (the legacy
+ *   • src/utils/GlobalCore.html's adventure-image random pick (the legacy
  *     `window.ADVENTURE_IMAGES[idx]` consumer) — derived here as
  *     a flat URL array for backward compatibility (mirrors the
  *     avatar-assets derive-script pattern).
- *   • Component_Inspiration.html:globalGenerateInspiration reads
+ *   • src/components/Inspiration.html:globalGenerateInspiration reads
  *     `window.UNSPLASH_ASSETS.inspiration.{fallbacks, newMoon,
  *     fullMoon, quarterMoon, magicHour, seasons}`.
  *
@@ -308,13 +308,13 @@ function inlineUnsplashAssetsConfig(content, componentsDir) {
     'window.ADVENTURE_IMAGES = (window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.adventures || []).map(function(a){return a.url;});\n' +
     '</script>\n';
   // Step 2b: re-bind `window.APP_URLS.ASSETS` to the canonical SOT for
-  // classic-script back-compat. Config.mjs removes ASSETS from the
+  // classic-script back-compat. src/utils/Config.mjs removes ASSETS from the
   // static `export const APP_URLS = {...}` so the bottom-of-file
   // `window.APP_URLS = APP_URLS` mirror no longer publishes the subkey
   // — any consumer that reads `window.APP_URLS.ASSETS.WEATHER_RAIN`
   // would silently get `undefined`. This derive co-locates the bridge
   // with the SOT source-of-truth so a future contributor editing
-  // Config.mjs doesn't need to know this back-compat path exists.
+  // src/utils/Config.mjs doesn't need to know this back-compat path exists.
   const deriveAPP_URLS_ASSETS =
     '\n<script>\n' +
     'window.APP_URLS = window.APP_URLS || {};\n' +
@@ -368,8 +368,8 @@ function inlineUnsplashAssetsConfig(content, componentsDir) {
  * leading whitespace), NEVER mid-line comments, to avoid stripping `//`
  * from string literals (e.g. `const url = 'https://x';`).
  *
- * This is the fix for the Gear Inventory build bubble: Component_AllGearManager.html's
- * Phase 12 header included the literal `<?!= include('Component_AllGearManager'); ?>`
+ * This is the fix for the Gear Inventory build bubble: src/components/AllGearManager.html's
+ * Phase 12 header included the literal `<?!= include('src/components/AllGearManager'); ?>`
  * inside a `//` comment describing the problem. Without this strip, the
  * regex below would match the comment and recursively inject the entire
  * file into itself until the safety cap (8 iterations) → a 36,963-line
@@ -393,17 +393,17 @@ function stripJsLineComments(content) {
  *
  * Sister helper of `stripJsLineComments` (which handles the `// ...`
  * JS-line case established in Phase 12 PR-N1 of the original
- * Component_AllGearManager.html cycle). Both run BEFORE the include
+ * src/components/AllGearManager.html cycle). Both run BEFORE the include
  * regex so a future maintainer who documents an Apps-Script include
  * directive in any comment form — HTML doc-headers OR JSDoc / header
  * notes — won't trip the cycle detector.
  *
- * Phase 51 PR-N3 origin: Component_GearPreviewOverlay.html's
+ * Phase 51 PR-N3 origin: src/components/GearPreviewOverlay.html's
  * post-PR-N2 doc-comment referenced the Apps-Script include literal
  * as a code-style example inside an HTML `<!-- -->` comment. The
  * existing scope of `stripJsLineComments` (only `//` line comments)
  * didn't catch it, so the include regex fired on the doc-comment and
- * tried to recursively inline Component_GearPreviewOverlay.html into
+ * tried to recursively inline src/components/GearPreviewOverlay.html into
  * itself, aborting the build with:
  *   "Include failed for Component_GearPreviewOverlay: Include cycle
  *   detected: Dialog → Component_GearPreviewOverlay →
@@ -442,15 +442,15 @@ function stripHtmlBlockComments(content) {
 
 /**
  * Resolves include directives in HTML files. Iterates until no more
- * directives remain so nested includes (e.g. Dialog → Onboarding/Onboarding_Shell →
- * Onboarding/Onboarding_Home) are resolved in a single build pass. Without this loop,
+ * directives remain so nested includes (e.g. Dialog → src/onboarding/Onboarding_Shell →
+ * src/onboarding/Onboarding_Home) are resolved in a single build pass. Without this loop,
  * inner directives from an inlined file would leak into the bundle as
  * literal `<?!= include(...) ?>` text.
  */
 function resolveIncludes(content, baseDir) {
   // Phase 6a §2.3 cycle-bug fix: escape `<` inside any comment region
   // BEFORE the regex runs so documented include references (e.g. the
-  // JSDoc / HTML-header examples in Onboarding/Onboarding_Welcome.html
+  // JSDoc / HTML-header examples in src/onboarding/Onboarding_Welcome.html
   // lines 21-23 — or any future comment-form example) can't trip the
   // include detector with a self-referencing cycle. This pass MUTATES
   // the text (replaces `<` with `&lt;` inside comment regions) rather
@@ -482,7 +482,7 @@ function resolveIncludes(content, baseDir) {
         // apply the comment-aware escape pass to it BEFORE inlining.
         // Without this, JSDoc blocks inside nested-included files (e.g.
         // the `Include order (Dialog.html):` doc-block at the top of
-        // Onboarding/Onboarding_Welcome.html: lines 21-23) get copied
+        // src/onboarding/Onboarding_Welcome.html: lines 21-23) get copied
         // verbatim into the bundle, where their `<?!= include(...)`
         // examples surface as visible ghost markers.
         const raw = fs.readFileSync(resolvedPath, 'utf8');
@@ -513,13 +513,13 @@ function resolveIncludes(content, baseDir) {
  *   2. Add the stem to FRAGMENT_REPLACEMENTS in buildHtmlBundle (or
  *      leave it as '' if the caller creates the mount div at open time).
  *   3. Wire the open function to use FragmentLoader.execScripts (JS-only)
- *      or FragmentLoader.mount (HTML+JS) in Client_Modals.html.
+ *      or FragmentLoader.mount (HTML+JS) in src/controllers/ModalsController.html.
  *   4. Done — FragmentLoader handles the rest.
  */
 const FRAGMENTS = [
-  { source: 'Component_LogicTuner/Component_LogicTuner.html',     output: 'fragments/logic-tuner.html' },
-  { source: 'Component_AllGearManager.html', output: 'fragments/all-gear-manager.html' },
-  { source: 'Component_MapView.html',        output: 'fragments/map-view.html' }
+  { source: 'src/components/logicTuner/logicTuner.html',     output: 'fragments/logic-tuner.html' },
+  { source: 'src/components/AllGearManager.html', output: 'fragments/all-gear-manager.html' },
+  { source: 'src/components/MapView.html',        output: 'fragments/map-view.html' }
 ];
 
 /**
@@ -535,9 +535,9 @@ const FRAGMENTS = [
  * 'map-view-mount') looks for at runtime.
  */
 const FRAGMENT_REPLACEMENTS = {
-  Component_LogicTuner:     '',
-  Component_AllGearManager: '',
-  Component_MapView:        '<div id="map-view-mount"></div>'
+  'Component_LogicTuner':     '',
+  'Component_AllGearManager': '',
+  'Component_MapView':        '<div id="map-view-mount"></div>'
 };
 
 /**
@@ -582,8 +582,8 @@ function resolveBundleFromString(content, opts) {
     }
   }
 
-  // Now resolve any remaining nested includes (Dialog → Onboarding/Onboarding_Shell
-  // → Onboarding/Onboarding_Home etc.) so the bundle is fully flattened.
+  // Now resolve any remaining nested includes (Dialog → src/onboarding/Onboarding_Shell
+  // → src/onboarding/Onboarding_Home etc.) so the bundle is fully flattened.
   content = resolveIncludes(content, COMPONENTS_DIR);
 
   if (!skipSOTs) {
@@ -652,11 +652,11 @@ function build() {
   console.log('🔨 Building HTML files...\n');
 
   const bundles = [
-    { input: 'index-shell.html', output: 'index.html' },
-    { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
-    { input: 'Client_Modals.html', output: 'modals.html' },
-    { input: 'Client_Environment_UI.html', output: 'environment.html' },
-    { input: 'Component_ImportDialog.html', output: 'import-dialog.html' }
+    { input: 'src/views/index-shell.html', output: 'index.html' },
+    { input: 'src/views/Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
+    { input: 'src/controllers/ModalsController.html', output: 'modals.html' },
+    { input: 'src/views/EnvironmentView.html', output: 'environment.html' },
+    { input: 'src/components/ImportDialog.html', output: 'import-dialog.html' }
   ];
 
   bundles.forEach(({ input, output, skipNutritionConfig }) => {
@@ -692,7 +692,7 @@ function build() {
     // Exclude `*.tests.js` from the production bundle — test files are run
     // directly by `node` (or `npm test`) from the source tree and have no
     // place in the deployed `public/js/` output. The same pattern is
-    // pre-existing for `MissionWindowServiceTests.js` which sits at the
+    // pre-existing for `src/services/MissionWindowServiceTests.js` which sits at the
     // repo root (not in `js/`) and so accidentally avoided the copy; new
     // tests added under `js/` would have shipped to users without this
     // filter.
@@ -706,8 +706,8 @@ function build() {
     });
   }
 
-  // Copy ApiKeyManager.js and PluginsPresenter.js to public/
-  const clientScripts = ['ApiKeyManager.js', 'PluginsPresenter.js'];
+  // Copy ApiKeyManager.js and src/presenters/PluginsPresenter.js to public/
+  const clientScripts = ['ApiKeyManager.js', 'src/presenters/PluginsPresenter.js'];
   clientScripts.forEach(file => {
     const srcPath = path.join(COMPONENTS_DIR, file);
     if (fs.existsSync(srcPath)) {

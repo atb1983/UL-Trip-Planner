@@ -11,7 +11,7 @@
 //  LogisticsEvaluator, MissionPlanner) read via `config-accessor.mjs →
 //  getThresholds()` which dual-mode reads `window.SCORE_THRESHOLDS` (browser)
 //  or `server/config-loader.mjs` (Node). Phase 6a §2.3 retired the prior
-//  hand-maintained `Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror — the
+//  hand-maintained `src/utils/Config.mjs#APP_CONSTANTS.SCORE_THRESHOLDS` mirror — the
 //  JSON5 alone is the canonical source.
 //
 //  ────────────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@
       PENALTY_FACTOR: "multiplier applied to a delta above the threshold",
       WEIGHT: "kilograms",
     },
-    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js (line 185+); the Config.mjs mirror is RETIRED in Phase 6a §2.3 — see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break.",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js (line 185+); the src/utils/Config.mjs mirror is RETIRED in Phase 6a §2.3 — see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break.",
   },
 
   // ─── Intensity ─────────────────────────────────────────────────────────

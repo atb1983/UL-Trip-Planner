@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "RecommendedGearCatalog",
-  "description": "Phase 66 dashboard recommended-gear aside catalog. Sponsor-ready shape (isSponsored + sponsorLabel + sponsorUrl) is honored on day one so a future sponsor feed integration is a data swap, not a code change. Mirrored in SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (runtime constant — both stay in lockstep, CI validates the JSON5 fixture).",
+  "description": "Phase 66 dashboard recommended-gear aside catalog. Sponsor-ready shape (isSponsored + sponsorLabel + sponsorUrl) is honored on day one so a future sponsor feed integration is a data swap, not a code change. Mirrored in src/presenters/SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (runtime constant — both stay in lockstep, CI validates the JSON5 fixture).",
   "type": "object",
   "required": ["version", "items"],
   "additionalProperties": false,
@@ -9,7 +9,7 @@
     "version": {
       "type": "number",
       "enum": [1],
-      "description": "Catalog schema version (1 = Phase 66). Bumping requires a migration in SponsorPresenter.mjs to preserve item-id stability for owned-gear lookup."
+      "description": "Catalog schema version (1 = Phase 66). Bumping requires a migration in src/presenters/SponsorPresenter.mjs to preserve item-id stability for owned-gear lookup."
     },
     "items": {
       "type": "array",

@@ -1,0 +1,268 @@
+<!-- src/components/PastTripLogs.html — Phase 50 PR-N migration.
+     Migrated from a static `<div id="trip-logs-overlay">` overlay (legacy
+     `class="modal-overlay hidden"` + `classList.remove('hidden')` pattern)
+     to the new globalShowSharedModal API. The body content (search toolbar
+     + list container) now lives in the `bodyHtml` string returned by
+     `globalBuildPastLogsBody()` below, which is mounted into a shared
+     modal by `globalShowPastLogs()` in src/views/JournalView.html.
+
+     The static overlay element is GONE — the shared-modal mounts its
+     own `#past-trip-logs` overlay dynamically. Any leftover references
+     to `#trip-logs-overlay` in this file are dead and have been removed.
+
+     CSS selectors that used to scope to `#trip-logs-overlay .foo` have
+     been re-scoped to `.past-trip-logs-body .foo` (the new wrapper class
+     around the body content). All fullscreen-related rules were dropped
+     because the shared-modal's built-in `fullscreen: true` mode handles
+     the card expansion; only the card-view max-width cap (which the
+     shared-modal can't know about) is preserved as a scoped override. -->
+
+<style>
+  /* ── Body scoping: re-targets all the inner toolbar/list styling ──
+     The shared-modal owns the overlay + chrome + fullscreen; this file
+     only styles the body content. */
+
+  .past-trip-logs-body .logs-search-input-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  .past-trip-logs-body .logs-search-input-wrap .logs-search-icon {
+    left: 12px;
+    top: 50%;
+  }
+  .past-trip-logs-body #logs-search-input {
+    padding-right: 40px;
+    width: 100%;
+    min-width: 0;
+  }
+  .past-trip-logs-body .logs-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: #aaa;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+    z-index: 2;
+  }
+  .past-trip-logs-body .logs-search-clear:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+  }
+  .past-trip-logs-body .logs-search-clear:active {
+    transform: translateY(-50%) scale(0.92);
+  }
+
+  /* Mobile: stack search input + sort + view toggle vertically and bump
+     tap targets to ≥44px per WCAG 2.5.5 / iOS HIG. Activates below 540px
+     so small windows and most phones land on this layout. */
+  @media (max-width: 540px) {
+    .past-trip-logs-body .logs-search-wrapper {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    .past-trip-logs-body .logs-search-input-wrap {
+      flex: 1 1 100%;
+      order: 1;
+    }
+    .past-trip-logs-body .logs-sort-select {
+      flex: 1 1 calc(100% - 90px);
+      order: 2;
+      height: 44px !important;
+      line-height: 42px !important;
+      width: auto !important;
+    }
+    .past-trip-logs-body .logs-view-toggle {
+      flex: 0 0 82px;
+      order: 3;
+      margin-left: auto;
+    }
+    .past-trip-logs-body #logs-search-input {
+      height: 44px;
+      line-height: 44px;
+      padding-top: 0;
+      padding-bottom: 0;
+      flex: 1 1 auto;
+    }
+    .past-trip-logs-body .view-mode-btn {
+      width: 44px !important;
+      height: 44px !important;
+      font-size: 18px !important;
+    }
+    .past-trip-logs-body .timeline-group-header {
+      padding: 8px 14px;
+      font-size: 11px;
+    }
+  }
+
+  /* Card view: ellipsize long trip titles so a 60-char title doesn't push
+     the stats bar off the card. (List view already has this rule applied
+     to .row-title in src/styles/Styles.html.) */
+  .past-trip-logs-body .trip-log-history-card .mission-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* Timeline group header — sticky Year+Month separator between trip
+     batches in list view. Sits at the top of the .logs-list scroll
+     container; holds sticky while the user scrolls through that
+     month's rows, then the next month's header pushes it up. */
+  .past-trip-logs-body .timeline-group-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: rgba(11, 15, 25, 0.92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 9px 14px;
+    margin: 4px 0 6px 0;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+  }
+  .past-trip-logs-body .timeline-group-header:first-of-type {
+    margin-top: 0;
+  }
+  .past-trip-logs-body .timeline-group-icon { font-size: 14px; }
+  .past-trip-logs-body .timeline-group-label { flex: 1; min-width: 0; }
+  .past-trip-logs-body .timeline-group-count {
+    color: #888;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+
+  /* View-mode aria-pressed support — when aria-pressed="true", give the
+     button a subtle accent outline so the active mode is visually
+     distinguishable even without focus on the button. */
+  .past-trip-logs-body .view-mode-btn[aria-pressed="true"] {
+    background: var(--accent) !important;
+    opacity: 1;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  /* Empty state CTA — converts the 🤷 empty list into a proactive
+     starting point. Click triggers globalStartFreshTrip so users landing
+     on an empty history get a one-tap path back to planning. */
+  .past-trip-logs-body .empty-state-cta {
+    background: linear-gradient(135deg, var(--accent), #2980b9);
+    color: #fff;
+    margin: 18px auto 0 auto;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    width: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25);
+  }
+  .past-trip-logs-body .empty-state-cta:hover {
+    filter: brightness(1.1);
+    border-color: rgba(255, 255, 255, 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+  }
+
+  /* Card-view fullscreen override: drop the 700px cap so the gallery
+     card fills the viewport when the user toggles the shared-modal's
+     built-in ⛶ button. Mirrors the previous `#trip-logs-overlay.fullscreen
+     .trip-log-history-card` rule but scopes through the shared-modal's
+     fullscreen class (.shared-modal-overlay.fullscreen) so it activates
+     when the user clicks the chrome ⛶ button (not a custom one). */
+  .shared-modal-overlay.fullscreen .past-trip-logs-body .trip-log-history-card:has(.mission-card-compact),
+  .shared-modal-overlay.fullscreen .past-trip-logs-body .trip-log-history-card {
+    max-width: none;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  /* Phase 50 PR-N: zero out the shared-modal's 20px body padding so the
+     past-trip-logs body sits flush with the card chrome — matches the
+     pre-migration `.modal-content` no-padding layout. The old static
+     overlay had no padding around the search wrapper / list, and the
+     list rows had their own internal padding via `.logs-list`. Specificity
+     0,3,0 > the shared-modal's `.smc-body { padding: 20px }` rule (0,1,0). */
+  .shared-modal-overlay .smc-body:has(.past-trip-logs-body) {
+    padding: 0;
+  }
+</style>
+<script>
+  /**
+   * Build the body HTML for the Past Trip Logs modal.
+   *
+   * Phase 50 PR-N: migrated from a static overlay to the new
+   * globalShowSharedModal API. The body content (search toolbar + list
+   * container) is now returned as an HTML string, which the opener in
+   * src/views/JournalView.html (globalShowPastLogs) wraps in a shared-modal call.
+   *
+   * Element IDs (`#logs-search-input`, `#logs-sort-select`,
+   * `#logs-list-container`, `#logs-search-clear`, `#logs-view-card`,
+   * `#logs-view-list`) are preserved verbatim so the existing
+   * globalRenderTripLogs / globalFilterTripLogs / globalSortTripLogs /
+   * globalSetLogsViewMode / globalToggleSearchClear / globalClearLogSearch
+   * functions in src/views/JournalView.html continue to work without any
+   * changes. The shared-modal mounts a fresh overlay per open, so the
+   * IDs are scoped to the new overlay subtree and don't collide with
+   * anything outside.
+   *
+   * @returns {string} body HTML to pass to globalShowSharedModal({bodyHtml: ...})
+   */
+  function globalBuildPastLogsBody() {
+    return `
+      <div class="past-trip-logs-body">
+        <div class="logs-search-wrapper">
+          <div class="logs-search-input-wrap">
+            <span class="logs-search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+            <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
+          </div>
+          <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
+            <option value="date">📅 Sort by Date</option>
+            <option value="distance">📏 Sort by Distance</option>
+            <option value="score">🛡️ Sort by Safety Score</option>
+          </select>
+          <div class="logs-view-toggle" role="group" aria-label="View mode">
+            <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
+            <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
+          </div>
+        </div>
+        <div id="logs-list-container" class="logs-list"></div>
+      </div>
+    `;
+  }
+  window.globalBuildPastLogsBody = globalBuildPastLogsBody;
+</script>

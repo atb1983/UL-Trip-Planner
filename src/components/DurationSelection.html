@@ -1,0 +1,81 @@
+<script>
+/**
+ * src/components/DurationSelection.html
+ * Handles the rendering and logic for duration selection, featuring context-aware filtering.
+ */
+
+function globalRenderDurationOptions() {
+  const optsContainer = document.getElementById('duration-opts');
+  const selectContainer = document.getElementById('duration-in');
+  const startDateIn = document.getElementById('start-date-in');
+  if (!optsContainer || !selectContainer) return;
+
+  const startIdxStr = startDateIn ? startDateIn.value : '0';
+  const isToday = (startIdxStr === '0');
+  const currentValue = selectContainer.value || 'day';
+  const currentHour = new Date().getHours();
+
+  // 1. Resolve context-aware labels and filter options locally to eliminate RPC delay
+  const availableOptions = (window.MISSION_DURATION_OPTIONS || []).map(opt => ({
+    ...opt,
+    label: (isToday && opt.todayLabel) ? opt.todayLabel : opt.label,
+    sub: (isToday && opt.todaySub) ? opt.todaySub : opt.sub
+  })).filter(opt => {
+    if (!isToday) return true;
+    if (opt.value === 'day') return currentHour < 20;
+    if (opt.value === 'overnight') return currentHour < 22;
+    return true;
+  });
+
+  const render = (options) => {
+    optsContainer.innerHTML = options.map(opt => `
+      <div class="duration-opt ${opt.value === currentValue ? 'active' : ''}"
+           data-value="${opt.value}"
+           onclick="globalSetDuration('${opt.value}')">
+        <span>${opt.icon}</span>${opt.label}
+        ${opt.sub ? `<small>${opt.sub}</small>` : ''}
+      </div>
+    `).join('');
+
+    selectContainer.innerHTML = options.map(opt => `
+      <option value="${opt.value}" ${opt.value === currentValue ? 'selected' : ''}>${opt.value}</option>
+    `).join('');
+
+    if (options.some(o => o.value === currentValue)) {
+       selectContainer.value = currentValue;
+    }
+  };
+
+  render(availableOptions);
+
+  const durationLabel = document.getElementById('duration-label');
+  const isCustomStartDate = (startDateIn && startDateIn.value === 'custom');
+  optsContainer.style.display = isCustomStartDate ? 'none' : 'grid';
+  if (durationLabel) durationLabel.style.display = isCustomStartDate ? 'none' : 'block';
+
+  // Logic to show Manual Window Profile summary in the existing start-date-summary container
+  const summaryEl = document.getElementById('start-date-summary');
+  if (isCustomStartDate && window.customStartTs && window.customDurationHours) {
+    const d = new Date(window.customStartTs * 1000);
+    const duration = window.customDurationHours;
+    const startStr = d.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const endD = new Date((window.customStartTs + (duration * 3600)) * 1000);
+    const endStr = endD.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    if (summaryEl) {
+      summaryEl.innerHTML = `<div style="width: 100%;"><div style="font-size: 9px; font-weight: 900; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; opacity: 0.8;">MANUAL WINDOW PROFILE</div>` +
+                        `<div style="font-size: 13px; color: #fff; font-weight: 800; font-family: 'Consolas', monospace;">${startStr} &rarr; ${endStr} (${duration}h)</div></div>`;
+      summaryEl.classList.remove('hidden');
+    }
+  } else if (summaryEl) {
+    // If not custom, hide the summary container
+    summaryEl.classList.add('hidden');
+  }
+
+  if (!availableOptions.some(o => o.value === currentValue) && availableOptions.length > 0) {
+    globalSetDuration(availableOptions[0].value);
+  }
+  if (typeof _updateStartDateSummary === 'function') _updateStartDateSummary();
+}
+window.globalRenderDurationOptions = globalRenderDurationOptions;
+</script>

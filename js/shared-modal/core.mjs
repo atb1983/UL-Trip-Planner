@@ -1,11 +1,11 @@
 /**
  * js/shared-modal/core.mjs — Phase 51 PR-N3 (canonical source).
  * ─────────────────────────────────────────────────────────────────────────
- * Extracted from the god-tier Client_Modals.html — exists in the
+ * Extracted from the god-tier src/controllers/ModalsController.html — exists in the
  * inline `<script>` block at lines 750–~1095 (the "SHARED MODAL
  * COMPONENT (Phase 50)" banner through the closing
  * `window.globalSetModalSaveState = globalSetModalSaveState;`
- * assignment). After this PR-N3 extraction Client_Modals.html ends
+ * assignment). After this PR-N3 extraction src/controllers/ModalsController.html ends
  * the section with a `<script type="module" src="/js/shared-modal/
  * core.mjs">` loader + a DOMContentLoaded-guarded lean fallback
  * (PR-N2-style — see "Lean-fallback rationale" below).
@@ -51,7 +51,7 @@
  *
  * Plus the no-underscore free-reference helpers `escapeHtml` +
  * `escapeAttr` exposed on window for cross-file callers
- * (Component_GearEditDialog.html, etc.) that prefer the un-prefixed
+ * (src/components/GearEditDialog.html, etc.) that prefer the un-prefixed
  * name for call-site intent. Byte-identical implementation to
  * `_smcEscapeHtml` / `_smcEscapeAttr` in js/shared-modal/utils.mjs
  * but kept as separate names so the intent reads at the call site.
@@ -60,21 +60,21 @@
  * Every DOM lookup uses
  *   `topDoc = (window.parent && window.parent.document) ? window.parent.document : document`
  * so the same code mounts to the PARENT body when invoked from an
- * iframe (Dialog_SavedLocation.html's favourite-place tile pattern)
+ * iframe (src/views/DialogSavedLocation.html's favourite-place tile pattern)
  * and to its OWN body when invoked from the parent. The overlay
  * z-index 100050 keeps shared-modal above legacy webapp-modal (10002)
  * and floating tooltips (99999); inline (not CSS) so the contract
- * survives Styles.html refactors.
+ * survives src/styles/Styles.html refactors.
  *
  * ── Side-effect migration contract ────────────────────────────────────
  * This module attaches ALL 7 keys (5 public funcs + 2 free helpers)
  * to `window` via a single `Object.assign(window, {...})` so the
  * inline-onclick siblings at the ~47 call sites
- * (Component_GearEditDialog.html:1014/1378/1165 +
- *  Component_UserProfile.html:161 +
- *  Client_Environment_UI.html:30/98 +
- *  Client_Packing.html:529 +
- *  Component_PastTripLogs.html + Client_Journal.html + many more)
+ * (src/components/GearEditDialog.html:1014/1378/1165 +
+ *  src/components/UserProfile.html:161 +
+ *  src/views/EnvironmentView.html:30/98 +
+ *  src/views/PackingView.html:529 +
+ *  src/components/PastTripLogs.html + src/views/JournalView.html + many more)
  * can keep calling them by literal name without any `import`
  * statement. Module scripts are deferred (ESM spec) so this
  * Object.assign runs AFTER the inline classic-script parsing pass
@@ -95,12 +95,12 @@
  *   • window.FocusTrap                            → /js/focus-trap.mjs
  *       (Phase 25 PR-F)
  *   • globalCloseWebAppModal                      → still defined later
- *       in Client_Modals.html, referenced via typeof-guard from
+ *       in src/controllers/ModalsController.html, referenced via typeof-guard from
  *       globalCloseTopmostModal so a missing-defn is non-fatal
  *       (catch at the typeof guard + silently swallow).
  *
  * ── Lean-fallback rationale (PR-N3 deviates from PR-N1 here) ─────────
- * The PR-N1 fallback block in Client_Modals.html re-inlined the 5
+ * The PR-N1 fallback block in src/controllers/ModalsController.html re-inlined the 5
  * `_smcX` helper bodies (~50 lines of pure utility) so a module-load
  * failure still leaves shared-modal callers working. PR-N3's 5 funcs
  * total ~390 lines of interconnected mount logic — re-inlining them
@@ -110,11 +110,11 @@
  * defeat the chunk-size win").
  *
  * So PR-N3 carries a DOMContentLoaded-guarded lean-fallback block in
- * Client_Modals.html. If js/shared-modal/core.mjs fails to load
+ * src/controllers/ModalsController.html. If js/shared-modal/core.mjs fails to load
  * (network error, CDN block, dev-tools short-circuit), a
  * console.warn fires once naming the affected subsystem + listing
  * the dialogs that will throw "is not a function" on click. Callers
- * with typeof guards (Component_GearEditDialog.html:1014/1378) fail-
+ * with typeof guards (src/components/GearEditDialog.html:1014/1378) fail-
  * open gracefully; other callers throw. This is the same trade-off
  * accepted in PR-N2 for the gear-preview overlay.
  *
@@ -122,7 +122,7 @@
  * This file lives at js/shared-modal/core.mjs. The runtime copy at
  * public/js/shared-modal/core.mjs is what the browser fetches via
  * `<script type="module" src="/js/shared-modal/core.mjs">` in
- * Client_Modals.html. They MUST stay byte-identical.
+ * src/controllers/ModalsController.html. They MUST stay byte-identical.
  * `scripts/sync-esm-mirrors.mjs` (Phase 51 PR-N2 sibling) +
  * `vite.config.mjs`'s `staticFilesPlugin` (recursive over `js/`
  * since PR-N1) keep the mirrors in lockstep; a `npm run build:legacy`
@@ -245,7 +245,7 @@ function globalRenderSharedModal(opts) {
       </div>` : '';
 
   // Save indicator slot. Visual variants are driven by
-  // [data-state] in CSS (see public/Styles.html). Default state 'idle'
+  // [data-state] in CSS (see public/src/styles/Styles.html). Default state 'idle'
   // is opacity 0 so the slot is invisible until the caller invokes
   // globalSetModalSaveState.
   const saveHtml = `
@@ -253,7 +253,7 @@ function globalRenderSharedModal(opts) {
 
   // Fullscreen toggle button — only emitted when opts.fullscreen is true.
   // Toggles `.fullscreen` on the parent .shared-modal-overlay (CSS rule at
-  // public/Styles.html:1910 cascades the expand into the child card).
+  // public/src/styles/Styles.html:1910 cascades the expand into the child card).
   // aria-pressed + glyph + title at emission time reflect the initial
   // state derived from opts.initialFullscreen so the chip reads as a
   // coherent fullscreen-at-open UI without post-mount button-sync at the
@@ -290,7 +290,7 @@ function globalRenderSharedModal(opts) {
 }
 
 // Free-reference escape helpers — kept under their non-underscore names
-// so cross-file callers (Component_GearEditDialog.html etc.) reuse the
+// so cross-file callers (src/components/GearEditDialog.html etc.) reuse the
 // same utility without a second implementation drifting. Byte-identical
 // output to _smcEscapeHtml / _smcEscapeAttr (5-char canonical map).
 function escapeHtml(s) {
@@ -423,7 +423,7 @@ function globalShowSharedModal(opts) {
         const key = banner.getAttribute('data-dismiss-key');
         if (key) { try { localStorage.setItem(key, '1'); } catch (_) {} }
         // CSS rule expects data-tour="dismissed" on the CARD (.shared-modal-card),
-        // not the overlay wrapper — see public/Styles.html `.shared-modal-card
+        // not the overlay wrapper — see public/src/styles/Styles.html `.shared-modal-card
         // [data-tour="dismissed"] .smc-tour-banner` rule. banner.remove() also
         // hides it, but setting the attribute keeps the CSS-driven path live
         // for any future overlay-state styling that branches on this.
@@ -494,7 +494,7 @@ function globalShowSharedModal(opts) {
   // re-runs after the push, globalCloseSharedModal re-runs after the splice).
   // The layering convention (100040-100057 = shared-modal stack,
   // 100060 = clothing-layout overlay, 100070 = clothing-tooltip,
-  // 1000000 = loading-overlay) is documented in Styles.html.
+  // 1000000 = loading-overlay) is documented in src/styles/Styles.html.
   try {
     const stackPosition = liveStack.length - 1;
     overlay.style.zIndex = String(100040 + stackPosition);

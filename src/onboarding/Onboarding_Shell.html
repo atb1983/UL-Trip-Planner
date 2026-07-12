@@ -1,0 +1,186 @@
+<style>
+  /* Note: `.management-grid` and `.mgmt-card` styles below are the
+     legacy Wizard defaults. They are still emitted here so any other
+     include order that lacks src/onboarding/Onboarding_Home.html still gets a usable
+     grid. The dashboard overrides (single column, tinted blue glass,
+     horizontal icon+label layout, 58px min-height) live at the bottom
+     of src/onboarding/Onboarding_Home.html so its `!important` rules win regardless of
+     include order. */
+  .management-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 25px;
+    position: relative;
+    z-index: 5;
+  }
+  .mgmt-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 15px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    /* Phase 60: explicit transitions instead of `transition: all` to
+       avoid the perf cost of animating every property on hover AND to
+       make targeted reduce-motion suppression possible below. */
+    transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+    text-align: center;
+    position: relative;
+  }
+  .mgmt-card:hover {
+    background: rgba(52, 152, 219, 0.08);
+    border-color: rgba(52, 152, 219, 0.3);
+    transform: translateY(-2px);
+  }
+  /* Phase 60 (AGENTS.md §6 row 1 focus-visible): apply a keyboard-focus
+     ring to the legacy Wizard `.mgmt-card`. Home's `#dashboard-mgmt-grid
+     .mgmt-card` selector is scoped to the dashboard grid, so without this
+     rule here the Wizard-side cards (e.g. AllGearManager welcome screen)
+     fall through to the default UA ring. Colour matches Home's
+     --db-accent-strong token. */
+  .mgmt-card:focus-visible {
+    outline: 2px solid hsl(210, 85%, 50%);
+    outline-offset: 2px;
+  }
+  /* Phase 60 (AGENTS.md §6 row 5 reduced motion): kill hover-translate +
+     background-fade animations for users with reduce-motion preference.
+     Colour changes still apply so the hover affordance survives as a
+     still-state visual cue (keyboard / mouseout users still see the
+     affordance flip back). */
+  @media (prefers-reduced-motion: reduce) {
+    .mgmt-card {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transform: none !important;
+    }
+    .mgmt-card:hover {
+      transform: none !important;
+    }
+  }
+  .mgmt-icon { font-size: 24px; }
+  .mgmt-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #888; white-space: nowrap; }
+  .mgmt-card:hover .mgmt-label { color: #fff; }
+
+  /* Phase 61 (selector consolidation): the canonical .dashboard-hero
+     rule lives entirely in Shell. The BASE rules the Wizard-fallback
+     padding (40px 0 30px 0) — Shell's pre-consolidation default, with
+     no silent visual shift for include orders that lack Home. The
+     COMPOUND `.dashboard-hero.db-hero-shell-anim` rule carries the
+     dashboard-specific overrides (60px 0 30px 0 + 0.6s fade-in).
+     Dashboard opts into both via the bridge class on Home's hero div.
+     Update BOTH rules if layout padding changes — see cross-reference
+     comment on the base above and the compound below. */
+  .dashboard-hero {
+    /* Wizard-fallback default: this padding only fires for include
+       orders that include Shell without the dashboard bridge class.
+       The dashboard path uses the compound `.dashboard-hero.db-hero-
+       shell-anim` rule (BELOW) which sets its own padding
+       explicitly. Update BOTH rules if you change layout padding. */
+    padding: 40px 0 30px 0;
+  }
+  /* Phase 61 (structural alternative): compound carries its own
+     padding (`60px 0 30px 0` self-enclosed) so editing this rule says
+     exactly what the dashboard owns. Update BOTH base + compound if
+     layout padding changes. The 0.6s fade-in replaces a previously-
+     undefined `tabFadeIn` (silent no-op). */
+  .dashboard-hero.db-hero-shell-anim {
+    padding: 60px 0 30px 0;
+    animation: dashboardHeroFadeInShell 0.6s ease-out;
+  }
+  @keyframes dashboardHeroFadeInShell {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard-hero.db-hero-shell-anim {
+      animation: none;
+    }
+  }
+
+  .primary-action-container {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 30px;
+    position: relative;
+    z-index: 10;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .db-btn-primary {
+    flex: 1;
+    margin: 0 !important;
+    padding: 18px 10px !important;
+    border-radius: 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    font-family: inherit !important;
+    /* Phase 62: explicit `transform`/`box-shadow`/`filter` transitions
+       replace `transition: all 0.3s cubic-bezier(...)` so reduce-motion
+       can suppress transform-only without killing the box-shadow lift.
+       Note: Shell's `.db-btn-primary` override runs BEFORE Home's
+       `#step-0`-scoped `.db-btn-primary` (which sets background +
+       border + colour) so the cascade order matters — Home's later
+       rule overrides these for the dashboard hero buttons. */
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1), filter 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
+  }
+  .db-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.4) !important; filter: brightness(1.1); }
+  .db-btn-primary span { font-size: 24px; }
+
+  .featured-inspiration-card { transition: transform 0.3s ease; }
+  .featured-inspiration-card:hover { transform: scale(1.02); }
+
+  #active-mission-summary-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+  #active-mission-summary-card:hover { transform: scale(1.01); box-shadow: 0 15px 50px rgba(52, 152, 219, 0.3) !important; }
+
+  /* Phase 102 PR-N: .setup-step moved from src/styles/Styles.html (the global
+     stylesheet) to here, where it semantically belongs. The Shell
+     includes all 4 wizard step files (Step_Environment /
+     Step_TripProfile / Step_Duration) + the dashboard (Onboarding_Home)
+     + the post-mission stepper (Component_SetupHeader) via
+     `<?!= include('...') ?>` below, so the rule is in scope for every
+     .setup-step render before the step markup is parsed. The
+     tabFadeIn animation keyframe is still defined in src/styles/Styles.html
+     (it’s a shared keyframe used by other tab-transitions); keep them
+     in sync if you rename. Cross-reference: ARCHITECTURE.md §11.1
+     Phase 102 PR-N row. */
+  .setup-step {
+    animation: tabFadeIn 0.5s ease-out;
+    position: relative;
+  }
+</style>
+
+<script>
+  /**
+   * Renders a simplified mission card for Step 2 of the setup wizard.
+   * This card only shows the title, activity, and crew stats, with highlights.
+   */
+  function globalRenderSetupStep2MissionCard() {
+    const container = document.getElementById('setup-step2-mission-card');
+    if (!container || !lastApiResult) return;
+    container.innerHTML = globalGenerateMissionCardHtml(lastApiResult, { isSetupStep1: true }); // keep isSetupStep1 flag for card styling
+  }
+  window.globalRenderSetupStep2MissionCard = globalRenderSetupStep2MissionCard;
+</script>
+
+<?!= include('src/onboarding/Component_SetupHeader'); ?>
+<!-- Phase 90 NAMING IMPROVEMENTS: mount div id renamed from "setup-stepper" → "mission-progression" to match the renamed MissionProgression.html's exported function (globalRenderMissionProgression) + container query. See ARCHITECTURE.md §17.4. -->
+<div id="mission-progression"></div>
+
+<?!= include('src/onboarding/Onboarding_Home'); ?>
+<?!= include('src/onboarding/Step_Environment'); ?>
+<?!= include('src/onboarding/Step_TripProfile'); ?>
+<?!= include('src/onboarding/Step_Duration'); ?>

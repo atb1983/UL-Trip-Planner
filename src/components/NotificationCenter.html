@@ -1,0 +1,554 @@
+<script>
+/**
+ * src/components/NotificationCenter.html
+ * Centralized Browser-Notification Hub
+ *
+ * Replaces the scattered notification call sites in
+ *   - src/views/ResultDisplayView.html (weather advisories, celestial events)
+ *   - src/views/JournalView.html        (mission accomplished)
+ *   - src/controllers/NavigationController.html     (trip ready, trip-day reminder wiring)
+ * with a single façade so every notification goes through one dispatch
+ * pipeline. Public API:
+ *
+ *   NotificationCenter.weatherAdvisory(alert, locationName)
+ *   NotificationCenter.celestialEvent(event, favLocation, eventDate)
+ *   NotificationCenter.tripReady(tripName, location)
+ *   NotificationCenter.missionComplete(tripName)
+ *   NotificationCenter.tripDayReminder(trip)        // NEW
+ *
+ *   NotificationCenter.registerTrip(trip)            // Idempotent; records
+ *                                                      trip in local storage
+ *                                                      so the 24h scheduler
+ *                                                      can pick it up.
+ *   NotificationCenter.clearTrip(tripId)
+ *   NotificationCenter.checkTripDayReminders()       // Internal; runs on
+ *                                                      DOMContentLoaded +
+ *                                                      every 30 min +
+ *                                                      visibilitychange.
+ *
+ * Design notes
+ * ------------
+ *  - Permission model: Notifications are GRACEFUL — never block the user.
+ *    If permission was never asked, the FIRST notify attempt requests it.
+ *    If denied, silent return + console.warn. No exception path bubbles.
+ *  - Tier gate: Weather/celestial/trip-ready/mission-complete/trip-day all
+ *    require the user to be on the `pro` tier. Centralised check so
+ *    callers don't have to know about it.
+ *  - Pref gate: Each call site names its preference key. The center reads
+ *    window.globalGetNotificationPrefs() at send-time so flipping a
+ *    toggle in Preferences takes effect on the NEXT render without a
+ *    reload.
+ *  - Dedup: Per-notification dedup keys live under localStorage
+ *    `notif_dedup_<type>_<id>`. Each type describes its own stable ID
+ *    strategy:
+ *      weather  → `${alert.title}|${alert.text}`
+ *      celestial → `${event.name}|${favLocation}|${isoDate}`
+ *      tripReady → `${tripName}|${location}`
+ *      missionComplete → `${missionTimestamp}`
+ *      tripDay → `${tripId}`  (= missionWindow.start + deployedAt hash)
+ *  - Trip-day window: "24h before" is interpreted as `[tripStart-24h,
+ *    tripStart]` because the scheduler runs periodically and we want
+ *    exactly-one notification fire. Cleanup prunes dedup entries older
+ *    than `tripStart + 2d`.
+ *  - Scheduler: starts on DOMContentLoaded via setInterval(30 min) and
+ *    re-runs on `document.visibilitychange === 'visible'` so the user
+ *    sees a reminder the moment they return to the tab. Each schedule
+ *    pass is idempotent so multiple intervals colliding is harmless.
+ *  - Pro-tier detection tolerates the helper being undefined or returning
+ *    a non-pro value: we default to basic and no notifications fire.
+ *  - Storage failures (quota, private mode) are swallowed — the worst
+ *    outcome is a duplicate notification, which we accept over a broken
+ *    app. The dedup gate is best-effort.
+ */
+
+(function () {
+  'use strict';
+
+  // ── Constants ────────────────────────────────────────────────────────────
+  const DEDUP_PREFIX = 'notif_dedup_';
+  const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+  const REMINDER_DEFAULT_CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 min
+
+  // Notification-type definitions. Keeping these in one place makes it
+  // trivial to add a new type without touching the shared dispatch path.
+  // Each entry maps to:
+  //   - prefKey     : toggle key in pref_notifications;
+  //                   undefined ⇒ the notification is opt-OUT (always on).
+  //   - isPro       : true if Pro tier is required.
+  //   - dedupTtlMs  : how long a "we already sent this" memo lives in
+  //                   localStorage before we re-evaluate (ms). 0 = forever.
+  const NOTIFICATION_TYPES = {
+    weather:          { prefKey: 'weatherAdvisory',   isPro: true,  dedupTtlMs: 12 * 60 * 60 * 1000 },
+    celestial:        { prefKey: 'celestialNearby',  isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
+    tripReady:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
+    missionComplete:  { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
+    tripDay:          { prefKey: 'savedDayWindow',    isPro: true,  dedupTtlMs: 0 /* expiry on trip-end cleanup */ }
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  // isUserPro — false if anything is undefined or the helper reports a
+  // tier other than 'pro'. Centralising the tier read avoids us reading
+  // it differently across the 5 call sites.
+  function _isUserPro() {
+    try {
+      return (typeof window.globalGetUserTier === 'function')
+        && window.globalGetUserTier() === 'pro';
+    } catch (e) { return false; }
+  }
+
+  // _getPrefs — defensive wrapper around globalGetNotificationPrefs.
+  // Returns {} if the helper is missing OR threw (prefs UI not loaded
+  // yet on cold boot). Each caller does its own key-check so a missing
+  // pref is treated as "no opinion"; callers with an explicit
+  // prefKey fall through silently.
+  function _getPrefs() {
+    try {
+      if (typeof window.globalGetNotificationPrefs === 'function') {
+        return window.globalGetNotificationPrefs() || {};
+      }
+    } catch (e) { /* fall through */ }
+    return {};
+  }
+
+  // _isPrefEnabled — boolean check for "this user wants this notification."
+  // Defaults to TRUE when no prefKey exists (e.g. tripReady / missionComplete
+  // haven't been surfaced in the prefs panel yet — we keep them on for
+  // Pro users by default rather than silencing silently).
+  function _isPrefEnabled(type) {
+    const def = NOTIFICATION_TYPES[type];
+    if (!def || !def.prefKey) return true;
+    const prefs = _getPrefs();
+    // Map `.savedDayWindow` (legacy pref name) correctly here:
+    return prefs[def.prefKey] !== false;
+  }
+
+  // _dedupKey — build a stable key per (type, id) tuple so the "already
+  // sent" memo survives across reloads. The id is up to the caller to
+  // supply (we never derive it from message content, because titles can
+  // change).
+  function _dedupKey(type, id) {
+    return DEDUP_PREFIX + type + '_' + id;
+  }
+
+  // _wasNotified — returns true if the dedup memo is still fresh. Memo
+  // entries store their expiry epoch under `_expires`; absent or stale
+  // entries fall through to "send it." The `expires === 0` sentinel means
+  // "indefinite / managed elsewhere" (tripDay's contract: cleanupDedup
+  // prunes based on the trip registry, not the memo's TTL).
+  function _wasNotified(type, id, ttlMs) {
+    try {
+      const raw = localStorage.getItem(_dedupKey(type, id));
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed) return false;
+      if (parsed.expires === 0) return true; // sentinel: indefinite memo
+      if (typeof parsed.expires !== 'number') return false;
+      return Date.now() < parsed.expires;
+    } catch (e) { return false; }
+  }
+
+  // _markNotified — record that we've sent this (type, id). The TTL is
+  // sourced from NOTIFICATION_TYPES so each notification type chooses
+  // its own "freshness window" — a weather advisory shouldn't re-fire
+  // every render, but two mission-completes a year apart are different
+  // trips and SHOULD re-fire (hence the 7-day TTL there). TTL=0 means
+  // "indefinite" and is recorded with an `expires: 0` sentinel; TTL>0
+  // records `expires: now + ttl`.
+  function _markNotified(type, id) {
+    const def = NOTIFICATION_TYPES[type];
+    if (!def) return;
+    try {
+      const payload = { sentAt: Date.now() };
+      if (def.dedupTtlMs) payload.expires = Date.now() + def.dedupTtlMs;
+      else payload.expires = 0; // sentinel: indefinite (cleanupDedup owns expiry)
+      localStorage.setItem(_dedupKey(type, id), JSON.stringify(payload));
+    } catch (e) { /* quota / private-mode — best-effort */ }
+  }
+
+  // _cleanupDedup — drop dedup memos past their expiry AND any trip-day
+  // memos whose referenced trip has fully passed. Called on each
+  // scheduler tick; cheap because indexed by prefix and iterated once.
+  function _cleanupDedup() {
+    try {
+      const now = Date.now();
+      const tripDays = _getRegisteredTrips();
+      const validTripIds = new Set(tripDays.map(t => t && t.id).filter(Boolean));
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf(DEDUP_PREFIX) !== 0) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (e) { continue; }
+        // tripDay memos use the `expires: 0` indeterminate sentinel and
+        // are kept until the trip is 2 days past OR the trip is removed
+        // from the registry (orphan). Other memos use expires as a real
+        // epoch and are pruned once they go stale.
+        const isTripDay = key.indexOf(DEDUP_PREFIX + 'tripDay_') === 0;
+        if (isTripDay) {
+          const tripId = key.slice((DEDUP_PREFIX + 'tripDay_').length);
+          if (validTripIds.has(tripId)) {
+            const trip = tripDays.find(t => t && t.id === tripId);
+            if (trip && typeof trip.startMs === 'number') {
+              const cutoff = trip.startMs + 2 * REMINDER_WINDOW_MS;
+              if (now < cutoff) continue;
+            }
+          }
+          toRemove.push(key);
+          continue;
+        }
+        // Treat `expires: 0` as "indefinite even for non-tripDay types";
+        // fallback default: never prune without an explicit expiry.
+        if (parsed && typeof parsed.expires === 'number') {
+          if (parsed.expires === 0) continue; // sentinel: keep forever
+          if (parsed.expires <= now) toRemove.push(key);
+        }
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* best-effort */ }
+  }
+
+  // _send — the one place where we actually fire a Notification. Handles
+  // permission, Pro tier, and pref gates. Returns true if a notification
+  // was actually displayed, false otherwise. Optional `force` bypasses
+  // dedup (the prefs UI uses this on first opt-in to immediately request
+  // permission).
+  function _send(type, id, title, body, opts) {
+    opts = opts || {};
+    const def = NOTIFICATION_TYPES[type];
+    if (!def) {
+      console.warn('[NotificationCenter] Unknown notification type:', type);
+      return false;
+    }
+    if (def.isPro && !_isUserPro()) return false;
+    if (!_isPrefEnabled(type)) return false;
+    if (!opts.force && id && _wasNotified(type, id, def.dedupTtlMs)) return false;
+    if (typeof window.globalSendBrowserNotification !== 'function') return false;
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'denied') return false;
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: body });
+        if (id) _markNotified(type, id);
+        return true;
+      } catch (e) {
+        console.warn('[NotificationCenter] send failed:', e);
+        return false;
+      }
+    }
+    // Default permission: piggy-back the user's first click to ask once.
+    // If they grant, retry the send immediately; if not, the memo isn't
+    // recorded so a future opt-in click can re-attempt naturally.
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          try {
+            new Notification(title, { body: body });
+            if (id) _markNotified(type, id);
+          } catch (e) {
+            console.warn('[NotificationCenter] send after grant failed:', e);
+          }
+        }
+      });
+      // Don't mark notified here — if they denied, we want the next
+      // attempt to re-request. If they granted, the .then() above
+      // records the memo.
+      return false;
+    }
+    return false;
+  }
+
+  // ── Trip registry ───────────────────────────────────────────────────────
+  // Trips are stored under `notif_trip_<id>` as JSON blobs with shape:
+  //   { id, name, location, startMs, registeredAt }
+  // The active locked trip is identified by its missionWindow.start epoch
+  // (the most stable schedule value we have); deployedAt acts as a salt
+  // so re-deployments don't deduplicate against each other.
+
+  function _tripRegistryKey(id) { return 'notif_trip_' + id; }
+
+  // _getRegisteredTrips — returns all trips in the registry, sorted by
+  // startMs ascending. Caller can slice the result for "active trip" /
+  // "any within window" etc.
+  function _getRegisteredTrips() {
+    const trips = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf('notif_trip_') !== 0) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.startMs === 'number' && parsed.id) {
+            trips.push(parsed);
+          }
+        } catch (e) { /* skip malformed */ }
+      }
+    } catch (e) { /* localStorage may be unreachable */ }
+    trips.sort((a, b) => a.startMs - b.startMs);
+    return trips;
+  }
+
+  // ── Public API ──────────────────────────────────────────────────────────
+
+  const NotificationCenter = window.NotificationCenter || {};
+
+  NotificationCenter.weatherAdvisory = function (alert, locationName) {
+    if (!alert || !alert.title) return false;
+    const id = (alert.title || '') + '|' + (alert.text || '');
+    const body = ((alert.text || '') + ' (' + (locationName || 'your destination') + ')').trim();
+    return _send('weather', id, '⛈️ Weather Alert: ' + alert.title, body);
+  };
+
+  NotificationCenter.celestialEvent = function (event, favLocation, eventDate) {
+    if (!event || !event.name || !favLocation) return false;
+    const isoDate = (eventDate instanceof Date) ? eventDate.toISOString()
+      : (typeof eventDate === 'string' ? eventDate : '');
+    const id = event.name + '|' + favLocation.name + '|' + isoDate;
+    let dateLabel = '';
+    try {
+      dateLabel = new Date(eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    } catch (e) { dateLabel = ''; }
+    const dateSuffix = dateLabel ? ' on ' + dateLabel : '';
+    const body = 'Lines up with your Favourite Location (' + favLocation.name + ')' +
+                 dateSuffix + ' within ±7 days of your planned trip.';
+    return _send('celestial', id, '🔭 Celestial Event: ' + event.name + '!', body);
+  };
+
+  NotificationCenter.tripReady = function (tripName, location) {
+    if (!tripName && !location) return false;
+    const id = (tripName || 'Trip') + '|' + (location || '');
+    const t = tripName ? `Trip: ${tripName}` : 'Your Trip';
+    const locSuffix = location ? ` at ${location}` : '';
+    return _send('tripReady', id, '🎒 Trip Ready!', t + locSuffix + ' is locked and ready.');
+  };
+
+  NotificationCenter.missionComplete = function (tripName) {
+    const id = (tripName || 'mission') + '|' + Date.now();
+    const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
+    return _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.');
+  };
+
+  /**
+   * NotificationCenter.tripDayReminder(trip)
+   *
+   * Sends a single "your trip is in 24h" notification for the supplied
+   * trip entry. The typical caller is checkTripDayReminders(); calling
+   * directly is useful for tests but in production code the scheduler
+   * path is canonical because it ensures dedup + 24h-window math.
+   *
+   * @param {{ id: string, name?: string, location?: string, startMs: number }} trip
+   * @returns {boolean} true if a notification was sent.
+   */
+  NotificationCenter.tripDayReminder = function (trip) {
+    if (!trip || typeof trip.startMs !== 'number') return false;
+    const tripStartMs = trip.startMs;
+    const now = Date.now();
+    // 24h window: [tripStart - 24h, tripStart]
+    if (now < tripStartMs - REMINDER_WINDOW_MS) return false;
+    if (now > tripStartMs) return false;
+    const tripLabel = trip.name ? `Trip: ${trip.name}` : 'Your trip';
+    const locSuffix = trip.location ? ` (${trip.location})` : '';
+    const humanDate = (() => {
+      try {
+        return new Date(tripStartMs).toLocaleDateString('en-GB', {
+          weekday: 'short', day: 'numeric', month: 'short'
+        });
+      } catch (e) { return ''; }
+    })();
+    const dateSuffix = humanDate ? ` on ${humanDate}` : ' tomorrow';
+    return _send('tripDay', trip.id,
+      '📅 Trip Tomorrow!',
+      `${tripLabel}${locSuffix} starts${dateSuffix}. Don't forget to pack!`);
+  };
+
+  /**
+   * NotificationCenter.registerTrip(trip)
+   *
+   * Idempotently records an upcoming trip in the local-storage registry
+   * so the scheduler can fire a 24h reminder. Existing entries with the
+   * same id are overwritten with fresh metadata; this matches the
+   * "user re-deploys with new trip date" case.
+   *
+   * @param {{ id?: string, name?: string, location?: string, startMs: number }} trip
+   * @returns {string|null} the trip id registered (or null if invalid).
+   */
+  NotificationCenter.registerTrip = function (trip) {
+    if (!trip || typeof trip.startMs !== 'number' || !isFinite(trip.startMs)) return null;
+    if (trip.startMs <= Date.now()) return null; // trip already past — no point
+    const id = trip.id || ('mw_' + trip.startMs);
+    const entry = {
+      id: id,
+      name: trip.name || '',
+      location: trip.location || '',
+      startMs: trip.startMs,
+      registeredAt: Date.now()
+    };
+    try {
+      localStorage.setItem(_tripRegistryKey(id), JSON.stringify(entry));
+    } catch (e) {
+      console.warn('[NotificationCenter] registerTrip storage failed:', e);
+    }
+    return id;
+  };
+
+  NotificationCenter.clearTrip = function (tripId) {
+    if (!tripId) return;
+    try {
+      localStorage.removeItem(_tripRegistryKey(tripId));
+      // Also drop the dedup memo so a re-register with the same id can re-fire.
+      localStorage.removeItem(_dedupKey('tripDay', tripId));
+    } catch (e) { /* best-effort */ }
+  };
+
+  // NotificationCenter.clearAllTrips()
+  //
+  // Bulk-remove every entry in the trip registry. Latest-deploy-wins: the
+  // caller (typically src/controllers/NavigationController.html's deploy path) wipes
+  // everything then registerTrip()s the new one. Bounded localStorage
+  // growth across many deployments — before this, the registry would
+  // accumulate orphan entries whenever the user swapped trip dates
+  // without archiving.
+  NotificationCenter.clearAllTrips = function () {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('notif_trip_') === 0) toRemove.push(key);
+      }
+      toRemove.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) { /* best-effort */ }
+  };
+
+  NotificationCenter.getRegisteredTrips = function () {
+    return _getRegisteredTrips();
+  };
+
+  /**
+   * NotificationCenter.checkTripDayReminders()
+   *
+   * Walks the trip registry and fires a 24h reminder for every trip
+   * whose start is in [now-0min, now+24h]. Idempotent — the per-trip
+   * dedup memo prevents repeat fires for the same (tripId, ttl) pair.
+   * Safe to call from app init, setInterval, and visibility handlers.
+   */
+  // Best-effort "late fire" grace period after trip start: if the tab
+  // was closed during the 24h window and reopens right around the trip
+  // time, this gives the scheduler one last shot at firing the reminder.
+  const LATE_FIRE_GRACE_MS = 30 * 60 * 1000; // 30 min after start
+
+  NotificationCenter.checkTripDayReminders = function () {
+    if (!_isUserPro()) return;
+    if (!_isPrefEnabled('tripDay')) return;
+    const trips = _getRegisteredTrips();
+    if (!trips.length) return;
+    const now = Date.now();
+    trips.forEach(trip => {
+      if (!trip || typeof trip.startMs !== 'number') return;
+      // Skip trips we already notified about (dedup memo still valid).
+      if (_wasNotified('tripDay', trip.id, 0)) return;
+      // Past the late-fire grace window? Bail so we don't notify ages late.
+      if (now > trip.startMs + LATE_FIRE_GRACE_MS) return;
+      // More than 24h away? Wait for the scheduler's next tick.
+      if (now < trip.startMs - REMINDER_WINDOW_MS) return;
+      // Inside the [tripStart-24h, tripStart+grace] window: fire once.
+      NotificationCenter.tripDayReminder(trip);
+    });
+    _cleanupDedup();
+  };
+
+  /**
+   * NotificationCenter.runAllOnce()
+   *
+   * Convenience: run every "on-demand" notification check at once.
+   * Useful for tests + for the manual "Test notifications" CTA in the
+   * future. Currently only fires tripDay reminders + cleanup.
+   */
+  NotificationCenter.runAllOnce = function () {
+    NotificationCenter.checkTripDayReminders();
+  };
+
+  /**
+   * NotificationCenter.startScheduler()
+   *
+   * Boot hook. Started once on DOMContentLoaded from the AppInit banner
+   * script in Dialog.html. Sets up:
+   *   - a setInterval that re-checks trip-day reminders every 30 min
+   *     while the tab is open;
+   *   - a visibilitychange handler so the moment the user returns
+   *     to the tab we re-check (and possibly notify).
+   * Interval handle is stashed on `_scheduledHandle` so callers can
+   * stop + restart if they need to.
+   */
+  NotificationCenter.startScheduler = function (intervalMs) {
+    const ms = intervalMs || REMINDER_DEFAULT_CHECK_INTERVAL_MS;
+    if (NotificationCenter._scheduledHandle) {
+      clearInterval(NotificationCenter._scheduledHandle);
+    }
+    NotificationCenter.checkTripDayReminders();
+    NotificationCenter._scheduledHandle = setInterval(() => {
+      try { NotificationCenter.checkTripDayReminders(); } catch (e) {
+        console.warn('[NotificationCenter] scheduler tick failed:', e);
+      }
+    }, ms);
+
+    if (!NotificationCenter._visibilityWired) {
+      NotificationCenter._visibilityWired = true;
+      const handler = () => {
+        // visibilitychange is the canonical cross-browser signal for
+        // "tab is now visible again"; attaching focus in addition would
+        // double-fire on every tab refocus. Idempotent but wasteful.
+        try {
+          if (document.visibilityState === 'visible') {
+            NotificationCenter.checkTripDayReminders();
+          }
+        } catch (e) { /* best-effort */ }
+      };
+      try { document.addEventListener('visibilitychange', handler); } catch (e) {}
+    }
+  };
+
+  /**
+   * NotificationCenter.requestPermissionIfNeeded()
+   *
+   * Public hook for places that want to nudge the browser's permission
+   // prompt proactively (the prefs UI uses this on first opt-in switch).
+   */
+  NotificationCenter.requestPermissionIfNeeded = function () {
+    if (!('Notification' in window)) return Promise.resolve('unsupported');
+    if (Notification.permission === 'granted') return Promise.resolve('granted');
+    if (Notification.permission === 'denied') return Promise.resolve('denied');
+    try {
+      return Notification.requestPermission().then(p => p || 'default');
+    } catch (e) { return Promise.resolve('default'); }
+  };
+
+  // Expose for tests / inspection
+  NotificationCenter._types = NOTIFICATION_TYPES;
+
+  window.NotificationCenter = NotificationCenter;
+
+  // ── Auto-boot ────────────────────────────────────────────────────────────
+  // Kick the scheduler off as soon as the DOM is ready. We do NOT wait
+  // for window load — the trip registry is in localStorage and the
+  // permission prompt (if needed) is best handled when the user is
+  // already engaged with the app, not mid-load.
+  function _boot() {
+    try { NotificationCenter.startScheduler(); } catch (e) {
+      console.warn('[NotificationCenter] auto-boot failed:', e);
+    }
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _boot, { once: true });
+    } else {
+      // Already ready (rare on first include, but covers DOMContentLoaded
+      // order-of-include races with the late-loaded Components).
+      _boot();
+    }
+  }
+})();
+</script>

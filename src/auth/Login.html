@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sign in to Trip Dialed — your ultralight trip planner. Or create a free account in 30 seconds.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://tripdialed.com/login.html">
+  <title>Trip Dialed — Sign in</title>
+  <!-- PR-N14g: preload Inter + Outfit variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern) -->
+  <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+  <link rel="preload" href="/assets/fonts/Outfit-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
+  <link
+    rel="stylesheet">
+  <!--
+    Cloudflare Turnstile script.
+    The site key below is a Cloudflare-published *demo* key (1x00000000000000000000AA)
+    so the widget always renders in development. Replace
+    TURNSTILE_SITE_KEY at the top of the inline <script> with the key from your
+    Cloudflare dashboard and set TURNSTILE_SECRET_KEY in server/.env so the
+    server actually accepts the token.
+  -->
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer>
+  </script>
+  <style>
+    :root {
+      --color-bg: hsl(210, 10%, 8%);
+      --color-card-bg: hsl(210, 12%, 15%);
+      --color-panel-bg: hsl(220, 25%, 11%);
+      --color-border: hsla(210, 12%, 35%, 0.55);
+      --color-border-strong: hsla(210, 12%, 50%, 0.75);
+      --color-text: hsl(0, 0%, 96%);
+      --color-text-secondary: hsl(210, 10%, 65%);
+      --color-text-muted: hsl(210, 8%, 50%);
+      --color-accent: hsl(210, 80%, 60%);
+      --color-accent-strong: hsl(210, 85%, 50%);
+      --color-accent-secondary: #2ecc71;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Outfit', 'Inter', sans-serif;
+    }
+    /* §17.1 row 5 — universal :focus-visible ring (WCAG 2.4.7) */
+    a:focus-visible, button:focus-visible, input:focus-visible,
+    [tabindex]:focus-visible, [role="button"]:focus-visible,
+    [role="switch"]:focus-visible, [role="region"]:focus-visible,
+    [role="tab"]:focus-visible, [role="tablist"]:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+    /* §17.1 row 18 — noscript fallback (auth pages: JS required for fetch POSTs) */
+    .noscript-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: #ffdd00;
+      color: #1a1a1a;
+      padding: 10px 16px;
+      text-align: center;
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 13px;
+      z-index: 99999;
+      line-height: 1.4;
+    }
+    /* NOTE: there is no `noscript .form-card { ... }` defensive rule because
+       .form-card is NOT a descendant of <noscript> in the DOM — sibling.
+       Authoring such a rule would be dead CSS. The .noscript-banner copy
+       above is the only fallback; JS-disabled users see it and the form-card
+       remains semantically visible but inert (browser-only form POST). */
+    /* §17.1 row 9 — locale switcher (mirrors Landing's footer pattern) */
+    .locale-switch-row {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+    .locale-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      color: var(--color-text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 6px;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .locale-switch:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    /* ── Phase 24 PR-N14e: auth-page top banner row (§17.6) ─────────────
+       Mirrors src/views/Landing.html's header nav: home link, BMC pill, sponsor pill,
+       locale switch. Lives in the form panel (the only universal viewport-
+       visible area — brand panel hides on ≤880px). Compact on mobile via
+       flex-wrap; sits just above .form-card on desktop. */
+    .auth-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .auth-banner-left {
+      display: flex;
+      align-items: center;
+    }
+    .auth-banner-right {
+      /* Phase 24 PR-N14f: move the BMC + sponsor + locale pills to the
+         bottom-right corner so they don't compete with the form for
+         attention at the top. Fixed positioning keeps them accessible
+         regardless of scroll position. The form-panel gets a matching
+         padding-bottom (80px) so the form card never overlaps. */
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .auth-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      border: 1px solid transparent;
+      cursor: pointer;
+      background: transparent;
+      font-family: inherit;
+    }
+    .auth-pill.bmc {
+      background: linear-gradient(135deg, rgba(255, 221, 0, 0.15) 0%, rgba(241, 196, 15, 0.1) 100%);
+      border-color: rgba(241, 196, 15, 0.35);
+      color: #f1c40f;
+    }
+    .auth-pill.bmc:hover {
+      background: linear-gradient(135deg, rgba(255, 221, 0, 0.28) 0%, rgba(241, 196, 15, 0.22) 100%);
+      border-color: rgba(241, 196, 15, 0.6);
+    }
+    .auth-pill.sponsor {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(29, 78, 216, 0.1) 100%);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: var(--color-accent);
+    }
+    .auth-pill.sponsor:hover {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(29, 78, 216, 0.2) 100%);
+      border-color: rgba(59, 130, 246, 0.6);
+    }
+    .auth-pill.locale {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--color-border);
+      color: var(--color-text-secondary);
+    }
+    .auth-pill.locale:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .auth-banner .form-home-link {
+      align-self: center;
+      margin-bottom: 0;
+    }
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-body);
+      color: var(--color-text);
+      background: var(--color-bg);
+      position: relative;
+      overflow: hidden;
+    }
+    /* Animated gradient + shimmer base */
+    body {
+      display: flex;
+      align-items: stretch;
+      justify-content: stretch;
+      background: radial-gradient(circle at 20% 20%, hsl(220, 40%, 14%) 0%, var(--color-bg) 50%),
+        radial-gradient(circle at 80% 80%, hsl(200, 40%, 12%) 0%, var(--color-bg) 50%);
+      background-size: 200% 200%;
+      animation: gradientShift 22s ease infinite;
+    }
+    body::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 18% 28%, rgba(96, 165, 250, 0.06) 0%, transparent 55%),
+        radial-gradient(circle at 82% 70%, rgba(46, 204, 113, 0.05) 0%, transparent 55%),
+        radial-gradient(circle at 50% 50%, rgba(52, 152, 219, 0.04) 0%, transparent 45%);
+      animation: shimmer 9s ease-in-out infinite;
+      pointer-events: none;
+    }
+    body::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 35%;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 100%);
+      pointer-events: none;
+    }
+    @keyframes gradientShift {
+      0%,
+      100% {
+        background-position: 0% 50%;
+      }
+      50% {
+        background-position: 100% 50%;
+      }
+    }
+    @keyframes shimmer {
+      0%,
+      100% {
+        opacity: 0.55;
+      }
+      50% {
+        opacity: 1;
+      }
+    }
+    /* Starfield */
+    .starfield {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1px 1px at 13% 17%, rgba(255, 255, 255, 0.7), transparent 60%),
+        radial-gradient(1px 1px at 27% 47%, rgba(255, 255, 255, 0.5), transparent 60%),
+        radial-gradient(1.5px 1.5px at 41% 23%, rgba(255, 255, 255, 0.6), transparent 60%),
+        radial-gradient(1px 1px at 58% 67%, rgba(255, 255, 255, 0.4), transparent 60%),
+        radial-gradient(1px 1px at 73% 13%, rgba(255, 255, 255, 0.5), transparent 60%),
+        radial-gradient(1.5px 1.5px at 87% 37%, rgba(255, 255, 255, 0.7), transparent 60%),
+        radial-gradient(1px 1px at 19% 77%, rgba(255, 255, 255, 0.3), transparent 60%),
+        radial-gradient(1px 1px at 33% 87%, rgba(255, 255, 255, 0.5), transparent 60%),
+        radial-gradient(1px 1px at 47% 57%, rgba(255, 255, 255, 0.4), transparent 60%),
+        radial-gradient(1.5px 1.5px at 63% 93%, rgba(255, 255, 255, 0.6), transparent 60%),
+        radial-gradient(1px 1px at 77% 73%, rgba(255, 255, 255, 0.5), transparent 60%),
+        radial-gradient(1px 1px at 91% 53%, rgba(255, 255, 255, 0.7), transparent 60%);
+      animation: twinkle 8s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+    /* Split-pane layout: brand panel on the left, form on the right.
+       The whole thing stretches to the viewport — no wasted side gutters. */
+    .auth-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      width: 100%;
+      min-height: 100vh;
+    }
+    .brand-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 56px 64px 16px;  /* PR-N14f: align brand-bottom with auth-banner-right (both 16px from viewport bottom) */
+      background: linear-gradient(155deg, hsl(220, 40%, 14%) 0%, hsl(210, 30%, 9%) 100%);
+      border-right: 1px solid var(--color-border);
+      overflow: hidden;
+    }
+    .brand-panel::before {
+      content: '';
+      position: absolute;
+      top: -20%;
+      right: -30%;
+      width: 80%;
+      height: 80%;
+      background: radial-gradient(circle, hsla(210, 80%, 50%, 0.25) 0%, transparent 60%);
+      filter: blur(60px);
+      pointer-events: none;
+    }
+    .brand-panel::after {
+      content: '';
+      position: absolute;
+      bottom: -30%;
+      left: -20%;
+      width: 80%;
+      height: 80%;
+      background: radial-gradient(circle, hsla(160, 70%, 40%, 0.18) 0%, transparent 60%);
+      filter: blur(60px);
+      pointer-events: none;
+    }
+    .brand-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    /* Make the brand-top block clickable as a home link. Inherits color, no
+       underline, subtle hover (slides left + fades) so it reads as a button. */
+    .brand-top-link {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      text-decoration: none;
+      color: inherit;
+      border-radius: 14px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .brand-top-link:hover {
+      opacity: 0.85;
+      transform: translateX(-2px);
+    }
+    .brand-top-link:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 6px;
+    }
+    /* Phase 24 PR-N14f: visible "Home" affordance inside the brand-top-link.
+       Until now the only signal the link was clickable was the hover state —
+       a sighted user has no way to know without mousing over. This chip makes
+       the affordance permanent (aria-hidden so screen readers don't double-
+       announce; the parent <a> already has aria-label="Back to Trip Dialed
+       home"). Inherits the brand-top-link hover/focus state. */
+    .brand-top-link .home-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--color-border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+    .brand-top-link .home-indicator svg {
+      width: 12px;
+      height: 12px;
+    }
+    /* Hide the auth-banner-left (which holds the form-home-link) on desktop:
+       the brand-top-link with the visible Home chip is the canonical home
+       affordance on desktop. On mobile (≤880px) the brand panel is hidden,
+       so the form-home-link stays visible as the only way home. */
+    @media (min-width: 881px) {
+      .auth-banner-left { display: none; }
+    }
+    /* Subtle "← Home" link at the top-right of the form panel — visible on
+       mobile only (display:none on desktop via the @media above). The brand
+       panel is hidden on mobile, so this is the only way home. */
+    .form-home-link {
+      align-self: flex-end;
+      margin-bottom: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .form-home-link:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--color-border-strong);
+      transform: translateX(-2px);
+    }
+    .form-home-link:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .brand-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--color-accent) 0%, #1d4ed8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(52, 152, 219, 0.45);
+      position: relative;
+    }
+    .brand-logo::after {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 22px;
+      background: radial-gradient(circle, rgba(52, 152, 219, 0.35) 0%, transparent 70%);
+      z-index: -1;
+      animation: logo-pulse 4.5s ease-in-out infinite;
+    }
+    @keyframes logo-pulse {
+      0%,
+      100% {
+        opacity: 0.55;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.95;
+        transform: scale(1.08);
+      }
+    }
+    .brand-logo img,
+    .brand-logo svg {
+      width: 30px;
+      height: 30px;
+      display: block;
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.3px;
+    }
+    .brand-tagline {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+    .brand-middle {
+      position: relative;
+      z-index: 1;
+      max-width: 460px;
+    }
+    .brand-headline {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 44px;
+      line-height: 1.08;
+      letter-spacing: -1.4px;
+      margin: 0 0 18px 0;
+      color: var(--color-text);
+    }
+    .brand-headline span {
+      background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-sub {
+      font-size: 16px;
+      line-height: 1.55;
+      color: var(--color-text-secondary);
+      margin: 0 0 32px 0;
+      max-width: 440px;
+    }
+    .feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .feature-list li {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 14px;
+      color: var(--color-text);
+      font-weight: 500;
+    }
+    .feature-icon {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.18) 0%, rgba(46, 204, 113, 0.12) 100%);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      color: #60a5fa;
+    }
+    .feature-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+    .brand-bottom {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+    .brand-bottom a {
+      color: var(--color-text-secondary);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+    .brand-bottom a:hover {
+      color: var(--color-accent);
+    }
+    /* Form panel */
+    .form-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 32px 80px;
+      overflow-y: auto;
+    }
+    .form-card {
+      width: 100%;
+      max-width: 460px;
+    }
+    .form-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .form-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 30px;
+      margin: 0 0 6px 0;
+      letter-spacing: -0.8px;
+      color: var(--color-text);
+    }
+    .form-subtitle {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 26px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--color-border);
+      border-radius: 14px;
+      padding: 5px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px 14px;
+      background: transparent;
+      border: none;
+      color: var(--color-text-secondary);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: all 0.3s ease;
+    }
+    .tab-btn:hover {
+      color: var(--color-text);
+    }
+    .tab-btn.active {
+      color: var(--color-text);
+      background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
+      box-shadow: 0 4px 14px rgba(52, 152, 219, 0.35);
+    }
+    /* Form layout — bigger, more tappable inputs */
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+    }
+    .input-group {
+      margin-bottom: 16px;
+    }
+    .input-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--color-text-secondary);
+      margin: 0 0 8px 4px;
+    }
+    .input-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .input-wrapper > input {
+      width: 100%;
+      padding: 16px 16px 16px 48px;
+      border: 2px solid var(--color-border);
+      border-radius: 12px;
+      background: rgba(15, 22, 36, 0.7);
+      color: var(--color-text);
+      font-size: 15px;
+      font-family: inherit;
+      transition: all 0.25s ease;
+      box-sizing: border-box;
+    }
+    .input-wrapper.password-wrapper > input {
+      padding-right: 52px;
+    }
+    .input-wrapper > input::placeholder {
+      color: var(--color-text-muted);
+    }
+    .input-wrapper > input:focus {
+      outline: none;
+      border-color: var(--color-accent);
+      background: rgba(15, 22, 36, 0.95);
+      box-shadow: 0 0 0 4px hsla(210, 80%, 55%, 0.15);
+    }
+    .input-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: var(--color-text-secondary);
+      pointer-events: none;
+      transition: color 0.2s ease;
+    }
+    .input-wrapper:focus-within .input-icon {
+      color: var(--color-accent);
+    }
+    .password-toggle {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+    .password-toggle:hover {
+      color: var(--color-text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .password-toggle:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+    .password-toggle svg {
+      width: 18px;
+      height: 18px;
+    }
+    .password-hint {
+      font-size: 12px;
+      color: var(--color-text-muted);
+      margin-top: 6px;
+      padding-left: 4px;
+    }
+    /* Turnstile widget host — give the iframe breathing room. */
+    .turnstile-host {
+      margin: 8px 0 6px;
+      min-height: 65px;
+      display: flex;
+      justify-content: center;
+    }
+    .turnstile-host > div {
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 14px 0 6px;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      cursor: pointer;
+      accent-color: var(--color-accent);
+    }
+    .checkbox-row label {
+      cursor: pointer;
+      user-select: none;
+      line-height: 1.4;
+    }
+    .terms-link {
+      color: var(--color-accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .terms-link:hover {
+      text-decoration: underline;
+    }
+    /* Primary action button — bigger, more prominent */
+    .auth-btn {
+      width: 100%;
+      padding: 16px 24px;
+      margin-top: 18px;
+      background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.35);
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .auth-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      transition: left 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .auth-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(52, 152, 219, 0.5);
+    }
+    .auth-btn:hover::before {
+      left: 130%;
+    }
+    .auth-btn > * {
+      position: relative;
+      z-index: 2;
+    }
+    .auth-btn.loading {
+      cursor: wait;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+    .auth-btn.loading::after {
+      content: '';
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-left: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-top-color: #fff;
+      border-radius: 50%;
+      vertical-align: middle;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: 22px 0 18px;
+      color: var(--color-text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--color-border);
+    }
+    .divider span {
+      padding: 0 14px;
+    }
+    .google-signin-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--color-text);
+      padding: 14px 24px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      border: 1.5px solid var(--color-border);
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+    .google-signin-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--color-border-strong);
+      transform: translateY(-2px);
+    }
+    .google-signin-btn:active {
+      transform: translateY(0);
+    }
+    .google-signin-btn.loading {
+      cursor: wait;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    .google-signin-btn.loading span,
+    .google-signin-btn.loading svg {
+      display: none;
+    }
+    .google-signin-btn.loading::after {
+      content: '';
+      display: block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    .extra-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 22px;
+      font-size: 13px;
+    }
+    .extra-links a {
+      color: var(--color-accent);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.2s ease;
+    }
+    .extra-links a:hover {
+      text-decoration: underline;
+    }
+    .extra-links .muted {
+      color: var(--color-text-secondary);
+    }
+    .error-message,
+    .message,
+    #unverified-message {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      animation: msg-slide-in 0.35s cubic-bezier(0.4, 0, 0.2.1);
+    }
+    @keyframes msg-slide-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .error-message {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+      border: 1px solid rgba(231, 76, 60, 0.35);
+    }
+    #unverified-message {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(241, 196, 15, 0.1);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.35);
+    }
+    .hidden {
+      display: none !important;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    /* Mobile: collapse the brand panel and go full-width on the form. */
+    @media (max-width: 880px) {
+      .auth-shell {
+        grid-template-columns: 1fr;
+      }
+      .brand-panel {
+        display: none;
+      }
+      .form-panel {
+        padding: 28px 18px;
+        justify-content: flex-start;
+      }
+      .form-card {
+        max-width: 480px;
+        margin: 24px auto;
+      }
+    }
+    @media (max-width: 480px) {
+      .form-title {
+        font-size: 26px;
+      }
+      .input-wrapper > input {
+        padding: 14px 14px 14px 44px;
+        font-size: 14px;
+      }
+      .input-icon {
+        left: 14px;
+        width: 16px;
+        height: 16px;
+      }
+      .auth-btn {
+        padding: 14px 20px;
+      }
+    }
+    /* PR-N14h: 3rd responsive breakpoint — very small phones (≤360px) per AGENTS.md §17.1 row 6. */
+    @media (max-width: 360px) {
+      .form-panel {
+        padding: 20px 12px;
+      }
+      .form-title {
+        font-size: 22px;
+        letter-spacing: -0.6px;
+      }
+      .auth-banner {
+        gap: 6px;
+      }
+      .auth-pill {
+        padding: 5px 9px;
+        font-size: 11px;
+      }
+      .input-wrapper > input {
+        padding: 12px 12px 12px 40px;
+      }
+      .input-icon {
+        left: 12px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .starfield,
+      .brand-logo::after,
+      .auth-btn::before,
+      .error-message,
+      .message,
+      #unverified-message {
+        animation: none !important;
+      }
+    }
+    /* PR-N14g: skip-link styles (AGENTS.md §5.3 / WCAG 2.4.1) */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: auto;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      z-index: -1;
+    }
+    .skip-link:focus,
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 9999;
+      background: var(--color-accent, hsl(210, 80%, 60%));
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 800;
+      text-decoration: none;
+      outline: 2px solid #fff;
+    }
+  </style>
+</head>
+<body>
+  <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1) -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div class="starfield" aria-hidden="true"></div>
+  <div class="auth-shell">
+    <!-- Brand panel — sets context, shows the value prop, hidden on mobile -->
+    <aside class="brand-panel" aria-hidden="false" aria-labelledby="brand-title">
+      <header role="banner">
+        <a href="/" class="brand-top-link" aria-label="Back to Trip Dialed home">
+          <div class="brand-top">
+            <div class="brand-logo">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Trip Dialed" role="img">
+                <defs>
+                  <linearGradient id="loginLogoBg" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#4faafb"/>
+                    <stop offset="100%" stop-color="#1d4ed8"/>
+                  </linearGradient>
+                </defs>
+                <rect width="24" height="24" rx="5" fill="url(#loginLogoBg)"/>
+                <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
+                <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
+              </svg>
+            </div>
+            <div>
+              <div class="brand-name">Trip Dialed</div>
+              <div class="brand-tagline" data-i18n="brand.tagline">Ultralight, dialed in.</div>
+            </div>
+            <span class="home-indicator" aria-hidden="true">
+              <span data-i18n="home.link">Home</span>
+            </span>
+          </div>
+        </a>
+      </header>
+      <div class="brand-middle">
+        <div id="brand-title" class="brand-headline"><span data-i18n="brand.headline1">Your backpack,</span> <span data-i18n="brand.headline2">fully dialed.</span></div>
+        <p class="brand-sub" data-i18n="brand.sub">Plan lighter, hike farther. Trip Dialed combines weight analysis, real-time weather, and celestial tracking so every gram earns its place in your pack.</p>
+        <ul class="feature-list">
+          <li>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                <line x1="12" y1="22.08" x2="12" y2="12" />
+              </svg>
+            </span>
+            <span data-i18n="brand.feat.gear">Smart gear lists with base, worn &amp; consumable breakdowns</span>
+          </li>
+          <li>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+              </svg>
+            </span>
+            <span data-i18n="brand.feat.weather">Elevation-aware weather forecasts and sun/moon tracking</span>
+          </li>
+          <li>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <span data-i18n="brand.feat.crew">Crew logistics — share tents, stoves, and filters with your team</span>
+          </li>
+        </ul>
+      </div>
+      <footer role="contentinfo">
+        <div class="brand-bottom">
+          <a href="/terms.html" target="_blank"><span data-i18n="brand.terms">Terms</span></a>
+          <a href="mailto:support@tripdialed.com?subject=Trip%20Dialed%20Support"><span data-i18n="brand.support">Support</span></a>
+          <span data-i18n="brand.copyright">© 2026 Trip Dialed</span>
+        </div>
+      </footer>
+    </aside>
+    <!-- Form panel -->
+    <main id="main-content" class="form-panel" aria-label="Sign in / register form">
+      <div class="auth-banner">
+        <div class="auth-banner-left">
+          <a href="/" class="form-home-link" data-i18n-aria-label="home.link.aria" aria-label="Back to Trip Dialed home">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            <span data-i18n="home.link">Home</span>
+          </a>
+        </div>
+        <div class="auth-banner-right">
+          <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" class="auth-pill bmc"
+             data-i18n-aria-label="bmc.aria" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
+            <span aria-hidden="true">☕</span>
+            <span data-i18n="bmc.badge">Support Us</span>
+          </a>
+          <a href="/landing.html#h-sponsors" class="auth-pill sponsor"
+             data-i18n-aria-label="sponsors.aria" aria-label="Become a sponsor — visit our sponsorship page">
+            <span aria-hidden="true">💼</span>
+            <span data-i18n="sponsors.badge">Sponsor Us</span>
+          </a>
+          <button type="button" class="auth-pill locale" data-locale-target="toggle"
+                  data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
+            <span aria-hidden="true">🌐</span>
+            <span data-i18n="locale.current">English</span> | <span data-i18n="locale.target">Español</span>
+          </button>
+        </div>
+      </div>
+      <div class="form-card" aria-labelledby="form-title">
+        <div class="form-header">
+          <h1 class="form-title" id="form-title" data-i18n="auth.login.title">Welcome back</h1>
+          <p class="form-subtitle" id="form-subtitle" data-i18n="auth.login.subtitle">Sign in to continue your trip planning</p>
+        </div>
+        <div class="auth-tabs" role="tablist">
+          <button class="tab-btn active" id="tab-login" role="tab" aria-selected="true"
+            onclick="switchTab('login')"><span data-i18n="tab.login">Login</span></button>
+          <button class="tab-btn" id="tab-register" role="tab" aria-selected="false"
+            onclick="switchTab('register')"><span data-i18n="tab.register">Register</span></button>
+        </div>
+        <!-- Login form -->
+        <form id="login-form" class="auth-form" onsubmit="handleLogin(event)" novalidate>
+          <div class="input-group">
+            <label class="input-label" for="login-email"><span data-i18n="auth.email.label">Email</span></label>
+            <div class="input-wrapper">
+              <input type="email" id="login-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" required>
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="login-password"><span data-i18n="auth.password.label">Password</span></label>
+            <div class="input-wrapper password-wrapper">
+              <input type="password" id="login-password" placeholder="Your password" data-i18n-placeholder="auth.password.placeholder" autocomplete="current-password"
+                required>
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <button type="button" class="password-toggle"
+                data-i18n-aria-label-show="auth.password.show" data-i18n-aria-label-hide="auth.password.hide"
+                aria-label="Show password" aria-pressed="false"
+                onclick="togglePassword('login-password', this)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <!-- Real captcha: Cloudflare Turnstile -->
+          <div class="turnstile-host">
+            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
+              data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
+          </div>
+          <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
+          <button type="submit" class="auth-btn" data-i18n-loading="auth.signin.loading"><span data-i18n="auth.signin.cta">Sign In</span></button>
+        </form>
+        <!-- Register form -->
+        <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)" novalidate>
+          <div class="input-group">
+            <label class="input-label" for="register-username"><span data-i18n="auth.username.label">Username</span></label>
+            <div class="input-wrapper">
+              <input type="text" id="register-username" placeholder="Trail runner 42" data-i18n-placeholder="auth.username.placeholder" autocomplete="username" required>
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="register-email"><span data-i18n="auth.email.label">Email</span></label>
+            <div class="input-wrapper">
+              <input type="email" id="register-email" placeholder="you@example.com" data-i18n-placeholder="auth.email.placeholder" autocomplete="email" required>
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="register-password"><span data-i18n="auth.password.label">Password</span></label>
+            <div class="input-wrapper password-wrapper">
+              <input type="password" id="register-password" placeholder="At least 6 characters" data-i18n-placeholder="auth.password.placeholder.short" autocomplete="new-password"
+                minlength="6" required>
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <button type="button" class="password-toggle"
+                data-i18n-aria-label-show="auth.password.show" data-i18n-aria-label-hide="auth.password.hide"
+                aria-label="Show password" aria-pressed="false"
+                onclick="togglePassword('register-password', this)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+            <p class="password-hint" data-i18n="auth.password.hint">Use 6+ characters with a mix of letters, numbers &amp; symbols.</p>
+          </div>
+          <!-- Real captcha: Cloudflare Turnstile -->
+          <div class="turnstile-host">
+            <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-callback="onTurnstileSuccess"
+              data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
+          </div>
+          <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
+          <div class="checkbox-row">
+            <input type="checkbox" id="register-terms" required>
+            <label for="register-terms"><span data-i18n="auth.terms.checkbox">I agree to the</span> <a href="/terms.html" target="_blank" class="terms-link"><span data-i18n="auth.terms.link">Terms &amp; Conditions</span></a></label>
+          </div>
+          <button type="submit" class="auth-btn" data-i18n-loading="auth.signup.loading"><span data-i18n="auth.signup.cta">Create Account</span></button>
+        </form>
+        <div id="unverified-message" class="hidden" role="status" aria-live="polite" aria-atomic="true">
+          <span id="unverified-message-text" data-i18n="auth.unverified">Your email is not verified.</span>
+        </div>
+        <div id="error-message" class="error-message hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="extra-links">
+          <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
+          <a href="/terms.html" target="_blank" class="muted"><span data-i18n="auth.terms.muted">Terms</span></a>
+        </div>
+        <div class="divider"><span data-i18n="auth.divider">or</span></div>
+        <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path fill="#4285F4"
+              d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.49h4.84a4.14 4.14 0 0 1-1.79 2.72v2.26h2.9c1.7-1.56 2.69-3.87 2.69-6.63z" />
+            <path fill="#34A853"
+              d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.8.54-1.84.86-3.06.86-2.35 0-4.34-1.59-5.05-3.71H.96v2.33A9 9 0 0 0 9 18z" />
+            <path fill="#FBBC05"
+              d="M3.95 10.71a5.4 5.4 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l2.99-2.33z" />
+            <path fill="#EA4335"
+              d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.96L3.95 7.3C4.66 5.16 6.64 3.58 9 3.58z" />
+          </svg>
+          <span data-i18n="auth.google.cta">Continue with Google</span>
+        </a>
+
+      </div>
+    </main>
+  </div>
+  <script>
+    // ── i18n — flat-key English + Spanish dict + DOM walker (mirrors src/views/Landing.html pattern) ──
+    // Phase 24 PR-N14e: tOr() helper centralises the missing-key guard so the
+    // JS-side translations (loading text, resend button, resend status
+    // messages) read cleanly without the double-i18n.t() call pattern. The
+    // helper is local to this script block — a shared module would be
+    // cleaner but is out of scope for this PR (matches the per-page inline
+    // i18n pattern used everywhere else).
+    const tOr = (key, fallback) => {
+      const v = i18n.t(key);
+      return (v && typeof v === 'string' && v !== key) ? v : fallback;
+    };
+    const i18nDict = {
+      en: {
+        'brand.tagline': 'Ultralight, dialed in.',
+        'brand.headline1': 'Your backpack,',
+        'brand.headline2': 'fully dialed.',
+        'brand.sub': 'Plan lighter, hike farther. Trip Dialed combines weight analysis, real-time weather, and celestial tracking so every gram earns its place in your pack.',
+        'brand.feat.gear': 'Smart gear lists with base, worn & consumable breakdowns',
+        'brand.feat.weather': 'Elevation-aware weather forecasts and sun/moon tracking',
+        'brand.feat.crew': 'Crew logistics — share tents, stoves, and filters with your team',
+        'brand.terms': 'Terms',
+        'brand.support': 'Support',
+        'brand.copyright': '© 2026 Trip Dialed',
+        'home.link': 'Home',
+        'auth.login.title': 'Welcome back',
+        'auth.login.subtitle': 'Sign in to continue your trip planning',
+        'auth.register.title': 'Create your account',
+        'auth.register.subtitle': 'Start dialing in your next adventure',
+        'tab.login': 'Login',
+        'tab.register': 'Register',
+        'auth.username.label': 'Username',
+        'auth.email.label': 'Email',
+        'auth.password.label': 'Password',
+        'auth.password.hint': 'Use 6+ characters with a mix of letters, numbers & symbols.',
+        'auth.signin.cta': 'Sign In',
+        'auth.signup.cta': 'Create Account',
+        'auth.terms.checkbox': 'I agree to the',
+        'auth.terms.link': 'Terms & Conditions',
+        'auth.terms.muted': 'Terms',
+        'auth.forgot.link': 'Forgot password?',
+        'auth.divider': 'or',
+        'auth.google.cta': 'Continue with Google',
+        'auth.unverified': 'Your email is not verified.',
+        'locale.current': 'English',
+        'locale.target': 'Español',
+        // ── Phase 24 PR-N14e: i18n expansion for hardcoded auth strings ──
+        // Closes the user's "half of the English words aren't translated" gap
+        // on Login. Form placeholders use data-i18n-placeholder (auto-resolved
+        // by the existing attr-bridge). Loading text + Resend button + password
+        // show/hide aria-labels are JS-set; their custom data attrs
+        // (data-i18n-loading, data-i18n-aria-label-show/hide) are read
+        // explicitly by setAuthButtonLoading / togglePassword / resendVerification.
+        'auth.email.placeholder': 'you@example.com',
+        'auth.password.placeholder': 'Your password',
+        'auth.password.placeholder.short': 'At least 6 characters',
+        'auth.username.placeholder': 'Trail runner 42',
+        'auth.signin.loading': 'Signing In\u2026',
+        'auth.signup.loading': 'Creating Account\u2026',
+        'auth.resend.cta': 'Resend verification email',
+        'auth.password.show': 'Show password',
+        'auth.password.hide': 'Hide password',
+        'form.resend.sending': 'Sending...',
+        'form.resend.sent': '\u2713 Sent!',
+        'form.resend.error': 'Error \u2014 try again',
+        'bmc.aria': 'Support the project \u2014 Buy Me a Coffee (opens in new tab)',
+        'sponsors.aria': 'Become a sponsor \u2014 visit our sponsorship page',
+        'home.link.aria': 'Back to Trip Dialed home',
+        'locale.switch': 'Switch interface language',
+        'bmc.badge': 'Support Us',
+        'sponsors.badge': 'Sponsor Us'
+      },
+      es: {
+        'brand.tagline': 'Ultraligero, optimizado.',
+        'brand.headline1': 'Tu mochila,',
+        'brand.headline2': 'totalmente optimizada.',
+        'brand.sub': 'Planifica más ligero, camina más lejos. Trip Dialed combina análisis de peso, previsión meteorológica en tiempo real y seguimiento celeste para que cada gramo gane su sitio en tu mochila.',
+        'brand.feat.gear': 'Listas de equipo con desglose base, vestible y consumible',
+        'brand.feat.weather': 'Previsión meteorológica según elevación y seguimiento sol/luna',
+        'brand.feat.crew': 'Logística de equipo — comparte tiendas, hornillos y filtros con tu grupo',
+        'brand.terms': 'Términos',
+        'brand.support': 'Soporte',
+        'brand.copyright': '© 2026 Trip Dialed',
+        'home.link': 'Inicio',
+        'auth.login.title': 'Bienvenido de nuevo',
+        'auth.login.subtitle': 'Inicia sesión para continuar planificando tu viaje',
+        'auth.register.title': 'Crea tu cuenta',
+        'auth.register.subtitle': 'Empieza a optimizar tu próxima aventura',
+        'tab.login': 'Iniciar sesión',
+        'tab.register': 'Registrarse',
+        'auth.username.label': 'Usuario',
+        'auth.email.label': 'Email',
+        'auth.password.label': 'Contraseña',
+        'auth.password.hint': 'Usa 6+ caracteres con mezcla de letras, números y símbolos.',
+        'auth.signin.cta': 'Iniciar sesión',
+        'auth.signup.cta': 'Crear cuenta',
+        'auth.terms.checkbox': 'Acepto los',
+        'auth.terms.link': 'Términos y Condiciones',
+        'auth.terms.muted': 'Términos',
+        'auth.forgot.link': '¿Olvidaste tu contraseña?',
+        'auth.divider': 'o',
+        'auth.google.cta': 'Continuar con Google',
+        'auth.unverified': 'Tu email no está verificado.',
+        'locale.current': 'Español',
+        'locale.target': 'English',
+        // ── Phase 24 PR-N14e: Spanish counterpart of the en expansion above ──
+        'auth.email.placeholder': 'tu@ejemplo.com',
+        'auth.password.placeholder': 'Tu contraseña',
+        'auth.password.placeholder.short': 'Mínimo 6 caracteres',
+        'auth.username.placeholder': 'Senderista 42',
+        'auth.signin.loading': 'Iniciando sesi\u00f3n\u2026',
+        'auth.signup.loading': 'Creando cuenta\u2026',
+        'auth.resend.cta': 'Reenviar email de verificaci\u00f3n',
+        'auth.password.show': 'Mostrar contraseña',
+        'auth.password.hide': 'Ocultar contraseña',
+        'form.resend.sending': 'Enviando...',
+        'form.resend.sent': '\u2713 Enviado!',
+        'form.resend.error': 'Error \u2014 int\u00e9ntalo de nuevo',
+        'bmc.aria': 'Apoya el proyecto \u2014 Buy Me a Coffee (se abre en nueva pesta\u00f1a)',
+        'sponsors.aria': 'Convi\u00e9rtete en patrocinador \u2014 visita nuestra p\u00e1gina de patrocinios',
+        'home.link.aria': 'Volver a la p\u00e1gina de inicio de Trip Dialed',
+        'locale.switch': 'Cambiar idioma de la interfaz',
+        'bmc.badge': 'Ap\u00f3yanos',
+        'sponsors.badge': 'Patroc\u00ednanos'
+      }
+    };
+    // FLAT-key lookup: dict shape is literal dotted strings as top-level keys,
+    // NOT nested { nesting: ... } objects. Earlier .split('.').forEach walks
+    // silently missed every key — see src/views/Landing.html Amendment #1.
+    const i18n = {
+      locale: 'en',
+      t(key) {
+        const localized = i18nDict[this.locale];
+        if (localized && localized[key] != null) return localized[key];
+        const fallback = i18nDict.en;
+        if (fallback && fallback[key] != null) return fallback[key];
+        return key;
+      },
+      apply() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const v = this.t(el.getAttribute('data-i18n'));
+          // XSS-safety: only safe because every translation is hardcoded in this file.
+          // If loading from a network source, sanitize via textContent.
+          if (typeof v === 'string' && v.indexOf('<') !== -1) {
+            el.innerHTML = v;
+          } else {
+            el.textContent = v;
+          }
+        });
+        // ── Phase 24 PR-N14d: i18n attr-bridge ──────────────────────
+        // Walk 4 attribute hooks (title / aria-label / placeholder /
+        // alt) so screen-reader labels + native UI affordances flip on
+        // locale change. Symmetric with the `[data-i18n]` walker above:
+        // t()-key-driven, missing-key returns raw key so we skip the
+        // setAttribute (English fallback stays in DOM). Each hook uses
+        // setAttribute (works identically for HTML and SVG elements).
+        ['title', 'aria-label', 'placeholder', 'alt'].forEach((attr) => {
+          document.querySelectorAll(`[data-i18n-${attr}]`).forEach((el) => {
+            // Phase 24 PR-N14d followup: cache key once so the
+            // missing-key guard compares `v !== key` instead of
+            // re-querying the DOM. Same behaviour, one fewer read per
+            // element (matters on pages with 100+ hook elements).
+            const key = el.getAttribute(`data-i18n-${attr}`);
+            const v = this.t(key);
+            // Skip when missing in both locales: t() returns the raw
+            // key (a string like "dashboard.userPill.tooltip") so we
+            // detect that by comparing the round-trip back to the key.
+            if (v && typeof v === 'string' && v !== key) {
+              el.setAttribute(attr, v);
+            }
+          });
+        });
+        document.documentElement.setAttribute('lang', this.locale);
+      },
+      init() {
+        try {
+          const saved = localStorage.getItem('td_locale');
+          if (saved && i18nDict[saved]) this.locale = saved;
+        } catch (e) { /* localStorage may be unavailable */ }
+        this.apply();
+      },
+      setLocale(loc) {
+        if (!i18nDict[loc]) return;
+        this.locale = loc;
+        try { localStorage.setItem('td_locale', loc); } catch (e) {}
+        this.apply();
+      }
+    };
+    i18n.init();
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-locale-target]');
+      if (!btn) return;
+      if (btn.getAttribute('data-locale-target') === 'toggle') {
+        i18n.setLocale(i18n.locale === 'es' ? 'en' : 'es');
+      }
+    });
+    // ── Configuration ────────────────────────────────────────────────────────
+    // Cloudflare Turnstile site key.
+    // 1. Sign up at https://www.cloudflare.com/products/turnstile/
+    // 2. Add a new site, copy the *site key* (not the secret key) and
+    //    replace the data-sitekey attribute on the two .cf-turnstile
+    //    divs below (search for "1x00000000000000000000AA").
+    // 3. Also set TURNSTILE_SECRET_KEY in server/.env so the server-side
+    //    verify endpoint accepts the token.
+    // The "1x00000000000000000000AA" key is Cloudflare's published demo
+    // key — it always passes verification, so you can use it to test the
+    // UX before getting real keys. Server verification will still need
+    // a real secret key in .env before it will accept requests.
+    // Track the most recent captcha token. We mirror it into BOTH hidden
+    // inputs (login + register) on success so either form can submit
+    // without a stale tab-switch bug leaving the other form's input empty.
+    let activeTurnstileToken = null;
+    // ── Turnstile callbacks ───────────────────────────────────────────────
+    function onTurnstileSuccess(token) {
+      activeTurnstileToken = token;
+      const loginInput = document.getElementById('login-turnstile-token');
+      const registerInput = document.getElementById('register-turnstile-token');
+      if (loginInput) loginInput.value = token;
+      if (registerInput) registerInput.value = token;
+    }
+    function onTurnstileError() {
+      activeTurnstileToken = null;
+      const loginInput = document.getElementById('login-turnstile-token');
+      const registerInput = document.getElementById('register-turnstile-token');
+      if (loginInput) loginInput.value = '';
+      if (registerInput) registerInput.value = '';
+    }
+    function onTurnstileExpired() {
+      activeTurnstileToken = null;
+      const loginInput = document.getElementById('login-turnstile-token');
+      const registerInput = document.getElementById('register-turnstile-token');
+      if (loginInput) loginInput.value = '';
+      if (registerInput) registerInput.value = '';
+      // Cloudflare will automatically re-render the widget; nothing else to do.
+    }
+    // ── Tab switching ──────────────────────────────────────────────────────
+    function switchTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const registerForm = document.getElementById('register-form');
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      const title = document.getElementById('form-title');
+      const subtitle = document.getElementById('form-subtitle');
+      tabLogin.classList.toggle('active', tab === 'login');
+      tabRegister.classList.toggle('active', tab === 'register');
+      tabLogin.setAttribute('aria-selected', String(tab === 'login'));
+      tabRegister.setAttribute('aria-selected', String(tab === 'register'));
+      loginForm.classList.toggle('hidden', tab !== 'login');
+      registerForm.classList.toggle('hidden', tab !== 'register');
+      if (tab === 'login') {
+        title.setAttribute('data-i18n', 'auth.login.title');
+        subtitle.setAttribute('data-i18n', 'auth.login.subtitle');
+      } else {
+        title.setAttribute('data-i18n', 'auth.register.title');
+        subtitle.setAttribute('data-i18n', 'auth.register.subtitle');
+      }
+      // Re-render localized titles after switching the data-i18n attr.
+      if (typeof i18n !== 'undefined') i18n.apply();
+      // Hide the transient error message when switching tabs, but
+      // deliberately leave the unverified-email banner alone — it's the
+      // user's only inline way to resend the verification email if the
+      // original went to spam, and it stays relevant across tabs.
+      document.getElementById('error-message').classList.add('hidden');
+    }
+    // ── Password show/hide toggle ─────────────────────────────────────────
+    const PASSWORD_EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const PASSWORD_EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        // Phase 24 PR-N14e: localized aria-label via i18n.t() instead of
+        // the hardcoded English. The two data attrs (show / hide) are custom
+        // hooks the i18n walker doesn't auto-resolve; we read them explicitly
+        // here so the show→hide label swap tracks the locale flip.
+        const hideKey = btn.getAttribute('data-i18n-aria-label-hide');
+        if (hideKey) {
+          const label = i18n.t(hideKey);
+          if (label && label !== hideKey) btn.setAttribute('aria-label', label);
+        }
+        btn.setAttribute('aria-pressed', 'true');
+        btn.innerHTML = PASSWORD_EYE_CLOSED;
+      } else {
+        input.type = 'password';
+        const showKey = btn.getAttribute('data-i18n-aria-label-show');
+        if (showKey) {
+          const label = i18n.t(showKey);
+          if (label && label !== showKey) btn.setAttribute('aria-label', label);
+        }
+        btn.setAttribute('aria-pressed', 'false');
+        btn.innerHTML = PASSWORD_EYE_OPEN;
+      }
+    }
+    // ── Auth button loading state ─────────────────────────────────────────
+    function setAuthButtonLoading(btn, loading) {
+      if (!btn) return;
+      if (loading) {
+        if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
+        btn.classList.add('loading');
+        // Phase 24 PR-N14e: localized loading text via i18n.t() instead of
+        // the old data-loading-text attr (now data-i18n-loading on the
+        // button). Missing-key guard: skip if t() returns the raw key
+        // (means dict lacks it for either locale).
+        const loadingKey = btn.getAttribute('data-i18n-loading');
+        if (loadingKey) {
+          const translated = i18n.t(loadingKey);
+          if (translated && translated !== loadingKey) btn.textContent = translated;
+        }
+      } else {
+        btn.classList.remove('loading');
+        if (btn.dataset.originalText) {
+          btn.textContent = btn.dataset.originalText;
+          delete btn.dataset.originalText;
+        }
+      }
+    }
+    // ── Phase 24 PR-N14e: HTML escape helper ──────────────────────────────
+    // Used wherever user-supplied data is injected into innerHTML (currently
+    // just the unverified-email banner, which interpolates body.email). The
+    // old code interpolated raw — a latent XSS vector if an attacker could
+    // craft an email with markup. Now safe.
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[c]));
+    }
+    // Phase 24 PR-N14f: clear localStorage but preserve the user's locale
+    // preference (`td_locale`). Without this guard, picking Spanish on
+    // /landing.html then visiting /login.html would wipe the preference
+    // (Login clears localStorage on init for stale-state hygiene) and
+    // the form would re-render in English. All 4 i18n-capable pages
+    // (Landing, Login, Forgot, Reset) read `td_locale` via i18n.init()
+    // on load, so persisting it here makes the whole site follow the
+    // user's pick across page navigations and login sessions.
+    function clearLocalStoragePreservingLocale() {
+      try {
+        const savedLocale = localStorage.getItem('td_locale');
+        localStorage.clear();
+        if (savedLocale) localStorage.setItem('td_locale', savedLocale);
+      } catch (e) { /* localStorage may be unavailable */ }
+    }
+    // ── Generic auth action (login or register POST) ──────────────────────
+    async function performAuthAction(url, body, defaultErrorMsg) {
+      const errorDiv = document.getElementById('error-message');
+      const unverifiedDiv = document.getElementById('unverified-message');
+      errorDiv.classList.add('hidden');
+      unverifiedDiv.classList.add('hidden');
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await response.json();
+        if (response.ok) {
+          if (data.needsVerification) {
+            // Registration success — show check-email message, don't redirect
+            errorDiv.style.background = 'rgba(46, 204, 113, 0.1)';
+            errorDiv.style.color = '#2ecc71';
+            errorDiv.style.borderColor = 'rgba(46, 204, 113, 0.35)';
+            errorDiv.textContent = data.message || 'Account created! Please check your email to verify before logging in.';
+            errorDiv.classList.remove('hidden');
+            return { ok: true, needsVerification: true };
+          } else {
+            // Successful login — clear storage and redirect
+            clearLocalStoragePreservingLocale();
+            sessionStorage.clear();
+            localStorage.setItem('show_dashboard_on_load', 'true');
+            window.location.href = '/';
+            return { ok: true, needsVerification: false };
+          }
+        } else {
+          // Reset error div styling in case it was green previously
+          errorDiv.style.background = '';
+          errorDiv.style.color = '';
+          errorDiv.style.borderColor = '';
+          if (data.error && data.error.toLowerCase().includes('verify your email')) {
+            const unverifiedText = document.getElementById('unverified-message-text');
+            if (unverifiedText && body.email) {
+              // Phase 24 PR-N14e: escape user-supplied email (XSS hardening
+              // — the old code interpolated body.email raw) and localize the
+              // Resend button label via i18n.t(). Fallback to English copy
+              // if the dict key is missing in the active locale.
+              const emailSafe = escapeHtml(body.email);
+              const resendLabel = tOr('auth.resend.cta', 'Resend verification email');
+              unverifiedText.innerHTML = `Your email <strong>${emailSafe}</strong> is not verified. <button id="resend-btn" onclick="resendVerification(event)" style="background: none; border: none; color: #f1c40f; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px;">${resendLabel}</button>`;
+            }
+            unverifiedDiv.classList.remove('hidden');
+            return { ok: false, reason: 'unverified' };
+          } else {
+            errorDiv.textContent = data.error || defaultErrorMsg;
+            errorDiv.classList.remove('hidden');
+            return { ok: false, reason: 'error', error: data.error };
+          }
+        }
+      } catch (err) {
+        errorDiv.textContent = 'A network error occurred. Please try again.';
+        errorDiv.classList.remove('hidden');
+        return { ok: false, reason: 'network' };
+      }
+    }
+    // ── Login submit ──────────────────────────────────────────────────────
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      setAuthButtonLoading(btn, true);
+      try {
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        const captchaToken = document.getElementById('login-turnstile-token').value;
+        if (!captchaToken) {
+          const errorDiv = document.getElementById('error-message');
+          errorDiv.textContent = 'Please complete the human verification check.';
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+        await performAuthAction('/api/auth/login', { email, password, captchaToken }, 'Login failed');
+      } finally {
+        setAuthButtonLoading(btn, false);
+      }
+    }
+    // ── Register submit ───────────────────────────────────────────────────
+    async function handleRegister(e) {
+      e.preventDefault();
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      setAuthButtonLoading(btn, true);
+      try {
+        const username = document.getElementById('register-username').value;
+        const email = document.getElementById('register-email').value;
+        const password = document.getElementById('register-password').value;
+        const captchaToken = document.getElementById('register-turnstile-token').value;
+        const termsChecked = document.getElementById('register-terms').checked;
+        if (!termsChecked) {
+          const errorDiv = document.getElementById('error-message');
+          errorDiv.textContent = 'Please agree to the Terms & Conditions to continue.';
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+        if (!captchaToken) {
+          const errorDiv = document.getElementById('error-message');
+          errorDiv.textContent = 'Please complete the human verification check.';
+          errorDiv.classList.remove('hidden');
+          return;
+        }
+        // Register, then auto-attempt login with the credentials we just
+        // submitted so the user doesn't have to retype them — especially
+        // helpful on the unverified-email path.
+        const result = await performAuthAction(
+          '/api/auth/register',
+          { username, email, password, captchaToken },
+          'Registration failed'
+        );
+        if (result && result.ok && result.needsVerification) {
+          // We cannot reliably auto-login after register:
+          //   1. The Turnstile token was just spent on the register submit
+          //      and may fail a second siteverify call.
+          //   2. The user's email is unverified anyway, so login would just
+          //      bounce with the unverified error.
+          // Cleanest UX: pre-fill the login form, switch to it, and let the
+          // user complete the captcha + click Sign In after verifying email.
+          document.getElementById('login-email').value = email;
+          document.getElementById('login-password').value = password;
+          // Reset any visible Turnstile widgets so the user gets a fresh
+          // challenge on the login form. Turnstile may not be loaded yet
+          // (script is async) — that's fine, the widget will just render
+          // fresh on its own.
+          if (window.turnstile && typeof window.turnstile.reset === 'function') {
+            try {
+              document.querySelectorAll('.cf-turnstile').forEach((el) => {
+                try { window.turnstile.reset(el); } catch (_) { /* widget may not be mounted yet */ }
+              });
+            } catch (_) { /* Turnstile not loaded yet */ }
+          }
+          // Clear the now-stale tokens so the login form doesn't submit a
+          // token the server may have already consumed.
+          const loginInput = document.getElementById('login-turnstile-token');
+          const registerInput = document.getElementById('register-turnstile-token');
+          if (loginInput) loginInput.value = '';
+          if (registerInput) registerInput.value = '';
+          activeTurnstileToken = null;
+          setTimeout(() => switchTab('login'), 1500);
+        }
+      } finally {
+        setAuthButtonLoading(btn, false);
+      }
+    }
+    // ── Google sign-in ────────────────────────────────────────────────────
+    function handleGoogleSignIn(e) {
+      const btn = e.currentTarget;
+      clearLocalStoragePreservingLocale();
+      sessionStorage.clear();
+      localStorage.setItem('show_dashboard_on_load', 'true');
+      btn.classList.add('loading');
+    }
+    // ── Resend verification email ─────────────────────────────────────────
+    async function resendVerification(e) {
+      e.preventDefault();
+      const button = e.target.closest('button') || e.target;
+      const originalText = button.textContent;
+      button.disabled = true;
+      // Phase 24 PR-N14e: localized status messages for resend flow via tOr()
+      const sendingText = tOr('form.resend.sending', 'Sending...');
+      const sentText = tOr('form.resend.sent', '\u2713 Sent!');
+      const errorText = tOr('form.resend.error', 'Error \u2014 try again');
+      button.textContent = sendingText;
+      const email = document.getElementById('login-email')?.value || '';
+      try {
+        const response = await fetch('/api/auth/resend-verification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        // Only celebrate on success — a 4xx/5xx means the server rejected
+        // the request and the user should know.
+        button.textContent = response.ok ? sentText : errorText;
+        setTimeout(() => {
+          button.textContent = originalText;
+          button.disabled = false;
+        }, 4000);
+      } catch (err) {
+        button.textContent = errorText;
+        setTimeout(() => {
+          button.textContent = originalText;
+          button.disabled = false;
+        }, 2000);
+      }
+    }
+    // ── Init ───────────────────────────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', async () => {
+      // If the user is already authenticated, redirect to the dashboard
+      try {
+        const checkRes = await fetch('/api/auth/check');
+        const checkData = await checkRes.json();
+        if (checkData && checkData.authenticated) {
+          window.location.href = '/';
+          return;
+        }
+      } catch (e) {
+        // /api/auth/check is best-effort; fall through to the login form.
+      }
+      clearLocalStoragePreservingLocale();
+      sessionStorage.clear();
+      const urlParams = new URLSearchParams(window.location.search);
+      const mode = urlParams.get('mode') || urlParams.get('tab');
+      if (mode === 'register' || mode === 'signup') {
+        switchTab('register');
+      }
+    });
+  </script>
+  <noscript>
+    <div class="noscript-banner">JavaScript is required to sign in or create an account. Please enable JavaScript and reload this page.</div>
+  </noscript>
+</body>
+</html>

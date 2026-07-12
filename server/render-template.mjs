@@ -126,7 +126,7 @@ function evalExpression(code, ctx) {
  * Render an HTML template string with scriptlet markers resolved.
  *
  * @param {string} filename - Project-root-relative path (with optional
- *   .html extension). E.g. "Dialog" or "AstroEventsDialog.html".
+ *   .html extension). E.g. "Dialog" or "src/views/AstroEventsDialog.html".
  * @param {Object} templateVars - Per-render variables, e.g.
  *   `{ initialLocation: 'Madrid', events: [...] }`. Keys here OVERRIDE
  *   matching keys in `globals`.
@@ -162,7 +162,7 @@ export function renderTemplate(filename, templateVars = {}, _callStack = new Set
 
     // Comment-aware pre-process pass. Doc comments frequently contain
     // literal examples of `<?!= include('X'); ?>` scriptlets (e.g. the
-    // JSDoc header in Onboarding/Onboarding_Welcome.html: lines 21-23
+    // JSDoc header in src/onboarding/Onboarding_Welcome.html: lines 21-23
     // that documents Dialog.html's include chain). Without this pass
     // those example directives match the include regex below and cause
     // a false self-reference cycle (Dialog → ... → Onboarding_Welcome

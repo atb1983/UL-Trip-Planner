@@ -1,0 +1,241 @@
+<script>
+if (!window.__componentApiKeyWarningLoaded) {
+  window.__componentApiKeyWarningLoaded = true;
+
+
+  function _escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function _safeKeyForAttr(s) {
+    return String(s == null ? '' : s).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+  }
+
+  // Phase 36 PR-N — same-tab re-render helper for the dashboard trip card.
+  // Exposed once on window so src/components/Preferences.html's 5 save handlers
+  // (and the cross-tab storage listener below) can re-render the card
+  // without each site duplicating the `typeof + lastApiResult` guard.
+  // No-op when updateActiveMissionSummaryCard hasn't loaded yet or
+  // lastApiResult isn't populated (initial paint pre-card). Wrapped in
+  // try/catch as best-effort — a failed re-render must not break the
+  // key-save flow.
+  window.__refreshDashboardTripCardIfAvailable = function () {
+    try {
+      if (typeof window.updateActiveMissionSummaryCard === 'function' && window.lastApiResult) {
+        window.updateActiveMissionSummaryCard(window.lastApiResult);
+      }
+    } catch (_) { /* best-effort */ }
+  };
+
+  window.globalCheckMissingApiKeys = function () {
+    // Phase 36 PR-N — fingerprint-guarded re-render of the dashboard
+    // mission card. Closes the same-tab save gap (the `storage` event
+    // only fires in OTHER tabs, not the tab that wrote the key) so the
+    // DEMO badge on the dashboard trip card flips within the same tick
+    // whenever the user adds/removes an API key in Preferences. The
+    // fingerprint covers the inputs PluginKeyAvailability.computeStatus
+    // reads (currentPluginsApiKeys + per-plugin enable flags) so the
+    // re-render only fires on actual state change, not on every no-op
+    // call (e.g. initial page load, scroll, or a click that didn't
+    // mutate state). Single source of truth — every caller of
+    // globalCheckMissingApiKeys (5 sites in src/components/Preferences.html
+    // + the cross-tab storage listener in this file) gets the re-render
+    // for free, with no per-callsite wiring.
+    try {
+      // Fingerprint covers ONLY the inputs computeStatus('weather') reads:
+      //   - currentPluginsApiKeys.openweather (via .keys)
+      //   - localStorage.plugin_weather (the weather plugin's own enable flag)
+      //   - plugin_trends / plugin_pitch (siblings that share the openweather
+      //     keyName per src/utils/GlobalCore.html:555-562, so a user toggling one of
+      //     them off can also flip the weather demo state)
+      // celestial / sky / lunar use the nasa key, and map uses openrouteservice
+      // — none of those affect the openweather-key demo badge, so they're
+      // omitted to keep the fingerprint tight (fewer false-positive
+      // re-renders on unrelated plugin toggles).
+      const fp = JSON.stringify({
+        keys:    window.currentPluginsApiKeys || {},
+        weather: localStorage.getItem('plugin_weather') !== 'false',
+        trends:  localStorage.getItem('plugin_trends')  !== 'false',
+        pitch:   localStorage.getItem('plugin_pitch')   !== 'false'
+      });
+      if (fp !== window.__tripCardBadgeFingerprint) {
+        window.__tripCardBadgeFingerprint = fp;
+        if (typeof window.__refreshDashboardTripCardIfAvailable === 'function') {
+          window.__refreshDashboardTripCardIfAvailable();
+        }
+      }
+    } catch (_) { /* best-effort — re-render is a UX nicety, not a contract */ }
+
+    const container = document.getElementById('dashboard-api-warnings');
+    if (!container) return;
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    const keysMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const apiKeys = window.currentPluginsApiKeys || {};
+    if (!catalog.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    const missingByKey = new Map();
+    catalog.forEach((p) => {
+      if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+      const keyInfo = keysMap[p.id];
+      if (!keyInfo) return;
+      let isAvailable = false;
+      if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        isAvailable = window.PluginKeyAvailability.computeStatus(p.id).available;
+      } else {
+        isAvailable = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+      }
+      if (isAvailable) return;
+      if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
+      if (!missingByKey.has(keyInfo.keyName)) {
+        missingByKey.set(keyInfo.keyName, {
+          pluginId: p.id,
+          pluginLabel: p.label,
+          pluginIcon: p.icon,
+          keyInfo: keyInfo
+        });
+      }
+    });
+    if (missingByKey.size === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    const labels = Array.from(missingByKey.values())
+      .map((r) => r.keyInfo.displayName || r.pluginLabel || 'API');
+    const namesList = labels.join(', ');
+    const safe = _escapeHtml(namesList);
+    container.style.display = 'flex';
+    container.innerHTML = `
+      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45;">
+        <span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">&#128273;</span>
+        <span style="flex: 1; min-width: 0;">
+          You're using plugins that require API keys (<b style="color: #d4a574; font-weight: 700;">${safe}</b>). Click
+          <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
+             style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>
+          to add them.
+        </span>
+        <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
+           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"
+           onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">&times;</a>
+      </div>
+    `;
+  };
+
+  window.globalFixMissingApiKey = function (keyName) {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+      setTimeout(() => {
+        if (typeof window.globalHighlightApiKeyCard === 'function') {
+          window.globalHighlightApiKeyCard(keyName);
+        }
+      }, 250);
+    }
+  };
+
+  window.globalDismissMissingApiKey = function (keyName) {
+    try {
+      if (!keyName || keyName === 'all') {
+        const _map = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+        const _keys = window.currentPluginsApiKeys || {};
+        const _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const _toDismiss = new Set();
+        _cat.forEach((p) => {
+          if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
+          const ki = _map[p.id];
+          if (!ki) return;
+          if ((_keys[ki.keyName] || '').trim().length > 0) return;
+          _toDismiss.add(ki.keyName);
+        });
+        _toDismiss.forEach((k) => localStorage.setItem('dismissed_api_warning_' + k, 'true'));
+      } else {
+        localStorage.setItem('dismissed_api_warning_' + keyName, 'true');
+      }
+    } catch (e) {}
+    if (typeof window.globalCheckMissingApiKeys === 'function') {
+      window.globalCheckMissingApiKeys();
+    }
+  };
+
+  window.globalShowApiKeyWarning = function (mountPointOrNull, options) {
+    const o = options || {};
+    if (!o.keyName) return;
+    if (localStorage.getItem('dismissed_api_warning_' + o.keyName) === 'true') return;
+    const node = (mountPointOrNull && mountPointOrNull.nodeType)
+      ? mountPointOrNull
+      : document.getElementById('dashboard-api-warnings');
+    if (!node) return;
+    const safePluginLabel = _escapeHtml(o.pluginLabel || o.displayName || o.keyName);
+    const safeMessage = _escapeHtml(o.message || 'API returned an authentication error.');
+    const safeKey = _safeKeyForAttr(o.keyName);
+    const safeIcon = _escapeHtml(o.pluginIcon || '\u{1F511}');
+    const marker = 'apikeywarning_' + o.keyName;
+    const prior = node.querySelector('[data-apikey-warning-key="' + marker + '"]');
+    if (prior) prior.remove();
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-apikey-warning-key', marker);
+    wrapper.setAttribute('role', 'status');
+    wrapper.style.cssText = 'margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45; font-family: inherit;';
+    wrapper.innerHTML =
+      '<span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">' + safeIcon + '</span>' +
+      '<span style="flex: 1; min-width: 0;">' +
+        'Plugin <b style="color: #d4a574; font-weight: 700;">' + safePluginLabel + '</b> returned an error: ' + safeMessage + '. Click ' +
+        '<a href="#" onclick="event.preventDefault(); window.globalFixMissingApiKey(\'' + safeKey + '\');"' +
+        ' style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>' +
+        ' to fix it.' +
+      '</span>' +
+      '<a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey(\'' + safeKey + '\'); this.parentNode.remove();"' +
+      ' style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"' +
+      ' onmouseover="this.style.color=\'#aaa\'" onmouseout="this.style.color=\'#666\'">&times;</a>';
+    node.appendChild(wrapper);
+    if (node.id === 'dashboard-api-warnings') {
+      node.style.display = 'flex';
+    }
+  };
+
+  if (typeof window.globalCheckMissingApiKeys === 'function') {
+    window.globalCheckMissingApiKeys();
+    // Phase 13.5 — bridge the existing `plugin_*` storage listener to
+    // PluginKeyAvailability so a user adding/removing an API key in
+    // Preferences flips the in-card DEMO badge within the same tick,
+    // instead of waiting for the next globalApplyPlugins / draw cycle.
+    // Component_Preferences also writes to window.currentPluginsApiKeys
+    // directly, but storage events are the public surface for "key
+    // status changed" and other tabs react the same way (rare but
+    // useful for second-tab users).
+    window.addEventListener('storage', (ev) => {
+      // Only `plugin_*` and `dismissed_api_warning_*` are api-key
+      // surfaces; mapview_base_tile is unrelated so we don't trigger
+      // PKA refresh on tile swaps (Phase 13.5 hygiene).
+      if (ev.key && (ev.key.startsWith('plugin_') || ev.key.startsWith('dismissed_api_warning_'))) {
+        window.globalCheckMissingApiKeys();
+        if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+          window.PluginKeyAvailability.refresh();
+        }
+        // Phase 36 PR-N — re-render the dashboard mission card so the
+        // DEMO badge (rendered by globalGenerateMissionCardHtml via
+        // PluginKeyAvailability.computeStatus('weather').demo) flips
+        // within the same tick. The `storage` event only fires in OTHER
+        // tabs (not the writer), so this listener covers cross-tab; the
+        // same-tab case is handled by src/components/Preferences.html calling
+        // the same helper after its 5 save handlers write to localStorage.
+        // Order: PKA.refresh() first so the card re-render reads the
+        // freshest demo state.
+        if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+          window.PluginKeyAvailability.refresh();
+        }
+        window.globalCheckMissingApiKeys();
+        if (typeof window.__refreshDashboardTripCardIfAvailable === 'function') {
+          window.__refreshDashboardTripCardIfAvailable();
+        }
+      }
+    });
+  }
+}
+</script>

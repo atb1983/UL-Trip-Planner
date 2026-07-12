@@ -5,7 +5,7 @@
  * Drift-prevention guard for ARCHITECTURE.md §9.4.B rule #1 (Phase 8d).
  *
  * Scans the project for `.mjs` + `.js` mirror pairs that share a
- * basename (e.g.  `GearLogicManagerComponent.mjs` + `.js`,
+ * basename (e.g.  `src/components/GearLogicManagerComponent.mjs` + `.js`,
  * `Component_Inspiration.mjs` + `.js`). Reads each pair's line count
  * and fails CI if the drift between them exceeds `--tolerance`.
  *

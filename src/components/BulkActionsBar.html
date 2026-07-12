@@ -1,0 +1,318 @@
+<style>
+  /* ── Floating Bulk Actions Bar ──
+     Reusable component. Injects into the active document body. */
+  .bulk-actions-bar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(24, 28, 46, 0.96);
+    border: 1px solid rgba(52, 152, 219, 0.4);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 15px rgba(52, 152, 219, 0.15);
+    border-radius: 12px;
+    padding: 8px 16px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    z-index: 10003;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    font-family: 'Inter', sans-serif;
+  }
+  .bulk-actions-bar.hidden {
+    opacity: 0;
+    transform: translate(-50%, 40px) !important;
+    pointer-events: none;
+  }
+  .bulk-actions-bar .bulk-count {
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    line-height: 1;
+    box-sizing: border-box;
+  }
+  .bulk-actions-bar .bulk-divider {
+    width: 2px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.20);
+    flex-shrink: 0;
+  }
+  .bulk-actions-bar .bulk-btn {
+    border: none;
+    padding: 0 12px;
+    height: 28px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-family: inherit;
+    white-space: nowrap;
+    outline: none;
+    line-height: 1;
+    box-sizing: border-box;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-preview {
+    background: rgba(155, 89, 182, 0.2);
+    border: 1px solid rgba(155, 89, 182, 0.4);
+    color: #d284f6;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-preview:hover {
+    background: rgba(155, 89, 182, 0.35);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-duplicate {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #5dade2;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-duplicate:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-delete {
+    background: rgba(231, 76, 60, 0.15);
+    border: 1px solid rgba(231, 76, 60, 0.3);
+    color: #ff7675;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-delete:hover {
+    background: rgba(231, 76, 60, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #3498db;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  /* Phase 17 — Quick Edit group: bulk-worn, bulk-cons, bulk-carry share a
+     blue-family palette (light/mid/deep shades) so the trio reads as a
+     cohesive group. The full ⟨✏️ Edit⟩ button (`.bulk-edit`, green)
+     stays in its own group — separated from the trio by
+     `.bulk-divider` (now 2px/20px/0.20-alpha, up from 1px/16px/0.12). */
+  .bulk-actions-bar .bulk-btn.bulk-worn {
+    background: rgba(52, 152, 219, 0.15);
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    color: #3498db;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-worn:hover {
+    background: rgba(52, 152, 219, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-cons {
+    background: rgba(41, 128, 185, 0.15);
+    border: 1px solid rgba(41, 128, 185, 0.3);
+    color: #2980b9;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-cons:hover {
+    background: rgba(41, 128, 185, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry {
+    background: rgba(93, 173, 226, 0.15);
+    border: 1px solid rgba(93, 173, 226, 0.3);
+    color: #85c1e9;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-carry:hover {
+    background: rgba(93, 173, 226, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit {
+    background: rgba(46, 204, 113, 0.15);
+    border: 1px solid rgba(46, 204, 113, 0.3);
+    color: #2ecc71;
+  }
+  .bulk-actions-bar .bulk-btn.bulk-edit:hover {
+    background: rgba(46, 204, 113, 0.3);
+    transform: translateY(-1px);
+  }
+  .bulk-actions-bar .bulk-cancel-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition: color 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    padding: 0 4px;
+    height: 28px;
+    white-space: nowrap;
+    line-height: 1;
+    box-sizing: border-box;
+  }
+  .bulk-actions-bar .bulk-cancel-btn:hover {
+    color: #fff;
+  }
+</style>
+
+<script>
+  /**
+   * src/components/BulkActionsBar.html
+   * Reusable floating bulk actions bar for table row multi-select.
+   *
+   * Supports multiple independent instances (keyed by `id`) so the
+   * Gear Inventory and Item Pack Optimiser can each have their own bar.
+   *
+   * Usage:
+   *   1. Include this file in your page.
+   *   2. Call FloatingBulkActionsBar.init({ id, actions, cancelLabel, onCancel })
+   *      • id        — unique DOM id (e.g. 'glm-bulk-actions-bar' or 'agm-bulk-actions-bar').
+   *      • actions   — array of { label, styleClass, onClick }.
+   *      • cancelLabel — text for the cancel button (default: 'Cancel').
+   *      • onCancel  — JS expression (string) executed when cancel is clicked.
+   *   3. Call FloatingBulkActionsBar.show(id, count) / .hide(id) / .updateCount(id, count)
+   *      / .destroy(id) / .setDisabled(id, disabled)
+   *
+   *   For convenience, if only one instance exists, the id parameter can be omitted.
+   */
+
+  window.FloatingBulkActionsBar = (function () {
+    /** Map of id → { barEl, countEl, visible } */
+    const _instances = {};
+
+    function _resolveId(id) {
+      if (id) return id;
+      const keys = Object.keys(_instances);
+      if (keys.length === 1) return keys[0];
+      if (keys.length === 0) {
+        console.warn('[FloatingBulkActionsBar] No instance initialized. Call .init() first.');
+        return null;
+      }
+      console.warn('[FloatingBulkActionsBar] Multiple instances exist; pass an explicit id.');
+      return null;
+    }
+
+    function _getInstance(id) {
+      const resolved = _resolveId(id);
+      if (!resolved) return null;
+      return _instances[resolved] || null;
+    }
+
+    /**
+     * Initialize a new bar instance. Safe to call multiple times with the same id
+     * (re-initializes the existing instance).
+     */
+    function init(config) {
+      const id = config.id || 'bulk-actions-bar';
+      const actions = config.actions || [];
+      const cancelLabel = config.cancelLabel || 'Cancel';
+      const onCancel = config.onCancel || '';
+      const doc = config.doc || document;
+
+      // Destroy previous instance with the same id if it exists
+      if (_instances[id]) {
+        destroy(id);
+      }
+
+      // Remove any orphaned DOM element with the same id
+      const existing = doc.getElementById(id);
+      if (existing) existing.remove();
+
+      // Build action buttons HTML
+      const actionButtonsHtml = actions.map(a => {
+        let btn = `<button type="button" class="bulk-btn ${a.styleClass || ''}" onclick="${a.onClick || ''}">${a.label}</button>`;
+        if (a.dividerBefore) {
+          btn = `<span class="bulk-divider"></span>` + btn;
+        }
+        return btn;
+      }).join('');
+
+      const barEl = doc.createElement('div');
+      barEl.id = id;
+      barEl.className = 'bulk-actions-bar hidden';
+      barEl.innerHTML = `
+        <span class="bulk-count" id="${id}-count">0 selected</span>
+        <span class="bulk-divider"></span>
+        ${actionButtonsHtml}
+        <button type="button" class="bulk-cancel-btn" onclick="${onCancel}">${cancelLabel}</button>
+      `;
+
+      doc.body.appendChild(barEl);
+
+      _instances[id] = {
+        barEl: barEl,
+        countEl: barEl.querySelector('.bulk-count'),
+        visible: false
+      };
+    }
+
+    /** Show the bar with a count. */
+    function show(count, id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      inst.visible = true;
+      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+      inst.barEl.classList.remove('hidden');
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
+    }
+
+    /** Hide the bar. */
+    function hide(id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      inst.visible = false;
+      inst.barEl.classList.add('hidden');
+    }
+
+    /** Update the count text without toggling visibility. */
+    function updateCount(count, id) {
+      const inst = _getInstance(id);
+      if (!inst || !inst.visible) return;
+      if (inst.countEl) inst.countEl.textContent = (count || 0) + ' selected';
+
+      const previewBtn = inst.barEl.querySelector('.bulk-preview');
+      if (previewBtn) {
+        previewBtn.style.display = (count > 1) ? 'none' : '';
+      }
+    }
+
+    /** Remove the bar from DOM and internal state. */
+    function destroy(id) {
+      const resolved = _resolveId(id);
+      if (!resolved) return;
+      const inst = _instances[resolved];
+      if (inst && inst.barEl && inst.barEl.parentNode) {
+        inst.barEl.remove();
+      }
+      delete _instances[resolved];
+    }
+
+    /** Disable/enable all action buttons during async operations. */
+    function setDisabled(disabled, id) {
+      const inst = _getInstance(id);
+      if (!inst) return;
+      const buttons = inst.barEl.querySelectorAll('.bulk-btn, .bulk-cancel-btn');
+      buttons.forEach(b => {
+        b.disabled = disabled;
+        b.style.pointerEvents = disabled ? 'none' : '';
+        b.style.opacity = disabled ? '0.5' : '';
+      });
+    }
+
+    return { init, show, hide, updateCount, destroy, setDisabled };
+  })();
+</script>

@@ -19,7 +19,7 @@
 export const LOADER_TIPS_CONTENT = {
   // ─── Loading-Screen Tip Pool ────────────────────────────────────────────
   // Pure copy — sampled one-per-tick by updateLoaderTip() in
-  // Onboarding/Client_Onboarding.html. Edit / add / remove freely.
+  // src/onboarding/Client_Onboarding.html. Edit / add / remove freely.
   ul_tips: [
     "Smartwater bottles are the gold standard for ultralight hydration.",
     "Cutting your toothbrush handle can save weight and precious pack space.",

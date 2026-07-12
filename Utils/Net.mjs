@@ -3,8 +3,8 @@
  * ─────────────────────────────────────────────────────────────────────────
  * Drop-in replacement for server/gas-shim.js's `UrlFetchApp.fetch()` —
  * the GAS-shaped HTTP helper the Phase 22 final sweep left behind in
- * three .mjs holdouts (WeatherService.mjs, WeatherCoordinator.mjs,
- * JournalService.mjs).
+ * three .mjs holdouts (src/services/WeatherService.mjs, src/services/WeatherCoordinator.mjs,
+ * src/services/JournalService.mjs).
  *
  * Why sync instead of Node's built-in `fetch` (which is async):
  *   - The shim's UrlFetchApp.fetch was sync, and the three holdouts

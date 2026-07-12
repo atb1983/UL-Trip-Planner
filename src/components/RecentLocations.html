@@ -1,0 +1,160 @@
+<script>
+/**
+ * src/components/RecentLocations.html
+ * Reusable UI and logic for displaying recently used locations.
+ */
+
+function globalRenderRecentLocationsComponent(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+  if (!historyEnabled) {
+    container.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
+
+  const history = globalPreferenceManager.get(globalPreferenceManager.KEYS.LOCATION_HISTORY, []);
+  if (history.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  const coords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
+
+  // Show a loading state while fetching enriched data
+  container.innerHTML = `
+    <div class="recent-locations-header" style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Used</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+      <div class="recent-loc-chip shimmer" style="width: 120px; height: 30px;"></div>
+      <div class="recent-loc-chip shimmer" style="width: 100px; height: 30px;"></div>
+      <div class="recent-loc-chip shimmer" style="width: 110px; height: 30px;"></div>
+      <div class="recent-loc-chip shimmer" style="width: 95px; height: 30px;"></div>
+      <div class="recent-loc-chip shimmer" style="width: 115px; height: 30px;"></div>
+    </div>
+  `;
+  container.classList.remove('hidden');
+
+  // Performance: Defer history hydration to free up the thread for immediate input field display.
+  setTimeout(async () => {
+    if (container.classList.contains('hidden')) return;
+    try {
+      const enrichedLocations = await window.API.rpc('getEnrichedRecentLocations', coords.lat, coords.lon);
+      if (enrichedLocations && enrichedLocations.length > 0) {
+        // Filter out the current input value to hide it from the "Recent" list if it's already "in use"
+        const currentInputVal = document.getElementById('loc-in')?.value.toLowerCase().trim();
+        const filteredLocations = enrichedLocations.filter(loc =>
+          (loc.name || "").toLowerCase().trim() !== currentInputVal
+        );
+
+        if (filteredLocations.length === 0) {
+          container.classList.add('hidden');
+          return;
+        }
+
+        container.classList.remove('hidden');
+        const chipsHtml = filteredLocations.map(loc => {
+          const distanceHtml = loc.distanceLabel ? `<small>${loc.distanceLabel}</small>` : '';
+          const onclickAttr = `globalSelectLocation('${loc.name.replace(/'/g, "\\'")}', ${loc.lat}, ${loc.lon})`;
+          const deleteOnclick = `globalDeleteRecentLocation(event, '${loc.name.replace(/'/g, "\\'")}')`;
+          const lat = (typeof loc.lat === 'number') ? loc.lat.toFixed(4) : "N/A";
+          const lon = (typeof loc.lon === 'number') ? loc.lon.toFixed(4) : "N/A";
+          return `
+            <div class="recent-loc-chip has-tooltip" onclick="${onclickAttr}">
+              <span>📍 ${loc.name}</span>
+              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history"
+                    style="margin-left: 6px; opacity: 0.3; transition: all 0.2s; font-size: 14px; padding: 0 4px;">&times;</span>
+              <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal; font-weight: normal;">
+                <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
+                <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">LAT: ${lat} • LON: ${lon}</div>
+                <div style="font-size: 11px; font-weight: 800; color: #fff;">${loc.distanceLabel || 'Distance unknown'}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        container.innerHTML = `
+          <div class="recent-locations-header" style="font-size: 9px; color: #666; text-transform: uppercase; font-weight: 800; margin-bottom: 8px; letter-spacing: 0.5px; opacity: 0.7;">Recently Used</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            ${chipsHtml}
+          </div>
+          <style>
+            .delete-recent-btn:hover { opacity: 1 !important; color: #ff7675 !important; transform: scale(1.2); }
+            .recent-loc-chip:hover { border-color: var(--accent); }
+          </style>
+        `;
+
+        // Attach a real-time monitor to hide chips if the user manually types a matching location
+        globalAttachRecentLocationMonitor();
+      } else {
+        container.classList.add('hidden');
+      }
+    } catch (err) {
+      console.error('[RecentLocations] getEnrichedRecentLocations failed:', err);
+      container.classList.add('hidden');
+    }
+  }, 350);
+}
+
+/**
+ * Internal: Real-time UI synchronization to hide matching chips while typing.
+ */
+function globalAttachRecentLocationMonitor() {
+  const locIn = document.getElementById('loc-in');
+  if (!locIn || locIn.dataset.recentMonitorAttached === "true") return;
+
+  const sync = () => {
+    const val = locIn.value.toLowerCase().trim();
+    const chips = document.querySelectorAll('#recent-locations .recent-loc-chip');
+    let visibleCount = 0;
+
+    chips.forEach(chip => {
+      const nameSpan = chip.querySelector('span');
+      const chipName = nameSpan ? nameSpan.innerText.replace('📍 ', '').toLowerCase().trim() : '';
+      const isMatch = (chipName === val);
+      chip.style.display = isMatch ? 'none' : 'inline-flex';
+      if (!isMatch) visibleCount++;
+    });
+
+    // Hide the whole group header if no chips are visible
+    const header = document.querySelector('#recent-locations .recent-locations-header');
+    if (header) header.style.display = (visibleCount === 0) ? 'none' : 'block';
+  };
+
+  locIn.addEventListener('input', sync);
+  locIn.dataset.recentMonitorAttached = "true";
+  // Run once immediately
+  sync();
+}
+
+/**
+ * Removes a location from both client-side and server-side history.
+ */
+function globalDeleteRecentLocation(e, name) {
+  if (e) e.stopPropagation();
+
+  // 1. Update localStorage history
+  let history = JSON.parse(localStorage.getItem('location_history') || '[]');
+  history = history.filter(n => n.toLowerCase() !== name.toLowerCase());
+  localStorage.setItem('location_history', JSON.stringify(history));
+
+  // 2. Visual feedback
+  const chip = e.target.closest('.recent-loc-chip');
+  if (chip) {
+    chip.style.opacity = '0.3';
+    chip.style.pointerEvents = 'none';
+  }
+
+  // 3. Server-side update
+  window.API.rpc('deleteRecentLocation', name)
+    .then(res => {
+      if (res && res.success) {
+        if (chip) chip.remove();
+        if (window.globalShowToast) window.globalShowToast("History Updated");
+      }
+    })
+    .catch(err => console.warn('[RecentLocations] deleteRecentLocation failed:', err));
+}
+window.globalDeleteRecentLocation = globalDeleteRecentLocation;
+window.globalRenderRecentLocationsComponent = globalRenderRecentLocationsComponent;
+</script>

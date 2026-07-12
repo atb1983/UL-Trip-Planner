@@ -1,0 +1,335 @@
+/**
+ * src/services/WindowNetworkMonitorService.tests.js
+ * ─────────────────────────────────────────────────────────────────────────
+ * Phase 65: vm-context tests for the network-tracking singleton.
+ * Mirrors src/auth/Login.tests.js + js/Component_Inspiration.tests.js patterns:
+ *   1. Read the .mjs source verbatim.
+ *   2. Strip ESM `export` statements so vm.runInContext can execute the
+ *      body as classic-script. (src/services/WindowNetworkMonitorService.mjs already
+ *      attaches singleton to `window.NetworkMonitor`, so the export
+ *      stropping leaves the runtime contract intact.)
+ *   3. Run in a vm sandbox with mock globals: window.fetch (controllable
+ *      body size + simulated async clone), navigator.connection, document,
+ *      Storage.network, setInterval, setTimeout, addEventListener.
+ *   4. Probe the singleton via the sandbox's `window.NetworkMonitor`.
+ *
+ * Each `it(name, fn)` either succeeds (✅ counts up) or throws (❌ counts
+ * up + dumps message). Final process.exit(failed > 0 ? 1 : 0) breaks the
+ * `&& node X.tests.js` chain on regression so the test suite errors fast.
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const SERVICE_PATH = path.resolve(__dirname, 'src/services/WindowNetworkMonitorService.mjs');
+const SERVICE_SRC = fs.readFileSync(SERVICE_PATH, 'utf8');
+// vm can't execute ESM `export` as classic-script — strip both forms,
+// leaving the `window.NetworkMonitor = NetworkMonitor` attachment at the
+// bottom of the source so the singleton remains visible to the sandbox.
+const SCRIPT_FOR_VM = SERVICE_SRC
+  .replace(/^export default NetworkMonitor;\s*$/m, '/* export stripped */')
+  .replace(/^export\s*\{\s*NetworkMonitor\s*\};\s*$/m, '/* export stripped */');
+
+let passed = 0;
+let failed = 0;
+
+function it(name, fn) {
+  try {
+    fn();
+    console.log('  ✅ ' + name);
+    passed++;
+  } catch (e) {
+    console.error('  ❌ ' + name + ': ' + (e && e.message ? e.message : String(e)));
+    failed++;
+  }
+}
+
+async function itAsync(name, fn) {
+  try {
+    await fn();
+    console.log('  ✅ ' + name);
+    passed++;
+  } catch (e) {
+    console.error('  ❌ ' + name + ': ' + (e && e.message ? e.message : String(e)));
+    failed++;
+  }
+}
+
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+
+function makeSandbox(opts) {
+  const o = opts || {};
+  const state = {
+    storageMode: { allowMobileData: true },
+    storageCache: { downBytes: 0, upBytes: 0, requestCount: 0, lastServerSyncAt: 0 },
+    fetchResolvedAt: 0,
+    wrapStartedAt: 0,
+  };
+
+  // Mock fetch — returns Promise<{clone(): {arrayBuffer()}, status}>
+  // The clone().arrayBuffer() resolves on process.nextTick so the
+  // wrapped fetch resolves immediately (preserving TTFB) and the byte
+  // count happens after the synchronous return. Tests use this to
+  // verify the ASYNC clone semantics.
+  const mockFetch = function (input, init) {
+    state.wrapStartedAt = Date.now();
+    const body = new ArrayBuffer(o.fetchBodyBytes || 1024);
+    return Promise.resolve({
+      status: 200,
+      clone: function () {
+        return {
+          arrayBuffer: function () {
+            return new Promise(resolve => {
+              setImmediate(() => {
+                state.fetchResolvedAt = Date.now();
+                resolve(body);
+              });
+            });
+          },
+        };
+      },
+    });
+  };
+
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
+    console,
+    performance: { now: () => Date.now() },
+    Date,
+    ArrayBuffer,
+    Blob: global.Blob,
+    Promise,
+    JSON,
+    Math,
+    navigator: {
+      connection: { type: o.connectionType || 'wifi', effectiveType: o.effectiveType || '4g' },
+      sendBeacon: function () { return true; },
+    },
+    fetch: mockFetch,
+    setInterval: function () { return 1; }, // mock — tests drive broadcasts manually
+    clearInterval: function () { },
+    setTimeout: function (fn, ms) { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: function () { },
+    addEventListener: function () { },
+    removeEventListener: function () { },
+    document: { readyState: 'complete', addEventListener: function () { }, visibilityState: 'visible' },
+    Storage: {
+      network: {
+        getMode: function () { return JSON.parse(JSON.stringify(state.storageMode)); },
+        setMode: function (v) { state.storageMode = JSON.parse(JSON.stringify(v || {})); },
+        getAlltimeServerCache: function () { return JSON.parse(JSON.stringify(state.storageCache)); },
+        setAlltimeServerCache: function (v) { state.storageCache = JSON.parse(JSON.stringify(v || {})); },
+      },
+    },
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  sandbox.__testState = state;
+  vm.createContext(sandbox);
+  vm.runInContext(SCRIPT_FOR_VM, sandbox);
+  return sandbox;
+}
+
+async function waitForClone(ms) { return new Promise(r => setTimeout(r, ms || 30)); }
+
+(async function run() {
+  console.log('src/services/WindowNetworkMonitorService.tests.js — running ' + 12 + ' assertions\n');
+
+  // 1. Singleton surface
+  await new Promise(resolve => setImmediate(resolve));
+  {
+    const sb = makeSandbox();
+    it('Service exports NetworkMonitor singleton with required surface', () => {
+      const Nm = sb.window.NetworkMonitor;
+      assert(Nm, 'NetworkMonitor must exist on window');
+      assert(typeof Nm.start === 'function', 'start() missing');
+      assert(typeof Nm.stop === 'function', 'stop() missing');
+      assert(typeof Nm.getMode === 'function', 'getMode() missing');
+      assert(typeof Nm.setMode === 'function', 'setMode() missing');
+      assert(typeof Nm.onUpdate === 'function', 'onUpdate() missing');
+      assert(typeof Nm.getSnapshot === 'function', 'getSnapshot() missing');
+      assert(typeof Nm.resetSession === 'function', 'resetSession() missing');
+      assert(typeof Nm.isCellular === 'function', 'isCellular() missing');
+      assert(typeof Nm.fetchAlltimeFromServer === 'function', 'fetchAlltimeFromServer() missing');
+      assert(Nm.NETWORK_GATED_CODE === 'NETWORK_GATED', 'NETWORK_GATED_CODE constant');
+    });
+  }
+
+  // 2. start() installs fetch hook + stop() restores it.
+  // The service auto-boots on script load when document.readyState !== 'loading',
+  // so the test must call stop() first to undo the auto-boot wrap, capture
+  // the un-wrapped fetch, then start() afresh so the assertion has a clean
+  // before/after to compare against.
+  {
+    const sb = makeSandbox();
+    sb.window.NetworkMonitor.stop();
+    const originalFetch = sb.window.fetch;
+    sb.window.NetworkMonitor.start();
+    it('start() wraps window.fetch', () => {
+      assert(sb.window.fetch !== originalFetch, 'fetch should be wrapped');
+    });
+    sb.window.NetworkMonitor.stop();
+    it('stop() restores original window.fetch', () => {
+      assert(sb.window.fetch === originalFetch, 'fetch should be restored');
+    });
+  }
+
+  // 3. Mode gate: allowMobileData=false + cellular=true → reject with NETWORK_GATED
+  {
+    const sb = makeSandbox({ connectionType: 'cellular' });
+    sb.window.NetworkMonitor.start();
+    sb.window.NetworkMonitor.setMode({ allowMobileData: false });
+    itAsync('Cellular + allowMobileData=false → reject with NETWORK_GATED', async () => {
+      let rejected = false;
+      let code = null;
+      try { await sb.window.fetch('https://example.com/data'); }
+      catch (e) { rejected = true; code = e && e.code; }
+      assert(rejected, 'fetch should reject');
+      assert(code === 'NETWORK_GATED', 'expected NETWORK_GATED code, got ' + code);
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  // 4. Mode gate allowment: cellular false (WiFi) → passes through
+  {
+    const sb = makeSandbox({ connectionType: 'wifi' });
+    sb.window.NetworkMonitor.start();
+    sb.window.NetworkMonitor.setMode({ allowMobileData: false });
+    itAsync('WiFi + allowMobileData=false → fetch passes through', async () => {
+      const r = await sb.window.fetch('https://example.com/data');
+      assert(r && r.status === 200, 'fetch should resolve');
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  // 5. Async clone × TTFB preservation — wrapped fetch returns immediately
+  {
+    const sb = makeSandbox({ fetchBodyBytes: 2048 });
+    sb.window.NetworkMonitor.start();
+    itAsync('Async clone preserves TTFB — wrapped fetch returns immediately', async () => {
+      const t0 = Date.now();
+      await sb.window.fetch('https://example.com/data');
+      const t1 = Date.now();
+      // clone().arrayBuffer() is mock-resolved on setImmediate; the
+      // wrapped fetch should complete well under 50ms (TTFB preserved).
+      assert(t1 - t0 < 50, 'wrapped fetch took ' + (t1 - t0) + 'ms (TTFB-regression!)');
+    });
+    itAsync('Bytes accumulate to session.downBytes after async clone settles', async () => {
+      await waitForClone(40);
+      const snap = sb.window.NetworkMonitor.getSnapshot();
+      assert(snap.sessionDownBytes === 2048, 'expected 2048, got ' + snap.sessionDownBytes);
+      assert(snap.sessionRequestCount === 1, 'expected requestCount=1, got ' + snap.sessionRequestCount);
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  // 6. resetSession zeroes session fields, preserves alltime pending
+  {
+    const sb = makeSandbox({ fetchBodyBytes: 4096 });
+    sb.window.NetworkMonitor.start();
+    await sb.window.fetch('https://example.com/api');
+    await waitForClone(40);
+    sb.window.NetworkMonitor.resetSession();
+    it('resetSession zeroes session fields', () => {
+      const snap = sb.window.NetworkMonitor.getSnapshot();
+      assert(snap.sessionDownBytes === 0, 'expected 0, got ' + snap.sessionDownBytes);
+      assert(snap.sessionUpBytes === 0, 'expected 0, got ' + snap.sessionUpBytes);
+      assert(snap.sessionRequestCount === 0, 'expected 0, got ' + snap.sessionRequestCount);
+    });
+    it('resetSession preserves pending alltime accumulator', () => {
+      const snap = sb.window.NetworkMonitor.getSnapshot();
+      assert(snap.alltimeDownBytes === 4096, 'expected 4096 preserved, got ' + snap.alltimeDownBytes);
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  // 7. setMode writes to Storage.network
+  {
+    const sb = makeSandbox();
+    sb.window.NetworkMonitor.setMode({ allowMobileData: false });
+    it('setMode persists to Storage.network', () => {
+      const stored = sb.__testState.storageMode;
+      assert(stored.allowMobileData === false, 'expected stored false');
+    });
+    sb.window.NetworkMonitor.setMode({ allowMobileData: true });
+    it('setMode toggles back to true and persists', () => {
+      assert(sb.__testState.storageMode.allowMobileData === true, 'expected stored true');
+    });
+  }
+
+  // 8. isCellular detection across all 3 modes
+  {
+    const sbA = makeSandbox({ connectionType: 'cellular' });
+    it('isCellular: type=cellular → true', () => {
+      assert(sbA.window.NetworkMonitor.isCellular() === true, 'should detect cellular');
+    });
+    const sbB = makeSandbox({ connectionType: 'wifi' });
+    it('isCellular: type=wifi → false', () => {
+      assert(sbB.window.NetworkMonitor.isCellular() === false, 'wifi should not be cellular');
+    });
+    const sbC = makeSandbox({ connectionType: 'unknown', effectiveType: 'slow-2g' });
+    it('isCellular: slow-2g effectiveType → true (best-effort)', () => {
+      assert(sbC.window.NetworkMonitor.isCellular() === true, 'slow-2g should be detected');
+    });
+  }
+
+  // 9. onUpdate subscriber fanout with unsubscribe
+  {
+    const sb = makeSandbox();
+    sb.window.NetworkMonitor.start();
+    let count = 0;
+    const unsub = sb.window.NetworkMonitor.onUpdate(() => { count++; });
+    // Drive broadcasts (the service's setInterval is mocked to a no-op).
+    // We reach into the broadcasting hook via resetSession + onUpdate path.
+    // Since _broadcast is internal, we trigger via a fetch that triggers
+    // the timing... easier: just call the public-facing pattern.
+    sb.window.NetworkMonitor._broadcast && sb.window.NetworkMonitor._broadcast();
+    sb.window.NetworkMonitor._broadcast && sb.window.NetworkMonitor._broadcast();
+    unsub();
+    sb.window.NetworkMonitor._broadcast && sb.window.NetworkMonitor._broadcast();
+    sb.window.NetworkMonitor._broadcast && sb.window.NetworkMonitor._broadcast();
+    it('onUpdate subscriber gets called per broadcast until unsubscribed', () => {
+      assert(count === 2, 'expected 2 broadcasts received, got ' + count);
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  // 10. getMode returns immutable copy
+  {
+    const sb = makeSandbox();
+    it('getMode returns immutable copy (caller mutation isolated)', () => {
+      const m1 = sb.window.NetworkMonitor.getMode();
+      m1.allowMobileData = false;
+      const m2 = sb.window.NetworkMonitor.getMode();
+      assert(m2.allowMobileData === true, 'mutation should not leak into internal state');
+    });
+  }
+
+  // 11. exposesConnectionInfo
+  {
+    const sb = makeSandbox();
+    it('exposesConnectionInfo: navigator.connection present → true', () => {
+      assert(sb.window.NetworkMonitor.exposesConnectionInfo() === true, 'should expose info');
+    });
+  }
+
+  // 12. NetworkGatedError rejection shape — must be a regular Error with .code + .name
+  {
+    const sb = makeSandbox({ connectionType: 'cellular' });
+    sb.window.NetworkMonitor.start();
+    sb.window.NetworkMonitor.setMode({ allowMobileData: false });
+    itAsync('NetworkGatedError carries .code + .name attributes', async () => {
+      let err = null;
+      try { await sb.window.fetch('https://example.com/x'); }
+      catch (e) { err = e; }
+      assert(err instanceof Error, 'must be Error instance');
+      assert(err.code === 'NETWORK_GATED', 'expected .code === NETWORK_GATED');
+      assert(err.name === 'NetworkGatedError', 'expected .name === NetworkGatedError');
+      assert(typeof err.message === 'string' && err.message.length > 0, 'message must be non-empty');
+    });
+    sb.window.NetworkMonitor.stop();
+  }
+
+  console.log('\n  result: ' + passed + ' passed, ' + failed + ' failed');
+  process.exit(failed > 0 ? 1 : 0);
+})();

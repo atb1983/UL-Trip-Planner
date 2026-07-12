@@ -2,7 +2,7 @@
  * js/i18n-dict.mjs — Phase 57 (canonical source).
  * ──────────────────────────────────────────────────────────────
  * i18n catalog source-of-truth for the SPA host (Dialog.html) + the
- * 5 GAS-injected Onboarding/* fragments. Decoupled from Dialog.html in
+ * 5 GAS-injected src/onboarding/* fragments. Decoupled from Dialog.html in
  * Phase 57 to harden against the malformed-entry + duplicate-insertion
  * failure mode observed in the Phase 56 PR-N2 cycle (2 duplicated
  * comment blocks + 1 zero-indented key line left as articulacts of
@@ -60,7 +60,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // activate when a future PR extends the walker to walk
     // textContent. The {count} / {proCount} placeholders follow the
     // t(key, vars) convention from the auth pages' i18n helper
-    // (Landing.html + Auth/{Login,ForgotPassword,ResetPassword}.html).
+    // (src/views/Landing.html + Auth/{Login,ForgotPassword,ResetPassword}.html).
     'onboarding.welcome.basic.options.desc': 'The basic workspace will be configured and recommended gear setup will be automatically imported.',
     // Phase 53b i18n forward-compat: these 4 keys are used by both
     // the wizard (showImportSampleDataDialog) AND the welcome-back
@@ -137,17 +137,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.button.ariaLabel': 'See all plugins in this preset',
     // Phase 54: locale.* keys for the floating language badge in the
     // .floating-support-cluster. Mirror the canonical strings in
-    // Auth/Login.html's locale dict (same keys, same en/es flip
+    // src/auth/Login.html's locale dict (same keys, same en/es flip
     // pattern: current=Spanish when target=English on es mode).
     'locale.current': 'English',
     'locale.target': 'Español',
     'locale.switch': 'Switch interface language',
     // Phase 97 PR-N: BMC badge + aria-label translations for the
-    // #floating-bmc-widget in index-shell.html. The canonical
-    // `bmc.aria` strings are borrowed from Auth/Login.html (line 1311)
-    // + Auth/ResetPassword.html + Auth/ForgotPassword.html (same key,
+    // #floating-bmc-widget in src/views/index-shell.html. The canonical
+    // `bmc.aria` strings are borrowed from src/auth/Login.html (line 1311)
+    // + src/auth/ResetPassword.html + src/auth/ForgotPassword.html (same key,
     // same translation). `bmc.badge` is the inner "Buy me a coffee"
-    // text introduced in Onboarding/Onboarding_Home.html:535
+    // text introduced in src/onboarding/Onboarding_Home.html:535
     // (data-i18n="bmc.badge"). Without these keys, the i18n walker
     // silently falls back to the HTML textContent (English only),
     // leaving Spanish users with an un-translated badge — a minor
@@ -198,7 +198,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.toast.errDenied': 'Location permission denied. Enable it in your browser settings.',
     'dashboard.location.toast.errUnavail': 'Location unavailable. Try again outdoors.',
     'dashboard.location.toast.errTimeout': 'Location request timed out. Try again.',
-    // Phase 106 PR-N: dashboard sponsor slideshow (Component_SponsorSlideshow.html).
+    // Phase 106 PR-N: dashboard sponsor slideshow (src/components/SponsorSlideshow.html).
     // 6 keys cover the widget chrome + CTA + a11y labels for the
     // prev/next arrow controls. Mirrored in the `es` block below.
     'sponsorSlideshow.pill': 'SPONSORED',
@@ -225,7 +225,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Spanish translations of the 4 Basic/Pro preset card keys above.
     'onboarding.welcome.basic.title': 'Versión básica',
     // "Insights" kept as English brand name (it's a plugin tile in
-    // the app, not a generic word — see Component_PluginsManager.html).
+    // the app, not a generic word — see src/components/PluginsManager.html).
     'onboarding.welcome.basic.desc': 'Espacio de trabajo más simple con los plugins principales habilitados: Actividades, Insights, Consejos de viaje e Historial.',
     'onboarding.welcome.pro.title': 'Versión Pro',
     // "que habilitan" (plural) to agree with "los plugins avanzados".
@@ -275,14 +275,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.button.title': 'Ver todos los plugins de este perfil',
     'onboarding.presetInfo.button.ariaLabel': 'Ver todos los plugins de este perfil',
     // Spanish translations for the 3 locale.* keys above: same
-    // canonical flip pattern as Auth/Login.html (current=Español,
+    // canonical flip pattern as src/auth/Login.html (current=Español,
     // target=English, switch=Cambiar idioma).
     'locale.current': 'Español',
     'locale.target': 'English',
     'locale.switch': 'Cambiar idioma de la interfaz',
     // Spanish translations for the 2 BMC keys above. bmc.aria matches
-    // the canonical es string already shipped in Auth/Login.html:1364 +
-    // Auth/ResetPassword.html:664 + Auth/ForgotPassword.html:639
+    // the canonical es string already shipped in src/auth/Login.html:1364 +
+    // src/auth/ResetPassword.html:664 + src/auth/ForgotPassword.html:639
     // (same key, same translation). bmc.badge is the badge text in
     // the #floating-bmc-widget + the Onboarding_Home #bmc-corner-btn
     // (identical data-i18n hook, see Onboarding_Home.html:535).
@@ -291,7 +291,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Spanish translations for the 6 dashboard tooltip keys above.
     // Calibrated against the existing dashboard.* es style (formal
     // "usted" → informal "tú" since the dashboard is the user's own
-    // home surface; mirrors Landing.html's "Elige tu" voice from
+    // home surface; mirrors src/views/Landing.html's "Elige tu" voice from
     // Phase 53).
     'dashboard.tooltip.locationNotSet': 'Ubicación de casa no establecida. Haz clic para configurar con GPS.',
     'dashboard.tooltip.checkingConnection': 'Comprobando conexión\u2026',
@@ -301,7 +301,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // actual state, this is the static fallback. Calibrated against
     // the existing dashboard.* es style (informal tú since the
     // dashboard is the user's own home surface; mirrors
-    // Landing.html's "Elige tu" voice from Phase 53).
+    // src/views/Landing.html's "Elige tu" voice from Phase 53).
     'dashboard.tooltip.dataStatus': 'Estado de la red',
     'dashboard.statusBadge.data': 'Estado de la red',
     'dashboard.tooltip.newTrip': 'Empieza un nuevo plan de aventura.',

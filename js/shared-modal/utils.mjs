@@ -1,7 +1,7 @@
 /**
  * js/shared-modal/utils.mjs — Phase 51 PR-N1 (canonical source).
  * ─────────────────────────────────────────────────────────────────────────
- * Extracted from the god-tier Client_Modals.html (post-phase-50, ~2,729
+ * Extracted from the god-tier src/controllers/ModalsController.html (post-phase-50, ~2,729
  * lines / ~155KB inline scriptlet). This module owns the 5 private
  * helpers that the shared-modal subsystem uses:
  *
@@ -43,7 +43,7 @@
  *
  * Side-effect migration contract: this module attaches each helper to
  * `window._smcX` at the bottom so the legacy inline `<script>` block of
- * Client_Modals.html can keep calling them by literal name (no `import`
+ * src/controllers/ModalsController.html can keep calling them by literal name (no `import`
  * statement needed in the inline block). Module scripts are deferred
  * (default ESM) and run AFTER the inline classic script's function-body
  * REGISTRATION has completed — but crucially, BEFORE any user click can
@@ -51,7 +51,7 @@
  * scripts have resolved). Mirrors the focus-trap.mjs precedent
  * (`window.FocusTrap = FocusTrap` after class declaration).
  *
- * Client_Modals.html ships a defensive typeof-guard fallback block for
+ * src/controllers/ModalsController.html ships a defensive typeof-guard fallback block for
  * each helper in case this module fails to load (network error,
  * content-blocked, dev-tools short-circuit). Production behaviour is
  * unchanged because the guard short-circuits when the module loaded
@@ -66,7 +66,7 @@
  * CANONICAL-SOURCE-MIRROR: This file lives at js/shared-modal/utils.mjs.
  * The runtime copy at public/js/shared-modal/utils.mjs is what the
  * browser fetches via the `<script type="module" src="/js/shared-modal/
- * utils.mjs">` reference in Client_Modals.html. They MUST stay
+ * utils.mjs">` reference in src/controllers/ModalsController.html. They MUST stay
  * byte-identical. `vite.config.mjs`'s `staticFilesPlugin` (Phase 51
  * PR-N1 update: now recursive over `js/`) copies `js/` → `public/` at
  * build time, so a `npm run build:legacy` run is sufficient to keep
@@ -135,7 +135,7 @@ function _smcWrapServerHtmlInIframe(html) {
 
 // Side-effect export — attach all 5 helpers to window via
 // `Object.assign` so the inline `<script>` block of
-// Client_Modals.html can keep calling them by their literal `_smcX`
+// src/controllers/ModalsController.html can keep calling them by their literal `_smcX`
 // names without any import statement. The `Object.assign` shape is
 // deliberate: the audit-window-namespace (Phase 8i) grep finds
 // `window.X = ...` literal patterns, but `Object.assign(window, ...)`
@@ -157,8 +157,8 @@ if (typeof window !== 'undefined') {
 // to expose each helper). The export is purely ADDITIVE — the
 // side-effect `Object.assign(window, {...})` block above continues to
 // make the helpers available to the legacy inline `<script>` block of
-// Client_Modals.html without any `import` statement. Future refactors
-// that migrate Client_Modals.html's `<script>` block to ESM can drop
+// src/controllers/ModalsController.html without any `import` statement. Future refactors
+// that migrate src/controllers/ModalsController.html's `<script>` block to ESM can drop
 // the side-effect and rely on explicit `import` lines.
 export {
   _smcEscapeHtml,

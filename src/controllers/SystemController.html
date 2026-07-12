@@ -1,0 +1,492 @@
+<script>
+  /**
+   * src/controllers/SystemController.html
+   * Application lifecycle, error handling, storage, and external syncs.
+   */
+
+  async function globalOpenGearSheet() {
+    // Phase 1 migration: await API.rpc instead of the chained
+    // withSuccessHandler / withFailureHandler pattern. globalHandleGlobalError
+    // is preserved as the catch-side handler so the existing
+    // error-overlay / loader-hide UX is unchanged.
+    try {
+      const url = await window.API.rpc('getSheetUrl');
+      if (url) window.open(url, '_blank');
+      else globalShowToast("Could not open gear sheet.", "error");
+    } catch (err) {
+      window.globalHandleGlobalError && window.globalHandleGlobalError(err);
+    }
+  }
+  window.globalOpenGearSheet = globalOpenGearSheet;
+
+  function globalClearCache() {
+    globalExecuteFullReset();
+  }
+  window.globalClearCache = globalClearCache;
+
+  function globalHandleGlobalError(err) {
+    isProcessing = false;
+    // Use the granular fast-hide path on RPC failures so the message surfaces
+    // immediately, not after the loader's anti-flash minimum delay.
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
+    globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+  }
+  window.globalHandleGlobalError = globalHandleGlobalError;
+
+  // Phase 8g+r17 — this `globalShowErrorOverlay` declaration duplicates the
+  // role-aware canonical in src/utils/GlobalCore.html, but is kept intentionally:
+  // src/controllers/SystemController.html is loaded into a separate realm (the second shell
+  // for system controls: gear-sheet / logout / reset / cache-clear), so
+  // a window.parent cross-realm lookup would be fragile across origins
+  // and the iframe boundary. The duplication cost is bounded (~80 lines,
+  // both files parallel-mirroring the same bodyHtml). An ARCHITECTURE.md
+  // §9.5 row 8g followup plans the eventual unification once
+  // src/controllers/SystemController.html is migrated into the same-realm user contexts
+  // (post-csrf-cleanup). See ARCHITECTURE.md §9.5 row 8g for the
+  // rationale.
+  // Phase — feature: critical-error dialog now branches on user role.
+  // window.currentUser.isDeveloper (canonical signal from /api/auth/check)
+  // drives which DOM buckets are visible:
+  //   - Developer bucket (id="error-dev-details" + "error-dev-buttons"):
+  //     preserves the technical-detail layout (file:line / failing snippet /
+  //     stack trace / 4-button action row incl. Report Bug). No change to
+  //     the diagnostic flow for devs.
+  //   - User bucket (id="error-user-buttons"):
+  //     hides the technical-detail block. Shows only the friendly error
+  //     message + Report Bug (primary CTA) + Reload App (escape hatch).
+  // The stack trace + snippet are NEVER written into the DOM for non-dev
+  // users — the read-from-r happens unconditionally but the DOM-text
+  // assignment is gated so the values stay out of innerText.
+  //
+  // Phase 6a §4 — invert the dev default. The previous check
+  // `!!(window.currentUser && window.currentUser.isDeveloper)` silently
+  // collapsed the "auth RPC not yet resolved" + "auth RPC failed
+  // silently" cases into the user branch, hiding the stack trace + COPY
+  // ERROR + CLEAR CACHE actions during production-debug sessions.
+  //
+  // New contract: default to DEV mode UNLESS we have a POSITIVE
+  // `isDeveloper === false` confirmation.
+  //
+  // Phase 17 + Phase 50: dialog now mounts through the canonical
+  // shared-modal subsystem (globalShowSharedModal with stable id
+  // `smc-server-error` + secondary `smc-report-bug`). Adds focus-trap,
+  // ESC-to-close, and stack badge affordances (P8 in UX_AUDIT.md). On
+  // idempotent re-open, the prior overlay is removed and the fresh
+  // body is mounted, so fast double-fire on the same error payload no
+  // longer strands the user on a stale message. Z-index 100040 derives
+  // from stack position (Phase 51 PR-N10).
+  function globalShowErrorOverlay(r) {
+    // Default-dev: only the explicit `isDeveloper === false` path
+    // demotes to the user-friendly branch. `window.currentUser`
+    // undefined (pre-auth-bootstrap) and `isDeveloper` undefined
+    // (RPC still in flight) both keep the dev mode so the diagnostic
+    // surface is available for whoever's on the other end.
+    const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
+    const errMsg = r.error || "Unknown Error";
+    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    const snippetTxt = r.snippet || "// No code snippet available.";
+    const stackTxt = r.stack || "No stack trace available.";
+
+    // Compose the body content. Internal ids (`error-msg`,
+    // `error-dev-details`, `error-dev-buttons`, `error-user-buttons`)
+    // are scoped by the `#smc-server-error` ancestor selector at
+    // lookup time so they don't collide with anything else in the
+    // document. The legacy `.error-box` CSS prescription is
+    // preserved by wrapping the whole dialog in a `.error-box`
+    // div, which keeps the red border + 600px max-width + readable
+    // developer-bucket `<pre>` formatting without duplicating the
+    // (now-deprecated) `#error-overlay` rules.
+    const bodyHtml = `
+      <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
+
+        <!-- Developer-only technical detail block. Toggled by the
+             visibility style below (defaults to visible so
+             pre-auth-bootstrap errors surface the diagnostic even
+             when window.currentUser.isDeveloper is undefined).
+             Stack trace + snippet live in DOM only in dev mode. -->
+        <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
+          <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
+          <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;">${escapeHtml(snippetTxt)}</pre>
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
+          <pre id="error-stack" style="max-height: 120px; overflow-y: auto; opacity:0.7;">${escapeHtml(stackTxt)}</pre>
+        </div>
+
+        <!-- Developer action row. -->
+        <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
+          <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
+          <button onclick="if(typeof globalClearCache === 'function') globalClearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RESET</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
+          <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+        </div>
+
+        <!-- Non-developer action row. -->
+        <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
+          <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
+          <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
+        </div>
+      </div>`;
+
+    if (typeof window.globalShowSharedModal !== 'function') {
+      // Lean fallback — the shared-modal module failed to load. Fall
+      // back to a native confirm() so the user still sees the error
+      // message instead of a silent crash. (Never expected in prod
+      // because Phase 51 PR-N2's module load is unconditional.)
+      console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
+      alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+      return;
+    }
+
+    globalShowSharedModal({
+      id: 'smc-server-error',
+      icon: '🚨',
+      title: 'SERVER ERROR',
+      // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
+      // flag). The server error dialog is fully unclosable — the X
+      // close button is hidden, the backdrop click is locked, AND
+      // the global ESC handler skips this modal via the
+      // data-no-close attribute (set in js/shared-modal/core.mjs).
+      // The user MUST act via the action buttons below (Copy Error /
+      // Clear Cache & Reset / Reload / Report Bug). The "copy error"
+      // success toast renders ABOVE the dialog (z-index bumped in
+      // src/styles/Styles.html from 10002 → 200000) so the user gets visible
+      // confirmation of the clipboard write.
+      noClose: true,
+      bodyHtml: bodyHtml,
+      fullscreen: false
+    });
+
+    if (typeof globalHideLoader === 'function') {
+      globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
+  }
+  window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+  /**
+   * Opens the Report Bug modal (mounted through the canonical shared-modal
+   * subsystem with stable id `smc-report-bug`). The modal will stack on
+   * top of `smc-server-error` (Phase 51 PR-N10 derives z-index from
+   * stack position: smc-report-bug lands at 100041 since it's pushed
+   * after smc-server-error is already mounted).
+   *
+   * Internal `report-bug-text` input is pre-filled with `errorContext`
+   * (the user-facing error msg, optionally decorated with a stack trace
+   * dump for the developer variant). Focused on open so users can type
+   * immediately. Calling globalShowReportBugDialog a second time re-uses
+   * the same id (idempotent re-mount), so the user's previous draft is
+   * preserved unless the caller is reissuing a fresh payload (in which
+   * case the textarea.value reset below overrides it).
+   */
+  function globalShowReportBugDialog(errorContext) {
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
+      alert('Report Bug dialog unavailable. Please reload and try again.');
+      return;
+    }
+    const bodyHtml = `    
+      <div class="error-box" style="max-width:560px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
+        <h3 style="margin-top:0; color:#ff7675;">🐛 REPORT A BUG</h3>
+        <p style="font-size:13px; color:#aaa; margin-bottom:12px;">
+          Describe what happened. We read every report and will follow up by email.
+        </p>
+        <textarea id="report-bug-text" placeholder="What happened? Steps to reproduce? What did you expect?"
+          style="width:100%; min-height:160px; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:8px; color:#fff; font-family:inherit; font-size:13px; padding:12px; resize:vertical; box-sizing:border-box; outline:none;"
+          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='#444'"></textarea>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+          <button onclick="globalCloseSharedModal('smc-report-bug')" style="background:#444; color:#ccc; flex:1; margin:0;">CANCEL</button>
+          <button id="report-bug-submit-btn" onclick="globalSubmitBugReport()" style="background:#3498db; flex:1; margin:0;">SUBMIT REPORT</button>
+        </div>
+      </div>`;
+    globalShowSharedModal({
+      id: 'smc-report-bug',
+      icon: '🐛',
+      title: 'REPORT A BUG',
+      bodyHtml: bodyHtml,
+      fullscreen: false
+    });
+    // Pre-fill + focus on next tick so the modal has rendered before
+    // .focus() reads the textarea's dimensions. The prefill overwrites
+    // the idempotent re-mount, so a caller reissuing with a fresh
+    // errorContext (e.g. dev clicking REPORT BUG twice) sees the new
+    // payload in the textarea.
+    setTimeout(function () {
+      var ta = document.querySelector('#smc-report-bug #report-bug-text');
+      if (ta) {
+        ta.value = errorContext ? "Error context:\n" + errorContext + "\n\nAdditional details:\n" : "";
+        try { ta.focus(); } catch (_) { }
+      }
+    }, 60);
+  }
+  window.globalShowReportBugDialog = globalShowReportBugDialog;
+
+  /**
+   * Collects the current error message text (used by the user-bucket
+   * "REPORT BUG" button on smc-server-error to forward just the
+   * user-facing error, no stack trace).
+   */
+  function globalCollectErrorMessage() {
+    const el = document.querySelector('#smc-server-error #error-msg');
+    return el ? el.innerText : '';
+  }
+  window.globalCollectErrorMessage = globalCollectErrorMessage;
+
+  /**
+   * Collects the full error context (message + file:line + snippet +
+   * stack) for the developer-bucket "REPORT BUG" button. Kept as a
+   * helper so globalShowErrorOverlay's bodyHtml isn't bloated with
+   * inline escape calls.
+   */
+  function globalCollectErrorContext() {
+    const root = document.querySelector('#smc-server-error');
+    if (!root) return '';
+    const get = function (id) {
+      const el = root.querySelector('#' + id);
+      return el ? el.innerText : '';
+    };
+    return [
+      'Message: ' + get('error-msg'),
+      'Location: ' + get('error-loc'),
+      '\nFailing snippet:\n' + get('error-snippet'),
+      '\nFull stack:\n' + get('error-stack')
+    ].join('\n');
+  }
+  window.globalCollectErrorContext = globalCollectErrorContext;
+
+  /**
+   * Convenience helper backing the developer-bucket "COPY ERROR"
+   * button. Mirrors the legacy inline copyToClipboard('Error: ...')
+   * call site verbatim so a user pasting into a GitHub issue sees the
+   * same shape they used to copy before the migration.
+   */
+  function globalCopyErrorContext() {
+    const ctx = globalCollectErrorContext();
+    if (typeof window.globalCopyToClipboard === 'function') {
+      window.globalCopyToClipboard(ctx, 'Error copied!');
+    }
+  }
+  window.globalCopyErrorContext = globalCopyErrorContext;
+
+  /**
+   * Submits the Report Bug modal contents to /api/feedback with type='bug'.
+   * The endpoint is the existing trusted backend route (server.js
+   * app.post('/api/feedback', ensureAuthenticated, ...)) that writes to
+   * the `feedbacks` collection and emails both the user + admin. Uses the
+   * globalShowToast helper for UX feedback. Anonymous (401) responses
+   * surface an explicit toast so the user understands why the report
+   * didn't submit.
+   */
+  function globalSubmitBugReport() {
+    const textEl = document.querySelector('#smc-report-bug #report-bug-text');
+    const text = textEl ? textEl.value.trim() : '';
+    if (!text) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast("Please enter a description.", "error");
+      return;
+    }
+
+    // Scoped lookups: the submit button lives inside smc-report-bug.
+    const btn = document.querySelector('#smc-report-bug #report-bug-submit-btn');
+    const origText = btn ? btn.innerText : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = "SENDING...";
+    }
+
+    fetch('/api/feedback', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, type: 'bug' })
+    })
+      .then(res => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (res.ok) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+          // Close the report-bug modal via the canonical shared-modal
+          // helper. The underlying smc-server-error stays mounted so the
+          // user can still copy the message or reload.
+          if (typeof window.globalCloseSharedModal === 'function') {
+            window.globalCloseSharedModal('smc-report-bug');
+          } else {
+            const modal = document.getElementById('smc-report-bug');
+            if (modal) modal.remove();
+          }
+        } else if (res.status === 401) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+        } else {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+        }
+      })
+      .catch(_ => {
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+      });
+  }
+  window.globalSubmitBugReport = globalSubmitBugReport;
+
+  // Lean-fallback for the globalShowErrorOverlay / globalShowReportBugDialog
+  // helpers — they reference `escapeHtml` for the error title / file:line /
+  // snippet / stack strings. escapeHtml is attached to window by the
+  // shared-modal core module (js/shared-modal/core.mjs, Phase 51 PR-N3).
+  // If the module fails to load (network error, content-blocked CDN),
+  // this regex-based escape fills in: 5 escaped chars vs the canonical
+  // utility's same 5 — output is byte-identical for any input that
+  // matches the canonical map. Used only as a graceful-degradation
+  // fallback so the dialog keeps rendering error context if the shared-
+  // modal module never resolves.
+  if (typeof window.escapeHtml !== 'function') {
+    window.escapeHtml = function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    };
+  }
+
+  function globalShowToast(message, type = 'info', duration = 3500) {
+    let toast = document.getElementById('app-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'app-toast';
+      document.body.appendChild(toast);
+    }
+    toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : '')));
+    toast.innerHTML = `🚀 ${message}`;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), duration);
+  }
+  window.globalShowToast = globalShowToast;
+
+  function globalSendBrowserNotification(title, body) {
+    if (!('Notification' in window)) {
+      console.warn("This browser does not support desktop notifications.");
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: body });
+      } catch (e) {
+        console.warn("Notification error:", e);
+      }
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          try {
+            new Notification(title, { body: body });
+          } catch (e) {
+            console.warn("Notification error:", e);
+          }
+        }
+      });
+    }
+  }
+  window.globalSendBrowserNotification = globalSendBrowserNotification;
+
+  function globalExecuteFullReset() {
+    document.getElementById('loader').classList.remove('hidden');
+    localStorage.clear();
+    sessionStorage.clear();
+    try {
+      indexedDB.deleteDatabase('GearDataDB');
+    } catch (e) {
+      console.warn("Failed to delete IndexedDB:", e);
+    }
+
+    fetch('/api/auth/reset', { method: 'POST' })
+      .then(() => {
+        window.location.href = '/login.html';
+      })
+      .catch(err => {
+        console.error('Reset error:', err);
+        window.location.href = '/login.html';
+      });
+  }
+  window.globalExecuteFullReset = globalExecuteFullReset;
+
+  function globalStartPlanning() {
+    if (typeof window.process === 'function') window.process(true);
+  }
+  window.globalStartPlanning = globalStartPlanning;
+
+  function globalAddTripToCalendar() {
+    if (!lastApiResult) return;
+    const r = lastApiResult;
+    const dateStr = r.weather?.days?.[parseInt(r.startDate) || 0]?.dateISO || new Date().toISOString();
+    const metadata = {
+      type: 'trip',
+      description: `Activity: ${r.activity}\nSafety Score: ${r.briefing?.score?.value}/100\nPack: ${r.weight}kg`,
+      location: r.weather?.location || r.cityInput
+    };
+    globalExecuteCalendarAdd(null, `Trip: ${r.activity}`, dateStr, metadata);
+  }
+  window.globalAddTripToCalendar = globalAddTripToCalendar;
+
+  function globalExecuteCalendarAdd(btn, name, dateStr, metadata = {}) {
+    const dStart = new Date(dateStr);
+    const dEnd = new Date(dStart.getTime() + 3600000);
+    const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+    const params = [
+      `text=${encodeURIComponent(name)}`,
+      `dates=${_formatDateForCalendar(dStart)}/${_formatDateForCalendar(dEnd)}`,
+      `details=${encodeURIComponent(metadata.description || "")}`,
+      `location=${encodeURIComponent(metadata.location || "")}`
+    ];
+    window.open(`${baseUrl}&${params.join('&')}`, '_blank');
+  }
+  window.globalExecuteCalendarAdd = globalExecuteCalendarAdd;
+
+  function _formatDateForCalendar(date) {
+    return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  }
+
+  function globalUpdateActiveMissionBadgeVisibility() {
+    const badge = document.getElementById('active-mission-badge');
+    if (!badge) return;
+    const step0 = document.getElementById('dashboard'); // Phase 90 NAMING: id="step-0" → id="dashboard"
+    badge.classList.toggle('hidden', !(window.isMissionLocked && step0 && !step0.classList.contains('hidden')));
+  }
+  window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;
+
+  function globalDisplayMissionCompletedStatus() {
+    const statusEl = document.getElementById('mission-completed-status');
+    if (!statusEl) return;
+    if (localStorage.getItem('mission_just_completed') === 'true') {
+      statusEl.innerHTML = `<div style="background: rgba(46, 204, 113, 0.1); border: 1px solid #2ecc71; padding: 10px; color: #2ecc71; font-weight: bold;">✅ Mission Logged!</div>`;
+      statusEl.classList.remove('hidden');
+      localStorage.removeItem('mission_just_completed');
+    } else {
+      statusEl.classList.add('hidden');
+    }
+  }
+  window.globalDisplayMissionCompletedStatus = globalDisplayMissionCompletedStatus;
+
+  function globalCreateConfetti() {
+    const container = document.getElementById('confetti-container');
+    if (!container) return;
+    for (let i = 0; i < 50; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + 'vw';
+      piece.style.backgroundColor = ['#3498db', '#2ecc71', '#f1c40f'][Math.floor(Math.random() * 3)];
+
+      // Fix: Missing duration/delay for the CSS animation to be visible
+      const duration = 2.5 + Math.random() * 2;
+      piece.style.animationDuration = duration + 's';
+      piece.style.animationDelay = (Math.random() * 1.5) + 's';
+      const size = 6 + Math.random() * 8;
+      piece.style.width = size + 'px';
+      piece.style.height = size + 'px';
+
+      container.appendChild(piece);
+      setTimeout(() => piece.remove(), 6000);
+    }
+  }
+  window.globalCreateConfetti = globalCreateConfetti;
+</script>

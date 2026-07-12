@@ -147,7 +147,7 @@ function loadAndValidate(specPath) {
   }
 
   // Resolve mirrorOf references against the spec directory too, so
-  // `mirrorOf: "public/Config.mjs"` inside scripts/rotate-tool/edits.example.json
+  // `mirrorOf: "public/src/utils/Config.mjs"` inside scripts/rotate-tool/edits.example.json
   // works whether or not the run-from cwd is the project root.
   for (const f of spec.files) {
     if (typeof f.mirrorOf === 'string' && !path.isAbsolute(f.mirrorOf)) {

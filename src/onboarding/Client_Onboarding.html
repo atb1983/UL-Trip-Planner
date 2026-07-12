@@ -1,0 +1,1700 @@
+<script>
+/**
+ * Client_Onboarding.html
+ * Handles application initialization, state restoration, and mission setup wizard logic.
+ *
+ * Phase 95 WIZARD REORGANIZATION (2026-07-12): the controller was moved
+ * into the `src/onboarding/` folder and renamed to better reflect its scope
+ * (the WHOLE onboarding flow — dashboard + wizard + boot orchestration).
+ * Full rename + move rationale lives in ARCHITECTURE.md §17.4 Phase 95
+ * WIZARD REORGANIZATION. Future grep for "Phase 95 WIZARD
+ * REORGANIZATION" or `src/onboarding/Client_Onboarding.html` lands there
+ * directly (this docblock intentionally avoids the historical alias
+ * verbatim to stay clean under future cleanup seds + regex sweeps).
+ */
+
+window.globalCompletedTabConfettiFired = false;
+let dashboardCountdownInterval = null;
+
+/**
+ * Injects a randomized Adventure Fact or UL Tip into the loader.
+ */
+function updateLoaderTip() {
+  const tips = [
+    "Smartwater bottles are the gold standard for ultralight hydration.",
+    "Cutting your toothbrush handle can save weight and precious pack space.",
+    "Trail runners dry much faster than waterproof boots after stream crossings.",
+    "Use a buff as a pillowcase, a towel, or extra neck warmth.",
+    "Cold soaking food saves the weight of a stove and fuel.",
+    "Ziploc freezer bags make excellent, lightweight dry bags.",
+    "Fact: The Appalachian Trail is approximately 2,190 miles long.",
+    "Fact: At high altitude, water boils at a lower temperature.",
+    "Fact: The fastest known time for the PCT is under 52 days.",
+    "Keep your rain shell in an outside pocket for instant deployment.",
+    "Tape hotspots immediately—don't wait for a blister to form.",
+    "Wear your 'static' insulation while setting up camp to trap heat early."
+  ];
+  const tipEl = document.getElementById('loader-random-tip');
+  if (tipEl) {
+    tipEl.style.opacity = '0';
+    setTimeout(() => {
+      tipEl.innerText = tips[Math.floor(Math.random() * tips.length)];
+      tipEl.style.opacity = '1';
+    }, 400);
+  }
+}
+
+/**
+ * Manages the ticking countdown on the Dashboard summary card.
+ */
+function startDashboardCountdown(r) {
+  const countdownEl = document.getElementById('dashboard-mission-countdown');
+  if (!countdownEl || !r || !r.weather) return;
+
+  if (dashboardCountdownInterval) clearInterval(dashboardCountdownInterval);
+
+  const updateUI = () => {
+    const startIdx = parseInt(r.startDate) || 0;
+    if (startIdx > 0) {
+      countdownEl.innerHTML = `📅 STARTING IN ${startIdx}D<div class="custom-tooltip" style="width: 200px;">Trip is scheduled for a future window.</div>`;
+      return;
+    }
+
+    const w = r.weather;
+    if (!w.days || !w.days[0] || w.days[0].sunriseRaw === undefined) {
+      const text = r.briefing?.currentWeather?.daylightRemaining || "";
+      if (text) countdownEl.innerHTML = `⌛ ${text}<div class="custom-tooltip" style="width: 200px;">Countdown to trip start or remaining daylight.</div>`;
+      return;
+    }
+
+    const d0 = w.days[0];
+    const now = Math.floor(Date.now() / 1000);
+    const isNight = now < d0.sunriseRaw || now > d0.sunsetRaw;
+
+    let targetTs = d0.sunsetRaw;
+    let label = "DAYLIGHT";
+
+    if (isNight) {
+      label = "NIGHTLIGHT";
+      targetTs = d0.sunriseRaw;
+      if (now > d0.sunsetRaw) targetTs += 86400;
+    }
+
+    const diff = Math.max(0, targetTs - now);
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+
+    countdownEl.innerHTML = `⌛ ${label}: ${h}h ${m}m<div class="custom-tooltip" style="width: 200px;">Real-time countdown to next solar transition.</div>`;
+  };
+
+  updateUI();
+  dashboardCountdownInterval = setInterval(updateUI, 30000); // Tick every 30s
+}
+window.startDashboardCountdown = startDashboardCountdown;
+
+/**
+ * Smoothly reveals a destination view underneath the loading overlay —
+ * but ONLY once the destination is actually ready to be shown.
+ *
+ * Sequence:
+ *   1. Unhide the destination (so the browser starts laying it out).
+ *   2. Wait for any in-view <img> elements to finish decoding (so the
+ *      user never sees a brief flash of broken/empty image slots during
+ *      the cross-fade). This catches the dashboard's mission photo,
+ *      inspiration card, last-adventure photo, and recommended-gear
+ *      product imagery.
+ *   3. If a `readyCheck` callback was passed, AND it returns falsy,
+ *      poll via requestAnimationFrame (rAF) until it returns truthy.
+ *      The rAF loop is intentionally not a Promise — keeping the
+ *      signature synchronous means every existing caller (and there
+ *      are 4 bootup branches that call this synchronously) keeps
+ *      working unchanged.
+ *   4. Once everything is ready (or the 1500ms safety cap elapses),
+ *      defer to globalHideLoader() which adds two rAF waits of its
+ *      own before triggering the actual CSS fade.
+ *
+ * The 1500ms cap is a SAFETY NET, not the expected wait time. In a
+ * healthy boot the dashboard hydrates in <100ms, the img.decode()
+ * chain resolves in <300ms, and the cap is never hit. The cap exists
+ * so a stuck third-party image, a custom readyCheck that never
+ * resolves, or a script-order race doesn't trap the user behind the
+ * loader forever. After 1500ms we proceed with the fade regardless
+ * (the dashboard is still better than the loader, even if a few
+ * images haven't painted yet).
+ *
+ * Safe to call when the loader is already hidden — the hide step is
+ * a no-op and the rAF poll completes normally.
+ */
+function globalRevealAfterLoader(viewEl, readyCheck) {
+	if (!viewEl) return;
+	const loader = document.getElementById('loader');
+
+	// 1. Reveal the destination at FULL OPACITY so the browser can paint
+	//    it while the loader still covers the screen. The loader fade
+	//    then acts as a clean crossfade — by the time the loader starts
+	//    dimming, the destination is already on screen behind it.
+	viewEl.classList.remove('hidden');
+
+	// 2. Kick off the in-view image-decode chain. `img.decode()` returns
+	//    a Promise that resolves once the image is ready to paint
+	//    (decoded + sized). We use Promise.all so we wait for ALL
+	//    in-view images, but `.catch(() => null)` so a single broken
+	//    image doesn't reject the chain and stall the loader forever.
+	//    Empty-image views (no <img> children) set the flag immediately.
+	let imagesReady = false;
+	const imgs = (typeof viewEl.querySelectorAll === 'function')
+		? Array.from(viewEl.querySelectorAll('img'))
+		: [];
+	if (imgs.length === 0) {
+		imagesReady = true;
+	} else if (typeof Promise !== 'undefined' && typeof Promise.all === 'function') {
+		Promise.all(imgs.map((img) => {
+			if (typeof img.decode === 'function') return img.decode().catch(() => null);
+			// Older browsers without `decode()`: best-effort fallback —
+			// if the image is already complete (`img.complete === true`
+			// means loaded OR failed), count it as ready. Otherwise
+			// attach a one-shot load/error listener so the flag still
+			// flips when the browser finishes the fetch.
+			if (img.complete) return Promise.resolve(null);
+			return new Promise((resolve) => {
+				const done = () => resolve(null);
+				img.addEventListener('load', done, { once: true });
+				img.addEventListener('error', done, { once: true });
+			});
+		})).then(() => { imagesReady = true; });
+	} else {
+		// No Promise support at all (very old browser): skip the wait.
+		imagesReady = true;
+	}
+
+	// 3. rAF poll: trigger the loader fade once both the in-view images
+	//    have decoded AND the caller's optional readyCheck returns
+	//    truthy. Cap at 1500ms so a stuck dependency can't trap the
+	//    user behind the loader.
+	const startTime = (typeof performance !== 'undefined' && performance.now)
+		? performance.now()
+		: Date.now();
+	const tryReveal = () => {
+		let ready = imagesReady;
+		if (typeof readyCheck === 'function') {
+			try { ready = ready && !!readyCheck(); }
+			catch (e) { /* a throwing readyCheck shouldn't trap the user */ ready = true; }
+		}
+		if (ready || ((typeof performance !== 'undefined' && performance.now)
+				? performance.now() - startTime
+				: Date.now() - startTime) > 1500) {
+			// 4. Defer to globalHideLoader() which adds two rAF waits
+			//    before triggering the CSS fade. Centralizing the
+			//    wait-for-render logic guarantees the destination is
+			//    painted before the loader begins to dim — even on
+			//    call sites that previously fired unsafe direct
+			//    `globalHideLoader({ skipMinDelay: true })`.
+			if (typeof globalHideLoader === 'function') {
+				globalHideLoader();
+			} else if (loader && !loader.classList.contains('hidden')) {
+				loader.classList.add('hidden');
+			}
+			return;
+		}
+		if (typeof requestAnimationFrame === 'function') {
+			requestAnimationFrame(tryReveal);
+		} else {
+			// rAF missing: fall back to setTimeout(0) so we still poll
+			// (slower, but never infinite-loops).
+			setTimeout(tryReveal, 16);
+		}
+	};
+	if (typeof requestAnimationFrame === 'function') {
+		requestAnimationFrame(tryReveal);
+	} else {
+		setTimeout(tryReveal, 0);
+	}
+}
+window.globalRevealAfterLoader = globalRevealAfterLoader;
+
+window.addEventListener('load', function() {
+  // 1. Version-based Cache Busting: Detect if app was updated
+  const savedVersion = localStorage.getItem('app_deployment_version');
+  if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
+    console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
+    // Storage.mission.clearLastApiResult(); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
+    localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+
+    if (typeof globalShowToast === 'function') {
+      globalShowToast("NEW UPDATE AVAILABLE: Synchronizing latest optimizations...", "ready", 5000);
+    }
+
+    setTimeout(() => {
+      location.reload(true); // Force hard reload from server
+    }, 1500);
+    return;
+  }
+  localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+
+  document.getElementById('setup-view').classList.add('hidden');
+
+  let bootProgress = 10;
+  if (typeof globalUpdateLoader === 'function') {
+    globalUpdateLoader(bootProgress, 'Initializing App', 'Verifying local preferences…', true);
+  } else {
+    document.getElementById('loader').classList.remove('hidden');
+  }
+
+  const bootInterval = setInterval(() => {
+    if (bootProgress < 95) {
+      bootProgress += 5 + Math.floor(Math.random() * 5);
+      if (bootProgress > 95) bootProgress = 95;
+
+      let msg = 'Loading';
+      let sub = 'Please wait…';
+      if (bootProgress >= 85) {
+        msg = "Ready to Render";
+        sub = "Preparing layout viewports…";
+      } else if (bootProgress >= 65) {
+        msg = "Restoring Session";
+        sub = "Parsing cached parameters…";
+      } else if (bootProgress >= 45) {
+        msg = "Fetching Telemetry";
+        sub = "Reading last trip configuration…";
+      } else if (bootProgress >= 25) {
+        msg = "Connecting to Server";
+        sub = "Establishing secure handshake…";
+      }
+
+      if (typeof globalUpdateLoader === 'function') {
+        globalUpdateLoader(bootProgress, msg, sub);
+      }
+    }
+  }, 150);
+
+  // Start cyclical tip updates during loading
+  updateLoaderTip();
+  const tipCycle = setInterval(updateLoaderTip, 4000);
+
+  // 1.5 Instant-Resume Logic: Render cached state while synchronizing
+  window.isMissionLocked = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_LOCKED) === true;
+  window.isMissionCompleted = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_COMPLETED) === true;
+  const cachedResult = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT);
+  const showDashboardPref = globalPreferenceManager.get(globalPreferenceManager.KEYS.DASHBOARD_LOAD) === true;
+
+  if (cachedResult) {
+    console.log("> [SYSTEM] Instant-Resume: Drawing cached state...");
+    lastApiResult = cachedResult;
+    if (window.isMissionLocked) {
+      const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
+      globalDraw(cachedResult, target);      } else if (showDashboardPref) {
+        // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The previous
+        // order called globalRevealAfterLoader() right after the
+        // summary card + step change, but BEFORE globalRefreshDashboardExtras
+        // (lifetime metrics) / globalUpdateDashboardDynamicGreeting /
+        // globalUpdateStatusBadges fired. The loader fade started
+        // before the dashboard chrome finished populating, producing
+        // a brief flash of "0km • 0 trips" + static "TRIP DASHBOARD"
+        // text. The enhanced globalRevealAfterLoader (see above)
+        // also waits for in-view images to decode + runs a 1500ms-capped
+        // rAF poll before fading — together the user now sees the
+        // fully populated dashboard cross-fade in instead of an
+        // empty shell.
+        updateActiveMissionSummaryCard(cachedResult);
+        globalChangeStep(0);
+        if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+        if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+        globalUpdateActiveMissionBadgeVisibility();
+        globalUpdateDashboardDynamicGreeting();
+        if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus();
+        // Use the loader-aware reveal so the cached dashboard eases in
+        // instead of popping against the still-fading loader overlay.
+        globalRevealAfterLoader(document.getElementById('setup-view'));
+      }
+  }
+
+  if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
+
+  window.API.rpc('getLastMissionState')
+    .then(function(state) {
+      const showDashboard = true;
+      clearInterval(tipCycle);
+      clearInterval(bootInterval);
+
+      // Pre-fetch logic rules and master gear list while app loads
+      if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
+
+      const loader = document.getElementById('loader');
+      const setupView = document.getElementById('setup-view');
+
+      // Render standardized Location Component for Setup Step 1
+      const locSlot = document.getElementById('main-loc-input-slot');
+      if (locSlot && typeof globalGetLocationInputHtml === 'function') {
+        locSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'loc' });
+        globalInitLocationComponent('loc',
+          (res) => {
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+            if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+          },
+          () => {
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+            if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+          }
+        );
+
+        // Immediately update header as user types to reflect the unvalidated "MISSION SETUP" state
+        const locInField = document.getElementById('loc-in');
+        if (locInField) {
+          locInField.addEventListener('input', () => {
+            if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
+            if (typeof globalValidateWizardStep === 'function') globalValidateWizardStep(1);
+          });
+        }
+      }
+
+      const deployedAtFromLocalStorage = localStorage.getItem('mission_deployed_at');
+      if (window.isMissionLocked && deployedAtFromLocalStorage) {
+        if (state.result) state.result.deployedAt = deployedAtFromLocalStorage;
+        const deployedAtEl = document.getElementById('deployed-at-time');
+        if (deployedAtEl) deployedAtEl.innerText = deployedAtFromLocalStorage;
+      }
+
+      const locIn = document.getElementById('loc-in');
+      const cachedName = localStorage.getItem('user_location_name');
+      const cachedCoords = localStorage.getItem('user_location_coords');
+
+      if (!state || !state.params) { // Check for state.params as a more robust indicator
+        // Restore Adventure Base if mission parameters are fresh/missing
+        if (locIn && cachedName && cachedCoords && cachedName !== "null" && cachedCoords !== "null") {
+          try {
+            const c = JSON.parse(cachedCoords);
+            locIn.value = cachedName;
+            locIn.dataset.validated = 'true';
+            locIn.dataset.lat = c.lat;
+            locIn.dataset.lon = c.lon;
+            locIn.dataset.resolvedName = cachedName;
+          } catch(e) {}
+        }
+
+        // Phase 105 PR-N — HYDRATE the dashboard BEFORE the reveal.
+        // New users land on either the dashboard (showDashboard=true)
+        // or the mission-profile wizard (showDashboard=false). Either
+        // way, the dashboard chrome is in the DOM and its
+        // dynamic-data hooks (greeting, lifetime metrics, last
+        // adventure, inspiration, recommended gear) need to populate
+        // BEFORE the loader fades — otherwise the user sees a static
+        // "TRIP DASHBOARD" + "0km • 0 trips" panel cross-fade in,
+        // then the data populates a beat later.
+        if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
+        if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+        if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+        if (typeof globalUpdateActiveMissionBadgeVisibility === 'function') globalUpdateActiveMissionBadgeVisibility();
+        if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus();
+        // Generate the inspiration card skeleton only on the
+        // dashboard view — the wizard's step 1 doesn't need it
+        // and the network request would be wasted.
+        if (showDashboard && typeof globalGenerateInspiration === 'function') globalGenerateInspiration(false);
+
+        // Hide loader and reveal the dashboard in one sequenced transition
+        // (rAF poll + img.decode + 1500ms cap) so the user doesn't see
+        // a dark frame between the loader fading and the destination
+        // painting. The hydration above guarantees the destination is
+        // populated before the rAF poll resolves.
+        globalRevealAfterLoader(setupView);
+        globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
+      } else {
+        // 1. Restore Mission Result and Custom Window State FIRST
+        // This ensures the renderers have the data they need before they execute.
+        // Phase 6a §10.5 — defensive read (see Storage.mjs). The `?? null`
+        // default prevents `JSON.parse(undefined)` from throwing a
+        // SyntaxError if the Storage module is unavailable.
+        const localResultStr = Storage?.mission?.getLastApiResult?.() ?? null;
+        const localResult = localResultStr ? JSON.parse(localResultStr) : null;
+        // Phase 38 PR-N — debug-friendly bootup hydration + bug fix.
+        //
+        // BUG: when the user deletes an active trip (via the dashboard
+        //   trash icon OR the Journal "Delete Log" path which now also
+        //   mirrors that cleanup) AND then refreshes, the dashboard
+        //   re-hydrates with an "invalid" trip card.
+        //
+        // ROOT CAUSE: `getLastMissionState()` on the server returns a
+        //   no-op stub payload when there is no canonical per-user
+        //   mission cached server-side (because the server-side
+        //   mission-state persistence is not implemented yet — the
+        //   matching `setMissionLockState(true|false)` RPC is
+        //   explicitly a no-op stub, see server/server.js:1838+ "Phase
+        //   34 no-op stub"). That stub is itself a truthy JS object
+        //   (e.g. `{ weather: null, briefing: null }`), so the old
+        //   line `const r = localResult || state.result;` happily
+        //   adopted it, then the `if (r) { lastApiResult = r; ...
+        //   updateActiveMissionSummaryCard(lastApiResult); }` block
+        //   below rendered an empty/invalid mission card.
+        //
+        // FIX (client-side, immediate term): validate that any
+        //   server-returned result actually looks like a real trip
+        //   (has a `timestamp`, which every successful RPC result
+        //   carries — see src/views/ResultDisplayView.html:73 where
+        //   `Storage.mission.setLastApiResult(JSON.stringify(r))`
+        //   is called right after the RPC lands). Reject the stub
+        //   and keep `r = null` so the dashboard correctly shows the
+        //   idle state instead of painting the empty card.
+        const validServerResult = state && state.result
+          && state.result.timestamp && state.result.activity ? state.result : null;
+        const usingServerFallback = !localResult && !!validServerResult;
+        // Lifecycle trace for DevTools. Helps answer "what trip was
+        // active, what was cleared, what is being re-hydrated?" —
+        // matches the user's instrumented-debugging request.
+        try {
+          const hasLocal = !!localResult;
+          const hasServer = !!(state && state.result);
+          const hasValidServer = !!validServerResult;
+          console.log(`> [BOOTUP-HYDRATE] lastApiResult cache: local=${hasLocal ? 'PRESENT (ts=' + new Date(localResult.timestamp).toISOString() + ')' : 'ABSENT'} | server.state.result=${hasServer ? 'PRESENT' : 'NULL'} | server-stub-accepted=${hasValidServer}`);
+          if (hasLocal) {
+            const ageMin = Math.round((Date.now() - (localResult.timestamp || 0)) / 60000);
+            console.log(`> [BOOTUP-HYDRATE] local cache age: ${ageMin} minute(s) | activity: ${localResult.activity || '(none)'} | cityInput: ${localResult.cityInput || '(none)'}`);
+          }
+          if (hasServer && !hasValidServer) {
+            console.log(`> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).`);
+          }
+          console.log(`> [BOOTUP-HYDRATE] resolved r: ${localResult ? 'LOCAL' : (validServerResult ? 'SERVER (fallback)' : 'NONE')} | ${validServerResult || localResult ? 'will render mission card' : 'dashboard stays idle'}`);
+        } catch (e) { /* logging is best-effort */ }
+        const r = localResult || validServerResult;
+
+        if (r && r.missionWindow && r.missionWindow.isCustom) {
+          window.customStartTs = r.missionWindow.start;
+          window.customDurationHours = r.missionWindow.durationHours;
+          // Calculate offset handle for the sliders relative to the current clock
+          const nowTs = Math.floor(Date.now() / 1000);
+          window.customStartOffset = Math.max(0, Math.floor((window.customStartTs - nowTs) / 3600));
+          console.log(`> [SYSTEM] Restored Manual Window: ${window.customDurationHours}h (Offset: ${window.customStartOffset}h)`);
+        }
+
+        // 2. Render Step 3 components AFTER data is restored
+        if (typeof globalRenderStartDateOptions === 'function') globalRenderStartDateOptions();
+        if (typeof globalRenderDurationOptions === 'function') globalRenderDurationOptions();
+        if (typeof globalRenderActivityOptions === 'function') globalRenderActivityOptions();
+
+        // 3. Attach reactive validation listeners to wizard steps
+        setTimeout(() => {
+          // Step 2: Profile validation (activity always has default, but validate for consistency)
+          const actIn = document.getElementById('act-in');
+          if (actIn && typeof globalValidateWizardStep === 'function') {
+            actIn.addEventListener('change', () => globalValidateWizardStep(2));
+          }
+
+          // Step 3: Duration validation
+          const startDateIn = document.getElementById('start-date-in');
+          const durationIn = document.getElementById('duration-in');
+          if (startDateIn && typeof globalValidateWizardStep === 'function') {
+            startDateIn.addEventListener('change', () => globalValidateWizardStep(3));
+          }
+          if (durationIn && typeof globalValidateWizardStep === 'function') {
+            durationIn.addEventListener('change', () => globalValidateWizardStep(3));
+          }
+        }, 100);
+
+        // Restore mission parameters from localStorage, falling back to server defaults
+        const localParams = JSON.parse(localStorage.getItem('last_mission_params') || 'null');
+        const p = localParams || state.params;
+
+        if (p) {
+          globalSetActivity(p.activity || "Walk 🚶");
+
+          // Centralized Restoration: Recovers Coords/Name/Validation Status
+          if (!globalRestoreLocationFromStorage('loc', p)) {
+            const effectiveLoc = p.cityInput || (cachedName && cachedName !== "null" ? cachedName : "") || "";
+            if (locIn) locIn.value = effectiveLoc;
+          }
+
+          globalSetForecastSource(p.weatherMode || "live"); // No change here
+          globalSetStartDate(p.startDate || "0");
+          globalSetDuration(p.duration || "quick");
+          const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
+          globalSetMockScenario(p.mockScenario || "clear");
+          document.getElementById('user-weight-in').value = p.userWeight || 68;
+          globalSetDogComing(p.dogComing === undefined ? false : p.dogComing); // Default to solo (no dog) if no persistence
+          document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
+        }
+
+        if (r) {
+          const ageMs = Date.now() - (r.timestamp || 0);
+          lastApiResult = r; // Ensure global lastApiResult is set for dashboard display
+
+          if (window.isMissionLocked) {
+            // Determine the target tab based on persisted state or defaults
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (window.isMissionCompleted) initialTargetTab = 'completed';
+            if (!initialTargetTab) {
+              initialTargetTab = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
+            }
+
+            lastApiResult = r;
+            if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
+            // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
+            if (window.isMissionCompleted) {
+              // Phase 105 PR-N — HYDRATE FIRST, reveal LAST (see the
+              // !state || !state.params branch above for the rationale).
+              // The completed-mission branch lands on the dashboard
+              // with the locked-mission summary card populated, so
+              // the same "populate before fade" sequencing applies.
+              updateActiveMissionSummaryCard(lastApiResult);
+              globalChangeStep(0);
+              globalDisplayMissionCompletedStatus();
+              if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
+              if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+              if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+              globalUpdateActiveMissionBadgeVisibility();
+              globalUpdateDashboardDynamicGreeting();
+              globalRevealAfterLoader(document.getElementById('setup-view'));
+            } else {
+              globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+            }
+          }
+          else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
+            // If not showing dashboard and result is old/incomplete, re-process
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (!initialTargetTab) {
+              initialTargetTab = 'briefing'; // Default to briefing if not locked
+            }
+            process(true, false, initialTargetTab);
+          } else {
+            // Determine the target tab based on persisted state or defaults
+            // If showing dashboard or result is fresh, display it directly
+            let initialTargetTab = localStorage.getItem('last_active_tab');
+            if (!initialTargetTab) {
+              initialTargetTab = 'briefing'; // Default to briefing if not locked
+            }
+
+              // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The
+              // "fresh result, show dashboard" branch: the cached
+              // `r` is fresh (<2s old) so we paint the dashboard
+              // with the populated summary card + greeting + last
+              // adventure + recommended gear + lifetime metrics
+              // before the loader fades. Same rationale as the
+              // !state branch above.
+              updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
+              globalChangeStep(0);
+              globalDisplayMissionCompletedStatus();
+              if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
+              globalInitializeDashboardStickyState();
+              if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+              globalUpdateActiveMissionBadgeVisibility();
+              globalUpdateDashboardDynamicGreeting();
+              globalRevealAfterLoader(setupView);
+          }
+          globalUpdateActiveMissionBadgeVisibility();
+        } else {
+          // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The "no
+          // cached result" branch: the user lands on an empty
+          // dashboard. We need to populate the greeting + lifetime
+          // metrics + inspiration + badge status BEFORE the loader
+          // fades so the user never sees a flash of empty-state
+          // text. (The summary card is hidden in this branch via
+          // `updateActiveMissionSummaryCard(null)` so no photo
+          // needs to decode for that — but the inspiration card
+          // + recommended-gear aside do have <img> children, which
+          // the enhanced globalRevealAfterLoader's img.decode()
+          // chain handles.)
+          if (showDashboard) globalChangeStep(0);
+          else globalChangeStep(1);
+          globalDisplayMissionCompletedStatus();
+          globalInitializeDashboardStickyState();
+          updateActiveMissionSummaryCard(null);
+          globalUpdateDashboardDynamicGreeting();
+          globalUpdateActiveMissionBadgeVisibility();
+          if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+          if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+          globalGenerateInspiration(!!lastApiResult);
+          globalRevealAfterLoader(document.getElementById('setup-view'));
+        }
+        if (locIn && typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      }
+
+      // Ensure dashboard metrics (like the History counter) are updated immediately upon app load
+      if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+
+      // Update status badges (location + connection) on boot and every 60s thereafter.
+      // Also listen for browser online/offline events for instant updates.
+      if (typeof globalUpdateStatusBadges === 'function') {
+        globalUpdateStatusBadges();
+        setInterval(globalUpdateStatusBadges, 60000);
+        window.addEventListener('online', globalUpdateStatusBadges);
+        window.addEventListener('offline', globalUpdateStatusBadges);
+      }
+
+      // Update user info display if authenticated
+      if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
+    }) // No change here
+    .catch(function(err) {
+      clearInterval(tipCycle);
+      clearInterval(bootInterval);
+      window.globalHandleGlobalError && window.globalHandleGlobalError(err);
+    });
+});
+
+/**
+ * UX: Updates the dashboard greeting based on time of day and user history.
+ */
+window.globalUpdateDashboardDynamicGreeting = function() {
+  const titleEl = document.getElementById('dashboard-title');
+  const subEl = document.getElementById('dashboard-subtext');
+  if (!titleEl || !subEl) return;
+
+  const hour = new Date().getHours();
+  const month = new Date().getMonth(); // 0-11
+  const isCompleted = window.isMissionCompleted === true;
+
+  // ── Title: time-of-day greeting (or "TRIP LOGGED" for completed) ──
+  // The prior revision wrote to `dashboard-welcome-icon` (the brand
+  // mark SVG) but that overwrote the inner SVG with a bare emoji, so
+  // the gradient mountain icon the CSS carefully composed was lost on
+  // every boot. The SVG is the better visual — the dynamic greeting
+  // now ignores the icon entirely. Title-only output.
+  if (isCompleted) {
+    titleEl.innerText = 'TRIP LOGGED';
+  } else {
+    let tod, suffix;
+    if (hour < 12) { tod = 'Good Morning'; suffix = 'Scout'; }
+    else if (hour < 18) { tod = 'Good Afternoon'; suffix = 'Explorer'; }
+    else { tod = 'Good Evening'; suffix = 'Voyager'; }
+    // Upgrade suffix based on trip history — matches the legacy
+    // Pathfinder rule from the prior implementation.
+    const logs = journalRepo.getAll();
+    if (logs.length > 5) suffix = 'Pathfinder';
+    let title = tod + ', ' + suffix;
+    // Append current location if selected (mirrors the prior contract
+    // — same defensive null/Object checks so a half-cleared
+    // localStorage.user_location_name can't poison the greeting).
+    const cachedName = localStorage.getItem('user_location_name');
+    if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
+      const cityName = cachedName.split(',')[0].trim();
+      if (cityName) title += ' near ' + cityName;
+    }
+    titleEl.innerText = title.toUpperCase();
+  }
+
+  // ── Subtitle: season-aware copy ──
+  // Northern-hemisphere month buckets deliberately match the rest of
+  // the codebase: src/services/WeatherProcessingService.mjs (insect thresholds),
+  // src/components/Inspiration.html (photo-idea season palette), and
+  // src/components/LifetimeStats.html (season distribution). Completed
+  // trips get a fixed completion copy (the user has done their work).
+  let subtitle;
+  if (isCompleted) {
+    subtitle = 'Your adventure is complete and secured.';
+  } else if (month >= 2 && month <= 4) {
+    subtitle = 'Wildflowers are out — fresh trail ideas near you.';
+  } else if (month >= 5 && month <= 7) {
+    subtitle = 'Long days, big ambitions. Plan your next summit.';
+  } else if (month >= 8 && month <= 10) {
+    subtitle = 'Cool air, golden light. Perfect shoulder-season miles.';
+  } else {
+    subtitle = 'Short days, big climbs. Snow-ready kit starts here.';
+  }
+  subEl.innerText = subtitle;
+
+  // ── Base weather widget (unchanged from prior implementation) ──
+  const cachedName = localStorage.getItem('user_location_name');
+  if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
+    const widget = document.getElementById('base-weather-widget');
+    const iconSpot = document.getElementById('base-weather-icon');
+    const tempSpot = document.getElementById('base-weather-temp');
+    const locSpot = document.getElementById('base-weather-loc');
+
+    if (widget && lastApiResult?.weather?.current && cachedName === lastApiResult.weather.location) {
+      widget.classList.remove('hidden');
+      const isNight = window.globalIsNight ? window.globalIsNight(lastApiResult.weather) : false;
+      iconSpot.innerText = globalGetWeatherEmoji(lastApiResult.weather.current.condition, isNight);
+      tempSpot.innerText = Math.round(lastApiResult.weather.current.temp) + '°C';
+      locSpot.innerText = cachedName.split(',')[0];
+    }
+  }
+};
+const _updateDashboardDynamicGreeting = window.globalUpdateDashboardDynamicGreeting;
+
+/**
+ * Dashboard Actions for Step 0
+ */
+window.globalResumeActiveTrip = function() {
+  if (lastApiResult) {
+    const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
+    window.globalDraw(lastApiResult, target);
+    updateActiveMissionSummaryCard(lastApiResult);
+    globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
+    globalUpdateActiveMissionBadgeVisibility();
+  }
+};
+
+window.globalDeleteActiveTrip = function(event) {
+  if (event) event.stopPropagation();
+  globalShowConfirmDialog(
+    "DELETE ACTIVE TRIP?",
+    "This will permanently remove the current draft or locked mission. This action cannot be undone. Proceed?",
+    "YES, DELETE",
+    "CANCEL",
+    "globalConfirmDeleteActiveTrip",
+    "🗑️",
+    "#e74c3c"
+  );
+};
+
+window.globalConfirmDeleteActiveTrip = function() {
+  // Phase 38 PR-N — pre-delete snapshot for debugging the ghost-resume bug.
+  // (Eager log so DevTools shows the pre-delete state before any
+  // localStorage writes happen in the same tick — matches the user's
+  // 'is the trip state really being cleared?' debugging question.)
+  //
+  // NOTE: `lastApiResult` is a top-level lexical (`let` in
+  // src/utils/GlobalCore.html:86), NOT a `window.*` property. Reading via
+  // `window.lastApiResult` returns undefined for any code path that
+  // touches the lexical binding (which is most of the codebase,
+  // e.g. src/onboarding/Client_Onboarding.html:203/349/359 and
+  // src/views/ResultDisplayView.html:72). Use the lexical here too.
+  try {    console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
+      "lexical=", typeof lastApiResult, !!lastApiResult,
+      // Phase 6a §10.5 — defensive read (see Storage.mjs).
+      "| localStorage present=", !!Storage?.mission?.getLastApiResult?.());
+    if (lastApiResult) {
+      const _ts = lastApiResult.timestamp;
+      console.log("> [SYSTEM-DEL]   timestamp:", _ts ? new Date(_ts).toISOString() : '(none/unset)');
+      console.log("> [SYSTEM-DEL]   activity:", lastApiResult.activity || '(none)');
+      console.log("> [SYSTEM-DEL]   cityInput:", lastApiResult.cityInput || '(none)');
+    }
+    console.log("> [SYSTEM-DEL]   is_mission_locked=", localStorage.getItem('is_mission_locked'));
+    console.log("> [SYSTEM-DEL]   is_mission_completed=", localStorage.getItem('is_mission_completed'));
+    console.log("> [SYSTEM-DEL]   mission_deployed_at=", localStorage.getItem('mission_deployed_at') || '(none)');
+  } catch (e) { /* logging is best-effort */ }
+  console.log("> [SYSTEM] Deleting active trip from dashboard..."); // existing log, preserved for any grep dashboards
+
+  // 1. Clear all session/mission state
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+
+  // Phase 6a §10.5 — defensive write (see Storage.mjs).
+  Storage?.mission?.clearLastApiResult?.();
+  localStorage.removeItem('mission_deployed_at');
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('gear_checklist_state');
+  localStorage.removeItem('active_mission_photo_url');
+
+  // Clear persistent journal section states
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith('journal-section-')) localStorage.removeItem(key);
+  });
+
+  lastApiResult = null;
+  try {
+    console.log("> [SYSTEM-DEL] Post-delete verification:",
+      "lexical=", !!lastApiResult,
+      // Phase 6a §10.5 — defensive read (see Storage.mjs).
+      "| localStorage=", !!Storage?.mission?.getLastApiResult?.(),
+      "| is_mission_locked=", localStorage.getItem('is_mission_locked'));
+  } catch (e) { /* logging is best-effort */ }
+
+  // 2. Update UI
+  updateActiveMissionSummaryCard(null);
+  _updateDashboardDynamicGreeting();
+  globalUpdateActiveMissionBadgeVisibility();
+
+  // Refresh inspiration card since we are now idle
+  if (window.globalGenerateInspiration) window.globalGenerateInspiration(false);
+
+  // 3. Inform server (silent)
+  if (typeof window.API !== 'undefined' && window.API.rpc) {
+    window.API.rpc('setMissionLockState', false).catch(() => {});
+  }
+
+  globalShowToast("🗑️ Active trip deleted.");
+};
+
+window.globalStartFreshTrip = function() {
+  // If there's an active mission (either locked or currently planned), confirm before resetting.
+  // Completed missions are archived and can be reset without warning.
+  if (lastApiResult && !window.isMissionCompleted) {
+    globalShowConfirmDialog(
+      "START NEW ADVENTURE?",
+      "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
+      "YES, START NEW",
+      "NO, CANCEL",
+      "globalConfirmStartFreshTrip",
+      "⚠️", // Warning icon
+      "#e74c3c" // Red button for destructive action
+    );
+  } else {
+    window.globalConfirmStartFreshTrip();
+  }
+};
+
+window.globalConfirmStartFreshTrip = function() {
+  // Capture completion state before resetting globals
+  const wasCompleted = window.isMissionCompleted;
+
+  window.isMissionLocked = false;
+  localStorage.removeItem('is_mission_locked');
+
+  window.isMissionCompleted = false;
+  localStorage.removeItem('is_mission_completed');
+
+  missionReadyToastFired = false; // Reset introductory gear dialog flag
+  localStorage.removeItem('journal_draft');
+  localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+  localStorage.removeItem('show_dashboard_on_load'); // Clear dashboard preference
+  localStorage.removeItem('nearby_inspiration_cache');
+  localStorage.removeItem('active_mission_photo_url');
+
+  // Preserve wizard preferences (weight, activity, etc.) if the previous trip was completed.
+  // If it was a forced mid-mission reset, we clear them to respect the "reset to defaults" warning.
+  if (!wasCompleted) {
+    localStorage.removeItem('last_mission_params');
+  }
+
+  // Phase 6a §10.5 — defensive write (see Storage.mjs).
+  Storage?.mission?.clearLastApiResult?.();
+  lastApiResult = null;
+
+  // Clear persistent journal section states for a fresh trip more efficiently.
+  // JOURNAL_SECTIONS_CONFIG is defined in src/views/JournalView.html and accessible here.
+  JOURNAL_SECTIONS_CONFIG.forEach(section => {
+    localStorage.removeItem(`journal-section-${section.id}-collapsed`);
+    // If there were other journal-section-related keys, they would be added here.
+  });
+
+  // Silent background cleanup - suppress timeout errors for user convenience
+  window.API.rpc('setMissionLockState', false).catch(() => {});
+
+  // Optimistic UI transition: ensure setup screens are visible and jump to step 1
+  document.getElementById('result-view').classList.add('hidden');
+  const setupView = document.getElementById('setup-view');
+  document.getElementById('setup-view').classList.remove('hidden');
+
+  // Jump to profile creation
+  globalChangeStep(1);
+  globalDisplayMissionCompletedStatus(); // Clear status on fresh trip
+  updateActiveMissionSummaryCard(null); // Clear card on fresh trip
+  globalUpdateActiveMissionBadgeVisibility();
+  if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Reset history counter
+};
+window.globalCompletedTabConfettiFired = false; // Reset on fresh trip
+window.gearRecalculationTriggered = false; // Reset on fresh trip
+
+function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
+  console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
+
+  let progressInterval;
+  if (isProcessing) return;
+
+  if (!isSilent) {
+    // Starting a planning process clears the "show dashboard on load" preference
+    localStorage.removeItem('show_dashboard_on_load');
+
+    isProcessing = true;
+    const setupView = document.getElementById('setup-view');
+    const resultView = document.getElementById('result-view');
+
+    // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
+    if (typeof window.globalStowSitRepCards === 'function') {
+      window.globalStowSitRepCards();
+    }
+
+    // Immediate transition to shell
+    setupView.classList.add('hidden');
+    resultView.classList.remove('hidden');
+
+    // Locally draw skeletons while RPC is in flight
+    if (typeof window.globalDrawSkeletonShell === 'function') {
+      window.globalDrawSkeletonShell();
+    }
+
+    const loader = document.getElementById('loader');
+    // Loader becomes a non-intrusive progress overlay
+    loader.classList.remove('loader-fade-out');
+    loader.classList.remove('hidden');
+
+    updateLoaderTip();
+
+    // Granular stage during `process()`: keep the loader message in sync with
+    // the asymptotic progress bar. We start at 60% and round up to 95% so the
+    // success handler can take ownership of the 100% mark on draw.
+    const planProgressBase = 60;
+    const progressBar = document.getElementById('main-loader-progress');
+    if (typeof globalUpdateLoader === 'function') {
+      globalUpdateLoader(planProgressBase, 'Computing mission plan', 'Calibrating forecast parameters…');
+    } else {
+      const loaderMessage = document.getElementById('loader-message');
+      if (loaderMessage) loaderMessage.innerText = "Computing mission plan…";
+      if (progressBar) progressBar.style.width = '0%';
+    }
+
+    let p = 0;
+    progressInterval = setInterval(() => {
+      p += (100 - p) * 0.12; // Smooth asymptotic progress
+      if (typeof globalUpdateLoader === 'function') {
+        // Map the inner 0→100 curve to the 60→95 dashboard band so the bar
+        // visually tracks the calculation but never claims completion.
+        const mapped = Math.min(95, Math.round(planProgressBase + (p * 0.35)));
+
+        let msg = null;
+        let sub = null;
+        if (mapped >= 92) {
+          msg = "Finalizing Dashboard";
+          sub = "Structuring travel timeline…";
+        } else if (mapped >= 84) {
+          msg = "Generating Tactical Advice";
+          sub = "Simulating weather scenarios…";
+        } else if (mapped >= 76) {
+          msg = "Optimizing Gear Selections";
+          sub = "Analyzing weight distribution…";
+        } else if (mapped >= 68) {
+          msg = "Retrieving Climate Metrics";
+          sub = "Downloading regional wind maps…";
+        }
+
+        globalUpdateLoader(mapped, msg, sub);
+      } else if (progressBar) {
+        progressBar.style.width = Math.min(95, p) + '%';
+      }
+    }, 200);
+
+      // New calculations clear any existing deployment locks
+      window.isMissionLocked = false;
+      localStorage.removeItem('is_mission_locked');
+      localStorage.removeItem('journal_draft'); // New plan, new journal
+      window.completedTabConfettiFired = false; // Reset confetti flag
+      missionReadyToastFired = false; // Reset introductory gear dialog flag
+  } else {
+    // Subtle UI feedback for loadout change
+    const miniLoader = document.getElementById('loadout-mini-loader');
+    if (miniLoader) {
+      miniLoader.classList.remove('hidden');
+    }
+  }
+
+  const activity = document.getElementById('act-in').value; // No change here
+  const location = document.getElementById('loc-in').value.trim(); // No change here
+  // Ensure userWeight and dogWeight are always valid numbers within expected ranges, falling back to defaults if invalid.
+  const userWeight = parseFloat(document.getElementById('user-weight-in').value);
+  const finalUserWeight = (isNaN(userWeight) || userWeight < WEIGHT_SETTINGS.USER.MIN || userWeight > WEIGHT_SETTINGS.USER.MAX) ? APP_MISSION_DEFAULTS.USER_WEIGHT : userWeight;
+  const adventureTeamEnabled = (typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && (localStorage.getItem('plugin_adventureTeam') !== 'false');
+  const dogComing = adventureTeamEnabled && document.getElementById('dog-coming').checked;
+  const dogWeight = adventureTeamEnabled ? parseFloat(document.getElementById('dog-weight-in').value) : APP_MISSION_DEFAULTS.DOG_WEIGHT;
+  const finalDogWeight = (isNaN(dogWeight) || dogWeight < WEIGHT_SETTINGS.DOG.MIN || dogWeight > WEIGHT_SETTINGS.DOG.MAX) ? APP_MISSION_DEFAULTS.DOG_WEIGHT : dogWeight;
+  const duration = document.getElementById('duration-in').value;
+  const sleepMode = document.getElementById('sleep-mode-in').value || SLEEP_MODE_COMFORT;
+  const weatherMode = document.getElementById('logic-in').value;
+  const startDate = document.getElementById('start-date-in').value;
+  const mockScenario = document.getElementById('mock-scenario-in').value;
+
+  const weightOverrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
+  const logicOverrides = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
+  const overrides = { ...weightOverrides, ...logicOverrides };
+  const settings = { ulTarget: parseFloat(localStorage.getItem('preferred_ul_target') || 5.0) }; // Already passed
+  const clientPackedState = JSON.parse(localStorage.getItem('gear_checklist_state') || '{}'); // New: Read client-side packed state
+  const clientBriefingOrder = JSON.parse(localStorage.getItem('briefing_card_order') || '["weather", "pulse", "trends", "pitch", "sky", "advice"]');
+  const answers = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {});
+
+  // Resolve custom window parameters if manual fine-tuning was used
+  const customStartTs = (startDate === 'custom') ? window.customStartTs : null;
+  const customDurationHours = (startDate === 'custom') ? window.customDurationHours : null;
+
+  // Read coordinates from localStorage (stored during location selection in Step 2)
+  const coords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
+  const lat = coords.lat;
+  const lon = coords.lon;
+
+  // Persist current mission parameters to localStorage
+  const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };
+  localStorage.setItem('last_mission_params', JSON.stringify(params));
+
+  // ── API Key Check: prevent using fallback key for non-developer users ──
+  const doRpcCall = () => {
+  try {
+    window.API.rpc('getGearData', { activity, manualTemp: "gt18", cityInput: location, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight: finalUserWeight, dogWeight: finalDogWeight, forceRefresh, startDate, mockScenario, clientOverrides: overrides, clientSettings: settings, clientPackedState, clientBriefingOrder, answers, userCount: 1, petCount: dogComing ? 1 : 0, customStartTs, customDurationHours })
+      .then(r => {
+        isProcessing = false;
+        if (progressInterval) clearInterval(progressInterval); // No change here
+        // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
+        // and the actual overlay hide. Keeping a single source of truth for the
+        // draw transition avoids redundant progress churn.
+
+        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
+        globalDraw(r, targetTab); // No change here
+        if (callback) callback();
+      })
+      .catch(err => {
+        if (progressInterval) clearInterval(progressInterval);
+        console.error("> [RPC] getGearData Failed", err); window.globalHandleGlobalError && window.globalHandleGlobalError(err);
+      });
+  } catch (e) {
+    console.error("> [PROCESS] Critical error during RPC initiation:", e);
+    window.globalHandleGlobalError && window.globalHandleGlobalError(e);
+  }
+  }; // end doRpcCall
+
+  // OpenWeather key check — soft-fail. Earlier revisions BLOCKED the plan
+  // with ApiKeyManager.showModal() when the user hadn't set a key yet, but
+  // that turned "I want to see my gear/journal/advice without a forecast"
+  // into a hard stop. The new contract: warn the user that the weather
+  // card will be unavailable, then proceed with the RPC. The server
+  // returns r.weather === null when no key is configured, and
+  // globalRenderWeatherUnavailable turns that into a friendly warning
+  // state with a CTA into Preferences → API Keys. The user can review
+  // the rest of the briefing (gear, nutrition, advice, journal) and add
+  // the key any time to unlock the forecast.
+  if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
+    fetch('/api/auth/api-keys')
+      .then(r => r.json())
+      .then(data => {
+        // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
+        // into `effectiveApiKeys` (dev-priority, user-floor). A single
+        // check here is enough; the legacy split (userKeySet || devEnvSet)
+        // existed because the server didn't do the merge, and any new
+        // consumer would have to know the rule. The merge contract makes
+        // effectiveApiKeys guaranteed-shaped `{ ..., openweather: '' }`
+        // (never undefined) so the trim check below is type-safe even
+        // when both sources are empty.
+        const weatherKeySet = !!(data.effectiveApiKeys && typeof data.effectiveApiKeys.openweather === 'string' && data.effectiveApiKeys.openweather.trim());
+        // Phase 12 — gate with a blocking modal in place of the
+        // Phase-10 soft-warn toast. Either of the two sources resolves
+        // the key — call doRpcCall() and exit. sessionStorage flag
+        // prevents the modal from re-gating on every subsequent
+        // process() call in the same session.
+        // Phase 12 gate uses weatherKeySet (post-merge). The devEnvSet
+        // branch is no longer needed because effectiveApiKeys already
+        // encodes the dev .env contribution for isDeveloper sessions.
+        if (weatherKeySet) {
+          doRpcCall();
+          return;
+        }
+        const dismissed = (() => { try { return sessionStorage.getItem('apiKeyDismissed_openweather') === 'true'; } catch (e) { return false; } })();
+        if (dismissed) {
+          doRpcCall();
+          return;
+        }
+        // Defensive fallback: if the new modal helper isn't loaded,
+        // emit the Phase-10 toast and proceed rather than block the
+        // user. (Belt-and-braces against an outdated browser cache.)
+        if (typeof globalShowMissingApiKeyModal !== 'function') {
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable.', 'warn');
+          }
+          doRpcCall();
+          return;
+        }
+        globalShowMissingApiKeyModal(
+          'OpenWeather',
+          'Live weather forecasts and the FORECAST briefing card need an OpenWeather API key. The rest of the briefing (gear, nutrition, advice, journal) still works without one — the weather card will appear disabled.',
+          // Add Key: open Preferences (ApiKeyManager handles the save
+          // poll), then re-run process(true) on a successful save so the
+          // brief re-flows against the new key without a manual refresh.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            if (typeof ApiKeyManager !== 'undefined' && ApiKeyManager.showModal) {
+              ApiKeyManager.showModal().then((saved) => {
+                if (saved) {
+                  try { process(true); } catch (e) {}
+                } else {
+                  doRpcCall();
+                }
+              }).catch(() => { doRpcCall(); });
+            } else if (typeof globalOpenPreferencesModal === 'function') {
+              globalOpenPreferencesModal('apikeys');
+              doRpcCall();
+            } else {
+              doRpcCall();
+            }
+          },
+          // Continue Without It: just dispatch the RPC; the briefing
+          // renders with the weather card painted as
+          // #weather-card-id.plugin-disabled.
+          () => {
+            try { sessionStorage.setItem('apiKeyDismissed_openweather', 'true'); } catch (e) {}
+            doRpcCall();
+          }
+        );
+        // Note: doRpcCall() is intentionally NOT called here — the
+        // modal's onAdd / onContinue callbacks fire it. Backdrop click
+        // and Escape dismiss default to onContinue so the user is never
+        // blocked if the helper's listeners fail to attach.
+        return;
+      })
+      .catch(err => {
+        console.warn("[API KEY CHECK] Could not verify API keys, falling through to server:", err);
+        doRpcCall();
+      });
+  } else {
+    doRpcCall();
+  }
+}
+
+/**
+ * Populates the active mission summary card on step 0.
+ */
+function updateActiveMissionSummaryCard(r) {
+  const container = document.getElementById('active-mission-summary-card');
+  const btnNew = document.getElementById('btn-new-trip');
+  const warningBadge = document.getElementById('new-trip-warning-badge');
+  const inspContainer = document.getElementById('dashboard-inspiration-container');
+
+  if (!container || !r) {
+    if (container) container.classList.add('hidden');
+    if (inspContainer) inspContainer.classList.remove('hidden');
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'rgba(46, 204, 113, 0.1)', 'important');
+      btnNew.style.setProperty('color', '#2ecc71', 'important');
+      btnNew.style.setProperty('border', '1px solid rgba(46, 204, 113, 0.3)', 'important');
+      btnNew.style.setProperty('font-weight', 'bold', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'none';
+    // Hide stale data notice if no mission or fresh state
+    const dbNotice = document.getElementById('stale-data-notice');
+    if (dbNotice) dbNotice.classList.add('hidden');
+    if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
+      clearInterval(dashboardCountdownInterval);
+    }
+    return;
+  }
+
+  // Dashboard state UI — title + subtitle are intentionally NOT touched
+  // here. They are owned by globalUpdateDashboardDynamicGreeting() (smart
+  // time-of-day greeting + season-aware subtitle), which is called at the
+  // bottom of this function and also on boot / every state transition.
+  // Previously this branch hard-coded "TRIP DASHBOARD" / "TRIP LOGGED" +
+  // a static subtitle, which silently clobbered the dynamic greeting
+  // AND produced the 3× "trip" duplication the user flagged (eyebrow +
+  // title + subtitle). The eyebrow was removed in Onboarding_Home.html
+  // for the same reason.
+  if (window.isMissionCompleted) {
+    if (container) container.classList.add('hidden'); // Hide card for completed trips
+    if (inspContainer) inspContainer.classList.remove('hidden');
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
+      btnNew.style.setProperty('color', '#fff', 'important');
+      btnNew.style.setProperty('border', 'none', 'important');
+      btnNew.style.setProperty('font-weight', '800', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'none';
+  } else {
+    if (container) container.classList.remove('hidden');
+    if (inspContainer) inspContainer.classList.add('hidden');
+    if (btnNew) {
+      btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
+      btnNew.style.setProperty('color', '#ff7675', 'important');
+      btnNew.style.setProperty('border', '1px solid rgba(231, 76, 60, 0.3)', 'important');
+      btnNew.style.setProperty('font-weight', '800', 'important');
+    }
+    if (warningBadge) warningBadge.style.display = 'flex';
+  }
+
+  // Data Staleness Check for Dashboard (Step 0)
+  const dbNotice = document.getElementById('stale-data-notice');
+  if (dbNotice) {
+    const now = Date.now();
+    const ageMs = now - (r.timestamp || 0);
+    const ageHours = ageMs / (1000 * 60 * 60);
+
+    // Show if data is > 2h old and mission is a draft (unlocked)
+    if (ageHours >= 2 && !window.isMissionLocked && !window.isMissionCompleted) {
+      dbNotice.classList.remove('hidden');
+      const infoEl = document.getElementById('stale-data-info');
+      const lastSync = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (infoEl) infoEl.innerText = `Sync was ${Math.round(ageHours)}h ago (${lastSync}).`;
+    } else {
+      dbNotice.classList.add('hidden');
+    }
+  }
+
+  // Hydrate activity link from journal draft if available to ensure it shows in the card
+  const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
+
+  let photoUrl = localStorage.getItem('active_mission_photo_url');
+  if (!photoUrl) { // No change here
+    photoUrl = ADVENTURE_IMAGES[Math.floor(Math.random() * ADVENTURE_IMAGES.length)];
+    localStorage.setItem('active_mission_photo_url', photoUrl);
+  }
+
+  container.innerHTML = window.globalGenerateMissionCardHtml(r, {
+    isDashboard: true,
+    isCompact: true, // Dashboard: narrower, information-dense card
+    title: draft.title,
+    tags: draft.tags
+  });
+
+  // Initiate Countdown Timer
+  startDashboardCountdown(r);
+
+  // Keep the smart greeting (title + subtitle) in sync with the
+  // current mission state. The bootup flow calls this once on load,
+  // but `updateActiveMissionSummaryCard` can be re-entered from any
+  // state transition (delete via globalConfirmDeleteActiveTrip,
+  // completion via globalDisplayMissionCompletedStatus, etc.) —
+  // without re-running the greeting here, the title/subtitle would
+  // freeze at whatever the boot set them to, even if the user just
+  // transitioned to a completed mission. The function is idempotent
+  // so a double-call (boot + here) is harmless. typeof-guard covers
+  // the rare case where this function runs before the dynamic
+  // greeting is defined (script-order race in cold-boot).
+  if (typeof globalUpdateDashboardDynamicGreeting === 'function') {
+    globalUpdateDashboardDynamicGreeting();
+  }
+
+  // Phase 92 defensive mirror-call: if the dashboard is currently visible,
+  // ensure the time-of-day backdrop is showing too. The primary hook lives
+  // in globalChangeStep (src/controllers/NavigationController.html), but this function fires
+  // from many bootup paths AFTER globalChangeStep(0) has run — so the
+  // backdrop's `isVisible` state is already correct in 99% of cases.
+  // This defensive line exists for the 1% bootup sequence where
+  // `updateActiveMissionSummaryCard` is called BEFORE the next
+  // `globalChangeStep` tick (e.g. middleware-replay RPC paths added in
+  // a future Phase). Idempotent — calling again on an already-visible
+  // backdrop is a no-op CSS class toggle. Reference: ARCHITECTURE.md
+  // §17.4 Phase 92 Reviewer finding (a).
+  if (typeof window.globalRenderTimeOfDayBackdrop === 'function' && typeof document !== 'undefined') {
+    const dash = document.getElementById('dashboard');
+    if (dash && !dash.classList.contains('hidden')) {
+      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+    }
+  }
+}
+
+/**
+ * Refreshes the new Management Grid and Featured Content on the Dashboard.
+ */
+function globalRefreshDashboardExtras() {
+  const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
+  const statsLabel = document.getElementById('mgmt-stats-label');
+  const featuredContainer = document.getElementById('dashboard-featured-card');
+  if (!statsLabel || !featuredContainer || !mgmtGrid) return;
+
+  // Phase 106 PR-N: kick the new dashboard sponsor slideshow (replaces the
+  // Phase 66 recommended-gear aside). src/components/SponsorSlideshow.html
+  // exposes window.SponsorSlideshow.refresh(); the legacy
+  // globalRenderRecommendedGearAside() call site has been retired in
+  // favor of the slideshow API.
+  if (typeof window.SponsorSlideshow !== 'undefined' && typeof window.SponsorSlideshow.refresh === 'function') {
+    try { window.SponsorSlideshow.refresh(); } catch (e) { console.warn('> [DASHBOARD] sponsor-slideshow refresh failed:', e && e.message ? e.message : e); }
+  }
+
+  // Update Saved Favourites Badge from Local Storage (Source of Truth)
+  const savedBadge = document.getElementById('saved-locations-count-badge');
+  if (savedBadge) {
+    const savedPlaces = JSON.parse(localStorage.getItem('saved_favorite_places') || '[]');
+    const count = savedPlaces.length;
+    savedBadge.innerText = count;
+    savedBadge.style.display = count > 0 ? 'block' : 'none';
+  }
+
+  // Always render the management grid so Plugins + Favourite Locations remain
+  // reachable while the user is mid-draft or mid-edit. Predictability of global
+  // navigation outweighs the visual quietness of hiding on active trip.
+  const hasActiveTrip = lastApiResult && !window.isMissionCompleted;
+  const isLocked = window.isMissionLocked && !window.isMissionCompleted;
+
+  mgmtGrid.style.display = 'grid';
+
+  // 1. Lifetime Metrics — comprehensive breakdown (delegated to shared computeLifetimeStats)
+  const logs = journalRepo.getAll();
+  const s = computeLifetimeStats(logs);
+  const streakText = s.recentTrips > 0 ? ` • ${s.recentTrips} this month 🔥` : '';
+
+  statsLabel.innerHTML = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
+
+  const statsTooltip = document.getElementById('mgmt-stats-tooltip');
+  const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
+  const tooltipTarget = statsTooltipInner || statsTooltip;
+  if (tooltipTarget) {
+    if (s.totalMissions === 0) {
+      tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
+    } else {
+      // Helper for stat rows
+      const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0; font-size:11px;"><span style="color:var(--db-text-secondary);">${icon || ''} ${label}</span><b style="color:var(--db-text);">${value}</b></div>`;
+      const sectionHeader = (title) => `<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--db-accent); margin:10px 0 4px 0; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.08);">${title}</div>`;
+
+      let html = `<div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:var(--db-accent); margin-bottom:6px;">📈 Lifetime Performance</div>`;
+
+      // Overview section
+      html += sectionHeader('Overview');
+      html += statRow('Total Missions', s.totalMissions, '🎯');
+      html += statRow('Cumulative Distance', `${s.totalKm.toFixed(1)} km`, '🧭');
+      html += statRow('Total Time Outdoors', `${s.totalDurationHrs.toFixed(0)} hrs`, '⏱️');
+      html += statRow('Avg Safety Score', `${s.avgScore}/100`, '🛡️');
+      html += statRow('Total Weight Carried', `${s.totalWeight.toFixed(1)} kg`, '🎒');
+      if (s.avgWeight > 0) html += statRow('Avg Pack Weight', `${s.avgWeight.toFixed(2)} kg`, '⚖️');
+
+      // Records section
+      html += sectionHeader('Records');
+      if (s.bestScore > 0) html += statRow('Best Score', `${s.bestScore}/100`, '🏅');
+      if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
+      if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km`, '🗺️');
+      if (s.topLocation) html += statRow('Most Visited', `${s.topLocation[0]} (${s.topLocation[1]}×)`, '📍');
+
+      // Activities section
+      if (s.topActivities.length > 0) {
+        html += sectionHeader('Top Activities');
+        s.topActivities.forEach(([act, count]) => {
+          html += statRow(act, `${count} trip${count > 1 ? 's' : ''}`, '');
+        });
+      }
+
+      // Vibe distribution section
+      if (s.totalVibes > 0) {
+        html += sectionHeader('Trip Vibes');
+        const vibeBar = (label, count, emoji, color) => {
+          const pct = s.totalVibes > 0 ? Math.round((count / s.totalVibes) * 100) : 0;
+          return `<div style="margin-bottom:3px;"><div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:1px;"><span style="color:var(--db-text-secondary);">${emoji} ${label}</span><span style="color:var(--db-text-muted);">${count} (${pct}%)</span></div><div style="height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden;"><div style="height:100%; width:${pct}%; background:${color}; border-radius:2px; transition:width 0.4s ease;"></div></div></div>`;
+        };
+        html += vibeBar('Epic', s.vibeCounts.epic, '🤩', '#2ecc71');
+        html += vibeBar('Good', s.vibeCounts.good, '🙂', '#3498db');
+        html += vibeBar('Meh', s.vibeCounts.meh, '😞', '#f1c40f');
+      }
+
+      // Momentum + footer
+      html += sectionHeader('Momentum');
+      html += statRow('Trips (30 days)', `${s.recentTrips}${s.recentTrips > 0 ? ' 🔥' : ''}`, '📅');
+      if (s.firstDate) html += statRow('Adventurer Since', s.firstDate, '🗓️');
+
+      tooltipTarget.innerHTML = html;
+    }
+  }
+
+  // Hide the stats card entirely when there are zero logged trips — the
+  // plugin gate (globalApplyPlugins) controls plugin-level visibility
+  // but doesn't know about data emptiness; we handle that here.
+  // IMPORTANT: we only HIDE on empty (never force-show) so the plugin
+  // gate's tier + toggle check isn't overridden for users with trips.
+  const statsCard = document.getElementById('mgmt-stats-card');
+  if (statsCard && s.totalMissions === 0) {
+    statsCard.style.display = 'none';
+  }
+
+  // Update History Badge
+  const historyBadge = document.getElementById('history-count-badge');
+  if (historyBadge) {
+      historyBadge.innerText = s.totalMissions;
+      historyBadge.style.display = s.totalMissions > 0 ? 'block' : 'none';
+  }
+
+  // 2. Featured Content Logic (Show Last Adventure whenever the plugin is
+  //    enabled). The dismiss state (X button) is respected for IDLE users,
+  //    but is OVERRIDDEN when the user has an active trip — in that case
+  //    the card surfaces as a reminder of past achievements even if it
+  //    was previously dismissed. Phase 13.8 fix: previously the card was
+  //    hidden the moment the user started a new trip because the dismiss
+  //    flag stayed set, which read as "shown for a few seconds then
+  //    hide" right after boot. Now an active trip wins over the dismiss
+  //    flag; the X button still works for idle dashboards.
+  const isLastAdventureEnabled = localStorage.getItem('plugin_lastAdventure') !== 'false';
+  // Phase 6a §10.5 — defensive read (optional chaining + `??` default).
+  // The old form `Storage.lastAdventure.isDismissed()` would throw a
+  // TypeError if the Storage module hadn't loaded yet (script-order
+  // race) or if a legacy shim had replaced `window.Storage` with a
+  // simpler object that lacks the namespace shorthands. Treating a
+  // missing namespace as "not dismissed" (the safe default for
+  // UX purposes) keeps `globalRefreshDashboardExtras` non-breaking
+  // and matches the existing `|| 'g'` fallback pattern at the
+  // src/components/AllGearManager.html call sites. See Storage.mjs for
+  // the canonical pattern.
+  const isLastAdventureDismissed = Storage?.lastAdventure?.isDismissed?.() ?? false;
+  // Reuse the `hasActiveTrip` already declared at the top of this
+  // function (line ~975) — redeclaring it as a const in the same
+  // function scope throws a SyntaxError at build time. The `!` in
+  // `!hasActiveTrip` already coerces the value to a boolean, so the
+  // `!!` from the Phase 13.8 draft is not needed.
+  const isHiddenByDismiss = isLastAdventureDismissed && !hasActiveTrip;
+  if (logs.length === 0 || !isLastAdventureEnabled || isHiddenByDismiss) {
+    featuredContainer.style.display = 'none';
+    featuredContainer.classList.add('hidden');
+    return;
+  }
+
+  featuredContainer.style.display = 'flex';
+  featuredContainer.classList.remove('hidden');
+  featuredContainer.style.marginBottom = "20px";
+
+  if (logs.length > 0 && typeof window.globalRenderLastAdventure === 'function') {
+    window.globalRenderLastAdventure(featuredContainer, logs[0]);
+  }
+}
+// globalDismissLastAdventure moved to src/components/LastAdventure.html (Phase 40 PR-N).
+
+// globalOpenLifetimeStatsModal is defined in src/components/LifetimeStats.html via
+// computeLifetimeStats — extracted to its own component (Phase 51 PR-N).
+
+/**
+ * Updates the two dashboard status badges (top-left corner dots).
+ * 
+ * 📍 Location badge:
+ *   Blue glow — home base is set (localStorage.user_location_coords)
+ *   Gray      — no location configured
+ *
+ * 🔗 Connection badge:
+ *   Green glow — server reachable + MongoDB connected (api/health returns db:true)
+ *   Yellow     — server reachable but DB is not ready (api/health returns db:false)
+ *   Gray       — offline or server unreachable (fetch failed)
+ *
+ * Called on boot and periodically (every 60s) to keep indicators fresh.
+ */
+function globalUpdateStatusBadges() {
+  const locBadge = document.getElementById('status-badge-location');
+  const connBadge = document.getElementById('status-badge-connection');
+  const dataBadge = document.getElementById('status-badge-data');
+  if (!locBadge && !connBadge && !dataBadge) return;
+
+  // ── Location badge ──
+  if (locBadge) {
+    const coords = localStorage.getItem('user_location_coords');
+    const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
+    const locTooltip = locBadge.querySelector('.custom-tooltip');
+    // Phase 104 PR-N: use the i18n walker (window.globalT) instead of
+    // hardcoded English strings. The previous hardcoded text overwrote
+    // the i18n walker's action-oriented translation ('Click to set with
+    // GPS') on every boot + every 60s tick — Spanish users would never
+    // see the 'Haz clic para configurar con GPS' hint because the
+    // hardcoded English clobbered it. The walker fallback ensures the
+    // feature still works if globalT isn't loaded yet (script-order race).
+    const tLoc = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+    if (hasLocation) {
+      locBadge.style.background = '#3b82f6';
+      locBadge.style.boxShadow = '0 0 8px rgba(59,130,246,0.6)';
+      if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationIsSet', 'Home location is set.');
+    } else {
+      locBadge.style.background = '#4a5568';
+      locBadge.style.boxShadow = 'none';
+      if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationNotSet', 'Home location not set. Click to set with GPS.');
+    }
+  }
+
+  // ── Connection badge (async health check) ──
+  if (connBadge) {
+    const connTooltip = connBadge.querySelector('.custom-tooltip');
+    fetch('/api/health')
+      .then(r => r.json())
+      .then(data => {
+        if (data.db === true) {
+          connBadge.style.background = '#2ecc71';
+          connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Connected — live data from server.';
+        } else {
+          connBadge.style.background = '#f59e0b';
+          connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
+          if (connTooltip) connTooltip.innerText = 'Server reachable — database not ready.';
+        }
+      })
+      .catch(() => {
+        connBadge.style.background = '#4a5568';
+        connBadge.style.boxShadow = 'none';
+        if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
+      });
+  }
+
+  // ── Network badge (Phase 103 PR-N): uses the Network Information API
+  //    (navigator.connection.effectiveType) when available (Chrome / Edge /
+  //    Opera / Android WebView) to show 4g/3g/2g quality, falls back to
+  //    navigator.onLine (true/false) for browsers without the API (Firefox,
+  //    Safari). Colors: green (4g or online-only), yellow (3g / 2g / slow-2g),
+  //    gray (offline). The badge is independent of the server-connection
+  //    badge — a user can be online (📡 green) but the server can be down
+  //    (🔗 gray), or vice versa. Both are valid states and the two badges
+  //    surface them independently. The dynamic tooltip text is English-only
+  //    (matches the existing location + connection badges' English-only
+  //    dynamic text contract). ──
+  if (dataBadge) {
+    const dataTooltip = dataBadge.querySelector('.custom-tooltip');
+    const conn = (typeof navigator !== 'undefined' && navigator.connection) ? navigator.connection : null;
+    const effectiveType = conn && conn.effectiveType ? conn.effectiveType : null;
+    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    let bg, shadow, text;
+    if (!online) {
+      bg = '#4a5568'; shadow = 'none';
+      text = 'Offline — no network connection.';
+    } else if (effectiveType === '4g') {
+      bg = '#2ecc71'; shadow = '0 0 8px rgba(46,204,113,0.6)';
+      text = 'Online — 4G connection.';
+    } else if (effectiveType === '3g') {
+      bg = '#f59e0b'; shadow = '0 0 8px rgba(245,158,11,0.6)';
+      text = 'Limited network — 3G.';
+    } else if (effectiveType === '2g' || effectiveType === 'slow-2g') {
+      bg = '#e67e22'; shadow = '0 0 8px rgba(230,126,34,0.6)';
+      text = 'Slow network — ' + effectiveType + '.';
+    } else {
+      // API not available OR effectiveType is unknown (Firefox/Safari default).
+      // Fall back to navigator.onLine: green if online, gray if offline.
+      bg = online ? '#2ecc71' : '#4a5568';
+      shadow = online ? '0 0 8px rgba(46,204,113,0.6)' : 'none';
+      text = online ? 'Online — connected to network.' : 'Offline — no network connection.';
+    }
+    dataBadge.style.background = bg;
+    dataBadge.style.boxShadow = shadow;
+    if (dataTooltip) dataTooltip.innerText = text;
+  }
+}
+window.globalUpdateStatusBadges = globalUpdateStatusBadges;
+
+/**
+ * Phase 104 PR-N — Geolocation prompt for home location.
+ *
+ * Called by the status-badge-location onclick when the user clicks the
+ * location badge. If the home location is already set, falls through to
+ * the existing globalToggleCustomTooltip (preserves the hover-tooltip
+ * behaviour). If NOT set, shows a confirmation dialog before triggering
+ * the browser's Geolocation API prompt — this gives the user context
+ * before the browser-level permission dialog appears (which is jarring
+ * if fired without warning on a small badge click).
+ *
+ * The confirmation dialog mirrors the existing globalShowConfirmDialog
+ * contract used by the active-trip-delete + new-trip dialogs, with
+ * custom allow/cancel labels from the i18n dict (dashboard.location.confirm.*).
+ *
+ * Reuses the i18n walker (window.globalT) for all user-facing strings
+ * so Spanish users get translated confirm/toast text (Phase 57
+ * canonical i18n dict pattern).
+ */
+window.globalHandleLocationBadgeClick = function(event, el) {
+  // Phase 104 PR-N (code-reviewer followup): ALWAYS show the confirm
+  // dialog, regardless of whether the location is already set. The
+  // previous code fell through to globalToggleCustomTooltip when
+  // location was set, which made the dashboard.tooltip.locationIsSet
+  // text ("Click to change") a lie — clicking didn't actually trigger
+  // the geolocation flow. Now the badge click is a CONSISTENT affordance:
+  //   - Hover → see status tooltip ("Click to change" / "Click to set")
+  //   - Click → confirm dialog → geolocation flow (set OR update)
+  // The existing dialog copy ("SET HOME LOCATION?") works for both
+  // first-time setup and updates — the body text says "set" which
+  // users naturally read as "set or update". No new i18n keys needed.
+  const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+  const title = t('dashboard.location.confirm.title', 'SET HOME LOCATION?');
+  const body = t('dashboard.location.confirm.desc', "Use your device's GPS to set your home location? This personalises forecasts and daylight tracking.");
+  const allowLabel = t('dashboard.location.confirm.allow', 'ALLOW');
+  const cancelLabel = t('dashboard.location.confirm.cancel', 'NOT NOW');
+
+  if (typeof globalShowConfirmDialog === 'function') {
+    globalShowConfirmDialog(title, body, allowLabel, cancelLabel, 'globalRequestHomeLocation', '📍', '#3498db');
+  } else {
+    // Defensive fallback: if the confirm dialog helper isn't loaded
+    // (script-order race or outdated build), fire the geolocation
+    // request directly so the feature still works.
+    window.globalRequestHomeLocation();
+  }
+};
+
+/**
+ * Phase 104 PR-N — Geolocation request handler.
+ *
+ * Called by globalHandleLocationBadgeClick (via the confirm dialog
+ * onAllow callback) or directly if the confirm dialog helper is
+ * unavailable. Wraps navigator.geolocation.getCurrentPosition with:
+ *   - Feature detection (unsupported browser toast)
+ *   - 10s timeout + 60s cache (enableHighAccuracy=true so the user
+ *     gets a precise GPS fix, not a coarse network triangulation)
+ *   - 4 distinct error messages keyed to GeolocationPositionError.code:
+ *     1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
+ *   - Reverse geocoding via the existing window.API.rpc('reverseGeocode')
+ *     contract (if available) so the dashboard greeting shows the city
+ *     name; falls back to a "lat, lon" formatted string if the RPC
+ *     fails or returns no name (the greeting already handles null name)
+ *   - Updates the badge (globalUpdateStatusBadges) + dashboard greeting
+ *     (globalUpdateDashboardDynamicGreeting) on success
+ *   - All user-facing strings resolved via window.globalT (i18n)
+ */
+window.globalRequestHomeLocation = function() {
+  const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+
+  // Feature detection — geolocation API is HTTPS-only in modern browsers
+  // AND may be stripped from non-secure contexts. Show a toast instead
+  // of throwing a TypeError.
+  if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
+    }
+    return;
+  }
+
+  // In-flight indicator: brief "requesting" toast so the user knows the
+  // browser prompt is coming (the browser prompt itself can take 1-3s
+  // to appear on some platforms, which feels like a hang without this).
+  if (typeof globalShowToast === 'function') {
+    globalShowToast(t('dashboard.location.toast.requesting', 'Requesting GPS location…'), 'ready');
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    // Success callback
+    function(pos) {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      // Persist coords first so the badge update lands even if reverse
+      // geocoding fails. The badge check looks at user_location_coords
+      // only, so saving coords alone flips the badge to blue.
+      localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+
+      // finishSave: shared post-save UI refresh (badge + greeting + toast)
+      // so the RPC success and failure paths both trigger the same UI
+      // updates without duplicating the code. The `name` parameter is
+      // only set when the reverse-geocoding RPC returned a real name;
+      // null means "don't touch user_location_name" (preserves any
+      // previously-saved nice city name, avoids showing raw coords in
+      // the dashboard greeting).
+      const finishSave = function(name) {
+        if (name) localStorage.setItem('user_location_name', name);
+        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+        if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(t('dashboard.location.toast.success', 'Home location saved successfully.'), 'success');
+        }
+      };
+
+      // Try reverse geocoding via the existing RPC contract (used by
+      // src/views/DialogSavedLocation.html for the same purpose). If the RPC
+      // isn't available or fails, leave user_location_name UNCHANGED
+      // (don't overwrite a previously-saved nice city name with raw
+      // coordinates). Phase 104 PR-N code-reviewer finding: the previous
+      // fallback saved "lat, lon" as the name, which the dashboard
+      // greeting splits on comma and displays as the city name — so
+      // users with a failed RPC saw "Good Morning, Pathfinder near
+      // 37.7749" in the title. The greeting already handles null name
+      // (just doesn't include the location), so leaving it unchanged
+      // is the correct fallback behaviour.
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+          .then(function(res) {
+            const name = (res && typeof res === 'object' && res.name) ? res.name : (typeof res === 'string' ? res : null);
+            // Only overwrite user_location_name when the RPC returned a
+            // real name. On failure, leave the previous value (or null)
+            // intact so the dashboard greeting doesn't show raw coords.
+            finishSave(name);
+          })
+          .catch(function() {
+            // RPC failed: don't touch user_location_name.
+            finishSave(null);
+          });
+      } else {
+        // No RPC available: don't touch user_location_name.
+        finishSave(null);
+      }
+    },
+    // Error callback
+    function(err) {
+      let msg;
+      if (err && err.code === 1) {
+        msg = t('dashboard.location.toast.errDenied', 'Location permission denied. Enable it in your browser settings.');
+      } else if (err && err.code === 2) {
+        msg = t('dashboard.location.toast.errUnavail', 'Location unavailable. Try again outdoors.');
+      } else if (err && err.code === 3) {
+        msg = t('dashboard.location.toast.errTimeout', 'Location request timed out. Try again.');
+      } else {
+        msg = t('dashboard.location.toast.errGeneral', "Couldn't get your location.");
+      }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast(msg, 'error');
+      }
+    },
+    // Options: high accuracy (GPS, not network triangulation) + 10s timeout
+    // + 60s cache so repeated clicks within a minute don't re-prompt
+    // the browser for permission. enableHighAccuracy=true costs more
+    // battery but gives a precise fix (important for the daylight/sun
+    // calculations that the home location drives).
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+};
+
+window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
+
+// Explicitly expose to global window object
+window.process = process;
+</script>

@@ -65,11 +65,11 @@ const {
 // build's filename so the existing public/ URL surface stays
 // stable.
 const HTML_BUNDLES = [
-  { input: 'index-shell.html',            output: 'index.html',         skipSOTs: false },
-  { input: 'Landing.html',                output: 'landing.html',       skipSOTs: true  },
-  { input: 'Client_Modals.html',          output: 'modals.html',        skipSOTs: false },
-  { input: 'Client_Environment_UI.html',  output: 'environment.html',   skipSOTs: false },
-  { input: 'Component_ImportDialog.html', output: 'import-dialog.html', skipSOTs: false }
+  { input: 'src/views/index-shell.html',            output: 'index.html',         skipSOTs: false },
+  { input: 'src/views/Landing.html',                output: 'landing.html',       skipSOTs: true  },
+  { input: 'src/controllers/ModalsController.html',          output: 'modals.html',        skipSOTs: false },
+  { input: 'src/views/EnvironmentView.html',  output: 'environment.html',   skipSOTs: false },
+  { input: 'src/components/ImportDialog.html', output: 'import-dialog.html', skipSOTs: false }
 ];
 
 // ──────────────────────────────────────────────────────────────────
@@ -233,15 +233,19 @@ const staticFilesPlugin = {
       walkJs(jsDir);
     }
     // Root-level client scripts → public/
-    // Config.mjs and Theme.mjs join the list in Phase 1D/2 so the
-    // production bundle's `<script type="module" src="Config.mjs">`
-    // tag (added in Global_Core.html) resolves at runtime to a real
+    // src/utils/Config.mjs and src/utils/Theme.mjs join the list in Phase 1D/2 so the
+    // production bundle's `<script type="module" src="src/utils/Config.mjs">`
+    // tag (added in src/utils/GlobalCore.html) resolves at runtime to a real
     // file in public/. In dev mode Vite's middleware already serves
     // root-level files; staticFilesPlugin only matters for
     // `vite build` → `public/`.
-    ['PluginsPresenter.js', 'Config.mjs', 'Theme.mjs'].forEach(file => {
+    ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs'].forEach(file => {
       const src = path.join(projectRoot, file);
-      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(PUBLIC_DIR, file));
+      if (fs.existsSync(src)) {
+        const dest = path.join(PUBLIC_DIR, file);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+      }
     });
     // CSS files matching Styles*|Theme*|Typography* → public/
     const cssFiles = fs.readdirSync(projectRoot).filter(f => {
@@ -292,23 +296,23 @@ export default defineConfig({
     // (const projectRoot = path.dirname(__filename);) so it's in scope
     // here — use it for cross-platform path correctness on Windows.
     // Phase 38 PR-N: Vite's server.fs.allow was previously restricted to
-    // `public/js`, but the project's `<script type="module" src="Config.mjs">`
-    // tags (see Global_Core.html:25 and Dialog.html) reference `Config.mjs`
-    // and `Theme.mjs` directly from project root, NOT from `public/js`.
-    // That restriction triggered `Failed to load url /Config.mjs (resolved
-    // id: /<projectRoot>/Config.mjs). Does the file exist?` on every dev
+    // `public/js`, but the project's `<script type="module" src="src/utils/Config.mjs">`
+    // tags (see src/utils/GlobalCore.html:25 and Dialog.html) reference `src/utils/Config.mjs`
+    // and `src/utils/Theme.mjs` directly from project root, NOT from `public/js`.
+    // That restriction triggered `Failed to load url /src/utils/Config.mjs (resolved
+    // id: /<projectRoot>/src/utils/Config.mjs). Does the file exist?` on every dev
     // boot, because Vite's pre-transform pipeline tries to read the file
     // to fingerprint it but fs.allow guards blocked the read.
     //
     // The `ul-dev-url-resolve` plugin (added in Phase 35 PR-N) maps
     // `/js/*` + `/fragments/*` URLs to their real `public/` paths. That
-    // handles Config.mjs's RELATIVE imports (e.g. `./Theme.mjs`) once
-    // the entry point loads. But Config.mjs ITSELF, loaded directly
-    // as `/Config.mjs` from `<script type="module" src="Config.mjs">`,
+    // handles src/utils/Config.mjs's RELATIVE imports (e.g. `./src/utils/Theme.mjs`) once
+    // the entry point loads. But src/utils/Config.mjs ITSELF, loaded directly
+    // as `/src/utils/Config.mjs` from `<script type="module" src="src/utils/Config.mjs">`,
     // still needs fs.allow to permit the read.
     //
     // Fix (Phase 38 PR-N, reviewer-tightened): include ONLY the two
-    // specific project-root ESM entry points (Config.mjs, Theme.mjs)
+    // specific project-root ESM entry points (src/utils/Config.mjs, src/utils/Theme.mjs)
     // in fs.allow, NOT a blanket `projectRoot` entry. A previous draft
     // of this PR widened the allowlist to `projectRoot` itself, which
     // would have let Vite serve any project-root file via a crafted
@@ -327,8 +331,8 @@ export default defineConfig({
     // public/ at build time).
     fs: {
       allow: [
-        path.resolve(projectRoot, 'Config.mjs'),
-        path.resolve(projectRoot, 'Theme.mjs'),
+        path.resolve(projectRoot, 'src/utils/Config.mjs'),
+        path.resolve(projectRoot, 'src/utils/Theme.mjs'),
         path.resolve(projectRoot, 'public/js')
       ]
     }
@@ -351,13 +355,13 @@ export default defineConfig({
       external: [
         /^\/js\//,
         /^\/PluginsPresenter\.js$/,
-        // Phase 1D/2: Config.mjs and Theme.mjs are root-level ESM modules
-        // loaded as `<script type="module" src="Config.mjs">` from
-        // Global_Core.html. Vite's dev middleware serves them from the
+        // Phase 1D/2: src/utils/Config.mjs and src/utils/Theme.mjs are root-level ESM modules
+        // loaded as `<script type="module" src="src/utils/Config.mjs">` from
+        // src/utils/GlobalCore.html. Vite's dev middleware serves them from the
         // project root; `staticFilesPlugin` mirrors them into public/
         // for production builds. Marking them external tells the Rollup
         // build to leave the imports as raw `<script src>` references
-        // rather than bundling them — important because Config.mjs's
+        // rather than bundling them — important because src/utils/Config.mjs's
         // Node-only `await import('./server/config-loader.mjs')` branch
         // (loadJson5 helper, guarded by `typeof window`) would otherwise
         // pull server/config-loader.mjs into the client bundle.
@@ -425,12 +429,12 @@ export default defineConfig({
         // /package.json, /.env, /.git, /scripts/, archived migration
         // plans, etc.). Each entry MUST mirror an fs.allow entry
         // above, otherwise fs.allow will reject the read after resolveId
-        // returns the path. Phase 36's relative imports inside Config.mjs
-        // (e.g. `./Theme.mjs`) are handled by Vite's default resolver
+        // returns the path. Phase 36's relative imports inside src/utils/Config.mjs
+        // (e.g. `./src/utils/Theme.mjs`) are handled by Vite's default resolver
         // AFTER this plugin maps the entry to a real path; the
         // matching resolveId calls for those relatives are produced
         // by Vite itself once it knows the entry file's directory.
-        if (cleanUrl === '/Config.mjs' || cleanUrl === '/Theme.mjs') {
+        if (cleanUrl === '/src/utils/Config.mjs' || cleanUrl === '/src/utils/Theme.mjs') {
           return path.resolve(projectRoot, cleanUrl.slice(1));
         }
         return null;

@@ -1,0 +1,174 @@
+<script>
+/**
+ * src/utils/AnimationEffects.html
+ * Contains functions related to UI animations and visual effects.
+ */
+
+/**
+ * Bespoke sequence for Finalizing Trip.
+ * Features a screen shake and "Data Sync" messaging.
+ *
+ * Phase 51 PR-N13: split extraction. The full modal-mount logic (HTML
+ * body + shared-modal call + lean-fallback) lives in src/utils/UiRenderers.html
+ * as `globalShowGearLoadoutModal()` + `globalShowMissionDeployedModal()`.
+ * This file stays focused on the celebration choreography (confetti +
+ * result-view shake + brightness pulse) which IS animation territory.
+ * Load-order contract: src/utils/UiRenderers.html is loaded BEFORE
+ * src/utils/AnimationEffects.html in Dialog.html, so the modal helpers
+ * are guaranteed registered on `window` by the time either
+ * `globalGoToGearMessage()` or `globalFireMissionCommitSequence()` runs.
+ */
+function globalGoToGearMessage() {
+  // Pure opener — delegates to the extracted modal helper in
+  // src/utils/UiRenderers.html. No animation, no fallback logic — the
+  // helper owns the lean-fallback path. The defensive guard here is
+  // belt-and-suspenders (src/controllers/NavigationController.html already pre-checks the
+  // wrapper name, and src/utils/UiRenderers.html loads BEFORE this file),
+  // but if core.mjs fails silently we want a console.warn rather than
+  // a silent no-op so a maintenance engineer can grep the console for
+  // the missing helper.
+  if (typeof globalShowGearLoadoutModal === 'function') {
+    globalShowGearLoadoutModal();
+  } else {
+    console.warn('[animation-effects] globalShowGearLoadoutModal unavailable — gear loadout modal cannot open');
+  }
+}
+window.globalGoToGearMessage = globalGoToGearMessage;
+
+function globalFireMissionCommitSequence() {
+  console.log("🛰️ [SYSTEM] Trip Syncing...");
+
+  // 1. Confetti Side-Bursts (Gold and Blue) — ANIMATION territory, stays here.
+  if (typeof confetti === 'function') {
+    confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+    confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
+  }
+
+  // Latch before opening the modal so a future toast notification
+  // (currently the only post-mission popup) doesn't fire if the user
+  // dismisses the modal early. Keep the latch here because it gates the
+  // side-effect, NOT the modal itself.
+  if (window.missionReadyToastFired) return;
+  window.missionReadyToastFired = true;
+
+  // 2. Open Modal via the extracted helper in src/utils/UiRenderers.html.
+  if (typeof globalShowMissionDeployedModal === 'function') {
+    globalShowMissionDeployedModal();
+  } else {
+    console.warn('[animation-effects] globalShowMissionDeployedModal unavailable — mission deployed modal cannot open');
+  }
+
+  // 3. UI "Lock" Behavior: Shake and Pulse — ANIMATION territory, stays here.
+  //   The shake + brightness-pulse on `#result-view` operates on a different
+  //   element than the modal mount (the result view, not the modal), so
+  //   the two animations play in parallel without DOM-isolation races.
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    // Add a temporary shake animation
+    resultView.style.transition = 'none';
+    const shakeIntensity = 4;
+    let startTime = null;
+
+    const shake = (timestamp) => {
+      if (!startTime) startTime = timestamp;
+      const progress = timestamp - startTime;
+      if (progress < 400) {
+        const x = (Math.random() - 0.5) * shakeIntensity;
+        const y = (Math.random() - 0.5) * shakeIntensity;
+        resultView.style.transform = `translate(${x}px, ${y}px)`;
+        requestAnimationFrame(shake);
+      } else {
+        resultView.style.transform = '';
+        resultView.style.transition = 'filter 0.4s ease';
+        // Pulse brightness like a scan
+        resultView.style.filter = 'brightness(1.4) saturate(1.2)';
+        setTimeout(() => resultView.style.filter = '', 400);
+      }
+    };
+    requestAnimationFrame(shake);
+  }
+};
+window.globalFireMissionCommitSequence = globalFireMissionCommitSequence;
+
+/**
+ * Celebration sequence for mission commitment.
+ * Replaces the basic showToast with a visual "Success" event.
+ */
+function globalFireSuccessSequence(customMsg) {
+  console.log("🚀 [SUCCESS] Mission Committed!");
+
+  // 1. Confetti Burst (if canvas-confetti is available)
+  if (typeof confetti === 'function') {
+    const duration = 3 * 1000;
+    const end = Date.now() + duration;
+
+    (function frame() {
+      confetti({
+        particleCount: 3,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+      confetti({
+        particleCount: 3,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors: ['#3498db', '#2ecc71', '#f1c40f']
+      });
+
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+  }
+
+  // 2. Celebration Feedback
+  if (typeof showToast === 'function') {
+    const msg = customMsg || "⚡ TRIP READY: You are ready to start the adventure at anytime.";
+    showToast(msg, "ready");
+  }
+
+  // 3. UI Haptic-like Flash
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    resultView.style.transition = 'filter 0.2s ease';
+    resultView.style.filter = 'brightness(1.5) saturate(1.2)';
+    setTimeout(() => resultView.style.filter = '', 200);
+  }
+};
+window.globalFireSuccessSequence = globalFireSuccessSequence;
+
+/**
+ * High-impact celebration for mission completion.
+ * Triggers professional confetti bursts and a UI haptic flash.
+ */
+function globalFireCompletionSequence() {
+  console.log("🏆 [SUCCESS] Adventure Archived!");
+
+  // 1. High-Fidelity Confetti (using canvas-confetti if available)
+  if (typeof confetti === 'function') {
+    const duration = 2000;
+    const end = Date.now() + duration;
+    const colors = ['#3498db', '#2ecc71', '#f1c40f'];
+    (function frame() {
+      confetti({ particleCount: 3, angle: 60, spread: 55, origin: { x: 0, y: 0.6 }, colors: colors });
+      confetti({ particleCount: 3, angle: 120, spread: 55, origin: { x: 1, y: 0.6 }, colors: colors });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    }());
+  } else if (typeof window.globalCreateConfetti === 'function') {
+    window.globalCreateConfetti();
+  }
+
+  // 2. UI Haptic-like Flash (Visual dopamine hit)
+  const resultView = document.getElementById('result-view');
+  if (resultView) {
+    resultView.style.transition = 'filter 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+    resultView.style.filter = 'brightness(1.5) saturate(1.3)';
+    setTimeout(() => resultView.style.filter = '', 300);
+  }
+}
+window.globalFireCompletionSequence = globalFireCompletionSequence;
+
+</script>
