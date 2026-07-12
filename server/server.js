@@ -1238,8 +1238,8 @@ async function startServer() {
           : 'An unknown error occurred.');
         // Two-field envelope covers BOTH client consumption shapes:
         //   * `if (r.error)` truthy check (Dialog.html line ~315,
-        //     Client_MissionSetup.html .catch handler at ~754)
-        //   * `r.error` displayed inline (Client_MissionSetup.html globalDraw
+        //     Onboarding/Client_Onboarding.html .catch handler at ~754)
+        //   * `r.error` displayed inline (Onboarding/Client_Onboarding.html globalDraw
         //     directly prints the string)
         return { error: message, message };
       }
@@ -1948,7 +1948,7 @@ try {
     //   [RPC] Method 'setMissionLockState' is allowlisted but missing
     //         from VM context
     //   [triggered from Client_Navigation.html:518,547 +
-    //    Client_MissionSetup.html:535,593]
+    //    Onboarding/Client_Onboarding.html:535,593]
     //   Batch Packing Sync Failed: Error: RPC Method
     //         'toggleMultipleItemsPacked' not available on the server
     //         runtime
@@ -2724,7 +2724,7 @@ try {
     //     server/rpc-schemas.js line ~231 as `permissive` and flagged
     //     by the inline TODO as "the single most-called legacy
     //     endpoint". Real impl (NOT a stub) — the response shape is a
-    //     structured JSON object that `Client_MissionSetup.html →
+    //     structured JSON object that `Onboarding/Client_Onboarding.html →
     //     globalDraw(r, targetTab)` iterates (weather / clothing /
     //     sleep / dog / totalList / weight / briefing / ...) so a
     //     placeholder string would break every consumer.

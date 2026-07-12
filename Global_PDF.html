@@ -151,7 +151,7 @@ function globalDownloadTripSummary(event, planData) {
   // Phase 37 PR-N: relax the plan-data guard to source from multiple
   // places, not just `lastApiResult`. `lastApiResult` only holds the
   // CURRENTLY ACTIVE plan and is set to null whenever a mission
-  // completes (Client_Journal.html:1544, Client_MissionSetup.html:523/583),
+  // completes (Client_Journal.html:1544, Onboarding/Client_Onboarding.html:523/583),
   // so users on the Completed tab or history gallery (where the active
   // plan data is empty) were getting blocked with the misleading
   // "Please generate a plan first" message even though they had a

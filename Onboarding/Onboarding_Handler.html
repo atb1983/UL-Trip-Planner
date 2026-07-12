@@ -16,7 +16,7 @@
  *                        window.*  so the cross-file reference is
  *                        explicit even after the extraction.
  *   - Safety net       : 5-second timeout that unsticks the boot loader
- *                        if `Client_MissionSetup.html`'s window.load
+ *                        if `Onboarding/Client_Onboarding.html`'s window.load
  *                        handler never registers. Scans for the
  *                        FIRST_RUN_STUCK_MSG + FIRST_RUN_STUCK_SUB
  *                        markers declared at module top.
@@ -102,7 +102,7 @@ async function handleFirstRun() {
 
   // SAFETY NET: Make sure the loader cannot strand at "Checking identity" /
   // "Verifying gear data on server…" forever. In a healthy boot the next
-  // event is Client_MissionSetup.html's window.load handler (which fires
+  // event is Onboarding/Client_Onboarding.html's window.load handler (which fires
   // within ~150ms, ticks the loader message to "Connecting to Server" /
   // "Restoring Session", and renders the dashboard). If that handler never
   // registers — e.g. an upstream include has a parse error that the bundle

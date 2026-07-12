@@ -2121,7 +2121,7 @@ window.globalOpenAccountDialog = function(type) {
    *   • "🔑 Add Key Now" → onAdd() callback fires. The CALLER is
    *     responsible for opening Preferences AND awaiting the eventual
    *     key-save result (see the doRpcCall-after-Promise pattern in
-   *     Client_MissionSetup.html). Without a Promise chain the user
+   *     Onboarding/Client_Onboarding.html). Without a Promise chain the user
    *     could be stranded on stale layout.
    *   • "Continue Without It" → onContinue() callback fires.
    *   • Backdrop click + Escape are treated as onContinue() — the safest

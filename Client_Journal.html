@@ -22,7 +22,7 @@
   }
 
   // Phase 6a §10.5 defensive pre-init — the bare `globalHandleGlobalError(...)`
-  // Promise-rejection handlers below (line 471 + Client_MissionSetup.html +
+  // Promise-rejection handlers below (line 471 + Onboarding/Client_Onboarding.html +
   // Component_LogicTuner fragment) throw ReferenceError if the canonical
   // definition in Global_Core.html or Client_System.html hasn't run yet
   // (rare race when an RPC errors before Client_System.html's script
@@ -37,7 +37,7 @@
 
   // Phase 50 PR-N12.1 defensive pre-init — the bare
   // `globalDisplayMissionCompletedStatus()` calls in
-  // Client_MissionSetup.html (5 sites: 417, 443, 454, 536, 687) throw
+  // Onboarding/Client_Onboarding.html (5 sites: 417, 443, 454, 536, 687) throw
   // ReferenceError because Vite bundles classic <script> blocks into
   // IIFE closures, so the `function globalDisplayMissionCompletedStatus()
   // { ... }` declaration in Client_System.html:466 is closure-local —
@@ -2138,10 +2138,10 @@
     // Root cause: `globalConfirmDeleteTripLog` previously only called
     //   `journalRepo.delete(index)` (removing the journal log) but never
     //   cleared the cached MISSION_RESULT / MISSION_LOCKED /
-    //   MISSION_COMPLETED state that `Client_MissionSetup.html:210`
+    //   MISSION_COMPLETED state that `Onboarding/Client_Onboarding.html:210`
     //   reads on every page load to render the
     //   active-mission-summary-card. Compare to
-    //   `globalConfirmDeleteActiveTrip` (Client_MissionSetup.html) which
+    //   `globalConfirmDeleteActiveTrip` (Onboarding/Client_Onboarding.html) which
     //   does the full cleanup — that path was always correct, but the
     //   journal delete path was missing it.
     //
@@ -2173,13 +2173,13 @@
       logToDelete.missionParams &&
       logToDelete.missionParams.timestamp === cachedResult.timestamp);
     // Phase 38 PR-N instrumentation (journal-delete lifecycle trace).
-    // Mirrors the same instrumentation in Client_MissionSetup.html
+    // Mirrors the same instrumentation in Onboarding/Client_Onboarding.html
     // globalConfirmDeleteActiveTrip so the two delete paths can be
     // compared side-by-side in DevTools. Uses the lastApiResult
     // lexical (declared let in Global_Core.html:86) rather than
     // window.lastApiResult to match every other read site in the
-    // codebase (e.g. Client_MissionSetup.html:203/359). Style
-    // mirrors the SYSTEM-DEL logs in Client_MissionSetup.html so the
+    // codebase (e.g. Onboarding/Client_Onboarding.html:203/359). Style
+    // mirrors the SYSTEM-DEL logs in Onboarding/Client_Onboarding.html so the
     // DevTools output reads consistently.
     const _logTs = (ts) => (ts ? new Date(ts).toISOString() : '(none)');
     console.log('> [JOURNAL-DEL]', 'Deleting journal log index=' + index + '. isActiveTrip=' + isActiveTrip);

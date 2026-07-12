@@ -118,8 +118,16 @@
     </button>
   </div>
 
-  <?!= include('MissionProgression'); ?>
+  <?!= include('Onboarding/MissionProgression'); ?>
+  <!-- Phase 92: include the time-of-day backdrop OUTSIDE the dashboard
+       (and outside Onboarding/Onboarding_Shell) so the dashboard's CSS
+       transform during step-transition animations (tabFadeIn) doesn't
+       clip the backdrop via the position:fixed / stacking-context
+       pitfall. Mounted as a sibling of Onboarding_Shell inside the
+       same #setup-view wrapper so its lifecycle is gated by the
+       dashboard's setup-view visibility. -->
   <div id="setup-view" data-region="mission-dashboard" class="hidden">
+    <?!= include('Component_TimeOfDayBackdrop'); ?>
     <?!= include('Onboarding/Onboarding_Shell'); ?>
   </div>
 
@@ -246,7 +254,7 @@
   <?!= include('Onboarding/Onboarding_Welcome'); ?>
   <?!= include('Onboarding/Onboarding_Handler'); ?>
   <?!= include('Component_LifetimeStats'); ?>
-  <?!= include('Client_MissionSetup'); ?>
+  <?!= include('Onboarding/Client_Onboarding'); ?>
   <?!= include('Component_ImportDialog'); ?>
 
   <script>
@@ -847,7 +855,7 @@
   <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
        Re-binds window.X IF the canonical script failed to load (mid-script syntax
        error, hot-reload race, network blip), so the remaining 6 unguarded callers
-       (Client_MissionSetup.html:469, SituationReportView.mjs:102,
+       (Onboarding/Client_Onboarding.html:469, SituationReportView.mjs:102,
        SituationReportPresenter.mjs:327/616/839) don't throw
        "globalGetWeatherEmoji is not defined". One polyfill-point covers all
        call sites without per-callsite typeof bloat. Mirrors the canonical

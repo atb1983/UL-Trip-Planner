@@ -1,7 +1,16 @@
 <script>
 /**
- * Client_MissionSetup.html
+ * Client_Onboarding.html
  * Handles application initialization, state restoration, and mission setup wizard logic.
+ *
+ * Phase 95 WIZARD REORGANIZATION (2026-07-12): the controller was moved
+ * into the `Onboarding/` folder and renamed to better reflect its scope
+ * (the WHOLE onboarding flow — dashboard + wizard + boot orchestration).
+ * Full rename + move rationale lives in ARCHITECTURE.md §17.4 Phase 95
+ * WIZARD REORGANIZATION. Future grep for "Phase 95 WIZARD
+ * REORGANIZATION" or `Onboarding/Client_Onboarding.html` lands there
+ * directly (this docblock intentionally avoids the historical alias
+ * verbatim to stay clean under future cleanup seds + regex sweeps).
  */
 
 window.globalCompletedTabConfettiFired = false;
@@ -599,7 +608,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   // Global_Core.html:86), NOT a `window.*` property. Reading via
   // `window.lastApiResult` returns undefined for any code path that
   // touches the lexical binding (which is most of the codebase,
-  // e.g. Client_MissionSetup.html:203/349/359 and
+  // e.g. Onboarding/Client_Onboarding.html:203/349/359 and
   // Client_ResultDisplay.html:72). Use the lexical here too.
   try {    console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
       "lexical=", typeof lastApiResult, !!lastApiResult,
@@ -1088,6 +1097,24 @@ function updateActiveMissionSummaryCard(r) {
   // greeting is defined (script-order race in cold-boot).
   if (typeof globalUpdateDashboardDynamicGreeting === 'function') {
     globalUpdateDashboardDynamicGreeting();
+  }
+
+  // Phase 92 defensive mirror-call: if the dashboard is currently visible,
+  // ensure the time-of-day backdrop is showing too. The primary hook lives
+  // in globalChangeStep (Client_Navigation.html), but this function fires
+  // from many bootup paths AFTER globalChangeStep(0) has run — so the
+  // backdrop's `isVisible` state is already correct in 99% of cases.
+  // This defensive line exists for the 1% bootup sequence where
+  // `updateActiveMissionSummaryCard` is called BEFORE the next
+  // `globalChangeStep` tick (e.g. middleware-replay RPC paths added in
+  // a future Phase). Idempotent — calling again on an already-visible
+  // backdrop is a no-op CSS class toggle. Reference: ARCHITECTURE.md
+  // §17.4 Phase 92 Reviewer finding (a).
+  if (typeof window.globalRenderTimeOfDayBackdrop === 'function' && typeof document !== 'undefined') {
+    const dash = document.getElementById('dashboard');
+    if (dash && !dash.classList.contains('hidden')) {
+      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+    }
   }
 }
 

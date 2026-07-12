@@ -382,7 +382,7 @@
             // isDeveloper sessions (server.js), so a non-dev user would
             // otherwise hit a silent empty/unknown location result. The
             // Phase 12 weather gate's shape is the reference pattern;
-            // see Client_MissionSetup.html for the OpenWeather pre-flight.
+            // see Onboarding/Client_Onboarding.html for the OpenWeather pre-flight.
             if (typeof window.runIpGeolocationFallbackGate === 'function') {
               window.runIpGeolocationFallbackGate(() => {
                 if (window.globalShowToast) window.globalShowToast("GPS Signal Lost", "error");

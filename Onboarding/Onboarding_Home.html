@@ -379,7 +379,7 @@
   /* Dashboard status badges — small icon + colored background indicator.
      Replaces the old 10×10 colored dots so users can tell at a glance
      what each badge tracks. The background color (set by
-     globalUpdateStatusBadges in Client_MissionSetup.html) is the live
+     globalUpdateStatusBadges in Onboarding/Client_Onboarding.html) is the live
      status; the icon is the static identity (📍 = home base,
      🔗 = server connection). The previous design was a 10×10 dot with
      no icon, and the tooltip used `left: 0; transform: none` which
@@ -535,7 +535,7 @@
   <!-- Status badges — top left. Subtle colored dots that show system health at a glance.
        Location: blue when home base is set, gray when not.
        Connection: green (live + DB), yellow (live + cached), gray (offline).
-       Updated by globalUpdateStatusBadges() in Client_MissionSetup.html. -->
+       Updated by globalUpdateStatusBadges() in Onboarding/Client_Onboarding.html. -->
   <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; z-index: 5;">
     <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
       onclick="globalToggleCustomTooltip(event, this)"
@@ -586,7 +586,7 @@
 
       <!--
         Static defaults below are only visible for the ~1 frame before
-        globalUpdateDashboardDynamicGreeting() in Client_MissionSetup.html
+        globalUpdateDashboardDynamicGreeting() in Onboarding/Client_Onboarding.html
         overwrites both. The defaults are chosen so the pre-JS render is
         sensible AND matches what the dynamic greeting will set when it
         runs (e.g. "TRIP DASHBOARD" + a neutral subtitle). Previously
@@ -619,7 +619,7 @@
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
       style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;"
       tabindex="0" role="button" aria-label="Resume active trip">
-      <!-- Populated via window.updateActiveMissionSummaryCard in Client_MissionSetup.html -->
+      <!-- Populated via window.updateActiveMissionSummaryCard in Onboarding/Client_Onboarding.html -->
     </div>
 
     <!-- Primary Actions — above the fold so users can start/triage trips immediately -->
