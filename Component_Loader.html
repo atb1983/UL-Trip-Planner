@@ -24,15 +24,38 @@
      the loader leaving and the dashboard painting. The display:flex !important
      override keeps the element laid-out during the fade so opacity actually
      transitions (display:none would short-circuit it). pointer-events:none
-     keeps a fading loader from intercepting clicks meant for the dashboard. */
+     keeps a fading loader from intercepting clicks meant for the dashboard.
+     Phase 105 PR-N — the fade is now a "nicer" multi-property transition:
+     (1) 0.5s linear → 0.6s cubic-bezier(0.4, 0, 0.2, 1) (Material's standard
+         easing — gentler than `ease` which front-loads the motion),
+     (2) opacity + visibility (the OLD set) → opacity + visibility + transform
+         + backdrop-filter (the NEW set). Adding transform + backdrop-filter to
+         the transition list means they animate in lockstep with the opacity
+         ramp instead of snapping at frame 0,
+     (3) .hidden state adds `transform: scale(1.02)` so the loader
+         "exhales" outward as it fades (subtle zoom — the dashboard is
+         "coming toward" the user as the loader retreats),
+     (4) .hidden state also dissolves `backdrop-filter: blur(10px)` → `blur(0px)`
+         so the dashboard sharpens into focus as the loader fades. Without
+         this, the dashboard stays blurred for the entire fade (the loader's
+         backdrop-filter sits on top of the dashboard and persists until the
+         element is removed from layout). */
   .loader-overlay {
-    transition: opacity 0.5s ease, visibility 0.5s ease;
+    transition:
+      opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .loader-overlay.hidden {
     opacity: 0 !important;
     visibility: hidden !important;
     display: flex !important;
     pointer-events: none;
+    transform: scale(1.02);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
   }
 
   /* View-reveal: pairs with globalRevealAfterLoader to give the freshly
@@ -188,6 +211,28 @@
     #loader-message,
     #main-loader-progress::after {
       animation: none !important;
+    }
+    /* Phase 105 PR-N — disable the loader's multi-property
+       decorative motion (transform scale + backdrop-filter
+       dissolve) for reduce-motion users. The opacity fade
+       still plays (the .loader-overlay transition for opacity
+       is required for the loader to actually leave the screen),
+       but the scale + blur dissolve are killed. Keeping the
+       backdrop-filter at its resting blur(10px) value (via
+       !important) means the dashboard stays at its painted blur
+       level — no dissolve to sharp during the fade. Both
+       `.loader-overlay` AND `.loader-overlay.hidden` are targeted
+       because the latter has higher specificity (2 classes vs 1)
+       and would otherwise override the plain .loader-overlay
+       rule. `#loader` is targeted too because the #loader
+       selector (id) has the highest specificity in the cascade
+       and could also override the class rules. */
+    .loader-overlay,
+    .loader-overlay.hidden,
+    #loader {
+      transform: none !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
     }
   }
 </style>

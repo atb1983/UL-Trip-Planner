@@ -2108,6 +2108,71 @@ try {
       context.saveMultipleFavoritePlaces = saveMultipleFavoritePlaces;
       globalThis.saveMultipleFavoritePlaces = saveMultipleFavoritePlaces;
     }
+    // Phase 40 PR-N: bridge the `seedCategoryServer` RPC method that is
+    // allowlisted in server/rpc-schemas.js (line 79) but has NO server-side
+    // impl. User reported from FIRST_RUN:
+    //   [FIRST_RUN] Failed to import sample data: Error: RPC Method
+    //         'seedCategoryServer' not available on the server runtime
+    // Client call sites (5 total, all reachable from /api/rpc dispatcher):
+    //   * Onboarding/Onboarding_Welcome.html:926  (clothing cacheData + seed)
+    //   * Onboarding/Onboarding_Welcome.html:942  (sleep cacheData + seed)
+    //   * Onboarding/Onboarding_Welcome.html:995  (master gear cacheData + seed)
+    //   * Component_ImportDialog.html:455         (per-row re-seed during CSV merge)
+    //   * Component_ImportDialog.html:547         (full replacement on CSV import)
+    //   * Component_AllGearManager.html:647       (per-row seed on manager save)
+    // Each call follows the canonical fetch -> parse -> cacheData ->
+    // seedCategoryServer pattern: GearDataImporter.cacheData() writes to
+    // localStorage (immediate UI read), then seedCategoryServer RPC fires
+    // for cross-device sync. Today the localStorage path is what the user
+    // perceives; the server-side persistence is a known follow-up.
+    //
+    // SCHEMA PIN: rpc-schemas.js line 79 pins seedCategoryServer as
+    //   z.tuple([stringKey, z.array(z.any())])
+    // so the stub accepts (categoryName, rows2D) as 2 positional args.
+    // The z.any() in the inner array makes the row-shape permissive
+    // (mirroring the rest of the file's gear-import schemas). Don't
+    // tighten the schema without updating this stub's signature AND
+    // js/api.service.tests.js (the Phase 96.3 group pins the exact
+    // 3-arg shape: 'Master Gear', [['Item A', 100], ['Item B', 200]],
+    // { flag: true }).
+    //
+    // Decision (safe-default no-op success, NOT safe-default-empty):
+    // Same rationale as the Phase 31/32/34/39 stubs: there's no canonical
+    // MongoDB-backed per-user gear-library collection yet for this RPC's
+    // exact 2D-array write shape. GearRepository.mjs covers
+    // getGearLibraryFull + the gear-library reads, but NOT a per-category
+    // 2D-array write that would let a returning user re-load their
+    // library on a fresh device. Today, the canonical localStorage write
+    // (in GearDataImporter.cacheData, fired BEFORE the RPC) is what the
+    // user sees on the dashboard; cross-device sync is a known follow-up
+    // that mirrors every other GearRepository.mjs pattern with a
+    // `userGearLibrary` collection + the 2D-array upsert.
+    //
+    // Until that canonical impl lands, the most honest response shape
+    // is success-shaped so the client treats the import as completed
+    // (success=true) but flags `persisted: false` so a future
+    // authoritative reconcile can detect no-op writes. A regression
+    // where the canonical-impl accidentally stops persisting would
+    // surface as all-true-returning-but-no-rows-actually-changed -
+    // detected by a future reconcile pass.
+    //
+    // Identical-shape 1-block guarded mirror (matches the
+    // Phase 31/32/34/39 stub convention). Sets the SAME function on
+    // +context +globalThis per the Phase 6/18.2 mirror convention.
+    if (typeof context.seedCategoryServer !== 'function') {
+      const seedCategoryServer = (categoryName, rows2D) => {
+        const rowCount = Array.isArray(rows2D) ? rows2D.length : 0;
+        return {
+          success: true,
+          persisted: false,
+          category: categoryName,
+          rows: rowCount,
+          note: 'Phase 40 no-op stub (no canonical per-user gear-library 2D-write yet; localStorage path via GearDataImporter.cacheData carries the user-facing write)'
+        };
+      };
+      context.seedCategoryServer = seedCategoryServer;
+      globalThis.seedCategoryServer = seedCategoryServer;
+    }
 
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).

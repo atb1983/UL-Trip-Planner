@@ -93,51 +93,121 @@ function startDashboardCountdown(r) {
 window.startDashboardCountdown = startDashboardCountdown;
 
 /**
- * Smoothly reveals a destination view underneath the loading overlay.
+ * Smoothly reveals a destination view underneath the loading overlay —
+ * but ONLY once the destination is actually ready to be shown.
  *
- * The destination is unhidden first so the browser starts laying it out,
- * then we wait TWO animation frames (a single rAF runs before the view
- * removal has been composited), then trigger the loader's CSS fade-out.
- * Without this sequencing, the loader's opacity transition begins on the
- * same tick as the view reveal and the user sees a momentary dark frame
- * as the loader fades against an unrendered destination.
+ * Sequence:
+ *   1. Unhide the destination (so the browser starts laying it out).
+ *   2. Wait for any in-view <img> elements to finish decoding (so the
+ *      user never sees a brief flash of broken/empty image slots during
+ *      the cross-fade). This catches the dashboard's mission photo,
+ *      inspiration card, last-adventure photo, and recommended-gear
+ *      product imagery.
+ *   3. If a `readyCheck` callback was passed, AND it returns falsy,
+ *      poll via requestAnimationFrame (rAF) until it returns truthy.
+ *      The rAF loop is intentionally not a Promise — keeping the
+ *      signature synchronous means every existing caller (and there
+ *      are 4 bootup branches that call this synchronously) keeps
+ *      working unchanged.
+ *   4. Once everything is ready (or the 1500ms safety cap elapses),
+ *      defer to globalHideLoader() which adds two rAF waits of its
+ *      own before triggering the actual CSS fade.
  *
- * A short view-reveal animation is also applied to the destination so
- * the new content eases in (slight opacity + blur unblur) rather than
- * appearing fully formed. The animation class is auto-stripped after
- * the transition ends so future step navigations (which use .setup-step's
- * tabFadeIn) are unaffected.
+ * The 1500ms cap is a SAFETY NET, not the expected wait time. In a
+ * healthy boot the dashboard hydrates in <100ms, the img.decode()
+ * chain resolves in <300ms, and the cap is never hit. The cap exists
+ * so a stuck third-party image, a custom readyCheck that never
+ * resolves, or a script-order race doesn't trap the user behind the
+ * loader forever. After 1500ms we proceed with the fade regardless
+ * (the dashboard is still better than the loader, even if a few
+ * images haven't painted yet).
  *
- * Safe to call when the loader is already hidden — the hide step is a
- * no-op and only the view-reveal anim plays (or does nothing if the view
- * is already on screen).
- */function globalRevealAfterLoader(viewEl) {
+ * Safe to call when the loader is already hidden — the hide step is
+ * a no-op and the rAF poll completes normally.
+ */
+function globalRevealAfterLoader(viewEl, readyCheck) {
 	if (!viewEl) return;
 	const loader = document.getElementById('loader');
 
-	// 1. Reveal the destination view at FULL OPACITY so the browser can
-	//    paint it while the loader still covers the screen. The loader
-	//    fade then acts as a clean crossfade — by the time the loader
-	//    starts dimming, the dashboard is already on screen behind it,
-	//    so the user never sees a dark frame between the two layers.
-	//
-	//    Previously this function added a `view-reveal-anim` keyframe
-	//    (opacity 0.4 → 1 over 0.55s) that ran in parallel with the
-	//    loader fade-out. That produced a perceptible "empty page"
-	//    moment: after the loader finished fading (~0.4s) the reveal
-	//    animation was still mid-way (~40% opacity). Removing it lets
-	//    the loader fade be the SOLE motion on the user's retina.
+	// 1. Reveal the destination at FULL OPACITY so the browser can paint
+	//    it while the loader still covers the screen. The loader fade
+	//    then acts as a clean crossfade — by the time the loader starts
+	//    dimming, the destination is already on screen behind it.
 	viewEl.classList.remove('hidden');
 
-	// 2. Defer to globalHideLoader() which always waits two animation
-	//    frames before starting its fade. Centralizing the wait-for-render
-	//    logic guarantees the destination view is painted before the
-	//    loader begins to dim — even on call sites that were previously
-	//    firing unsafe direct `globalHideLoader({ skipMinDelay: true })`.
-	if (typeof globalHideLoader === 'function') {
-		globalHideLoader();
-	} else if (loader && !loader.classList.contains('hidden')) {
-		loader.classList.add('hidden');
+	// 2. Kick off the in-view image-decode chain. `img.decode()` returns
+	//    a Promise that resolves once the image is ready to paint
+	//    (decoded + sized). We use Promise.all so we wait for ALL
+	//    in-view images, but `.catch(() => null)` so a single broken
+	//    image doesn't reject the chain and stall the loader forever.
+	//    Empty-image views (no <img> children) set the flag immediately.
+	let imagesReady = false;
+	const imgs = (typeof viewEl.querySelectorAll === 'function')
+		? Array.from(viewEl.querySelectorAll('img'))
+		: [];
+	if (imgs.length === 0) {
+		imagesReady = true;
+	} else if (typeof Promise !== 'undefined' && typeof Promise.all === 'function') {
+		Promise.all(imgs.map((img) => {
+			if (typeof img.decode === 'function') return img.decode().catch(() => null);
+			// Older browsers without `decode()`: best-effort fallback —
+			// if the image is already complete (`img.complete === true`
+			// means loaded OR failed), count it as ready. Otherwise
+			// attach a one-shot load/error listener so the flag still
+			// flips when the browser finishes the fetch.
+			if (img.complete) return Promise.resolve(null);
+			return new Promise((resolve) => {
+				const done = () => resolve(null);
+				img.addEventListener('load', done, { once: true });
+				img.addEventListener('error', done, { once: true });
+			});
+		})).then(() => { imagesReady = true; });
+	} else {
+		// No Promise support at all (very old browser): skip the wait.
+		imagesReady = true;
+	}
+
+	// 3. rAF poll: trigger the loader fade once both the in-view images
+	//    have decoded AND the caller's optional readyCheck returns
+	//    truthy. Cap at 1500ms so a stuck dependency can't trap the
+	//    user behind the loader.
+	const startTime = (typeof performance !== 'undefined' && performance.now)
+		? performance.now()
+		: Date.now();
+	const tryReveal = () => {
+		let ready = imagesReady;
+		if (typeof readyCheck === 'function') {
+			try { ready = ready && !!readyCheck(); }
+			catch (e) { /* a throwing readyCheck shouldn't trap the user */ ready = true; }
+		}
+		if (ready || ((typeof performance !== 'undefined' && performance.now)
+				? performance.now() - startTime
+				: Date.now() - startTime) > 1500) {
+			// 4. Defer to globalHideLoader() which adds two rAF waits
+			//    before triggering the CSS fade. Centralizing the
+			//    wait-for-render logic guarantees the destination is
+			//    painted before the loader begins to dim — even on
+			//    call sites that previously fired unsafe direct
+			//    `globalHideLoader({ skipMinDelay: true })`.
+			if (typeof globalHideLoader === 'function') {
+				globalHideLoader();
+			} else if (loader && !loader.classList.contains('hidden')) {
+				loader.classList.add('hidden');
+			}
+			return;
+		}
+		if (typeof requestAnimationFrame === 'function') {
+			requestAnimationFrame(tryReveal);
+		} else {
+			// rAF missing: fall back to setTimeout(0) so we still poll
+			// (slower, but never infinite-loops).
+			setTimeout(tryReveal, 16);
+		}
+	};
+	if (typeof requestAnimationFrame === 'function') {
+		requestAnimationFrame(tryReveal);
+	} else {
+		setTimeout(tryReveal, 0);
 	}
 }
 window.globalRevealAfterLoader = globalRevealAfterLoader;
@@ -213,8 +283,26 @@ window.addEventListener('load', function() {
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
       globalDraw(cachedResult, target);      } else if (showDashboardPref) {
+        // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The previous
+        // order called globalRevealAfterLoader() right after the
+        // summary card + step change, but BEFORE globalRefreshDashboardExtras
+        // (lifetime metrics) / globalUpdateDashboardDynamicGreeting /
+        // globalUpdateStatusBadges fired. The loader fade started
+        // before the dashboard chrome finished populating, producing
+        // a brief flash of "0km • 0 trips" + static "TRIP DASHBOARD"
+        // text. The enhanced globalRevealAfterLoader (see above)
+        // also waits for in-view images to decode + runs a 1500ms-capped
+        // rAF poll before fading — together the user now sees the
+        // fully populated dashboard cross-fade in instead of an
+        // empty shell.
         updateActiveMissionSummaryCard(cachedResult);
         globalChangeStep(0);
+        if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+        if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+        globalUpdateActiveMissionBadgeVisibility();
+        globalUpdateDashboardDynamicGreeting();
+        if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus();
         // Use the loader-aware reveal so the cached dashboard eases in
         // instead of popping against the still-fading loader overlay.
         globalRevealAfterLoader(document.getElementById('setup-view'));
@@ -284,12 +372,32 @@ window.addEventListener('load', function() {
           } catch(e) {}
         }
 
+        // Phase 105 PR-N — HYDRATE the dashboard BEFORE the reveal.
+        // New users land on either the dashboard (showDashboard=true)
+        // or the mission-profile wizard (showDashboard=false). Either
+        // way, the dashboard chrome is in the DOM and its
+        // dynamic-data hooks (greeting, lifetime metrics, last
+        // adventure, inspiration, recommended gear) need to populate
+        // BEFORE the loader fades — otherwise the user sees a static
+        // "TRIP DASHBOARD" + "0km • 0 trips" panel cross-fade in,
+        // then the data populates a beat later.
+        if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
+        if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+        if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+        if (typeof globalUpdateActiveMissionBadgeVisibility === 'function') globalUpdateActiveMissionBadgeVisibility();
+        if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus();
+        // Generate the inspiration card skeleton only on the
+        // dashboard view — the wizard's step 1 doesn't need it
+        // and the network request would be wasted.
+        if (showDashboard && typeof globalGenerateInspiration === 'function') globalGenerateInspiration(false);
+
         // Hide loader and reveal the dashboard in one sequenced transition
-        // (double rAF + view-reveal-anim) so the user doesn't see a dark
-        // frame between the loader fading and the destination painting.
+        // (rAF poll + img.decode + 1500ms cap) so the user doesn't see
+        // a dark frame between the loader fading and the destination
+        // painting. The hydration above guarantees the destination is
+        // populated before the rAF poll resolves.
         globalRevealAfterLoader(setupView);
         globalChangeStep(showDashboard ? 0 : 1); // Go to dashboard if preferred, else mission profile
-        globalUpdateDashboardDynamicGreeting();
       } else {
         // 1. Restore Mission Result and Custom Window State FIRST
         // This ensures the renderers have the data they need before they execute.
@@ -420,13 +528,20 @@ window.addEventListener('load', function() {
             if (state.deployedAt) lastApiResult.deployedAt = state.deployedAt;
             // If the mission is completed, navigate to the dashboard (step 0) instead of the completed tab
             if (window.isMissionCompleted) {
-              globalRevealAfterLoader(document.getElementById('setup-view'));
+              // Phase 105 PR-N — HYDRATE FIRST, reveal LAST (see the
+              // !state || !state.params branch above for the rationale).
+              // The completed-mission branch lands on the dashboard
+              // with the locked-mission summary card populated, so
+              // the same "populate before fade" sequencing applies.
               updateActiveMissionSummaryCard(lastApiResult);
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
+              if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
+              if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
               globalUpdateActiveMissionBadgeVisibility();
               globalUpdateDashboardDynamicGreeting();
+              globalRevealAfterLoader(document.getElementById('setup-view'));
             } else {
               globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
             }
@@ -446,18 +561,36 @@ window.addEventListener('load', function() {
               initialTargetTab = 'briefing'; // Default to briefing if not locked
             }
 
-              globalRevealAfterLoader(setupView);
+              // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The
+              // "fresh result, show dashboard" branch: the cached
+              // `r` is fresh (<2s old) so we paint the dashboard
+              // with the populated summary card + greeting + last
+              // adventure + recommended gear + lifetime metrics
+              // before the loader fades. Same rationale as the
+              // !state branch above.
               updateActiveMissionSummaryCard(lastApiResult); // Use the now correctly set global lastApiResult
               globalChangeStep(0);
               globalDisplayMissionCompletedStatus();
               if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Update history counter
-          globalInitializeDashboardStickyState();
+              globalInitializeDashboardStickyState();
+              if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
               globalUpdateActiveMissionBadgeVisibility();
               globalUpdateDashboardDynamicGreeting();
+              globalRevealAfterLoader(setupView);
           }
           globalUpdateActiveMissionBadgeVisibility();
         } else {
-          globalRevealAfterLoader(document.getElementById('setup-view'));
+          // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The "no
+          // cached result" branch: the user lands on an empty
+          // dashboard. We need to populate the greeting + lifetime
+          // metrics + inspiration + badge status BEFORE the loader
+          // fades so the user never sees a flash of empty-state
+          // text. (The summary card is hidden in this branch via
+          // `updateActiveMissionSummaryCard(null)` so no photo
+          // needs to decode for that — but the inspiration card
+          // + recommended-gear aside do have <img> children, which
+          // the enhanced globalRevealAfterLoader's img.decode()
+          // chain handles.)
           if (showDashboard) globalChangeStep(0);
           else globalChangeStep(1);
           globalDisplayMissionCompletedStatus();
@@ -465,7 +598,10 @@ window.addEventListener('load', function() {
           updateActiveMissionSummaryCard(null);
           globalUpdateDashboardDynamicGreeting();
           globalUpdateActiveMissionBadgeVisibility();
+          if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
+          if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
           globalGenerateInspiration(!!lastApiResult);
+          globalRevealAfterLoader(document.getElementById('setup-view'));
         }
         if (locIn && typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
       }
@@ -1296,21 +1432,30 @@ function globalRefreshDashboardExtras() {
 function globalUpdateStatusBadges() {
   const locBadge = document.getElementById('status-badge-location');
   const connBadge = document.getElementById('status-badge-connection');
-  if (!locBadge && !connBadge) return;
+  const dataBadge = document.getElementById('status-badge-data');
+  if (!locBadge && !connBadge && !dataBadge) return;
 
   // ── Location badge ──
   if (locBadge) {
     const coords = localStorage.getItem('user_location_coords');
     const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
     const locTooltip = locBadge.querySelector('.custom-tooltip');
+    // Phase 104 PR-N: use the i18n walker (window.globalT) instead of
+    // hardcoded English strings. The previous hardcoded text overwrote
+    // the i18n walker's action-oriented translation ('Click to set with
+    // GPS') on every boot + every 60s tick — Spanish users would never
+    // see the 'Haz clic para configurar con GPS' hint because the
+    // hardcoded English clobbered it. The walker fallback ensures the
+    // feature still works if globalT isn't loaded yet (script-order race).
+    const tLoc = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
     if (hasLocation) {
       locBadge.style.background = '#3b82f6';
       locBadge.style.boxShadow = '0 0 8px rgba(59,130,246,0.6)';
-      if (locTooltip) locTooltip.innerText = 'Home location is set.';
+      if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationIsSet', 'Home location is set.');
     } else {
       locBadge.style.background = '#4a5568';
       locBadge.style.boxShadow = 'none';
-      if (locTooltip) locTooltip.innerText = 'Home location not set.';
+      if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationNotSet', 'Home location not set. Click to set with GPS.');
     }
   }
 
@@ -1336,8 +1481,215 @@ function globalUpdateStatusBadges() {
         if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
       });
   }
+
+  // ── Network badge (Phase 103 PR-N): uses the Network Information API
+  //    (navigator.connection.effectiveType) when available (Chrome / Edge /
+  //    Opera / Android WebView) to show 4g/3g/2g quality, falls back to
+  //    navigator.onLine (true/false) for browsers without the API (Firefox,
+  //    Safari). Colors: green (4g or online-only), yellow (3g / 2g / slow-2g),
+  //    gray (offline). The badge is independent of the server-connection
+  //    badge — a user can be online (📡 green) but the server can be down
+  //    (🔗 gray), or vice versa. Both are valid states and the two badges
+  //    surface them independently. The dynamic tooltip text is English-only
+  //    (matches the existing location + connection badges' English-only
+  //    dynamic text contract). ──
+  if (dataBadge) {
+    const dataTooltip = dataBadge.querySelector('.custom-tooltip');
+    const conn = (typeof navigator !== 'undefined' && navigator.connection) ? navigator.connection : null;
+    const effectiveType = conn && conn.effectiveType ? conn.effectiveType : null;
+    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    let bg, shadow, text;
+    if (!online) {
+      bg = '#4a5568'; shadow = 'none';
+      text = 'Offline — no network connection.';
+    } else if (effectiveType === '4g') {
+      bg = '#2ecc71'; shadow = '0 0 8px rgba(46,204,113,0.6)';
+      text = 'Online — 4G connection.';
+    } else if (effectiveType === '3g') {
+      bg = '#f59e0b'; shadow = '0 0 8px rgba(245,158,11,0.6)';
+      text = 'Limited network — 3G.';
+    } else if (effectiveType === '2g' || effectiveType === 'slow-2g') {
+      bg = '#e67e22'; shadow = '0 0 8px rgba(230,126,34,0.6)';
+      text = 'Slow network — ' + effectiveType + '.';
+    } else {
+      // API not available OR effectiveType is unknown (Firefox/Safari default).
+      // Fall back to navigator.onLine: green if online, gray if offline.
+      bg = online ? '#2ecc71' : '#4a5568';
+      shadow = online ? '0 0 8px rgba(46,204,113,0.6)' : 'none';
+      text = online ? 'Online — connected to network.' : 'Offline — no network connection.';
+    }
+    dataBadge.style.background = bg;
+    dataBadge.style.boxShadow = shadow;
+    if (dataTooltip) dataTooltip.innerText = text;
+  }
 }
 window.globalUpdateStatusBadges = globalUpdateStatusBadges;
+
+/**
+ * Phase 104 PR-N — Geolocation prompt for home location.
+ *
+ * Called by the status-badge-location onclick when the user clicks the
+ * location badge. If the home location is already set, falls through to
+ * the existing globalToggleCustomTooltip (preserves the hover-tooltip
+ * behaviour). If NOT set, shows a confirmation dialog before triggering
+ * the browser's Geolocation API prompt — this gives the user context
+ * before the browser-level permission dialog appears (which is jarring
+ * if fired without warning on a small badge click).
+ *
+ * The confirmation dialog mirrors the existing globalShowConfirmDialog
+ * contract used by the active-trip-delete + new-trip dialogs, with
+ * custom allow/cancel labels from the i18n dict (dashboard.location.confirm.*).
+ *
+ * Reuses the i18n walker (window.globalT) for all user-facing strings
+ * so Spanish users get translated confirm/toast text (Phase 57
+ * canonical i18n dict pattern).
+ */
+window.globalHandleLocationBadgeClick = function(event, el) {
+  // Phase 104 PR-N (code-reviewer followup): ALWAYS show the confirm
+  // dialog, regardless of whether the location is already set. The
+  // previous code fell through to globalToggleCustomTooltip when
+  // location was set, which made the dashboard.tooltip.locationIsSet
+  // text ("Click to change") a lie — clicking didn't actually trigger
+  // the geolocation flow. Now the badge click is a CONSISTENT affordance:
+  //   - Hover → see status tooltip ("Click to change" / "Click to set")
+  //   - Click → confirm dialog → geolocation flow (set OR update)
+  // The existing dialog copy ("SET HOME LOCATION?") works for both
+  // first-time setup and updates — the body text says "set" which
+  // users naturally read as "set or update". No new i18n keys needed.
+  const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+  const title = t('dashboard.location.confirm.title', 'SET HOME LOCATION?');
+  const body = t('dashboard.location.confirm.desc', "Use your device's GPS to set your home location? This personalises forecasts and daylight tracking.");
+  const allowLabel = t('dashboard.location.confirm.allow', 'ALLOW');
+  const cancelLabel = t('dashboard.location.confirm.cancel', 'NOT NOW');
+
+  if (typeof globalShowConfirmDialog === 'function') {
+    globalShowConfirmDialog(title, body, allowLabel, cancelLabel, 'globalRequestHomeLocation', '📍', '#3498db');
+  } else {
+    // Defensive fallback: if the confirm dialog helper isn't loaded
+    // (script-order race or outdated build), fire the geolocation
+    // request directly so the feature still works.
+    window.globalRequestHomeLocation();
+  }
+};
+
+/**
+ * Phase 104 PR-N — Geolocation request handler.
+ *
+ * Called by globalHandleLocationBadgeClick (via the confirm dialog
+ * onAllow callback) or directly if the confirm dialog helper is
+ * unavailable. Wraps navigator.geolocation.getCurrentPosition with:
+ *   - Feature detection (unsupported browser toast)
+ *   - 10s timeout + 60s cache (enableHighAccuracy=true so the user
+ *     gets a precise GPS fix, not a coarse network triangulation)
+ *   - 4 distinct error messages keyed to GeolocationPositionError.code:
+ *     1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
+ *   - Reverse geocoding via the existing window.API.rpc('reverseGeocode')
+ *     contract (if available) so the dashboard greeting shows the city
+ *     name; falls back to a "lat, lon" formatted string if the RPC
+ *     fails or returns no name (the greeting already handles null name)
+ *   - Updates the badge (globalUpdateStatusBadges) + dashboard greeting
+ *     (globalUpdateDashboardDynamicGreeting) on success
+ *   - All user-facing strings resolved via window.globalT (i18n)
+ */
+window.globalRequestHomeLocation = function() {
+  const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+
+  // Feature detection — geolocation API is HTTPS-only in modern browsers
+  // AND may be stripped from non-secure contexts. Show a toast instead
+  // of throwing a TypeError.
+  if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
+    }
+    return;
+  }
+
+  // In-flight indicator: brief "requesting" toast so the user knows the
+  // browser prompt is coming (the browser prompt itself can take 1-3s
+  // to appear on some platforms, which feels like a hang without this).
+  if (typeof globalShowToast === 'function') {
+    globalShowToast(t('dashboard.location.toast.requesting', 'Requesting GPS location…'), 'ready');
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    // Success callback
+    function(pos) {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      // Persist coords first so the badge update lands even if reverse
+      // geocoding fails. The badge check looks at user_location_coords
+      // only, so saving coords alone flips the badge to blue.
+      localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+
+      // finishSave: shared post-save UI refresh (badge + greeting + toast)
+      // so the RPC success and failure paths both trigger the same UI
+      // updates without duplicating the code. The `name` parameter is
+      // only set when the reverse-geocoding RPC returned a real name;
+      // null means "don't touch user_location_name" (preserves any
+      // previously-saved nice city name, avoids showing raw coords in
+      // the dashboard greeting).
+      const finishSave = function(name) {
+        if (name) localStorage.setItem('user_location_name', name);
+        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+        if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
+        if (typeof globalShowToast === 'function') {
+          globalShowToast(t('dashboard.location.toast.success', 'Home location saved successfully.'), 'success');
+        }
+      };
+
+      // Try reverse geocoding via the existing RPC contract (used by
+      // Dialog_SavedLocation.html for the same purpose). If the RPC
+      // isn't available or fails, leave user_location_name UNCHANGED
+      // (don't overwrite a previously-saved nice city name with raw
+      // coordinates). Phase 104 PR-N code-reviewer finding: the previous
+      // fallback saved "lat, lon" as the name, which the dashboard
+      // greeting splits on comma and displays as the city name — so
+      // users with a failed RPC saw "Good Morning, Pathfinder near
+      // 37.7749" in the title. The greeting already handles null name
+      // (just doesn't include the location), so leaving it unchanged
+      // is the correct fallback behaviour.
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+          .then(function(res) {
+            const name = (res && typeof res === 'object' && res.name) ? res.name : (typeof res === 'string' ? res : null);
+            // Only overwrite user_location_name when the RPC returned a
+            // real name. On failure, leave the previous value (or null)
+            // intact so the dashboard greeting doesn't show raw coords.
+            finishSave(name);
+          })
+          .catch(function() {
+            // RPC failed: don't touch user_location_name.
+            finishSave(null);
+          });
+      } else {
+        // No RPC available: don't touch user_location_name.
+        finishSave(null);
+      }
+    },
+    // Error callback
+    function(err) {
+      let msg;
+      if (err && err.code === 1) {
+        msg = t('dashboard.location.toast.errDenied', 'Location permission denied. Enable it in your browser settings.');
+      } else if (err && err.code === 2) {
+        msg = t('dashboard.location.toast.errUnavail', 'Location unavailable. Try again outdoors.');
+      } else if (err && err.code === 3) {
+        msg = t('dashboard.location.toast.errTimeout', 'Location request timed out. Try again.');
+      } else {
+        msg = t('dashboard.location.toast.errGeneral', "Couldn't get your location.");
+      }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast(msg, 'error');
+      }
+    },
+    // Options: high accuracy (GPS, not network triangulation) + 10s timeout
+    // + 60s cache so repeated clicks within a minute don't re-prompt
+    // the browser for permission. enableHighAccuracy=true costs more
+    // battery but gives a precise fix (important for the daylight/sun
+    // calculations that the home location drives).
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+};
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 

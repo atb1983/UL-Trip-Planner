@@ -754,8 +754,10 @@
        clusters with #floating-bmc-widget on every other page too (Auth/Landing)
        via matching class names — see Component_SupportStripe contract below. -->
   <div class="floating-support-cluster" data-support-stripe="bmc+lang">
-    <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
-      class="bmc-badge">
+    <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="floating-bmc-widget"
+      class="bmc-badge"
+      aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
+      <span aria-hidden="true">☕</span> <span data-i18n="bmc.badge">Buy me a coffee</span>
     </a>
     <button type="button" id="floating-lang-badge" class="lang-badge"
       data-locale-target="toggle"
