@@ -111,7 +111,7 @@ async function globalOpenProfileModal() {
       <h4 style="margin: 0 0 10px 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
       <div style="display: flex; flex-direction: column; gap: 7px; background: rgba(0,0,0,0.22); padding: 12px; border-radius: 10px; border: 1px solid rgba(52,152,219,0.08);">
 
-        <button onclick="window.globalOpenAccountDialog('password')"
+        <button onclick="window.globalOpenAccountPasswordModal()"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
           onmouseover="this.style.background='rgba(255,255,255,0.09)'"
           onmouseout="this.style.background='rgba(255,255,255,0.04)'">
@@ -120,7 +120,7 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <button onclick="window.globalOpenAccountDialog('feedback')"
+        <button onclick="window.globalOpenAccountFeedbackModal()"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
           onmouseover="this.style.background='rgba(52,130,246,0.14)'"
           onmouseout="this.style.background='rgba(52,130,246,0.07)'">
@@ -129,12 +129,29 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <button onclick="window.globalOpenAccountDialog('delete')"
+        <button onclick="window.globalOpenAccountDeleteModal()"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
           onmouseover="this.style.background='rgba(231,76,60,0.13)'"
           onmouseout="this.style.background='rgba(231,76,60,0.06)'">
           <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
           <span style="flex:1;">Delete Account</span>
+          <span style="opacity:0.35; font-size:13px;">›</span>
+        </button>
+
+        <!-- Phase 65: Network stats. Opens smc-network-stats shared modal
+             (NOT the legacy inner `#profile-action-overlay`). The shared
+             modal stack provides a back button + ESC LIFO + N/M badge
+             for free, fixing the legacy pattern's missing-back-button
+             ergonomics for this row. Use the standard close-then-open
+             pattern so the back-stack lands cleanly. Class composition
+             mirrors the row above (12px font, 7px gap, 8px radius) so
+             the section reads uniformly. -->
+        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenNetworkStatsModal && globalOpenNetworkStatsModal(), 100);"
+          style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.14); color: #2ecc71; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
+          onmouseover="this.style.background='rgba(46,204,113,0.13)'"
+          onmouseout="this.style.background='rgba(46,204,113,0.06)'">
+          <span style="font-size: 15px; flex-shrink:0;">📡</span>
+          <span style="flex:1;">Network</span>
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
@@ -148,23 +165,18 @@ async function globalOpenProfileModal() {
       </div>
     </div>
 
-    <!-- Focused Account Action Overlay -->
-    <div id="profile-action-overlay"
-      style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:20000; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
-      <div id="profile-action-panel"
-        style="background:linear-gradient(135deg,#1a1f35,#0f1225); border:1px solid rgba(52,152,219,0.25); border-radius:16px; padding:28px 26px; max-width:370px; width:90vw; position:relative; box-shadow:0 25px 60px rgba(0,0,0,0.7); animation: slideUpFade 0.25s ease;">
-        <button onclick="window.globalCloseAccountDialog()"
-          style="position:absolute;top:12px;right:14px;background:none;border:none;color:#667;font-size:20px;cursor:pointer;line-height:1;transition:color 0.2s;"
-          onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#667'">✕</button>
-        <div id="profile-action-content"></div>
-      </div>
-    </div>
-    <style>
-      @keyframes slideUpFade {
-        from { opacity:0; transform:translateY(12px); }
-        to   { opacity:1; transform:translateY(0); }
-      }
-    </style>
+    <!-- Phase 67: 3 legacy sub-dialogs (password / feedback / delete) REMOVED.
+         They used to mount inside the legacy `<div id="profile-action-overlay">`
+         chassis with `display:flex` on open and `display:none` on close. The
+         shared-modal stack at js/shared-modal/core.mjs now owns the chassis,
+         focus-trap, ESC LIFO + N/M back-stack badge, and the per-modal
+         slide-in animation. Each sub-dialog mounts as its own shared-modal
+         instance on top of `smc-user-profile`, so a back-button returns to
+         the profile list cleanly (deeper modal-stack max drops from 3 → 2 per
+         §7.10.2 P6). The 3 opener functions live directly below this script
+         (replacing globalOpenAccountDialog(type)). The legacy
+         globalCloseAccountDialog() is preserved as a no-arg shim that detects
+         which sub-dialog is open and closes it via globalCloseSharedModal. -->
   `;
 
   globalShowSharedModal({
@@ -231,83 +243,144 @@ async function globalOpenProfileModal() {
 }
 window.globalOpenProfileModal = globalOpenProfileModal;
 
-// ─── Focused Account Dialogs ───────────────────────────────────────────────
+// ─── Focused Account Dialogs (Phase 67: migrated to globalShowSharedModal) ─────
+//
+// Each of the 3 legacy sub-dialogs gets its own dedicated shared-modal mount
+// (id = `smc-account-password` / `smc-account-feedback` / `smc-account-delete`).
+// This:
+//
+//  1. Closes PR-N10's 3-level deep modal anti-pattern (per §7.10.2 P6 —
+//     the User Profile → sub-dialog stack was the worst offender).
+//  2. Each sub-dialog now INHERITS for free from the shared-modal chassis:
+//     focus-trap, ESC LIFO, N/M stack badge, back-button affordance.
+//  3. Sub-dialog closes via the standard `globalCloseSharedModal('smc-account-{type}')`.
+//     The legacy globalCloseAccountDialog(type) shim below detects which modal
+//     is open (via its unique input ID) and delegates to that, so the 3 existing
+//     handlers (globalHandleProfileChangePassword, globalHandleDeleteAccount,
+//     globalHandleSendFeedback) didn't need to change.
 
-window.globalOpenAccountDialog = function(type) {
-  const overlay = document.getElementById('profile-action-overlay');
-  const content = document.getElementById('profile-action-content');
-  if (!overlay || !content) return;
-
-  if (type === 'password') {
-    content.innerHTML = `
-      <h3 style="margin:0 0 18px 0;font-size:16px;font-weight:800;color:#fff;">🔒 Change Password</h3>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <input type="password" id="dialog-old-password" placeholder="Current Password"
-          style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
-          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
-        <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)"
-          style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
-          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
-        <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()"
-          style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;"
-          onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
-          Update Password
-        </button>
-        <div id="dialog-pw-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
-      </div>
-    `;
-  } else if (type === 'feedback') {
-    content.innerHTML = `
-      <h3 style="margin:0 0 8px 0;font-size:16px;font-weight:800;color:#fff;">💬 Feedback & Bug Reports</h3>
-      <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;gap:8px;">
-          <select id="dialog-feedback-type" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:8px 12px;border-radius:8px;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;cursor:pointer;outline:none;">
-            <option value="feedback">💬 Feedback</option>
-            <option value="bug">🐛 Bug Report</option>
-            <option value="feature">✨ Feature Request</option>
-          </select>
-        </div>
-        <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required
-          style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;"
-          onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
-        <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()"
-          style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
-          onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
-          Send Message
-        </button>
-        <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
-      </div>
-    `;
-  } else if (type === 'delete') {
-    content.innerHTML = `
-      <h3 style="margin:0 0 8px 0;font-size:16px;font-weight:800;color:#ff7675;">🗑️ Delete Account</h3>
-      <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;">
-        ⚠️ This action is <strong>permanent</strong> and cannot be undone. All your data, trips, gear and settings will be deleted immediately.
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm"
-          style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;"
-          onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
-        <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()"
-          style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
-          onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
-          Permanently Delete My Account
-        </button>
-        <div id="dialog-delete-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
-      </div>
-    `;
+function _accountOpenWithBody(modalId, icon, title, bodyHtml) {
+  if (typeof globalShowSharedModal !== 'function') {
+    // Defensive: if the shared-modal core failed to load, the user-profile's
+    // 3 sub-dialogs are unrecoverable without the chassis. Surface loud.
+    console.error('> [USER-PROFILE] shared-modal unavailable — cannot open "' + modalId + '"');
+    return;
   }
+  globalShowSharedModal({ id: modalId, icon: icon, title: title, bodyHtml: bodyHtml });
+}
 
-  overlay.style.display = 'flex';
+window.globalOpenAccountPasswordModal = function() {
+  _accountOpenWithBody(
+    'smc-account-password',
+    '🔒',
+    'CHANGE PASSWORD',
+    `
+      <div style="padding: 4px 2px;">
+        <h3 style="margin:0 0 18px 0;font-size:15px;font-weight:800;color:#fff;">🔒 Change Password</h3>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <input type="password" id="dialog-old-password" placeholder="Current Password"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+          <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+          <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()"
+            style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;"
+            onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
+            Update Password
+          </button>
+          <div id="dialog-pw-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      </div>
+    `
+  );
 };
-window.globalOpenAccountDialog = window.globalOpenAccountDialog;
+window.globalOpenAccountFeedbackModal = function() {
+  _accountOpenWithBody(
+    'smc-account-feedback',
+    '💬',
+    'FEEDBACK & BUG REPORTS',
+    `
+      <div style="padding: 4px 2px;">
+        <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#fff;">💬 Feedback & Bug Reports</h3>
+        <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;gap:8px;">
+            <select id="dialog-feedback-type" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:8px 12px;border-radius:8px;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;cursor:pointer;outline:none;">
+              <option value="feedback">💬 Feedback</option>
+              <option value="bug">🐛 Bug Report</option>
+              <option value="feature">✨ Feature Request</option>
+            </select>
+          </div>
+          <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required
+            style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;"
+            onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
+          <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()"
+            style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
+            onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">
+            Send Message
+          </button>
+          <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      </div>
+    `
+  );
+};
+window.globalOpenAccountDeleteModal = function() {
+  _accountOpenWithBody(
+    'smc-account-delete',
+    '🗑️',
+    'DELETE ACCOUNT',
+    `
+      <div style="padding: 4px 2px;">
+        <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#ff7675;">🗑️ Delete Account</h3>
+        <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;">
+          ⚠️ This action is <strong>permanent</strong> and cannot be undone. All your data, trips, gear and settings will be deleted immediately.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm"
+            style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;"
+            onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
+          <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()"
+            style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;"
+            onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+            Permanently Delete My Account
+          </button>
+          <div id="dialog-delete-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+        </div>
+      </div>
+    `
+  );
+};
 
-window.globalCloseAccountDialog = function() {
-  const overlay = document.getElementById('profile-action-overlay');
-  if (overlay) overlay.style.display = 'none';
+// Backward-compat shim — keeps the 3 handlers as-is. They call
+// `window.globalCloseAccountDialog()` (no args) after success; we detect
+// which sub-dialog was open via its unique input ID and delegate to the
+// matching shared-modal close.
+window.globalCloseAccountDialog = function(type) {
+  if (typeof globalCloseSharedModal !== 'function') return;
+  if (!type) {
+    if (document.getElementById('dialog-old-password'))        type = 'password';
+    else if (document.getElementById('dialog-feedback-text'))  type = 'feedback';
+    else if (document.getElementById('dialog-delete-password')) type = 'delete';
+    else return;
+  }
+  globalCloseSharedModal('smc-account-' + type);
 };
-window.globalCloseAccountDialog = window.globalCloseAccountDialog;
+// Forward-compat aliases — newer callers can use the type-specific close.
+window.globalCloseAccountPasswordModal  = function() { if (globalCloseSharedModal) globalCloseSharedModal('smc-account-password');  };
+window.globalCloseAccountFeedbackModal = function() { if (globalCloseSharedModal) globalCloseSharedModal('smc-account-feedback'); };
+window.globalCloseAccountDeleteModal   = function() { if (globalCloseSharedModal) globalCloseSharedModal('smc-account-delete');   };
+
+// Backward-compat alias (returns the password opener so old callers that ask
+// for `globalOpenAccountDialog('password')` still work). Kept thin so the new
+// style wins on any new code path.
+window.globalOpenAccountDialog = function(type) {
+  if (type === 'password')  return window.globalOpenAccountPasswordModal();
+  if (type === 'feedback')  return window.globalOpenAccountFeedbackModal();
+  if (type === 'delete')    return window.globalOpenAccountDeleteModal();
+  console.warn('> [USER-PROFILE] globalOpenAccountDialog: unknown type "' + type + '"');
+};
 
 // ─── Account Actions ───────────────────────────────────────────────────────
 
@@ -366,10 +439,12 @@ function globalHandleDeleteAccount() {
     return;
   }
 
-  if (!confirm('Are you absolutely sure you want to permanently delete your account? This cannot be undone.')) {
-    return;
-  }
-
+  // Phase 67: removed the native window.confirm() belt-and-suspenders prompt.
+  // The shared-modal focus-trap was breaking on the synchronous native dialog.
+  // The password input itself is the explicit second confirmation gate
+  // (typo of password = no delete) and the destructive red warning card UI
+  // already conveys the gravity of the action. The skip-confirm form keeps a
+  // clean focus-return path through the shared-modal stack.
   if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Deleting account…'; }
   if (btn) btn.disabled = true;
 

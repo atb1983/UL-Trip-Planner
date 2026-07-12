@@ -150,6 +150,20 @@ const userSchema = new mongoose.Schema({
   passwordResetToken: { type: String, select: false },
   passwordResetExpires: { type: Date, select: false },
   preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
+  // Phase 65: Network bandwidth tracking totals (per-user cumulative).
+  // Declared on the schema so Mongoose's default `strict: true` mode does
+  // not strip the nested-path $inc from /api/user/network-totals POST.
+  // Without this declaration Mongoose silently drops the `networkTotals.*`
+  // paths and the user's all-time totals never grow past zero. The
+  // default of 0 + null mirrors the localStorage seed values so the
+  // GET endpoint returns the same shape regardless of whether the user
+  // has any history.
+  networkTotals: {
+    downBytes: { type: Number, default: 0 },
+    upBytes: { type: Number, default: 0 },
+    requestCount: { type: Number, default: 0 },
+    lastUpdatedAt: { type: Date, default: null },
+  },
   isDeveloper: { type: Boolean, default: false },
   apiKeys: {
     openweather: String,
@@ -494,6 +508,71 @@ function setupAuthentication() {
     } catch (err) {
       console.error('Save preferences error:', err);
       res.status(500).json({ error: 'Failed to save preferences.' });
+    }
+  });
+
+  // ── Phase 65: Network bandwidth tracking endpoints ──
+  // GET returns the user's cumulative networkTotals (downBytes, upBytes,
+  // requestCount) stored at `users.networkTotals`. POST atomically
+  // increments via $inc (concurrent tabs converge correctly — single-
+  // document $inc is atomic at the Mongo level, with no race condition
+  // when 2+ tabs of the same user flush simultaneously). Delta body
+  // shape: { deltaDown, deltaUp, deltaCount } — all non-negative
+  // numbers. sendBeacon sends with Content-Type: application/json (when
+  // the client passes a Blob), so the existing express.json middleware
+  // handles body parsing uniformly across the regular-fetch +
+  // sendBeacon paths. No text/plain fallback needed.
+  app.get('/api/user/network-totals', ensureAuthenticated, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id, 'networkTotals');
+      const nt = (user && user.networkTotals) || {};
+      res.json({
+        downBytes: Number(nt.downBytes) || 0,
+        upBytes: Number(nt.upBytes) || 0,
+        requestCount: Number(nt.requestCount) || 0,
+        lastUpdatedAt: nt.lastUpdatedAt || null,
+      });
+    } catch (err) {
+      console.error('Fetch network totals error:', err);
+      res.status(500).json({ error: 'Failed to retrieve network totals.' });
+    }
+  });
+
+  app.post('/api/user/network-totals', ensureAuthenticated, async (req, res) => {
+    try {
+      const deltaDown = Number(req.body && req.body.deltaDown) || 0;
+      const deltaUp = Number(req.body && req.body.deltaUp) || 0;
+      const deltaCount = Number(req.body && req.body.deltaCount) || 0;
+      if (deltaDown < 0 || deltaUp < 0 || deltaCount < 0) {
+        return res.status(400).json({ error: 'Delta values must be non-negative numbers.' });
+      }
+      if (deltaDown === 0 && deltaUp === 0 && deltaCount === 0) {
+        return res.json({ ok: true, skipped: 'zero-delta' });
+      }
+      const updated = await User.findOneAndUpdate(
+        { _id: req.user.id },
+        {
+          $inc: {
+            'networkTotals.downBytes': deltaDown,
+            'networkTotals.upBytes': deltaUp,
+            'networkTotals.requestCount': deltaCount,
+          },
+          $set: { 'networkTotals.lastUpdatedAt': new Date() },
+        },
+        { new: true, projection: 'networkTotals' }
+      );
+      if (!updated) return res.status(404).json({ error: 'User not found.' });
+      const nt = (updated && updated.networkTotals) || {};
+      res.json({
+        ok: true,
+        downBytes: Number(nt.downBytes) || 0,
+        upBytes: Number(nt.upBytes) || 0,
+        requestCount: Number(nt.requestCount) || 0,
+        lastUpdatedAt: nt.lastUpdatedAt || null,
+      });
+    } catch (err) {
+      console.error('Save network totals error:', err);
+      res.status(500).json({ error: 'Failed to save network totals.' });
     }
   });
 

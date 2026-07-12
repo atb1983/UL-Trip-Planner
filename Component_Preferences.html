@@ -23,7 +23,8 @@
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
     { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' },
-    { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' }
+    { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' },
+    { id: 'network',       label: 'Network',      icon: '📡', section: 'sec-network' }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -560,6 +561,57 @@
     `;
   }
 
+  // ── Phase 65: Network panel (compact mirror of Component_NetworkStats) ──
+  // Renders a 2-button segmented mode switcher + an "Open Live Tracker…" CTA
+  // that closes the prefs modal and opens smc-network-stats (where the user
+  // gets the sparkline + live counters). Reads NetworkMonitor live via the
+  // singleton so the tile + dialog stay coherent when the user toggles mode
+  // in one place and re-opens the other. The tile intentionally omits the
+  // sparkline canvas (compact) and the live counters (dialog-only) — full
+  // bandwidth UI lives in smc-network-stats.
+  function renderNetworkPanel() {
+    const Nm = window.NetworkMonitor;
+    const mode = (Nm && typeof Nm.getMode === 'function') ? Nm.getMode() : { allowMobileData: true };
+    const exposesConn = !!(Nm && Nm.exposesConnectionInfo && Nm.exposesConnectionInfo());
+    const isCellular = !!(Nm && Nm.isCellular && Nm.isCellular());
+    const statusChart = !exposesConn
+      ? '<span style="color: #f1c40f;">Browser doesn’t expose connection info — gate is best-effort.</span>'
+      : (!mode.allowMobileData && isCellular)
+        ? '<span style="color: #ff7675;">⚠️ On cellular — fetches blocked.</span>'
+        : (!mode.allowMobileData)
+          ? '<span style="color: #f1c40f;">🛑 WiFi-only mode active.</span>'
+          : '<span style="color: #2ecc71;">✅ All networks allowed.</span>';
+    return `
+      <div class="pref-section" id="sec-network" data-section="network" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">📡 NETWORK</h3>
+          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 10px;">
+          Track bandwidth (KB/s down + up) and gate fetches to WiFi only. Live panel + all-time totals live in the dedicated tracker — this tile is the quick-togglable surface. ${statusChart}
+        </div>
+        <div class="pref-tile-segmented" style="margin: 0 0 10px 0; background: rgba(0,0,0,0.2);">
+          <button type="button" class="pref-seg-btn ${mode.allowMobileData ? 'active' : ''}" data-network-mode="all" data-network-active="${mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 + 📱 WiFi + Mobile</button>
+          <button type="button" class="pref-seg-btn ${!mode.allowMobileData ? 'active' : ''}" data-network-mode="wifi" data-network-active="${!mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 WiFi only</button>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenNetworkStatsModal) window.globalOpenNetworkStatsModal(); }, 100);"
+            style="flex: 1; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
+            onmouseover="this.style.background='rgba(52,152,219,0.25)'"
+            onmouseout="this.style.background='rgba(52,152,219,0.15)'">
+            📊 Open Live Tracker…
+          </button>
+          <button type="button" onclick="if (window.NetworkMonitor && typeof window.NetworkMonitor.resetSession === 'function') window.NetworkMonitor.resetSession();"
+            style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #ccc; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
+            onmouseover="this.style.background='rgba(255,255,255,0.12)'"
+            onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+            ↺ Reset Session
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSectionPanels(tiers, userApiKeys) {
     // Match the order declared in PREFERENCES_NAV so the scroll view reads
     // in the same sequence the side-nav promises. Otherwise users land on
@@ -573,6 +625,7 @@
       + renderApiKeysPanel(userApiKeys || {})
       + (proLocked ? '' : renderNotificationsPanel())
       + (proLocked ? '' : renderInspirationPanel())
+      + renderNetworkPanel()
       + renderSupportPanel();
   }
 

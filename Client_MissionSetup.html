@@ -1100,6 +1100,13 @@ function globalRefreshDashboardExtras() {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
+  // Phase 66: kick the dashboard recommended-gear aside render (safe-noop on legacy / first-load)
+  // Component_RecommendedGearAside.html exposes window.globalRenderRecommendedGearAside; the try/catch
+  // keeps a corrupt state storage (malformed JSON, quota-exceeded) from breaking the whole refresh.
+  if (typeof globalRenderRecommendedGearAside === 'function') {
+    try { globalRenderRecommendedGearAside(); } catch (e) { console.warn('> [DASHBOARD] recommended-gear render failed:', e && e.message ? e.message : e); }
+  }
+
   // Update Saved Favourites Badge from Local Storage (Source of Truth)
   const savedBadge = document.getElementById('saved-locations-count-badge');
   if (savedBadge) {

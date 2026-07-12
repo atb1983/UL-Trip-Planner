@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RecommendedGearCatalog",
+  "description": "Phase 66 dashboard recommended-gear aside catalog. Sponsor-ready shape (isSponsored + sponsorLabel + sponsorUrl) is honored on day one so a future sponsor feed integration is a data swap, not a code change. Mirrored in RecommendedGearPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (runtime constant — both stay in lockstep, CI validates the JSON5 fixture).",
+  "type": "object",
+  "required": ["version", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "number",
+      "enum": [1],
+      "description": "Catalog schema version (1 = Phase 66). Bumping requires a migration in RecommendedGearPresenter.mjs to preserve item-id stability for owned-gear lookup."
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": { "$ref": "#/definitions/Item" }
+    }
+  },
+  "definitions": {
+    "Item": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "category",
+        "weight",
+        "bestForTemp",
+        "bestForActivity",
+        "description",
+        "whyRecommended"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$",
+          "description": "Stable slug. Lower-snake-case. Used as the owned-gear lookup key on the client (so renaming breaks user-history; do not rename without a migration)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["shelter", "sleep", "active_insulation", "static_insulation", "accessories", "cookware", "misc"]
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "Grams always unless weightUnit says otherwise. Schema-validated range stops at 5kg so we don't accept runaway values."
+        },
+        "weightUnit": {
+          "type": "string",
+          "enum": ["g", "oz", "lb"]
+        },
+        "bestForTemp": {
+          "type": "string",
+          "enum": ["cold", "cool", "moderate", "warm", "hot", "any"]
+        },
+        "bestForActivity": {
+          "type": "string",
+          "enum": ["hiking", "climbing", "skiing", "backpacking", "any"]
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "maxLength": 24 }
+        },
+        "isSponsored": {
+          "type": "boolean",
+          "description": "When true, the dashboard surfaces a SPONSORED pill (rendered only when window.APP_FLAGS.allowSponsorship is true OR the user is the Pro tier)."
+        },
+        "sponsorLabel": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "sponsorUrl": {
+          "type": "string",
+          "format": "uri-reference",
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+        },
+        "imageUrl": {
+          "type": "string",
+          "format": "uri-reference",
+          "maxLength": 500
+        },
+        "whyRecommended": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200,
+          "description": "One-line pitch shown under the item title on the dashboard. Reads as 'because X' in the renderer."
+        }
+      },
+      "if": {
+        "properties": { "isSponsored": { "const": true } },
+        "required": ["isSponsored"]
+      },
+      "then": {
+        "required": ["sponsorLabel", "sponsorUrl"],
+        "properties": {
+          "sponsorLabel": { "minLength": 1 },
+          "sponsorUrl":   { "minLength": 1, "format": "uri-reference" }
+        }
+      }
+    }
+  }
+}
