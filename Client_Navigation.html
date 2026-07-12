@@ -239,7 +239,10 @@ function globalChangeStep(stepNumber) {
   if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
 
   document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
-  const target = document.getElementById('step-' + stepNumber);
+  // Phase 90 NAMING: step 0 is the dashboard (id="dashboard"). Other steps keep id="step-1/2/3".
+  const target = stepNumber === 0
+    ? document.getElementById('dashboard')
+    : document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
 
   const setupHeader = document.getElementById('setup-header');
@@ -255,7 +258,7 @@ function globalChangeStep(stepNumber) {
     try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
   }
 
-  if (typeof globalRenderSetupStepper === 'function') globalRenderSetupStepper(stepNumber);
+  if (typeof globalRenderMissionProgression === 'function') globalRenderMissionProgression(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 }
 window.globalChangeStep = globalChangeStep;

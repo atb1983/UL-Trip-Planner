@@ -27,7 +27,7 @@
     "rotate:apply": "node scripts/rotate-tool/rotate-tool.mjs",
     "rotate:strict": "node scripts/rotate-tool/rotate-tool.mjs --strict",
     "rotate": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
-    "test": "node js/api.service.tests.js && node js/Component_Inspiration.tests.js && node WeatherProcessingService.tests.js && node advice-content.tests.js && node gear-weight-estimates.tests.js && node score-thresholds.tests.js && node js/DesignTokens.tests.js && node js/shared-modal/utils.tests.js && node scripts/audit-html-orphans.tests.js && node scripts/validate-config.tests.js && node Auth/Login.tests.js && node Onboarding/Onboarding_Welcome.tests.js && node WindowNetworkMonitorService.tests.js && node RecommendedGearPresenter.tests.js",
+    "test": "node js/api.service.tests.js && node js/Component_Inspiration.tests.js && node WeatherProcessingService.tests.js && node advice-content.tests.js && node gear-weight-estimates.tests.js && node score-thresholds.tests.js && node js/DesignTokens.tests.js && node js/shared-modal/utils.tests.js && node scripts/audit-html-orphans.tests.js && node scripts/validate-config.tests.js && node Auth/Login.tests.js && node Onboarding/Onboarding_Welcome.tests.js && node WindowNetworkMonitorService.tests.js && node RecommendedGearPresenter.tests.js && node scripts/audit-shared-modal-anchor.mjs",
     "assets:generate": "python3 scripts/generate-brand-assets.py",
     "assets:update-sources": "python3 scripts/update-favicons.py sources",
     "assets:update-static": "python3 scripts/update-favicons.py static",

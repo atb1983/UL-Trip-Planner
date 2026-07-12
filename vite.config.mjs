@@ -65,7 +65,7 @@ const {
 // build's filename so the existing public/ URL surface stays
 // stable.
 const HTML_BUNDLES = [
-  { input: 'Dialog.html',                 output: 'index.html',         skipSOTs: false },
+  { input: 'index-shell.html',            output: 'index.html',         skipSOTs: false },
   { input: 'Landing.html',                output: 'landing.html',       skipSOTs: true  },
   { input: 'Client_Modals.html',          output: 'modals.html',        skipSOTs: false },
   { input: 'Client_Environment_UI.html',  output: 'environment.html',   skipSOTs: false },
