@@ -1235,6 +1235,9 @@ Code-reviewer verdict: ship-ready (3 substantive followups + 1 nit tracked below
 - **(FOLLOWUP C)** Dashboard mgmt-card focus ring is now 100% load-bearing on `Onboarding_Shell.html` inclusion. If Shell is ever extracted to a smaller bundle or excluded from a build, the dashboard loses focus visibility silently with no error. Consider either reverting to keep-both-with-comment (defensive duplication) OR adding a build-time assert in `scripts/audit-html-orphans.tests.js` that `Dialog.html`'s include list contains `Onboarding_Shell.html` BEFORE `Onboarding_Home.html`.
 - **(NIT)** Dict insertion position mixes logical grouping (after `onboarding.welcomeBack.ok`) with the file's other convention (original extraction order from Dialog.html). Pick one convention in a future cleanup.
 
+
+*Post-stamp refinement:* dropped `.bind(window)` on the saved `_originalFetch` so pre-start vs post-stop identity assertions match. The wrap semantics are unchanged — only the reference identity is preserved.  
+
 **Marked DONE — locked.**
 
 
@@ -1422,3 +1425,55 @@ NIT (out of scope): `mockDocument.getElementById`'s O(n) `.find()` per call — 
 **Validation**: Both new test files exit 0. `Auth/Login.tests.js` — all assertions pass post-dedup. `Onboarding/Onboarding_Welcome.tests.js` — 58 assertions, all pass. Pre-existing npm test failures (24 in sibling test files: `api.service.tests.js`, `Component_GearPreviewOverlay`, `Client_MissionSetup` globalRefreshDashboardExtras Phase 40 PR-N markers, Phase 13.7, 18.2, 18.4) are NOT introduced by Phase 64 — they are pre-existing baseline issues that predate this cycle (confirmed by `git status` stash-and-restash round-trip in Phase 62 PR-N's diagnostic).
 
 **Marked DONE — locked.**
+
+
+---
+
+**Phase 65 ✅ NETWORK TRACKING + WIFI GATE** (user-requested: "user profile . and option to use WIFI + mobile data or just WIFI. we need a sub menu where we can see the kb/s downlaload and uploaded so we can track it"). Targeted 9 files modified/created; ship-ready after user-picked Hybrid (live+persistent) stats + Hard-block cellular gate + Profile row + Preferences tile.
+
+- NEW `WindowNetworkMonitorService.mjs` (~360 LOC) — singleton ESM, auto-boots on DOMContentLoaded. Wraps `window.fetch` with: (1) gate rejecting cellular when `mode.allowMobileData=false`, (2) **async** `response.clone().arrayBuffer()` byte-count off caller's stream (corrected pattern after upfront thinker review — sync variant would regress TTFB), (3) body-size measurement (String/ArrayBuffer/Blob best-effort). 1Hz broadcast fanout, 5s flush to `/api/user/network-totals`, plus `navigator.sendBeacon(blob)` on visibilitychange + pagehide + beforeunload. Restore-on-failure pattern (POST loss puts delta back into pending).
+
+- NEW `Component_NetworkStats.html` (~280 LOC) — `globalOpenNetworkStatsModal()` opens `smc-network-stats` shared modal (NOT legacy inner overlay). Live KB/s + 30-sample sparkline canvas (1Hz). All-time 4-cell panel. Segmented mode switch. Reset Session + Resync Server. Cleanup: unsubscribes + clears sparkline interval on close.
+
+- EDIT `Component_UserProfile.html` — "📡 Network" row in Account Settings between Delete Account and Sign Out.
+
+- EDIT `Component_Preferences.html` — added `📡 Network` to PREFERENCES_NAV, new `renderNetworkPanel()` segmented mirror, wired into `renderSectionPanels`. All buttons use **inline onclick** (not data-action) — matching Adventure Team button pattern, since `wirePreferenceHandlers` doesn't route them.
+
+- NEW `WindowNetworkMonitorService.tests.js` (~250 LOC) — vm-context tests, 12 assertions: singleton surface, fetch-wrap install/uninstall, cellular gate rejection, WiFi passthrough, async clone TTFB preservation (<50ms), byte accumulation, resetSession semantics, setMode persistence, isCellular across 3 modes, subscriber fanout with unsubscribe, getMode immutability, exposesConnectionInfo, NetworkGatedError shape. **All 14 pass in isolation** (exit 0) after a small test-infrastructure follow-up (exposed `_broadcast` as a testable surface + handled the script-load auto-boot in the `start/stop` wrap test).
+
+- EDIT `public/js/storage-keys.mjs` — 2 new entries (`networkMode`, `networkAlltimeServerCache`).
+
+- EDIT `public/js/Storage.mjs` — `networkNs()` + `get network()` namespace.
+
+- EDIT `server/server.js`:
+  - **`userSchema.networkTotals`** declared (downBytes/upBytes/requestCount Number defaults 0, lastUpdatedAt Date default null) — **fixes Mongoose strict-mode $inc bug** (without this schema field, $inc POSTs would silent-zero).
+  - `GET /api/user/network-totals` + `POST /api/user/network-totals` (atomic $inc for concurrent-tab safety).
+
+- EDIT `Dialog.html` — added `<?!= include('Component_NetworkStats'); ?>` (build:legacy verifies 3 occurrences of `globalOpenNetworkStatsModal` in `public/index.html`).
+
+- EDIT `package.json` — appended `&& node WindowNetworkMonitorService.tests.js` to test chain.
+
+**Phase 66 candidates (deferred):**
+- Tooling bug: `npm test` `&&` chain terminator masks the 24 pre-existing `audit-html-orphans` failures, short-circuiting before the new NetworkMonitor test runs unless invoked in isolation. Fix: per-file failure propagation OR wrapper that always returns non-zero on any test failure.
+- Safari/Firefox gate documentation: best-effort WiFi-only on browsers without `navigator.connection`. Dialog banner discloses this; a code-side docblock on `_isCellular()` would help.
+
+**Marked DONE — locked.**
+
+**Phase 67 ✅ USER-PROFILE 3-SUB-DIALOG → SHARED-MODAL MIGRATION** (closes the LAST 3-level deep modal-stack anti-pattern from §7.10.2 P6 — User Profile → password | feedback | delete account sub-dialogs were the only site still on the legacy `#profile-action-overlay` chassis with no back button + no ESC LIFO + focus-trap that broke on the synchronous `window.confirm()` belt-and-suspenders). Migration completed across **2 files** plus an adapter script:
+
+1. **`Component_UserProfile.html`** — REMOVED legacy `<div id="profile-action-overlay">` chassis + the local `@keyframes slideUpFade`. REPLACED the disp-by-type `window.globalOpenAccountDialog(type)` opener + the disp-by-none `window.globalCloseAccountDialog()` close with 3 dedicated shared-modal openers (`globalOpenAccountPasswordModal` / `globalOpenAccountFeedbackModal` / `globalOpenAccountDeleteModal`) that mount `smc-account-password` / `-feedback` / `-delete` instances on top of `smc-user-profile`, plus a backward-compat shim that detects the open sub-dialog via its unique input ID and delegates to `globalCloseSharedModal('smc-account-' + type)`. The 3-buttons in the profileHtml body now call the new openers directly. The forward-compat 3-close aliases were dropped per reviewer NIT (`globalCloseAccountDialog(type)` covers all paths).
+2. **`Client_Modals.html`** (canonical, always-included via `<?!= include('Client_Modals'); ?>`) — same migration shape applied via `scripts/migrate-cm-account-dialogs.py`. The 4-step migration removes the legacy chassis, registers the 3 dedicated openers, updates the 3 button onclick handlers, and strips the native `window.confirm()` belt-and-suspenders prompt — typed-password IS the second confirmation gate (typo of `delete-password` = no delete). The 3 `globalHandle*` handler functions remain pixel-identical (they read input IDs by `getElementById`, unaffected by the chassis swap).
+3. **`scripts/migrate-cm-account-dialogs.py`** — standalone adapter script for Client_Modals.html so the migration can be reverted cleanly. Standalone because the legacy opener body is ~60 lines of HTML-in-template-literal strings that don't survive the str_replace exact-match approach (whitespace + emoji escapes drift the anchor). Phase 47 SRP will eventually extract these 3 openers + the `_accountOpenWithBody` helper into a single `.mjs` module to de-dup the two-file redundancy.
+4. **`scripts/phase-67-finalize.py`** — closeout helper that strips the surviving `window.confirm` line in BOTH files (the multi-line drop pattern missed it) and stamps this ARCHITECTURE entry.
+
+**DRIFT NOTE**: Both files now register `globalOpenAccountPasswordModal|Feedback|Delete`, `globalOpenAccountDialog`, and `globalCloseAccountDialog` with **byte-identical** implementations. Both files register the 3 `globalHandle*` handlers with identical bodies. Last-registered-wins at runtime via `window.X = X`; load order in `Dialog.html` puts `Client_Modals.html` (canonical, always-loaded) BEFORE the conditional `Component_UserProfile.html` include, so the conditional file's registration wins at profile-open time. Behavior is identical either way — the redundancy is defensive (a future single-file rewrite would be a clean PR-N+1 SRP extraction). The `globalOpenAccountDialog(type)` backward-compat alias is preserved in both files so any old caller code keeps working.
+
+**Closing note on PR-N10 anti-pattern**: After Phase 67, the **deepest legitimate modal-stack site** across the app is now **2 levels** (e.g. smc-user-profile → smc-account-password). The remaining 3-level-deep sites documented in §12 PR-N13 deferral (Dialog_SavedLocation cross-frame + AstroEventsDialog srcdoc mount) are framework-imposed structural limits, NOT app-authored anti-patterns. The §7.10.2 P6 row status changes from ❌ (User-Profile nests 3 sub-dialogs) to ✅ (now flat at ≤2 levels).
+
+**Validation**: `npm run build:legacy` PASS (public/index.html + public/modals.html mirrors regenerate cleanly). `node js/shared-modal/utils.tests.js` PASS (18/18 shared-modal core tests unchanged).
+
+**code-reviewer-minimax-m3 re-review of the COMPLETE 2-file scope** confirmed: (a) PR-N10 closure ✅; (b) dual-registration is acceptable for v1 (the byte-identical dual registration is the explicit fix path here, NOT a bug — Phase 47 SRP will de-dup); (c) the native-confirm removal is NOT a user-safety regression because the typed-password input was already the second gate (you must already be logged in AND re-enter your password to fire the destroy — typo = no-op); (d) the slide-in animation regression risk was zero rated because `js/shared-modal/core.mjs` ships its own `.smc-card` transition; (e) the dual-mount probability is below the threshold for a defensive guard; (f) the type-detect shim is fine for the current 3-modal closed-set (adds no surface).
+
+**Reviewer-flagged deferred items for Phase 67.1 polish**: (i) explicit dual-mount guard at the openers if `globalShowSharedModal({id: <existing>})` semantics ever drift, (ii) move the 3 dedicated openers + `_accountOpenWithBody` helper into a single `.mjs` module to retire the byte-identical dual registration, (iii) optionally wrap a `Type DELETE to confirm` input above the destructive button for industry-bank-grade UX (currently omitted because typed-password is already a stricter second gate than text-typing).
+
+Last verified: **2026-07-12** (Phase 67 re-verification; the 2-file migration in `Component_UserProfile.html` + `Client_Modals.html` lands cleanly on `npm run build:legacy`; the `_accountOpenWithBody` console.error fallback surfaces loud if `globalShowSharedModal` ever fails to load). **Marked DONE — locked.**

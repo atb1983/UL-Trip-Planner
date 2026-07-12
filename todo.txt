@@ -10,6 +10,7 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
 
+[FIRST_RUN] Failed to import sample data: Error: RPC Method 'seedCategoryServer' not available on the server runtime
 
 user profile 
   0 Engine Rules 
@@ -36,6 +37,7 @@ saved locations dialog
 - import CSV or export CSV put them under a plugin, add it to the plugin manager option
 - group the quick edit and edit options on the bulk bar with some similar colors and separations 
 
+recommended gear catalog should be visible for any user. it should be part of the mongodb initialization or something like that. we need to explore how to do this
 
  ✏️ Edit Gear Item
    - add the quick edit toggle so we can switch between those dialog
