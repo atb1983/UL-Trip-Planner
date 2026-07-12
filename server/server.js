@@ -1314,83 +1314,46 @@ async function startServer() {
     // the 4 ESM imports above set THEME/CONFIG/etc. on context before
     // src/repositories/GearRepository.mjs is loaded, and the mirror below propagates
     // them to globalThis).
-    const MIGRATED_FILES = [
-      'SavedLocationsPresenter',
-      'LogisticsEvaluator',
-      'loader-tips-content',
-      'PayloadOptimizationService',
-      'FavoritePlacesRepository',
-      'TripLogsRepository',
-      'AstroEventsService',
-      'Component_Inspiration',
-      'NutritionService',
-      'MissionWindowService',
-      'VisualizationService',
-      'TacticalWindowEvaluator',
-      'AstroEventsPresenter',
-      'LunarPhasePresenter',
-      // Phase 20: GearLogicService migrated from classic .js to .mjs.
-      // The .mjs named export `GearLogicService` lands on context +
-      // globalThis via the mirror loop below, and replaces the
-      // previous VM-loaded classic .js version (which read
-      // ServiceRegistry, APP_CONSTANTS, SLEEP_MODE_COMFORT,
-      // GearLogicManagerComponent, ErrorHandler as bare identifiers —
-      // most of those globals are no longer needed by the migrated
-      // code; see src/services/GearLogicService.mjs header for the full rationale).
-      'GearLogicService',
-      // Phase 21a: Global_PDF_Service — single named export, mirrored
-      // onto `context` + `globalThis` by the loop below.
-      'Global_PDF_Service',
-      // Phase 21b: WarningService — 3 named exports (WarningService,
-      // AdviceModules, getTripAdvice) mirrored individually by the
-      // loop below. The 2 module-scoped helpers (resolveColorKey,
-      // getRandomULTip) stay private — they're only used by
-      // WarningService.getTripInsights / getRandomULTip internally.
-      // Phase 24 / PR 2 backend rewires: file renamed
-      // AdviceEngine.mjs → src/services/WarningService.mjs (the file basename now
-      // leads with the dominant exported surface per ARCHITECTURE.md
-      // §10 row 9a). Migration history: see git log --follow -- src/services/WarningService.mjs.
-      'WarningService',
-      // Phase 21c: JournalService — single named export.
-      'JournalService',
-      // Phase 21d: AstroEvaluator — single named export.
-      'AstroEvaluator',
-      // Phase 22: the final 11 server-side .js → .mjs sweep. Per-module
-      // export counts (mirror loop exports each named export onto
-      // `context` + `globalThis` per the Phase 5/6/20/21 pattern):
-      //   1 export: AllGearManagerComponent / ApiKeyManager /
-      //             GearLogicManagerComponent / PluginsPresenter /
-      //             SituationReportPresenter / SituationReportView /
-      //             SkyTimelineUI / WeatherCoordinator
-      //   2 exports: MissionPlanner (`var MissionPlanner` class +
-      //              `function calculateMissionScore`) /
-      //              WeatherProcessingService (data + service; 3
-      //              `_wgear*` helpers kept module-scoped private)
-      //   5 exports: WeatherService (3 classes + MANUAL_TEMP_BUCKETS
-      //               + WeatherInteractor)
-      'AllGearManagerComponent',      // still at project root (not restructured)
-      'ApiKeyManager',                 // still at project root (not restructured)
-    ];
-    // Phase 106 PR-N — post-restructure paths for files that moved into src/
-    const MIGRATED_FILES_SRC = {
-      'GearLogicManagerComponent': 'src/components/GearLogicManagerComponent.mjs',
-      'MissionPlanner':            'src/services/MissionPlanner.mjs',
+    // Phase 106 PR-N — unified path map (name → relative path from project root).
+    // Files still at project root keep bare names; files moved to src/ carry their full subpath.
+    const MIGRATED_FILES_MAP = {
+      // Project-root files (not restructured)
+      'loader-tips-content':       'loader-tips-content.mjs',
+      'Component_Inspiration':     'Component_Inspiration.mjs',
+      'AllGearManagerComponent':   'AllGearManagerComponent.mjs',
+      'ApiKeyManager':             'ApiKeyManager.mjs',
+      // src/presenters/
+      'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
+      'AstroEventsPresenter':      'src/presenters/AstroEventsPresenter.mjs',
+      'LunarPhasePresenter':       'src/presenters/LunarPhasePresenter.mjs',
       'SituationReportPresenter':  'src/presenters/SituationReportPresenter.mjs',
-      'SituationReportView':       'src/views/SituationReportView.mjs',
-      'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
+      // src/services/
+      'LogisticsEvaluator':        'src/services/LogisticsEvaluator.mjs',
+      'PayloadOptimizationService':'src/services/PayloadOptimizationService.mjs',
+      'AstroEventsService':        'src/services/AstroEventsService.mjs',
+      'NutritionService':          'src/services/NutritionService.mjs',
+      'MissionWindowService':      'src/services/MissionWindowService.mjs',
+      'VisualizationService':      'src/services/VisualizationService.mjs',
+      'TacticalWindowEvaluator':   'src/services/TacticalWindowEvaluator.mjs',
+      'GearLogicService':          'src/services/GearLogicService.mjs',
+      'Global_PDF_Service':        'src/services/PdfService.mjs',
+      'WarningService':            'src/services/WarningService.mjs',
+      'JournalService':            'src/services/JournalService.mjs',
+      'AstroEvaluator':            'src/services/AstroEvaluator.mjs',
+      'MissionPlanner':            'src/services/MissionPlanner.mjs',
       'WeatherCoordinator':        'src/services/WeatherCoordinator.mjs',
       'WeatherProcessingService':  'src/services/WeatherProcessingService.mjs',
       'WeatherService':            'src/services/WeatherService.mjs',
+      // src/repositories/
+      'FavoritePlacesRepository':  'src/repositories/FavoritePlacesRepository.mjs',
+      'TripLogsRepository':        'src/repositories/TripLogsRepository.mjs',
+      // src/components/
+      'GearLogicManagerComponent': 'src/components/GearLogicManagerComponent.mjs',
+      // src/views/
+      'SituationReportView':       'src/views/SituationReportView.mjs',
+      'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
     };
-    for (const name of MIGRATED_FILES) {
-      const mod = await import(`../${name}.mjs`);
-      for (const [exp, val] of Object.entries(mod)) {
-        context[exp] = val;     // visible to the VM (classic scripts)
-        globalThis[exp] = val;  // visible to any other .mjs file
-      }
-    }
-    // Phase 106 PR-N — load files that moved into src/ subdirectories
-    for (const [, relPath] of Object.entries(MIGRATED_FILES_SRC)) {
+    for (const [, relPath] of Object.entries(MIGRATED_FILES_MAP)) {
       const mod = await import(`../${relPath}`);
       for (const [exp, val] of Object.entries(mod)) {
         context[exp] = val;
