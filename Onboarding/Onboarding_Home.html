@@ -837,6 +837,16 @@
   </div>
 </div>
 
+<!-- Phase 106 PR-N: Sponsor Slideshow (replaces Phase 103 Recommended
+     Gear Aside). The new Component_SponsorSlideshow.html is a floating
+     rounded-square widget on the right of the dashboard (auto-rotating
+     4 slides, click-to-detail modal, mobile collapsed pill). It replaces
+     the old vertical-list "Recommended for Your Closet" widget (which
+     has been turned into a deprecation shim in
+     Component_RecommendedGearAside.html and is no longer included here).
+     Cross-reference: ARCHITECTURE.md §11.1 Phase 106 PR-N row. -->
+<?!= include('Component_SponsorSlideshow'); ?>
+
 <!-- Phase 103 PR-N: Recommended Gear Aside moved OUTSIDE <div id="dashboard">
      (was line 746, inside the dashboard panel). The widget now sits
      at the page level, below the dashboard panel, so it can span the
@@ -855,7 +865,5 @@
      Theme.mjs / public/styles/theme.css layer for the canonical
      fallbacks). Cross-reference: ARCHITECTURE.md §11.1 Phase 103
      PR-N row. -->
-<?!= include('Component_RecommendedGearAside'); ?>
-
 <?!= include('Component_ApiKeyWarning'); ?>
 <?!= include('Component_LastAdventure'); ?>

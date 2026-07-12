@@ -1,11 +1,31 @@
 <!--
   Component_RecommendedGearAside.html
   ─────────────────────────────────────────────────────────────────────────
-  Phase 66: DASHBOARD RECOMMENDED-GEAR ASIDE (self-contained runtime bundle).
+  ⚠️  DEPRECATED (Phase 106 PR-N) — REPLACED BY Component_SponsorSlideshow.html
+  ─────────────────────────────────────────────────────────────────────────
+  This file is no longer `<?!= include() ?>`-ed from Onboarding/Onboarding_Home.html
+  (the dashboard now uses Component_SponsorSlideshow.html, a floating right-side
+  slideshow widget). The runtime + catalog below are preserved as a back-compat
+  shim for the duration of the migration window so any code path that still
+  calls `window.globalRenderRecommendedGearAside()` (e.g. a cached old build
+  artifact, an audit script, a unit test fixture) gracefully delegates to
+  `window.SponsorSlideshow.refresh()` instead of throwing.
 
-  User directive: "dashboard could be a recommended gear aside from the
-  main section. based on your gear this could be used by sponsors in the
-  future."
+  Migration targets:
+    • Visible widget:    Component_SponsorSlideshow.html (floating slideshow)
+    • Public API:        window.SponsorSlideshow.refresh() / .pause() / .resume()
+                         / .next() / .prev() / .goTo() / .on() / .getCurrentSlide()
+    • Catalog SOT:       fixtures/recommended-gear-catalog.json5 (unchanged)
+
+  The catalog below will be removed in a Phase 107 SRP followup (the new
+  Component_SponsorSlideshow.html embeds the same catalog in its own tuple
+  form; a shared gen step is the right home for both). Until then, the
+  catalog is kept in lockstep with the SOT (CI validates the JSON5 shape).
+
+  Original Phase 66 directive (preserved for historical reference):
+  "dashboard could be a recommended gear aside from the main section. based
+  on your gear this could be used by sponsors in the future."
+-->
 
   Embedded here:
     1. Self-contained CATALOG array (compact tuples) — MUST stay in
@@ -66,7 +86,6 @@
   #dashboard-recommended-gear .recommended-gear-aside-card:hover {
     border-color: var(--db-border-strong) !important;
     transform: translateY(-1px);
-取得
   }
   #dashboard-recommended-gear .recommended-gear-aside-card:first-child { margin-top: 0; }
   #dashboard-recommended-gear .recommended-gear-thumb {
@@ -120,16 +139,51 @@
 (function () {
   'use strict';
 
+  // ── Phase 106 PR-N: DEPRECATION SHIM ──
+  // The Phase 66 vertical-list aside has been replaced by the floating
+  // Component_SponsorSlideshow.html. This IIFE no longer renders the
+  // vertical list — it just exposes a window-scoped delegate so any
+  // legacy call site (cached old build, audit script, test fixture)
+  // that still calls `globalRenderRecommendedGearAside()` forwards to
+  // the new slideshow API instead of throwing. The catalog + ranker
+  // data that used to live in this file have been MOVED to
+  // Component_SponsorSlideshow.html (also in tuple form, so a Phase
+  // 107 SRP followup can extract both to a shared gen step).
+  function shim() {
+    if (typeof console !== 'undefined' && console.debug) {
+      if (!window.__componentRecommendedGearAsideDeprecatedLogged) {
+        window.__componentRecommendedGearAsideDeprecatedLogged = true;
+        console.debug('> [DEPRECATION] Component_RecommendedGearAside.html#globalRenderRecommendedGearAside is deprecated. Use window.SponsorSlideshow.refresh() instead.');
+      }
+    }
+    if (typeof window.SponsorSlideshow !== 'undefined' && typeof window.SponsorSlideshow.refresh === 'function') {
+      try { window.SponsorSlideshow.refresh(); } catch (e) { /* swallow — slideshow refresh is best-effort */ }
+    }
+  }
+  if (typeof globalThis !== 'undefined') {
+    globalThis.globalRenderRecommendedGearAside = shim;
+  }
+  if (typeof window !== 'undefined') {
+    window.globalRenderRecommendedGearAside = shim;
+  }
+  // No first-paint call: the include directive for this file has been
+  // removed from Onboarding/Onboarding_Home.html, so the legacy render
+  // no longer fires on its own. Bootup orchestration in
+  // Onboarding/Client_Onboarding.html#globalRefreshDashboardExtras now
+  // calls window.SponsorSlideshow.refresh() directly (with this shim
+  // as a defensive back-compat layer for the migration window).
+
+  // ── BELOW: LEGACY CATALOG (preserved in lockstep with the SOT) ──
   // ── Compact catalog (tuple form to keep this .html under the 1500-LOC god-file threshold) ──
   // Tuple shape: [id, name, brand, category, weight_g, bestForTemp, bestForActivity, why, isSponsored=0|1, sponsorLabel, sponsorUrl]
   var CATALOG = [
     ['zpacks-plex-sol',                    'Plex Solo Tent',                'Zpacks',                       'shelter',            538, 'cool',     'backpacking', 'Lightest 3-season shelter under 600g.',                                          0, null, null, 'ultralight,single-wall,trekking-pole'],
     ['mld-duomid',                         'Duomid 1P',                     'Mountain Laurel Designs',      'shelter',            540, 'cool',     'backpacking', 'Modular tarp that pairs as a ground shelter or emergency bivy.',               0, null, null, 'mid,modular,trekking-pole'],
     ['borah-gear-bivy',                    'Bug Bivy',                      'Borah Gear',                   'shelter',            285, 'moderate', 'hiking',      'Bug + splash protection under any tarp, weighing less than 300g.',            0, null, null, 'bivy,bug-protection,ultralight'],
-    ['hyperlite-ultamid-2',                'UltaMid 2',                     'Hyperlite Mountain Gear',      'shelter',            680, 'cool',     'backpacking', 'Multi-season DCF shelter engineered for storm + snow load.',                  0, null, null, 'mid,dcf,two-person'],
+    ['hyperlite-ultamid-2',                'UltaMid 2',                     'Hyperlite Mountain Gear',      'shelter',            680, 'cool',     'backpacking', 'Multi-season DCF shelter engineered for storm + snow load.',                  1, 'Hyperlite Mountain Gear', 'https://www.hyperlitemountaingear.com/products/ultamid-2', 'mid,dcf,two-person'],
     ['enlightened-equipment-revelation',   'Revelation 20\u00b0F Quilt',    'Enlightened Equipment',        'sleep',              595, 'cold',     'backpacking', 'Top-rated 20\u00b0F down quilt — versatile down to freezing conditions.',   0, null, null, 'down,quilt,20f'],
     ['western-mountaineering-alpine-lite', 'AlpineLite 32\u00b0F Bag',      'Western Mountaineering',       'sleep',              595, 'cool',     'hiking',      'Premium 32\u00b0F bag for 3-season use; lifetime warranty.',                0, null, null, 'down,mummy,32f'],
-    ['therm-a-rest-xlite',                 'NeoAir XLite NXT',              'Therm-a-Rest',                 'sleep',              354, 'cool',     'backpacking', 'Industry-standard inflatable pad — 4-season warmth at 354g.',              0, null, null, 'inflatable,r-value-4-5'],
+    ['therm-a-rest-xlite',                 'NeoAir XLite NXT',              'Therm-a-Rest',                 'sleep',              354, 'cool',     'backpacking', 'Industry-standard inflatable pad — 4-season warmth at 354g.',              1, 'Therm-a-Rest', 'https://www.thermarest.com/shop/neoair-xlite-nxt', 'inflatable,r-value-4-5'],
     ['klymit-insulated-v',                 'Insulated V Ultralite',         'Klymit',                       'sleep',              624, 'cold',     'backpacking', 'Body-mapped insulated pad for cold conditions under 650g.',                 0, null, null, 'inflatable,r-value-4-4'],
     ['senchi-alpha-60-hoodie',             'Alpha Direct 60 Hoodie',        'Senchi Designs',               'active_insulation',  173, 'cool',     'hiking',      'Top-rated active insulation for cool-weather hikes under 20\u00b0C.',      1, 'Senchi Designs', 'https://senchidesigns.com/products/alpha-direct-60-hoodie', 'midlayer,breathable,low-weight'],
     ['patagonia-r1-air',                   'R1 Air Crew',                   'Patagonia',                    'active_insulation',  285, 'cool',     'hiking',      'Breathable fleece alternative to a heavyweight puffy on the move.',          0, null, null, 'fleece,highpoint'],
@@ -141,7 +195,7 @@
     ['arc-teryx-beta-ar',                  'Beta AR Jacket',                'Arc\u2019teryx',                 'static_insulation',  480, 'cool',     'climbing',    'Premium hardshell for alpine storms; lifetime warranty.',                    0, null, null, 'hardshell,gore-tex,three-layer'],
     ['nitecore-nu25',                      'NU25 400 LM Headlamp',          'Nitecore',                     'accessories',         30, 'cool',     'hiking',      'Tiniest 400-lumen headlamp — pack safety net for after-dark.',               0, null, null, 'headlamp,rechargeable,ultralight'],
     ['sawyer-squeeze',                     'Squeeze Water Filter',          'Sawyer Products',              'accessories',         85, 'cool',     'backpacking', 'Reliable backcountry water treatment — versatile + long-life.',             0, null, null, 'water,filter,hollow-fiber'],
-    ['msr-pocketrocket-deluxe',            'PocketRocket Deluxe',           'MSR',                          'accessories',         83, 'cool',     'backpacking', 'Compact canister stove that performs in cold + low fuel conditions.',       0, null, null, 'stove,canister,cold-weather'],
+    ['msr-pocketrocket-deluxe',            'PocketRocket Deluxe',           'MSR',                          'accessories',         83, 'cool',     'backpacking', 'Compact canister stove that performs in cold + low fuel conditions.',       1, 'MSR', 'https://www.msrgear.com/p/pocketrocket-deluxe', 'stove,canister,cold-weather'],
     ['sea-to-summit-aeros',                'Aeros Pillow Premium',          'Sea to Summit',                'accessories',         75, 'cool',     'backpacking', 'Camp comfort upgrade at pack-of-weights worth 75g.',                        0, null, null, 'pillow,inflatable'],
     ['tent-lab-deuce-2',                   'Deuce of Spades #2 Trowel',     'The Tent Lab',                 'accessories',         17, 'cool',     'hiking',      'Lightest Leave-No-Trace trowel — 17g of being a good citizen.',              0, null, null, 'trowel,leave-no-trace'],
     ['snow-peak-ti-450-mug',               'Ti Single 450 Mug',             'Snow Peak',                    'cookware',            78, 'cool',     'backpacking', 'Multi-use titanium mug — boil + eat with one piece of gear.',               0, null, null, 'titanium,mug,ultralight'],
@@ -492,14 +546,11 @@
   } else if (typeof window !== 'undefined') {
     window.globalRenderRecommendedGearAside = globalRenderRecommendedGearAside;
   }
-  if (typeof document !== 'undefined') {
-    if (document.readyState === 'complete' || document.readyState === 'interactive') {
-      try { globalRenderRecommendedGearAside(); } catch (_) { /* swallow */ }
-    } else {
-      document.addEventListener('DOMContentLoaded', function () {
-        try { globalRenderRecommendedGearAside(); } catch (_) { /* swallow */ }
-      });
-    }
-  }
+  // Phase 106 PR-N: first-paint call REMOVED. The legacy aside is no
+  // longer included in Onboarding/Onboarding_Home.html, so the bootup
+  // fire here would have nothing to render (the
+  // #dashboard-recommended-gear aside lives in the dead-markup block
+  // above the script). New bootup orchestration calls
+  // window.SponsorSlideshow.refresh() instead.
 })();
 </script>

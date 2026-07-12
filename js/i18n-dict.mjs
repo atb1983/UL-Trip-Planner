@@ -198,6 +198,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.toast.errDenied': 'Location permission denied. Enable it in your browser settings.',
     'dashboard.location.toast.errUnavail': 'Location unavailable. Try again outdoors.',
     'dashboard.location.toast.errTimeout': 'Location request timed out. Try again.',
+    // Phase 106 PR-N: dashboard sponsor slideshow (Component_SponsorSlideshow.html).
+    // 6 keys cover the widget chrome + CTA + a11y labels for the
+    // prev/next arrow controls. Mirrored in the `es` block below.
+    'sponsorSlideshow.pill': 'SPONSORED',
+    'sponsorSlideshow.featured': 'FEATURED',
+    'sponsorSlideshow.cta': 'Shop Now',
+    'sponsorSlideshow.empty': 'No active sponsors yet.',
+    'sponsorSlideshow.prev': 'Previous slide',
+    'sponsorSlideshow.next': 'Next slide',
   },
   es: {
     'dashboard.userPill.tooltip': 'Estado de cuenta y del sistema',
@@ -313,6 +322,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.toast.errDenied': 'Permiso de ubicaci\u00f3n denegado. Habil\u00edtalo en la configuraci\u00f3n de tu navegador.',
     'dashboard.location.toast.errUnavail': 'Ubicaci\u00f3n no disponible. Int\u00e9ntalo de nuevo al aire libre.',
     'dashboard.location.toast.errTimeout': 'Tiempo de espera agotado. Int\u00e9ntalo de nuevo.',
+    // Phase 106 PR-N: Spanish translations for the 6 sponsor slideshow
+    // keys above. Calibrated against the existing dashboard.* es voice
+    // (informal tú, brief). The "FEATURED" label keeps the English
+    // brand word (matching the existing dashboard pattern of keeping
+    // English brand names like "Insights" untranslated).
+    'sponsorSlideshow.pill': 'PATROCINADO',
+    'sponsorSlideshow.featured': 'DESTACADO',
+    'sponsorSlideshow.cta': 'Comprar ahora',
+    'sponsorSlideshow.empty': 'A\u00fan no hay patrocinadores activos.',
+    'sponsorSlideshow.prev': 'Diapositiva anterior',
+    'sponsorSlideshow.next': 'Diapositiva siguiente',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

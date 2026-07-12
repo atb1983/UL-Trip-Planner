@@ -1131,17 +1131,69 @@
       // handoffs after the async fetch completes. Required by the tier
       // switch handler so it can call .focus() on the freshly-mounted
       // prefMain after the soft refresh has wired its event handlers.
-      return Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+      //
+      // Phase 107 PR-N: Pro-user "Loading plugin configurations…" hang
+      // guard. The .then body runs SYNCHRONOUSLY after the await; if
+      // renderSectionPanels throws (a Pro-only render path hitting an
+      // unexpected shape from the server, e.g. tiers as an array), the
+      // throw becomes an unhandled Promise rejection, the loading
+      // placeholder stays mounted, and the user sees an infinite spinner
+      // with no diagnostics. Wrapping the body in try/catch + adding a
+      // .catch handler swaps the placeholder for a visible error chip
+      // + toast so the user gets actionable feedback instead of a
+      // frozen modal. The catch is intentionally narrow — the tiers +
+      // apiKeys already resolve to safe defaults upstream, so the only
+      // realistic throw site is the render pass.
+      //
+      // _showPrefsError(err) is the shared fallback for both catch paths
+      // (render throw inside the .then body, fetch throw from the outer
+      // Promise.all). It writes the error chip into [data-pref-content],
+      // wires the inline Retry button to re-invoke loadContent(), and
+      // surfaces a toast. Centralised so the two catch sites don't drift
+      // (chip styling, toast copy, retry wiring) on future edits.
+      const _showPrefsError = (err) => {
+        const msg = (err && err.message) || 'Unknown error';
         const content = document.querySelector('[data-pref-content]');
-        const root = document.querySelector('[data-pref-root]');
-        if (content && root) {
-          content.innerHTML = renderSectionPanels(tiers, userApiKeys);
-          const main = document.querySelector('[data-pref-main]');
-          if (main) main.scrollTop = 0;
-          requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+        if (content) {
+          content.innerHTML = '<div style="text-align: center; padding: 60px 20px; color: #ff7675;">'
+            + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
+            + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
+            + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
+            + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+            + '</div>';
+          const retry = content.querySelector('[data-pref-retry]');
+          if (retry) retry.addEventListener('click', () => loadContent());
         }
-        return { tiers, userApiKeys };
-      });
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Failed to load preferences. See console for details.', 'error');
+        }
+      };
+
+      return Promise.all([fetchPluginTiers(), fetchUserApiKeys()])
+        .then(([tiers, userApiKeys]) => {
+          try {
+            const content = document.querySelector('[data-pref-content]');
+            const root = document.querySelector('[data-pref-root]');
+            if (content && root) {
+              content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+              const main = document.querySelector('[data-pref-main]');
+              if (main) main.scrollTop = 0;
+              requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+            }
+          } catch (renderErr) {
+            console.error('[PREFS] loadContent render failed:', renderErr);
+            _showPrefsError(renderErr);
+          }
+          return { tiers, userApiKeys };
+        })
+        .catch(fetchErr => {
+          // fetchPluginTiers/fetchUserApiKeys are both .catch-guarded
+          // upstream, so this only fires if the Promise.all itself
+          // misbehaves (e.g. a third-party monkey-patch throws).
+          // Same diagnostic pattern as the render catch above.
+          console.error('[PREFS] loadContent fetch failed:', fetchErr);
+          _showPrefsError(fetchErr);
+        });
     }
 
     // ── Initial mount ──────────────────────────────────────────────────────

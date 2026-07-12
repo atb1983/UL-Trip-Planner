@@ -187,7 +187,7 @@ function applySelectedPreset() {
 // window.globalGetAllPlugins() (defined in Component_PluginsManager.html)
 // so adding a plugin to the catalog automatically surfaces it here.
 const PRESET_INFO_POPOVER_STYLES = {
-  popover: 'position: absolute; var(--z-floating-tooltip, 100080); /* Phase 53c */ background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
+  popover: 'position: absolute; z-index: var(--z-floating-tooltip, 100080); /* Phase 53c — sit ABOVE the shared-modal stack (100040+) so the popover is visible when opened from inside the welcome dialog. The `z-index:` property name was missing in the original Phase 53c change — `var(...)` is a value, not a property, so the browser silently dropped the declaration and the popover rendered behind the welcome dialog. */ background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
   header: 'padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;',
   // white-space: nowrap + overflow: hidden + text-overflow: ellipsis keeps
   // the title on a single row even when the popover is narrow. `min-width: 0`
