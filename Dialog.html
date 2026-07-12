@@ -732,17 +732,109 @@
     }
   </script>
 
-  <!-- Floating Buy Me a Coffee button (bottom-right corner) -->
-  <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
-    style="position: fixed; bottom: 15px; right: 15px; z-index: 9999; opacity: 0.35; transition: opacity 0.3s ease, transform 0.3s ease; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
-  </a>
+  <!-- Phase 54 ✅ REUSABLE SUPPORT STRIPE — Buy Me a Coffee + Language badge
+       Wrapped in a single fixed-position cluster so both widgets share the
+       same bottom-right corner with consistent spacing. The .lang-badge
+       clusters with #floating-bmc-widget on every other page too (Auth/Landing)
+       via matching class names — see Component_SupportStripe contract below. -->
+  <div class="floating-support-cluster" data-support-stripe="bmc+lang">
+    <a href="https://www.buymeacoffee.com/atb1983" target="_blank" id="floating-bmc-widget"
+      class="bmc-badge">
+    </a>
+    <button type="button" id="floating-lang-badge" class="lang-badge"
+      data-locale-target="toggle"
+      data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
+      <span aria-hidden="true">🌐</span>
+      <span data-i18n="locale.current">English</span> <span class="lang-badge-divider">|</span> <span data-i18n="locale.target">Español</span>
+    </button>
+  </div>
   <style>
+    /* The cluster IS the fixed-position container so the BMC + lang badge
+       share the same corner + z-index without stacking-pixel-races. */
+    .floating-support-cluster {
+      position: fixed;
+      bottom: 15px;
+      right: 15px;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    /* CANONICAL support-pill style: shared by #floating-bmc-widget +
+       .lang-badge. Class-only (no inline styles) — matches the project
+       pattern on Landing.html's .nav-lang-badge + .bmc-badge + the Auth
+       pages' .auth-pill.* family. WCAG 2.5.5 tap-target: min-height 44px
+       + 8px vertical padding (AGENTS.md §17.1 row 7). */
+    #floating-bmc-widget,
+    .lang-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 14px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      backdrop-filter: blur(4px);
+      color: var(--color-text, #fff);
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+    }
+    /* BMC has a slightly subtler default opacity than the lang-badge so
+       it reads as "support CTA you don't need every session", while the
+       lang-badge reads as "sometimes-useful toggle you may need often". */
+    #floating-bmc-widget { opacity: 0.35; }
+    .lang-badge { opacity: 0.85; }
+    /* Hover: gentle lift + accent border so the surface reads interactive.
+       The BMC keeps its yellow-tint (rgba(255,221,0,...)) to reinforce the
+       "coffee/support" semantics; the lang-badge uses blue (rgba(96,165,250))
+       to reinforce the "switch config / language" semantics. */
     #floating-bmc-widget:hover {
       opacity: 0.95 !important;
       transform: translateY(-2px);
       border-color: rgba(255, 221, 0, 0.4);
       background: rgba(17, 25, 40, 0.85);
     }
+    .lang-badge:hover {
+      opacity: 1 !important;
+      transform: translateY(-2px);
+      border-color: rgba(96, 165, 250, 0.55);
+      background: rgba(17, 25, 40, 0.95);
+    }
+    /* Keyboard focus ring (WCAG 2.4.7): same accent as the lang-badge
+       hover so mouse + keyboard users see the same affordance. Mirrors
+       the :focus-visible rule on .nav-lang-badge in Landing.html + the
+       Auth pages' universal :focus-visible ring on .auth-pill. */
+    .lang-badge:focus-visible {
+      outline: 2px solid rgba(96, 165, 250, 0.75);
+      outline-offset: 2px;
+      transform: translateY(-2px);
+      border-color: rgba(96, 165, 250, 0.7);
+      background: rgba(17, 25, 40, 0.95);
+    }
+    /* Pipe separator visual: dimmed so the current locale reads as the
+       active state and the target reads as the affordance. */
+    .lang-badge-divider {
+      opacity: 0.55;
+      margin: 0 2px;
+    }
+    /* Honour reduced-motion: disable the transition (matches the existing
+       Dialog.html global rule on Dialog-included fragments). */
+    @media (prefers-reduced-motion: reduce) {
+      #floating-bmc-widget,
+      .lang-badge { transition: none !important; }
+    }
+    /* Phase 54 collision fix: Onboarding_Home.html renders its own
+       #bmc-corner-btn at fixed bottom-right (because Onboarding/* are
+       GAS-included into Dialog.html — the file is rendered alongside the
+       SPA). Without this override, both BMC anchors stack at the same
+       corner/z-index and scroll-flash. Hide the duplicate; Dialog.html's
+       new .floating-support-cluster host owns the BMC display surface.
+       Onboarding_Home's `#bmc-corner-btn` is now redundant (Phase 54 §17.4
+       cleanup listed in followups: prune the dead anchor entirely). */
+    #bmc-corner-btn { display: none !important; }
   </style>
   <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
        Re-binds window.X IF the canonical script failed to load (mid-script syntax
@@ -800,25 +892,23 @@
        Onboarding_Home.html hooks changes, the `en` dict below
        must change in lockstep. -->
   <script type="module">
-    import { applyI18nBridge } from '/js/i18n-bridge.mjs';
-    const TD_ATTR_BRIDGE_DICT = {
-      en: {
-        'dashboard.userPill.tooltip': 'Account & System Status',
-        'dashboard.userPill.ariaLabel': 'Account & System Status',
-        'dashboard.statusBadge.location': 'Home location status',
-        'dashboard.statusBadge.connection': 'Server connection status',
-        'dashboard.title': 'TRIP DASHBOARD',
-        'dashboard.subtext': 'Your next adventure, planned.',
-      },
-      es: {
-        'dashboard.userPill.tooltip': 'Estado de cuenta y del sistema',
-        'dashboard.userPill.ariaLabel': 'Estado de cuenta y del sistema',
-        'dashboard.statusBadge.location': 'Estado de la ubicación',
-        'dashboard.statusBadge.connection': 'Estado de la conexión',
-        'dashboard.title': 'PANEL DE VIAJE',
-        'dashboard.subtext': 'Tu próxima aventura, planificada.',
-      },
-    };
+    import { applyI18nBridge, lookupKey } from '/js/i18n-bridge.mjs';
+    import TD_ATTR_BRIDGE_DICT from '/js/i18n-dict.mjs';
+    // COORDINATION CONTRACT for the live textContent-walker PR (Phase 53d):
+    // the dict imported above (`TD_ATTR_BRIDGE_DICT` from js/i18n-dict.mjs)
+    // is now LIVE — both attribute hooks
+    // (data-i18n-title / data-i18n-aria-label / data-i18n-placeholder /
+    // data-i18n-alt) AND plain [data-i18n] textContent resolve to the active
+    // locale at DOMContentLoaded + each dynamic content injection (modal
+    // mount, preset mode switch, preset info popover). The {count} /
+    // {proCount} placeholders on 2 popover subtitles interpolate from
+    // el.dataset.count / el.dataset.proCount — the source in
+    // Onboarding_Welcome.html bakes these into data-* attrs. The t(key, vars)
+    // convention from the auth pages' i18n helper
+    // (Landing.html + Auth/{Login,ForgotPassword,ResetPassword}.html) is the
+    // model. See js/i18n-bridge.mjs::applyI18nBridge for the walker
+    // implementation + the missing-key guard.
+    // ── i18n dict extracted to /js/i18n-dict.mjs in Phase 57 (import above).
     function tdGetLocale() {
       try {
         const saved = localStorage.getItem('td_locale');
@@ -826,8 +916,45 @@
       } catch (_) { /* localStorage may be unavailable */ }
       return 'en';
     }
-    document.addEventListener('DOMContentLoaded', () => {
+    // Phase 53d: window-level helpers so Onboarding_Welcome.html can (a)
+    // resolve modal titles BEFORE calling globalShowSharedModal (the
+    // shared-modal renders the title synchronously, so we want it in
+    // Spanish at mount-time, not via a re-walk pass) and (b) re-walk the
+    // document after each dynamic content injection (preset mode switch
+    // reassigns optionsContainer.innerHTML, globalShowPresetInfo
+    // appendChilds the popover to document.body).
+    //
+    // Both are cheap (lookupKey is a single Object access; the re-walk is
+    // a querySelectorAll + per-node attribute set). They short-circuit
+    // silently when the module failed to load (e.g. legacy build skipped
+    // the type=module script), so the wizard degrades to English.
+    window.globalT = function (key) {
+      return lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    };
+    window.globalReapplyI18n = function () {
       applyI18nBridge(document, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      window.globalReapplyI18n();
+    });
+
+    // Phase 54 ✅ Language badge click handler — toggles localStorage.td_locale
+    // between 'en' and 'es' on every button matching [data-locale-target="toggle"].
+    // The Dialog.html i18n walker already exposed a DOMContentLoaded re-walk
+    // above; clicking the badge re-runs the walker synchronously after the
+    // localStorage flip so the user sees a Spanish-rendered DOM immediately.
+    // No reload needed: the walker handles every [data-i18n] / [data-i18n-*]
+    // attr in document (including the user's own badge via its own
+    // data-i18n-aria-label). Hardcoded English strings in Onboarding/Home and
+    // Onboarding/Spotlight (which lack data-i18n attrs) won't translate —
+    // that's a §17.4 migration item, not a Phase 54 scope concern.
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-locale-target="toggle"]');
+      if (!btn) return;
+      const current = tdGetLocale();
+      const next = current === 'es' ? 'en' : 'es';
+      try { localStorage.setItem('td_locale', next); } catch (_) { /* localStorage may be unavailable */ }
+      window.globalReapplyI18n();
     });
   </script>
 </body>

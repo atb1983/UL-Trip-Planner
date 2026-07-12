@@ -1513,6 +1513,47 @@
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
     }
+    /* ── Phase 54 ✅ REUSABLE LANGUAGE BADGE — matches the bmc-badge + sponsor-badge
+         pill pattern in the nav-actions cluster. Distinct color (cyan-blue,
+         semantic of "system language toggle") so it doesn't compete with the
+         yellow BMC pill or the blue sponsor pill. 12px tap-target padding is
+         above the 8px §17.1 row 7 minimum. The pipe divider is dimmed (60% opacity)
+         so the current locale reads as the active state and the target reads
+         as the affordance. Click handler is delegated from a single
+         document-level listener (see script tag below) so every
+         [data-locale-target="toggle"] element on the page — this badge AND
+         the existing footer locale-switch — share one code path. */
+    .nav-lang-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.15) 0%, rgba(52, 152, 219, 0.1) 100%);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      color: #93c5fd;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+    .nav-lang-badge:hover {
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.28) 0%, rgba(52, 152, 219, 0.22) 100%);
+      border-color: rgba(96, 165, 250, 0.6);
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(96, 165, 250, 0.25);
+    }
+    .nav-lang-badge:focus-visible {
+      outline: 2px solid rgba(96, 165, 250, 0.65);
+      outline-offset: 2px;
+    }
+    .nav-lang-badge-divider {
+      opacity: 0.6;
+      margin: 0 2px;
+    }
     /* ── Locale switcher ── */
     .locale-switch {
       display: inline-flex;
@@ -1628,6 +1669,19 @@
           <span aria-hidden="true">💼</span>
           <span data-i18n="sponsors.badge">Sponsor Us</span>
         </a>
+        <!-- Phase 54 ✅ REUSABLE LANGUAGE BADGE — sits next to the BMC + sponsor
+             badges in every page's nav-actions / auth-banner-right / floating
+             cluster. Uses the same data-locale-target="toggle" click delegation
+             as the footer locale-switch button on Landing itself (the
+             delegated listener is registered below in the inline <script>).
+             The labels re-read because we render `locale.current | locale.target`
+             as a literal pipe so the user sees the toggle target at a glance;
+             both halves update on every i18n.apply() walk. -->
+        <button type="button" class="nav-lang-badge" data-locale-target="toggle"
+          data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
+          <span aria-hidden="true">🌐</span>
+          <span data-i18n="locale.current">English</span> <span class="nav-lang-badge-divider">|</span> <span data-i18n="locale.target">Español</span>
+        </button>
         <a href="/login.html" class="btn btn-text" data-i18n="nav.login">Login</a>
         <a href="/login.html?mode=register" class="btn btn-primary" data-i18n="nav.getStarted">Get Started</a>
       </div>

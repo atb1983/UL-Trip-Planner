@@ -78,27 +78,158 @@
    */
 
 
+  // Phase 55 ✅ MIGRATED — legacy static overlay `#global-menu-overlay`
+  // (Dialog.html PR-N7 chrome, z-index 10002 + manual `hidden` toggle)
+  // is now routed through the canonical shared-modal subsystem
+  // (`globalShowSharedModal({id:'smc-system-menu', ...})`,
+  // z-index 100040 + focus-trap + backdrop click + ESC LIFO + stack
+  // badge affordances). The body content lives in a `<template
+  // id="system-menu-body">` in Component_SystemOptions.html — the
+  // shared-modal core clones it into the live DOM on every open, so
+  // stable IDs like `#menu-user-info`, `#menu-planner-section`, etc.
+  // resolve inside the mounted `#smc-system-menu` subtree (the
+  // existing user-info wiring + plugin-visibility wiring target
+  // `#smc-system-menu` directly now — see
+  // Component_PluginsManager.html:globalApplyPlugins +
+  // `_refreshSystemMenuUserInfo` below). Same external signature
+  // (`globalToggleGlobalMenu(event)`) so the 6 existing caller
+  // sites (Component_SetupHeader:18/22, Component_MainHeader:18/22,
+  // Onboarding/Onboarding_Home:458, Component_MapView:1182-83,
+  // Component_UserProfile:8, Client_Modals.html:globalHandleMenuAction
+  // + Client_Modals:globalOpenProfileModal) work without change.
   function globalToggleGlobalMenu(event) {
     if (event) event.stopPropagation();
-    const overlay = document.getElementById('global-menu-overlay');
-    if (overlay) {
-      const isOpening = overlay.classList.contains('hidden');
-      overlay.classList.toggle('hidden');
-      if (isOpening) {
-        if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
-        window.updateStorageUsageIndicator();
-        // Phase 12: removed `window.globalRefreshExcelStatus()` — the
-        // read-only Excel fallback status display in the menu footer
-        // was retired alongside the `getExcelSyncStatus` RPC.
-      }
+    if (typeof event === 'object' && event !== null) {
+      try { event.stopPropagation(); } catch (_) { /* synthetic-event fallback */ }
     }
+    const stack = window.__sharedModalStack || [];
+    const isOpen = stack.indexOf('smc-system-menu') >= 0;
+    if (isOpen) {
+      // Close path: id-based shared-modal close. Idempotent — a no-op if
+      // the modal is already gone.
+      if (typeof globalCloseSharedModal === 'function') {
+        globalCloseSharedModal('smc-system-menu');
+      }
+      return;
+    }
+    // Open path: short-circuit when the shared-modal core can't be loaded
+    // (network failure, dev-tools short-circuit). Phase 5c keeps the entire
+    // app using just the #webapp-modal-overlay fallback for the 2-3 callers
+    // that still need it (smc-server-error + smc-gear-loadout + smc-mission-
+    // deployed retain the legacy path). The system menu has no such
+    // fallback because every call path here is the new shared-modal.
+    if (typeof globalShowSharedModal !== 'function') {
+      console.warn('[system-menu] globalShowSharedModal unavailable; aborting open.');
+      return;
+    }
+    // Phase 55 fix — call plugin visibility AFTER the mount clones the
+    // template into the live DOM. Calling these pre-mount was a no-op for
+    // the menu body: `globalApplyPlugins` -> `updateMenuSectionVisibility`
+    // (Component_PluginsManager.html) does `document.getElementById('menu-
+    // planner-section' | 'menu-inventory-section' | 'menu-environment-
+    // section')`, but those elements only exist INSIDE the freshly-cloned
+    // template subtree. Pre-Phase 55 they were always in DOM (the legacy
+    // overlay was always mounted); the migration broke the timing
+    // guarantee so every first-open started with stale visibility
+    // (everything default-visible until a downstream `globalApplyPlugins`
+    // ping re-ran after mount). Post-mount order fixes both the open
+    // path AND the re-render path (since the menu IS open here, the
+    // lookup ladder in `globalApplyPlugins` that targets
+    // `#smc-system-menu` resolves non-null and re-applies the localStorage
+    // visibility state across every menu section).
+    //
+    // Phase 12: removed `window.globalRefreshExcelStatus()` — the
+    // read-only Excel fallback status display in the menu footer
+    // was retired alongside the `getExcelSyncStatus` RPC.
+    const overlay = globalShowSharedModal({
+      id: 'smc-system-menu',
+      icon: '🛠️',
+      title: 'SYSTEM OPTIONS',
+      bodyHtml: _buildSystemMenuBodyHtml()
+    });
+    // Inject the live user identity into the freshly-cloned subtree.
+    // This one call covers the user-info card + the developer-section
+    // display gate. A second call arrives from globalUpdateUserInfo
+    // whenever /api/auth/check resolves — it overwrites the same
+    // cells with the latest server-truth values while the menu is
+    // still open.
+    _refreshSystemMenuUserInfo(overlay);
+    // Phase 55: visibility/state calls post-mount (fixes the "first open
+    // shows everything visible regardless of localStorage state" bug —
+    // see comment block above). Order matters: userInfo first (text-only
+    // writes), then visibility (style.display writes), so the two don't
+    // race on the same DOM update tick.
+    if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
+    if (typeof window.updateStorageUsageIndicator === 'function') window.updateStorageUsageIndicator();
   }
   window.globalToggleGlobalMenu = globalToggleGlobalMenu;
 
+  // Phase 55: Clone the menu body from `<template id="system-menu-body">`
+  // in Component_SystemOptions.html and return the cloned subtree as a
+  // string suitable for `globalShowSharedModal({bodyHtml: ...})`. The
+  // clone preserves every stable ID (`#menu-user-info` / `#menu-user-
+  // avatar` / `#menu-user-name` / `#menu-user-email` / `#menu-planner-
+  // section` / `#menu-inventory-section` / `#menu-environment-section`
+  // / `#menu-admin-section`) so downstream wiring
+  // (`_refreshSystemMenuUserInfo` + `globalApplyPlugins` menu-visibility
+  // loop) still resolves against the canonical selectors. The
+  // `wrap` div is needed because template-cloned DocumentFragments can't
+  // be HTML-stringified directly — appending to an inert div + reading
+  // innerHTML is the standard transformation.
+  function _buildSystemMenuBodyHtml() {
+    const tpl = document.getElementById('system-menu-body');
+    if (!tpl) {
+      console.warn('[system-menu] missing template id="system-menu-body"; menu body will be empty.');
+      return '';
+    }
+    const wrap = document.createElement('div');
+    wrap.appendChild(tpl.content.cloneNode(true));
+    return wrap.innerHTML;
+  }
+
+  // Phase 55: Reflect the cached `window.__userIdentity` (set by
+  // globalUpdateUserInfo after /api/auth/check) into the live
+  // `#smc-system-menu` subtree. Safe to call when no menu is open
+  // (no-op early return). textContent writes (vs innerHTML) preserve
+  // the XSS-safe-by-spec invariant — user-supplied displayName +
+  // email flow as text, never as HTML. Idempotent: re-running with
+  // the same identity is a no-op, so globalUpdateUserInfo can call
+  // this after every successful /api/auth/check without damage.
+  function _refreshSystemMenuUserInfo(openOverlay) {
+    if (!openOverlay) return;
+    const id = (typeof window.__userIdentity === 'object' && window.__userIdentity) || {};
+    const ui = openOverlay.querySelector('#menu-user-info');
+    const avatar = openOverlay.querySelector('#menu-user-avatar');
+    const name = openOverlay.querySelector('#menu-user-name');
+    const email = openOverlay.querySelector('#menu-user-email');
+    const adminSec = openOverlay.querySelector('#menu-admin-section');
+    // Show the user-info card only when we have a real identity; avoid a
+    // brief flash of "User / user@example.com" placeholder text during
+    // cold boot before /api/auth/check resolves.
+    if (ui) ui.style.display = id.displayName ? 'block' : 'none';
+    if (avatar) avatar.textContent = (id.initial || (id.displayName ? id.displayName.charAt(0).toUpperCase() : 'U'));
+    if (name) name.textContent = id.displayName || 'User';
+    if (email) email.textContent = id.email || '';
+    if (adminSec) {
+      const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+      adminSec.style.display = isDev ? 'block' : 'none';
+    }
+  }
+
+  // Phase 55: close path uses the shared-modal stack index check
+  // (stack-derived id-based close). The switch still dispatches
+  // synchronously after — most actions open a *new* shared-modal on
+  // top, and the shared-modal core's z-index derivation
+  // (100040 + stackIndex) handles layering correctly without an
+  // explicit setTimeout. The two action paths that DON'T open a
+  // shared-modal ('bmc' window.open in new tab, 'logout' location-
+  // href navigation, 'reset' cache-then-logout) just need the menu
+  // to disappear, which is what the close above accomplishes; no
+  // latency trade-off for those callers.
   function globalHandleMenuAction(action) {
-    const menu = document.getElementById('global-menu-overlay');
-    if (menu && !menu.classList.contains('hidden')) {
-      globalToggleGlobalMenu();
+    const stack = window.__sharedModalStack || [];
+    if (stack.indexOf('smc-system-menu') >= 0 && typeof globalCloseSharedModal === 'function') {
+      globalCloseSharedModal('smc-system-menu');
     }
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
@@ -1222,22 +1353,16 @@
           const mainGear = document.getElementById('main-header-gear');
           if (mainGear) mainGear.style.display = 'none';
 
-          // Update system options menu user info
-          const menuUserInfo = document.getElementById('menu-user-info');
-          const menuUserAvatar = document.getElementById('menu-user-avatar');
-          const menuUserName = document.getElementById('menu-user-name');
-          const menuUserEmail = document.getElementById('menu-user-email');
-
-          if (menuUserInfo) {
-            menuUserInfo.style.display = 'block';
-            if (menuUserAvatar) menuUserAvatar.textContent = initial;
-            if (menuUserName) menuUserName.textContent = user.displayName || user.username || 'User';
-            if (menuUserEmail) menuUserEmail.textContent = user.email || '';
-          }
-          const adminSec = document.getElementById('menu-admin-section');
-          if (adminSec) {
-            adminSec.style.display = user.isDeveloper ? 'block' : 'none';
-          }
+          // Phase 55: the static `#menu-user-info` / `#menu-user-avatar` /
+          // `#menu-user-name` / `#menu-user-email` / `#menu-admin-section`
+          // elements no longer exist (their markup is inside `<template
+          // id="system-menu-body">` and only resolves inside the open
+          // `#smc-system-menu` subtree). Forward the fresh identity to
+          // `_refreshSystemMenuUserInfo`, which writes into the open
+          // modal when mounted and is a no-op when the modal is closed.
+          // The next menu open picks up the latest identity via the same
+          // helper, called from `globalToggleGlobalMenu`'s open path.
+          _refreshSystemMenuUserInfo(document.getElementById('smc-system-menu'));
 
           // Apply avatar settings
           window.globalUpdateUserAvatar();
@@ -1325,10 +1450,18 @@
   };
 
   async function globalOpenProfileModal() {
-    globalToggleGlobalMenu();
-
-    const userName = document.getElementById('menu-user-name')?.textContent || 'User';
-    const userEmail = document.getElementById('menu-user-email')?.textContent || '';
+    // Phase 55: `globalToggleGlobalMenu()` (re-closes the open menu via
+    // shared-modal id-close) runs the same as before — but reading user
+    // name/email from the menu DOM is no longer reliable because the
+    // menu's content is now inside a cloned template subtree that the
+    // close above detaches. Switch the source-of-truth to the canonical
+    // `window.__userIdentity` cache (populated upstream by
+    // globalUpdateUserInfo after every /api/auth/check), with a
+    // UI fallback to the placeholder strings.
+    if (typeof globalToggleGlobalMenu === 'function') globalToggleGlobalMenu();
+    const _ui = (typeof window.__userIdentity === 'object' && window.__userIdentity) || {};
+    const userName = _ui.displayName || 'User';
+    const userEmail = _ui.email || '';
 
     // Fetch verification status from /api/auth/check
     let isEmailVerified = true;

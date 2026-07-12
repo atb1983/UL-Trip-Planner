@@ -100,6 +100,41 @@ export function applyI18nBridge(doc, dict, locale) {
       }
     });
   });
+
+  // ─── 2. textContent walker (Phase 53d) ─────────────────────────────────
+  // Walks plain `[data-i18n]` textContent nodes (NOT the 4 attribute hooks
+  // above — those use a different selector pattern). textContent is safe here
+  // because every data-i18n node in the codebase wraps text-only content
+  // (the emoji/icon attrs sit in a sibling `<span aria-hidden="true">`).
+  //
+  // Vars interpolation: dict values can include `{name}` placeholders that
+  // get substituted from `el.dataset.name` if present. Used by the
+  // preset-info popover subtitles (`{count}` ← `data-count`, `{proCount}`
+  // ← `data-pro-count`). See the COORDINATION CONTRACT comment on
+  // TD_ATTR_BRIDGE_DICT in Dialog.html for the design rationale.
+  //
+  // Missing-key guard mirrors the attribute path: `v === key` means no
+  // translation in either locale — textContent stays as the original
+  // English fallback (the literal key being the last-resort fallback).
+  const textNodes = (typeof doc.querySelectorAll === 'function')
+    ? doc.querySelectorAll('[data-i18n]')
+    : [];
+  textNodes.forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    let v = lookupKey(key, dict, locale);
+    if (v && typeof v === 'string' && v !== key) {
+      // Interpolate {varName} placeholders from el.dataset. Skips unknown
+      // keys (leaves the literal `{varName}` in place so a typo is visible).
+      if (v.indexOf('{') !== -1) {
+        v = v.replace(/\{(\w+)\}/g, function (match, name) {
+          return el.dataset && el.dataset[name] !== undefined
+            ? el.dataset[name]
+            : match;
+        });
+      }
+      el.textContent = v;
+    }
+  });
 }
 
 export { lookupKey };

@@ -1,47 +1,5 @@
 <script>
-/**
- * Component_CrewQuickEditor.html
- * Handles the UI and logic for the Adventure Team roster and biometrics.
- */
 
-// Avatar asset URLs are no longer hardcoded inline. The canonical roster
-// lives at `fixtures/avatar-assets.json5` (validated by
-// `fixtures/avatar-assets.schema.json` via `npm run validate-config`). At
-// build time, `server/build-legacy-pipeline.js → inlineAvatarAssetsConfig`
-// inlines three <script> tags before </head>:
-//
-//   <script>window.AVATAR_ASSETS    = { explorers: [{url,label},...], dogs: [...] };</script>
-//   <script>window._EXPLORER_IMAGES = window.AVATAR_ASSETS.explorers.map(e => e.url);</script>
-//   <script>window._DOG_IMAGES      = window.AVATAR_ASSETS.dogs.map(d => d.url);</script>
-//
-// All consumer call sites below (`window._EXPLORER_IMAGES[idx % length]`,
-// `window._DOG_IMAGES[idx % length]`, random-pick helpers) keep working
-// unchanged via the derived flat-URL globals.
-
-/**
- * Reflect the latest render in the legacy hidden #modal-body into the
- * live shared-modal surface so users see every crew state change.
- *
- * Phase 51 PR-N11: legacy `_renderCrewModalContent()` writes its HTML
- * into `document.getElementById('modal-body').innerHTML` (a DOM leftover
- * from the pre-shared-modal era). The live surface is in
- * `#smc-crew-quick-editor .smc-body`. Re-calling globalShowSharedModal
- * with the same stable id tears down the prior overlay and rebuilds
- * identically (the shared-modal core's `prior.remove()` + identical-
- * remount contract). This re-fires the card scale-in animation on
- * every setter action -- a known tradeoff for v1; the future
- * `inPlace: true` body-swap option on globalShowSharedModal will
- * eliminate it.
- *
- * The stack pre-splice (below) keeps the modal-stack depth at exactly 1
- * per setter call regardless of what the prune helper does internally;
- * the post-swap re-query (below) restores scroll position on the new
- * body because the captured pre-swap reference gets detached by
- * `prior.remove()` inside the shared-modal core.
- *
- * Safe to call from any setter: if the modal isn't open the overlay
- * has been pruned by globalCloseTopmostModal and we bail silently.
- */
 window._syncCrewBodyToSharedModal = function() {
   const overlay = document.getElementById('smc-crew-quick-editor');
   // Modal closed -> overlay pruned by globalCloseTopmostModal.

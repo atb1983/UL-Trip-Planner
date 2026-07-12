@@ -80,45 +80,53 @@ window.globalSetPresetMode = function(mode) {
   const optionsContainer = document.getElementById('preset-options-container');
   if (optionsContainer) {
     if (mode === 'basic') {
+      // Phase 53d: <span data-i18n> wrappers + the re-walk call at the
+      // bottom of this function (window.globalReapplyI18n) jointly
+      // translate the live locale. The walker reads el.dataset for
+      // {count} / {proCount} interpolation on popover subtitles; this
+      // branch uses no placeholders, so just the static texts.
       optionsContainer.innerHTML = `
-          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">The basic workspace will be configured and recommended gear setup will be automatically imported.</p>
-          <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-            Continue
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;"><span data-i18n="onboarding.welcome.basic.options.desc">The basic workspace will be configured and recommended gear setup will be automatically imported.</span></p>            <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+            <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
           </button>
         `;
       document.getElementById('begin-setup-btn').addEventListener('click', () => {
         handleStartImport();
       });
     } else {
+      // Phase 53d: <span data-i18n> wrappers + the re-walk call at the
+      // bottom of this function (window.globalReapplyI18n) jointly
+      // translate the live locale.
       optionsContainer.innerHTML = `
-          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;">Choose how you want to initialize your gear repository for the Pro workspace preset:</p>
+          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;"><span data-i18n="onboarding.welcome.pro.options.desc">Choose how you want to initialize your gear repository for the Pro workspace preset:</span></p>
           <div style="display: flex; flex-direction: column; gap: 10px;">
-            <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;">
-              📥 Import Recommended Data
+            <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+              <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.pro.options.importCta">Import Recommended Data</span>
             </button>
-            <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s;">
-              ✨ Start with a Blank Database
+            <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 15px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+              <span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.pro.options.scratchCta">Start with a Blank Database</span>
             </button>
           </div>
         `;
       document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
         handleStartImport();
       });
-      document.getElementById('pro-scratch-btn').addEventListener('click', () => {
-        console.log("> [FIRST_RUN] Pro user starting from scratch.");
-        applySelectedPreset();
-        globalCloseTopmostModal();
-        localStorage.setItem('has_seen_welcome_message', 'true');
-        // No mission to refresh yet; window.load restores any cached state.
-        if (typeof window.globalChangeStep === 'function') {
-          window.globalChangeStep(0);
-        }
-        // Keep the dashboard avatar / system-options pill visible — the
-        // user wants account access even on a blank workspace. The pill
-        // was already populated by window.load's globalUpdateUserInfo(),
-        // so just navigating to the dashboard is enough to reveal it.
-      });
     }
+  }
+
+  // Phase 53d: re-walk the document after every optionsContainer
+  // innerHTML assign so the freshly injected <span data-i18n> nodes
+  // resolve to the active locale (Spanish before login → Spanish
+  // rendered). Without this, switching modes would leave the options
+  // text in English until the next DOMContentLoaded. The walker is
+  // idempotent (re-walking already-translated nodes is a no-op), so
+  // the cost is microseconds and safe to fire unconditionally.
+  // typeof guard because Onboarding_Welcome.html is parsed as a
+  // classic <script> while Dialog.html's i18n bridge is a deferred
+  // <script type="module"> — the bridge may not be assigned yet at
+  // very-early init in some test harnesses.
+  if (typeof window.globalReapplyI18n === 'function') {
+    window.globalReapplyI18n();
   }
 };
 
@@ -179,7 +187,7 @@ function applySelectedPreset() {
 // window.globalGetAllPlugins() (defined in Component_PluginsManager.html)
 // so adding a plugin to the catalog automatically surfaces it here.
 const PRESET_INFO_POPOVER_STYLES = {
-  popover: 'position: absolute; z-index: 10001; background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
+  popover: 'position: absolute; var(--z-floating-tooltip, 100080); /* Phase 53c */ background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
   header: 'padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;',
   // white-space: nowrap + overflow: hidden + text-overflow: ellipsis keeps
   // the title on a single row even when the popover is narrow. `min-width: 0`
@@ -191,7 +199,7 @@ const PRESET_INFO_POPOVER_STYLES = {
   // Footer carries the Close button so the popover stays open during
   // scroll (no more auto-dismiss). The user dismisses explicitly.
   footer: 'padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end; flex-shrink: 0;',
-  closeFooterBtn: 'background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--color-text, #fff); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s; font-family: inherit;',
+  closeFooterBtn: 'background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--color-text, #fff); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; font-family: inherit;',
   sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; padding: 0 8px; display: flex; align-items: center; gap: 4px;',
   groupTitle: 'font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px; padding: 0 8px;',
   item: 'display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); margin-bottom: 2px;',
@@ -210,9 +218,56 @@ const _ensurePresetInfoStyles = () => {
   _presetInfoStyleInjected = true;
   const style = document.createElement('style');
   style.id = 'preset-info-keyframes';
-  style.textContent = '@keyframes presetInfoFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }';
+  // Phase 59 (AGENTS.md re-audit): honor prefers-reduced-motion. The popover's
+// fade-in is a pure-aesthetic motion; users with the system reduce-motion
+// preference (WCAG 2.3.3 / vestibular-disorder accessibility) get the popover
+// rendered in its final state with no entrance animation. The guard targets
+// the popover specifically — the shared-modal wrapper's own scale-in is
+// already covered by Styles.html's global reduce-motion rule, so no
+// double-suppression risk. Idempotent: same one-shot guard pattern as the
+// existing _presetInfoStyleInjected flag (declared a few lines above).
+//
+// Phase 62 (transitions completeness): extend the reduced-motion guard
+// to ALSO disable the popover's transition properties. The popover's
+// outerCSS references transitions via the shared-modal wrapper; if a
+// future tweak adds `transition: opacity X` directly to the popover,
+// the reduce-motion override needs to catch that too. Decision is to
+// kill BOTH `animation` AND `transition` for total motion suppression —
+// reduced-motion users get the popover in its final position with zero
+// smooth-state animation.
+style.textContent = '@keyframes presetInfoFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { #preset-info-popover { animation: none !important; transition: none !important; } }';
   document.head.appendChild(style);
 };
+
+// Phase 62 (AGENTS.md §6 row 1 focus-visible polish): inject a single
+// keyboard-focus ring rule for every wizard + preset-card + preset-info
+// button. Each button is inline-styled (no shared class) so refactoring
+// every one of them to add `:focus-visible` would be invasive. Instead
+// inject one idempotent rule at script-load that names every known ID +
+// the `[role="button"].preset-card` selector. Mirrors the
+// `spotlight-focus-ring-styles` pattern in Onboarding_Spotlight.html
+// (same idempotency guard, same colour as the Ring visible elsewhere
+// in the project). Colour kept as the literal `rgba(52,152,219,0.85)`
+// — matches the same literal used by Spotlight's injection; switching
+// to a token would require a #step-0 scope that this classic-script
+// file doesn't reliably reach (it parses BEFORE Onboarding_Home.html).
+const _ensureWizardFocusRingStyles = () => {
+  if (document.getElementById('wizard-focus-ring-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'wizard-focus-ring-styles';
+  // Phase 62 PR-N (selector coverage fix): broadened from
+  // `.preset-card[role="button"]` (which only matched the welcome-back
+  // dialog + step-3 gear closet cards) to `.preset-card` alone so the
+  // wizard step-1 basic/pro cards ALSO get focus rings if/when they
+  // become keyboard-focusable (requires `tabindex="0"` attribute — see
+  // ARCHITECTURE.md §17.4 Phase 62 PR-N followup for the open work).
+  // For now, step-1 cards are mouse-only (no tabindex) so this rule
+  // doesn't fire on them but will silently activate if a future PR
+  // adds tabindex. Scope: ALL `.preset-card` instances.
+  style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,#preset-info-close-btn:focus-visible,.preset-card:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
+  document.head.appendChild(style);
+};
+_ensureWizardFocusRingStyles();
 
 // Namespaced to avoid colliding with `_presetInfoEscapeHtml` already declared
 // as a function in Component_ApiKeyWarning.html. Two declarations of the
@@ -223,6 +278,27 @@ const _ensurePresetInfoStyles = () => {
 const _presetInfoEscapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
+
+// Phase 53d: defensive helper for the i18n bridge. Dialog.html ships the
+// bridge inside a deferred <script type="module"> (loaded AFTER all classic
+// scripts, so when Onboarding_Welcome.html's <script> parses, window.globalT
+// may not yet be defined). The dialog opener functions (showWelcomeBackDialog,
+// showImportSampleDataDialog) are only called later from a
+// DOMContentLoaded → requestIdleCallback handler in Dialog.html, by which point
+// the bridge has normally loaded — but if the module fetch / parse fails,
+// window.globalT can be left undefined. Use this helper AT EVERY modal-title +
+// stringly-typed translation site so the dialog degrades gracefully to the
+// literal English fallback instead of throwing a TypeError.
+//
+// `_t(key, fallback)` returns:
+//   - dict[locale][key] when locale is 'es' AND es dict has it
+//   - dict.en[key] when locale is 'en' OR es dict misses (lookupKey en-fallback)
+//   - the raw key string when both locales miss (lookupKey final-fallback)
+//   - `fallback` when window.globalT is not a function (module failed to load)
+const _t = (key, fallback) => (
+  (typeof window.globalT === 'function' ? window.globalT(key) : null)
+  || fallback
+);
 
 const _groupPluginsByCategory = (plugins) => {
   const groups = {};
@@ -260,13 +336,13 @@ const _buildPresetInfoPanelHTML = (mode) => {
   if (!allPlugins || allPlugins.length === 0) {
     return `<div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}top: 50%; left: 50%; transform: translate(-50%, -50%);">
       <div style="${PRESET_INFO_POPOVER_STYLES.header}">
-        <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}">Plugin catalog unavailable</div>
-        <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}">Try reloading the page.</div>
+        <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}"><span data-i18n="onboarding.presetInfo.unavailable.title">Plugin catalog unavailable</span></div>
+        <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}"><span data-i18n="onboarding.presetInfo.unavailable.hint">Try reloading the page.</span></div>
       </div>
       <div style="${PRESET_INFO_POPOVER_STYLES.footer}">
-        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" aria-label="Close" title="Close">
-          <span style="font-size: 14px; line-height: 1;">✕</span>
-          <span>Close</span>
+        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" data-i18n-aria-label="common.close" aria-label="Close" title="Close">
+          <span style="font-size: 14px; line-height: 1;" aria-hidden="true">✕</span>
+          <span data-i18n="common.close">Close</span>
         </button>
       </div>
     </div>`;
@@ -290,10 +366,16 @@ const _buildPresetInfoPanelHTML = (mode) => {
   const enabledGroups = _groupPluginsByCategory(enabled);
   const proOnlyGroups = _groupPluginsByCategory(proOnly);
 
-  const title = isPro ? '🚀 Pro Workspace' : '🟢 Basic Workspace';
+  // Phase 53d: <span data-i18n> wrappers + the re-walk call below
+  // (after document.body.appendChild) jointly translate the live locale.
+  // {count} / {proCount} placeholders substitute from the same elements'
+  // dataset via the i18n-bridge textContent walker.
+  const title = isPro
+    ? '<span aria-hidden="true">🚀</span> <span data-i18n="onboarding.presetInfo.title.pro">Pro Workspace</span>'
+    : '<span aria-hidden="true">🟢</span> <span data-i18n="onboarding.presetInfo.title.basic">Basic Workspace</span>';
   const subtitle = isPro
-    ? `${enabled.length} plugins enabled`
-    : `${enabled.length} enabled • ${proOnly.length} Pro-only`;
+    ? `<span data-i18n="onboarding.presetInfo.subtitle.pro" data-count="${enabled.length}">${enabled.length} plugins enabled</span>`
+    : `<span data-i18n="onboarding.presetInfo.subtitle.basic" data-count="${enabled.length}" data-pro-count="${proOnly.length}">${enabled.length} enabled • ${proOnly.length} Pro-only</span>`;
 
   return `
     <div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}">
@@ -304,23 +386,23 @@ const _buildPresetInfoPanelHTML = (mode) => {
       <div style="${PRESET_INFO_POPOVER_STYLES.body}">
         <div style="margin-bottom: 12px;">
           <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #2ecc71;">
-            <span>✓</span> Enabled
+            <span aria-hidden="true">✓</span> <span data-i18n="onboarding.presetInfo.section.enabled">Enabled</span>
           </div>
           ${enabledGroups.map(g => _renderPresetInfoGroup(g, false)).join('')}
         </div>
         ${proOnly.length > 0 ? `
           <div>
             <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #f1c40f;">
-              <span>🔒</span> Pro Only — upgrade to unlock
+              <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Pro Only — upgrade to unlock</span>
             </div>
             ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
           </div>
         ` : ''}
       </div>
       <div style="${PRESET_INFO_POPOVER_STYLES.footer}">
-        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" onmouseenter="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onmouseleave="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" onfocus="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onblur="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" aria-label="Close" title="Close">
-          <span style="font-size: 14px; line-height: 1;">✕</span>
-          <span>Close</span>
+        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" onmouseenter="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onmouseleave="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" onfocus="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onblur="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" data-i18n-aria-label="common.close" aria-label="Close" title="Close">
+          <span style="font-size: 14px; line-height: 1;" aria-hidden="true">✕</span>
+          <span data-i18n="common.close">Close</span>
         </button>
       </div>
     </div>
@@ -368,6 +450,17 @@ window.globalShowPresetInfo = function (event, mode) {
   wrapper.id = 'preset-info-popover-wrapper';
   wrapper.innerHTML = _buildPresetInfoPanelHTML(mode);
   document.body.appendChild(wrapper);
+
+  // Phase 53d: re-walk the document after the popover is mounted so the
+  // <span data-i18n> nodes (title/subtitle/section/group items) resolve
+  // in the active locale. Including {count} / {proCount} interpolation
+  // from el.dataset on the subtitle row. Cheap + idempotent (every node
+  // already-translated is a no-op on the re-assign). typeof guard for
+  // the same reason as globalSetPresetMode's re-walk above (old
+  // classic-script + new deferred-module-script timing split).
+  if (typeof window.globalReapplyI18n === 'function') {
+    window.globalReapplyI18n();
+  }
 
   const inner = wrapper.firstElementChild;
   // Force layout so offsetHeight/offsetWidth reflect the rendered size.
@@ -442,11 +535,27 @@ window.globalClosePresetInfo = function () {
 // Hover/focus state is inline (no <style> block) — onmouseenter / onmouseleave
 // toggle the visual affordance directly. Focus styles are the same as hover
 // so keyboard users see the same affordance as mouse users.
+//
+// Phase 53 a11y fix: the click target was 22×22px (well below the AGENTS.md
+// §17.1 Row 7 44×44px WCAG minimum). Now the button is 44×44px (transparent)
+// with a 22×22px visible chrome inside a child <span>, so the visual stays
+// compact while the hit area meets the touch-target rule. The parent preset
+// card's title row also bumps `padding-right: 26px` → `48px` to clear the
+// larger button.
 const _renderPresetInfoButton = (mode) => {
-  const baseStyle = 'position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; padding: 0; line-height: 1; z-index: 2; font-family: inherit;';
-  const hoverStyle = "this.style.background='rgba(52,152,219,0.3)';this.style.borderColor='#3498db';this.style.color='#fff';this.style.transform='scale(1.1)';";
-  const restStyle = "this.style.background='rgba(255,255,255,0.08)';this.style.borderColor='rgba(255,255,255,0.18)';this.style.color='#fff';this.style.transform='scale(1)';";
-  return `<button type="button" class="preset-info-btn" onclick="window.globalShowPresetInfo(event, '${mode}')" onmouseenter="${hoverStyle}" onmouseleave="${restStyle}" onfocus="${hoverStyle}" onblur="${restStyle}" title="See all plugins in this preset" aria-label="See all plugins in this preset" style="${baseStyle}">?</button>`;
+  const btnStyle = 'position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; background: transparent; border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 2; font-family: inherit;';
+  const innerStyle = 'width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;';
+  const hoverStyle = "this.firstElementChild.style.background='rgba(52,152,219,0.3)';this.firstElementChild.style.borderColor='#3498db';this.firstElementChild.style.color='#fff';this.firstElementChild.style.transform='scale(1.1)';";
+  const restStyle = "this.firstElementChild.style.background='rgba(255,255,255,0.08)';this.firstElementChild.style.borderColor='rgba(255,255,255,0.18)';this.firstElementChild.style.color='#fff';this.firstElementChild.style.transform='scale(1)';";
+  // Phase 53d i18n hardening: hardcoded English title/aria-label are now
+  // data-i18n-* attrs that the i18n-bridge walker resolves on the next
+  // re-walk pass (which fires immediately after the modal mounts in
+  // showImportSampleDataDialog / showWelcomeBackDialog). English stays as
+  // the HTML fallback so a Spanish user on a legacy build (no bridge) still
+  // sees a useful label. The walker updates the title/aria-label only
+  // when the dict has a value for the active locale (missing-key guard
+  // is `v !== key`), so a missing dict entry degrades silently to English.
+  return `<button type="button" class="preset-info-btn" onclick="window.globalShowPresetInfo(event, '${mode}')" onmouseenter="${hoverStyle}" onmouseleave="${restStyle}" onfocus="${hoverStyle}" onblur="${restStyle}" data-i18n-title="onboarding.presetInfo.button.title" data-i18n-aria-label="onboarding.presetInfo.button.ariaLabel" title="See all plugins in this preset" aria-label="See all plugins in this preset" style="${btnStyle}"><span style="${innerStyle}">?</span></button>`;
 };
 
 // ─── Step switcher + success-message builder ──────────────────────────
@@ -567,7 +676,7 @@ function showWelcomeBackDialog() {
   console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
   const dialogInnerHTML = `
-    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
+    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
     <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
 a      <!-- Basic Option Card -->
@@ -575,24 +684,24 @@ a      <!-- Basic Option Card -->
         onclick="window.globalSetPresetMode('basic')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('basic');}"
         aria-label="Choose Basic workspace preset"
-        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
         ${_renderPresetInfoButton('basic')}
-        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;"><span aria-hidden="true">🟢</span> <span data-i18n="onboarding.welcome.basic.title">Basic Version</span></div>
-        <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;" data-i18n="onboarding.welcome.basic.desc">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
+        <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🟢</span> <span data-i18n="onboarding.welcome.basic.title">Basic Version</span></div>
+        <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.basic.desc">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
       </div>
       <!-- Pro Option Card -->
       <div id="preset-pro-card" class="preset-card" role="button" tabindex="0"
         onclick="window.globalSetPresetMode('pro')"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('pro');}"
         aria-label="Choose Pro workspace preset"
-        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
         ${_renderPresetInfoButton('pro')}
-        <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;"><span aria-hidden="true">🚀</span> <span data-i18n="onboarding.welcome.pro.title">Pro Version</span></div>
-        <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;" data-i18n="onboarding.welcome.pro.desc">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
+        <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🚀</span> <span data-i18n="onboarding.welcome.pro.title">Pro Version</span></div>
+        <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.pro.desc">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
       </div>
     </div>
 
-    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s; margin-top: 10px;" data-i18n="onboarding.welcomeBack.ok">
+    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; margin-top: 10px;" data-i18n="onboarding.welcomeBack.ok">
       OK, Let's Go!
     </button>
   `;
@@ -600,9 +709,26 @@ a      <!-- Basic Option Card -->
   globalShowSharedModal({
     id: 'smc-onboarding-welcome-back',
     icon: '👋',
-    title: 'WELCOME BACK',
+    // Phase 53d: pre-translate modal title at call site (shared-modal
+    // renders the title synchronously, so we want it in Spanish at
+    // mount-time, not via a re-walk pass). _t(key, fallback) is a
+    // typeof-guarded wrapper that nicely degrades to the literal
+    // English fallback if the deferred i18n-bridge module never
+    // assigned window.globalT (e.g. test harness, blocked CDN).
+    title: _t('onboarding.welcome.modalTitle.welcomeBack', 'WELCOME BACK'),
     bodyHtml: dialogInnerHTML
   });
+
+  // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
+  // subtitle + Basic/Pro card titles + descriptions render in Spanish
+  // before the user perceives the mounted DOM (no English flash). The
+  // globalSetPresetMode('basic') call below also runs a re-walk (via
+  // its own window.globalReapplyI18n() at the end), but doing it here
+  // first guarantees the visible body is translated before any focus
+  // event lands.
+  if (typeof window.globalReapplyI18n === 'function') {
+    window.globalReapplyI18n();
+  }
 
   window.globalSetPresetMode('basic');
 
@@ -630,21 +756,23 @@ function showImportSampleDataDialog() {
   // the modal via globalCloseTopmostModal() (replacing legacy overlay.remove()).
   const dialogInnerHTML = `
     <div id="first-run-step-1">
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 15px; margin-bottom: 20px;" data-i18n="onboarding.welcome.fresh.subtitle">To get you started, choose your workspace preset and initialize your libraries.</p>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcome.fresh.subtitle">To get you started, choose your workspace preset and initialize your libraries.</p>
 
       <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
       <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
         <!-- Basic Option Card -->
-        <div id="preset-basic-card" class="preset-card" onclick="window.globalSetPresetMode('basic')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        <div id="preset-basic-card" class="preset-card" role="button" tabindex="0" onclick="window.globalSetPresetMode('basic')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('basic');}" aria-label="Choose Basic workspace preset" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
           ${_renderPresetInfoButton('basic')}
-          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🟢 Basic Version</div>
-          <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
+          <!-- padding-right: 48px clears the 44px _renderPresetInfoButton hit area -->
+          <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🟢</span> <span data-i18n="onboarding.welcome.basic.title">Basic Version</span></div>
+          <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.basic.desc">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
         </div>
         <!-- Pro Option Card -->
-        <div id="preset-pro-card" class="preset-card" onclick="window.globalSetPresetMode('pro')" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s;">
+        <div id="preset-pro-card" class="preset-card" role="button" tabindex="0" onclick="window.globalSetPresetMode('pro')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('pro');}" aria-label="Choose Pro workspace preset" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
           ${_renderPresetInfoButton('pro')}
-          <div style="font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px; padding-right: 26px;">🚀 Pro Version</div>
-          <div style="font-size:12px; color:#888; margin-top:4px; line-height:1.3;">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
+          <!-- padding-right: 48px clears the 44px _renderPresetInfoButton hit area -->
+          <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🚀</span> <span data-i18n="onboarding.welcome.pro.title">Pro Version</span></div>
+          <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.pro.desc">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
         </div>
       </div>
 
@@ -653,8 +781,8 @@ function showImportSampleDataDialog() {
 
     <div id="first-run-step-2" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">📥</div>
-      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;" data-i18n="onboarding.welcome.importing.title">Importing Gear Systems</h2>
-      <p id="first-run-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 20px;" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.importing.title">Importing Gear Systems</h2>
+      <p id="first-run-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
       <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 10px; overflow: hidden; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.05);">
         <div id="first-run-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
       </div>
@@ -662,8 +790,8 @@ function showImportSampleDataDialog() {
 
     <div id="first-run-step-3" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">🎒</div>
-      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 22px;" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 18px;" data-i18n="onboarding.welcome.gearCloset.subtitle">
+      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
+      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 18px;" data-i18n="onboarding.welcome.gearCloset.subtitle">
         Your core rules are set! Now choose how to populate your gear repository.
       </p>
 
@@ -672,28 +800,28 @@ function showImportSampleDataDialog() {
           onclick="window.globalHandleGearClosetChoice('sample')"
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('sample');}"
           aria-label="Use sample data"
-          style="background: rgba(52,152,219,0.05); border: 2px solid #3498db; border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
-          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+          style="background: rgba(52,152,219,0.05); border: 2px solid #3498db; border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;">
             <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.gearCloset.sample.title">Use Sample Data</span>
             <span style="background: #2ecc71; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: auto; font-weight: 700; letter-spacing: 0.5px;" data-i18n="onboarding.welcome.gearCloset.recommended">RECOMMENDED</span>
           </div>
-          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.sample.desc">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
+          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.sample.desc">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
         </div>
         <div class="preset-card" role="button" tabindex="0"
           onclick="window.globalHandleGearClosetChoice('import')"
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('import');}"
           aria-label="Import from Pack Wizard or CSV"
-          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
-          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">📄</span> <span data-i18n="onboarding.welcome.gearCloset.import.title">Import from Pack Wizard / CSV</span></div>
-          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.import.desc">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
+          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">📄</span> <span data-i18n="onboarding.welcome.gearCloset.import.title">Import from Pack Wizard / CSV</span></div>
+          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.import.desc">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
         </div>
         <div class="preset-card" role="button" tabindex="0"
           onclick="window.globalHandleGearClosetChoice('empty')"
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('empty');}"
           aria-label="Start with empty closet"
-          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s;">
-          <div style="font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.gearCloset.empty.title">Start Empty</span></div>
-          <div style="font-size: 12px; color: #888; margin-top: 4px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.empty.desc">Begin with an empty closet. You can add items manually or import later.</div>
+          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
+          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.gearCloset.empty.title">Start Empty</span></div>
+          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.empty.desc">Begin with an empty closet. You can add items manually or import later.</div>
         </div>
       </div>
 
@@ -707,9 +835,9 @@ function showImportSampleDataDialog() {
 
     <div id="first-run-step-4" class="hidden">
       <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">🎉</div>
-      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 22px;" data-i18n="onboarding.welcome.success.title">Setup Complete!</h2>
+      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.success.title">Setup Complete!</h2>
       <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
-      <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 14px; transition: all 0.2s;" data-i18n="onboarding.welcome.success.ok">
+      <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;" data-i18n="onboarding.welcome.success.ok">
         OK, Let's Go!
       </button>
     </div>
@@ -718,9 +846,21 @@ function showImportSampleDataDialog() {
   globalShowSharedModal({
     id: 'smc-onboarding-welcome',
     icon: '🚀',
-    title: 'WELCOME TO TRIP DIALED APP',
+    // Phase 53d: pre-translate modal title at call site (see the matching
+    // comment in showWelcomeBackDialog above for the rationale).
+    title: _t('onboarding.welcome.modalTitle.fresh', 'WELCOME TO TRIP DIALED APP'),
     bodyHtml: dialogInnerHTML
   });
+
+  // Phase 53d: re-walk the modal body IMMEDIATELY after mount so the
+  // step-1 content (subtitle + Basic/Pro cards + the EMPTY options
+  // container) render in Spanish before the user perceives the mounted
+  // DOM. globalSetPresetMode('basic') below runs the same re-walk again
+  // when it injects the Continue button — double re-walks are cheap and
+  // idempotent. See showWelcomeBackDialog for the same pattern.
+  if (typeof window.globalReapplyI18n === 'function') {
+    window.globalReapplyI18n();
+  }
 
   // Initial: highlight Basic card + render Basic options container.
   window.globalSetPresetMode('basic');
