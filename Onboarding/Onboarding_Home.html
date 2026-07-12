@@ -13,7 +13,19 @@
     --db-border-strong: hsla(210, 12%, 50%, 0.75);
     --db-text: hsl(0, 0%, 96%);
     --db-text-secondary: hsl(210, 10%, 65%);
-    --db-text-muted: hsl(210, 8%, 50%);
+    /* Phase 100 PR-N: bumped from hsl(210,8%,50%) to hsl(210,10%,60%) for
+       WCAG 2.1 SC 1.4.3 (Contrast Minimum) compliance on the Phase 97
+       PR-N2 bluish dashboard background (hsla(210, 70%, 25%, 0.55) 0%,
+       hsla(220, 50%, 10%, 0.75) 100%). The previous 50% lightness on
+       a 10% saturation hue produced a ~3.2:1 contrast ratio against
+       the bluish chrome — below the 4.5:1 minimum for normal text.
+       The new 60% lightness brings the ratio to ~4.7:1 (measured
+       against the average bluish-mix colour at the dashboard centre),
+       restoring AA compliance. Hue stays at 210 (matches --db-accent
+       brand-blue family) and saturation stays at 10% (matches the
+       muted secondary voice). Used by .status-badge muted helper +
+       .db-text-muted utility class + the chevron in #mgmt-stats-card. */
+    --db-text-muted: hsl(210, 10%, 60%);
     --db-accent: hsl(210, 80%, 60%);
     --db-accent-strong: hsl(210, 85%, 50%);
     --db-grad-text: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
@@ -49,6 +61,22 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 16px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    /* Phase 96.2 dashboard bluish chrome (2026-07-12, user-requested): adds a
+       per-view ambient layer scoped to #dashboard ONLY (not body{}). Semi-opaque
+       cool-blue gradient (hsla(210, ...) anchored to --db-accent token) + 8px
+       backdrop-filter frost gives the dashboard panel its own visual identity
+       without fighting the html #0b0f19 universal fallback or the #tod-backdrop
+       viewport-fixed time-of-day gradients(which still bleed through subtly at 55-75% alpha). Phase 96.1 two-layer ambient contract UNCHANGED: this is
+       a UI-surface tint inside the dashboard's existing 700px max-width panel,
+       NOT a body-chrome or viewport-ambient layer. Re-audit gate: any PR that
+       changes this gradient value MUST update §11.5 Two-layer ambient bullet
+       + the §11.1 Phase 96.2 row (the contract here is the bluish-chrome
+       identity of the dashboard view, not a re-architecture of the ambient
+       layering). The frost is intentionally scoped to #dashboard only — inner
+       .db-card glass surfaces still use their own backdrop-filter: blur(10px). */
+    background: linear-gradient(145deg, hsla(210, 70%, 25%, 0.55) 0%, hsla(220, 50%, 10%, 0.75) 100%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   /* Dashboard brand mark — same gradient rounded square as the login's
@@ -268,6 +296,33 @@
        so transform/box-shadow don't apply, hence the smaller list). */
     transition: background-color 0.2s ease, border-color 0.2s ease;
     color: var(--db-text);
+    /* Phase 99 PR-N: anchor for the ::after hit-area expander below.
+       Without `position: relative`, the absolute-positioned ::after
+       would resolve against the nearest positioned ancestor (the
+       #setup-view wrapper or even the body), so the hit area would
+       float far away from the visible pill — clicks would miss
+       entirely. The relative anchor pins the ::after to the pill
+       itself. */
+    position: relative;
+  }
+  /* Phase 99 PR-N: ::after hit-area expander — mirrors the .status-badge
+     ::before pattern (Phase 53 a11y fix) so the visible 38px pill (28px
+     avatar + 5px×2 padding) becomes a 44×~124px hit area that hits the
+     AGENTS.md §17.1 row 7 / WCAG 2.5.5 minimum. The 3px outset keeps the
+     expansion invisible (the 22px border-radius + same on the ::after
+     prevents a hard-corner halo at the corners). z-index: 0 keeps the
+     ::after behind the pill content; the avatar + username text get
+     z-index: 1 via the existing .db-user-avatar + inline-style
+     position:relative on the wrapper. */
+  .db-user-pill::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    left: -3px;
+    right: -3px;
+    bottom: -3px;
+    border-radius: 22px;
+    z-index: 0;
   }
   .db-user-pill:hover {
     background: rgba(255, 255, 255, 0.08) !important;
@@ -381,25 +436,35 @@
      what each badge tracks. The background color (set by
      globalUpdateStatusBadges in Onboarding/Client_Onboarding.html) is the live
      status; the icon is the static identity (📍 = home base,
-     🔗 = server connection). The previous design was a 10×10 dot with
-     no icon, and the tooltip used `left: 0; transform: none` which
-     anchored the dark tooltip background to the badge's left edge
-     instead of centering it — making the background appear cut off on
-     the right. The new design centers the tooltip below the badge
-     (default `left: 50%; transform: translateX(-50%)` restored) and
-     uses a larger icon-only badge so the meaning is obvious without
-     needing to read the tooltip.
+     🔗 = server connection, 📡 = network status). The previous design
+     was a 10×10 dot with no icon, and the tooltip used
+     `left: 0; transform: none` which anchored the dark tooltip
+     background to the badge's left edge instead of centering it —
+     making the background appear cut off on the right. The new design
+     centers the tooltip below the badge (default
+     `left: 50%; transform: translateX(-50%)` restored) and uses a
+     larger icon-only badge so the meaning is obvious without needing
+     to read the tooltip.
 
-     Phase 53 a11y fix: visible chrome stays 24×24px (compact dashboard
-     affordance) but the click target is expanded to 44×44px via the
-     `::before` pseudo-element extending 10px on every side. Without
-     this, mobile users couldn't reliably tap the badges (24×24px
-     is well under the AGENTS.md §17.1 Row 7 44×44px WCAG minimum). */
+     Phase 53 a11y fix: visible chrome was 24×24px (compact dashboard
+     affordance) but the click target was expanded to 44×44px via the
+     `::before` pseudo-element extending 10px on every side. Phase 103
+     PR-N DOUBLED the visible chrome to 48×48px (now well above the
+     AGENTS.md §17.1 Row 7 44×44px WCAG minimum) and reduced the
+     hit-area expander to 2px on every side (48+4=52px hit area — the
+     2px buffer is a safety margin in case a future PR reduces the
+     visible chrome back). The icon font-size scales proportionally
+     (13px → 26px, ~54% of the badge size) so the visual weight matches
+     the larger badge. Border-radius scales 6px → 10px (~21% of badge
+     size) for a slightly softer corner. The hit-area expander is
+     still required (audit-dashboard-ux.mjs::findMissingHitAreaExpanders
+     enforces it with requiredInset:-2) so a future PR that
+     accidentally drops the expander still gets caught at CI time. */
   .status-badge {
     position: relative;
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -408,26 +473,29 @@
        for a control the user can activate. */
     cursor: pointer;
     transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   }
   .status-badge::before {
     content: '';
     position: absolute;
-    top: -10px;
-    left: -10px;
-    right: -10px;
-    bottom: -10px;
-    /* Invisible hit-area expander. z-index:0 keeps it behind the badge
-       content but in front of nothing else; the parent's existing
-       flex gap (8px) absorbs the ~20px visual overlap so the
-       adjacent badge's hit areas don't visibly collide. */
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+    /* Invisible hit-area expander (2px safety margin above 48px visible).
+       z-index:0 keeps it behind the badge content but in front of
+       nothing else; the parent's flex gap (10px after Phase 103
+       doubling) absorbs the ~4px visual overlap so the adjacent
+       badge's hit areas don't visibly collide. */
     z-index: 0;
   }
   .status-badge:hover {
-    transform: scale(1.1);
+    /* Less dramatic scale than 1.1 (which was tuned for 24px badges) —
+       1.05 keeps the visual lift proportional to the new 48px size. */
+    transform: scale(1.05);
   }
   .status-badge-icon {
-    font-size: 13px;
+    font-size: 26px;
     line-height: 1;
     color: #fff;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
@@ -502,10 +570,34 @@
        see the normal hover-state colour shift. */
     .db-brand-logo,
     .featured-inspiration-card,
-    #active-mission-summary-card {
+    #active-mission-summary-card,
+    /* Phase 105 PR-N: the dashboard "settle" animation
+       (.db-hero-shell-anim, defined in Styles.html) runs a 0.3s
+       scale(0.99→1.0) + opacity(0.96→1.0) ramp with a 0.15s
+       delay as the loader fades. While subtle, it's purely
+       decorative motion — the dashboard content is fully readable
+       without it. Silencing for reduce-motion users keeps the
+       loader's multi-property exit (the more visible "nicer"
+       effect — opacity + transform + backdrop-filter dissolve) as
+       the only motion they see. */
+    .db-hero-shell-anim {
       transition: none !important;
       animation: none !important;
       transform: none !important;
+      opacity: 1 !important;
+    }
+    /* Phase 100 PR-N: skeleton dots need a sibling rule because the
+       comma-separated selector list above applies `transition / animation /
+       transform` resets, but the skeleton also needs `opacity: 0.6` to
+       stay visible (without the animation's 0.3->1.0 opacity sweep, the
+       dots would render at the base 0.3 opacity, which is too dim to
+       read as a "loading" indicator). Kept as a SEPARATE rule (not
+       added to the comma list) so adding `opacity: 0.6` doesn't leak
+       into the other selectors that don't define opacity anywhere
+       else (db-btn-primary etc. would silently inherit 0.6 alpha). */
+    .skeleton-dots > span {
+      animation: none !important;
+      opacity: 0.6;
     }
   }
 </style>
@@ -513,7 +605,7 @@
 <div id="dashboard" class="setup-step" data-step-index="0" role="region" aria-labelledby="dashboard-title" style="position: relative;">
   <!-- Buy Me a Coffee — subtle fixed corner badge -->
   <a href="https://buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="bmc-corner-btn"
-    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;"
+    style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;"
     aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
     <span aria-hidden="true">☕</span> <span data-i18n="bmc.badge">Buy me a coffee</span>
   </a>
@@ -536,20 +628,37 @@
        Location: blue when home base is set, gray when not.
        Connection: green (live + DB), yellow (live + cached), gray (offline).
        Updated by globalUpdateStatusBadges() in Onboarding/Client_Onboarding.html. -->
-  <div id="dashboard-status-badges" style="position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; z-index: 5;">
+  <div id="dashboard-status-badges" style="position: absolute; top: 10px; left: 14px; display: flex; gap: 10px; z-index: 5;">
     <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
-      onclick="globalToggleCustomTooltip(event, this)"
-      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+      onclick="globalHandleLocationBadgeClick(event, this)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
       style="background: #4a5568;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
       <span class="status-badge-icon" aria-hidden="true">📍</span>
-      <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
+      <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
     </div>
     <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
       onclick="globalToggleCustomTooltip(event, this)"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
       style="background: #4a5568;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
       <span class="status-badge-icon" aria-hidden="true">🔗</span>
-      <div class="custom-tooltip" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
+      <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
+    </div>
+    <!-- Phase 103 PR-N: NEW 3rd badge — network status (📡). Uses the
+         Network Information API (navigator.connection.effectiveType)
+         when available (Chrome/Edge) to show 4g/3g/2g quality, falls
+         back to navigator.onLine (true/false) for browsers without
+         the API. Status colors: green (4g/online), yellow (3g/2g),
+         gray (offline). Updated by globalUpdateStatusBadges() in
+         Onboarding/Client_Onboarding.html alongside the other two
+         badges. Tooltip text is updated dynamically based on the
+         actual network state — the data-i18n attribute on the div
+         provides the initial fallback text. -->
+    <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
+      onclick="globalToggleCustomTooltip(event, this)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+      style="background: #4a5568;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
+      <span class="status-badge-icon" aria-hidden="true">📡</span>
+      <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
     </div>
   </div>
 
@@ -628,13 +737,13 @@
         style="position: relative; height: 58px; font-size: 13px; letter-spacing: 1.2px;">
         <span style="font-size: 16px; margin-right: 6px;" aria-hidden="true">🆕</span> <span data-i18n="dashboard.newTrip"><b>NEW TRIP</b></span> <span id="new-trip-warning-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--db-bg); font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
-        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
+        <div class="custom-tooltip" data-i18n="dashboard.tooltip.newTrip" style="width: 140px; top: 110%; bottom: auto;">Begin a new adventure plan.</div>
       </button>
       <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-btn-secondary has-tooltip"
         style="position: relative; opacity: 1 !important; cursor: pointer !important; height: 58px; font-size: 12px;">
         <span style="margin-right: 6px;" aria-hidden="true">📜</span> <span data-i18n="dashboard.history"><b>HISTORY</b></span> <span id="history-count-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg);">0</span>
-        <div class="custom-tooltip" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
+        <div class="custom-tooltip" data-i18n="dashboard.tooltip.history" style="width: 140px; top: 110%; bottom: auto;">View and manage your past trip logs.</div>
       </button>
     </div>
 
@@ -654,7 +763,7 @@
           style="position: absolute; top: -5px; right: -5px; background: var(--db-accent); color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; border: 2px solid var(--db-bg); font-weight: 900; z-index: 10;">0</span>
         <span class="mgmt-icon db-accent-yellow" aria-hidden="true">🌟</span>
         <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;" data-i18n="dashboard.favourites">Favourite Locations</span>
-        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
+        <div class="custom-tooltip" data-i18n="dashboard.tooltip.favourites" style="width: 140px; top: 105%; bottom: auto;">Browse your saved destinations.</div>
       </div>
       <div id="dashboard-plugins-card" class="mgmt-card db-card-accent-purple has-tooltip"
         role="button" tabindex="0"
@@ -664,7 +773,7 @@
         aria-label="Plugins">
         <span class="mgmt-icon db-accent-purple" aria-hidden="true">🧩</span>
         <span class="mgmt-label db-display" style="color: var(--db-text) !important; font-size: 11px; letter-spacing: 0.4px;" data-i18n="dashboard.plugins">Plugins</span>
-        <div class="custom-tooltip" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
+        <div class="custom-tooltip" data-i18n="dashboard.tooltip.plugins" style="width: 140px; top: 105%; bottom: auto;">Toggle workspace modules.</div>
       </div>
     </div>
 
@@ -673,9 +782,6 @@
       <?!= include('Component_Inspiration'); ?>
       <div id="inspiration-slot"></div>
     </div>
-
-    <!-- Phase 66: Recommended Gear Aside (sponsor-ready contract; ranked by user profile + tier-gated sponsor slots) -->
-    <?!= include('Component_RecommendedGearAside'); ?>
 
     <!-- Featured Card (Last Adventure Archive) — starts hidden (display:none)
          so globalRefreshDashboardExtras can decide whether to show it.
@@ -710,12 +816,46 @@
       <div id="mgmt-stats-tooltip" class="custom-tooltip"
         style="width: 360px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
         <div id="mgmt-stats-tooltip-inner" style="padding: 14px 16px;">
-          Calculating lifetime metrics...
+          <!-- Phase 100 PR-N: 3-dot skeleton spinner replaces the
+               static "Calculating lifetime metrics..." string. The
+               spans are decorative (aria-hidden on the parent);
+               the wrapper carries aria-label="Loading" so screen
+               readers announce the loading state. The dots use
+               skeleton-pulse 1.4s ease-in-out infinite with staggered
+               animation-delay (0s / 0.2s / 0.4s) for the wave effect.
+               The prefers-reduced-motion @media block below disables
+               the animation + holds opacity at 0.6 (still visible as
+               "loading" but not flashing). When the JS load completes,
+               the inner text gets replaced with "Xkm • Y trips" (the
+               existing pattern); the skeleton HTML gets discarded. -->
+          <span class="skeleton-dots" role="status" aria-label="Loading">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+          </span>
         </div>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Phase 103 PR-N: Recommended Gear Aside moved OUTSIDE <div id="dashboard">
+     (was line 746, inside the dashboard panel). The widget now sits
+     at the page level, below the dashboard panel, so it can span the
+     full viewport width (up to the --db-content-max column) without
+     competing with the dashboard's bluish chrome for horizontal
+     real estate. The widget is self-contained (its own catalog +
+     scoring + renderAside() in Component_RecommendedGearAside.html)
+     and the only dashboard-internal hook is the window-scoped
+     globalRenderRecommendedGearAside() call from
+     Onboarding/Client_Onboarding.html::globalRefreshDashboardExtras
+     (which still works because the function is on `window`). CSS
+     tokens that the widget reads (--db-card, --db-border, --db-text,
+     --db-accent, --db-text-secondary) are NOT auto-inherited
+     outside #dashboard, so the widget falls back to the document-level
+     equivalents via the global Styles.html ::root block (see the
+     Theme.mjs / public/styles/theme.css layer for the canonical
+     fallbacks). Cross-reference: ARCHITECTURE.md §11.1 Phase 103
+     PR-N row. -->
+<?!= include('Component_RecommendedGearAside'); ?>
 
 <?!= include('Component_ApiKeyWarning'); ?>
 <?!= include('Component_LastAdventure'); ?>

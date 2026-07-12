@@ -142,6 +142,62 @@ const TD_ATTR_BRIDGE_DICT = {
     'locale.current': 'English',
     'locale.target': 'Español',
     'locale.switch': 'Switch interface language',
+    // Phase 97 PR-N: BMC badge + aria-label translations for the
+    // #floating-bmc-widget in index-shell.html. The canonical
+    // `bmc.aria` strings are borrowed from Auth/Login.html (line 1311)
+    // + Auth/ResetPassword.html + Auth/ForgotPassword.html (same key,
+    // same translation). `bmc.badge` is the inner "Buy me a coffee"
+    // text introduced in Onboarding/Onboarding_Home.html:535
+    // (data-i18n="bmc.badge"). Without these keys, the i18n walker
+    // silently falls back to the HTML textContent (English only),
+    // leaving Spanish users with an un-translated badge — a minor
+    // i18n regression vs the previous broken-pill bug. Native-speaker
+    // signoff is the standard precondition (see §17.4 Phase 53
+    // Spanish review note).
+    'bmc.aria': 'Support the project \u2014 Buy Me a Coffee (opens in new tab)',
+    'bmc.badge': 'Buy me a coffee',
+    // Phase 99 PR-N: 6 dashboard tooltip translations closing the UX
+    // audit P0 HIGH finding. Each tooltipped control now resolves via
+    // the i18n walker on DOMContentLoaded, so Spanish users get
+    // translated hover hints instead of hardcoded English. The walker
+    // resolves the textContent of the [data-i18n] element, so placing
+    // the attribute on the .custom-tooltip div itself (not on a
+    // child span) is intentional — the inner text is the tooltip
+    // body and that's what gets translated. Native-speaker signoff
+    // is the standard precondition (see §17.4 Phase 53 Spanish
+    // review note).
+    'dashboard.tooltip.locationNotSet': 'Home location not set. Click to set with GPS.',
+    'dashboard.tooltip.locationIsSet': 'Home location is set. Click to change.',
+    'dashboard.tooltip.checkingConnection': 'Checking connection\u2026',
+    // Phase 103 PR-N: initial fallback text for the NEW 3rd status
+    // badge (network status). The text is overwritten dynamically by
+    // globalUpdateStatusBadges() based on the actual network state
+    // (online/4g/3g/2g/offline), so this is the static pre-JS render
+    // value + the i18n walker fallback. Mirrors the
+    // dashboard.tooltip.checkingConnection pattern.
+    'dashboard.tooltip.dataStatus': 'Network status',
+    'dashboard.statusBadge.data': 'Network status',
+    'dashboard.tooltip.newTrip': 'Begin a new adventure plan.',
+    'dashboard.tooltip.history': 'View and manage your past trip logs.',
+    'dashboard.tooltip.favourites': 'Browse your saved destinations.',
+    'dashboard.tooltip.plugins': 'Toggle workspace modules.',
+    // Phase 104 PR-N — geolocation prompt for home location. 12 new keys
+    // (confirmation dialog + 5 toast variants + the tooltip update above).
+    // Calibrated against the existing dashboard.* en voice (imperative,
+    // action-oriented). The confirmation dialog mirrors the existing
+    // globalShowConfirmDialog(title, body, allowLabel, cancelLabel, ...)
+    // contract used by the active-trip-delete + new-trip dialogs.
+    'dashboard.location.confirm.title': 'SET HOME LOCATION?',
+    'dashboard.location.confirm.desc': "Use your device's GPS to set your home location? This personalises forecasts and daylight tracking.",
+    'dashboard.location.confirm.allow': 'ALLOW',
+    'dashboard.location.confirm.cancel': 'NOT NOW',
+    'dashboard.location.toast.supported': 'Geolocation is not supported in this browser.',
+    'dashboard.location.toast.requesting': 'Requesting GPS location…',
+    'dashboard.location.toast.success': 'Home location saved successfully.',
+    'dashboard.location.toast.errGeneral': "Couldn't get your location.",
+    'dashboard.location.toast.errDenied': 'Location permission denied. Enable it in your browser settings.',
+    'dashboard.location.toast.errUnavail': 'Location unavailable. Try again outdoors.',
+    'dashboard.location.toast.errTimeout': 'Location request timed out. Try again.',
   },
   es: {
     'dashboard.userPill.tooltip': 'Estado de cuenta y del sistema',
@@ -215,6 +271,48 @@ const TD_ATTR_BRIDGE_DICT = {
     'locale.current': 'Español',
     'locale.target': 'English',
     'locale.switch': 'Cambiar idioma de la interfaz',
+    // Spanish translations for the 2 BMC keys above. bmc.aria matches
+    // the canonical es string already shipped in Auth/Login.html:1364 +
+    // Auth/ResetPassword.html:664 + Auth/ForgotPassword.html:639
+    // (same key, same translation). bmc.badge is the badge text in
+    // the #floating-bmc-widget + the Onboarding_Home #bmc-corner-btn
+    // (identical data-i18n hook, see Onboarding_Home.html:535).
+    'bmc.aria': 'Apoya el proyecto \u2014 Buy Me a Coffee (se abre en nueva pesta\u00f1a)',
+    'bmc.badge': 'Invítame un café',
+    // Spanish translations for the 6 dashboard tooltip keys above.
+    // Calibrated against the existing dashboard.* es style (formal
+    // "usted" → informal "tú" since the dashboard is the user's own
+    // home surface; mirrors Landing.html's "Elige tu" voice from
+    // Phase 53).
+    'dashboard.tooltip.locationNotSet': 'Ubicación de casa no establecida. Haz clic para configurar con GPS.',
+    'dashboard.tooltip.checkingConnection': 'Comprobando conexión\u2026',
+    // Spanish translation for the Phase 103 PR-N 3rd status badge
+    // (network status). Same dynamic-update contract as the en
+    // block above — globalUpdateStatusBadges() overwrites with the
+    // actual state, this is the static fallback. Calibrated against
+    // the existing dashboard.* es style (informal tú since the
+    // dashboard is the user's own home surface; mirrors
+    // Landing.html's "Elige tu" voice from Phase 53).
+    'dashboard.tooltip.dataStatus': 'Estado de la red',
+    'dashboard.statusBadge.data': 'Estado de la red',
+    'dashboard.tooltip.newTrip': 'Empieza un nuevo plan de aventura.',
+    'dashboard.tooltip.history': 'Ver y gestionar tus registros de viajes.',
+    'dashboard.tooltip.favourites': 'Explora tus destinos guardados.',
+    'dashboard.tooltip.plugins': 'Alternar módulos del espacio de trabajo.',
+    // Spanish translations of the 12 Phase 104 PR-N keys above.
+    // Calibrated against the existing dashboard.* es voice (informal tú,
+    // same formal \u00bf\u00bf construction used in the auth pages' i18n helper).
+    'dashboard.location.confirm.title': '\u00bfCONFIGURAR UBICACI\u00d3N DE CASA?',
+    'dashboard.location.confirm.desc': '\u00bfUsar el GPS de tu dispositivo para configurar tu ubicaci\u00f3n de casa? Esto personaliza los pron\u00f3sticos del clima y el seguimiento de luz del d\u00eda.',
+    'dashboard.location.confirm.allow': 'PERMITIR',
+    'dashboard.location.confirm.cancel': 'AHORA NO',
+    'dashboard.location.toast.supported': 'La geolocalizaci\u00f3n no es compatible con este navegador.',
+    'dashboard.location.toast.requesting': 'Solicitando ubicaci\u00f3n GPS\u2026',
+    'dashboard.location.toast.success': 'Ubicaci\u00f3n de casa guardada correctamente.',
+    'dashboard.location.toast.errGeneral': 'No se pudo obtener tu ubicaci\u00f3n.',
+    'dashboard.location.toast.errDenied': 'Permiso de ubicaci\u00f3n denegado. Habil\u00edtalo en la configuraci\u00f3n de tu navegador.',
+    'dashboard.location.toast.errUnavail': 'Ubicaci\u00f3n no disponible. Int\u00e9ntalo de nuevo al aire libre.',
+    'dashboard.location.toast.errTimeout': 'Tiempo de espera agotado. Int\u00e9ntalo de nuevo.',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

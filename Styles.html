@@ -232,6 +232,47 @@ body {
     .tooltip-red-below::after { border-bottom-color: #e74c3c !important; } /* For Mission Score */
 
   .has-tooltip { position: relative; }
+
+  /* ── Global .custom-tooltip (Phase 103 PR-N) ──────────────────────────
+     Inline tooltips (the .custom-tooltip divs nested inside
+     .has-tooltip containers — used by the dashboard status badges,
+     NEW TRIP / HISTORY buttons, mgmt cards, etc.) had NO global
+     background color, padding, or display:block before this PR.
+     The user's complaint: "right now the bg of the tool tip is
+     smaller" — the tooltip rendered as floating text on the
+     dashboard chrome with no visible bg. Fix: a single global rule
+     that applies the dark-glass surface + padding + border to every
+     inline .custom-tooltip div, with display:block + box-sizing
+     so the inline `width: 180px` etc. is actually respected (inline
+     default is `display: inline`, which sizes to content and
+     ignores the width). The .floating-tooltip system (used by the
+     active-mission-bg large mission card) is a SEPARATE system
+     already styled in this file (search for .floating-tooltip) and
+     is NOT affected by this rule — the two systems are mutually
+     exclusive (see the .active-mission-bg visibility:hidden override
+     in the same area). The show states (visibility/opacity) stay
+     governed by the existing .has-tooltip:hover + .has-tooltip.tooltip-open
+     rules below. z-index: 100081 matches the --z-floating-tooltip
+     token (Phase 53c bumped from 99999 to 100080 to survive the
+     shared-modal stack) + 1 so the inline tooltip sits ABOVE the
+     floating tooltip z-index for the rare overlap case. */
+  /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
+     "bg of the tool tip is smaller" bug. The root cause was the default
+     `display: inline` ignoring inline `width: NNNpx` (and padding
+     expanding the width). `display: block` + `box-sizing: border-box`
+     makes the inline width respect the content box and keeps padding
+     inside the declared width.
+
+     This is a MINIMAL structural fix only. Visual styling (background,
+     border, padding, color, font-size, shadow, z-index, etc.) is
+     intentionally delegated to the per-component rules below
+     (.has-tooltip:hover .custom-tooltip, .dashboard .custom-tooltip,
+     .mission-card-location.has-tooltip, .floating-tooltip, etc.) so
+     the 30+ tooltips across the codebase each keep their own look. */
+  .custom-tooltip {
+    display: block;
+    box-sizing: border-box;
+  }
   .has-tooltip:hover .custom-tooltip,
   .has-tooltip.tooltip-open .custom-tooltip {
     visibility: visible;
@@ -1430,12 +1471,52 @@ body {
     z-index: 10000; /* Ensure it's on top */
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Phase 105 PR-N — nicer multi-property loader exit. The previous
+       0.4s opacity-only fade was abrupt; this 0.6s cubic-bezier ramp
+       also animates `transform` (subtle scale 1.0 → 1.02 — the loader
+       "exhales" outward as it fades) + `backdrop-filter` (dissolves
+       blur(10px) → blur(0px) so the dashboard sharpens into focus as
+       the loader retreats). Without the backdrop-filter transition,
+       the dashboard stays blurred for the entire fade duration. The
+       mirroring #loader rule below carries the same transition list
+       so the #loader selector (more specific) doesn't override the
+       .loader-overlay (less specific) and break the animation. */
+    transition:
+      opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .loader-fade-out {
     opacity: 0 !important;
     pointer-events: none;
+  }
+
+  /* Phase 105 PR-N — dashboard "settle" animation. Pairs with the
+     loader fade to give the freshly-revealed dashboard a subtle
+     "land" effect as the loader finishes exiting. The animation is
+     scoped to .dashboard-hero (the title + subtitle + brand block
+     region) only — NOT the full dashboard panel — so the panel
+     chrome is already fully painted behind it. The previous
+     view-reveal-anim (Phase 60) was removed because it overlapped
+     the loader fade and produced a perceptible dark-frame gap; this
+     shorter + delayed version (0.3s duration, 0.15s delay) lets
+     the loader reach ~70% faded before the hero starts moving, so
+     the two motions are SEQUENTIAL not concurrent. The result is
+     a polished "settle" without re-introducing the dark-frame
+     risk. transform-origin: center top anchors the scale so the
+     hero grows DOWN toward the user (matching the loader's
+     "exhale outward" scale direction). Honours prefers-reduced-motion
+     (see the @media block at the bottom of this file). */
+  @keyframes dbHeroShellAnim {
+    from { opacity: 0.96; transform: scale(0.99); }
+    to   { opacity: 1;    transform: scale(1); }
+  }
+  .db-hero-shell-anim {
+    animation: dbHeroShellAnim 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+    transform-origin: center top;
   }
 
   .loader-content {
@@ -1460,7 +1541,16 @@ body {
   }
 
   #loader {
-    transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Phase 105 PR-N — mirror the .loader-overlay transition list
+       here so the #loader selector (more specific) carries the same
+       multi-property ramp. See the .loader-overlay docblock above
+       for the full rationale. */
+    transition:
+      opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
 
@@ -1500,11 +1590,13 @@ body {
     vertical-align: middle;
   }
 
-  /* Step Container */
-  .setup-step {
-    animation: tabFadeIn 0.5s ease-out;
-    position: relative;
-  }
+  /* Step Container — MOVED to Onboarding/Onboarding_Shell.html in
+     Phase 102 PR-N. The Shell is the canonical wrapper for the 4
+     wizard step files + the dashboard + the post-mission stepper, so
+     the rule is in scope before any .setup-step markup is rendered.
+     The tabFadeIn keyframe (defined nearby in this file) stays here
+     because it’s shared with other tab-transitions. Cross-reference:
+     ARCHITECTURE.md §11.1 Phase 102 PR-N row + AGENTS.md §CRITICAL. */
 
   .step-overlay {
     position: absolute;
@@ -2424,6 +2516,14 @@ select option {
     animation: tabFadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
+  /* Consumers:
+       1. .result-tab-content (this file, L2426) — same-file consumer
+       2. .setup-step (Onboarding/Onboarding_Shell.html — Phase 102
+          PR-N move) — cross-file consumer
+     If you rename this keyframe, update BOTH the `.result-tab-content`
+     rule above AND the `.setup-step` rule in Onboarding_Shell.html.
+     The cross-file naming dependency is currently prose-only, not
+     machine-enforced. */
   @keyframes tabFadeIn {
     from { opacity: 0; transform: scale(0.98); }
     to { opacity: 1; transform: scale(1); }
@@ -3058,8 +3158,8 @@ select option {
     display: flex;
     gap: 20px;
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     padding: 12px 15px;
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.12);

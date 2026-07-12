@@ -145,6 +145,22 @@
 
   #active-mission-summary-card { transition: transform 0.3s ease, box-shadow 0.3s ease; }
   #active-mission-summary-card:hover { transform: scale(1.01); box-shadow: 0 15px 50px rgba(52, 152, 219, 0.3) !important; }
+
+  /* Phase 102 PR-N: .setup-step moved from Styles.html (the global
+     stylesheet) to here, where it semantically belongs. The Shell
+     includes all 4 wizard step files (Step_Environment /
+     Step_TripProfile / Step_Duration) + the dashboard (Onboarding_Home)
+     + the post-mission stepper (Component_SetupHeader) via
+     `<?!= include('...') ?>` below, so the rule is in scope for every
+     .setup-step render before the step markup is parsed. The
+     tabFadeIn animation keyframe is still defined in Styles.html
+     (it’s a shared keyframe used by other tab-transitions); keep them
+     in sync if you rename. Cross-reference: ARCHITECTURE.md §11.1
+     Phase 102 PR-N row. */
+  .setup-step {
+    animation: tabFadeIn 0.5s ease-out;
+    position: relative;
+  }
 </style>
 
 <script>

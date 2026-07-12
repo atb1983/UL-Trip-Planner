@@ -1,0 +1,3447 @@
+<style>
+    * { box-sizing: border-box; }
+    /* Phase 25 PR-E: bundled woff2 declarations replace the previous
+       Google Fonts <link> tags in Login/Forgot/Reset/Landing/landing.
+       Bundling gives us FOIT-free rendering (no network round-trip
+       before first paint) and removes the external 3rd-party request
+       (privacy + offline). See assets/fonts/README.md for the SIL OFL
+       attributions and verified SHA-256 hashes. */
+    @font-face {
+      font-family: 'Inter';
+      src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Outfit';
+      src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    /* === PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE === — Dialog.html head has a derived inline block of these :root vars (mirrors BODY-bg + font-family fallback). If you change a theme token below, mirror it in Dialog.html's 9.3.B block OR land the build-pipeline auto-extractor pattern (server/build-legacy-pipeline.js) that emits this section inline. === */
+    :root {
+      --bg: #0b0f19;
+      --card: #111a2e;
+      --accent: #3b82f6;
+      --text: #f3f4f6;
+      --border: rgba(59, 130, 246, 0.25);
+      --sun: hsl(45, 80%, 55%);
+      --sky-extract: hsl(220, 65%, 45%);
+    }
+    /* ═══ AUTHORITATIVE body{} RULE — referenced by ARCHITECTURE.md §11.5 UX_THEME_BODY ═══
+   Single source of truth for the app's CONTENT LAYOUT (typography + flex
+   centering). Sits at the TOP of Styles.html so it wins the cascade vs
+   any later body{} override. Future UX audits MUST scan this block
+   before declaring the theme compliant.
+
+   PHASE 96.1 AMBIENT-LAYER CONTRACT (2026-07-12):
+   • font-family: 'Inter' primary (woff2-loaded in index-shell.html Phase 46
+     §9.3.A) → "Segoe UI" → system font fallbacks. Matches Typography.mjs
+     PRIMARY stack so any element inheriting body font reads identically.
+   • background: transparent (Phase 96.1 REPLACES the pre-96.1
+     linear-gradient + 1200×80 Unsplash hero — see PRE-PHASE-96.1 marker
+     + the original PRE-PHASE-96 marker lower in this file). The
+     two ambient layers are now layered EXPLICITLY for cascade cleanliness:
+       (a) `html` element (Phase 46 §9.3.B inline CSS in index-shell.html)
+           paints `var(--bg) = #0b0f19` as the UNIVERSAL deep-navy fallback
+           so the app never paints with a transparent body bg.
+       (b) `Component_TimeOfDayBackdrop.html#tod-backdrop` (position:fixed,
+           inset:0, z-index:-1, pointer-events:none) paints viewport-spanning
+           time-of-day gradients. `globalRenderTimeOfDayBackdrop(hour, true)`
+           toggles the matching `.tod-layer.tod-active` (dawn/morning/
+           midday/sunset/night buckets) — visibility gated by globalChangeStep
+           on the dashboard view. ToD backdrop's z-index:-1 lands BEHIND
+           the body content but ABOVE html bg, so the body's transparent
+           box lets the ToD backdrop bleed through correctly.
+   • display:flex / column / center / min-height:100% / box-sizing:border-box
+     retained so #main-content-wrapper + #bottom-nav stay correctly centered
+     in the viewport.
+   • No background-attachment:fixed — known to cause repaint jank on mobile
+     Safari/Chrome; the app uses no-fixed everywhere except the deferred
+     Dialog_SavedLocation.html:31 sibling (Phase 97 cleanup — see §11.5). */
+body {
+  font-family: 'Inter', "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: transparent;
+  color: var(--text);
+  padding: 15px 5px;
+  margin: 0;
+  font-size: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   PRE-PHASE-96.1 body{} bg directive — REMOVED 2026-07-12. See top-of-file
+   AUTHORITATIVE body{} doc-comment for the new two-layer ambient contract.
+   The pre-96.1 directive had `background: linear-gradient(rgba(11,15,25,0.85)…) +
+   url('Unsplash 1200×80 hero')` + `background-size:cover` + `background-position:center`.
+   Removed because the body bg resized with content (body has display:flex
+   + content-driven height) while competing with the viewport-fixed
+   `#tod-backdrop` (position:fixed, inset:0, z-index:-1) creating a 2-background
+   conflict where the body bg was visible at content-bottom + ToD backdrop
+   covered the rest. Phase 96.1 unifies the ambient layers: html bg = universal
+   fallback (deep navy), body bg = transparent, ToD backdrop = sole ambient
+   layer on dashboard view. The body's display:flex / column / center /
+   min-height:100% / box-sizing:border-box / padding:15px 5px / flex-direction
+   / align-items / font-family / color / font-size / margin invariants
+   are unchanged (see top-of-file AUTHORITATIVE doc-comment for the lockstep
+   list). Defensive note: index-shell.html's Phase 46 §9.3.B inline CSS sets
+   `html, body { background: var(--bg); }` — Styles.html's transparent
+   body bg cleanly overrides via cascade order (Styles.html is loaded after
+   the inline block), so html keeps its deep-navy fallback (universal)
+   while body becomes transparent (lets ToD backdrop show). No regression
+   risk on non-dashboard views (wizard/briefing/modals/auth) — those have
+   their own opaque/semi-opaque surfaces that paint over html bg.
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+    .header { text-align: center; border-bottom: 3px solid var(--accent); padding-bottom: 10px; margin-bottom: 16px; position: relative; z-index: 100; }
+    .header h2 { margin: 0; color: var(--accent); font-size: 30px; text-transform: uppercase; }
+    .day-card { background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+
+    /* Day/Night Theme Overrides */
+    .theme-night { background: linear-gradient(145deg, #0b0f19, #131e35) !important; border: 1px solid #1e3a8a !important; }
+    .theme-day { background: linear-gradient(145deg, #1c1c1c, #252525) !important; border: 1px solid #f1c40f44 !important; }
+
+    .day-card h4 { margin: 0 0 10px 0; color: #aaa; font-size: 16px; font-weight: 800; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+    .weather-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #222; }
+    .row-label b { display: block; font-size: 16px; color: #fff; }
+    .row-label span { font-size: 13px; color: #888; }
+    .row-stats { display: flex; gap: 10px; text-align: right; }
+    .stat { display: flex; flex-direction: column; width: 75px; }
+    .stat small { font-size: 12px; color: #666; }
+    .temp-val { font-size: 22px; font-weight: bold; }
+    .feel-val { font-size: 12px; color: #aaa; }
+    .cold { color: #3498db; } .mild { color: #2ecc71; } .warm { color: #f39c12; } .hot { color: #e74c3c; }
+    /* Advice Dashboard Styling */
+    .advice-container { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+    .advice-card {
+      position: relative; margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 4px solid var(--accent);
+      padding: 20px; border-radius: 16px;
+      font-size: 16px; line-height: 1.5; color: #eee;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .advice-card-title { font-weight: bold; text-transform: uppercase; font-size: 13px; margin-bottom: 6px; color: var(--accent); opacity: 0.9; letter-spacing: 0.5px; }
+
+    .briefing-header { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: -2px; }
+    .mission-score-badge {
+      font-size: 0.82em;
+      text-transform: none;
+      background: rgba(255,255,255,0.08);
+      padding: 4px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative; /* For tooltip positioning */
+      cursor: help;
+      transition: transform 0.1s ease, background 0.2s ease, box-shadow 0.2s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Tooltip */
+    .score-tooltip {
+      visibility: hidden;
+      width: 240px;
+      background-color: #1a1a1a;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 12px;
+      position: absolute;
+      z-index: 99999; /* Unify z-index with other floating tooltips */
+
+      top: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+
+      opacity: 0;
+      transition:
+        opacity 0.2s ease,
+        top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-line;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .mission-score-badge:hover .score-tooltip,
+    .mission-score-badge.tooltip-open .score-tooltip {
+      visibility: visible;
+      opacity: 1;
+      top: 120%; /* Move to final visible position below badge */
+    }
+
+    /* Generic Custom Tooltip (Based on Mission Score) */
+    .custom-tooltip {
+      visibility: hidden;
+      width: 180px;
+      background-color: rgba(26, 26, 26, 0.98);
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.25);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+      padding: 10px;
+      position: absolute;
+      z-index: 10001;
+      bottom: 115%; /* Show above the element */
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.2s ease, bottom 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: normal;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+      font-weight: normal;
+    }
+    .custom-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -6px;
+      border-width: 6px;
+      border-style: solid;
+      border-color: rgba(255,255,255,0.2) transparent transparent transparent;
+    }
+
+    /* Tooltip Severity Colors */
+    .tooltip-yellow { background-color: #f1c40f !important; color: #000 !important; border-color: #d4ac0d !important; }
+    .tooltip-yellow::after { border-top-color: #f1c40f !important; }
+    .tooltip-yellow-below::after { border-bottom-color: #f1c40f !important; } /* For Mission Score */
+
+    .tooltip-red { background-color: #e74c3c !important; color: #fff !important; border-color: #c0392b !important; }
+    .tooltip-red::after { border-top-color: #e74c3c !important; }
+    .tooltip-red-below::after { border-bottom-color: #e74c3c !important; } /* For Mission Score */
+
+  .has-tooltip { position: relative; }
+  .has-tooltip:hover .custom-tooltip,
+  .has-tooltip.tooltip-open .custom-tooltip {
+    visibility: visible;
+    opacity: 1;
+    bottom: 125%;
+  }
+
+  /* Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix.
+     The dashboard's mission summary card (#active-mission-summary-
+     card) and its inner .active-mission-bg both use overflow:hidden
+     (the wrapper also uses backdrop-filter, which creates a
+     stacking context). The base CSS rules above (`:hover` and
+     `.tooltip-open`) make the inline .custom-tooltip/.location-
+     tooltip/.score-tooltip visible at `bottom: 125%`, so any
+     portion that extends above the card's padding area gets
+     clipped — and when the card lifts via
+     `#active-mission-summary-card:hover { transform: scale(1.01) }`
+     (Onboarding/Onboarding_Shell.html:82) or `.card:hover { transform: translateY
+     (-2px) }`, the inline tooltip's z-index 10001 is now stacked
+     inside the card's own stacking context, so the inline tooltip
+     ends up behind other card siblings or clipped at the boundary.
+     Net effect: tooltips on the trip component card appear partly
+     hidden / "behind" the card.
+
+     Fix: hide ALL inline tooltip descendants inside
+     #active-mission-summary-card unconditionally (covering both
+     `:hover` AND `.tooltip-open` paths inside the card). The JS
+     pipeline (Client_Tooltips.html →
+     `globalAttachTripCardHoverTooltip` for hover + the existing
+     `globalToggleCustomTooltip` for click) renders the tooltip as
+     a body-appended floating div with `z-index: 99999`, which sits
+     above every parent stacking context and overflow boundary.
+
+     Scoping is intentionally limited to the trip card so other
+     dashboard tooltips keep their existing CSS :hover fallback
+     (unchanged behaviour for non-JS boot paths). The rule applies
+     whether `.mission-card-compact` is on or off. The matching
+     rule is mirrored verbatim in public/Styles.html (auto-generated
+     static bundle). */
+  .active-mission-bg .has-tooltip .custom-tooltip,
+  .active-mission-bg .has-tooltip .location-tooltip,
+  .active-mission-bg .has-tooltip .score-tooltip,
+  .active-mission-bg .mission-score-badge .score-tooltip {
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+    /* Global Floating Tooltip System Support */
+    .floating-tooltip {
+      visibility: visible !important;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.1s ease;
+      pointer-events: auto !important; /* Allow interaction with buttons inside */
+      background: #1a1a1a !important; /* Solid background for visibility */
+      border: 1px solid rgba(255,255,255,0.25) !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.9) !important;
+    }
+    .floating-tooltip.visible {
+      opacity: 1 !important;
+    }
+
+    /* Tooltip Alignment Fixes */
+    .tooltip-left .custom-tooltip { left: 0; transform: none; }
+    .tooltip-left .custom-tooltip::after { left: 20px; margin-left: 0; }
+    .tooltip-right .custom-tooltip { left: auto; right: 0; transform: none; }
+    .tooltip-right .custom-tooltip::after { left: auto; right: 20px; margin-left: 0; }
+
+    .tooltip-bottom .custom-tooltip {
+      bottom: auto;
+      top: 115%;
+      transition: opacity 0.2s ease, top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .has-tooltip.tooltip-bottom:hover .custom-tooltip,
+    .has-tooltip.tooltip-bottom.tooltip-open .custom-tooltip {
+      bottom: auto;
+      top: 125%;
+      visibility: visible;
+      opacity: 1;
+    }
+    .tooltip-bottom .custom-tooltip::after {
+      top: auto;
+      bottom: 100%;
+      border-color: transparent transparent rgba(255,255,255,0.2) transparent;
+    }
+
+    /* Force hide arrows for briefing cards in Styles.html to avoid global summary interference */
+    details.sit-rep-details summary::after { display: none !important; content: none !important; }
+    details.sit-rep-details[open] summary::after { display: flex !important; content: '▾' !important; margin-left: auto; }
+
+    /* Mission Briefing Grid Layout */
+    .briefing-sections-grid {
+       display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+       gap: 8px;
+       margin-top: 20px;
+       margin-bottom: 20px;
+    }
+
+    /* Critical: Allows placeholders to let children participate in the grid */
+    .briefing-sections-grid > div {
+       display: contents;
+    }
+
+    @media (max-width: 600px) { .briefing-sections-grid { grid-template-columns: 1fr 1fr; } }
+
+    .weight-summary-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Ground Hazard Badge */
+    .hazard-alert-badge {
+      background: rgba(231, 76, 60, 0.1);
+      color: #ff7675;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+      border-left: 5px solid #e74c3c;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 15px;
+      line-height: 1.4;
+      animation: pulse-red 2s infinite;
+    }
+
+    /* Reverting to Yellowish Background for Warnings */
+    .advice-warning { border-left-color: var(--sun); background: rgba(241, 196, 15, 0.25); border-left-width: 6px; }
+    .advice-warning .advice-card-title { color: var(--sun); }
+
+    .advice-dog { border-left-color: #9b59b6; background: rgba(155, 89, 182, 0.1); }
+    .advice-nutrition { border-left-color: #2ecc71; background: rgba(46, 204, 113, 0.1); }
+    .advice-weather { border-left-color: #3498db; background: rgba(52, 152, 219, 0.1); }
+    .advice-clothing { border-left-color: #e67e22; background: rgba(230, 126, 34, 0.1); }
+    .advice-tip { border-left-color: #95a5a6; background: rgba(255,255,255,0.02); font-style: italic; }
+
+    /* Mission Briefing Dynamic Colors */
+    .advice-briefing { border-radius: 12px; font-weight: 500; border-left-width: 6px; box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.2); overflow: hidden; }
+    .briefing-green { border-left-color: #2ecc71 !important; background: linear-gradient(90deg, rgba(46, 204, 113, 0.1), transparent); }
+    .briefing-yellow { border-left-color: #f1c40f !important; background: linear-gradient(90deg, rgba(241, 196, 15, 0.1), transparent); }
+    .briefing-red { border-left-color: #e74c3c !important; background: linear-gradient(90deg, rgba(231, 76, 60, 0.1), transparent); }
+
+    /* Difficulty Label Animations */
+    .difficulty-hard-blink {
+      color: #ff7675;
+      animation: difficulty-blink 1.5s infinite;
+      text-shadow: 0 0 5px rgba(231, 76, 60, 0.5);
+    }
+    @keyframes difficulty-blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+      50% { border-color: rgba(52, 152, 219, 0.4); box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 15px rgba(52, 152, 219, 0.3); }
+    }
+    .difficulty-moderate {
+      color: #f1c40f;
+    }
+
+    /* Visibility Alert Pulse */
+    @keyframes vis-pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .vis-alert-pulse {
+      display: inline-block;
+      animation: vis-pulse 2s infinite ease-in-out;
+    }
+
+    /* Pulse Dot for Live Data */
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: #4dff7a;
+      border-radius: 50%;
+      display: inline-block;
+      margin-left: 6px;
+      animation: pulse-red 2s infinite;
+    }
+    @keyframes pulse-red {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(255, 77, 77, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
+    }
+
+    /* Extra Hazard Row Styles */
+    .extra-hazard-row {
+      background: rgba(255, 118, 117, 0.08) !important;
+      border-left: 4px solid #ff7675 !important;
+    }
+    .extra-hazard-row b { /* Ensure text inside hazard rows is red */
+      color: #ff7675 !important;
+    }
+
+    /* Packed Item Strike-through & Visual Feedback */
+    .strike-label { position: relative; display: inline-block; transition: color 0.3s ease; }
+    .strike-label::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 55%;
+      width: 0;
+      height: 2px;
+      background: currentColor;
+      transition: width 0.3s ease-in-out;
+      pointer-events: none;
+    }
+    .gear-item-packable.packed .strike-label::after,
+    .todo-item.checked .strike-label::after { width: 100% !important; }
+    .gear-item-packable.packed, .todo-item.checked { opacity: 0.45; transition: opacity 0.3s; }
+
+    .category-footer { transition: all 0.3s ease; }
+    .category-footer-complete { color: #2ecc71 !important; opacity: 1 !important; font-weight: 800; }
+    .footer-left.complete { color: #2ecc71; }
+
+    .category-footer-stats {
+      font-size: 10px; /* Smaller font size */
+      margin-left: auto; /* Push to the right within the flex container */
+      text-align: right;
+      justify-content: flex-end;
+    }
+    /* Toast Notification */
+    .toast-notification {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(30px);
+      background: #27ae60;
+      color: white;
+      padding: 14px 28px;
+      border-radius: 50px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 1px;
+      /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
+         / "Bug report sent" / etc. toasts render ABOVE the
+         shared-modal stack (100040-100057) and the legacy
+         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
+         (1000000) so a loading screen still covers the toast during
+         a page transition. The Dialog_SavedLocation.html copy of
+         this rule mirrors the same value. The build's staticFilesPlugin
+         mirrors this file to public/Styles.html so the runtime CSS
+         stays in lockstep with this source-of-truth. */
+      z-index: 200000;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .toast-notification.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Extra Gear Row Styles */
+    .gear-row-extra {
+      background: rgba(230, 126, 34, 0.08) !important;
+      border-left: 4px solid #e67e22 !important;
+    }
+
+    /* Clickable Header Pills */
+    .header-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--accent);
+    }
+    .header-btn:hover {
+      background: rgba(52, 152, 219, 0.2);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .status-banner {
+      padding: 18px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 15px;
+      border: 1px solid rgba(255,255,255,0.2);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .status-msg { font-size: 1.2em; font-weight: 800; letter-spacing: 1px; }
+    .status-subtext { color: rgba(255,255,255,0.7); font-size: 0.85em; margin-top: 4px; font-weight: 500; }
+
+    /* Duration-Based Themes */
+    .status-banner[data-duration="quick"] {
+      background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+      border-color: #60a5fa;
+    }
+    .status-banner[data-duration="day"] {
+      background: linear-gradient(135deg, #92400e, #f59e0b);
+      border-color: #fbbf24;
+    }
+    .status-banner[data-duration="overnight"] {
+      background: linear-gradient(135deg, #4c1d95, #8b5cf6);
+      border-color: #a78bfa;
+    }
+
+    /* Confetti Styles */
+    #confetti-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 9999;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background-color: #f00; /* Default color */
+      opacity: 0;
+      animation: confetti-fall linear forwards;
+    }
+
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* Mission Success Theme */
+    .status-banner[data-status="packed"] {
+      background: linear-gradient(135deg, #16a085, #2ecc71) !important;
+      border-color: #27ae60 !important;
+      animation: pulse-success 2s infinite;
+    }
+    @keyframes pulse-success {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.4); }
+      70% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(46, 204, 113, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+    }
+
+    /* Danger Override: If status is Red, keep the pulse animation */
+    [data-status="&#128308;"] { animation: pulse 2s infinite; border-color: #ff7675 !important; }
+
+    /* Situation Sub-Card Logic */
+    .situation-sub-card { background: rgba(0,0,0,0.25); border-radius: 8px; margin-top: 12px; padding: 12px; text-align: left; border: 1px solid rgba(255,255,255,0.1); }
+    .gear-logic-row { font-size: 15px; font-weight: bold; margin-bottom: 6px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px; }
+    .briefing-row { font-size: 14px; line-height: 1.3; color: rgba(255,255,255,0.9); }
+    .briefing-row b { color: #fff; }
+
+    /* Weather Specific UX */
+    .daylight-bar { display: flex; justify-content: space-around; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); }
+    .daylight-item { text-align: center; }
+    .daylight-item span { display: block; font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 2px; }
+    .daylight-item b { font-size: 18px; color: var(--sun); }
+    .weather-summary-snapshot { font-size: 16px; font-weight: normal; color: #eee; margin-left: auto; padding-right: 10px; }
+    /* Updated weather-summary-snapshot for bigger icon and real feel */
+    .weather-summary-snapshot {
+      display: flex;
+      flex-direction: row; /* Align temp and icon horizontally */
+      align-items: center;
+      gap: 10px; /* Space between icon and temperature */
+      margin-left: auto;
+      padding-right: 10px;
+    }
+    .weather-summary-snapshot #weather-snapshot-icon {
+      font-size: 13px; /* Significantly bigger icon */
+      order: 1; /* Keep icon first */
+    }
+    .weather-summary-snapshot #weather-snapshot-temp {
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--text); /* Explicitly set color */
+      order: 2;
+    }
+    .weather-summary-snapshot #weather-snapshot-feel {
+      font-size: 12px; /* Smaller for feels like */
+      color: #aaa;
+    }
+    #card-cold { border-right: 4px solid #3498db; } /* Blue hint for cold */
+    #card-peak { border-right: 4px solid var(--sun); } /* Yellow hint for peak */
+
+    .card { background: var(--card); border: 1px solid var(--border); padding: 15px; border-radius: 10px; margin-bottom: 10px; }
+    .card h3 { margin: 0 0 10px 0; font-size: 18px; color: var(--accent); text-transform: uppercase; border-bottom: 1px solid #333; }
+    .gear-row { display: flex; justify-content: space-between; align-items: center; padding: 0; border-bottom: 1px solid #222; font-size: 18px; min-height: 48px; }
+    .gear-row:last-child { border-bottom: 1px solid #222; }
+    .gear-row > * { display: flex; align-items: center; height: 100%; }
+    .label { color: #888; padding-left: 4px; }
+    .gear-row b { flex: 1; font-weight: normal; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+
+    .gear-item-packable:hover {
+      background-color: rgba(255, 255, 255, 0.08) !important;
+      filter: brightness(1.15);
+    }
+    .gear-item-packable:hover .strike-label {
+      color: var(--accent) !important;
+    }
+    .gear-item-packable:hover .edit-cue {
+      opacity: 0.6 !important;
+    }
+    .gear-item-packable:active {
+      transform: scale(0.98);
+    }
+    .todo-item .gear-item-packable { flex: 1; }
+    details { background: var(--card); border: 2px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+    summary { padding: 18px; cursor: pointer; font-weight: bold; color: var(--accent); display: flex; justify-content: space-between; align-items: center; list-style: none; font-size: 20px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '\25B6'; font-size: 16px; color: var(--accent); transition: transform 0.3s ease; margin-left: 10px; }
+    details[open] summary::after { transform: rotate(90deg); }
+
+    .details-content { padding: 0 2px 2px 2px; }
+
+    /* Segmented Control / Tabs */
+    .segmented-control {
+      display: flex;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      background: transparent;
+      border: none;
+      color: #888;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 7px;
+      margin-top: 0;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    @keyframes row-entrance {
+      from { opacity: 0; transform: translateX(-12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Styling for Essentials & Extras items (formerly .todo-item) */
+    .gear-row.essentials-item {
+      /* Inherit flex, align-items, padding, border-radius, margin-bottom, cursor, text-align from .gear-row */
+      /* font-size: 18px; is already set by .gear-row */
+      animation: row-entrance 0.4s ease-out backwards;
+    }
+    /* Consumable Highlight */
+    .gear-row.essentials-item.consumable { background: rgba(52, 152, 219, 0.1); }
+
+    /* Worn Gear Highlight */
+    .gear-row.essentials-item.worn { opacity: 0.8; }
+    .gear-row.essentials-item.worn .strike-label { font-style: italic; color: #bdc3c7; }
+
+    /* Category-specific left borders and padding for essentials */
+    .gear-row.essentials-item.base { border-left: 4px solid #3498db; padding-left: 10px; }
+    .gear-row.essentials-item.safety { border-left: 4px solid #e74c3c; padding-left: 10px; }
+    .gear-row.essentials-item.other { border-left: 4px solid #9b59b6; padding-left: 10px; }
+    .gear-row.essentials-item.nutrition { border-left: 4px solid #2ecc71; padding-left: 10px; }
+
+    /* Ensure the packable item takes full width within the gear-row */
+    .gear-row.essentials-item .gear-item-packable { width: 100%; }
+
+    /* Adjust font size for the label within essentials items to match other gear rows */
+    .gear-row.essentials-item .label {
+      font-size: 18px; /* Match .gear-row default */
+    }
+
+    /* Ensure the pack icon is aligned correctly */
+    .gear-row.essentials-item .pack-icon {
+      /* No specific changes needed here, as it's part of gear-item-packable */
+    }
+
+    /* Checked state for essentials items */
+    .gear-row.essentials-item.checked { opacity: 0.3; transition: opacity 0.3s; }
+    /* Strike-through is already handled by .gear-item-packable.packed .strike-label::after */
+
+    /* Remove the specific checkbox styling from .todo-item if it's not used */
+    /* .todo-item input[type="checkbox"] { width: auto !important; margin-top: 6px; margin-right: 15px; transform: scale(1.6); flex-shrink: 0; } */
+    /* .todo-item span { line-height: 1.3; position: relative; } */
+
+    .weight-breakdown {
+      margin-top: 15px;
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .weight-breakdown div { display: flex; justify-content: space-between; color: #888; }
+    .weight-breakdown b { color: #eee; }
+
+    .weight-tag { background: #27ae60; color: #fff; padding: 4px 12px; border-radius: 6px; font-weight: bold; font-size: 18px; }
+    .weight-tag.over-limit { background: #e74c3c; animation: pulse-red 2s infinite; }
+    .weight-clickable {
+      cursor: pointer;
+      border-bottom: 1px dashed rgba(255,255,255,0.3);
+      padding: 2px 4px;
+    }
+    .weight-clickable:hover {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border-radius: 6px;
+    }
+
+    /* Improved Missing Gear Styling *
+    .todo-item.missing-gear { border-left: 4px solid #f39c12; }
+    .missing-icon {
+      color: #f39c12;
+      margin-right: 8px;
+      cursor: help;
+      display: inline-block;
+    }
+
+    .ul-goal-tag {
+      font-size: 14px;
+      color: #3498db;
+      margin-left: 0;
+      font-weight: normal;
+      background: rgba(52, 152, 219, 0.15);
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(52, 152, 219, 0.3);
+      white-space: nowrap;
+    }
+    .ul-goal-success { color: #2ecc71; background: rgba(46, 204, 113, 0.15); border-color: rgba(46, 204, 113, 0.5); font-weight: bold; }
+
+    /* Embedded Settings Styling */
+    .embedded-settings-container { height: auto; overflow: visible; padding-right: 0; }
+    .settings-category-block {
+      background: rgba(255,255,255,0.03); /* Subtle background for the block */
+      border: 1px solid rgba(255,255,255,0.08); /* Light border */
+      border-radius: 10px;
+      margin-bottom: 15px; /* Space between categories */
+      overflow: hidden; /* Ensures border-radius applies to content */
+    }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 15px; /* More padding */
+      border-bottom: 1px solid rgba(255,255,255,0.05); /* Clearer separator */
+      font-size: 14px; /* Slightly larger font */
+      min-height: 40px; /* Taller rows */
+      transition: background 0.2s ease;
+    }
+    .settings-row:last-child { border-bottom: none; } /* Keep last child border-bottom */
+    .settings-row:nth-child(even) { background: rgba(255, 255, 255, 0.02); } /* Keep alternating background */
+    /* Removed: .settings-row:hover { background: rgba(255,255,255,0.05); } */
+
+    .settings-row input[type="number"] {
+      width: 50px; /* Wider input */
+      background: transparent; /* Transparent background */
+      border: none;
+      color: #fff;
+      font-weight: bold;
+      font-size: 14px; /* Larger font */
+      text-align: right;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .settings-row .name {
+      flex: 1; margin-right: 10px; color: #fff; font-weight: 600;
+      text-transform: none; /* Don't uppercase all names */
+      letter-spacing: 0;
+    }
+    .settings-row .icon { width: 24px; font-size: 15px; text-align: center; margin-right: 10px; display: flex; align-items: center; justify-content: center; }
+
+    .settings-category-head {
+      color: #eee; /* Brighter text */
+      font-size: 14px; /* Larger font size */
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 0;
+      font-weight: 700; /* Bolder */
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 15px; /* More padding */
+      cursor: pointer;
+      user-select: none;
+      background: rgba(255,255,255,0.05); /* Slightly darker background for header */
+      border-bottom: 1px solid rgba(255,255,255,0.1); /* Separator */
+      transition: background 0.2s ease;
+    }
+    /* Removed: .settings-category-head:hover { background: rgba(255,255,255,0.08); } */
+    .settings-category-head::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.05); }
+    .settings-category-head::before {
+      content: '▾';
+      font-size: 16px; /* Larger arrow */
+      transition: transform 0.2s ease;
+      display: inline-block;
+      width: 20px; /* Wider arrow area */
+      text-align: center;
+      color: var(--accent); /* Accent color for arrow */
+    }
+    .settings-category-head.collapsed::before { transform: rotate(-90deg); }
+    .settings-category-block-content {
+      padding: 10px 0; /* Padding inside the content block */
+    }
+    .settings-category-block-content.collapsed { display: none; } /* Keep this for functionality */
+
+    /* Highlight Pulse for Scrolling */
+    @keyframes category-pulse {
+      0% { background: rgba(52, 152, 219, 0); }
+      30% { background: rgba(52, 152, 219, 0.2); }
+      100% { background: rgba(52, 152, 219, 0); }
+    }
+    .category-highlight-pulse { animation: category-pulse 2s ease-out; }
+
+    .embedded-search-wrapper {
+      margin-bottom: 15px; /* More space */
+      position: relative; /* For search icon */
+    }
+    .embedded-search {
+      width: 100%;
+      padding: 12px 40px 12px 16px; /* Adjust padding for icon */
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.15); /* Slightly stronger border */
+      border-radius: 10px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      height: 45px; /* Taller search bar */
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .embedded-search:focus {
+      border-color: var(--accent);
+      background: rgba(52, 152, 219, 0.1); /* Accent background on focus */
+    }
+    .embedded-search-wrapper::before { /* Search icon */
+      content: '🔍';
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #888;
+      font-size: 18px;
+      pointer-events: none;
+    }
+
+     /* Location Tooltip Specifics (For more control) */
+    .location-tooltip.floating-tooltip {
+      border-left: 4px solid var(--accent) !important;
+      padding: 16px;
+      max-width: 320px;
+    }
+
+    .location-tooltip.floating-tooltip b {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .eb-clear-search {
+      right: 15px; /* Adjust position */
+      font-size: 22px; /* Larger clear icon */
+    }
+    .eb-clear-search:hover { color: #fff; }
+
+    .category-nav-buttons {
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); /* Slightly wider buttons */
+      gap: 8px; /* Less gap */
+      margin-bottom: 15px; /* Less margin */
+      padding: 0; /* Remove padding */
+    }
+
+    .category-nav-btn {
+      background: rgba(255, 255, 255, 0.03); /* Lighter background */
+      border: 1px solid rgba(255, 255, 255, 0.08); /* Lighter border */
+      color: #bbb; /* Lighter text */
+      padding: 12px 5px; /* Less vertical padding */
+      border-radius: 8px; /* Smaller border-radius */
+      font-size: 9px; /* Smaller font */
+      letter-spacing: 0.5px; /* Less letter spacing */
+    }
+    .category-nav-btn span:not(.category-count-badge) {
+      font-size: 20px; /* Slightly smaller icon */
+      margin-bottom: 4px; /* Less margin */
+    }
+    .category-nav-btn:hover {
+      background: rgba(52, 152, 219, 0.1); /* Lighter hover background */
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px); /* Less lift */
+    }
+
+    .category-count-badge {
+      top: -3px; /* Adjust position */
+      right: -3px; /* Adjust position */
+      font-size: 8px; /* Smaller badge */
+      padding: 1px 4px; /* Smaller padding */
+      border-radius: 8px; /* Smaller border-radius */
+    }
+
+    .eb-check-group {
+      gap: 6px; /* Less gap */
+      margin-right: 10px; /* Less margin */
+    }
+    .eb-check-label {
+      width: 20px; height: 20px; border-radius: 5px; /* Smaller and less rounded */
+      font-size: 10px; /* Smaller font */
+      filter: grayscale(1) opacity(0.4);
+      transition: all 0.2s ease; /* Add transition for smoother effect */
+    }
+    .eb-check-label:has(input:checked) {
+      filter: grayscale(0) opacity(1);
+      background: rgba(255, 255, 255, 0.15); /* Slightly more prominent checked state */
+    }
+    .eb-check-label.worn-toggle:has(input:checked) { border-color: #95a5a6; background: rgba(149, 165, 166, 0.2); }
+    .eb-check-label.cons-toggle:has(input:checked) { border-color: #e67e22; background: rgba(230, 126, 34, 0.2); }
+    .eb-check-label input { display: none; }
+
+    .eb-weight-badge {
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(255, 255, 255, 0.05); /* Keep background */
+      padding: 1px 5px; border-radius: 5px; /* Smaller and less rounded */
+      height: 24px; /* Shorter badge */
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .eb-weight-badge .unit { font-size: 9px; /* Smaller unit font */ color: #555; font-weight: bold; }
+    .eb-weight-badge:focus-within { border-color: var(--accent); background: rgba(255,255,255,0.1); }
+
+    input, select, button { width: 100%; padding: 20px; border-radius: 10px; border: 1px solid var(--border); background: #1a1a1a; color: white; margin-top: 10px; font-size: 20px; box-sizing: border-box; }
+    button { background: var(--accent); font-weight: bold; cursor: pointer; border: none; margin-top: 25px; }
+    .hidden { display: none; }
+    label { font-size: 16px; color: #888; margin-top: 20px; display: block; font-weight: bold; text-transform: uppercase; }
+
+    a[onclick="openGearSheet()"]:hover {
+      background: var(--accent);
+      color: #fff !important;
+      box-shadow: 0 0 10px rgba(52, 152, 219, 0.4);
+    }
+
+    #btn-maps:hover, #btn-weather:hover {
+    background: #555 !important;
+    border-color: var(--accent);
+    }
+
+  /* Modern Card Style */
+  .card {
+    background: #000000;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    border: 1px solid #eee;
+    padding: 16px;
+    margin-bottom: 15px;
+    transition: transform 0.2s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-2px); /* Subtle lift when hovering */
+  }
+
+  /* Better Buttons */
+  button {
+    background: linear-gradient(135deg, #2c3e50, #34495e);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* Weather Highlight */
+  .weather-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 8px;
+  }
+  /* Progress Stepper */
+  .mission-stepper {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 5px 0 25px 0;
+    padding: 0 20px;
+    transition: opacity 0.3s ease;
+  }
+  .mission-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    z-index: 1;
+    opacity: 0.4;
+    transition: all 0.3s ease;
+    padding: 10px 15px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .mission-step.active {
+    opacity: 1;
+    background: rgba(52, 152, 219, 0.15);
+  }
+  .mission-step.completed { opacity: 0.8; }
+  .step-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #1a1a1a;
+    border: 2px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+  .mission-step.active .step-circle {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+    transform: scale(1.15);
+  }
+  .mission-step.completed .step-circle { background: #27ae60; border-color: #27ae60; }
+  .step-label {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #666;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 18px; /* Fixed height to prevent vertical jitter between steps */
+    line-height: 1;
+  }
+  .mission-step.active .step-label { color: var(--accent); }
+  .mission-step.active .step-label { text-shadow: 0 0 8px rgba(52, 152, 219, 0.6); }
+
+  .step-label.locked-label { white-space: nowrap; }
+  /* All Packed Success Highlight */
+  .mission-step.step-all-packed .step-circle {
+    background: #27ae60 !important;
+    border-color: #2ecc71 !important;
+    box-shadow: 0 0 15px rgba(46, 204, 113, 0.6) !important;
+  }
+  .mission-step.step-all-packed .step-label {
+    color: #2ecc71 !important;
+    text-shadow: 0 0 8px rgba(46, 204, 113, 0.4) !important;
+  }
+
+  .mission-step-line {
+    flex: 0 1 50px;
+    height: 2px;
+    background: #333;
+    margin-top: 24px;
+    transition: background 0.3s ease;
+  }
+  .mission-step-line.active { background: var(--accent); }
+
+    .highlight {
+      background-color: rgba(241, 196, 15, 0.3); /* Yellowish highlight */
+      color: #f1c40f;
+      border-radius: 3px;
+      padding: 1px 3px;
+    }
+
+  /* Checklist Progress Bar */
+  .progress-container { width: 100%; background: #222; height: 8px; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  #progress-bar {
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+  }
+
+  /* Mission Control Dashboard */
+  .packing-dashboard {
+    position: fixed;
+    bottom: 20px;
+    left: 15px;
+    right: 15px;
+    margin: 0 auto;
+    width: calc(100% - 30px);
+    max-width: 660px;
+    background: #111;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-top: 3px solid var(--accent);
+    border-radius: 12px;
+    padding: 6px 15px 10px 15px;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2500;
+    transition: border-color 0.4s ease;
+    pointer-events: auto;
+  }
+
+  .packing-dashboard.packing-dashboard-relative {
+    position: relative;
+    bottom: auto;
+    left: auto;
+      right: auto;
+      margin: 15px auto 10px auto; /* Adjust margin for flow */
+    width: 100%;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4); /* Less intense shadow for non-sticky */
+  }
+
+  .tracker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 2px;
+    margin-top: 32px;
+  }
+
+  .tracker-legend {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-top: 0;
+  }
+
+  .dashboard-topbar {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+
+  /* Top right */
+.sticky-toggle-btn {
+  cursor: pointer;
+}
+
+
+  .segmented-bar {
+    display: flex;
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .weight-segment { height: 100%; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+  .carry-bg { background: var(--accent); box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
+  .cons-bg { background: #e67e22; }
+  .worn-bg { background: #95a5a6; }
+
+  .telemetry-chips { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .telemetry-chip {
+    flex: 1;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 6px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .telemetry-chip small { opacity: 0.4; font-family: monospace; font-weight: normal; }
+
+  .tracker-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .packing-count-bar { width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.4s ease; }
+
+  .weight-bar-container {
+    height: 10px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 5px;
+    position: relative;
+    overflow: visible;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .weight-fill-bar { height: 100%; width: 0%; background: #2ecc71; border-radius: 5px; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.4s ease; }
+
+  .bar-marker {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    z-index: 10;
+  }
+  .marker-ul { background: #2ecc71; box-shadow: 0 0 8px rgba(46, 204, 113, 0.6); }
+  .marker-limit { background: #e67e22; box-shadow: 0 0 8px rgba(230, 126, 34, 0.6); }
+
+  .marker-label {
+    position: absolute;
+    top: -15px;
+    transform: translateX(-50%);
+    font-size: 8px;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.8;
+  }
+  .marker-ul .marker-label { color: #2ecc71; }
+  .marker-limit .marker-label { color: #e67e22; }
+
+  .tracker-pack-all-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: #27ae60 !important; border: 1px solid rgba(255,255,255,0.1) !important;
+    border-radius: 8px !important; color: #fff !important; font-size: 11px !important; font-weight: 800 !important;
+    display: flex !important; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;
+  }
+  .tracker-pack-all-btn:hover { background: rgba(255,255,255,0.1) !important; }
+  .tracker-pack-all-btn.active { background: var(--accent) !important; border-color: var(--accent) !important; }
+
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: transparent !important; border: 1px solid rgba(255,255,255,0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+  }
+  .tracker-review-btn:hover { border-color: var(--accent); }
+
+  /* New: Tracker Row for main stats */
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: rgba(255, 255, 255, 0.08) !important; /* Subtle background */
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tracker-review-btn:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: var(--accent) !important;
+    transform: translateY(-1px);
+  }
+  .tracker-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tracker-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tracker-stat {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* New Global Segmented Progress Bar */
+  .global-segmented-weight-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .segmented-bar-wrapper {
+    flex: 1;
+    display: flex;
+    height: 16px; /* Increased size */
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .global-segment-bar {
+    height: 100%;
+    transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .global-segmented-weight-display .tracker-weight-display {
+    min-width: 80px; /* Adjust as needed */
+    text-align: right;
+  }
+  .global-segmented-weight-display .tracker-weight-display .weight-value {
+    font-size: 20px; /* Slightly smaller than main display but still prominent */
+  }
+
+  /* Integrated Pack All Button */
+  .tracker-pack-all-btn {
+    background: #27ae60 !important;
+    border: 1px solid rgba(255,255,255,0.2) !important;
+    width: auto !important;
+    height: 32px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px !important;
+    border-radius: 8px !important;
+    cursor: pointer;
+    color: #fff !important;
+    letter-spacing: 0.5px;
+  }
+  .tracker-pack-all-btn.active {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+  }
+
+  .tracker-review-btn {
+    width: auto !important;
+    margin: 0 !important;
+    padding: 4px 10px !important;
+    font-size: 10px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: var(--accent) !important;
+    border-radius: 4px !important;
+    font-weight: 800 !important;
+    cursor: pointer;
+  }
+
+  /* Adjust marker for the new global bar */
+  .global-segmented-weight-display .bar-marker {
+    height: calc(100% + 10px); /* Extend slightly above/below the bar */
+    top: -5px;
+  }
+  .global-segmented-weight-display .marker-label {
+    top: -20px;
+  }
+
+  /* Global Progress Bar Legend */
+  .global-progress-legend {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 10px;
+    font-size: 10px;
+    color: #aaa;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-color-box {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  #loader b {
+    display: inline-block;
+    animation: pulse 2.5s infinite;
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.7; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Full-screen loader overlay */
+  .loader-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: radial-gradient(circle at center, rgba(20, 20, 20, 0.98) 0%, rgba(5, 5, 5, 1) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000; /* Ensure it's on top */
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .loader-fade-out {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  .loader-content {
+    text-align: center;
+    color: #fff;
+    font-size: 1.2em;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+
+  .loader-message {
+    margin-top: 20px;
+    font-size: 1.1em;
+    color: var(--accent);
+  }
+
+  .loader-sub-message {
+    margin-top: 10px;
+    font-size: 0.8em;
+    color: #aaa;
+    opacity: 0.7;
+  }
+
+  #loader {
+    transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+
+  /* Spinner-ring is already defined in Styles.html */
+.spinner-ring {
+  width: 50px;
+  height: 50px;
+  border: 3px solid rgba(255, 255, 255, 0.05);
+  border-top: 3px solid #3498db;
+  border-right: 3px solid #2ecc71;
+  border-bottom: 3px solid #e74c3c;
+  border-left: 3px solid #f1c40f;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+  .btn-spinner {
+    width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;
+    display: inline-block; vertical-align: middle;
+  }
+
+  .header-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-top: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
+  /* Step Container */
+  .setup-step {
+    animation: tabFadeIn 0.5s ease-out;
+    position: relative;
+  }
+
+  .step-overlay {
+    position: absolute;
+    top: -10px; left: -10px; right: -10px; bottom: -10px;
+    background: rgba(30, 30, 30, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border-radius: 15px;
+    backdrop-filter: blur(2px);
+  }
+
+  #gps-btn, #clear-loc-btn {
+    transition: all 0.2s ease;
+    display: inline-block;
+  }
+  #gps-btn:hover, #clear-loc-btn:hover { opacity: 1 !important; transform: scale(1.15); }
+
+  .pulsing-gps {
+    animation: pulse-gps 1.2s infinite ease-in-out;
+    pointer-events: none;
+    opacity: 1 !important;
+  }
+
+  @keyframes pulse-gps {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.4); }
+    100% { transform: scale(1); }
+  }
+
+  .hidden { display: none; }
+
+    /* Selectable Error Overlay — Phase 50 PR-N: legacy #error-overlay
+       static HTML + 10000-tier z-index have been migrated to the
+       canonical shared-modal subsystem (see Component_Error.html
+       docstring + js/shared-modal/core.mjs). The mount z-index is
+       derived from the modal's stack position (100040 base + stack
+       index per Phase 51 PR-N10). The legacy rules below remain
+       harmless dead-CSS for any tooling that still grep-searches the
+       10000-tier; the live UI no longer paints them. The .error-box
+       wrapper class is still USED as a sub-wrapper inside the
+       smc-server-error modal body — it gives the developer-bucket
+       <pre> blocks their red-on-black formatter. Keep `.error-box`
+       and `.error-box pre` rules as the live styling contract; only
+       the `#error-overlay` rule is purely historical. */
+    .error-box {
+      background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
+      width: 100%; max-width: 600px; padding: 20px; color: #eee;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      box-sizing: border-box;
+    }
+    .error-box pre {
+      background: #000; color: #ff7675; padding: 10px; border-radius: 6px;
+      font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+      user-select: text; -webkit-user-select: text; margin: 15px 0;
+      border: 1px solid #333; font-family: 'Consolas', monospace;
+    }
+
+  /* Navigation Buttons */
+  .nav-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn-secondary {
+    background: #ecf0f1;
+    color: #7f8c8d;
+  }
+
+  /* Make the checkbox look better */
+  input[type="checkbox"] {
+    accent-color: #3498db; /* Blue check to match your UI */
+    cursor: pointer;
+  }
+.hidden {
+  display: none !important;
+}
+
+select {
+  /* 1. Reset & Custom Arrow (Keep your previous logic) */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23ffffff' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: calc(100% - 15px) center;
+  background-size: 12px;
+
+  /* 2. TEXT VISIBILITY FIXES */
+  display: block;        /* Ensures it takes up space */
+  width: 100%;           /* Fills the container */
+  color: #ffffff;        /* Explicitly set text color */
+  font-size: 16px;       /* Clear, readable size */
+  padding: 0 15px;       /* Left padding for the text */
+  padding-right: 40px;   /* Room for the arrow */
+  height: 48px;          /* Defined height */
+  line-height: 48px;     /* Matches height to vertically center text */
+
+  /* 3. STYLING */
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  outline: none;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+select:focus, select:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--accent);
+}
+
+/* 4. FIX FOR FOLDERS/OPTIONS COLOR */
+select option {
+  background-color: #1e1e1e; /* Dark background for the dropdown menu */
+  color: white;
+}
+/* ════════════════════════════════════════════════════════════════════════════════
+   PRE-PHASE-96 body{} RULE — REMOVED 2026-07-12. See top-of-file AUTHORITATIVE
+   body{} rule above. The override below was duplicating the canonical body{}
+   with non-themed defaults that clashed with the app's design tokens:
+     • font-family: 'Segoe UI', Roboto, …  — clashed with the Inter woff2
+       primary loaded by index-shell.html §9.3.A. The browser fell back
+       because Segoe UI is a built-in OS font, never reaching Inter.
+     • background overlay rgba(10,10,10,0.6)  — hardcoded; didn't blend with
+       the --bg token (#0b0f19 = rgb(11,15,25)) declared above.
+     • w=2000 background image  — 4× payload vs the curated 1200×80 fixture
+       at fixtures/unsplash-assets.json5 (project convention; the rest of the
+       app uses 1200×80 everywhere).
+     • background-attachment: fixed  — known to cause repaint jank on mobile
+       Safari + Android Chrome (the rest of the app uses no-fixed).
+
+   Cascade: since the LATER body{} had equal specificity to the TOP body{},
+   it won — so this Segoe UI font + 2000px hero was what users actually saw.
+   Removing this block lets the top body{} (Inter + 1200px hero + --bg-aligned
+   overlay) hold the cascade without fighting itself.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+#setup-view {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+#result-view {
+  width: 100%; /* No change here */
+  max-width: 700px;
+  margin: 0 auto;
+  /* Darker navy + subtle top-light/bottom-shadow gradient + ~6% transparency. */
+  background: linear-gradient(180deg, rgba(7,17,36,0.94) 0%, rgba(3,8,16,0.94) 100%);
+  border-radius: 15px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  padding: 20px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+/* Fix Location Input Width */
+.location-input {
+  flex: 1;
+  text-align: left !important;
+  padding-left: 10px !important;
+  width: auto !important;
+}
+
+/* The Input Badge */
+  .input-badge {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.4s ease;
+  }
+
+  .badge-highlight {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+    background: rgba(52, 152, 219, 0.15) !important;
+  }
+
+   /* Centralized style for location input icons */
+  .location-input-icon-style {
+    opacity: 0.5;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .location-input-icon-style:hover {
+    opacity: 1 !important;
+    transform: scale(1.15);
+  }
+
+  .option-opt.active {
+    background: var(--accent) !important;
+    color: white;
+    animation: badge-highlight-pulse 1.5s ease-out;
+  }
+  @keyframes badge-highlight-pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 152, 219, 0.4); }
+    50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(52, 152, 219, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 152, 219, 0); }
+  }
+
+  .input-badge input {
+    width: 38px;
+    background: none;
+    border: none;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 16px;
+    text-align: right;
+    outline: none;
+    font-family: inherit;
+    padding: 0;
+    margin: 0;
+    transition: color 0.2s ease;
+  }
+  .input-badge input:focus { color: var(--accent); }
+
+
+.stat-row {
+    display: flex;
+    align-items: center; /* &#127919; Critical for vertical centering */
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 12px 16px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    height: 56px; /* Fixed height for consistency */
+  }
+
+  .unit-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: #777;
+    margin-left: 4px;
+    text-transform: lowercase;
+  }
+
+  /* Dog-specific active state */
+  .dog-active {
+    background: rgba(74, 222, 128, 0.1);
+    border-color: rgba(74, 222, 128, 0.2);
+  }
+
+    /* Option & Duration Grid Styles */
+    .option-grid, .duration-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    /* Distribution Bar */
+    .dist-container { margin-top: 10px; }
+    .dist-bar {
+      position: relative;
+      height: 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    #btn-pack-all.packed-success {
+      background: linear-gradient(135deg, #16a085, #2ecc71);
+      border-color: #27ae60;
+      box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+      opacity: 0.9;
+    }
+
+    #btn-pack-all {
+      width: 100%; /* No change here */
+      margin: 15px 0 25px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--accent), #2980b9);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      border-radius: 12px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .ul-limit-marker {
+      position: absolute;
+      top: 0;
+      left: 55%; /* Represents 5.5kg on a 10kg scale */
+      width: 2px;
+      height: 100%;
+      background: #f1c40f;
+      z-index: 5;
+      box-shadow: 0 0 5px rgba(241, 196, 15, 0.5);
+    }
+    .dist-fill-base {
+      height: 100%;
+      background: var(--accent); /* Base weight color (Blue) */
+      transition: width 0.4s ease;
+    }
+    .dist-fill-cons {
+      height: 100%;
+      background: #e67e22; /* Consumables color (Orange) */
+      transition: width 0.4s ease;
+    }
+    .dist-fill-worn {
+      height: 100%;
+      background: #95a5a6; /* Worn color (Gray) */
+      transition: width 0.4s ease;
+    }
+    .dist-labels { display: flex; justify-content: space-between; margin-top: 10px; font-size: 11px; color: #888; font-weight: bold; text-transform: uppercase; }
+    .dist-labels span { display: flex; align-items: center; gap: 5px; }
+    .dist-labels span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .base-label::before { background: var(--accent); }
+    .cons-label::before { background: #e67e22; }
+    .worn-label::before { background: #95a5a6; }
+    .base-label { color: var(--accent); }
+    .cons-label { color: #e67e22; }
+    .worn-label { color: #95a5a6; }
+
+    /* Web App Modal Styles */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85); z-index: 10000;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(5px);
+    }
+    #webapp-modal-overlay {
+      z-index: 10002; /* Ensure confirmation dialogs appear above other modals */
+    }
+    .modal-content {
+      background: #1a1a1a; width: 95%; max-width: 750px;
+      border-radius: 12px; border: 1px solid #333;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      animation: modal-slide-in 0.3s ease-out;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 15px 20px; background: #222; border-bottom: 1px solid #333;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; color: var(--accent); }
+    .modal-close { cursor: pointer; font-size: 24px; color: #888; }
+    #modal-body { max-height: 75vh; overflow-y: auto; }
+    #modal-body iframe { border: none; width: 100%; height: 750px; }
+
+    .modal-loader-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 0;
+    }
+
+    @keyframes modal-slide-in {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* ═══════════ SHARED MODAL COMPONENT (Phase 50) ═══════════
+       Premium gradient chrome for `globalShowSharedModal` callers
+       (Component_GearEditDialog.html + future migrations). The
+       z-index (100050) is set inline in the rendered template so
+       the API contract is visible from the calling code. Mirror
+       verbatim in public/Styles.html (auto-generated static bundle). */
+    .shared-modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 24, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 20px;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      /* API contract: z-index must stay above #webapp-modal-overlay (10002)
+         and floating tooltips (99999). Also set inline in
+         Client_Modals.html:globalRenderSharedModal so the contract
+         survives inline-style stripping refactors. */
+      z-index: 100050;
+    }
+    .shared-modal-overlay[data-open="true"] {
+      opacity: 1;
+    }
+    .shared-modal-card {
+      position: relative;
+      background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 760px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, sans-serif;
+      color: #fff;
+      transform: scale(0.92);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .shared-modal-overlay[data-open="true"] .shared-modal-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+    /* Fullscreen mode — toggled via .fullscreen class on the overlay.
+       Expands the card to viewport-fill so users can work with long
+       forms without the 760px max-width cramping the layout. */
+    .shared-modal-overlay.fullscreen {
+      padding: 0;
+    }
+    .shared-modal-overlay.fullscreen .shared-modal-card {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+    }
+    /* Header row — flex layout: leading (icon + title + save badge)
+       on the left, actions (fullscreen + close) on the right. */
+    .smc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+      gap: 12px;
+      /* Phase 51 PR-N11 polish: visual alignment + stacking target.
+         - position: relative establishes a stacking context so the
+           z-index: 2 below actually participates in stacking
+           (default position: static ignores z-index entirely).
+         - z-index: 2 keeps the header above any future body content
+           that may use its own stacking context (e.g. absolute
+           child controls inside .smc-body).
+         - border-radius: 16px 16px 0 0 is defensive: the parent card's
+           overflow:hidden + border-radius:16px already clip the
+           header's outline, but this rule survives any future
+           loosening of the card's overflow.
+         Header is already pinned as the sibling above the only
+         overflow-y:auto child .smc-body; no sticky needed.
+         Mirrors verbatim in public/Styles.html. */
+      position: relative;
+      border-radius: 16px 16px 0 0;
+      z-index: 2;
+    }
+    .smc-header-leading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .smc-icon {
+      font-size: 20px;
+      line-height: 1;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .smc-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .smc-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    /* Header buttons (close, fullscreen) — 32x32 transparent buttons
+       with hover bg + color transitions. Close button gets a
+       red-tinted hover state to signal destructive intent. */
+    .smc-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+    .smc-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .smc-btn-close:hover {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+    }
+    /* Body region — scrollable. The inner component decides its own
+       padding (e.g. .edit-modal-card sets padding via the
+       nested-chrome reset). */
+    .smc-body {
+      padding: 20px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+    /* Save indicator slot — sits next to the title. data-state drives
+       the visual variant: idle (hidden), saving (yellow), saved
+       (green, auto-revert 2s), error (red, persistent). */
+    .smc-save-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+    .smc-save-indicator[data-state="saving"] {
+      opacity: 1;
+      background: rgba(241, 196, 15, 0.15);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.3);
+    }
+    .smc-save-indicator[data-state="saved"] {
+      opacity: 1;
+      background: rgba(46, 204, 113, 0.15);
+      color: #2ecc71;
+      border: 1px solid rgba(46, 204, 113, 0.3);
+    }
+    .smc-save-indicator[data-state="error"] {
+      opacity: 1;
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+    }
+    .smc-save-spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(241, 196, 15, 0.3);
+      border-top-color: #f1c40f;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    /* ═══════════ SHARED MODAL Z-INDEX REGISTRY (Phase 51 PR-N10) ═══════════
+       Single source of truth for the modal-layering z-index values. The
+       shared-modal's z-index is DERIVED from its position in the live stack
+       (--z-shared-modal-base + stackIndex) at mount time — see
+       js/shared-modal/core.mjs globalShowSharedModal. This eliminates the
+       "magic number" coupling between callers and the chrome z-index.
+
+       Layering convention (lowest → highest, ranges are gapped so future
+       additions don't collide):
+
+         --z-floating-tooltip      99999   hover tooltips, popovers (legacy)
+         --z-shared-modal-base    100040  shared-modal mount z-index (base)
+         --z-shared-modal-stack  +0..+17  stack depth (100040..100057 for 17+1)
+         --z-clothing-layout      100060  gear-preview overlay (Clothing/Sleep)
+         --z-clothing-tooltip     100070  gear-preview inline tooltip
+         --z-loading-overlay    1000000   full-screen loaders, confetti
+
+       Anything below --z-shared-modal-base will be hidden by the shared-modal
+       stack. Anything above --z-loading-overlay is impossible by convention.
+       Inline-style z-indexes elsewhere (e.g. #webapp-modal-overlay 10002,
+       #global-menu-overlay 10002) are LEGACY and are scheduled for
+       followup migration in a separate PR. */
+    :root {
+      --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
+      --z-shared-modal-base: 100040;
+      --z-clothing-layout: 100060;
+      --z-clothing-tooltip: 100070;
+      --z-loading-overlay: 1000000;
+    }
+
+    /* Phase 51 PR-N10: "where am I?" affordance (P8 from UX_AUDIT.md).
+       Back button + "N of M" stack badge. Both are inline-flex by default
+       but set to display:none in the rendered HTML; the shared-modal core
+       flips them to inline-flex at mount time when the live stack has 2+
+       modals. Subtle chrome — same color tokens as .smc-btn so it reads
+       as part of the same control family. */
+    .smc-back-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+    .smc-back-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+      transform: translateX(-2px); /* small leftward nudge reinforces "back" semantics */
+    }
+    .smc-stack-badge {
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(52, 152, 219, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(52, 152, 219, 0.25);
+      margin-left: 8px;
+      flex-shrink: 0;
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-feature-settings: 'tnum' 1; /* tabular numbers so 1/3 + 2/3 + 3/3 don't jitter */
+    }
+    /* Tour banner — dismissable single-tip rendered above the body.
+       Dismissal is a localStorage sentinel so the user sees the
+       banner once per id and never again. */
+    .smc-tour-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(162, 155, 254, 0.05);
+      border: 1px solid rgba(162, 155, 254, 0.15);
+      border-left: 4px solid #a29bfe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+      /* Phase 51 PR-N11 polish: defensive stacking target. The new
+         .smc-header has position:relative + z-index:2, but the banner
+         lives in .smc-body and doesn't visually overlap with the
+         header (flex-column sibling). Adding position:relative +
+         z-index:1 means: if a future call uses position:absolute on
+         the banner to escape its scroll container OR the body's
+         layout ever introduces overlap with the header region, the
+         banner still stacks below the header rather than being
+         clipped by it. Pure insurance; no visible change today.
+         Mirrors verbatim in public/Styles.html. */
+      position: relative;
+      z-index: 1;
+    }
+    .smc-tour-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .smc-tour-text {
+      flex: 1;
+    }
+    .smc-tour-dismiss {
+      background: rgba(162, 155, 254, 0.15);
+      border: 1px solid rgba(162, 155, 254, 0.3);
+      color: #a29bfe;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      font-family: inherit;
+      margin: 0;
+      width: auto;
+      height: auto;
+    }
+    .smc-tour-dismiss:hover {
+      background: rgba(162, 155, 254, 0.25);
+      border-color: rgba(162, 155, 254, 0.5);
+    }
+
+    .option-opt, .duration-opt {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 15px 5px;
+      border-radius: 12px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: #888;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .option-opt.active, .duration-opt.active {
+      background: var(--accent) !important;
+      color: white;
+      border: 1px solid rgba(255,255,255,0.4) !important;
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(255,255,255,0.1);
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+    .option-opt:hover:not(.active), .duration-opt:hover:not(.active) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+    .option-opt span, .duration-opt span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      height: 36px;
+      margin-bottom: 5px;
+    }
+    .option-opt small {
+      display: block;
+      text-transform: uppercase;
+      margin-top: 4px;
+      font-size: 8px;
+      opacity: 0.5;
+      letter-spacing: 0.5px;
+    }
+
+
+
+    /* Gear Checklist Config Icon */
+    .gear-config-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--accent);
+      transition: all 0.2s ease;
+    }
+    .gear-config-btn:hover {
+      background: rgba(52, 152, 219, 0.15);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+  .dog-active input, .dog-active .unit-text {
+    color: #4ade80;
+  }
+
+  .icon-action-btn {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+
+  overflow: hidden;
+}
+
+.icon-action-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.1);
+}
+
+/* Animation for deleting log cards */
+@keyframes fadeOutSlideUp {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-20px); }
+}
+.deleting-log-card { animation: fadeOutSlideUp 0.3s ease-out forwards; pointer-events: none; }
+
+
+.add-to-checklist-btn {
+  margin-left: 10px;
+
+  width: 24px;
+  height: 24px;
+
+  border-radius: 50%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(46, 204, 113, 0.15);
+  color: #2ecc71;
+  border: 1px solid rgba(46, 204, 113, 0.3);
+
+  font-size: 18px;
+  font-weight: bold;
+
+  flex-shrink: 0;
+}
+  .gear-item-display {
+    display: flex;
+    align-items: center;
+    flex: 1; /* Allow it to take available space */
+    position: relative; /* For tooltip positioning */
+  }
+
+  /* Main Content Layout */
+  #main-content-wrapper {
+    width: 100%;
+    padding-bottom: 10px;
+  }
+
+  /* Bottom Navigation Bar */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #111;
+    display: flex;
+    justify-content: space-around;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    z-index: 2000;
+    user-select: none;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.6);
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex: 1;
+    text-align: center;
+  }
+
+  .nav-item span { font-size: 20px; margin-bottom: 2px; display: flex; align-items: center; justify-content: center; height: 32px; line-height: 1; }
+  .nav-item small { font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; }
+  .nav-item.active { color: var(--accent); }
+  .nav-item.active span { transform: scale(1.1); }
+
+  @media (max-width: 380px) {
+    .nav-item span { font-size: 16px; }
+    .nav-item small { font-size: 8px; letter-spacing: 0; }
+    .bottom-nav { padding: 8px 0; }
+  }
+
+  .pack-status-icon { transition: opacity 0.2s ease, transform 0.2s ease; display: inline-block; }
+  .pack-status-icon:active { transform: scale(1.2); }
+
+  /* Inline Gear Items in Briefing */
+  .gear-item-inline {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .pack-status-icon {
+    font-size: 0.85em;
+    margin-left: 5px;
+    filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  /* Tab Transition */
+  .result-tab-content {
+    width: 100%;
+    animation: tabFadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes tabFadeIn {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Trip Notes Panel */
+  #trip-notes-panel {
+    flex-shrink: 0;
+    width: 100%; /* Make the log panel fill the available width */
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+    max-height: none;
+    overflow-y: visible;
+  }    /* Phase 55 PR-N — orphan CSS prune. The legacy `#global-menu-overlay`
+       static-modal rules (Phase 51 PR-N7 chrome) targeted an element
+       that no longer exists in the live DOM: the system menu was
+       migrated to the canonical shared-modal subsystem
+       (`globalShowSharedModal({id:'smc-system-menu', ...})` in
+       Client_Modals.html:globalToggleGlobalMenu). The element id is
+       gone from render and the styles above (~50 lines) are dead
+       CSS — the `.menu-list` rules immediately below remain USED
+       (the shared-modal `<template id="system-menu-body">` clones
+       the menu-list markup into the live subtree on every open),
+       so leave those untouched. Audit-window-namespace and
+       audit-html-orphans will no longer flag the deleted rules. */
+  /* ═══════════ PHASE 51 PR-N11: per-modal CSS overrides ═══════════
+     Each rule is scoped to the shared-modal overlay's unique id so the
+     default 760px max-width + 20px body padding can be tuned per-modal
+     without bleeding into other shared-modals. */
+  .shared-modal-overlay#smc-crew-quick-editor .shared-modal-card {
+    max-width: 800px; /* Override the default 760px so the crew editor can fit the full team table */
+  }
+  .shared-modal-overlay#smc-saved-location-picker .smc-body {
+    padding: 0; /* Zero-out the body padding so the iframe picker fills the card edge-to-edge (PR-N12) */
+  }
+  /* Phase 51 PR-N13: fullscreen-chart modals. The Sky Timeline + Trends +
+     Temperature/Rain/Wind graphs each spawn a fullscreen shared modal that
+     moves the original chart DOM into `.smc-body`. The chart libs (custom
+     SVG, CSS, etc.) typically style themselves with `width:100%;
+     height:100%`, so the body must
+       (a) drop the default 20px padding (otherwise the chart sits inside
+           a padded box and the `:hover` getBoundingClientRect math in
+           the chart libs drifts),
+       (b) act as a flex column so the appended child resolves `height:
+           100%` against a known-flex container instead of collapsing to
+           0 when the parent has flex-direction:column itself.
+     Without these overrides, the temperature/rain/wind SVG graphs (which
+     are direct children of the .graph-clickable-wrapper moved into the
+     body) render at 0px height because the body behaves as a block
+     flex-item with overflow-y auto, and the children's `height:100%`
+     resolves to 0. Scoped per-id so other PR-N13 modals (which may want
+     the default padding) are unaffected. */
+  .shared-modal-overlay#smc-sky-timeline-fullscreen .smc-body,
+  .shared-modal-overlay#smc-trends-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-temperature-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-rain-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-wind-fullscreen .smc-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .menu-item {
+    margin-top: 0;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #eee;
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 14px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.2s ease;
+  }
+  .menu-item:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+  .menu-icon { font-size: 18px; width: 24px; text-align: center; }
+  .menu-item.danger { color: #ff7675; background: rgba(231,76,60,0.05); border-color: rgba(231,76,60,0.1); }
+  .menu-item.danger:hover { background: rgba(231,76,60,0.1); border-color: rgba(231,76,60,0.3); }
+  .menu-divider { height: 1px; background: rgba(255,255,255,0.05); margin: 4px 0; }
+
+  /* Trip Log Dedicated Tab Styling */
+  .log-editor-card {
+    background: linear-gradient(145deg, rgba(20, 20, 20, 0.95), rgba(10, 10, 10, 0.98));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-left: 6px solid var(--accent);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.3);
+  }
+  .log-section-title { font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; display: block; }
+  .rating-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; }
+  .rating-row label { margin: 0; font-size: 14px; text-transform: none; color: #bbb; }
+  .rating-container { display: flex; gap: 8px; margin: 0; }
+  .rating-icon { font-size: 22px; cursor: pointer; opacity: 0.3; transition: transform 0.2s; filter: grayscale(1); }
+  .rating-icon.active { opacity: 1; filter: grayscale(0); transform: scale(1.1); }
+
+  .log-textarea-group { margin-bottom: 20px; position: relative; }
+  .log-textarea-group label { margin-bottom: 8px; font-size: 13px; color: #888; text-transform: none; }
+  .log-textarea {
+    width: 100%; padding: 14px; background: rgba(0,0,0,0.4); border: 1px solid #444;
+    border-radius: 10px; color: #eee; font-family: inherit; font-size: 15px;
+    resize: vertical; transition: border-color 0.2s;
+  }
+  .log-textarea:focus { border-color: var(--accent); outline: none; }
+  .char-counter { position: absolute; bottom: -18px; right: 4px; font-size: 10px; color: #555; }
+
+  /* New Log Field Styles */
+  .log-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .log-stat-input { background: rgba(0,0,0,0.2); border: 1px solid #333; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; }
+  .log-stat-input label { font-size: 10px; color: #555; margin: 0 0 4px 0; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; }
+  .log-stat-input input { background: none; border: none !important; padding: 0 !important; margin: 0 !important; font-size: 18px !important; font-weight: bold !important; width: 100%; color: var(--accent) !important; outline: none; }
+  .log-condition-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .cond-item { display: flex; flex-direction: column; gap: 6px; } /* Removed !important */
+  .cond-item label { margin: 0; font-size: 11px; color: #666; } /* Removed !important */
+  .cond-item select {
+    padding: 0 15px;
+    font-size: 13px;
+    height: 44px;
+    margin-top: 0;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid #333;
+    line-height: 44px;
+  }
+
+  /* Multi-select for Tags */
+  .log-multi-select {
+    width: 100%;
+    padding: 10px 15px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid #333;
+    border-radius: 10px;
+    color: #eee;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    margin-top: 5px;
+  }
+  .log-multi-select option {
+    padding: 8px 10px;
+    background-color: #1e1e1e;
+    color: white;
+  }
+  .log-multi-select option:checked {
+    background-color: var(--accent);
+    color: white;
+  }
+
+  /* Multi-select for Tags */
+  .log-multi-select {
+    width: 100%;
+    padding: 10px 15px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid #333;
+    border-radius: 10px;
+    color: #eee;
+    font-family: inherit;
+    font-size: 15px;
+    resize: vertical;
+    outline: none;
+    /* Remove default arrow for multi-select */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+  }
+  .log-multi-select option {
+    padding: 8px 10px;
+    background-color: #1e1e1e;
+    color: white;
+  }
+  .log-multi-select option:checked {
+    background-color: var(--accent);
+    color: white;
+  }
+
+  /* Slider Styles */
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .slider-group label {
+    font-size: 13px;
+    color: #888;
+    text-transform: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slider-value {
+    font-weight: bold;
+    color: var(--accent);
+    font-size: 15px;
+  }
+  .log-slider {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 12px;
+    background: linear-gradient(to right, rgba(52, 152, 219, 0.15), rgba(255, 255, 255, 0.05));
+    outline: none;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer;
+    margin: 10px 0;
+  }
+  .log-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    border: 3px solid var(--accent);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4), 0 0 8px rgba(52, 152, 219, 0.4);
+    transition: transform 0.1s ease-in-out, background 0.2s;
+  }
+  .log-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+    background: var(--accent);
+    border-color: #fff;
+  }
+  .log-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    border: 3px solid var(--accent);
+  }
+
+  /* History Modal Refinement */
+  .trip-log-history-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px; /* Reduced gap */
+    padding: 10px; /* Reduced padding */
+  }
+  /* Make elements inside the mission card more compact for history view */
+  .trip-log-history-card .active-mission-bg {
+    padding: 15px 10px; /* Reduced padding */
+  }
+  .trip-log-history-card .active-mission-bg h3 {
+    font-size: 20px !important; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-title {
+    font-size: 20px !important; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-tags {
+    margin-top: 5px !important; /* Reduced margin */
+    gap: 2px !important; /* Reduced gap */
+  }
+  .history-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .history-date { font-size: 11px; color: #666; font-weight: bold; text-transform: uppercase; }
+  .history-location { margin: 2px 0 0 0; font-size: 16px; color: #fff; }
+  .history-actions { display: flex; align-items: center; gap: 8px; }
+  .history-score-badge { font-size: 10px; font-weight: bold; border: 1px solid; padding: 2px 8px; border-radius: 4px; }
+  .history-btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: rgba(20, 20, 20, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 6px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+  }
+  .history-btn-icon:hover { background: rgba(255,255,255,0.1); }
+  .history-btn-icon.danger { color: #ff7675; }
+
+  .history-body { display: flex; flex-direction: column; gap: 12px; }
+  .history-rating { font-size: 14px; }
+
+  .history-content-grid { display: flex; flex-direction: column; gap: 10px; }
+  .history-text-block { background: rgba(0,0,0,0.2); padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.02); }
+  .history-text-block span { display: block; font-size: 9px; color: #555; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .history-text-block p { margin: 0; font-size: 13px; color: #ccc; line-height: 1.4; }
+  .history-text-block.highlight-unused { border-left: 2px solid #e67e22; background: rgba(230, 126, 34, 0.03); }
+  .history-text-block.highlight-unused span { color: #e67e22; }
+
+  .history-footer-stats {
+    display: flex;
+    gap: 15px;
+    font-size: 10px;
+    color: #444;
+    font-weight: bold;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(255,255,255,0.1);
+  }
+
+  .logs-search-wrapper {
+    padding: 0 15px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    position: relative;
+    display: flex;
+    align-items: center; /* Restore vertical center alignment */
+    gap: 10px;
+    height: 70px;
+    box-sizing: border-box;
+  }
+  .logs-search-icon {
+    position: absolute;
+    left: 26px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.5;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  #logs-search-input {
+    padding: 0 15px 0 45px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    font-size: 14px;
+    flex: 1 1 auto; /* Maximize search width */
+    width: 100%;
+    height: 40px;
+    line-height: 40px; /* Center text cursor vertically */
+    color: #fff;
+    margin: 0;
+    min-width: 0;
+  }
+  .logs-sort-select {
+    height: 40px;
+    line-height: 38px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 0 30px 0 12px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #fff;
+    cursor: pointer;
+    flex: 0 0 145px; /* Constrain sort width */
+    width: 145px;
+    margin: 0;
+  }
+  .logs-view-toggle {
+    display: flex;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 2px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .view-mode-btn {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border-radius: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 16px !important;
+    opacity: 0.5;
+    transition: all 0.2s;
+  }
+  .view-mode-btn.active {
+    background: var(--accent) !important;
+    opacity: 1;
+  }
+  .logs-list {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 20px;
+    min-height: 450px; /* Prevent dialog collapse during filtering */
+  }
+
+  /* Fix for list mode: elements now span a single row instead of stacking vertically */
+  .logs-list.view-mode-list .trip-log-history-card {
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px 18px;
+    gap: 15px;
+    min-height: 60px;
+  }
+  .logs-list.view-mode-list .trip-log-history-card > div { margin: 0 !important; }
+
+  /* List Mode Row Item Styling */
+  .trip-log-history-card .row-date { min-width: 65px; font-weight: 800; font-size: 11px; color: #666; text-transform: uppercase; }
+  .trip-log-history-card .row-icon { font-size: 22px; margin-right: 5px !important; }
+  .trip-log-history-card .row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .trip-log-history-card .row-title { font-weight: 700; color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trip-log-history-card .row-meta { font-size: 11px; opacity: 0.5; font-weight: 600; }
+  .trip-log-history-card .row-score { font-weight: 900; font-size: 16px; margin: 0 15px !important; min-width: 30px; text-align: center; }
+  .trip-log-history-card .row-actions { display: flex; gap: 8px; align-items: center; }
+
+  .logs-list.view-mode-list .trip-log-history-card > div { margin: 0 !important; }
+
+  /* History Gear Details: Show as a full list instead of the default grid of x3 */
+  .trip-log-history-card .briefing-sections-grid {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .logs-empty-state {
+    padding: 60px 20px;
+    text-align: center;
+    color: #555;
+    background: rgba(255,255,255,0.02);
+    border-radius: 12px;
+    border: 2px dashed #222;
+    margin: 20px;
+  }
+  .history-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .log-tag {
+    background: rgba(52, 152, 219, 0.15);
+    color: var(--accent);
+    font-size: 9px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Reactive Action Buttons in Summary */
+  .journal-action-btn {
+    margin: 0;
+    font-size: 12px;
+    height: 48px;
+    border-radius: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border: 1px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .journal-action-btn.pdf {
+    background: rgba(46, 204, 113, 0.1);
+    border-color: rgba(46, 204, 113, 0.3);
+    color: #2ecc71;
+  }
+  .journal-action-btn.pdf:hover {
+    background: rgba(46, 204, 113, 0.2);
+    border-color: #2ecc71;
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 20px rgba(46, 204, 113, 0.2);
+  }
+  .journal-action-btn.social {
+    background: rgba(155, 89, 182, 0.1);
+    border-color: rgba(155, 89, 182, 0.3);
+    color: #9b59b6;
+  }
+  .journal-action-btn.social:hover {
+    background: rgba(155, 89, 182, 0.2);
+    border-color: #9b59b6;
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 20px rgba(155, 89, 182, 0.2);
+  }
+</style>
+
+<style>
+  /* Media query to show the trip notes panel on wider screens */
+  @media (min-width: 1050px) {
+    #trip-notes-panel {
+      /* This media query is no longer relevant as the overall app max-width is 700px */
+      /* The #trip-notes-panel will be handled by its default styles and JS toggling */
+    }
+    #result-main-col {
+      /* This media query is no longer relevant as the overall app max-width is 700px */
+    }
+    #debug-overlay {
+      /* Adjust debug overlay if it needs to be repositioned when notes panel is active */
+      /* For now, it remains sticky and will flow next to the notes panel */
+    }
+  }
+</style>
+
+<style>
+  /* Filter bar styling to look like mission choice buttons */
+  .filter-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    gap: 8px;
+    margin: 15px 0;
+  }
+  .filter-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 5px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    color: #888;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-height: 60px;
+    margin-top: 0;
+  }
+  .filter-btn span { font-size: 18px; margin-bottom: 4px; display: block; }
+  .filter-btn.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  .essentials-item {
+    animation: row-entrance 0.4s ease-out backwards;
+  }
+</style>
+
+<style>
+  /* Mission Card Common Styles */
+  .active-mission-bg {
+    position: relative;
+    padding: 30px 25px;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+  }
+
+  .mission-card-content-wrapper {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-text-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mission-card-title {
+    margin: 0;
+    font-size: 26px;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+
+  .mission-card-location {
+    font-size: 14px;
+    color: rgba(255,255,255,0.8);
+    margin-top: 4px;
+    font-weight: 600;
+  }
+    .mission-card-location.has-tooltip > .location-tooltip { /* More specific rule for location tooltip */
+      display: none !important;
+    }
+
+  .mission-card-details {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 800;
+  }
+
+  .mission-card-activity-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(255,255,255,0.1);
+    padding: 3px 8px;
+    border-radius: 12px;
+    text-decoration: none;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.2);
+    letter-spacing: 0.5px;
+    width: fit-content;
+  }
+
+  .mission-card-specs-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    text-transform: none;
+    font-weight: 600;
+  }
+
+  .mission-card-spec-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mission-card-spec-icon {
+    font-size: 14px;
+  }
+
+  .mission-card-footer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 25px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-stats-bar {
+    display: flex;
+    gap: 20px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 12px 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    width: fit-content;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    position: relative;
+  }
+
+  .mission-card-stat-item {
+    text-align: center;
+  }
+
+  .mission-card-stat-label {
+    display: block;
+    font-size: 8px;
+    font-weight: 900;
+    opacity: 0.6;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .mission-card-stat-value {
+    font-size: 14px;
+  }
+
+  .mission-card-weather-summary {
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 800;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+    margin-left: auto;
+    padding-left: 15px;
+    margin-bottom: auto;
+  }
+
+  .mission-card-tags-container {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in Component_TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in Component_TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see Component_PastTripLogs.html). */
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+</style>
+
+<style>
+  .filter-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #888;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+
+  /* Prettier Next Step Buttons */
+  .next-step-btn {
+    margin-top: 30px !important;
+    background: linear-gradient(135deg, var(--accent), #2980b9) !important;
+    padding: 18px !important;
+    border-radius: 12px !important;
+    font-size: 16px !important;
+    letter-spacing: 1.5px !important;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+    transition: all 0.3s ease !important;
+    border: 1px solid rgba(255,255,255,0.1) !important;
+  }
+  .next-step-btn:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 25px rgba(52, 152, 219, 0.5);
+    filter: brightness(1.1);
+  }
+
+  .locked-tab {
+    pointer-events: none !important;
+    opacity: 0.7 !important;
+    filter: grayscale(0.4) brightness(0.8);
+  }
+
+  .locked-button {
+    pointer-events: none;
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Journal Specific UI */
+
+  /* Active Mission Badge */
+  .active-mission-badge {
+    background: linear-gradient(45deg, #2ecc71, #27ae60);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+
+    /* Main Briefing Card Pulse */
+    .advice-card.briefing {
+      animation: pulse-border 3s infinite ease-in-out;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+      50% { border-color: rgba(52, 152, 219, 0.4); box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 0 15px rgba(52, 152, 219, 0.3); }
+
+    }
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
+  }
+
+  .loadout-explanation {
+   text-align: center;
+  }
+
+  /* Recent Locations Styling */
+  .recent-locations-container {
+    margin-top: 15px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 12px;
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+  }
+  .recent-loc-chip {
+    background: rgba(52, 152, 219, 0.1);
+    border: 1px solid rgba(52, 152, 219, 0.2);
+    color: #3498db;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .recent-loc-chip:hover { background: rgba(52, 152, 219, 0.2); transform: translateY(-2px); border-color: var(--accent); }
+
+    /* Inspiration Refresh Button */
+    .refresh-btn-small {
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      opacity: 0.8;
+    }
+    .refresh-btn-small:hover {
+      background: rgba(52, 152, 219, 0.8) !important;
+      transform: rotate(180deg) scale(1.1);
+      opacity: 1;
+      border-color: #fff !important;
+    }
+
+    @keyframes spin-refresh {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .refresh-btn-small.spinning {
+      animation: spin-refresh 1s linear infinite;
+      pointer-events: none;
+      opacity: 1 !important;
+    }
+
+  /* Custom Trip Items */
+  .custom-item-edit, .custom-item-delete {
+    opacity: 0.3;
+    cursor: pointer;
+    font-size: 12px;
+    color: #eee;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+  }
+  .custom-item-edit { padding: 0 4px 0 12px; }
+  .custom-item-delete { padding: 0 12px 0 4px; }
+  .custom-item-edit:hover { opacity: 1; color: var(--accent); transform: scale(1.2); }
+  .custom-item-delete:hover { opacity: 1; color: #ff7675; transform: scale(1.2); }
+
+  .journal-wizard-footer {
+  display: flex;
+  justify-content: space-between; /* pushes buttons apart */
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+  margin-left: 10px;
+  margin-right: 10px;
+}
+
+.btn-wizard {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.btn-wizard.secondary {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.btn-wizard.primary {
+  background: #2563eb;
+  color: white;
+}
+
+.btn-wizard:hover {
+  transform: translateY(-1px);
+}
+    /* Forecast Interactivity */
+    .forecast-row.is-full-moon {
+      background: linear-gradient(90deg, rgba(241, 196, 15, 0.06), transparent) !important;
+      border-left: 4px solid var(--sun) !important;
+    }
+
+    /* Festive Completion Effects */
+    @keyframes festive-pulse {
+      0% { box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 rgba(46, 204, 113, 0); }
+      50% { box-shadow: 0 15px 50px rgba(46, 204, 113, 0.3), inset 0 0 60px rgba(46, 204, 113, 0.15); }
+      100% { box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 0 rgba(46, 204, 113, 0); }
+    }
+    .festive-card-glow {
+      animation: festive-pulse 4s infinite ease-in-out !important;
+    }
+
+    /* Trophy Bounce Effect */
+    @keyframes trophy-bounce {
+      0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-35px); }
+      60% { transform: translateY(-18px); }
+    }
+    .bounce-trophy {
+      animation: trophy-bounce 1s cubic-bezier(0.28, 0.84, 0.42, 1) !important;
+    }
+.live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n</style>
