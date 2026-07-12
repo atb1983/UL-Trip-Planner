@@ -113,19 +113,26 @@ if (!window.__componentApiKeyWarningLoaded) {
     const safe = _escapeHtml(namesList);
     container.style.display = 'flex';
     container.innerHTML = `
-      <div style="margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45;">
-        <span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">&#128273;</span>
-        <span style="flex: 1; min-width: 0;">
-          You're using plugins that require API keys (<b style="color: #d4a574; font-weight: 700;">${safe}</b>). Click
-          <a href="#" onclick="event.preventDefault(); window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('apikeys');"
-             style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>
-          to add them.
-        </span>
-        <a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
-           style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"
-           onmouseover="this.style.color='#aaa'" onmouseout="this.style.color='#666'">&times;</a>
+      <div style="margin: 0 auto; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(243,156,18,0.10) 0%, rgba(230,126,34,0.06) 100%); border: 1px solid rgba(243,156,18,0.28); border-left: 4px solid #f39c12; border-radius: 12px; font-family: inherit;">
+        <div style="width: 36px; height: 36px; min-width: 36px; border-radius: 10px; background: rgba(243,156,18,0.16); border: 1px solid rgba(243,156,18,0.3); display: flex; align-items: center; justify-content: center; font-size: 16px;" aria-hidden="true">🔑</div>
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 11px; font-weight: 800; color: #f39c12; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px;">API Keys Required</div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.6); line-height: 1.4;"><b style="color: rgba(255,255,255,0.85); font-weight: 600;">${safe}</b> — some plugins need keys to unlock full data.</div>
+        </div>
+        <button onclick="event.preventDefault(); window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('apikeys');"
+          style="flex-shrink: 0; background: rgba(243,156,18,0.18); border: 1px solid rgba(243,156,18,0.45); color: #f5c842; font-size: 11px; font-weight: 800; padding: 7px 14px; border-radius: 8px; cursor: pointer; letter-spacing: 0.3px; white-space: nowrap; transition: background 0.2s, border-color 0.2s;"
+          onmouseover="this.style.background='rgba(243,156,18,0.3)'; this.style.borderColor='rgba(243,156,18,0.7)';"
+          onmouseout="this.style.background='rgba(243,156,18,0.18)'; this.style.borderColor='rgba(243,156,18,0.45)';">
+          Add Keys
+        </button>
+        <button onclick="event.preventDefault(); window.globalDismissMissingApiKey('all');"
+          title="Dismiss" aria-label="Dismiss API key warning"
+          style="flex-shrink: 0; background: none; border: none; color: rgba(255,255,255,0.25); font-size: 16px; cursor: pointer; padding: 4px; line-height: 1; border-radius: 6px; transition: color 0.2s;"
+          onmouseover="this.style.color='rgba(255,255,255,0.6)';"
+          onmouseout="this.style.color='rgba(255,255,255,0.25)';">✕</button>
       </div>
     `;
+
   };
 
   window.globalFixMissingApiKey = function (keyName) {
@@ -181,18 +188,24 @@ if (!window.__componentApiKeyWarningLoaded) {
     const wrapper = document.createElement('div');
     wrapper.setAttribute('data-apikey-warning-key', marker);
     wrapper.setAttribute('role', 'status');
-    wrapper.style.cssText = 'margin: 0 auto; max-width: 480px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(243, 156, 18, 0.08); border: 1px solid rgba(243, 156, 18, 0.2); border-radius: 8px; font-size: 11px; color: #aaa; line-height: 1.45; font-family: inherit;';
+    wrapper.style.cssText = 'width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(243,156,18,0.10) 0%, rgba(230,126,34,0.06) 100%); border: 1px solid rgba(243,156,18,0.28); border-left: 4px solid #f39c12; border-radius: 12px; font-family: inherit;';
+
     wrapper.innerHTML =
-      '<span style="opacity: 0.7; font-size: 13px; flex-shrink: 0;" aria-hidden="true">' + safeIcon + '</span>' +
-      '<span style="flex: 1; min-width: 0;">' +
-        'Plugin <b style="color: #d4a574; font-weight: 700;">' + safePluginLabel + '</b> returned an error: ' + safeMessage + '. Click ' +
-        '<a href="#" onclick="event.preventDefault(); window.globalFixMissingApiKey(\'' + safeKey + '\');"' +
-        ' style="color: var(--accent); text-decoration: underline; font-weight: 800; cursor: pointer;">HERE</a>' +
-        ' to fix it.' +
-      '</span>' +
-      '<a href="#" onclick="event.preventDefault(); window.globalDismissMissingApiKey(\'' + safeKey + '\'); this.parentNode.remove();"' +
-      ' style="color: #666; text-decoration: none; cursor: pointer; font-size: 13px; flex-shrink: 0; line-height: 1; padding: 0 2px;" title="Dismiss for now"' +
-      ' onmouseover="this.style.color=\'#aaa\'" onmouseout="this.style.color=\'#666\'">&times;</a>';
+      '<div style="width: 36px; height: 36px; min-width: 36px; border-radius: 10px; background: rgba(243,156,18,0.16); border: 1px solid rgba(243,156,18,0.3); display: flex; align-items: center; justify-content: center; font-size: 16px;" aria-hidden="true">' + safeIcon + '</div>' +
+      '<div style="flex: 1; min-width: 0;">' +
+        '<div style="font-size: 11px; font-weight: 800; color: #f39c12; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px;">Plugin Auth Error</div>' +
+        '<div style="font-size: 11px; color: rgba(255,255,255,0.6); line-height: 1.4;"><b style="color: rgba(255,255,255,0.85); font-weight: 600;">' + safePluginLabel + '</b>: ' + safeMessage + '</div>' +
+      '</div>' +
+      '<button onclick="event.preventDefault(); window.globalFixMissingApiKey(\'' + safeKey + '\');"' +
+      ' style="flex-shrink: 0; background: rgba(243,156,18,0.18); border: 1px solid rgba(243,156,18,0.45); color: #f5c842; font-size: 11px; font-weight: 800; padding: 7px 14px; border-radius: 8px; cursor: pointer; letter-spacing: 0.3px; white-space: nowrap; transition: background 0.2s;"' +
+      ' onmouseover="this.style.background=\'rgba(243,156,18,0.3)\';"' +
+      ' onmouseout="this.style.background=\'rgba(243,156,18,0.18)\';">Fix Key</button>' +
+      '<button onclick="event.preventDefault(); window.globalDismissMissingApiKey(\'' + safeKey + '\'); this.closest(\'[data-apikey-warning-key]\').remove();"' +
+      ' title="Dismiss" aria-label="Dismiss"' +
+      ' style="flex-shrink: 0; background: none; border: none; color: rgba(255,255,255,0.25); font-size: 16px; cursor: pointer; padding: 4px; line-height: 1; border-radius: 6px; transition: color 0.2s;"' +
+      ' onmouseover="this.style.color=\'rgba(255,255,255,0.6)\';"' +
+      ' onmouseout="this.style.color=\'rgba(255,255,255,0.25)\';">✕</button>';
+
     node.appendChild(wrapper);
     if (node.id === 'dashboard-api-warnings') {
       node.style.display = 'flex';
