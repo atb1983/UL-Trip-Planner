@@ -149,6 +149,84 @@ async function handleFirstRun() {
         const loader = document.getElementById('loader');
         if (loader) loader.classList.add('hidden');
       }
+      // Phase 60 (UI/UX): surface a tiny inline banner so the user sees
+      // feedback that we recovered from a slow boot. Previously only
+      // console.warn fired — a user landing here would see the loader
+      // un-stick and the dashboard appear with zero context if anything
+      // downstream (plugins, user pill, status badges) didn't paint.
+      // The toast is small, top-center, auto-dismisses after ~8s, and
+      // honors prefers-reduced-motion (instant remove, no fade).
+      const toast = document.createElement('div');
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      toast.id = 'first-run-recovery-toast';
+      toast.style.cssText = [
+        'position: fixed',
+        'top: 18px',
+        'left: 50%',
+        'transform: translateX(-50%)',
+        /* Phase 60 PR-N+ followup A: bumped to 200000 to sit ABOVE the
+           shared-modal layer (PRESET_INFO_POPOVER_STYLES.popover
+           resolves `var(--z-floating-tooltip, 100080)` per Phase 53c,
+           which numerically exceeds 99000 and was therefore covering
+           the toast when a shared-modal opened mid-dismiss). 200000
+           is firmly in the "above all chrome" recovery layer. */
+        'z-index: 200000',
+        'padding: 10px 16px',
+        'background: rgba(230,126,34,0.94)',
+        'color: #fff',
+        'border-radius: 10px',
+        'box-shadow: 0 8px 24px rgba(0,0,0,0.45)',
+        'font-family: inherit',
+        'font-size: 11px',
+        'font-weight: 700',
+        'letter-spacing: 0.4px',
+        'max-width: min(92vw, 520px)',
+        'backdrop-filter: blur(6px)',
+        '-webkit-backdrop-filter: blur(6px)',
+        'display: flex',
+        'align-items: center',
+        'gap: 8px'
+      ].join(';');
+      /* Phase 60 PR-N polish: wrap the user-facing string in
+         <span data-i18n="onboarding.recovery.toast"> so the i18n-bridge
+         walker resolves it on the active locale. The English fallback
+         stays inline so a build without the i18n bridge (legacy static
+         copy / blocked CDN module fetch) still renders a useful message.
+         The reset of the boot chain is JS-only so this single i18n hook
+         is the only localisation the toast needs. */
+      toast.innerHTML = '\u26a0\ufe0f <span data-i18n="onboarding.recovery.toast">Recovered from a slow boot. If anything looks off, try reloading the page.</span>';
+      document.body.appendChild(toast);
+      /* Phase 60 PR-N+ followup B: explicitly invoke the i18n walker
+         after the toast is in the DOM. The 5-second boot safety net
+         can fire BEFORE the deferred `js/i18n-bridge.mjs` module has
+         parsed (so window.globalReapplyI18n may be undefined at this
+         moment) AND even when the bridge is loaded, the next walker
+         pass may not include nodes injected AFTER mount. Pattern
+         matches `Onboarding_Welcome.html`'s `globalShowPresetInfo`
+         / `_renderPresetInfoPanel` calls which walk immediately
+         after appendChild. typeof guard so an early boot (irregular
+         timing) silently degrades to the inline English fallback
+         that the innerHTML already carries. */
+      if (typeof window.globalReapplyI18n === 'function') {
+        window.globalReapplyI18n();
+      }
+      const prefersReducedMotion = (
+        typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) === true;
+      setTimeout(() => {
+        if (!toast.isConnected) return;
+        if (prefersReducedMotion) {
+          toast.remove();
+        } else {
+          toast.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateX(-50%) translateY(-8px)';
+          setTimeout(() => toast.remove(), 400);
+        }
+      }, 8000);
     }
   }, 5000);
 }

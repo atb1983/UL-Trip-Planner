@@ -1,4 +1,5 @@
-<div id="logic-tuner-modal" class="modal-overlay hidden" style="z-index: 10003;">
+<!-- Phase 56 ✅ MIGRATED. The legacy `<div id="logic-tuner-modal" class="modal-overlay hidden" style="z-index: 10003;">` static overlay wrapper is gone. The static markup below is now a `<template id="logic-tuner-body">` whose content is cloned into `#smc-logic-tuner` on every `openLogicTunerModal(...)` invocation via `globalShowSharedModal({id:'smc-logic-tuner', icon:'⚙️', title:'LOGIC TUNER', bodyHtml: _buildLogicTunerBodyHtml()})`. The inner IDs (`tuner-logic-type-display`, `tuner-context-display`, `tuner-current-item`, etc.) and inline `onclick=` handlers stay byte-identical — every operation against the cloned subtree uses `document.getElementById(...)` per call so re-opens resolve fresh refs. Phase 18.3 iframe-aware lookup contract preserved: `window.openLogicTunerModal` stays on `window` so cross-frame callers (gear-preview iframe, GLM component) can resolve `window.parent.openLogicTunerModal`. The legacy `document.querySelector('#logic-tuner-modal .ltm-panel')` in `globalToggleTunerFullscreen` is re-scoped to `#smc-logic-tuner .ltm-panel`. The orphan CSS at the bottom of this file (#logic-tuner-modal block + #logic-tuner-modal.hidden + ltm-fade-in / ltm-slide-up keyframes) was also pruned. -->
+<template id="logic-tuner-body">
   <div class="ltm-panel">
 
     <!-- Header -->
@@ -121,11 +122,67 @@
     </div>
 
   </div>
-</div>
+</template>
+
+<!-- Phase 56 loading-state template.
+     Used by openLogicTunerModalLoading(layerKey) for the spinner-only state during async gear-library fetch.
+     Same stable-id scheme as the body template: tuner-loading-layer-display + tuner-loading-context-display + tuner-search-input + tuner-alternatives-list. The fullscreen / close controls are present so the user can cancel mid-load; .ltm-footer is hidden until input changes. -->
+<template id="logic-tuner-loading-body">
+  <div class="ltm-panel">
+    <div class="ltm-header">
+      <div class="ltm-header-left">
+        <div class="ltm-icon-wrap">⚙️</div>
+        <div>
+          <div class="ltm-title">Tune Gear Suggestion</div>
+          <div class="ltm-subtitle">
+            <span class="ltm-layer-pill" id="tuner-loading-layer-display">...</span>
+            <span class="ltm-subtitle-text">ACTIVE for <span id="tuner-loading-context-display" data-i18n="logic.tuner.loading">Loading…</span></span>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button class="ltm-close-btn" onclick="globalCloseLogicTunerModal()" title="Close">✕</button>
+      </div>
+    </div>
+    <div class="ltm-body">
+      <div class="ltm-compare-row">
+        <div class="ltm-compare-block ltm-compare-current">
+          <div class="ltm-compare-icon"></div>
+          <div class="ltm-compare-text">
+            <div class="ltm-compare-label">Current</div>
+            <div class="ltm-compare-value">—</div>
+          </div>
+        </div>
+        <div class="ltm-compare-arrow">→</div>
+        <div class="ltm-compare-block ltm-compare-new">
+          <div class="ltm-compare-icon"></div>
+          <div class="ltm-compare-text">
+            <div class="ltm-compare-label">New Override</div>
+            <div class="ltm-compare-value ltm-compare-value-new">—</div>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center; width: 100%; flex-shrink: 0; box-sizing: border-box;">
+        <div class="ltm-search-wrap" style="flex: 1; height: 38px; display: flex; align-items: center; position: relative; box-sizing: border-box;"><span class="ltm-search-icon" style="position: absolute; left: 10px; pointer-events: none;">🔍</span><input type="text" id="tuner-search-input" class="ltm-search-input" style="width: 100%; height: 100%; box-sizing: border-box; padding-left: 32px; padding-right: 32px; margin: 0;" placeholder="..." data-i18n-placeholder="logic.tuner.loading" disabled></div>
+      </div>
+      <div class="ltm-list-wrap">
+        <div id="tuner-alternatives-list" class="ltm-list">
+          <div class="ltm-list-loading">
+            <div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>
+            <span data-i18n="logic.tuner.loadingRule">Loading rule…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ltm-footer" style="display: none;"></div>
+  </div>
+</template>
 
 <script>
   function globalToggleTunerFullscreen() {
-    const panel = document.querySelector('#logic-tuner-modal .ltm-panel');
+    // Phase 56: scope to `#smc-logic-tuner` (the stable shared-modal id), not the legacy
+    // `#logic-tuner-modal` (no longer mounted after Phase 55 + 56 modal migrations).
+    const panel = document.querySelector('#smc-logic-tuner .ltm-panel');
     if (panel) {
       panel.classList.toggle('fullscreen');
     }
@@ -140,6 +197,31 @@
   let currentClothingState = {}; // To hold the full clothing object for the rule
   let currentActiveActivity = '';
   let currentTempRange = '';
+
+  // Phase 56 helpers — clone template bodies for the shared-modal mount.
+  // Same pattern as Phase 55 system-menu's `_buildSystemMenuBodyHtml()`:
+  // append cloned DocumentFragment to an inert div, read innerHTML.
+  function _buildLogicTunerBodyHtml() {
+    const tpl = document.getElementById('logic-tuner-body');
+    if (!tpl) {
+      console.warn('[logic-tuner] missing template id="logic-tuner-body"; returning empty body.');
+      return '';
+    }
+    const wrap = document.createElement('div');
+    wrap.appendChild(tpl.content.cloneNode(true));
+    return wrap.innerHTML;
+  }
+
+  function _buildLogicTunerLoadingHtml() {
+    const tpl = document.getElementById('logic-tuner-loading-body');
+    if (!tpl) {
+      console.warn('[logic-tuner] missing template id="logic-tuner-loading-body"; returning empty body.');
+      return '';
+    }
+    const wrap = document.createElement('div');
+    wrap.appendChild(tpl.content.cloneNode(true));
+    return wrap.innerHTML;
+  }
 
   function getRichLibrary() {
     const iframe = document.querySelector('#modal-body iframe');
@@ -211,23 +293,24 @@
 
   /**
    * Opens the modal immediately in a loading state — no perceived delay on click.
+   * Phase 56: routes through `globalShowSharedModal({id:'smc-logic-tuner', ...})`
+   * with the loading-template body. The layerLabel is written into the cloned
+   * `#tuner-loading-layer-display` cell post-mount via textContent (XSS-safe).
    */
   window.openLogicTunerModalLoading = function(layerKey) {
-    document.getElementById('tuner-logic-type-display').textContent = (layerKey || '...').toUpperCase();
-    document.getElementById('tuner-context-display').textContent = 'Loading…';
-    document.getElementById('tuner-current-item').textContent = '—';
-    document.getElementById('tuner-current-item-icon').textContent = '';
-    document.getElementById('tuner-new-preview').textContent = '—';
-    document.getElementById('tuner-new-preview-icon').textContent = '';
-    document.getElementById('tuner-search-input').value = '';
-    document.getElementById('tuner-search-input').disabled = true;
-    document.getElementById('ltm-clear-btn').classList.add('hidden');
-    document.getElementById('tuner-alternatives-list').innerHTML =
-      '<div class="ltm-list-loading">' +
-        '<div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div>' +
-        '<span>Loading rule…</span>' +
-      '</div>';
-    document.getElementById('logic-tuner-modal').classList.remove('hidden');
+    if (typeof globalShowSharedModal !== 'function') {
+      console.warn('[logic-tuner] globalShowSharedModal unavailable; aborting loading mount.');
+      return;
+    }
+    const overlay = globalShowSharedModal({
+      id: 'smc-logic-tuner',
+      icon: '⚙️',
+      title: 'LOADING…',
+      bodyHtml: _buildLogicTunerLoadingHtml()
+    });
+    const layerLabel = (layerKey || '...').toUpperCase();
+    const layerEl = (overlay && overlay.querySelector('#tuner-loading-layer-display'));
+    if (layerEl) layerEl.textContent = layerLabel;
   };
 
   window.openLogicTunerModal = function(logicKey, logicType, currentItem, fullClothingObject, gearRange = "", logicSection = "clothing", ruleActivity = null, isAddMode = false) {
@@ -236,6 +319,22 @@
     currentLogicSection = logicSection;
     currentClothingState = { ...fullClothingObject };
     window.currentLogicIsAddMode = !!isAddMode;
+
+    // Phase 56: re-mount the shared-modal with the FRESH body template (idempotent on the stable
+    // id 'smc-logic-tuner'). If the user is transitioning from the loading-state mount (open
+    // via `openLogicTunerModalLoading` first), this replaces the loading body with the full
+    // body so the rest of this function's `getElementById(...)` textContent writes resolve
+    // against the cloned subtree. Defaults short-circuit when shared-modal core isn't loaded.
+    if (typeof globalShowSharedModal !== 'function') {
+      console.warn('[logic-tuner] globalShowSharedModal unavailable; aborting open.');
+      return;
+    }
+    globalShowSharedModal({
+      id: 'smc-logic-tuner',
+      icon: '⚙️',
+      title: 'LOGIC TUNER',
+      bodyHtml: _buildLogicTunerBodyHtml()
+    });
 
     document.getElementById('tuner-logic-type-display').textContent = logicType.toUpperCase();
     const apiResult = (typeof lastApiResult !== 'undefined' && lastApiResult) || (window.parent && typeof window.parent.lastApiResult !== 'undefined' && window.parent.lastApiResult);
@@ -278,16 +377,27 @@
     document.getElementById('tuner-search-input').disabled = false;
     document.getElementById('ltm-clear-btn').classList.add('hidden');
 
-    document.getElementById('logic-tuner-modal').classList.remove('hidden');
-    setTimeout(() => document.getElementById('tuner-search-input').focus(), 80);
+    // The shared-modal is now mounted via globalShowSharedModal above; no further show/hide
+    // toggle needed (shared-modal core manages `[data-open="true"]` via stack semantics).
+    // Phase 56: bump from 80ms → 150ms to race-free-fly past the shared-modal
+    // core's `_activateSharedModalFocusTrap` (which auto-focuses the first focusable
+    // child on mount, generally landing on the close ✕ button). Without the
+    // 150ms defer, the post-trap focus call would capture the search input but
+    // get immediately pushed aside by the trap's focus-echo. Cleanly handing
+    // focus from the shared-modal trap to the form input is the canonical pattern.
+    setTimeout(() => document.getElementById('tuner-search-input').focus(), 150);
     loadGearAlternatives();
     updateSaveButtonVisibility();
   };
 
   window.globalCloseLogicTunerModal = function () {
-    document.getElementById('logic-tuner-modal').classList.add('hidden');
-    document.getElementById('tuner-alternatives-list').innerHTML =
-      '<div class="ltm-list-loading"><div class="spinner-ring" style="width:24px;height:24px;border-width:3px;border-top-color:var(--accent);"></div><span>Loading gear items…</span></div>';
+    // Phase 56: route through the canonical shared-modal close path. Idempotent — a no-op
+    // if the modal is already gone. The shared-modal core handles stack-pop, focus-restore,
+    // and ESC LIFO completion internally.
+    if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal('smc-logic-tuner');
+    // Note: the old `#tuner-alternatives-list` placeholder reset is no longer needed because
+    // the next `openLogicTunerModal` re-mounts with a fresh body (cloned template restores
+    // the spinner-empty state via the inline `<div class="ltm-list-loading">` markup).
   };
 
   // Temperature parsing helpers
@@ -842,30 +952,17 @@
 </script>
 
 <style>
-  /* ── Overlay ── */
-  #logic-tuner-modal {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    animation: ltm-fade-in 0.18s ease;
-  }
-
-  #logic-tuner-modal.hidden {
-    display: none !important;
-  }
-
-  @keyframes ltm-fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes ltm-slide-up {
-    from { opacity: 0; transform: translateY(20px) scale(0.97); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
+  /* Phase 56 ✅ orphan CSS prune. The legacy `#logic-tuner-modal` static-overlay rules
+     + `#logic-tuner-modal.hidden` hide-toggle + `@keyframes ltm-fade-in` (only used by the
+     #logic-tuner-modal wrapper) are DEAD post-migration — the element id no longer exists
+     (it was retired in this same Phase 56 PR; the modal now mounts via shared-modal
+     `globalShowSharedModal({id:'smc-logic-tuner', ...})` instead). Kept: `@keyframes
+     ltm-slide-up` (used by `.ltm-panel`'s entry animation below) + every `.ltm-*` class
+     rule that still targets the cloned-subtree elements. The shared-modal core provides
+     its own card-level entry animation (`.shared-modal-overlay[data-open="true"]
+     .shared-modal-card { transform: scale(1); opacity: 1; }`) so the panel's
+     `ltm-slide-up` runs as a layering secondary. If future UX prefers no double-animation,
+     drop `animation: ltm-slide-up ...` from `.ltm-panel` below — one-line change. */
 
   /* ── Panel ── */
   .ltm-panel {
@@ -990,9 +1087,16 @@
   }
 
   .ltm-panel.fullscreen {
-    width: 95vw;
-    max-width: 95vw;
-    height: 95vh;
+    /* Phase 56 fix (PR-N): scoped to fill the parent shared-modal card. The pre-migration
+       95vw/95vh hard-coded the panel to viewport-fraction, which overflowed the shared-modal
+       card horizontally when the user toggled ⛶ while the card itself was constrained to
+       760px (the shared-modal default max-width). Pairs cleanly with the shared-modal core's
+       own fullscreen mode toggled via `globalShowSharedModal({fullscreen:true})` —
+       when both are active, panel fills both the parent card AND the card fills the viewport. */
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    border-radius: 0;
   }
 
   /* ── Body ── */

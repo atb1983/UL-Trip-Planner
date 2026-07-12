@@ -2044,7 +2044,7 @@ body {
        #global-menu-overlay 10002) are LEGACY and are scheduled for
        followup migration in a separate PR. */
     :root {
-      --z-floating-tooltip: 99999;
+      --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
       --z-shared-modal-base: 100040;
       --z-clothing-layout: 100060;
       --z-clothing-tooltip: 100070;
@@ -2369,75 +2369,18 @@ body {
     box-shadow: none;
     max-height: none;
     overflow-y: visible;
-  }
-
-  /* System Options Menu Refinement */
-  /* Phase 51 PR-N7: premium blueish chrome matching the shared-modal
-     system (globalShowSharedModal). Mirrors the .shared-modal-overlay,
-     .shared-modal-card, and .smc-header rules from the SHARED MODAL
-     COMPONENT section above, scoped to #global-menu-overlay so the
-     other legacy modals (#webapp-modal-overlay, #sky-timeline-
-     fullscreen-overlay, etc.) keep their existing chrome.
-
-     Bump notes:
-       - z-index STAYS at 10002 (legacy modal-overlay). The full
-         migration to shared-modal would lift this to 100050 and
-         add focus-trap + live-prune stack + ESC-to-close, but
-         that's a larger UX change (centered modal vs. the current
-         320px dropdown). Deferred to a follow-up PR.
-       - max-width STAYS at the inline 320px the menu already has
-         (the shared-modal default is 760px — too wide for a
-         dropdown of action buttons).
-       - Entry animation (scale 0.96 → 1.0 + opacity 0 → 1) is
-         applied on `#global-menu-overlay:not(.hidden) .modal-content`
-         so opening the menu feels like the same modal family as
-         the shared-modal system. Matches the cubic-bezier
-         curve shared-modal uses for consistency.
-       - The `display: none` on the generic `.hidden` class still
-         applies, so when the menu is closed the .modal-content
-         is taken out of the layout entirely. */
-  #global-menu-overlay {
-    background: rgba(8, 12, 24, 0.75);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-  }
-  #global-menu-overlay .modal-content {
-    background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 16px;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
-    font-family: 'Inter', -apple-system, sans-serif;
-    color: #fff;
-    transform: scale(0.96);
-    opacity: 0;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-                opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #global-menu-overlay:not(.hidden) .modal-content {
-    transform: scale(1);
-    opacity: 1;
-  }
-  #global-menu-overlay .modal-header {
-    background: rgba(0, 0, 0, 0.25);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 16px 20px;
-  }
-  #global-menu-overlay .modal-header h3 {
-    color: var(--accent);
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-  }
-  #global-menu-overlay .modal-close {
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 18px;
-    transition: all 0.2s ease;
-  }
-  #global-menu-overlay .modal-close:hover {
-    color: #fff;
-    transform: scale(1.1);
-  }
+  }    /* Phase 55 PR-N — orphan CSS prune. The legacy `#global-menu-overlay`
+       static-modal rules (Phase 51 PR-N7 chrome) targeted an element
+       that no longer exists in the live DOM: the system menu was
+       migrated to the canonical shared-modal subsystem
+       (`globalShowSharedModal({id:'smc-system-menu', ...})` in
+       Client_Modals.html:globalToggleGlobalMenu). The element id is
+       gone from render and the styles above (~50 lines) are dead
+       CSS — the `.menu-list` rules immediately below remain USED
+       (the shared-modal `<template id="system-menu-body">` clones
+       the menu-list markup into the live subtree on every open),
+       so leave those untouched. Audit-window-namespace and
+       audit-html-orphans will no longer flag the deleted rules. */
   /* ═══════════ PHASE 51 PR-N11: per-modal CSS overrides ═══════════
      Each rule is scoped to the shared-modal overlay's unique id so the
      default 760px max-width + 20px body padding can be tuned per-modal

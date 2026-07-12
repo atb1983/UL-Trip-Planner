@@ -9,17 +9,13 @@ email
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
-dashboard
- - let´s have some more dynamic wallpapers but htey should match our style of the app. you can use abstract or geometric ai generated one too
 
-user profile . and option to use WIFI + mobile data or just WIFI. we need a sub menu where we can see the kb/s downlaload and uploaded so we can track it
 
 user profile 
   0 Engine Rules 
 
 
 
-is there any legacy dialogs yet? are they all shared dialogs ?
 
 saved locations dialog
  - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
@@ -29,8 +25,6 @@ saved locations dialog
  - bulk selection only works shows for discovery items
 
  
-
-
 
 ⚙️ PACK LIST OPTIMIZER´s
 

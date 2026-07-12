@@ -156,7 +156,19 @@
     const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
     const userIsPro = tier === 'pro';
 
-    const menuList = document.querySelector('.menu-list');
+    // Phase 55: target the menu body inside the open `#smc-system-menu`
+    // shared-modal subtree. The static `.menu-list` selector no longer
+    // resolves because the menu markup is inside `<template
+    // id="system-menu-body">` (Component_SystemOptions.html) — it only
+    // resolves after `globalShowSharedModal` clones it into the live
+    // DOM. When the menu is closed (common — the function fires on
+    // boot, on preference save, etc., independent of menu state), the
+    // lookup returns null and the entire menuVisibility block is a
+    // no-op. The next open will read the latest plugin_* flags via
+    // the canonical call site in `Client_Modals.html:globalToggleGlobalMenu`
+    // which invokes `globalApplyPlugins()` synchronously before mount.
+    const openMenu = document.getElementById('smc-system-menu');
+    const menuList = openMenu ? openMenu.querySelector('.menu-list') : null;
     if (menuList) {
       const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
       if (astroBtn) astroBtn.style.display = (celestial && userIsPro) ? 'flex' : 'none';
@@ -164,7 +176,7 @@
       const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
       if (lunarBtn) lunarBtn.style.display = (lunar && userIsPro) ? 'flex' : 'none';
 
-      const envSec = document.getElementById('menu-environment-section');
+      const envSec = openMenu.querySelector('#menu-environment-section');
       if (envSec) {
         envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
       }
@@ -174,9 +186,12 @@
       // 🔭 ASTRONOMY) owns a discrete set of menu items, so we just probe
       // the live button display styles. A section with zero visible
       // buttons collapses entirely so the user doesn't see a stranded
-      // header with no entries.
+      // header with no entries. Phase 55: scope all section lookups to
+      // the openMenu subtree via openMenu.querySelector so the IDs
+      // (which are duplicated inside the cloned template body) resolve
+      // to the open modal's instance, not a stale outer scope.
       const updateMenuSectionVisibility = (sectionId) => {
-        const section = document.getElementById(sectionId);
+        const section = openMenu.querySelector('#' + sectionId);
         if (!section) return;
         const buttons = section.querySelectorAll('button');
         const hasVisible = Array.from(buttons).some(btn => btn.style.display !== 'none');

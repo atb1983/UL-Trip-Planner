@@ -7,6 +7,49 @@
    * localStorage `pref_tour_dismissed=1`). Does NOT block the dashboard;
    * auto-dismisses after 12s.
    */
+  // ─────────────────────────────────────────────────────────────────────
+  // Phase 59 (AGENTS.md re-audit) — accessibility hard guarantees for both
+  // tour banners. Three concerns:
+  //   1. prefers-reduced-motion: the banner's 350 ms opacity+transform
+  //      fade-in/out animation has no informational value; users with the
+  //      WCAG 2.3.3 reduce-motion preference (vestibular disorder) get the
+  //      banner rendered in its final state with no entrance animation.
+  //      The 12s/30s auto-dismiss timers still fire — just instantly not
+  //      with a fade. Implemented via a JS-side guard (not pure CSS) because
+  //      the banner is a runtime-created element with inline cssText that
+  //      doesn't go through the global Styles.html reduce-motion block.
+  //   2. :focus-visible ring: every interactive button (3 across both
+  //      banners) must show a visible keyboard-focus ring per AGENTS.md §6
+  //      row 1. The buttons are styled per-instance (no shared class) so a
+  //      CSS class doesn't fit; instead we inject the rule once into <head>
+  //      via document.createElement('style') with an idempotency check on the
+  //      element ID. Same pattern as `preset-info-keyframes` in
+  //      Onboarding_Welcome.html but for focus affordance instead of motion.
+  //   3. matchMedia guard: older jsdom + some CI harnesses lack matchMedia
+  //      media-query polyfill; a typeof check returns `false` and the code
+  //      falls through to the animated branch (matching the env where the
+  //      reduce-motion media query is irrelevant anyway).
+  // ─────────────────────────────────────────────────────────────────────
+  const prefersReducedMotion = (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) === true;
+  // Idempotent :focus-visible ring injection (always — the ring itself is
+  // static, not motion-affected; only the banner transitions below depend
+  // on the reduce-motion preference).
+  if (!document.getElementById('spotlight-focus-ring-styles')) {
+    const _focusRingStyle = document.createElement('style');
+    _focusRingStyle.id = 'spotlight-focus-ring-styles';
+    _focusRingStyle.textContent = '#pref-tour-open-btn:focus-visible,#pref-tour-got-it-btn:focus-visible,#agm-tour-got-it-btn:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
+    document.head.appendChild(_focusRingStyle);
+  }
+  // Helper for the cssText interpolation below — `none` strips both
+  // entrance and exit transitions. Per-IIFE interpolation in the cssText
+  // template literal uses the variable, so a future CSS tweak only needs
+  // to update this one constant.
+  const _spotlightTransition = prefersReducedMotion ? 'none' : 'opacity 0.35s ease, transform 0.35s ease';
+
   (function mountOnboardingSpotlight() {
     // Defer until DOM is ready and core handlers exist.
     const start = () => {
@@ -29,7 +72,7 @@
         color: #fff; font-family: system-ui, -apple-system, sans-serif;
         display: flex; align-items: center; gap: 12px;
         opacity: 0; transform: translateY(20px);
-        transition: opacity 0.35s ease, transform 0.35s ease;
+        transition: ${_spotlightTransition};
       `;
       banner.innerHTML = `
         <div style="font-size: 24px; flex-shrink: 0;" aria-hidden="true">🎯</div>
@@ -38,8 +81,8 @@
           <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.pref.desc">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" aria-label="Open preferences"><span data-i18n="onboarding.spotlight.pref.open">OPEN</span></button>
-          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'" data-i18n="onboarding.spotlight.pref.gotIt">Got it</button>
+          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" aria-label="Open preferences"><span data-i18n="onboarding.spotlight.pref.open">OPEN</span></button>
+          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; min-height: 44px;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'" data-i18n="onboarding.spotlight.pref.gotIt">Got it</button>
         </div>
       `;
       document.body.appendChild(banner);
@@ -132,7 +175,7 @@
         color: #fff; font-family: system-ui, -apple-system, sans-serif;
         display: flex; align-items: center; gap: 12px;
         opacity: 0; transform: translateY(20px);
-        transition: opacity 0.35s ease, transform 0.35s ease;
+        transition: ${_spotlightTransition};
       `;
       banner.setAttribute('role', 'status');
       banner.setAttribute('aria-live', 'polite');
@@ -143,7 +186,7 @@
           <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.gear.desc">This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="onboarding.spotlight.gear.gotIt">GOT IT</button>
+          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="onboarding.spotlight.gear.gotIt">GOT IT</button>
         </div>
       `;
       document.body.appendChild(banner);

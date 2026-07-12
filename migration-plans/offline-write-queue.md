@@ -44,7 +44,7 @@ For a hiking app — exactly the use case where users might not have signal — 
 | Custom gear items (add) | ✅ | Mid-trip discovery |
 | Weather forecast lookups | ❌ | Needs external OWM server; degrade to "Unavailable offline" toast |
 | Reverse geocode | ❌ | Same; degrade gracefully |
-| Canonical gear-library CSV import (`SyncDialog.html`) | ❌ | Admin task, must be online |
+| Canonical gear-library CSV import (SPA shared-modal `smc-import-progress` via `globalStartImportFlow`; the historical `SyncDialog.html` was retired in Phase 58) | ❌ | Admin task, must be online |
 | Trip-planning RPCs (`MissionPlanner.mjs`) | ❌ | Server-driven; fail visibly |
 | Trip-log **photo attachments** | ❌ | **Image upload is not permitted in the app** — N/A by policy |
 
@@ -303,7 +303,7 @@ tests/
 
 ## Open questions
 
-1. **Indicator visibility default** — opt-in via a "Show sync status" toggle in the existing `SettingsDialog.html`, or always visible? Leaning opt-in.
+1. **Indicator visibility default** — opt-in via a "Show sync status" toggle in the SPA preferences surface (historical: `SettingsDialog.html`, retired in Phase 58; modern equivalent is `Component_Preferences.html` mounted at `smc-preferences`), or always visible? Leaning opt-in.
 2. **Conflict path UX** — confirm rejection: no manual reconcile UI, just `console.warn` + warning toast.
 3. **If photo uploads are ever introduced**, the queue must move to IndexedDB (v2+). Confirm we are committed to the no-image-upload rule indefinitely.
 4. **Queue storage primitive** — confirm localStorage (no IndexedDB use-sites exist; 5 MB is fine for text-only writes; introduces no new persistence story).
