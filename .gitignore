@@ -11,3 +11,4 @@ public/assets/
 # (git doesn't track empty directories).
 public/*
 !public/.gitkeep
+
