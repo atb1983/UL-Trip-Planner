@@ -462,9 +462,9 @@
      accidentally drops the expander still gets caught at CI time. */
   .status-badge {
     position: relative;
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -473,29 +473,25 @@
        for a control the user can activate. */
     cursor: pointer;
     transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   }
   .status-badge::before {
     content: '';
     position: absolute;
-    top: -2px;
-    left: -2px;
-    right: -2px;
-    bottom: -2px;
-    /* Invisible hit-area expander (2px safety margin above 48px visible).
+    top: -8px;
+    left: -8px;
+    right: -8px;
+    bottom: -8px;
+    /* Invisible hit-area expander (8px safety margin above 28px visible to satisfy 44px target size).
        z-index:0 keeps it behind the badge content but in front of
-       nothing else; the parent's flex gap (10px after Phase 103
-       doubling) absorbs the ~4px visual overlap so the adjacent
-       badge's hit areas don't visibly collide. */
+       nothing else. */
     z-index: 0;
   }
   .status-badge:hover {
-    /* Less dramatic scale than 1.1 (which was tuned for 24px badges) —
-       1.05 keeps the visual lift proportional to the new 48px size. */
-    transform: scale(1.05);
+    transform: scale(1.1);
   }
   .status-badge-icon {
-    font-size: 26px;
+    font-size: 13px;
     line-height: 1;
     color: #fff;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));

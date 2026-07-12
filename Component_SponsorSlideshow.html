@@ -37,13 +37,13 @@
   CATALOG CONTRACT (Phase 66 dual-source-of-truth pattern, preserved):
     Embedded as a compact tuple array (mirrors Component_RecommendedGearAside
     and the runtime `RAW_RECOMMENDED_GEAR_CATALOG` in
-    RecommendedGearPresenter.mjs + fixtures/recommended-gear-catalog.json5).
+    and the runtime `RAW_RECOMMENDED_GEAR_CATALOG` in
+    SponsorPresenter.mjs + fixtures/recommended-gear-catalog.json5).
     Phase 106 PR-N adds 3 more isSponsored items so the slideshow has 4
     real slides day one (was 1 = Senchi only). Any new sponsored item
-    MUST be added to ALL FOUR surfaces in lockstep:
+    MUST be added to ALL THREE surfaces in lockstep:
       • fixtures/recommended-gear-catalog.json5  (CI-validated SOT)
-      • RecommendedGearPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG
-      • Component_RecommendedGearAside.html#CATALOG (legacy)
+      • SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG
       • Component_SponsorSlideshow.html#CATALOG  (new, this file)
     Drift between the four surfaces is a Phase 107 SRP followup
     (extract to a shared gen step).
@@ -519,8 +519,7 @@
   // ── Catalog (4 sponsored items) ──
   // Tuple shape: [id, name, brand, category, weight_g, bestForTemp, bestForActivity, why, isSponsored=0|1, sponsorLabel, sponsorUrl]
   // MUST stay in lockstep with fixtures/recommended-gear-catalog.json5 +
-  // RecommendedGearPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG +
-  // Component_RecommendedGearAside.html#CATALOG. Phase 107 SRP will
+  // SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG. Phase 107 SRP will
   // extract to a shared gen step.
   var CATALOG = [
     ['senchi-alpha-60-hoodie',     'Alpha Direct 60 Hoodie', 'Senchi Designs',          'active_insulation', 173, 'cool', 'hiking',      'Top-rated active insulation for cool-weather hikes under 20\u00b0C.',  1, 'Senchi Designs',          'https://senchidesigns.com/products/alpha-direct-60-hoodie'],

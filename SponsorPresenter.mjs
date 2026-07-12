@@ -1,5 +1,5 @@
 /**
- * RecommendedGearPresenter.mjs
+ * SponsorPresenter.mjs
  * ─────────────────────────────────────────────────────────────────────────
  * Phase 66: DASHBOARD RECOMMENDED-GEAR ASIDE.
  *
@@ -23,7 +23,7 @@
  * Empty states fall through to a friendly "All caught up" mini-UI
  * instead of throwing.
  *
- * Tests live in RecommendedGearPresenter.tests.js — pure vm context;
+ * Tests live in SponsorPresenter.tests.js — pure vm context;
  * no module-singleton side-effects; storage is injected per call so
  * the unit surface is fully deterministic.
  *
@@ -31,7 +31,7 @@
  * CATALOG SCHEMA: fixtures/recommended-gear-catalog.schema.json
  * The runtime constant below MUST stay in lockstep with the JSON5 SOT
  * (CI validates the JSON5 shape via scripts/validate-config.mjs).
- * RecommendedGearPresenter.tests.js adds a count + ID parity test so
+ * SponsorPresenter.tests.js adds a count + ID parity test so
  * drift fails loudly in `npm test` even when ajv hasn't been wired into
  * the runtime module-load path.
  */
@@ -129,7 +129,11 @@ function _safeRead(storage, key, fallback, validator) {
   try { raw = storage.getItem(key); } catch (_) { return fallback; }
   if (raw === null || raw === undefined || raw === '') return fallback;
   let parsed;
-  try { parsed = JSON.parse(raw); } catch (_) { return fallback; }
+  try {
+    parsed = JSON.parse(raw);
+  } catch (_) {
+    parsed = raw;
+  }
   try {
     const v = validator ? validator(parsed) : parsed;
     return (v === undefined || v === null) ? fallback : v;
@@ -139,9 +143,18 @@ function _safeRead(storage, key, fallback, validator) {
 }
 
 function _asLowerSet(value, fallback) {
-  if (value instanceof Set) return new Set([...value].map(x => String(x || '').trim().toLowerCase()).filter(Boolean));
+  if (value && (value instanceof Set || (typeof value.has === 'function' && typeof value.forEach === 'function'))) {
+    const out = new Set();
+    value.forEach(x => {
+      const cleaned = String(x || '').trim().toLowerCase();
+      if (cleaned) out.add(cleaned);
+    });
+    return out;
+  }
   if (Array.isArray(value)) return new Set(value.map(x => String(x || '').trim().toLowerCase()).filter(Boolean));
-  return fallback instanceof Set ? new Set(fallback) : new Set();
+  return (fallback && (fallback instanceof Set || (typeof fallback.has === 'function' && typeof fallback.forEach === 'function')))
+    ? new Set(fallback)
+    : new Set();
 }
 
 function _normalizeTempBucket(raw) {

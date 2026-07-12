@@ -111,6 +111,17 @@ window.globalSetPresetMode = function(mode) {
       document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
         handleStartImport();
       });
+      document.getElementById('pro-scratch-btn').addEventListener('click', () => {
+        applySelectedPreset();
+        globalCloseTopmostModal();
+        localStorage.setItem('has_seen_welcome_message', 'true');
+        if (typeof window.globalChangeStep === 'function') {
+          window.globalChangeStep(0);
+        }
+        if (typeof window.globalUpdateUserInfo === 'function') {
+          window.globalUpdateUserInfo();
+        }
+      });
     }
   }
 
@@ -151,6 +162,7 @@ function applySelectedPreset() {
     plugin_gearInventory: isPro ? 'true' : 'false',
     plugin_ultralight: 'true',
     plugin_map: isPro ? 'true' : 'false',
+    plugin_sponsorslideshow: 'true',
     activity_Walk: 'true',
     activity_Hike: 'true',
     activity_Cycle: 'true',

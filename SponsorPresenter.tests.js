@@ -1,9 +1,9 @@
 /**
- * RecommendedGearPresenter.tests.js
+ * SponsorPresenter.tests.js
  * ─────────────────────────────────────────────────────────────────────────
- * Phase 66 unit tests for RecommendedGearPresenter.mjs.
+ * Phase 66 unit tests for SponsorPresenter.mjs.
  *
- * Run via: `node RecommendedGearPresenter.tests.js`
+ * Run via: `node SponsorPresenter.tests.js`
  *
  * Test surface (each line = one assertion):
  *   1.  Catalog SOT parity with JSON5 fixture (item count + ID set match)
@@ -79,7 +79,7 @@ function loadPresenter() {
   // do NOT mutate the .mjs on disk — keeping the source ESM-clean is what makes
   // the .mjs shippable to the browser later (Phase 67 SRP may also load it as a
   // ES module). The stripping here is for the test fixture ONLY.
-  let source = fs.readFileSync(path.join(__dirname, 'RecommendedGearPresenter.mjs'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, 'SponsorPresenter.mjs'), 'utf8');
   source = source
     .replace(/^\s*export\s+const\s+/gm,           'const ')
     .replace(/^\s*export\s+function\s+/gm,        'function ')
@@ -89,18 +89,38 @@ function loadPresenter() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   const wrapper = `${source}\n;module.exports = { RAW_RECOMMENDED_GEAR_CATALOG, STORAGE_KEYS, tryLoadUserGearIds, tryLoadRecentlyShownIds, tryLoadEnvProfile, tryLoadActivityProfile, tryLoadTierFlags, tryLoadSponsorSlots, tryLoadLibrary, rankRecommendations, renderAside };`;
-  vm.runInContext(wrapper, sandbox, { filename: 'RecommendedGearPresenter.mjs' });
+  vm.runInContext(wrapper, sandbox, { filename: 'SponsorPresenter.mjs' });
   return sandbox.module.exports;
 }
 
 function loadCatalogFixture() {
   const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'recommended-gear-catalog.json5'), 'utf8');
-  // Tiny JSON5 parser: comments + trailing-comma tolerant, by hand.
-  // We extract the items list via a pragmatic regex instead of dealing with
-  // quoted strings that may contain commas. Sufficient for the fixture shape.
-  const stripped = txt.replace(/^[\s\S]*?items:\s*\[/, '').replace(/\][\s\S]*$/, '');
+  const startIndex = txt.indexOf('items: [');
+  if (startIndex === -1) return [];
+  const start = startIndex + 'items: ['.length;
+  let depth = 1;
+  let end = start;
+  let inString = false;
+  let quoteChar = '';
+  while (depth > 0 && end < txt.length) {
+    const ch = txt[end];
+    if (inString) {
+      if (ch === '\\') { end += 2; continue; }
+      if (ch === quoteChar) inString = false;
+    } else {
+      if (ch === '"' || ch === "'") { inString = true; quoteChar = ch; }
+      else if (ch === '[') depth++;
+      else if (ch === ']') depth--;
+    }
+    end++;
+  }
+  const stripped = txt.substring(start, end - 1);
+
   const items = [];
-  let depth = 0, start = 0, inString = false, quoteChar = '';
+  depth = 0;
+  let itemStart = 0;
+  inString = false;
+  quoteChar = '';
   for (let i = 0; i < stripped.length; i++) {
     const ch = stripped[i];
     if (inString) {
@@ -110,15 +130,14 @@ function loadCatalogFixture() {
     }
     if (ch === '"' || ch === "'") { inString = true; quoteChar = ch; continue; }
     if (ch === '{') {
-      if (depth === 0) start = i;
+      if (depth === 0) itemStart = i;
       depth++;
       continue;
     }
     if (ch === '}') {
       depth--;
       if (depth === 0) {
-        const objSrc = stripped.slice(start, i + 1);
-        // Naive key extraction (top-level only):
+        const objSrc = stripped.slice(itemStart, i + 1);
         const idMatch = /\bid:\s*['"]([^'"]+)['"]/i.exec(objSrc);
         const nameMatch = /\bname:\s*['"]([^'"]+)['"]/i.exec(objSrc);
         const sponsoredMatch = /\bisSponsored:\s*true\b/i.exec(objSrc);
@@ -129,7 +148,20 @@ function loadCatalogFixture() {
   return items;
 }
 
-console.log('\n═══ RecommendedGearPresenter.tests.js — Phase 66 ═══\n');
+console.log('\n═══ SponsorPresenter.tests.js — Phase 66 ═══\n');
+
+function loadHtmlCatalog() {
+  const html = fs.readFileSync(path.join(__dirname, 'Component_SponsorSlideshow.html'), 'utf8');
+  const match = /var CATALOG = \[\s*([\s\S]*?)\s*\];/.exec(html);
+  if (!match) return new Set();
+  const lines = match[1].split('\n');
+  const ids = new Set();
+  lines.forEach(line => {
+    const idMatch = /^\s*\[\s*['"]([^'"]+)['"]/.exec(line);
+    if (idMatch) ids.add(idMatch[1].toLowerCase());
+  });
+  return ids;
+}
 
 const Presenter = loadPresenter();
 const fixtureItems = loadCatalogFixture();
@@ -149,15 +181,21 @@ assert(
   missingFromRuntime.length === 0 && missingFromFixture.length === 0,
   `missingFromRuntime=${JSON.stringify(missingFromRuntime)} missingFromFixture=${JSON.stringify(missingFromFixture)}`
 );
+
+const htmlIds = loadHtmlCatalog();
 assert(
-  'Catalog SOT parity — embedded .html runtime CATALOG has same ID set as .mjs (catches any drift between the three sources)',
+  'Catalog SOT parity — SponsorSlideshow embedded CATALOG matches sponsored items in SponsorPresenter (catches any drift between the three sources)',
   (() => {
-    const mjsIds = runtimeIds;
-    const missingFromHtml = [...mjsIds].filter(id => !htmlIds.has(id));
-    const missingFromMjs  = [...htmlIds].filter(id => !mjsIds.has(id));
-    return missingFromHtml.length === 0 && missingFromMjs.length === 0 && htmlIds.size === mjsIds.size;
+    const sponsoredMjsIds = new Set(
+      Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items
+        .filter(i => i.isSponsored)
+        .map(i => String(i.id).toLowerCase())
+    );
+    const missingFromHtml = [...sponsoredMjsIds].filter(id => !htmlIds.has(id));
+    const missingFromMjs  = [...htmlIds].filter(id => !sponsoredMjsIds.has(id));
+    return missingFromHtml.length === 0 && missingFromMjs.length === 0 && htmlIds.size === sponsoredMjsIds.size;
   })(),
-  `htmlIds=${htmlIds.size} mjsIds=${runtimeIds.size}`
+  `htmlIds=${htmlIds.size} sponsoredMjsIds=${Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items.filter(i => i.isSponsored).length}`
 );
 
 // ── 2-4. tryLoadUserGearIds ────────────────────────────────────────────

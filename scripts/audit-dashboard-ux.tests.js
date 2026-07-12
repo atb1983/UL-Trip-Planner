@@ -81,7 +81,7 @@ test('parseHsl: no-whitespace form (Phase 100 source emits with spaces, but be d
 test('parseHsl: invalid forms return null', () => {
   assert.equal(parseHsl('not a color'), null);
   assert.equal(parseHsl(''), null);
-  assert.equal(parseHsl('hsl(360, 0%, 0%)'), null); // missing alpha form not supported
+  assert.equal(parseHsl('hsl(360, 0%, 0%, 0.5)'), null); // alpha form not supported
   assert.equal(parseHsl('rgb(0, 0, 0)'), null); // rgb not hsl
 });
 
@@ -234,6 +234,20 @@ test('CHECK 2 PASS: .db-user-pill with ::after -3px inset', () => {
       border-radius: 22px;
       z-index: 0;
     }
+    .status-badge {
+      width: 28px;
+      height: 28px;
+      position: relative;
+    }
+    .status-badge::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: 0;
+    }
   `;
   const issues = findMissingHitAreaExpanders(css);
   assert.equal(issues.length, 0, `unexpected: ${JSON.stringify(issues)}`);
@@ -244,6 +258,20 @@ test('CHECK 2 FAIL: .db-user-pill WITHOUT ::after (the regression bug class)', (
     .db-user-pill {
       display: none;
       padding: 5px 12px 5px 5px;
+    }
+    .status-badge {
+      width: 28px;
+      height: 28px;
+      position: relative;
+    }
+    .status-badge::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: 0;
     }
   `;
   const issues = findMissingHitAreaExpanders(css);
@@ -265,30 +293,56 @@ test('CHECK 2 FAIL: .db-user-pill with insufficient inset (-1px vs required -3px
       top: -1px;
       left: -1px;
     }
+    .status-badge {
+      width: 28px;
+      height: 28px;
+      position: relative;
+    }
+    .status-badge::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: 0;
+    }
   `;
   const issues = findMissingHitAreaExpanders(css);
   assert.equal(issues.length, 1, 'insufficient inset MUST be flagged');
   assert.ok(issues[0].reason.includes('insufficient'));
 });
 
-test('CHECK 2 PASS: .status-badge with ::before -2px inset (Phase 103 PR-N — 48px visible + 2px safety margin)', () => {
-  // Phase 103 PR-N: status-badge visible chrome doubled to 48×48px,
-  // so the hit-area expander inset was reduced from -10px to -2px
-  // (48+4=52px hit area, still above WCAG 44×44px minimum). The
-  // audit must accept the new smaller outset.
+test('CHECK 2 PASS: .status-badge with ::before -8px inset (Phase 105 — 28px visible + 8px safety margin)', () => {
+  // Phase 105: status-badge visible chrome set to 28×28px,
+  // so the hit-area expander inset was changed to -8px
+  // (28+16=44px hit area, still meets WCAG 44×44px minimum).
   const css = `
     .status-badge {
-      width: 48px;
-      height: 48px;
+      width: 28px;
+      height: 28px;
       position: relative;
     }
     .status-badge::before {
       content: '';
       position: absolute;
-      top: -2px;
-      left: -2px;
-      right: -2px;
-      bottom: -2px;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: 0;
+    }
+    .db-user-pill {
+      position: relative;
+    }
+    .db-user-pill::after {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: -3px;
+      right: -3px;
+      bottom: -3px;
+      border-radius: 22px;
       z-index: 0;
     }
   `;
@@ -310,6 +364,20 @@ test('CHECK 2 PASS: inset shorthand accepted (not just the 4-side form)', () => 
       inset: -3px;
       border-radius: 22px;
     }
+    .status-badge {
+      width: 28px;
+      height: 28px;
+      position: relative;
+    }
+    .status-badge::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      z-index: 0;
+    }
   `;
   const issues = findMissingHitAreaExpanders(css);
   assert.equal(issues.length, 0, `inset shorthand must be accepted: ${JSON.stringify(issues)}`);
@@ -320,7 +388,7 @@ test('CHECK 2 PASS: inset shorthand accepted (not just the 4-side form)', () => 
 // ===========================================================================
 
 test('CHECK 3 PASS: --db-text-muted at hsl(210, 10%, 60%) (current Phase 100 value)', () => {
-  const css = ':root { --db-text-muted: hsl(210, 10%, 60%); }';
+  const css = ':root { --db-text-muted: hsl(210, 10%, 60%); --db-text-secondary: hsl(210, 10%, 65%); }';
   const issues = findMutedContrastViolations(css);
   assert.equal(issues.length, 0, `current muted value must pass: ${JSON.stringify(issues)}`);
 });
@@ -328,7 +396,7 @@ test('CHECK 3 PASS: --db-text-muted at hsl(210, 10%, 60%) (current Phase 100 val
 test('CHECK 3 REGRESSION: pre-Phase-100 --db-text-muted at hsl(210, 8%, 50%) MUST fail', () => {
   // The bug Phase 100 PR-N closed. The audit must keep catching this
   // if anyone reverts the bump.
-  const css = ':root { --db-text-muted: hsl(210, 8%, 50%); }';
+  const css = ':root { --db-text-muted: hsl(210, 8%, 50%); --db-text-secondary: hsl(210, 10%, 65%); }';
   const issues = findMutedContrastViolations(css);
   assert.ok(issues.length > 0, 'pre-Phase-100 muted value MUST fail');
   assert.equal(issues[0].token, '--db-text-muted');

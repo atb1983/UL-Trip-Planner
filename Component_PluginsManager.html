@@ -85,6 +85,7 @@
     { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'sponsorslideshow', label: 'Sponsor Slideshow', icon: '💎', desc: 'Display a floating slideshow of sponsored gear recommendations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
 
     // Settings-only entries — these always render under the Preferences
     // section's History card, not under the plugin subsections.
@@ -149,6 +150,7 @@
     const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
     const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
+    const sponsorslideshow = localStorage.getItem('plugin_sponsorslideshow') !== 'false';
 
     // For basic users: enforce that no pro plugin is operational, even if
     // the localStorage flag is stale (e.g. carried over from a previous
@@ -181,15 +183,6 @@
         envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
       }
 
-      // Hide each menu section's header + buttons when none of its child
-      // buttons are visible. Each wrapper (📋 PLANNER DATA, 📦 INVENTORY,
-      // 🔭 ASTRONOMY) owns a discrete set of menu items, so we just probe
-      // the live button display styles. A section with zero visible
-      // buttons collapses entirely so the user doesn't see a stranded
-      // header with no entries. Phase 55: scope all section lookups to
-      // the openMenu subtree via openMenu.querySelector so the IDs
-      // (which are duplicated inside the cloned template body) resolve
-      // to the open modal's instance, not a stale outer scope.
       const updateMenuSectionVisibility = (sectionId) => {
         const section = openMenu.querySelector('#' + sectionId);
         if (!section) return;
@@ -197,9 +190,6 @@
         const hasVisible = Array.from(buttons).some(btn => btn.style.display !== 'none');
         section.style.display = hasVisible ? 'block' : 'none';
       };
-      updateMenuSectionVisibility('menu-planner-section');
-      updateMenuSectionVisibility('menu-inventory-section');
-      updateMenuSectionVisibility('menu-environment-section');
 
       const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
@@ -219,6 +209,10 @@
       const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
       const mapBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('globalHandleMapMenuAction'));
       if (mapBtn) mapBtn.style.display = mapEnabled ? 'flex' : 'none';
+
+      updateMenuSectionVisibility('menu-planner-section');
+      updateMenuSectionVisibility('menu-inventory-section');
+      updateMenuSectionVisibility('menu-environment-section');
     }
 
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
@@ -406,6 +400,21 @@
         featuredCard.classList.remove('hidden');
         if (typeof window.globalRefreshDashboardExtras === 'function') {
           window.globalRefreshDashboardExtras();
+        }
+      }
+    }
+
+    const ssWidget = document.getElementById('sponsor-slideshow-widget');
+    if (ssWidget) {
+      ssWidget.style.display = sponsorslideshow ? '' : 'none';
+      if (!sponsorslideshow) {
+        ssWidget.classList.remove('is-mobile-expanded');
+        if (window.SponsorSlideshow && typeof window.SponsorSlideshow.pause === 'function') {
+          window.SponsorSlideshow.pause();
+        }
+      } else {
+        if (window.SponsorSlideshow && typeof window.SponsorSlideshow.resume === 'function') {
+          window.SponsorSlideshow.resume();
         }
       }
     }

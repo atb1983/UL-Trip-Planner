@@ -247,7 +247,8 @@ export const PLUGIN_TIERS = {
   adventureTeam: 'pro',
   nutrition: 'basic',
   ultralight: 'basic',
-  map: 'pro'
+  map: 'pro',
+  sponsorslideshow: 'basic'
 };
 
 export const MAP_CONFIG = {
