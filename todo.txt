@@ -13,7 +13,7 @@ Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we c
 dashboard
  - let´s have some more dynamic wallpapers but htey should match our style of the app. you can use abstract or geometric ai generated one too
 
-
+user profile . and option to use WIFI + mobile data or just WIFI. we need a sub menu where we can see the kb/s downlaload and uploaded so we can track it
 
 user profile 
   0 Engine Rules 
