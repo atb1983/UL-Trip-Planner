@@ -2,7 +2,9 @@
 
 **Date:** 2026-07-12
 **Status:** ✅ SHIPPED
-**Scope:** 4 i18n-capable pages (Landing.html, Login.html, ForgotPassword.html, ResetPassword.html). Dialog.html + Onboarding/* fragments deferred (different dict shape, see Future polish).
+**Scope:** 4 i18n-capable pages (Landing.html, Auth/Login.html, Auth/ForgotPassword.html, Auth/ResetPassword.html). Dialog.html + Onboarding/* fragments deferred (different dict shape, see Future polish).
+
+> **Note (added Phase 52):** The file paths in this doc were updated to reflect the `Auth/` folder consolidation. The original PR-N14E commit changed `Login.html` / `ForgotPassword.html` / `ResetPassword.html` at the project root — see `git log --follow` for the pre-rename paths.
 
 ## Why
 
@@ -16,9 +18,9 @@ The user's 3 complaints:
 | File | Before | After | New keys (high level) |
 |---|---|---|---|
 | `Landing.html` | 79/79 | 129/129 | `nav.*` (5), `hero.*` (6), `store.*` (4), `mockup.*` (4), `stats.*` (2), `features.*` (14), `howItWorks.*` (8), `about.*` (10), `faq.*` (12), `cta.*` (3), `footer.*` (2), `brand.terms` + `locale.switch` |
-| `Login.html` | 27/27 | 50/50 | `auth.{email,password,username}.placeholder*`, `auth.{signin,signup}.loading`, `auth.resend.cta`, `auth.password.{show,hide}`, `form.resend.{sending,sent,error}`, `bmc.aria`, `sponsors.aria`, `home.link.aria`, `locale.switch`, `bmc.badge`, `sponsors.badge` |
-| `ForgotPassword.html` | 12/12 | 26/26 | `auth.email.placeholder`, `form.loading`, `form.message.{successFallback,errorFallback,networkError}`, banner-row keys |
-| `ResetPassword.html` | 16/16 | 31/31 | `auth.password.placeholder{,confirm}`, `auth.password.{show,hide}`, `form.loading`, `form.error.{noToken,mismatch,serverFallback}`, `form.message.networkError`, banner-row keys |
+| `Auth/Login.html` | 27/27 | 50/50 | `auth.{email,password,username}.placeholder*`, `auth.{signin,signup}.loading`, `auth.resend.cta`, `auth.password.{show,hide}`, `form.resend.{sending,sent,error}`, `bmc.aria`, `sponsors.aria`, `home.link.aria`, `locale.switch`, `bmc.badge`, `sponsors.badge` |
+| `Auth/ForgotPassword.html` | 12/12 | 26/26 | `auth.email.placeholder`, `form.loading`, `form.message.{successFallback,errorFallback,networkError}`, banner-row keys |
+| `Auth/ResetPassword.html` | 16/16 | 31/31 | `auth.password.placeholder{,confirm}`, `auth.password.{show,hide}`, `form.loading`, `form.error.{noToken,mismatch,serverFallback}`, `form.message.networkError`, banner-row keys |
 
 ## Auth-page banner row (shared pattern across 3 auth pages)
 
@@ -35,7 +37,7 @@ The previous bottom-of-card `.locale-switch-row` is removed (locale moved into t
 - `data-i18n-loading="auth.signin.loading"` on submit buttons + `setAuthButtonLoading(btn, loading)` reads via `i18n.t()`. Replaces the old `data-loading-text="Signing In…"` pattern (English-only).
 - `data-i18n-aria-label-show` / `data-i18n-aria-label-hide` on password-toggle buttons + `togglePassword()` reads via `i18n.t()`. The show→hide aria-label swap tracks the locale flip.
 - Validation / status messages in `handleForgot`, `handleReset`, `resendVerification`, and `performAuthAction`'s unverified-email branch use a local `tOr(key, fallback)` helper to centralise the `(v !== key) ? v : fallback` pattern. `tOr` is defined per-page at the top of the script block.
-- `escapeHtml(s)` helper added to Login.html for XSS hardening of the unverified-email banner (the old code interpolated `body.email` raw into `innerHTML`; pre-existing latent XSS vector closed here).
+- `escapeHtml(s)` helper added to Auth/Login.html for XSS hardening of the unverified-email banner (the old code interpolated `body.email` raw into `innerHTML`; pre-existing latent XSS vector closed here).
 
 ## Persistence
 
@@ -70,7 +72,7 @@ No code changes needed. All 4 pages already write to `localStorage.td_locale` in
 - **Extract i18n to JSON files** (`/i18n/{landing,login,forgot,reset}.{en,es}.json`) — load via fetch() on first paint, cache in localStorage. Unlocks the i18n-completeness audit (1-line dict comparison vs JS-parsing) + translator handoff (drop JSON at a translator, no JS literacy needed) + ~12KB saved across the 4 pages.
 - **Share `.auth-banner` CSS** across the 3 auth pages (currently duplicated ~3.5KB × 3 = ~10KB). Extract to a shared fragment once `client-ui-fragments` consolidates.
 - **Hide `.auth-banner-right` (or the whole row) on `min-width: 881px`** to avoid visual duplication with the brand-panel footer on desktop.
-- **`data-i18n` coverage to the `ResetPassword.html` "Passwords do not match" / "Error: No reset token" inline error states** (covered via the `form.error.*` dict keys but the `<p>` element is rebuilt by JS, not by `data-i18n` wrapping).
+- **`data-i18n` coverage to the `Auth/ResetPassword.html` "Passwords do not match" / "Error: No reset token" inline error states** (covered via the `form.error.*` dict keys but the `<p>` element is rebuilt by JS, not by `data-i18n` wrapping).
 - **Native Spanish speaker review** of the 100+ new Spanish keys for naturalness.
 - **Add a dev-only `console.warn` in `setAuthButtonLoading`** when a submit button has neither `data-i18n-loading` nor `data-loading-text` — catches future regressions if a maintainer adds a new auth button with the old attr.
 - **Dialog.html + Onboarding/* fragments** — they use `TD_ATTR_BRIDGE_DICT` (different shape, from `js/i18n-bridge.mjs`). Sibling audit to cover them. The Onboarding fragment hooks (`data-i18n-aria-label` + `data-i18n-title` on user pill + status badges) would auto-flip today IF the bridge module runs on page load. Verified it does (per §17.5).

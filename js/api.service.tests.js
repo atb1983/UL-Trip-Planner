@@ -1169,7 +1169,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 parse guard for Phase-14-touched files', async (t) => {
     // SCOPE: Narrow to ONLY the files Phase 14 actually edited. The
     // earlier broad walk over every root .html produced 7 false-
-    // positives because inline scripts in Dialog.html / Login.html /
+    // positives because inline scripts in Dialog.html / Auth/Login.html /
     // etc. contain template-literal HTML (e.g. `innerHTML =
     // '<button ...>'`) which `new Function()` interprets as the
     // less-than operator outside the template-literal context. Those

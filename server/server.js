@@ -2829,7 +2829,7 @@ app.get('/login.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Login.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'Login.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
@@ -2843,7 +2843,7 @@ app.get('/forgot-password.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'ForgotPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'ForgotPassword.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
@@ -2857,7 +2857,7 @@ app.get('/reset-password.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'ResetPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'ResetPassword.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {

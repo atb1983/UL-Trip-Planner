@@ -7,7 +7,6 @@ email
  - do not allow to sign in without a verified account
  - do not use the DEV_DEV_to_email
 
-
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 
 dashboard
