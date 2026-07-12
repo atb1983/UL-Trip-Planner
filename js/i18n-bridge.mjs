@@ -7,7 +7,7 @@
  * `[data-i18n-aria-label]`, `[data-i18n-placeholder]`, `[data-i18n-alt]`.
  *
  * Mirrors the same pattern used in the inline `i18n.apply()` extensions on
- * Landing.html / Login.html / ForgotPassword.html / ResetPassword.html
+ * Landing.html / Auth/{Login,ForgotPassword,ResetPassword}.html
  * (see ARCHITECTURE.md §17.5). The 4 pages wire the bridge inline because
  * they already have a `i18n` object with a `t()` method that knows
  * the locale and dict — adding a sync inline forEach is the cheapest move.
