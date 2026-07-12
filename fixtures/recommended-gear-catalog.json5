@@ -2,7 +2,7 @@
   // Phase 66: DASHBOARD RECOMMENDED-GEAR ASIDE CATALOG (SOT for SCHEMA-VALIDATED FIXTURE)
   //
   // Schema:  fixtures/recommended-gear-catalog.schema.json
-  // Runtime: RecommendedGearPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (the .mjs
+  // Runtime: SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (the .mjs
   //          is the runtime constant; this .json5 is the contract SOT — CI validates
   //          its shape via scripts/validate-config.mjs. Keep the two in lockstep
   //          on every PR that adds an item.)
