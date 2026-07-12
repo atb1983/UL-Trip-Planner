@@ -63,6 +63,12 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['mid', 'dcf', 'two-person'],
+      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
+      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slides to rotate on day one. URL is a representative product page.
+      isSponsored: true,
+      sponsorLabel: 'Hyperlite Mountain Gear',
+      sponsorUrl: 'https://www.hyperlitemountaingear.com/products/ultamid-2',
       description: 'DCF mid shelter for 1–2 people with strong snow + wind load rating.',
       whyRecommended: 'Multi-season DCF shelter engineered for storm + snow load.',
     },
@@ -104,6 +110,12 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['inflatable', 'r-value-4-5'],
+      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
+      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slides to rotate on day one. URL is a representative product page.
+      isSponsored: true,
+      sponsorLabel: 'Therm-a-Rest',
+      sponsorUrl: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
       description: 'Lightweight inflatable sleeping pad with R-value 4.5 for 3-season use.',
       whyRecommended: 'Industry-standard inflatable pad — 4-season warmth at 354g.',
     },
@@ -269,6 +281,12 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['stove', 'canister', 'cold-weather'],
+      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
+      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slides to rotate on day one. URL is a representative product page.
+      isSponsored: true,
+      sponsorLabel: 'MSR',
+      sponsorUrl: 'https://www.msrgear.com/p/pocketrocket-deluxe',
       description: 'Canister stove with built-in pressure regulator for cold-weather use.',
       whyRecommended: 'Compact canister stove that performs in cold + low fuel conditions.',
     },

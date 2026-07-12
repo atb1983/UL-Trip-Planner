@@ -8,50 +8,36 @@ email
  - do not use the DEV_DEV_to_email
 
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
+-  shall we have a staging environemnt ? where?
 
+- user profile 
+  0 Engine Rules . the engine rule stats should be updated
 
-[FIRST_RUN] Failed to import sample data: Error: RPC Method 'seedCategoryServer' not available on the server runtime
-
-user profile 
-  0 Engine Rules 
-
-
-
-
-saved locations dialog
- - favourite element , open location on map button doesn´t work. doesn´t show the inapp map
- - discovery view element on map doesn´t work
- - the full screen button is too big, it should be smaller and next ot the X button
- - component_locationinput. we have a new view on map button there. perhaps we could also select the location from a map too
+welcome dialog ´start wit ha blank database ´button doesn´t work, it doesn´t close the dialog
  - bulk selection only works shows for discovery items
 
+ have a retro theme like pixelated 
+
+SYSTEM OPTIONS, don´t show 
+- 📋 PLANNER DATA
+- 📦 INVENTORY  sections if there is not pluggins visible inside those sections
+
+Component_RecommendedGearAside can we remove it ?  and rename RecommendedGearPresenter perhaps? now this presenter is more about sponsoring
+
+the sponsorslidesshow is also a basic plugin
+
+dashboard-status-badges make them a bit samller, maybe same size as the user-info-display
+
+confirmation dialogs are still using the legacy dialog? the fontsize is wrong and the dialog putting teh text on the wrong places. and teh confirm button doesn´t work because of that
+
+create ui ux test files for lading,login and onboarding, make sure they follow the agents checklist 
+
  
-
-⚙️ PACK LIST OPTIMIZER´s
-
-- the delete or add new rules take too much time, can we audit this and can you give me somes uggestions, especially when we are doing it in bulk ?
-
- glm-stat-badge total-badge update when we delete or create a new rule
- when bulk deleting it takes a while, can we improve it? or at least inform the user of how many are left?
- - Visible Columns doesn´t show the checkbox or the text of each of those column names
-- import CSV or export CSV put them under a plugin, add it to the plugin manager option
-- group the quick edit and edit options on the bulk bar with some similar colors and separations 
-
+- ⚙️ PACK LIST OPTIMIZER´s
 recommended gear catalog should be visible for any user. it should be part of the mongodb initialization or something like that. we need to explore how to do this
 
  ✏️ Edit Gear Item
    - add the quick edit toggle so we can switch between those dialog
-
-
- ✏️ Edit Gear Item
-    globalShowEditGearModal
-    🏷️ Tags doesn´t have autocompletion
-     📷 Image URL the preview button width shoudl be smaller and
-
-
-
-🎨 UI/UX Refinement & Layouts
-    Edit Gear Item Modal: Standardize form inputs to eliminate dead space/mismatched row heights. Add ? tooltip icons next to inputs for context.
 
 
 📦 Unified Data & Onboarding
@@ -63,7 +49,6 @@ Step 3
   Can we integrate with google maps, strava, garmin connect, kommot etc? perhaps we can ahve some icons there
 
 - option to add more activities
-
 
 
 🗺️ Advanced Maps & Security

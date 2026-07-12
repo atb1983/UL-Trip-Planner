@@ -1263,11 +1263,20 @@ function globalRefreshDashboardExtras() {
   const featuredContainer = document.getElementById('dashboard-featured-card');
   if (!statsLabel || !featuredContainer || !mgmtGrid) return;
 
-  // Phase 66: kick the dashboard recommended-gear aside render (safe-noop on legacy / first-load)
-  // Component_RecommendedGearAside.html exposes window.globalRenderRecommendedGearAside; the try/catch
-  // keeps a corrupt state storage (malformed JSON, quota-exceeded) from breaking the whole refresh.
-  if (typeof globalRenderRecommendedGearAside === 'function') {
-    try { globalRenderRecommendedGearAside(); } catch (e) { console.warn('> [DASHBOARD] recommended-gear render failed:', e && e.message ? e.message : e); }
+  // Phase 106 PR-N: kick the new dashboard sponsor slideshow (replaces the
+  // Phase 66 recommended-gear aside). Component_SponsorSlideshow.html
+  // exposes window.SponsorSlideshow.refresh(); the legacy
+  // globalRenderRecommendedGearAside() call site has been retired in
+  // favor of the slideshow API. Safe-noop on legacy / first-load (the
+  // typeof guard ensures both the old and the new world work during
+  // the include-chain transition window).
+  if (typeof window.SponsorSlideshow !== 'undefined' && typeof window.SponsorSlideshow.refresh === 'function') {
+    try { window.SponsorSlideshow.refresh(); } catch (e) { console.warn('> [DASHBOARD] sponsor-slideshow refresh failed:', e && e.message ? e.message : e); }
+  } else if (typeof globalRenderRecommendedGearAside === 'function') {
+    // Legacy back-compat shim: Component_RecommendedGearAside.html
+    // is preserved in the repo as a deprecation shim for the duration
+    // of the migration window. Will be removed in a Phase 107 followup.
+    try { globalRenderRecommendedGearAside(); } catch (e) { console.warn('> [DASHBOARD] legacy recommended-gear render failed:', e && e.message ? e.message : e); }
   }
 
   // Update Saved Favourites Badge from Local Storage (Source of Truth)
