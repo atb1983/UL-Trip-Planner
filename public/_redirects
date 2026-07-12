@@ -1,6 +1,0 @@
-# Redirects for Cloudflare Pages
-# Route API requests to your deployed Node.js backend server on Render
-/api/* https://trip-dialed-ttrip-planner.onrender.com/api/:splat 200
-
-# Fallback all other paths to index.html for SPA routing
-/* /index.html 200

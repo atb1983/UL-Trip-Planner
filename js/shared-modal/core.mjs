@@ -731,7 +731,21 @@ function globalSetModalSaveState(id, state) {
   if (!badge) return;
   badge.setAttribute('data-state', state);
   if (state === 'saving') {
-    badge.innerHTML = '<span class="smc-save-spinner" aria-hidden="true"></span>SAVING…';
+    // Phase 24 PR-N14d: build the SAVING badge via DOM construction
+    // (spinner span + text node) instead of `badge.innerHTML = ...`.
+    // The static-literal exception was the only call site in the
+    // shared-modal subsystem that bypassed the `_smcEscapeHtml` /
+    // `_smcEscapeAttr` invariant ("whoever sets innerHTML must have
+    // first escaped user input"). Selecting DOM construction closes
+    // the last escape-helper gap and makes the invariant trivially
+    // auditable via grep (no innerHTML = site present). aria-hidden
+    // on the spinner span is preserved verbatim.
+    badge.textContent = '';
+    const spinner = topDoc.createElement('span');
+    spinner.className = 'smc-save-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    badge.appendChild(spinner);
+    badge.appendChild(topDoc.createTextNode('SAVING…'));
   } else if (state === 'saved') {
     badge.textContent = 'SAVED ✓';
     // Auto-revert: cancel any prior timer first so successive saves

@@ -1,37 +1,79 @@
-# AGENTS.md — Rules for AI Coding Agents
+# Modern Web Architecture & Production Page Standards
 
-> **Read this before touching anything in `public/`.** This file is the
-> single source of truth for agent-facing rules. It is read by Freebuff,
-> Claude Code, Cursor, Codex, and similar tools at session start.
+*A comprehensive guide on file structure, performance optimization, SEO, accessibility, and AI coding agent alignment.*
+
+> **Note:** This section is generic boilerplate from the original AGENTS.md template (reformatted to clean markdown after a copy-paste artefact). The project-specific rules live in the `## CRITICAL — Never edit files under public/` section below.
+
+## 1. Introduction & The Monolithic Single-File Misconception
+
+In modern web development, putting all technical layers — HTML markup, CSS styling, Internationalization (i18n) data, Theme configuration, Area layouts, and JavaScript logic — into a single file is strongly discouraged for production systems. While some generation environments claim this maximizes speed by reducing network request overhead, it introduces severe bottlenecks in caching efficiency, scale, maintenance, and crawl budgeting.
+
+### The Caching Trap
+
+When a browser loads a website with isolated files, it handles them independently. If you update a single typo in the HTML, the visitor only downloads the modified lightweight HTML layout on their next visit. The heavy structural CSS sheets and dynamic JavaScript frameworks remain cached in the visitor's device. Conversely, wrapping everything inside a single monolithic document forces the user's browser to discard its entire cache and re-download every structural asset and translation block for a trivial single-character patch.
+
+### Modern Component-Driven Development
+
+Modern frontend engineering addresses human readability and machine efficiency via modular isolation during the development phase, followed by automated compilation for deployment. Using build tools (e.g., Vite, Webpack, Esbuild), modular components are optimized through minification, code-splitting, and tree-shaking (removing dead code paths). Writing everything in a single file breaks these toolchains, preventing automated page chunking and targeted layout delivery.
+
+## 2. AI Generation Prompting Standards & Constraints
+
+To avoid context loss and anti-patterns during automated generations, AI coding models must adhere to the following strict boundaries:
+
+### Accessibility (a11y)
+
+- [ ] **Color Contrast Compliance:** Text-to-background contrast ratios strictly meet WCAG AA standards (minimum 4.5:1 for normal text, 3:1 for large text).
+- [ ] **No Visual-Only Theme Hooks:** Theme changes toggled via a high-level data attribute (e.g., `data-theme="dark"` on the `<html>` or `<body>` element), never by writing inline styles via JavaScript.
+- [ ] **Focus Indicator Visibility:** Native or custom outline focus rings (`:focus-visible`) styled cleanly and never globally hidden or stripped away using `outline: none`.
+- [ ] **Target Sizing:** All interactive touch elements (buttons, links, menu items) measure a minimum physical footprint of 44×44 pixels to prevent accidental clicks on mobile layouts.
+- [ ] **Screen Reader State Updates:** Visually hidden container elements using `aria-live="polite"` or `aria-live="assertive"` implemented to announce asynchronous UI changes (such as form submission errors or dynamic search results).
+- [ ] **Text Scale Resiliency:** Layout structures tested and fully readable when page text zoom is scaled up to 200% within browser settings.
+- [ ] **Reduced Motion Respect:** Autoplay animations, video clips, and complex parallax transitions automatically disabled using the `@media (prefers-reduced-motion: reduce)` media query.
+
+### Typography & Fonts
+
+- [ ] **Self-Hosting Fonts:** Custom web fonts hosted locally on the project server rather than linking to third-party CDNs to optimize DNS lookup times.
+- [ ] **Modern File Formats:** Font assets supplied exclusively in highly compressed WOFF2 formats.
+- [ ] **Preloading Critical Variants:** The primary regular and bold weights explicitly preloaded using `<link rel="preload" as="font" type="font/woff2" crossorigin>` in the HTML head.
+- [ ] **Layout Shift Prevention:** System fallback fonts explicitly specified with `font-display: swap` applied in the `@font-face` declaration to avoid invisible text blocks during asset download.
+
+### Code Architecture
+
+- [ ] **Enforce Separation of Concerns:** Output isolated file modules for markup, presentation, and behavior. Reject single-file packing requests unless working on bounded single-file components targeting an intermediate pipeline bundler.
+- [ ] **Minification & Tree-Shaking Readiness:** Avoid formatting workarounds or side-effect-heavy global modifications. Keep utility architectures pure so optimization tools can safely strip dead branches and compress variable signatures.
+- [ ] **Dynamic i18n Isolation:** Prohibit baking locale text objects into core templates. Force dynamic initialization via asynchronous network fetches matching localization keys.
 
 ---
 
-## 🚨 CRITICAL — Never edit files under `public/`
+4. Appended System Specification: AGENTS.md
+Below is the configuration manifest incorporating the established modern development checks into the active
+context instructions read by coding environments.
 
+# AGENTS.md — Rules for AI Coding Agents
+> **Read this before touching anything in `public/`.** This file is the
+> single source of truth for agent-facing rules. It is read by Freebuff,
+> Claude Code, Cursor, Codex, and similar tools at session start.
+> **Per-page compliance:** See ARCHITECTURE.md §17 for the detailed
+> per-page audit (sections 17.1–17.6 cover a11y, i18n, GDPR, performance).
+---
+## CRITICAL — Never edit files under `public/`
 `public/` is a **build output directory**. Every file in it is
 regenerated by the build pipeline on every `npm run dev` or
 `npm run build` invocation. **Any manual edit you make there will be
 silently overwritten on the next build.**
-
 ### Source of truth = project-root files
-
 The source HTML files use Google's Apps-Script-style include directives:
-
 ```html
 <?!= include('Component_Foo'); ?>
 ```
-
 `vite.config.mjs` → `server/build-legacy-pipeline.js` resolves every
 nested include (`Dialog.html` → `Onboarding/Onboarding_Shell` →
 `Onboarding/Onboarding_Home` etc.), strips the 3 heavy fragments, and
 inlines the 5 JSON5 SOTs into one flat HTML file in `public/`.
-
 **When the user asks for a UI / markup / style change, edit the source
 file, never `public/index.html`.**
-
 ### Build artifacts vs source — the don't-edit list
-
-| ❌ NEVER edit (build artifact) | ✅ Edit this source instead |
+| NEVER edit (build artifact) | Edit this source instead |
 | --- | --- |
 | `public/index.html` | `Dialog.html` |
 | `public/landing.html` | `Landing.html` |
@@ -41,125 +83,188 @@ file, never `public/index.html`.**
 | `public/fragments/logic-tuner.html` | `Component_LogicTuner/Component_LogicTuner.html` |
 | `public/fragments/all-gear-manager.html` | `Component_AllGearManager.html` |
 | `public/fragments/map-view.html` | `Component_MapView.html` |
+
+5
+
 | `public/js/*` (recursive mirror) | `js/*` (canonical source) |
 | `public/Config.mjs` | `Config.mjs` (project root) |
 | `public/Theme.mjs` | `Theme.mjs` (project root) |
 | `public/PluginsPresenter.js` | `PluginsPresenter.js` (project root) |
-| `public/Styles.html`, `public/StylesBriefing.html`, `public/StylesEnvTactics.html` | matching source `.html` at project root |
+| `public/Styles.html`, `public/StylesBriefing.html`, `public/StylesEnvTactics.html` |
+matching source `.html` at project root |
 | `public/_redirects` | `_redirects` (project root) |
-
-### Why this happens
-
-Every change manually mirrored into `public/index.html` is wasted
-effort — the build blows it away. See `vite.config.mjs` `HTML_BUNDLES`
-+ `staticFilesPlugin` and `server/build-legacy-pipeline.js:resolveBundleFromString`
-for the canonical pipeline.
-
-If you spot a stale build artifact that copies content you recognise
-from a source file, that's a **leftover from a previous build** — let
-`npm run dev` (which watches via `vite build --watch`) or `npm run
-build` regenerate it. Don't touch it manually.
-
 ### How to verify after a source edit
-
 ```bash
-npm run build                                   # regenerate public/ from sources
-grep -c '<your-edit-marker>' public/index.html  # confirm the change landed
+npm run build # regenerate public/ from sources
+grep -c '<your-edit-marker>' public/index.html # confirm the change landed
 ```
 
-`public/index.html` is gitignored (see `.gitignore`) so `git diff
-public/` won't surface the artifact diff. The grep above is the
-workable check. If the grep returns 0 hits, `npm run build` didn't
-pick your source change — confirm the source file path and rerun.
+### Known Gotcha — Build Pipeline `//` Trap
+`server/template-strip-helpers.mjs#escapeIncludeDirectivesInComments` is a linear
+state-machine walker that is **blind to string contexts**. When a `https://` URL is
+on the same line as a `<` element (e.g., the footer bmc.badge on Landing.html line 2216),
+the pre-processor treats the `//` as a JS line comment, enters `jsLine` mode, and
+escapes all subsequent `<` to `&lt;` until the next newline. The browser then renders
+the literal escaped text instead of the element.
+
+**Workaround:** Break the line so the `https://` URL and the `<` element are on separate
+lines. The systemic fix (making the walker track string contexts via a proper parser)
+is deferred — see ARCHITECTURE.md §17.6 for the bug context.
+
+---
+## Unified Production Page Standard Checklist
+All generated pages or component layouts must satisfy the following criteria:
+### 1. File Architecture & Performance Standards
+* [ ] Separation of Concerns: Zero inline styles (style="...") and zero inline scripts
+(<script>...</script>).
+  - **EXCEPTION (this codebase):** The Dialog.html, Landing.html, and 80+ other source
+    files use Google's Apps-Script HtmlService format — monolithic single-file by
+    design. The build pipeline (vite.config.mjs + server/build-legacy-pipeline.js)
+    handles bundling. See ARCHITECTURE.md §16.
+* [ ] Optimized Script Loading: All non-critical JavaScript files loaded using the defer or
+async attribute in the <head>. **[DEFERRED — no externals in the HtmlService sources]**
+* [ ] **Inline i18n dict (this codebase's pattern):** Each page's i18n lives as a flat-key
+  `i18nDict` literal inside its own <script> block (en + es), walked at runtime by
+  `i18n.apply()`. Externalized i18n is a deferred Phase 6e plan — see
+  ARCHITECTURE.md §4 + §17.5.
+* [ ] Asset Optimization: All images compressed, using modern formats (WebP/AVIF), and
+utilizing loading="lazy" for below-the-fold content. **[DEFERRED — all images are
+above-the-fold hero/marketing assets; lazy-loading would defer critical LCP]**
+### 2. Technical SEO Standards
+* [ ] Language Declaration: Core <html lang="..."> attribute properly declared with the
+primary locale.
+* [ ] Viewport Meta: <meta name="viewport" content="width=device-width, initial-scale=1.0">
+included for mobile responsiveness.
+* [ ] Title Tag: Unique <title> tag included, containing primary keywords, strictly under
+60 characters.
+* [ ] Meta Description: Unique <meta name="description"> providing a clear summary,
+strictly under 160 characters.
+* [ ] Canonical URL: Explicit <link rel="canonical" href="..."> pointing to the definitive
+version of the page.
+* [ ] International Targeting: All relevant <link rel="alternate" hreflang="..."
+href="..."> tags implemented for multi-language deployments.
+  **[DEFERRED — no URL-level locale differentiation; see ARCHITECTURE.md §7.11]**
+### 3. Core Accessibility (a11y) & Semantic Standards
+* [ ] Semantic Landmarks: Layout structured using explicit <header>, <nav>, <main>,
+<section>, <article>, and <footer> tags.
+* [ ] Heading Hierarchy: Exactly one <h1> per page, followed by a strict, non-skipping
+order down to <h6>.
+* [ ] Image Text Alternatives: All descriptive images have accurate alt="..." attributes;
+
+6
+
+decorative images use an empty alt="".
+* [ ] Keyboard Navigation: A functional .skip-link present as the very first focusable
+element inside the <body>.
+* [ ] Interactive Context: All textless, icon-only, or custom interactive components carry
+descriptive aria-label or aria-labelledby attributes.
+* [ ] Active States: Active layout elements (like current navigation links) labeled with
+aria-current="page".
+### 4. Theming & Design Token Standards
+* [ ] CSS Variables (Custom Properties): All colors, spacing values, and transitions
+declared globally via a centralized theme stylesheet (e.g., inside :root).
+
+* [ ] System Light/Dark Adaptation: Auto-detection implemented using the @media (prefers-
+color-scheme: dark) media query.
+
+* [ ] State Persistence: User-selected theme overrides saved to localStorage or a
+lightweight cookie to prevent visual flashing on subsequent page loads.
+  **[DEFERRED — single dark theme; no user-toggleable theme exists]**
+* [ ] Color Contrast Compliance: Text-to-background contrast ratios strictly meet WCAG AA
+standards (minimum 4.5:1 for normal text, 3:1 for large text).
+* [ ] No Visual-Only Theme Hooks: Theme changes toggled via a high-level data attribute
+(e.g., data-theme="dark" on the <html> or <body> element), never by writing inline styles
+via JavaScript.
+### 5. Typography & Font Performance Standards
+* [ ] Self-Hosting Fonts: Custom web fonts hosted locally on the project server rather than
+linking to third-party CDNs to optimize DNS lookup times.
+* [ ] Modern File Formats: Font assets supplied exclusively in highly compressed WOFF2
+formats.
+* [ ] Preloading Critical Variants: The primary regular and bold weights explicitly
+preloaded using <link rel="preload" as="font" type="font/woff2" crossorigin> in the HTML
+head.
+
+* [ ] Layout Shift Prevention: System fallback fonts explicitly specified with font-
+display: swap applied in the @font-face declaration to avoid invisible text blocks during
+
+asset download.
+### 6. Interactive UX & Assistive Tech Standards
+* [ ] Focus Indicator Visibility: Native or custom outline focus rings (:focus-visible)
+styled cleanly and never globally hidden or stripped away using outline: none.
+* [ ] Target Sizing: All interactive touch elements (buttons, links, menu items) measure a
+minimum physical footprint of 44x44 pixels to prevent accidental clicks on mobile layouts.
+
+* [ ] Screen Reader State Updates: Visually hidden container elements using aria-
+live="polite" or aria-live="assertive" implemented to announce asynchronous UI changes
+
+(such as form submission errors or dynamic search results).
+* [ ] Text Scale Resiliency: Layout structures tested and fully readable when page text
+zoom is scaled up to 200% within browser settings.
+* [ ] Reduced Motion Respect: Autoplay animations, video clips, and complex parallax
+transitions automatically disabled using the @media (prefers-reduced-motion: reduce) media
+query.
+---
+## AI Generation Prompting Standards & Constraints
+
+7
+
+### 1. Source Code Architecture (Dev Environment)
+* [ ] Enforce Separation of Concerns: Output separate, isolated code blocks for HTML, CSS,
+and JS. Ban inline styling declarations and inline scripts.
+* [ ] Strict Modular Components: Build independent, reusable sub-components rather than
+hardcoding features globally.
+* [ ] Explicit Module Imports: Require the use of modern ES modules (import/export) for
+script files.
+### 2. Optimization Hook Compliance (For Build Tools)
+* [ ] Minification Readiness: Use standard syntax without formatting hacks so that
+minifiers can safely strip comments and whitespace.
+* [ ] Tree-Shaking Support: Ban side-effect-heavy global mutations. All utilities must be
+pure, isolated functions.
+* [ ] Asset Referencing: Require all static images, fonts, and local variables to use
+explicit relative paths.
+### 3. Critical Performance Infrastructure
+* [ ] Asynchronous Loading: Mandate that all external script declarations in the HTML
+<head> strictly use the defer or async attributes.
+* [ ] Dynamic i18n Boundaries: Prohibit hardcoded multilingual strings. Require the code to
+fetch locale data via isolated asynchronously loaded JSON structures.
+* [ ] Layout Shift Prevention: Enforce explicit width/height dimensions for media and the
+use of font-display: swap in style declarations.
+---
+## Self-check before commit
+Before declaring work done, run through this checklist. It covers what tooling
+CAN'T enforce (the pre-commit hook + the build pipeline handle the rest — see
+the note below).
+
+> **Layer 3 enforcement (already wired):** `scripts/hooks/pre-commit`
+> automatically rejects `public/*` edits and runs the inline-script structural
+> lint on staged `.html` files. This checklist is the behavioral anchor for
+> what falls outside the hook's reach.
+
+- [ ] **No `public/*` edits.** If you staged any `public/` file, revert it and
+  edit the source instead. (The pre-commit hook is the safety net that catches
+  what self-check misses — see the Layer 3 note above.)
+- [ ] **Source regenerated `public/`.** If you edited a source `.html` file,
+  ran `npm run build`, and confirmed the corresponding `public/` file changed
+  (grep for your edit marker in `public/index.html`).
+- [ ] **Tests added for behavior changes.** If you changed behavior, added a
+  test in the matching `*.tests.js` file (e.g., `js/foo.mjs` → `js/foo.tests.js`),
+  and ran `npm test` to confirm nothing else broke. For a fast pre-commit pass,
+  run the relevant audit script directly (e.g., `node scripts/audit-html-orphans.mjs`).
+
+- [ ] **ARCHITECTURE.md §17 updated.** If you added a new architectural pattern,
+  added a row to the per-page compliance table (or opened a follow-up if §17
+  is full).
+- [ ] **i18n pattern matched.** New translation keys go in the inline
+  `i18nDict` literal (flat keys like `'auth.signin.cta'`), NOT in externalized
+  JSON. Externalized i18n is a deferred Phase 6e plan — see ARCHITECTURE.md §4.
+- [ ] **No Known Gotcha triggered.** Didn't put any `https://` URL on the same
+  line as a `<` element (the build-pipeline `//` trap escapes the `<` to `&lt;`
+  and the browser renders literal text instead of the element). When in doubt,
+  break the line so the URL and the element are on separate lines.
 
 ---
 
-## 🏗️ Build pipeline (short version)
-
-```
-Dialog.html                              ← entry (source)
-Landing.html
-Client_Modals.html
-Client_Environment_UI.html
-Component_ImportDialog.html
-  │
-  │  vite.config.mjs → server/build-legacy-pipeline.js
-  │  • resolveIncludes  (recursive include flattening)
-  │  • strip 3 heavy components → emit as public/fragments/*
-  │  • inline JSON5 fixtures as <script>window.X = {...}</script>
-  │    (see resolveBundleFromString in build-legacy-pipeline.js)
-  ▼
-public/index.html (and 4 sibling HTMLs) ← BUILD ARTIFACT — never edit
-public/fragments/*                       ← BUILD ARTIFACT — never edit
-public/js/*                              ← recursive mirror of js/*
-```
-
-## 📁 Where rules for humans live
-
-- `ARCHITECTURE.md` — single source of truth for architecture + UX
-  (updated per-PR per §15 Maintenance Protocol). Read this for project
-  context; this file is only agent-facing rules.
-- `README.md` — user-facing setup + quickstart.
-- `package.json` scripts — the actual command surface (`npm run dev`,
-  `npm run build`, `npm run check:all`, etc.).
-
-## 🧪 Before pushing changes
-
-If your change touches any of these paths, `ARCHITECTURE.md §15.1` says
-the PR description MUST update the matching table row (auto-update
-trigger list includes `vite.config.mjs`, `*.html` at root, `*.mjs` at
-root, `js/shared-modal/core.mjs`, `scripts/audit-*.mjs`,
-`fixtures/*.schema.json`, etc.). Skipping this drift is the most common
-review failure on this project.
-
-## ⚡ Bias to action
-
-When you ask a question or request a small change, the default behaviour is:
-
-- **Answer or do it now.** Don't spawn 5 sub-agents to gather context for a 1-paragraph question.
-- **Read 1–3 files max for verification**, not to re-audit the project. If the answer is already in README / ARCHITECTURE.md / AGENTS.md, answer without reading.
-- **Skip `write_todos` for single-step tasks.** It exists for 3+ step implementations, not "fix this typo" or "what does X do".
-- **Skip `code-reviewer` for docs/markdown changes.** Reserve it for actual code changes — markdown tweaks are not reviewable as code.
-- **Trust the user's framing.** "Fix the broken login button" means fix the login button; do not re-derive the auth architecture first.
-- **Default to terse responses.** Match the user's prose density; they don't need an exploration log every turn.
-
-Reach for the full multi-agent orchestration (parallel file-pickers, code-searchers, `thinker-with-files-gemini`, multi-cycle code-reviewer + parallel typecheck/test) only when the change is genuinely non-trivial:
-
-- build-pipeline edits (`vite.config.mjs`, `server/build-legacy-pipeline.js`, `fixtures/*.schema.json`)
-- multi-file refactors whose scope is ambiguous
-- bugs whose root cause isn't obvious from the description
-- new tests for a surface where the test seam is unclear
-
-Otherwise: do the work, write the code, ship.
-
----
-
-## 📐 Update ARCHITECTURE.md and prune completed work on close
-
-`ARCHITECTURE.md §15` is a live document — its maintenance protocol
-demands updates on every PR (see §15.1 auto-update trigger list). When
-a PR ships, the matching doc updates include **more than flipping
-checkboxes**:
-
-- **Flip `- [ ]` → `- [x]`** in the matching TODO bullet (§7.5 / §7.6
-  / §7.7 / §7.8) — covered by §15.1.
-- **Flip 📋 → ✅** in §11.1 / §11.2 / §11.3 status boards — also
-  covered by §15.1, but watch for emoji drift (✅ vs 🚀 vs ⏳ — keep
-  each row's emoji family consistent with peers).
-- **Remove completed items from §7.9 Backlog** — once a Backlog row
-  ships, it should not linger as a 📋 TODO; move it into the matching
-  phase's checklist (or delete it) so §7.9 reflects only open work.
-- **Close items in §13 Open Decisions** — once a §13 question is
-  decided (in design chat, in PR description, by user input), delete
-  the row or note "decided YYYY-MM" inline so future readers know
-  it's resolved.
-- **Refresh "current state" diagrams** — §1.1 / §1.2 / §7.1 / §7.4
-  etc. describe the **current** state; if a PR meaningfully changes
-  the architecture (renamed file, removed plugin, new tier), update
-  these so they don't silently rot.
-- **Update `Last updated:` line** at the top of ARCHITECTURE.md on
-  every PR that touches it — §15 stamp rule.
-
-Skipping any of these leaves ARCHITECTURE.md stale and the next
-reader will trust the wrong rows. A 30-second cleanup beats a
-misleading doc six months later.
+## Bias to action
+When you ask a question or request a small change, the default behaviour is: Do the work,
+write the code, ship. Match the user's prose density and stick to structural updates
+without re-auditing.
