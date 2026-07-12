@@ -967,7 +967,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 13.8 Last Adventure card active-trip override', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const cms = fs.readFileSync(path.join(__dirname, '..', 'Client_MissionSetup.html'), 'utf8');
+    const cms = fs.readFileSync(path.join(__dirname, '..', 'Onboarding', 'Client_Onboarding.html'), 'utf8');
 
     // Locate the globalRefreshDashboardExtras function. Slice generously
     // (4500 chars) to cover the comment header + the new isHiddenByDismiss
@@ -1728,7 +1728,7 @@ async function runTests() {
   //   A. The new file exists and parses cleanly (the orphan-`}`-in-`new
   //      Function()` failure mode that hit Phase 14 + 18.4).
   //   B. Both globalRenderLastAdventure and globalDismissLastAdventure
-  //      are exposed on window (callers in Client_MissionSetup +
+  //      are exposed on window (callers in Onboarding/Client_Onboarding.html +
   //      Component_PluginsManager reach them via window.*).
   //   C. ALL 7 semantic element IDs are emitted (no orphan IDs that
   //      nothing references).
@@ -1753,7 +1753,7 @@ async function runTests() {
     const path40 = require('path');
     const projectRoot40 = path40.join(__dirname, '..');
     const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'Component_LastAdventure.html'), 'utf8');
-    const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'Client_MissionSetup.html'), 'utf8');
+    const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'Onboarding', 'Client_Onboarding.html'), 'utf8');
     const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'Onboarding/Onboarding_Home.html'), 'utf8');
 
     // A. File exists + parses cleanly.

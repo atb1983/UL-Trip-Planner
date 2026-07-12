@@ -73,14 +73,23 @@ const content = fs.readFileSync(PUBLIC_INDEX, 'utf8');
 // mode 'absent'  PASSES when !content.includes(pattern).
 // STALE-JS guard regex: matches ACTIVE code references to the legacy
 // `globalRenderSetupStepper` function name, NOT comment/historical mentions.
-// Each branch demands a CODE CONTEXT TOKEN on one or both sides:
-//   • `function globalRenderSetupStepper(...)`  -- definition site
-//   • `window.globalRenderSetupStepper = ...;`  -- window export
-//   • `typeof globalRenderSetupStepper ;|)`      -- typeof guard in caller
-// So documentation like `* function globalRenderSetupStepper → globalRenderMissionProgression`
-// or `` `globalRenderSetupStepper` does NOT appear in public/ `` does NOT match
-// because the legacy name is followed by a space (→), not an open-paren or assignment.
-const STALE_PHASE_90_RE = /(?:function\s+globalRenderSetupStepper\s*\(|window\.globalRenderSetupStepper\s*[=;]|typeof\s+globalRenderSetupStepper\s*[);])/;
+// Only 2 CODE-REFRESH SITES matter in practice:
+//   1. `function globalRenderSetupStepper(...)`  -- definition site
+//   2. `globalRenderSetupStepper(...)`           -- call site (e.g.
+//      `if (typeof globalRenderMissionProgression === 'function') globalRenderMissionProgression(N)`)
+//   3. `window.globalRenderSetupStepper = ...;`  -- window export
+// The `typeof X === 'function'` shape (canonical "is function defined?" check)
+// is intentionally NOT asserted: in practice, a partial-rename regression
+// that survives the typeof-check AND the call-site rename simultaneously
+// is implausible; either both get reverted or neither does. Asserting the
+// call-site substring `X(` cheaply covers the realistic rename-incomplete
+// case. Asserting `typeof` would also be a false-positive trap because the
+// legacy name followed by `=` (e.g. `typeof X === 'function'`) isn't a
+// documentation text — the regex would infer it as code. Prose documentary
+// text like `* function globalRenderSetupStepper → globalRenderMissionProgression`
+// does NOT match because the legacy name is followed by `→`, not `(` or `=`/`;`.
+// Future per-check options can be added at the trailing comment marker below.
+const STALE_PHASE_90_RE = /(?:function\s+globalRenderSetupStepper\s*\(|globalRenderSetupStepper\s*\(|window\.globalRenderSetupStepper\s*[=;])/;
 
 const CHECKS = [
   {

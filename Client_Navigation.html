@@ -260,6 +260,17 @@ function globalChangeStep(stepNumber) {
 
   if (typeof globalRenderMissionProgression === 'function') globalRenderMissionProgression(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
+
+  // Phase 92 NAMING-LITE RENAME (was NAMING IMPROVEMENTS in prior Phases):
+  // re-applies the time-of-day backdrop helper. The wrapper fades in when
+  // stepNumber === 0 (dashboard active) and fades out for the wizard steps
+  // (1/2/3) and any other step. The helper also re-evaluates the active
+  // bucket from the current hour, so every step transition keeps the
+  // backdrop aligned with the user's clock — no setInterval poll needed.
+  // Reference: ARCHITECTURE.md §17.4 Phase 92 PROPOSAL ✅ DONE — locked (2026-07-12).
+  if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
+    window.globalRenderTimeOfDayBackdrop(new Date().getHours(), stepNumber === 0);
+  }
 }
 window.globalChangeStep = globalChangeStep;
 

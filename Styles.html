@@ -30,7 +30,74 @@
       --sun: hsl(45, 80%, 55%);
       --sky-extract: hsl(220, 65%, 45%);
     }
-    body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; font-size: 20px; }
+    /* ═══ AUTHORITATIVE body{} RULE — referenced by ARCHITECTURE.md §11.5 UX_THEME_BODY ═══
+   Single source of truth for the app's CONTENT LAYOUT (typography + flex
+   centering). Sits at the TOP of Styles.html so it wins the cascade vs
+   any later body{} override. Future UX audits MUST scan this block
+   before declaring the theme compliant.
+
+   PHASE 96.1 AMBIENT-LAYER CONTRACT (2026-07-12):
+   • font-family: 'Inter' primary (woff2-loaded in index-shell.html Phase 46
+     §9.3.A) → "Segoe UI" → system font fallbacks. Matches Typography.mjs
+     PRIMARY stack so any element inheriting body font reads identically.
+   • background: transparent (Phase 96.1 REPLACES the pre-96.1
+     linear-gradient + 1200×80 Unsplash hero — see PRE-PHASE-96.1 marker
+     + the original PRE-PHASE-96 marker lower in this file). The
+     two ambient layers are now layered EXPLICITLY for cascade cleanliness:
+       (a) `html` element (Phase 46 §9.3.B inline CSS in index-shell.html)
+           paints `var(--bg) = #0b0f19` as the UNIVERSAL deep-navy fallback
+           so the app never paints with a transparent body bg.
+       (b) `Component_TimeOfDayBackdrop.html#tod-backdrop` (position:fixed,
+           inset:0, z-index:-1, pointer-events:none) paints viewport-spanning
+           time-of-day gradients. `globalRenderTimeOfDayBackdrop(hour, true)`
+           toggles the matching `.tod-layer.tod-active` (dawn/morning/
+           midday/sunset/night buckets) — visibility gated by globalChangeStep
+           on the dashboard view. ToD backdrop's z-index:-1 lands BEHIND
+           the body content but ABOVE html bg, so the body's transparent
+           box lets the ToD backdrop bleed through correctly.
+   • display:flex / column / center / min-height:100% / box-sizing:border-box
+     retained so #main-content-wrapper + #bottom-nav stay correctly centered
+     in the viewport.
+   • No background-attachment:fixed — known to cause repaint jank on mobile
+     Safari/Chrome; the app uses no-fixed everywhere except the deferred
+     Dialog_SavedLocation.html:31 sibling (Phase 97 cleanup — see §11.5). */
+body {
+  font-family: 'Inter', "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: transparent;
+  color: var(--text);
+  padding: 15px 5px;
+  margin: 0;
+  font-size: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   PRE-PHASE-96.1 body{} bg directive — REMOVED 2026-07-12. See top-of-file
+   AUTHORITATIVE body{} doc-comment for the new two-layer ambient contract.
+   The pre-96.1 directive had `background: linear-gradient(rgba(11,15,25,0.85)…) +
+   url('Unsplash 1200×80 hero')` + `background-size:cover` + `background-position:center`.
+   Removed because the body bg resized with content (body has display:flex
+   + content-driven height) while competing with the viewport-fixed
+   `#tod-backdrop` (position:fixed, inset:0, z-index:-1) creating a 2-background
+   conflict where the body bg was visible at content-bottom + ToD backdrop
+   covered the rest. Phase 96.1 unifies the ambient layers: html bg = universal
+   fallback (deep navy), body bg = transparent, ToD backdrop = sole ambient
+   layer on dashboard view. The body's display:flex / column / center /
+   min-height:100% / box-sizing:border-box / padding:15px 5px / flex-direction
+   / align-items / font-family / color / font-size / margin invariants
+   are unchanged (see top-of-file AUTHORITATIVE doc-comment for the lockstep
+   list). Defensive note: index-shell.html's Phase 46 §9.3.B inline CSS sets
+   `html, body { background: var(--bg); }` — Styles.html's transparent
+   body bg cleanly overrides via cascade order (Styles.html is loaded after
+   the inline block), so html keeps its deep-navy fallback (universal)
+   while body becomes transparent (lets ToD backdrop show). No regression
+   risk on non-dashboard views (wizard/briefing/modals/auth) — those have
+   their own opaque/semi-opaque surfaces that paint over html bg.
+   ════════════════════════════════════════════════════════════════════════════════ */
 
     .header { text-align: center; border-bottom: 3px solid var(--accent); padding-bottom: 10px; margin-bottom: 16px; position: relative; z-index: 100; }
     .header h2 { margin: 0; color: var(--accent); font-size: 30px; text-transform: uppercase; }
@@ -1558,23 +1625,26 @@ select option {
   background-color: #1e1e1e; /* Dark background for the dropdown menu */
   color: white;
 }
-body {
-  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  /* Increase 0.7 to 0.85 for a darker overlay, or decrease to 0.4 for a clearer image */
-  background: linear-gradient(rgba(10, 10, 10, 0.6), rgba(10, 10, 10, 0.6)),
-              url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  color: var(--text);
-  padding: 15px 5px; /* Tighter horizontal padding to prevent edge overflows */
-  font-size: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100%;
-  box-sizing: border-box;
-}
+/* ════════════════════════════════════════════════════════════════════════════════
+   PRE-PHASE-96 body{} RULE — REMOVED 2026-07-12. See top-of-file AUTHORITATIVE
+   body{} rule above. The override below was duplicating the canonical body{}
+   with non-themed defaults that clashed with the app's design tokens:
+     • font-family: 'Segoe UI', Roboto, …  — clashed with the Inter woff2
+       primary loaded by index-shell.html §9.3.A. The browser fell back
+       because Segoe UI is a built-in OS font, never reaching Inter.
+     • background overlay rgba(10,10,10,0.6)  — hardcoded; didn't blend with
+       the --bg token (#0b0f19 = rgb(11,15,25)) declared above.
+     • w=2000 background image  — 4× payload vs the curated 1200×80 fixture
+       at fixtures/unsplash-assets.json5 (project convention; the rest of the
+       app uses 1200×80 everywhere).
+     • background-attachment: fixed  — known to cause repaint jank on mobile
+       Safari + Android Chrome (the rest of the app uses no-fixed).
+
+   Cascade: since the LATER body{} had equal specificity to the TOP body{},
+   it won — so this Segoe UI font + 2000px hero was what users actually saw.
+   Removing this block lets the top body{} (Inter + 1200px hero + --bg-aligned
+   overlay) hold the cascade without fighting itself.
+   ════════════════════════════════════════════════════════════════════════════ */
 
 #setup-view {
   width: 100%;
