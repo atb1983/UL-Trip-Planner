@@ -423,6 +423,81 @@ function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "
 }
 window.globalRenderWeatherIconWithOverlay = globalRenderWeatherIconWithOverlay;
 
+/**
+ * Phase 51 PR-N13: modal-openers extracted from Global_Animation_Effects.html.
+ * The GEAR LOADOUT and MISSION DEPLOYED modal mounts are pure shared-modal
+ * orchestrators with NO animation side-effects — the confetti / shake
+ * celebration sequence stays in Global_Animation_Effects.html where it
+ * belongs (those are animations, not modal-openers). Both helpers also
+ * retain a lean-fallback path that writes to the legacy `#webapp-modal-overlay`
+ * DOM so a shared-modal core.mjs module-load failure doesn't strand the
+ * user on a dead function call.
+ */
+function globalShowGearLoadoutModal() {
+  const bodyHtml = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER REVIEW COMPLETED</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
+      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
+    </div>
+  `;
+  // Phase 51 PR-N13: load-order contract. Global_UI_Renderers.html is
+  // loaded BEFORE Global_Animation_Effects.html in Dialog.html, so the
+  // shared-modal API is guaranteed ready by the time either caller
+  // dispatches. The lean-fallback below mirrors the v1 path verbatim
+  // (write to #modal-title + #modal-body, then unhide the legacy overlay)
+  // so a core.mjs module-load failure still surfaces the modal.
+  if (typeof globalShowSharedModal !== 'function') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+    modalTitle.innerText = "🛰️ GEAR LOADOUT";
+    modalBody.innerHTML = bodyHtml;
+    const overlay = document.getElementById('webapp-modal-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    return;
+  }
+  globalShowSharedModal({
+    id: 'smc-gear-loadout',
+    icon: '🛰️',
+    title: 'GEAR LOADOUT',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+}
+window.globalShowGearLoadoutModal = globalShowGearLoadoutModal;
+
+function globalShowMissionDeployedModal() {
+  const bodyHtml = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">ADVENTURE IS LIVE</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">The gear was checked and you packed what you needed.<br>Now you can start the trip and visit the <b>Journal</b> once you finish to record your adventure.</p>
+      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START JOURNEY →</button>
+    </div>
+  `;
+  if (typeof globalShowSharedModal !== 'function') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (modalTitle && modalBody) {
+      modalTitle.innerText = "🚀 MISSION DEPLOYED";
+      modalBody.innerHTML = bodyHtml;
+      const overlay = document.getElementById('webapp-modal-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+    return;
+  }
+  globalShowSharedModal({
+    id: 'smc-mission-deployed',
+    icon: '🚀',
+    title: 'MISSION DEPLOYED',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+}
+window.globalShowMissionDeployedModal = globalShowMissionDeployedModal;
+
 function globalCloseWebAppModal(needsRefresh = false) {
   // Phase 51 PR-N11: backward-compat shim. Migrated callers should use
   // globalCloseTopmostModal() directly, but this shim keeps the legacy

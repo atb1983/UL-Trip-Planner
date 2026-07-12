@@ -44,43 +44,166 @@ function globalOpenLunarForecast(event, el, location) {
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
-function globalToggleSkyTimelineFullScreen() {
-  const overlay = document.getElementById('sky-timeline-fullscreen-overlay');
-  const body = document.getElementById('fullscreen-sky-timeline-body');
-  const content = document.getElementById('sky-timeline-content-injection');
-  if (!overlay || !body || !content) return;
+/**
+ * Phase 51 PR-N13: fullscreen-chart modal migration. The 5 legacy
+ * `<div class="modal-overlay hidden">` overlays in Dialog.html
+ * (sky-timeline, trends, temperature, rain, wind) all share the same
+ * pattern:
+ *   1. Static overlay div with a `modal-content` chrome + a
+ *      `fullscreen-XXX-body` target div.
+ *   2. Hand-written toggle handler that `appendChild`s the chart
+ *      content into the body div + sets `.hidden` on the overlay.
+ *   3. Inline `onclick="globalToggleXxxFullScreen()"` close button.
+ *
+ * All three steps are now unified through `mountFullscreenChart()`
+ * which uses the canonical shared-modal subsystem
+ * (js/shared-modal/core.mjs) and gets for free:
+ *   - Stack-derived z-index (100040 + stackIndex, above both
+ *     #webapp-modal-overlay @ 10002 and the global-menu @ 10002).
+ *   - Focus-trap activation (Phase 25 PR-F).
+ *   - Backdrop-click + Escape to close (live-prune LIFO).
+ *   - Auto-emitted `⛶`/`⤡` toggle button (the user's `persisted`
+ *     fullscreen choice is remembered across re-opens via
+ *     `smc-fs-<id>` localStorage — see core.mjs PR-N12).
+ *   - Inline `✕` close + delegated click handler (no per-element
+ *     listeners to leak).
+ *
+ * The migration replaces the entire static-overlay pattern with a
+ * single helper + per-type config table. The 5 inline `<div
+ * id="*-fullscreen-overlay">` blocks in Dialog.html are deleted
+ * wholesale (YAGNI — nothing else in the codebase depended on their
+ * static DOM presence).
+ *
+ * @param {{smcId: string, icon: string, title: string}} cfg Per-type
+ *        config object. See FULLSCREEN_GRAPH_CONFIG below.
+ * @param {HTMLElement} wrapper The original chart wrapper element to
+ *        move into the modal body. Its `parentNode` at call-time is
+ *        captured as the RESTING HOME so the chart can be returned
+ *        when the modal closes.
+ */
+function mountFullscreenChart(cfg, wrapper) {
+  if (!cfg || !wrapper || !(wrapper instanceof Element)) return;
+  // Capture the resting home before the appendChild below swaps parentNode.
+  const home = wrapper.parentNode;
+  if (!home) return;
+  // Empty bodyHtml — the wrapper itself IS the body content. Body
+  // receives no padding via the per-modal CSS override scoped to each
+  // smcId (see Styles.html: ~L2452 PHASE_51_PR-N13 block).
+  const overlay = globalShowSharedModal({
+    id: cfg.smcId,
+    icon: cfg.icon,
+    title: cfg.title,
+    fullscreen: true,
+    initialFullscreen: true,
+    bodyHtml: ''
+  });
+  if (!overlay) return;
+  const body = overlay.querySelector('.smc-body');
+  if (!body) return;
+  body.appendChild(wrapper);
+  // Lock background scroll while the chart is fullscreen, mirroring
+  // the legacy handler's `document.body.style.overflow = 'hidden'`
+  // contract. The shared-modal does NOT enforce body-overflow lock
+  // (some modals want scrollable background — e.g. crew quick editor).
+  try { document.body.style.overflow = 'hidden'; } catch (_) {}
+  // Phase 51 PR-N13: MutationObserver rescue pattern.
+  // globalCloseSharedModal sets `data-open="false"` synchronously to
+  // start the 320ms fade-out, before the overlay is removed from the
+  // DOM 320ms later. The observer catches that ONE attribute-flip and
+  // moves the wrapper BACK to its resting home so the chart DOM is
+  // not garbage-collected with the overlay. attributeFilter limits
+  // notifications to ONLY data-open mutations (the overlay has no
+  // other attribute mutations we'd care about — z-index, class, etc.
+  // are set at mount and not mutated during life).
+  try {
+    const observer = new MutationObserver(function () {
+      if (overlay.getAttribute('data-open') === 'false') {
+        try {
+          if (wrapper.parentNode === body && home) home.appendChild(wrapper);
+        } catch (_) { /* non-fatal — chart stays in body if home is gone */ }
+        try { document.body.style.overflow = ''; } catch (_) {}
+        observer.disconnect();
+      }
+    });
+    observer.observe(overlay, { attributes: true, attributeFilter: ['data-open'] });
+  } catch (_) { /* MutationObserver unavailable (very old browser) — fallback no-op */ }
+}
 
-  const isOpening = overlay.classList.contains('hidden');
-  if (isOpening) {
-    body.appendChild(content);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.getElementById('sky-timeline-card-id').querySelector('.details-content').appendChild(content);
-    overlay.classList.add('hidden');
-    document.body.style.overflow = '';
+function globalToggleSkyTimelineFullScreen() {
+  // Phase 51 PR-N13: legacy toggle unified through mountFullscreenChart.
+  // The static #sky-timeline-fullscreen-overlay div was deleted from
+  // Dialog.html; the chart wrapper lives at #sky-timeline-content-injection
+  // and rests inside #sky-timeline-card-id .details-content.
+  const content = document.getElementById('sky-timeline-content-injection');
+  if (!content) return;
+  // If a previous fullscreen session left this wrapper inside the body
+  // of a still-mounted smc- overlay, route through globalCloseTopmostModal
+  // instead of opening a stale second overlay.
+  if (content.parentNode && content.parentNode.classList.contains('smc-body')) {
+    if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
+    return;
   }
+  mountFullscreenChart({
+    smcId: 'smc-sky-timeline-fullscreen',
+    icon: '🌌',
+    title: 'Sky Timeline'
+  }, content);
 }
 window.globalToggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
 
 function globalToggleTrendsFullScreen() {
-  const overlay = document.getElementById('trends-fullscreen-overlay');
-  const body = document.getElementById('fullscreen-trends-body');
+  // Phase 51 PR-N13: legacy toggle unified through mountFullscreenChart.
+  // The static #trends-fullscreen-overlay div was deleted from Dialog.html;
+  // the chart wrapper lives at #trends-content-injection and rests inside
+  // #trends-card-id .details-content.
   const content = document.getElementById('trends-content-injection');
-  if (!overlay || !body || !content) return;
-
-  const isOpening = overlay.classList.contains('hidden');
-  if (isOpening) {
-    body.appendChild(content);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.getElementById('trends-card-id').querySelector('.details-content').appendChild(content);
-    overlay.classList.add('hidden');
-    document.body.style.overflow = '';
+  if (!content) return;
+  if (content.parentNode && content.parentNode.classList.contains('smc-body')) {
+    if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
+    return;
   }
+  mountFullscreenChart({
+    smcId: 'smc-trends-fullscreen',
+    icon: '📈',
+    title: 'Weather Trends'
+  }, content);
 }
 window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
+
+// Phase 51 PR-N13: per-type fullscreen config for the temperature/rain/wind
+// graphs under the trends panel. The SituationReportView.mjs emits each
+// chart inside a `<div class="graph-clickable-wrapper" data-graph-type="X"
+// onclick="globalToggleIndividualGraphFullScreen(event, 'X')">`. Those
+// onclick strings were dangling references to a function that was NEVER
+// DEFINED in any non-public source file — clicking the chart threw
+// ReferenceError and silently failed (the console showed the error but
+// the user saw nothing). This block lands the definition + migration
+// in one pass so the 3 dead buttons become live shared-modal fullscreen
+// buttons. Public/index.html (mirrored build output) will gain the
+// function automatically via the next build:legacy run.
+const FULLSCREEN_GRAPH_CONFIG = {
+  temperature: { smcId: 'smc-graph-temperature-fullscreen', icon: '🌡️', title: 'Temperature Trends' },
+  rain:        { smcId: 'smc-graph-rain-fullscreen',        icon: '🌧️', title: 'Rain Probability Trends' },
+  wind:        { smcId: 'smc-graph-wind-fullscreen',        icon: '🚩', title: 'Wind Speed Trends' }
+};
+function globalToggleIndividualGraphFullScreen(event, type) {
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+  if (event && typeof event.preventDefault === 'function') event.preventDefault();
+  const cfg = FULLSCREEN_GRAPH_CONFIG[type];
+  if (!cfg) {
+    console.warn('[fullscreen-chart] Unknown graph type:', type);
+    return;
+  }
+  // Inline onclick handlers set event.currentTarget to the binding
+  // element (the .graph-clickable-wrapper). Fall back to a DOM query
+  // by data-graph-type if invoked programmatically without an event.
+  const wrapper = (event && event.currentTarget instanceof Element)
+    ? event.currentTarget
+    : document.querySelector('.graph-clickable-wrapper[data-graph-type="' + type + '"]');
+  if (!wrapper) return;
+  mountFullscreenChart(cfg, wrapper);
+}
+window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
 
 /**
  * Handles modal launching with a loading state.

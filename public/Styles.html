@@ -2448,6 +2448,32 @@ body {
   .shared-modal-overlay#smc-saved-location-picker .smc-body {
     padding: 0; /* Zero-out the body padding so the iframe picker fills the card edge-to-edge (PR-N12) */
   }
+  /* Phase 51 PR-N13: fullscreen-chart modals. The Sky Timeline + Trends +
+     Temperature/Rain/Wind graphs each spawn a fullscreen shared modal that
+     moves the original chart DOM into `.smc-body`. The chart libs (custom
+     SVG, CSS, etc.) typically style themselves with `width:100%;
+     height:100%`, so the body must
+       (a) drop the default 20px padding (otherwise the chart sits inside
+           a padded box and the `:hover` getBoundingClientRect math in
+           the chart libs drifts),
+       (b) act as a flex column so the appended child resolves `height:
+           100%` against a known-flex container instead of collapsing to
+           0 when the parent has flex-direction:column itself.
+     Without these overrides, the temperature/rain/wind SVG graphs (which
+     are direct children of the .graph-clickable-wrapper moved into the
+     body) render at 0px height because the body behaves as a block
+     flex-item with overflow-y auto, and the children's `height:100%`
+     resolves to 0. Scoped per-id so other PR-N13 modals (which may want
+     the default padding) are unaffected. */
+  .shared-modal-overlay#smc-sky-timeline-fullscreen .smc-body,
+  .shared-modal-overlay#smc-trends-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-temperature-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-rain-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-wind-fullscreen .smc-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
   .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .menu-item {

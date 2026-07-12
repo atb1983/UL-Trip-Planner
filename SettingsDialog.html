@@ -355,7 +355,14 @@
     function closeDialog(needsRefresh = false) {
       try {
         if (window.parent && typeof window.parent.closeWebAppModal === 'function') {
-          window.parent.closeWebAppModal(needsRefresh);
+          window.parent.globalCloseTopmostModal();
+// Phase 51 PR-N13: migrated close-call. The legacy globalCloseWebAppModal(true) used to
+// also trigger globalProcess(true) on close so callers changing mission weight overrides
+// saw the new values without a manual refresh. The new globalCloseTopmostModal doesn't do
+// that itself; we chain the refresh explicitly below.
+if (needsRefresh && typeof window.parent.globalProcess === 'function') {
+  window.parent.globalProcess(true);
+};
         } else {
           window.close();
         }

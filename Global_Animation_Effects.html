@@ -7,70 +7,61 @@
 /**
  * Bespoke sequence for Finalizing Trip.
  * Features a screen shake and "Data Sync" messaging.
+ *
+ * Phase 51 PR-N13: split extraction. The full modal-mount logic (HTML
+ * body + shared-modal call + lean-fallback) lives in Global_UI_Renderers.html
+ * as `globalShowGearLoadoutModal()` + `globalShowMissionDeployedModal()`.
+ * This file stays focused on the celebration choreography (confetti +
+ * result-view shake + brightness pulse) which IS animation territory.
+ * Load-order contract: Global_UI_Renderers.html is loaded BEFORE
+ * Global_Animation_Effects.html in Dialog.html, so the modal helpers
+ * are guaranteed registered on `window` by the time either
+ * `globalGoToGearMessage()` or `globalFireMissionCommitSequence()` runs.
  */
- function globalGoToGearMessage() {
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
-
-  modalTitle.innerText = "🛰️ GEAR LOADOUT";
-  modalBody.innerHTML = `
-    <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
-      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER REVIEW COMPLETED</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
-      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
-    </div>
-  `;
-  // Phase 51 PR-N11: stub-only migration. Full migration to
-  // globalShowSharedModal({id:'smc-gear-loadout', ...}) requires capturing
-  // the inline modalBody HTML into a string before this function returns,
-  // which means a refactor of the animation orchestration below (the
-  // result-view shake + brightness pulse reads the current modal overlay's
-  // siblings). Deferred to PR-N13 alongside the MISSION DEPLOYED migration.
-  // For PR-N11 the legacy overlay mount + the globalCloseTopmostModal
-  // stack-fallback path remain intact (the function-level close method
-  // inside the modal body HTML was also repointed to the shared-modal
-  // stack-pop in this PR so it doesn't have to wait for PR-N13).
-  const overlay = document.getElementById('webapp-modal-overlay');
-  if (overlay) overlay.classList.remove('hidden');
- }
- window.globalGoToGearMessage = globalGoToGearMessage;
+function globalGoToGearMessage() {
+  // Pure opener — delegates to the extracted modal helper in
+  // Global_UI_Renderers.html. No animation, no fallback logic — the
+  // helper owns the lean-fallback path. The defensive guard here is
+  // belt-and-suspenders (Client_Navigation.html already pre-checks the
+  // wrapper name, and Global_UI_Renderers.html loads BEFORE this file),
+  // but if core.mjs fails silently we want a console.warn rather than
+  // a silent no-op so a maintenance engineer can grep the console for
+  // the missing helper.
+  if (typeof globalShowGearLoadoutModal === 'function') {
+    globalShowGearLoadoutModal();
+  } else {
+    console.warn('[animation-effects] globalShowGearLoadoutModal unavailable — gear loadout modal cannot open');
+  }
+}
+window.globalGoToGearMessage = globalGoToGearMessage;
 
 function globalFireMissionCommitSequence() {
   console.log("🛰️ [SYSTEM] Trip Syncing...");
 
-  // 1. Confetti Side-Bursts (Gold and Blue)
+  // 1. Confetti Side-Bursts (Gold and Blue) — ANIMATION territory, stays here.
   if (typeof confetti === 'function') {
     confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
     confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
   }
 
+  // Latch before opening the modal so a future toast notification
+  // (currently the only post-mission popup) doesn't fire if the user
+  // dismisses the modal early. Keep the latch here because it gates the
+  // side-effect, NOT the modal itself.
   if (window.missionReadyToastFired) return;
   window.missionReadyToastFired = true;
 
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
+  // 2. Open Modal via the extracted helper in Global_UI_Renderers.html.
+  if (typeof globalShowMissionDeployedModal === 'function') {
+    globalShowMissionDeployedModal();
+  } else {
+    console.warn('[animation-effects] globalShowMissionDeployedModal unavailable — mission deployed modal cannot open');
+  }
 
-  modalTitle.innerText = "🚀 MISSION DEPLOYED";
-  modalBody.innerHTML = `
-    <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
-      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">ADVENTURE IS LIVE</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">The gear was checked and you packed what you needed.<br>Now you can start the trip and visit the <b>Journal</b> once you finish to record your adventure.</p>
-      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START JOURNEY →</button>
-    </div>
-  `;
-  // Phase 51 PR-N11: stub-only migration — see per-function note above in
-  // globalGoToGearMessage. The legacy overlay mount remains intact for
-  // PR-N11; full migration to globalShowSharedModal({id:'smc-mission-deployed',
-  // ...}) ships in PR-N13 (the function-level close method inside the
-  // modal body HTML was repointed to the shared-modal stack-pop in this PR).
-  const overlay = document.getElementById('webapp-modal-overlay');
-  if (overlay) overlay.classList.remove('hidden');
-
-  // 3. UI "Lock" Behavior: Shake and Pulse
+  // 3. UI "Lock" Behavior: Shake and Pulse — ANIMATION territory, stays here.
+  //   The shake + brightness-pulse on `#result-view` operates on a different
+  //   element than the modal mount (the result view, not the modal), so
+  //   the two animations play in parallel without DOM-isolation races.
   const resultView = document.getElementById('result-view');
   if (resultView) {
     // Add a temporary shake animation

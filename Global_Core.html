@@ -804,6 +804,29 @@
       // use it. Same open-then-close reorder proven in
       // Dialog_SavedLocation.html `_renderInAppMapBtn`.
       + "  var w = (window.parent && window.parent.globalOpenPreferencesModal) ? window.parent : window;"
+      // Phase 51 PR-N13: this call STAYS on `globalCloseWebAppModal()` rather
+      // than migrating to `globalCloseTopmostModal()`. The shared-modal
+      // stack-pop (`globalCloseTopmostModal` = tries stack first, falls
+      // through to legacy) would, in BOTH resident contexts:
+      //   (a) parent-resident dashboard badge — just-opened `smc-preferences`
+      //       sits at top of stack; topmost pops it, leaving the user on
+      //       a dashboard with NO preferences open (broken UX vs. opening
+      //       preferences as intended).
+      //   (b) iframe-resident Dialog_SavedLocation badge — once PR-N12 ships
+      //       and Dialog_SavedLocation mounts as `smc-saved-location-picker`,
+      //       the same topmost-pops-just-opened-preferences bug occurs on
+      //       the parent realm.
+      // The correct post-PR-N12 swap is `w.globalCloseSharedModal('smc-saved-location-picker')`
+      // (id-specific, NO stack traversal) — but it requires Dialog_SavedLocation
+      // to be on the shared-modal stack first. Until PR-N12 ships:
+      //   • Dialog_SavedLocation is rendered into the legacy
+      //     `#webapp-modal-overlay` via `globalShowWebAppModal`. The legacy
+      //     close correctly tears it down (no stack interference).
+      //   • Dashboard-resident badges have no open modal in either realm,
+      //     so the legacy close is a safe no-op (matches the v1 contract).
+      // Co-update is staged: when PR-N12 lands Dialog_SavedLocation →
+      // `smc-saved-location-picker`, the swap here is a one-line edit.
+      // Until then, this site is intentionally legacy.
       + "  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
       + "  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
       + "}";

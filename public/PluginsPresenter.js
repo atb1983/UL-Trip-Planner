@@ -113,7 +113,7 @@ const PluginsPresenter = {
   renderPluginCard(plugin) {
     const isSystemCore = !plugin.keyRequired;
     const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
-    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
+    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseTopmostModal) window.globalCloseTopmostModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
     const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
     // Phase 13.5 — surface a yellow DEMO chip instead of the red
     // 'API KEY REQUIRED' chip when the plugin runs in demo mode

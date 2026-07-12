@@ -31,8 +31,8 @@ export const ApiKeyManager = {
     };
     const hadKeyOnEntry = (extractOpenWeather() || '').trim().length > 0;
 
-    if (typeof window.globalCloseWebAppModal === 'function') {
-      window.globalCloseWebAppModal();
+    if (typeof window.globalCloseTopmostModal === 'function') {
+      window.globalCloseTopmostModal();
     }
     setTimeout(() => {
       if (typeof window.globalOpenPreferencesModal === 'function') {

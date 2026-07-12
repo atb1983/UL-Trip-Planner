@@ -556,8 +556,7 @@
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
-        }
-        if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+        }          if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
         window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   }

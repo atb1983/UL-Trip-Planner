@@ -2502,6 +2502,32 @@ body {
   .shared-modal-overlay#smc-saved-location-picker .smc-body {
     padding: 0; /* Zero-out the body padding so the iframe picker fills the card edge-to-edge (PR-N12) */
   }
+  /* Phase 51 PR-N13: fullscreen-chart modals. The Sky Timeline + Trends +
+     Temperature/Rain/Wind graphs each spawn a fullscreen shared modal that
+     moves the original chart DOM into `.smc-body`. The chart libs (custom
+     SVG, CSS, etc.) typically style themselves with `width:100%;
+     height:100%`, so the body must
+       (a) drop the default 20px padding (otherwise the chart sits inside
+           a padded box and the `:hover` getBoundingClientRect math in
+           the chart libs drifts),
+       (b) act as a flex column so the appended child resolves `height:
+           100%` against a known-flex container instead of collapsing to
+           0 when the parent has flex-direction:column itself.
+     Without these overrides, the temperature/rain/wind SVG graphs (which
+     are direct children of the .graph-clickable-wrapper moved into the
+     body) render at 0px height because the body behaves as a block
+     flex-item with overflow-y auto, and the children's `height:100%`
+     resolves to 0. Scoped per-id so other PR-N13 modals (which may want
+     the default padding) are unaffected. */
+  .shared-modal-overlay#smc-sky-timeline-fullscreen .smc-body,
+  .shared-modal-overlay#smc-trends-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-temperature-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-rain-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-wind-fullscreen .smc-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
   .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
   .menu-item {
@@ -3503,8 +3529,8 @@ export const ApiKeyManager = {
     };
     const hadKeyOnEntry = (extractOpenWeather() || '').trim().length > 0;
 
-    if (typeof window.globalCloseWebAppModal === 'function') {
-      window.globalCloseWebAppModal();
+    if (typeof window.globalCloseTopmostModal === 'function') {
+      window.globalCloseTopmostModal();
     }
     setTimeout(() => {
       if (typeof window.globalOpenPreferencesModal === 'function') {
@@ -3653,7 +3679,7 @@ const PluginsPresenter = {
   renderPluginCard(plugin) {
     const isSystemCore = !plugin.keyRequired;
     const statusClass = plugin.isConfigured ? 'configured' : 'not-configured';
-    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseWebAppModal) window.globalCloseWebAppModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
+    const actionHandler = isSystemCore ? '' : `onclick="if(window.globalCloseTopmostModal) window.globalCloseTopmostModal(); setTimeout(function(){ if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('apikeys'); }, 60);"`;
     const isDevVerified = plugin.isDeveloper && plugin.keyRequired;
     // Phase 13.5 — surface a yellow DEMO chip instead of the red
     // 'API KEY REQUIRED' chip when the plugin runs in demo mode
@@ -10687,6 +10713,29 @@ window.globalPreferenceManager = globalPreferenceManager;
       // use it. Same open-then-close reorder proven in
       // Dialog_SavedLocation.html `_renderInAppMapBtn`.
       + "  var w = (window.parent && window.parent.globalOpenPreferencesModal) ? window.parent : window;"
+      // Phase 51 PR-N13: this call STAYS on `globalCloseWebAppModal()` rather
+      // than migrating to `globalCloseTopmostModal()`. The shared-modal
+      // stack-pop (`globalCloseTopmostModal` = tries stack first, falls
+      // through to legacy) would, in BOTH resident contexts:
+      //   (a) parent-resident dashboard badge — just-opened `smc-preferences`
+      //       sits at top of stack; topmost pops it, leaving the user on
+      //       a dashboard with NO preferences open (broken UX vs. opening
+      //       preferences as intended).
+      //   (b) iframe-resident Dialog_SavedLocation badge — once PR-N12 ships
+      //       and Dialog_SavedLocation mounts as `smc-saved-location-picker`,
+      //       the same topmost-pops-just-opened-preferences bug occurs on
+      //       the parent realm.
+      // The correct post-PR-N12 swap is `w.globalCloseSharedModal('smc-saved-location-picker')`
+      // (id-specific, NO stack traversal) — but it requires Dialog_SavedLocation
+      // to be on the shared-modal stack first. Until PR-N12 ships:
+      //   • Dialog_SavedLocation is rendered into the legacy
+      //     `#webapp-modal-overlay` via `globalShowWebAppModal`. The legacy
+      //     close correctly tears it down (no stack interference).
+      //   • Dashboard-resident badges have no open modal in either realm,
+      //     so the legacy close is a safe no-op (matches the v1 contract).
+      // Co-update is staged: when PR-N12 lands Dialog_SavedLocation →
+      // `smc-saved-location-picker`, the swap here is a one-line edit.
+      // Until then, this site is intentionally legacy.
       + "  if (w.globalOpenPreferencesModal) w.globalOpenPreferencesModal('apikeys');"
       + "  if (w.globalCloseWebAppModal) w.globalCloseWebAppModal();"
       + "}";
@@ -12693,6 +12742,81 @@ function globalRenderWeatherIconWithOverlay(icon, isNight, size, extraStyles = "
 }
 window.globalRenderWeatherIconWithOverlay = globalRenderWeatherIconWithOverlay;
 
+/**
+ * Phase 51 PR-N13: modal-openers extracted from Global_Animation_Effects.html.
+ * The GEAR LOADOUT and MISSION DEPLOYED modal mounts are pure shared-modal
+ * orchestrators with NO animation side-effects — the confetti / shake
+ * celebration sequence stays in Global_Animation_Effects.html where it
+ * belongs (those are animations, not modal-openers). Both helpers also
+ * retain a lean-fallback path that writes to the legacy `#webapp-modal-overlay`
+ * DOM so a shared-modal core.mjs module-load failure doesn't strand the
+ * user on a dead function call.
+ */
+function globalShowGearLoadoutModal() {
+  const bodyHtml = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER REVIEW COMPLETED</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
+      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
+    </div>
+  `;
+  // Phase 51 PR-N13: load-order contract. Global_UI_Renderers.html is
+  // loaded BEFORE Global_Animation_Effects.html in Dialog.html, so the
+  // shared-modal API is guaranteed ready by the time either caller
+  // dispatches. The lean-fallback below mirrors the v1 path verbatim
+  // (write to #modal-title + #modal-body, then unhide the legacy overlay)
+  // so a core.mjs module-load failure still surfaces the modal.
+  if (typeof globalShowSharedModal !== 'function') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (!modalTitle || !modalBody) return;
+    modalTitle.innerText = "🛰️ GEAR LOADOUT";
+    modalBody.innerHTML = bodyHtml;
+    const overlay = document.getElementById('webapp-modal-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    return;
+  }
+  globalShowSharedModal({
+    id: 'smc-gear-loadout',
+    icon: '🛰️',
+    title: 'GEAR LOADOUT',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+}
+window.globalShowGearLoadoutModal = globalShowGearLoadoutModal;
+
+function globalShowMissionDeployedModal() {
+  const bodyHtml = `
+    <div style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
+      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">ADVENTURE IS LIVE</h2>
+      <p style="color:#eee; font-size:16px; line-height:1.5;">The gear was checked and you packed what you needed.<br>Now you can start the trip and visit the <b>Journal</b> once you finish to record your adventure.</p>
+      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START JOURNEY →</button>
+    </div>
+  `;
+  if (typeof globalShowSharedModal !== 'function') {
+    const modalTitle = document.getElementById('modal-title');
+    const modalBody = document.getElementById('modal-body');
+    if (modalTitle && modalBody) {
+      modalTitle.innerText = "🚀 MISSION DEPLOYED";
+      modalBody.innerHTML = bodyHtml;
+      const overlay = document.getElementById('webapp-modal-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+    return;
+  }
+  globalShowSharedModal({
+    id: 'smc-mission-deployed',
+    icon: '🚀',
+    title: 'MISSION DEPLOYED',
+    bodyHtml: bodyHtml,
+    fullscreen: false
+  });
+}
+window.globalShowMissionDeployedModal = globalShowMissionDeployedModal;
+
 function globalCloseWebAppModal(needsRefresh = false) {
   // Phase 51 PR-N11: backward-compat shim. Migrated callers should use
   // globalCloseTopmostModal() directly, but this shim keeps the legacy
@@ -13248,70 +13372,61 @@ window.journalRepo = new LocalJournalRepository();
 /**
  * Bespoke sequence for Finalizing Trip.
  * Features a screen shake and "Data Sync" messaging.
+ *
+ * Phase 51 PR-N13: split extraction. The full modal-mount logic (HTML
+ * body + shared-modal call + lean-fallback) lives in Global_UI_Renderers.html
+ * as `globalShowGearLoadoutModal()` + `globalShowMissionDeployedModal()`.
+ * This file stays focused on the celebration choreography (confetti +
+ * result-view shake + brightness pulse) which IS animation territory.
+ * Load-order contract: Global_UI_Renderers.html is loaded BEFORE
+ * Global_Animation_Effects.html in Dialog.html, so the modal helpers
+ * are guaranteed registered on `window` by the time either
+ * `globalGoToGearMessage()` or `globalFireMissionCommitSequence()` runs.
  */
- function globalGoToGearMessage() {
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
-
-  modalTitle.innerText = "🛰️ GEAR LOADOUT";
-  modalBody.innerHTML = `
-    <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
-      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">WEATHER REVIEW COMPLETED</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">We will now show your recommended gear based on current mission telemetry.<br>You can start packing elements to verify your loadout before you start your trip.</p>
-      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START PACKING →</button>
-    </div>
-  `;
-  // Phase 51 PR-N11: stub-only migration. Full migration to
-  // globalShowSharedModal({id:'smc-gear-loadout', ...}) requires capturing
-  // the inline modalBody HTML into a string before this function returns,
-  // which means a refactor of the animation orchestration below (the
-  // result-view shake + brightness pulse reads the current modal overlay's
-  // siblings). Deferred to PR-N13 alongside the MISSION DEPLOYED migration.
-  // For PR-N11 the legacy overlay mount + the globalCloseTopmostModal
-  // stack-fallback path remain intact (the function-level close method
-  // inside the modal body HTML was also repointed to the shared-modal
-  // stack-pop in this PR so it doesn't have to wait for PR-N13).
-  const overlay = document.getElementById('webapp-modal-overlay');
-  if (overlay) overlay.classList.remove('hidden');
- }
- window.globalGoToGearMessage = globalGoToGearMessage;
+function globalGoToGearMessage() {
+  // Pure opener — delegates to the extracted modal helper in
+  // Global_UI_Renderers.html. No animation, no fallback logic — the
+  // helper owns the lean-fallback path. The defensive guard here is
+  // belt-and-suspenders (Client_Navigation.html already pre-checks the
+  // wrapper name, and Global_UI_Renderers.html loads BEFORE this file),
+  // but if core.mjs fails silently we want a console.warn rather than
+  // a silent no-op so a maintenance engineer can grep the console for
+  // the missing helper.
+  if (typeof globalShowGearLoadoutModal === 'function') {
+    globalShowGearLoadoutModal();
+  } else {
+    console.warn('[animation-effects] globalShowGearLoadoutModal unavailable — gear loadout modal cannot open');
+  }
+}
+window.globalGoToGearMessage = globalGoToGearMessage;
 
 function globalFireMissionCommitSequence() {
   console.log("🛰️ [SYSTEM] Trip Syncing...");
 
-  // 1. Confetti Side-Bursts (Gold and Blue)
+  // 1. Confetti Side-Bursts (Gold and Blue) — ANIMATION territory, stays here.
   if (typeof confetti === 'function') {
     confetti({ particleCount: 40, spread: 70, origin: { x: 0, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
     confetti({ particleCount: 40, spread: 70, origin: { x: 1, y: 0.6 }, colors: ['#f1c40f', '#3498db'] });
   }
 
+  // Latch before opening the modal so a future toast notification
+  // (currently the only post-mission popup) doesn't fire if the user
+  // dismisses the modal early. Keep the latch here because it gates the
+  // side-effect, NOT the modal itself.
   if (window.missionReadyToastFired) return;
   window.missionReadyToastFired = true;
 
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  if (!modalTitle || !modalBody) return;
+  // 2. Open Modal via the extracted helper in Global_UI_Renderers.html.
+  if (typeof globalShowMissionDeployedModal === 'function') {
+    globalShowMissionDeployedModal();
+  } else {
+    console.warn('[animation-effects] globalShowMissionDeployedModal unavailable — mission deployed modal cannot open');
+  }
 
-  modalTitle.innerText = "🚀 MISSION DEPLOYED";
-  modalBody.innerHTML = `
-    <div style="text-align:center; padding: 40px 20px;">
-      <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-success 2s infinite;">🛡️</div>
-      <h2 style="color:var(--accent); margin-bottom:10px; font-weight:900; letter-spacing:1px;">ADVENTURE IS LIVE</h2>
-      <p style="color:#eee; font-size:16px; line-height:1.5;">The gear was checked and you packed what you needed.<br>Now you can start the trip and visit the <b>Journal</b> once you finish to record your adventure.</p>
-      <button onclick="globalCloseTopmostModal()" style="background:var(--accent); margin-top:30px; font-weight:800; letter-spacing:1.5px; border-radius:12px;">START JOURNEY →</button>
-    </div>
-  `;
-  // Phase 51 PR-N11: stub-only migration — see per-function note above in
-  // globalGoToGearMessage. The legacy overlay mount remains intact for
-  // PR-N11; full migration to globalShowSharedModal({id:'smc-mission-deployed',
-  // ...}) ships in PR-N13 (the function-level close method inside the
-  // modal body HTML was repointed to the shared-modal stack-pop in this PR).
-  const overlay = document.getElementById('webapp-modal-overlay');
-  if (overlay) overlay.classList.remove('hidden');
-
-  // 3. UI "Lock" Behavior: Shake and Pulse
+  // 3. UI "Lock" Behavior: Shake and Pulse — ANIMATION territory, stays here.
+  //   The shake + brightness-pulse on `#result-view` operates on a different
+  //   element than the modal mount (the result view, not the modal), so
+  //   the two animations play in parallel without DOM-isolation races.
   const resultView = document.getElementById('result-view');
   if (resultView) {
     // Add a temporary shake animation
@@ -13529,7 +13644,7 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
     <div class="modal-content">
       <div class="modal-header">
         <h3 id="modal-title">Settings</h3>
-        <span class="modal-close" onclick="globalCloseWebAppModal()">&times;</span>
+        <span class="modal-close" onclick="globalCloseTopmostModal()">&times;</span>
       </div>
       <div id="modal-body"></div>
     </div>
@@ -13548,94 +13663,42 @@ window.globalFireCompletionSequence = globalFireCompletionSequence;
        modal-body at open time).
   -->
 
-  <!-- Full-Screen Sky Timeline Overlay -->
-  <div id="sky-timeline-fullscreen-overlay" class="modal-overlay hidden">
-    <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
-      <div class="modal-header">
-        <h3 id="fullscreen-sky-timeline-title">🌌 Sky Timeline</h3>
-        <span class="modal-close" onclick="globalToggleSkyTimelineFullScreen()">✖️</span>
-      </div>
-      <div id="fullscreen-sky-timeline-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        <!-- Sky Timeline content will be moved here -->
-      </div>
-    </div>
-  </div>
+  <!-- ── Full-Screen Chart Modals (Phase 51 PR-N13) ────────────────────────
+       The 5 legacy `&lt;div id="...-fullscreen-overlay" class="modal-overlay hidden">`
+       blocks (sky-timeline, trends, temperature-graph, rain-graph, wind-graph)
+       were DELETED in PR-N13. Their functionality is now served by the
+       shared-modal subsystem (globalShowSharedModal with fullscreen:true +
+       initialFullscreen:true), mounted on-demand by the
+       `mountFullscreenChart(cfg, wrapper)` helper in Client_Environment_UI.html.
+       The per-modal CSS overrides (Styles.html: ~L2452 PHASE_51_PR-N13 block)
+       zero out the body padding + add flex-column so the chart libs that use
+       `width:100%; height:100%` resolve against a known-flex parent instead
+       of collapsing to 0. The previous chart-rescue path (MutationObserver
+       on data-open="false") is documented in the helper.
 
-  <!-- Full-Screen Trends Overlay -->
-  <div id="trends-fullscreen-overlay" class="modal-overlay hidden">
-    <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
-      <div class="modal-header">
-        <h3 id="fullscreen-trends-title">📈 Weather Trends</h3>
-        <span class="modal-close" onclick="globalToggleTrendsFullScreen()">✖️</span>
-      </div>
-      <div id="fullscreen-trends-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        <!-- Trends content will be moved here -->
-      </div>
-    </div>
-  </div>
+       The import-progress-modal below is RETAINED — it's a RPC-polling
+       progress indicator (globalStartImportFlow at Dialog.html L491ish),
+       not a static "open-and-forget" modal, and the 600ms polling + DOM-
+       driven progress-bar logic doesn't benefit from mounting via the
+       shared-modal. See Component_ImportDialog.html for the import flow's
+       main chrome. -->
 
-  <!-- Full-Screen Temperature Graph Overlay -->
-  <div id="temperature-graph-fullscreen-overlay" class="modal-overlay hidden">
-    <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
-      <div class="modal-header">
-        <h3 id="fullscreen-temperature-graph-title">🌡️ Temperature Trends</h3>
-        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'temperature')">✖️</span>
-      </div>
-      <div id="fullscreen-temperature-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        <!-- Temperature graph content will be moved here -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Full-Screen Rain Graph Overlay -->
-  <div id="rain-graph-fullscreen-overlay" class="modal-overlay hidden">
-    <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
-      <div class="modal-header">
-        <h3 id="fullscreen-rain-graph-title">🌧️ Rain Probability Trends</h3>
-        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'rain')">✖️</span>
-      </div>
-      <div id="fullscreen-rain-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        <!-- Rain graph content will be moved here -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Full-Screen Wind Graph Overlay -->
-  <div id="wind-graph-fullscreen-overlay" class="modal-overlay hidden">
-    <div class="modal-content" style="max-width: 100%; width: 100%; height: 100%; border-radius: 0; padding: 0;">
-      <div class="modal-header">
-        <h3 id="fullscreen-wind-graph-title">🚩 Wind Speed Trends</h3>
-        <span class="modal-close" onclick="globalToggleIndividualGraphFullScreen(event, 'wind')">✖️</span>
-      </div>
-      <div id="fullscreen-wind-graph-body" style="height: calc(100% - 50px); overflow: auto; padding: 15px;">
-        <!-- Wind graph content will be moved here -->
-      </div>
-    </div>
-  </div>
-
-  <!-- CSV Fallback Import Progress Modal -->
-  <div id="import-progress-modal" class="modal-overlay hidden" style="z-index: 2000;">
-    <div class="modal-content"
-      style="max-width: 400px; text-align: center; padding: 30px 24px; background: rgba(15, 15, 15, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px;">
-      <div style="font-size: 40px; margin-bottom: 16px;">📥</div>
-      <h3
-        style="margin-top: 0; color: #fff; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-        Syncing Gear System</h3>
-      <p id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">
-        Initializing...</p>
-      <div
-        style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
-        <div id="import-progress-bar"
-          style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;">
-        </div>
-      </div>
-      <div style="display: flex; justify-content: flex-end;">
-        <button id="import-close-btn" class="hidden"
-          onclick="document.getElementById('import-progress-modal').classList.add('hidden')"
-          style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
-      </div>
-    </div>
-  </div>
+  <!-- ── CSV Fallback Import Progress Modal (Phase 51 PR-N13 migration) ────────
+       The 5 fullscreen-chart static overlays were deleted in PR-N13 (see the
+       comment block above). The import-progress static overlay was kept as
+       the LAST remaining `.modal-overlay` element on this page through
+       PR-N13 because the v1 import flow was heavy on direct DOM operations
+       (per-tick bar/msg updates + a 600ms polling interval). The flow was
+       migrated in this PR via globalShowSharedModal({id:'smc-import-progress',
+       ...}) + re-querying the overlay subtree each tick + the
+       MutationObserver cleanup pattern. The static overlay div is RETIRED
+       — globalStartImportFlow mounts a fresh overlay on every open. Z-index
+       contract: smc-import-progress lands at 100040 (shared-modal stack base),
+       a deliberate semantic shift from the v1 z-index:2000 (above legacy
+       `#webapp-modal-overlay` 10002) — the new value is above all legacy
+       modals AND the loading-overlay (1000000), which matches the
+       "modality of the import progress" UX intent (the user can't act on
+       anything else until they Cancel the import or wait for completion). -->
 
   
   <style>
@@ -27484,43 +27547,166 @@ function globalOpenLunarForecast(event, el, location) {
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
-function globalToggleSkyTimelineFullScreen() {
-  const overlay = document.getElementById('sky-timeline-fullscreen-overlay');
-  const body = document.getElementById('fullscreen-sky-timeline-body');
-  const content = document.getElementById('sky-timeline-content-injection');
-  if (!overlay || !body || !content) return;
+/**
+ * Phase 51 PR-N13: fullscreen-chart modal migration. The 5 legacy
+ * `&lt;div class="modal-overlay hidden">` overlays in Dialog.html
+ * (sky-timeline, trends, temperature, rain, wind) all share the same
+ * pattern:
+ *   1. Static overlay div with a `modal-content` chrome + a
+ *      `fullscreen-XXX-body` target div.
+ *   2. Hand-written toggle handler that `appendChild`s the chart
+ *      content into the body div + sets `.hidden` on the overlay.
+ *   3. Inline `onclick="globalToggleXxxFullScreen()"` close button.
+ *
+ * All three steps are now unified through `mountFullscreenChart()`
+ * which uses the canonical shared-modal subsystem
+ * (js/shared-modal/core.mjs) and gets for free:
+ *   - Stack-derived z-index (100040 + stackIndex, above both
+ *     #webapp-modal-overlay @ 10002 and the global-menu @ 10002).
+ *   - Focus-trap activation (Phase 25 PR-F).
+ *   - Backdrop-click + Escape to close (live-prune LIFO).
+ *   - Auto-emitted `⛶`/`⤡` toggle button (the user's `persisted`
+ *     fullscreen choice is remembered across re-opens via
+ *     `smc-fs-&lt;id>` localStorage — see core.mjs PR-N12).
+ *   - Inline `✕` close + delegated click handler (no per-element
+ *     listeners to leak).
+ *
+ * The migration replaces the entire static-overlay pattern with a
+ * single helper + per-type config table. The 5 inline `&lt;div
+ * id="*-fullscreen-overlay">` blocks in Dialog.html are deleted
+ * wholesale (YAGNI — nothing else in the codebase depended on their
+ * static DOM presence).
+ *
+ * @param {{smcId: string, icon: string, title: string}} cfg Per-type
+ *        config object. See FULLSCREEN_GRAPH_CONFIG below.
+ * @param {HTMLElement} wrapper The original chart wrapper element to
+ *        move into the modal body. Its `parentNode` at call-time is
+ *        captured as the RESTING HOME so the chart can be returned
+ *        when the modal closes.
+ */
+function mountFullscreenChart(cfg, wrapper) {
+  if (!cfg || !wrapper || !(wrapper instanceof Element)) return;
+  // Capture the resting home before the appendChild below swaps parentNode.
+  const home = wrapper.parentNode;
+  if (!home) return;
+  // Empty bodyHtml — the wrapper itself IS the body content. Body
+  // receives no padding via the per-modal CSS override scoped to each
+  // smcId (see Styles.html: ~L2452 PHASE_51_PR-N13 block).
+  const overlay = globalShowSharedModal({
+    id: cfg.smcId,
+    icon: cfg.icon,
+    title: cfg.title,
+    fullscreen: true,
+    initialFullscreen: true,
+    bodyHtml: ''
+  });
+  if (!overlay) return;
+  const body = overlay.querySelector('.smc-body');
+  if (!body) return;
+  body.appendChild(wrapper);
+  // Lock background scroll while the chart is fullscreen, mirroring
+  // the legacy handler's `document.body.style.overflow = 'hidden'`
+  // contract. The shared-modal does NOT enforce body-overflow lock
+  // (some modals want scrollable background — e.g. crew quick editor).
+  try { document.body.style.overflow = 'hidden'; } catch (_) {}
+  // Phase 51 PR-N13: MutationObserver rescue pattern.
+  // globalCloseSharedModal sets `data-open="false"` synchronously to
+  // start the 320ms fade-out, before the overlay is removed from the
+  // DOM 320ms later. The observer catches that ONE attribute-flip and
+  // moves the wrapper BACK to its resting home so the chart DOM is
+  // not garbage-collected with the overlay. attributeFilter limits
+  // notifications to ONLY data-open mutations (the overlay has no
+  // other attribute mutations we'd care about — z-index, class, etc.
+  // are set at mount and not mutated during life).
+  try {
+    const observer = new MutationObserver(function () {
+      if (overlay.getAttribute('data-open') === 'false') {
+        try {
+          if (wrapper.parentNode === body && home) home.appendChild(wrapper);
+        } catch (_) { /* non-fatal — chart stays in body if home is gone */ }
+        try { document.body.style.overflow = ''; } catch (_) {}
+        observer.disconnect();
+      }
+    });
+    observer.observe(overlay, { attributes: true, attributeFilter: ['data-open'] });
+  } catch (_) { /* MutationObserver unavailable (very old browser) — fallback no-op */ }
+}
 
-  const isOpening = overlay.classList.contains('hidden');
-  if (isOpening) {
-    body.appendChild(content);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.getElementById('sky-timeline-card-id').querySelector('.details-content').appendChild(content);
-    overlay.classList.add('hidden');
-    document.body.style.overflow = '';
+function globalToggleSkyTimelineFullScreen() {
+  // Phase 51 PR-N13: legacy toggle unified through mountFullscreenChart.
+  // The static #sky-timeline-fullscreen-overlay div was deleted from
+  // Dialog.html; the chart wrapper lives at #sky-timeline-content-injection
+  // and rests inside #sky-timeline-card-id .details-content.
+  const content = document.getElementById('sky-timeline-content-injection');
+  if (!content) return;
+  // If a previous fullscreen session left this wrapper inside the body
+  // of a still-mounted smc- overlay, route through globalCloseTopmostModal
+  // instead of opening a stale second overlay.
+  if (content.parentNode && content.parentNode.classList.contains('smc-body')) {
+    if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
+    return;
   }
+  mountFullscreenChart({
+    smcId: 'smc-sky-timeline-fullscreen',
+    icon: '🌌',
+    title: 'Sky Timeline'
+  }, content);
 }
 window.globalToggleSkyTimelineFullScreen = globalToggleSkyTimelineFullScreen;
 
 function globalToggleTrendsFullScreen() {
-  const overlay = document.getElementById('trends-fullscreen-overlay');
-  const body = document.getElementById('fullscreen-trends-body');
+  // Phase 51 PR-N13: legacy toggle unified through mountFullscreenChart.
+  // The static #trends-fullscreen-overlay div was deleted from Dialog.html;
+  // the chart wrapper lives at #trends-content-injection and rests inside
+  // #trends-card-id .details-content.
   const content = document.getElementById('trends-content-injection');
-  if (!overlay || !body || !content) return;
-
-  const isOpening = overlay.classList.contains('hidden');
-  if (isOpening) {
-    body.appendChild(content);
-    overlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.getElementById('trends-card-id').querySelector('.details-content').appendChild(content);
-    overlay.classList.add('hidden');
-    document.body.style.overflow = '';
+  if (!content) return;
+  if (content.parentNode && content.parentNode.classList.contains('smc-body')) {
+    if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
+    return;
   }
+  mountFullscreenChart({
+    smcId: 'smc-trends-fullscreen',
+    icon: '📈',
+    title: 'Weather Trends'
+  }, content);
 }
 window.globalToggleTrendsFullScreen = globalToggleTrendsFullScreen;
+
+// Phase 51 PR-N13: per-type fullscreen config for the temperature/rain/wind
+// graphs under the trends panel. The SituationReportView.mjs emits each
+// chart inside a `&lt;div class="graph-clickable-wrapper" data-graph-type="X"
+// onclick="globalToggleIndividualGraphFullScreen(event, 'X')">`. Those
+// onclick strings were dangling references to a function that was NEVER
+// DEFINED in any non-public source file — clicking the chart threw
+// ReferenceError and silently failed (the console showed the error but
+// the user saw nothing). This block lands the definition + migration
+// in one pass so the 3 dead buttons become live shared-modal fullscreen
+// buttons. Public/index.html (mirrored build output) will gain the
+// function automatically via the next build:legacy run.
+const FULLSCREEN_GRAPH_CONFIG = {
+  temperature: { smcId: 'smc-graph-temperature-fullscreen', icon: '🌡️', title: 'Temperature Trends' },
+  rain:        { smcId: 'smc-graph-rain-fullscreen',        icon: '🌧️', title: 'Rain Probability Trends' },
+  wind:        { smcId: 'smc-graph-wind-fullscreen',        icon: '🚩', title: 'Wind Speed Trends' }
+};
+function globalToggleIndividualGraphFullScreen(event, type) {
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+  if (event && typeof event.preventDefault === 'function') event.preventDefault();
+  const cfg = FULLSCREEN_GRAPH_CONFIG[type];
+  if (!cfg) {
+    console.warn('[fullscreen-chart] Unknown graph type:', type);
+    return;
+  }
+  // Inline onclick handlers set event.currentTarget to the binding
+  // element (the .graph-clickable-wrapper). Fall back to a DOM query
+  // by data-graph-type if invoked programmatically without an event.
+  const wrapper = (event && event.currentTarget instanceof Element)
+    ? event.currentTarget
+    : document.querySelector('.graph-clickable-wrapper[data-graph-type="' + type + '"]');
+  if (!wrapper) return;
+  mountFullscreenChart(cfg, wrapper);
+}
+window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullScreen;
 
 /**
  * Handles modal launching with a loading state.
@@ -29953,8 +30139,7 @@ window.globalOpenPackedGearOverview = globalOpenPackedGearOverview;
         if (btn) {
           btn.innerText = originalText;
           btn.disabled = false;
-        }
-        if (typeof globalCloseWebAppModal === 'function') globalCloseWebAppModal();
+        }          if (typeof globalCloseTopmostModal === 'function') globalCloseTopmostModal();
         window.globalHandleGlobalError && window.globalHandleGlobalError(err);
       });
   }
@@ -37173,17 +37358,97 @@ window.process = process;
     // read-only status display.
 
     function globalStartImportFlow() {
-      const modal = document.getElementById('import-progress-modal');
-      const bar = document.getElementById('import-progress-bar');
-      const msg = document.getElementById('import-progress-message');
-      const closeBtn = document.getElementById('import-close-btn');
+      // Phase 51 PR-N13: full migration from a static `&lt;div id="import-progress-modal"
+      // class="modal-overlay hidden">` overlay to the canonical shared-modal
+      // subsystem. Three deliberate design points vs the v1 implementation:
+      //
+      //   1. The bar/msg/closeBtn subtree is FRESH on every open. The closed-
+      //      then-reopened cycle creates a new overlay + new DOM children,
+      //      so any capture at the outer scope would point at detached nodes
+      //      after a close. Instead, the polling closure RE-QUERIES the
+      //      overlay subtree on each tick via `overlay.querySelector('#…')`.
+      //      The first-tick captures (right after mount) and the polling
+      //      captures are independent; once the overlay is mounted, the
+      //      subtree ids are stable for the lifetime of that mount.
+      //
+      //   2. The polling interval is cleaned up TWO ways for defense in depth:
+      //      (a) percent === 100 / -1 clearInterval themselves at the natural
+      //          completion boundary (the v1 contract);
+      //      (b) a `parentNode === null` check at the top of each tick
+      //          short-circuits polling if the overlay was torn down (X
+      //          button, Escape, backdrop-click) BEFORE natural completion.
+      //          Without this guard, a Cancel-during-import would silently
+      //          fire RPCs against a detached DOM tree at 600ms intervals
+      //          until the natural completion (the v1 contract didn't have
+      //          this risk because the static overlay stayed mounted — the
+      //          bar/msg updates were no-ops on detached nodes but the
+      //          RPC was always network-spent).
+      //      Both paths converge on clearInterval so a re-open doesn't
+      //      leak orphan pollers.
+      //
+      //   3. The close button is bound ONCE at mount time via addEventListener
+      //      rather than an inline onclick. Inline onclick on a stripped
+      //      substring would need either the static `#import-progress-modal`
+      //      div (gone) or a `globalCloseSharedModal('smc-import-progress')`
+      //      reference that's set later; either way an inline string would
+      //      need hardcoding the modal id in HTML. Wiring at mount keeps
+      //      the markup declarative (no inline handlers, matches the
+      //      data-action="close-modal" pattern the shared-modal already
+      //      delegates). When the close button becomes visible at the end
+      //      of the import (percent === 100 / -1), the listener is already
+      //      attached.
+      //
+      // The bodyHtml is byte-equivalent to the v1 markup minus the wrapping
+      // `.modal-overlay.hidden` chrome (now provided by the shared-modal
+      // subsystem) and the close button's inline onclick (replaced by the
+      // mount-time listener). The start-of-import visual state ("Starting
+      // import...") is set via direct DOM writes AFTER mount, matching v1's
+      // "Initializing..." reset pattern.
+      const bodyHtml = `
+        <div style="text-align: center; padding: 4px 0 0 0;">
+          <div id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">Initializing...</div>
+          <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
+            <div id="import-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;"></div>
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button id="import-close-btn" class="hidden" style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
+          </div>
+        </div>
+      `;
 
-      if (!modal || !bar || !msg || !closeBtn) return;
+      if (typeof globalShowSharedModal !== 'function') return; // Lean-fallback: silent no-op if module failed
+      // Close any prior smc-import-progress overlay first (idempotent re-open:
+      // shared-modal core's `prior.remove()` does this automatically, but a
+      // stale in-flight import's interval would race the new mount without
+      // an explicit close. Cheap clean-up.)
+      try {
+        if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal('smc-import-progress');
+      } catch (_) { /* none mounted yet — fine */ }
 
-      modal.classList.remove('hidden');
-      bar.style.width = '0%';
-      msg.innerText = 'Starting import...';
-      closeBtn.classList.add('hidden');
+      const overlay = globalShowSharedModal({
+        id: 'smc-import-progress',
+        icon: '📥',
+        title: 'SYNCING GEAR SYSTEM',
+        bodyHtml: bodyHtml,
+        fullscreen: false
+      });
+      if (!overlay) return;
+
+      // Wire the close handler once. The button starts hidden so click
+      // can't fire until percent === 100 / -1 reveals it; the listener
+      // is attached now so no race is possible.
+      const closeBtn = overlay.querySelector('#import-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          if (typeof globalCloseSharedModal === 'function') {
+            globalCloseSharedModal('smc-import-progress');
+          }
+        });
+      }
+      // Reset to "Starting import..." state (matches v1 — the bodyHtml
+      // template renders "Initializing..." placeholder).
+      const msgStart = overlay.querySelector('#import-progress-message');
+      if (msgStart) msgStart.innerText = 'Starting import...';
 
       // Trigger server-side import
       window.API.rpc('importFromExcelFallback')
@@ -37191,35 +37456,86 @@ window.process = process;
           console.log('Import started on server:', res);
         })
         .catch(err => {
-          msg.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${(err && err.message) || err}</span>`;
-          closeBtn.classList.remove('hidden');
+          const m = overlay.querySelector('#import-progress-message');
+          const c = overlay.querySelector('#import-close-btn');
+          if (m) m.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${(err && err.message) || err}</span>`;
+          if (c) c.classList.remove('hidden');
         });
 
+      // Phase 51 PR-N13: MutationObserver cleanup pattern. The shared-modal
+      // close flow (`globalCloseSharedModal`) sets `data-open="false"`
+      // SYNCHRONOUSLY to start the 320ms opacity-only fade-out, then
+      // detach the overlay from the DOM after the fade. A naive cleanup
+      // guard (`if (!overlay.parentNode)`) inside the interval tick
+      // catches only the post-removal window — during the 320ms fade
+      // window the parentNode is still truthy, so the interval keeps
+      // firing RPCs against a fading (opacity:0) overlay. The owner (who
+      // dismissed) sees no visible harm but the server keeps polling.
+      // The MutationObserver fires SYNCHRONOUSLY on the attribute flip,
+      // clearing the interval the instant the user closes — same pattern
+      // proven by `mountFullscreenChart` in Client_Environment_UI.html
+      // for the 5 fullscreen chart overlays migrated in the previous PR.
+      // Defense-in-depth: `parentNode` check stays as a fallback for the
+      // MutationObserver-less case (very old browser) AND for the
+      // post-removal window between the 320ms fade and the next tick.
+      let intervalId = null;
+      let cleared = false;
+      const clearPoller = function () {
+        if (cleared) return;
+        cleared = true;
+        if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      };
+      try {
+        const closeObserver = new MutationObserver(function () {
+          if (overlay.getAttribute('data-open') === 'false') {
+            clearPoller();
+            closeObserver.disconnect();
+          }
+        });
+        closeObserver.observe(overlay, { attributes: true, attributeFilter: ['data-open'] });
+      } catch (_) { /* MutationObserver unavailable — fall back to parentNode guard */ }
+
       // Start polling progress
-      let intervalId = setInterval(() => {
+      intervalId = setInterval(() => {
+        // Defense-in-depth cleanup (also catches post-320ms-removal ticks
+        // where the observer-based cleanup already fired and disconnected).
+        if (!overlay.parentNode) {
+          clearPoller();
+          return;
+        }
         window.API.rpc('getImportProgress')
           .then(status => {
             if (!status) return;
             if (status.percent !== undefined) {
-              bar.style.width = status.percent + '%';
-              msg.innerText = status.message || 'Processing...';
+              // Re-query each tick so close-then-reopen (which produces a
+              // fresh overlay subtree) doesn't reuse detached refs. The
+              // outer `overlay` ref is the original mount; if it's
+              // detached, the guard above catches it. If a NEW overlay was
+              // mounted at the same id (rare race), we still target the
+              // closed-then-reopened subtree via `topDoc.getElementById`
+              // — the original mount's ref is no longer relevant.
+              const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+              const liveOverlay = topDoc.getElementById('smc-import-progress') || overlay;
+              const barNow = liveOverlay.querySelector('#import-progress-bar');
+              const msgNow = liveOverlay.querySelector('#import-progress-message');
+              const closeNow = liveOverlay.querySelector('#import-close-btn');
+              if (barNow) barNow.style.width = status.percent + '%';
+              if (msgNow) msgNow.innerText = status.message || 'Processing...';
 
               if (status.percent === 100) {
                 clearInterval(intervalId);
-                closeBtn.classList.remove('hidden');
+                if (closeNow) closeNow.classList.remove('hidden');
                 // Phase 12: removed `window.globalRefreshExcelStatus()` —
                 // the read-only status display it triggered was retired
-                // alongside the `getExcelSyncStatus` RPC. The import
-                // completed successfully; just trigger the mission
-                // refresh to load the new gear list.
-                // If we are on dashboard or plan view, trigger refresh to load new gear list
+                // alongside the `getExcelSyncStatus` RPC. Just trigger the
+                // mission refresh to load the new gear list.
                 if (typeof window.globalRefreshMissionData === 'function') {
                   window.globalRefreshMissionData();
                 }
               } else if (status.percent === -1) {
                 clearInterval(intervalId);
-                msg.innerHTML = `<span style="color: #e74c3c;">${status.message}</span>`;
-                closeBtn.classList.remove('hidden');
+                if (msgNow) msgNow.innerHTML = `<span style="color: #e74c3c;">${status.message}</span>`;
+                if (closeNow) closeNow.classList.remove('hidden');
               }
             }
           })
