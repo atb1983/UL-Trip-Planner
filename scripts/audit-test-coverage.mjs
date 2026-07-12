@@ -39,7 +39,7 @@
  *   - Built bundles (`public/{index,landing,modals,environment,\n *     logic-tuner,import-dialog}.html`) ARE skipped because they're
  *     vite-emitted from the source HTML — the audit is about authored
  *     source files, and testing bundles is meaningless.
- *   - Vite-external mirrors (`Config.mjs`, `Theme.mjs`, `PluginsPresenter.js`
+ *   - Vite-external mirrors (`src/utils/Config.mjs`, `src/utils/Theme.mjs`, `src/presenters/PluginsPresenter.js`
  *     at root) skipped — `public/<basename>` is the canonical at runtime
  *     per `vite.config.mjs external:` and the root copy is the build-time
  *     mirror (see also `scripts/refresh-public-mirror`, Phase 8i).

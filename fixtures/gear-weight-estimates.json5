@@ -12,7 +12,7 @@
 //  AppGlobals.getSettingsData) read via `config-accessor.mjs → getGearEstimates()`
 //  which dual-mode reads `window.GEAR_WEIGHT_ESTIMATES` (browser) or
 //  `server/config-loader.mjs` (Node). Phase 6a §2.3 retired the prior
-//  hand-maintained `Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror —
+//  hand-maintained `src/utils/Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror —
 //  the JSON5 alone is the canonical source.
 //
 //  ────────────────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@
     ],
     weightUnit: "kilograms",
     matchStrategy: "case-insensitive substring (longest-key-first)",
-    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES hard-coded in Config.js; the Config.mjs mirror is RETIRED in Phase 6a §2.3 — see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break.",
+    behaviourParity: "1.0.0  byte-for-byte equivalent to the pre-refactor APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES hard-coded in Config.js; the src/utils/Config.mjs mirror is RETIRED in Phase 6a §2.3 — see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break.",
   },
 
   // ─── Clothing — Layer 1 (Thermal / Base) ────────────────────────────────

@@ -31,16 +31,16 @@ import path from 'node:path';
 const ROOT = process.cwd();
 
 const SOURCE_FILES = [
-  'Component_AllGearManager.html',
-  'Component_GearEditDialog.html',
-  'Component_LastAdventure.html',
-  'Component_LogicTuner/Component_LogicTuner.html',
-  'Component_Preferences.html',
-  'GearLogicManagerComponent.mjs',
-  'Client_Journal.html',
-  'Onboarding/Client_Onboarding.html',
-  'Client_ResultDisplay.html',
-  'Onboarding/Onboarding_Welcome.html',
+  'src/components/AllGearManager.html',
+  'src/components/GearEditDialog.html',
+  'src/components/LastAdventure.html',
+  'src/components/logicTuner/logicTuner.html',
+  'src/components/Preferences.html',
+  'src/components/GearLogicManagerComponent.mjs',
+  'src/views/JournalView.html',
+  'src/onboarding/Client_Onboarding.html',
+  'src/views/ResultDisplayView.html',
+  'src/onboarding/Onboarding_Welcome.html',
 ];
 
 // ─── Migration mapping ──────────────────────────────────────────────

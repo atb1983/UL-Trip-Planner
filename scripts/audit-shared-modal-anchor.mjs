@@ -117,7 +117,7 @@ const CHECKS = [
     phase: 'Phase 90 NAMING IMPROVEMENTS',
   },
   {
-    label: 'id="mission-progress-bar" (Phase 90 NEW FILE: MissionResultsStepper.html — post-mission stepper)',
+    label: 'id="mission-progress-bar" (Phase 90 NEW FILE: src/components/MissionResultsStepper.html — post-mission stepper)',
     pattern: 'id="mission-progress-bar"',
     mode: 'present',
     phase: 'Phase 90 NAMING IMPROVEMENTS',

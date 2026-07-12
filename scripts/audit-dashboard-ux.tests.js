@@ -186,7 +186,7 @@ test('CHECK 1 FAIL: <div class="custom-tooltip" ...> WITHOUT data-i18n (the regr
 
 test('CHECK 1 PASS: 6 tooltips all with data-i18n (mirrors Onboarding_Home.html)', () => {
   // Faithful 1:1 mirror of the 6 .custom-tooltip divs in
-  // Onboarding/Onboarding_Home.html — the audit must accept all 6.
+  // src/onboarding/Onboarding_Home.html — the audit must accept all 6.
   const html = `
     <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet">Home location not set.</div>
     <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection">Checking connection…</div>

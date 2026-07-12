@@ -19,7 +19,7 @@
  *                         the existing test suite)
  *
  * Uses the in-house `SimpleTester` to match the style of
- * WeatherProcessingService.tests.js + api.service.tests.js — no external test
+ * src/services/WeatherProcessingService.tests.js + api.service.tests.js — no external test
  * framework dependency.
  */
 
@@ -32,7 +32,7 @@ const vm = require('vm');
 const PROJECT_ROOT = __dirname;
 const ADVICE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'advice-content.json5');
 const ADVICE_JS_LEGACY_PATH = path.join(PROJECT_ROOT, 'advice-content.js');
-const WARNING_SERVICE_PATH = path.join(PROJECT_ROOT, 'WarningService.mjs');
+const WARNING_SERVICE_PATH = path.join(PROJECT_ROOT, 'src/services/WarningService.mjs');
 const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─

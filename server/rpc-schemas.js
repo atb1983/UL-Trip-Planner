@@ -226,7 +226,7 @@ const rpcSchemas = {
   // ── imports sidecar (verified loose-shape methods + permissive) ─────
   // Phase 12: removed `getExcelSyncStatus`. The legacy read-only
   // status display in the System Options menu (the
-  // "excel-status-display" span in Component_SystemOptions.html)
+  // "excel-status-display" span in src/components/SystemOptions.html)
   // was removed alongside its RPC method. The import flow itself
   // (importFromExcelFallback + getImportProgress) is RETAINED — the
   // user-facing "Sync from Excel" flow is unrelated to the read-only
@@ -247,7 +247,7 @@ const rpcSchemas = {
   getGearData: permissive,
 
   // Phase 25 PR-N — fetchNearbyLocations (OSM Overpass backend). Called by
-  // Dialog_SavedLocation.html:1658 → `srv.rpc('fetchNearbyLocations', lat,
+  // src/views/DialogSavedLocation.html:1658 → `srv.rpc('fetchNearbyLocations', lat,
   // lon, false, radius, categoryFilter)` (the Discovery scan, a.k.a.
   // "Explore Nearby"). Signature: (lat:number, lon:number,
   // forceRefresh:boolean, radius:number, categoryFilter?: 'all'|'nature'|

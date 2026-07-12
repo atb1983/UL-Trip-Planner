@@ -13,7 +13,7 @@
  *   3. `config-accessor.mjs` exports `getGearEstimates()` which is the new
  *      canonical accessor — Phase 6a §2.3 P-data break retires the
  *      hand-maintained
- *      `Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror.
+ *      `src/utils/Config.mjs#APP_CONSTANTS.GEAR_WEIGHT_ESTIMATES` mirror.
  *   4. The accessor runtime returns the JSON5 values cleanly when invoked
  *      in a Node test context (no `window` global), pinning that the new
  *      accessor does NOT silently degrade after the mirror deletion.
@@ -26,7 +26,7 @@
  *                         addition to the existing test suite)
  *
  * Uses the in-house `SimpleTester` to match the style of
- * advice-content.tests.js + WeatherProcessingService.tests.js +
+ * advice-content.tests.js + src/services/WeatherProcessingService.tests.js +
  * api.service.tests.js — no external test framework dependency.
  */
 
@@ -207,7 +207,7 @@ async function runTests() {
   });
 
   // ─── 7. config-accessor runtime (no-window Node path) ─────────────────────
-  // Phase 6a §2.3 closeout: with the Config.mjs mirror RETIRED, the only
+  // Phase 6a §2.3 closeout: with the src/utils/Config.mjs mirror RETIRED, the only
   // path for Node consumers to read gear weights is via config-accessor.mjs.
   // This test pins that getGearEstimates() returns the JSON5 values cleanly
   // when invoked in a Node test context (no `window` global). Failure here

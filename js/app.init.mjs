@@ -8,7 +8,7 @@
  * ── Phase 1C: ESM migration ─────────────────────────────────────────
  * This is the third .js → .mjs migration. Previously it was
  * `js/app.init.js` (classic-script, loaded via `<script src>` in
- * Trip_MainView.html). The file has no Node-side consumers and no
+ * src/views/TripMainView.html). The file has no Node-side consumers and no
  * test file (it's a browser-only side-effect module), so the migration
  * is minimal: convert to ESM, add `export const AppInit`, and load
  * the file as `<script type="module" src="js/app.init.mjs">`.

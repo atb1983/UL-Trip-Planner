@@ -3,7 +3,7 @@
  *
  * The full standalone API-key modal that used to live here is gone — API
  * key entry has been folded into the Preferences hub's "API Keys" section
- * (Component_Preferences.html, renderApiKeyCard).
+ * (src/components/Preferences.html, renderApiKeyCard).
  *
  * This file remains so the dozens of inline
  *   onclick="...window.ApiKeyManager.showModal()..."

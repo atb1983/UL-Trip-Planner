@@ -1,0 +1,269 @@
+<style>
+  /* ── Theme tokens ────────────────────────────────────────────────────────      These mirror the design language from src/auth/Login.html so the loader feels
+     like a continuation of the same brand. The values are intentionally
+     duplicated rather than imported — this component is also rendered      when the user navigates to the landing page, where src/auth/Login.html's
+     :root variables may not be in scope. */
+  #loader {
+    --ld-bg: hsl(210, 10%, 8%);
+    --ld-card: rgba(15, 22, 36, 0.7);
+    --ld-border: hsla(210, 12%, 35%, 0.55);
+    --ld-border-strong: hsla(210, 12%, 50%, 0.75);
+    --ld-text: hsl(0, 0%, 96%);
+    --ld-text-secondary: hsl(210, 10%, 65%);
+    --ld-text-muted: hsl(210, 8%, 50%);
+    --ld-accent: hsl(210, 80%, 60%);
+    --ld-accent-strong: hsl(210, 85%, 50%);
+    --ld-grad-text: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #2ecc71 100%);
+    --ld-grad-btn: linear-gradient(135deg, var(--ld-accent) 0%, var(--ld-accent-strong) 100%);
+    --ld-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --ld-font-display: 'Outfit', 'Inter', sans-serif;
+  }
+
+  /* Loader fade-out: when .hidden is added the overlay cross-fades rather
+     than snapping to display:none, eliminating the dark-frame gap between
+     the loader leaving and the dashboard painting. The display:flex !important
+     override keeps the element laid-out during the fade so opacity actually
+     transitions (display:none would short-circuit it). pointer-events:none
+     keeps a fading loader from intercepting clicks meant for the dashboard.
+     Phase 105 PR-N — the fade is now a "nicer" multi-property transition:
+     (1) 0.5s linear → 0.6s cubic-bezier(0.4, 0, 0.2, 1) (Material's standard
+         easing — gentler than `ease` which front-loads the motion),
+     (2) opacity + visibility (the OLD set) → opacity + visibility + transform
+         + backdrop-filter (the NEW set). Adding transform + backdrop-filter to
+         the transition list means they animate in lockstep with the opacity
+         ramp instead of snapping at frame 0,
+     (3) .hidden state adds `transform: scale(1.02)` so the loader
+         "exhales" outward as it fades (subtle zoom — the dashboard is
+         "coming toward" the user as the loader retreats),
+     (4) .hidden state also dissolves `backdrop-filter: blur(10px)` → `blur(0px)`
+         so the dashboard sharpens into focus as the loader fades. Without
+         this, the dashboard stays blurred for the entire fade (the loader's
+         backdrop-filter sits on top of the dashboard and persists until the
+         element is removed from layout). */
+  .loader-overlay {
+    transition:
+      opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .loader-overlay.hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    display: flex !important;
+    pointer-events: none;
+    transform: scale(1.02);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+
+  /* View-reveal: pairs with globalRevealAfterLoader to give the freshly
+     revealed destination a polished "settle" effect as the loader fades.
+     A subtle opacity + blur unblur sells the cross-fade between the two
+     layers — without it the dashboard snaps in fully formed and the
+     transition reads as a hard cut despite the loader's opacity ramp.
+     The class is opt-in (added by the helper, not the destination) and
+     auto-stripped after the animation, so future step navigations (which
+     use .setup-step's tabFadeIn) are unaffected. The !important on
+     before the loader starts to fade. The reveal animation (previously
+     `.view-reveal-anim` + `@keyframes view-reveal` here) was removed:
+     it ran in parallel with the loader fade and produced a perceptible
+     dark-frame gap because the keyframes ended ~150ms after the
+     loader's fade-out. Snapping the destination view to full opacity
+     makes the loader-fade act as a clean reveal underneath it. */
+
+  /* Loader panel — full-bleed, no solid colour so the page's animated
+     background (set elsewhere) shines through, but blurred to suggest a
+     distinct layer. Font and palette match the login so the visual
+     language is continuous. */
+  #loader {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    background: radial-gradient(circle at 20% 20%, hsla(220, 50%, 18%, 0.55) 0%, transparent 55%),
+      radial-gradient(circle at 80% 80%, hsla(200, 50%, 16%, 0.45) 0%, transparent 55%);
+    color: var(--ld-text);
+    font-family: var(--ld-font-body);
+  }
+
+  /* Brand mark — the same gradient rounded square + pulsing glow as the
+     login page's brand-logo. Reuses the same animation names so they
+     don't collide. */
+  .loader-brand {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--ld-accent) 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 32px rgba(52, 152, 219, 0.45);
+    margin-bottom: 24px;
+    position: relative;
+  }
+  .loader-brand::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 24px;
+    background: radial-gradient(circle, rgba(52, 152, 219, 0.4) 0%, transparent 70%);
+    z-index: -1;
+    animation: loader-logo-pulse 4.5s ease-in-out infinite;
+  }
+  .loader-brand .loader-brand-icon {
+    width: 32px;
+    height: 32px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+  }
+  @keyframes loader-logo-pulse {
+    0%, 100% { opacity: 0.55; transform: scale(1); }
+    50% { opacity: 0.95; transform: scale(1.08); }
+  }
+
+  /* Spinner — the global .spinner-ring already paints the multi-colour
+     ring. We tighten its size + margin here so the loader stack is
+     visually balanced. */
+  #loader .spinner-ring {
+    width: 44px;
+    height: 44px;
+    border-width: 2.5px;
+    margin: 0 auto 22px;
+  }
+
+  /* Progress bar — keep the existing element but restyle the track and
+     fill to match the login's gradient language. The fill uses the same
+     tri-stop gradient as the login's headline span so progress feels
+     celebratory as it nears 100%. */
+  #main-loader-progress {
+    width: 0%;
+    height: 100%;
+    background: var(--ld-grad-text);
+    border-radius: 10px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+    position: relative;
+  }
+  #main-loader-progress::after {
+    /* Subtle highlight band that sweeps across the fill as it grows —
+       gives a "loading" sheen without being noisy. */
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 30%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.25) 50%, transparent 100%);
+    border-radius: 0 10px 10px 0;
+    opacity: 0.7;
+  }
+
+  /* Headline + sub — Outfit for the headline, Inter for the sub, with
+     the same tracking and weight as the login's form title. */
+  #loader-message {
+    font-family: var(--ld-font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--ld-text);
+    text-transform: uppercase;
+    letter-spacing: 2.5px;
+    margin-bottom: 8px;
+    animation: pulse 2.5s infinite ease-in-out;
+  }
+  #loader-sub-message {
+    font-family: var(--ld-font-body);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ld-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.85;
+  }
+
+  /* Tip card — glass card consistent with the login's form-card style. */
+  #loader-tip-container {
+    background: var(--ld-card);
+    border: 1px solid var(--ld-border);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  #loader-tip-container > div:first-child {
+    color: var(--ld-accent) !important;
+    opacity: 0.9;
+  }
+  #loader-random-tip {
+    color: var(--ld-text) !important;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Honour reduced-motion preference. */
+  @media (prefers-reduced-motion: reduce) {
+    .loader-brand::after,
+    #loader-message,
+    #main-loader-progress::after {
+      animation: none !important;
+    }
+    /* Phase 105 PR-N — disable the loader's multi-property
+       decorative motion (transform scale + backdrop-filter
+       dissolve) for reduce-motion users. The opacity fade
+       still plays (the .loader-overlay transition for opacity
+       is required for the loader to actually leave the screen),
+       but the scale + blur dissolve are killed. Keeping the
+       backdrop-filter at its resting blur(10px) value (via
+       !important) means the dashboard stays at its painted blur
+       level — no dissolve to sharp during the fade. Both
+       `.loader-overlay` AND `.loader-overlay.hidden` are targeted
+       because the latter has higher specificity (2 classes vs 1)
+       and would otherwise override the plain .loader-overlay
+       rule. `#loader` is targeted too because the #loader
+       selector (id) has the highest specificity in the cascade
+       and could also override the class rules. */
+    .loader-overlay,
+    .loader-overlay.hidden,
+    #loader {
+      transform: none !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
+    }
+  }
+</style>
+
+<div id="loader" class="loader-overlay hidden">
+  <div class="loader-content" style="display: flex; flex-direction: column; align-items: center; text-align: center;">
+    <!-- Brand mark — sits above the spinner as a focal anchor. The icon
+         is a generic mountain glyph because we can't be sure the logo
+         asset is loaded yet during the very first paint. -->
+    <div class="loader-brand" aria-hidden="true">
+      <svg class="loader-brand-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 20h18L14 8l-4 7-3-4-4 9z" fill="rgba(255,255,255,0.95)" />
+        <circle cx="17" cy="6" r="1.6" fill="rgba(255,213,79,0.95)" />
+      </svg>
+    </div>
+
+    <div class="spinner-ring"></div>
+
+    <!-- Main System Progress -->
+    <div style="width: 240px; height: 4px; background: rgba(255,255,255,0.06); border-radius: 10px; margin: 0 auto 22px; overflow: hidden; border: 1px solid var(--ld-border);">
+      <div id="main-loader-progress"></div>
+    </div>
+
+    <div id="loader-message">Preparing Adventure</div>
+    <div id="loader-sub-message">Calibrating Details &amp; Forecasts</div>
+
+    <div id="loader-tip-container" style="margin-top: 36px; padding: 18px 22px; max-width: 320px; margin-left: auto; margin-right: auto; transition: all 0.5s ease;">
+      <div style="font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px;">
+        Adventure Insights
+      </div>
+      <div id="loader-random-tip" style="min-height: 40px; transition: opacity 0.4s ease;"></div>
+    </div>
+  </div>
+</div>

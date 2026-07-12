@@ -1,0 +1,456 @@
+<script>
+  /**
+   * src/components/PluginsManager.html
+   * Catalog source-of-truth for the plugin registry. The legacy standalone
+   * plugin modal that used to live here has been retired now that the
+   * Preferences hub (src/components/Preferences.html) hosts plugins directly:
+   *   - Toggle behaviour lives in renderPluginsPanel / wirePreferenceHandlers.
+   *   - Tier enforcement lives in renderPluginCard (isUserPro guard).
+   *   - API key entry lives in renderApiKeyCard (Inputs + validation).
+   *
+   * What remains in this file:
+   *   - `pluginList` + `pluginKeysMap` — shown via window.globalGetPluginCatalog()
+   *     and window.globalGetPluginKeysMap() so the Preferences hub doesn't
+   *     duplicate the source-of-truth.
+   *   - *_PLUGIN_IDS constants — used by globalApplyPlugins.
+   *   - globalGetUserTier / globalSetUserTierPersist — tier state.
+   *   - globalSyncUserPreferences — pulls plugin_* flags from the server.
+   *   - globalApplyPlugins — visibility toggle for every UI element driven
+   *     by plugin_* flags. Still called from many places (boot, save).
+   */
+
+  const pluginKeysMap = {
+    weather: {
+      keyName: 'openweather',
+      displayName: 'OpenWeather API Key',
+      signUpUrl: 'https://openweathermap.org/api'
+    },
+    celestial: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    lunar: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    sky: {
+      keyName: 'nasa',
+      displayName: 'NASA API Key',
+      signUpUrl: 'https://api.nasa.gov'
+    },
+    geolocation: {
+      keyName: 'ipgeolocation',
+      displayName: 'IP Geolocation API Key',
+      signUpUrl: 'https://ipgeolocation.io'
+    },
+    map: {
+      keyName: 'openrouteservice',
+      displayName: 'OpenRouteService API Key',
+      signUpUrl: 'https://openrouteservice.org/dev/#/signup'
+    },
+    journal: {
+      keyName: 'unsplash',
+      displayName: 'Unsplash API Key',
+      signUpUrl: 'https://unsplash.com/developers'
+    }
+  };
+
+  /**
+   * Single source of truth for the plugin catalog.
+   * `location` controls where each plugin surfaces in the Preferences hub:
+   *   - 'plugin' → falls under Basic or Pro subsection (default-on / default-on-for-pro)
+   *   - 'settings' → rendered in the Preferences section (Ultralight / History)
+   */
+  const pluginList = [
+    { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
+    { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
+    { id: 'map', label: 'In-App Map', icon: '🗺️', desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.', isCard: true, tier: 'pro', location: 'plugin', category: 'Location Services' },
+    { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'activities', label: 'Activities Customisation', icon: '🏃‍♂️', desc: 'Configure active sports, customise visible activities, and toggle individual selection options.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'sponsorslideshow', label: 'Sponsor Slideshow', icon: '💎', desc: 'Display a floating slideshow of sponsored gear recommendations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+
+    // Settings-only entries — these always render under the Preferences
+    // section's History card, not under the plugin subsections.
+    // Ultralight was promoted to a Pro plugin (location: 'plugin') so it
+    // renders in the Pro Plugins subsection and is hidden for Basic users.
+    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
+    { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
+  ];
+
+  const BASIC_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
+  const PRO_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
+  const SETTINGS_PLUGIN_IDS = pluginList.filter(p => p.location === 'settings').map(p => p.id);
+  const ALL_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+
+  /** Reads the user tier from localStorage. Defaults to 'basic'. */
+  window.globalGetUserTier = function () {
+    const t = localStorage.getItem('user_tier');
+    return t === 'pro' ? 'pro' : 'basic';
+  };
+
+  window.globalSetUserTierPersist = function (tier) {
+    const safe = tier === 'pro' ? 'pro' : 'basic';
+    localStorage.setItem('user_tier', safe);
+    window.currentUserTier = safe;
+  };
+
+  function globalSyncUserPreferences() {
+    fetch('/api/auth/preferences')
+      .then(res => res.json())
+      .then(data => {
+        if (data.preferences) {
+          Object.keys(data.preferences).forEach(key => {
+            localStorage.setItem(key, data.preferences[key]);
+          });
+          if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
+        }
+      })
+      .catch(err => console.error("Failed to sync preferences:", err));
+  }
+  window.globalSyncUserPreferences = globalSyncUserPreferences;
+
+  function globalApplyPlugins() {
+    const celestial = localStorage.getItem('plugin_celestial') !== 'false';
+    const lunar = localStorage.getItem('plugin_lunar') !== 'false';
+    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    const trends = localStorage.getItem('plugin_trends') !== 'false';
+    const insights = localStorage.getItem('plugin_insights') !== 'false';
+    const pitch = localStorage.getItem('plugin_pitch') !== 'false';
+    const sky = localStorage.getItem('plugin_sky') !== 'false';
+    const tips = localStorage.getItem('plugin_tips') !== 'false';
+    const locations = localStorage.getItem('plugin_locations') !== 'false';
+    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
+    const mock = localStorage.getItem('plugin_mock') !== 'false';
+    const history = localStorage.getItem('plugin_history') !== 'false';
+    const weather = localStorage.getItem('plugin_weather') !== 'false';
+    const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
+    const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
+    const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
+    const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const activitiesPlugin = localStorage.getItem('plugin_activities') !== 'false';
+    const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
+    const ultralight = localStorage.getItem('plugin_ultralight') !== 'false';
+    const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
+    const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
+    const sponsorslideshow = localStorage.getItem('plugin_sponsorslideshow') !== 'false';
+
+    // For basic users: enforce that no pro plugin is operational, even if
+    // the localStorage flag is stale (e.g. carried over from a previous
+    // pro-mode session).
+    const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+    const userIsPro = tier === 'pro';
+
+    // Phase 55: target the menu body inside the open `#smc-system-menu`
+    // shared-modal subtree. The static `.menu-list` selector no longer
+    // resolves because the menu markup is inside `<template
+    // id="system-menu-body">` (src/components/SystemOptions.html) — it only
+    // resolves after `globalShowSharedModal` clones it into the live
+    // DOM. When the menu is closed (common — the function fires on
+    // boot, on preference save, etc., independent of menu state), the
+    // lookup returns null and the entire menuVisibility block is a
+    // no-op. The next open will read the latest plugin_* flags via
+    // the canonical call site in `src/controllers/ModalsController.html:globalToggleGlobalMenu`
+    // which invokes `globalApplyPlugins()` synchronously before mount.
+    const openMenu = document.getElementById('smc-system-menu');
+    const menuList = openMenu ? openMenu.querySelector('.menu-list') : null;
+    if (menuList) {
+      const astroBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('astro'));
+      if (astroBtn) astroBtn.style.display = (celestial && userIsPro) ? 'flex' : 'none';
+
+      const lunarBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('lunar'));
+      if (lunarBtn) lunarBtn.style.display = (lunar && userIsPro) ? 'flex' : 'none';
+
+      const envSec = openMenu.querySelector('#menu-environment-section');
+      if (envSec) {
+        envSec.style.display = (userIsPro && (celestial || lunar)) ? 'block' : 'none';
+      }
+
+      const updateMenuSectionVisibility = (sectionId) => {
+        const section = openMenu.querySelector('#' + sectionId);
+        if (!section) return;
+        const buttons = section.querySelectorAll('button');
+        const hasVisible = Array.from(buttons).some(btn => btn.style.display !== 'none');
+        section.style.display = hasVisible ? 'block' : 'none';
+      };
+
+      const locationsBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('bucketList'));
+      if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
+
+      const logicBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('logicManager'));
+      if (logicBtn) logicBtn.style.display = (logicManager && userIsPro) ? 'flex' : 'none';
+
+      const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
+      if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
+
+      // Map menu-item visibility driven by the plugin_map preference toggle.
+      // Mirrors the logicManager / allGearManager pattern: hide when the
+      // user has toggled the In-App Map plugin off. Pro gate is enforced
+      // inside globalOpenMapView() (per src/components/MapView.html); this
+      // entry only handles the explicit user-opt-out case so the menu
+      // reflects the same on/off state the prefs dialog shows.
+      const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+      const mapBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('globalHandleMapMenuAction'));
+      if (mapBtn) mapBtn.style.display = mapEnabled ? 'flex' : 'none';
+
+      updateMenuSectionVisibility('menu-planner-section');
+      updateMenuSectionVisibility('menu-inventory-section');
+      updateMenuSectionVisibility('menu-environment-section');
+    }
+
+    const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
+    if (inspCard) {
+      const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
+      parentCard.style.display = (inspiration && userIsPro) ? 'block' : 'none';
+    }
+
+    const actOpts = document.getElementById('activity-opts');
+    const actLabel = actOpts ? actOpts.previousElementSibling : null;
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesEnabled = activitiesPlugin && userIsPro;
+    let showActivitiesSection = false;
+
+    const actSelect = document.getElementById('act-in');
+    if (actSelect && activitiesEnabled) {
+      activities.forEach(act => {
+        const isEnabled = localStorage.getItem(`activity_${act.label}`) !== 'false';
+        if (isEnabled) showActivitiesSection = true;
+        const opt = Array.from(actSelect.options).find(o => o.value === act.planningLabel);
+        if (opt) opt.disabled = !isEnabled;
+      });
+
+      if (actSelect.selectedOptions[0]?.disabled) {
+        const firstEnabled = Array.from(actSelect.options).find(o => !o.disabled);
+        if (firstEnabled) {
+          actSelect.value = firstEnabled.value;
+          if (typeof globalSetActivity === 'function') globalSetActivity(firstEnabled.value);
+        }
+      }
+    }
+
+    if (actOpts) actOpts.style.display = (showActivitiesSection && activitiesEnabled) ? 'grid' : 'none';
+    if (actLabel && actLabel.tagName === 'LABEL') actLabel.style.display = (showActivitiesSection && activitiesEnabled) ? 'block' : 'none';
+
+    const teamLabel = document.getElementById('adventure-team-label');
+    const teamRow = document.getElementById('adventure-team-row');
+    const adventureTeamEnabled = adventureTeam && userIsPro;
+    if (teamLabel) teamLabel.style.display = adventureTeamEnabled ? 'block' : 'none';
+    if (teamRow) teamRow.style.display = adventureTeamEnabled ? 'flex' : 'none';
+
+    if (!adventureTeamEnabled) {
+      const dogComingCheckbox = document.getElementById('dog-coming');
+      if (dogComingCheckbox && dogComingCheckbox.checked) {
+        dogComingCheckbox.checked = false;
+        if (typeof globalSetDogComing === 'function') {
+          globalSetDogComing(false);
+        }
+      }
+    }
+
+    const nutritionCard = document.getElementById('nutrition-card');
+    if (nutritionCard) nutritionCard.style.display = nutrition ? 'block' : 'none';
+    const nutritionGroup = document.querySelector('.nutrition-hydration-group');
+    if (nutritionGroup) nutritionGroup.style.display = nutrition ? 'block' : 'none';
+
+    const insightsCard = document.getElementById('insight-card-placeholder') || document.getElementById('insight-card-id');
+    if (insightsCard) insightsCard.style.display = insights ? 'block' : 'none';
+
+    const trendsCard = document.getElementById('environmental-trends-card-placeholder') || document.getElementById('trends-card-id');
+    if (trendsCard) trendsCard.style.display = (trends && weather) ? 'block' : 'none';
+
+    const pitchCard = document.getElementById('pitch-assistant-card-placeholder') || document.getElementById('pitch-assistant-card-id');
+    if (pitchCard) pitchCard.style.display = (pitch && userIsPro) ? 'block' : 'none';
+
+    const skyCard = document.getElementById('sky-timeline-card-placeholder') || document.getElementById('sky-timeline-card-id');
+    if (skyCard) skyCard.style.display = (sky && userIsPro) ? 'block' : 'none';
+
+    const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
+    if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+
+    const weatherCard = document.getElementById('weather-card-placeholder') || document.getElementById('weather-card-id');
+    if (weatherCard) weatherCard.style.display = weather ? 'block' : 'none';
+
+    const savedLocationsCard = document.getElementById('dashboard-saved-locations-card');
+    if (savedLocationsCard) savedLocationsCard.style.display = locations ? 'flex' : 'none';
+
+    const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
+    if (mgmtGrid) {
+      // Dashboard-management grid mirrors the action buttons above:
+      // single column at the parent's max-width so the two tiles
+      // stack vertically and align with `#btn-new-trip` and
+      // `#dashboard-history-btn`. src/onboarding/Onboarding_Home.html owns the
+      // canonical sizing, so the gap/padding inline writes below
+      // are intentionally omitted to avoid duplicate knobs — the
+      // gridTemplateColumns/maxWidth pair acts as a pre-paint
+      // safety net so we don't flash the legacy 1fr 1fr layout.
+      mgmtGrid.style.display = 'grid';
+      mgmtGrid.style.gridTemplateColumns = '1fr';
+      mgmtGrid.style.maxWidth = '480px';
+    }
+
+    const step1Btn = document.getElementById('step1-saved-locations-btn');
+    if (step1Btn) {
+      step1Btn.style.display = locations ? 'flex' : 'none';
+    }
+
+    const pwGroup = document.getElementById('gear-manager-pw-sync-group');
+    if (pwGroup) {
+      pwGroup.style.display = packwizard ? 'block' : 'none';
+    }
+
+    const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
+    const mockEnabled = mock && userIsPro;
+
+    const liveOptBtn = document.querySelector('#forecast-opts [data-value="live"]');
+    if (liveOptBtn) liveOptBtn.style.display = weatherEnabled ? '' : 'none';
+    const liveSelectOpt = document.querySelector('#logic-in option[value="live"]');
+    if (liveSelectOpt) liveSelectOpt.disabled = !weatherEnabled;
+
+    const mockOptBtn = document.querySelector('#forecast-opts [data-value="mock"]');
+    if (mockOptBtn) mockOptBtn.style.display = mockEnabled ? '' : 'none';
+    const mockSelectOpt = document.querySelector('#logic-in option[value="mock"]');
+    if (mockSelectOpt) mockSelectOpt.disabled = !mockEnabled;
+
+    const logicIn = document.getElementById('logic-in');
+    if (logicIn) {
+      if (logicIn.value === 'mock' && !mockEnabled) {
+        logicIn.value = 'live';
+        if (typeof globalSetForecastSource === 'function') {
+          globalSetForecastSource('live');
+        }
+      } else if (logicIn.value === 'live' && !weatherEnabled) {
+        logicIn.value = 'mock';
+        if (typeof globalSetForecastSource === 'function') {
+          globalSetForecastSource('mock');
+        }
+      }
+    }
+
+    const forecastOpts = document.getElementById('forecast-opts');
+    const forecastLabel = forecastOpts ? forecastOpts.previousElementSibling : null;
+    const showForecastSection = weatherEnabled || mockEnabled;
+    if (forecastOpts) forecastOpts.style.display = showForecastSection ? 'grid' : 'none';
+    if (forecastLabel && forecastLabel.textContent === 'Forecast Source') {
+      forecastLabel.style.display = showForecastSection ? 'block' : 'none';
+    }
+
+    const dashboardHistoryBtn = document.getElementById('dashboard-history-btn');
+    if (dashboardHistoryBtn) {
+      if (history) {
+        dashboardHistoryBtn.style.display = '';
+      } else {
+        dashboardHistoryBtn.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    const recentLocations = document.getElementById('recent-locations');
+    if (recentLocations) {
+      if (!history) {
+        recentLocations.classList.add('hidden');
+        recentLocations.innerHTML = '';
+      }
+    }
+
+    const loadoutCard = document.getElementById('loadout-system-card');
+    if (loadoutCard) {
+      loadoutCard.style.display = ultralight ? '' : 'none';
+    }
+    if (!ultralight) {
+      const sleepModeIn = document.getElementById('sleep-mode-in');
+      if (sleepModeIn && sleepModeIn.value === 'ultralight') {
+        sleepModeIn.value = 'comfort';
+        localStorage.setItem('preferred_sleep_mode', 'comfort');
+        document.querySelectorAll('#loadout-system-opts .option-opt').forEach(opt => {
+          opt.classList.toggle('active', opt.getAttribute('data-value') === 'comfort');
+        });
+      }
+    }
+
+    const statsCard = document.getElementById('mgmt-stats-card');
+    if (statsCard) {
+      statsCard.style.display = (lifetime && userIsPro) ? 'inline-flex' : 'none';
+    }
+
+    const featuredCard = document.getElementById('dashboard-featured-card');
+    if (featuredCard) {
+      if (!lastAdventure) {
+        featuredCard.style.display = 'none';
+        featuredCard.classList.add('hidden');
+        featuredCard.innerHTML = '';
+      } else {
+        // Re-enabling the plugin clears any prior dismiss so the card reappears.
+        try { localStorage.removeItem('lastAdventureDismissed'); } catch (e) {}
+        featuredCard.classList.remove('hidden');
+        if (typeof window.globalRefreshDashboardExtras === 'function') {
+          window.globalRefreshDashboardExtras();
+        }
+      }
+    }
+
+    const ssWidget = document.getElementById('sponsor-slideshow-widget');
+    if (ssWidget) {
+      ssWidget.style.display = sponsorslideshow ? '' : 'none';
+      if (!sponsorslideshow) {
+        ssWidget.classList.remove('is-mobile-expanded');
+        if (window.SponsorSlideshow && typeof window.SponsorSlideshow.pause === 'function') {
+          window.SponsorSlideshow.pause();
+        }
+      } else {
+        if (window.SponsorSlideshow && typeof window.SponsorSlideshow.resume === 'function') {
+          window.SponsorSlideshow.resume();
+        }
+      }
+    }
+  }
+  window.globalApplyPlugins = globalApplyPlugins;
+  // Phase 13.5 — re-evaluate plugin demo state after visibility toggles.
+  // PluginKeyAvailability computes from `window.currentPluginsApiKeys`
+  // (refreshed on Preferences save) and `localStorage[map_*]`, so a
+  // single call after each globalApplyPlugins covers all the brief-time
+  // toggles without per-card event wiring. Safe to call before the
+  // helper exists — guarded with a typeof check.
+  if (typeof window.PluginKeyAvailability !== 'undefined' && typeof window.PluginKeyAvailability.refresh === 'function') {
+    window.PluginKeyAvailability.refresh();
+  }
+
+  /**
+   * Catalog exposure — read by src/components/Preferences.html via
+   * window.globalGetPluginCatalog() / window.globalGetPluginKeysMap().
+   * `location: 'settings'` entries (Ultralight / History) are filtered out
+   * here because they already live in the Preferences section under a
+   * different idiom and shouldn't be re-rendered as plugin toggles.
+   */
+  window.globalGetPluginCatalog = function () {
+    return pluginList.filter(p => p.location !== 'settings');
+  };
+  window.globalGetPluginKeysMap = function () {
+    return pluginKeysMap;
+  };
+
+  /**
+   * Full catalog exposure — same as globalGetPluginCatalog but includes
+   * `location: 'settings'` entries (Ultralight / History). Read by the
+   * welcome dialog's preset-info popover so the user can see the
+   * always-on plugins alongside the tier-gated ones.
+   */
+  window.globalGetAllPlugins = function () {
+    return pluginList.slice();
+  };
+</script>

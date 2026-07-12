@@ -4,10 +4,10 @@
 //
 //  This file is the single source of truth for every "random Unsplash URL"
 //  used in the planner. The 5 prior hard-coded blocks across
-//  Config.mjs / Global_Core.html / Component_Inspiration.html were:
-//    • Config.mjs's APP_URLS.ASSETS.WEATHER_RAIN/CLEAR/CLOUDS/FOG/DEFAULT
-//    • Global_Core.html's window.ADVENTURE_IMAGES (8 hero URLs)
-//    • Component_Inspiration.html's FALLBACK_IMAGES (2 URLs) +
+//  src/utils/Config.mjs / src/utils/GlobalCore.html / src/components/Inspiration.html were:
+//    • src/utils/Config.mjs's APP_URLS.ASSETS.WEATHER_RAIN/CLEAR/CLOUDS/FOG/DEFAULT
+//    • src/utils/GlobalCore.html's window.ADVENTURE_IMAGES (8 hero URLs)
+//    • src/components/Inspiration.html's FALLBACK_IMAGES (2 URLs) +
 //      newMoonImgs (3) + fullMoonImgs (3) + quarterMoonImgs (3) +
 //      magicImg (1) + seasonImgs (4 season keys)
 //
@@ -19,7 +19,7 @@
 //  WHAT TO TUNE HERE
 //  -----------------
 //    • weatherBackgrounds.rain / clear / clouds / fog / default — the
-//      hero overlay URLs used by Global_Core.html:globalGetWeatherBackground.
+//      hero overlay URLs used by src/utils/GlobalCore.html:globalGetWeatherBackground.
 //      Change a URL, run `node server/build-html.js`, reload — done.
 //    • adventures[] — the 8 hero URLs for the inspiration card's
 //      random-pick pool. `label` is a freeform description (1-80 chars)
@@ -27,7 +27,7 @@
 //      flat-URL array drops it.
 //    • inspiration.fallbacks / newMoon / fullMoon / quarterMoon /
 //      magicHour / seasons — the sub-pools consumed by
-//      Component_Inspiration.html's handleAllData inspiration-card
+//      src/components/Inspiration.html's handleAllData inspiration-card
 //      generator. Editing any entry here propagates to the rendered
 //      card on next refresh.
 //
@@ -40,12 +40,12 @@
     description: "Single source of truth for all Unsplash CDN URLs used across the planner (browser-only).",
     schemaVersion: "0.1.0",
     consumedBy: [
-      "Global_Core.html:globalGetWeatherBackground",
-      "Global_Core.html (window.ADVENTURE_IMAGES via build-pipeline derivation)",
-      "Component_Inspiration.html (handleAllData inspiration pools)",
+      "src/utils/GlobalCore.html:globalGetWeatherBackground",
+      "src/utils/GlobalCore.html (window.ADVENTURE_IMAGES via build-pipeline derivation)",
+      "src/components/Inspiration.html (handleAllData inspiration pools)",
     ],
     seeAlso: "fixtures/curated-locations.json5 — sibling fixture for location metadata (lat/lon/img)",
-    behaviourParity: "1.0.0 byte-for-byte equivalent to pre-extraction inline URLs sourced from Config.mjs / Global_Core.html / Component_Inspiration.html.",
+    behaviourParity: "1.0.0 byte-for-byte equivalent to pre-extraction inline URLs sourced from src/utils/Config.mjs / src/utils/GlobalCore.html / src/components/Inspiration.html.",
   },
 
   // ── WEATHER BACKGROUNDS ─────────────────────────────────────────────────
@@ -84,7 +84,7 @@
   ],
 
   // ── INSPIRATION IMAGERY ─────────────────────────────────────────────────
-  // Sub-pools consumed by Component_Inspiration.html's `globalGenerateInspiration`
+  // Sub-pools consumed by src/components/Inspiration.html's `globalGenerateInspiration`
   // strategy A-F (Celestial / Moon / Rural / Frontier / Activity / Tip /
   // Photography random-pick generators). Each sub-array is consumed
   // independently via a `urls[Math.floor(Math.random() * urls.length)]`.

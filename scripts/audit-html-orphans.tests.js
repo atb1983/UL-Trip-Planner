@@ -227,7 +227,7 @@ test('REGRESSION: __space-4__const id = ... after </script> MUST be caught', () 
 // literal outside any open script is just text (NOT a real close).
 // This eliminates false-positives from JSDoc / JS-line-comments that
 // mention `<script>` for documentation purposes (the canonical example
-// is Client_Modals.html's FragmentLoader JSDoc which says
+// is src/controllers/ModalsController.html's FragmentLoader JSDoc which says
 // `re-executes its inline <script> tags` 8+ times — those used to
 // inflate the opens count from 5 to 15).
 test('inScript-state: <script> literal in JSDoc inside script body NOT counted as extra open', () => {
@@ -262,15 +262,15 @@ test('inScript-state: stacked self-contained ESM modules report balanced', () =>
 });
 
 // -----------------------------------------------------------------------
-// 14. inScript state tracking — real Client_Modals.html shape
+// 14. inScript state tracking — real src/controllers/ModalsController.html shape
 // -----------------------------------------------------------------------
-// Faithfully mirrors Client_Modals.html's structure: 2 ESM module imports
+// Faithfully mirrors src/controllers/ModalsController.html's structure: 2 ESM module imports
 // (each a self-contained open+close), then 1 inline script body containing
 // 8+ `<script>` literal mentions in JSDoc. The 8+ JSDoc mentions must
 // NOT inflate the opens count. Total expected: 3 opens, 3 closes (the
 // 2 ESM modules and the inline block). The inline block's </script> at
 // the end is the 3rd close.
-test('inScript-state: Client_Modals.html shape (ESMs + inline block with JSDoc <script> mentions)', () => {
+test('inScript-state: src/controllers/ModalsController.html shape (ESMs + inline block with JSDoc <script> mentions)', () => {
   const html =
     '<!-- intro comment mentioning <script>x</script> in docs -->\n' +
     '<script type="module" src="/js/focus-trap.mjs"></script>\n' +

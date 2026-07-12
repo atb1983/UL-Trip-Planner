@@ -2,7 +2,7 @@
  * Unit tests for the `API.rpc` wrapper in `js/api.service.js`.
  *
  * The wrapper is the modern async/await replacement for the
- * `google.script.run` polyfill in `Global_Core.html`. These tests pin down
+ * `google.script.run` polyfill in `src/utils/GlobalCore.html`. These tests pin down
  * the contract that the migration phases (Phase 1+, per the per-file
  * migration plan) will rely on:
  *
@@ -29,7 +29,7 @@
  *              npm test
  *
  * Uses an inline `SimpleTester` to match the style of
- * MissionWindowServiceTests.js — no external test framework dependency.
+ * src/services/MissionWindowServiceTests.js — no external test framework dependency.
  */
 
 'use strict';
@@ -47,7 +47,7 @@ let API_BASE_URL;
 
 // ─────────────────────────────────────────────────────────────────────────
 // SimpleTester — minimal no-deps test runner. Mirrors the style of
-// MissionWindowServiceTests.js so we don't pull in jest/vitest/node:test
+// src/services/MissionWindowServiceTests.js so we don't pull in jest/vitest/node:test
 // just for this. Each test mutates `globalThis.fetch` and restores it.
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -603,9 +603,9 @@ async function runTests() {
   await tester.group('API.rpc — Phase 13.4 sessionStorage flag name pinned', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
     t.assert(src.includes('apiKeyDismissed_ipgeolocation'),
-      `Global_Core.html references the literal flag 'apiKeyDismissed_ipgeolocation' (used by runIpGeolocationFallbackGate)`);
+      `src/utils/GlobalCore.html references the literal flag 'apiKeyDismissed_ipgeolocation' (used by runIpGeolocationFallbackGate)`);
     t.assert(src.includes("sessionStorage.getItem('apiKeyDismissed_ipgeolocation')") ||
              src.includes('sessionStorage.getItem("apiKeyDismissed_ipgeolocation")'),
       'gate reads the flag on entry — pinned by literal-token scan');
@@ -624,9 +624,9 @@ async function runTests() {
   await tester.group('API.rpc — Phase 13.6 regex-only coord validation pinned', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
     t.assert(src.includes('Phase 13.6'),
-      `Global_Core.html carries the literal Phase 13.6 marker (regex-only coord fast-path)`);
+      `src/utils/GlobalCore.html carries the literal Phase 13.6 marker (regex-only coord fast-path)`);
     // The fast-path is signalled by calling globalParseLocationInput
     // *before* API.rpc('validateLocation', ...) inside the validate
     // button handler. We pin both halves so the fast-path can't be
@@ -701,13 +701,13 @@ async function runTests() {
   // Phase 13.6 fast-path depends on. A regex-literal pin alone doesn't
   // catch a refactor that renames `type → kind`, adds a new shape field,
   // or accidentally loosens the separator. This vm-sandbox test loads
-  // the literal function from Global_Core.html and exercises the
+  // the literal function from src/utils/GlobalCore.html and exercises the
   // behaviour the fast-path relies on (no fetch, no window, no DOM).
   await tester.group('API.rpc — Phase 13.6 globalParseLocationInput contract', async (t) => {
     const fs = require('fs');
     const path = require('path');
     const vm = require('vm');
-    const src = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
 
     // Robust extraction: anchor on the single fixed
     // `window.globalParseLocationInput = globalParseLocationInput;`
@@ -718,7 +718,7 @@ async function runTests() {
     // fragility bug the previous review caught.
     const exposedIdx = src.indexOf('window.globalParseLocationInput = globalParseLocationInput');
     t.assert(exposedIdx !== -1,
-      'globalParseLocationInput literal is exposed to window in Global_Core.html — anchor line present');
+      'globalParseLocationInput literal is exposed to window in src/utils/GlobalCore.html — anchor line present');
     let depth = 0;
     let fnStart = -1;
     // Walk backwards from the exposedIdx until we find `function globalParseLocationInput(`
@@ -804,11 +804,11 @@ async function runTests() {
   // assertion so a regression's surface is loud, not buried):
   //
   //   A. PluginKeyAvailability API surface includes getBadgeClickHandler
-  //      so the PluginsPresenter.js yellow chip can share routing without
+  //      so the src/presenters/PluginsPresenter.js yellow chip can share routing without
   //      re-implementing it.
   //   B. The CSS in plugin-demo-badge-styles uses cursor:pointer
   //      (was cursor:help) so the badge announces its click affordance.
-  //   C. Component_Preferences.html renderPluginCard renamed the
+  //   C. src/components/Preferences.html renderPluginCard renamed the
   //      isKeyLocked variable to isKeyMissing, and the new contract
   //      REMOVES the switch-locked behaviour for key-missing plugins
   //      (only isProLocked still locks the switch).
@@ -838,14 +838,14 @@ async function runTests() {
   await tester.group('API.rpc — Phase 13.7 clickable DEMO badges + unlocked plugin toggles', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const commSrc = fs.readFileSync(path.join(__dirname, '..', 'Global_Core.html'), 'utf8');
-    const prefSrc = fs.readFileSync(path.join(__dirname, '..', 'Component_Preferences.html'), 'utf8');
-    const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'PluginsPresenter.js'), 'utf8');
+    const commSrc = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
+    const prefSrc = fs.readFileSync(path.join(__dirname, '..', 'src/components/Preferences.html'), 'utf8');
+    const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'src/presenters/PluginsPresenter.js'), 'utf8');
 
     // A. PluginKeyAvailability exposes getBadgeClickHandler.
     const gbhIdx = commSrc.indexOf('function getBadgeClickHandler()');
     t.assert(gbhIdx !== -1,
-      'Phase 13.7 marker: Global_Core.html defines function getBadgeClickHandler()');
+      'Phase 13.7 marker: src/utils/GlobalCore.html defines function getBadgeClickHandler()');
     // Phase 13.7 review fix — the assistant dropped the `window.getBadgeClickHandler =`
     // export and kept only the IIFE return-object export, so PluginsPresenter
     // reaches it via `window.PluginKeyAvailability.getBadgeClickHandler()`.
@@ -900,12 +900,12 @@ async function runTests() {
     t.assert(refreshIdx !== -1 && refreshSrc.includes('data-plugin-card'),
       'Phase 13.7: refresh() walks [data-plugin-card] elements (Preferences tiles) — so key toggles repaint in both the dashboard and the open dialog');
 
-    // D. Component_Preferences.html — the hard-lock is removed and the
+    // D. src/components/Preferences.html — the hard-lock is removed and the
     // rename token chain (`isKeyMissing`) is present.
     t.assert(prefSrc.includes('isKeyMissing'),
       'Phase 13.7: renderPluginCard tracks key-missing state via isKeyMissing (semantic rename)');
     t.assert(!prefSrc.includes('isKeyLocked'),
-      'Phase 13.7: the old isKeyLocked guard token is fully removed from Component_Preferences.html');
+      'Phase 13.7: the old isKeyLocked guard token is fully removed from src/components/Preferences.html');
     // The switch-locked math now keys off isProLocked ALONE.
     t.assert(prefSrc.includes('const switchLocked = isProLocked;') &&
              !prefSrc.includes('const switchLocked = isProLocked || isKey'),
@@ -929,10 +929,10 @@ async function runTests() {
     //    flag empty event handler attributes).
     t.assert(presenterSrc.includes('window.PluginKeyAvailability.getBadgeClickHandler') &&
              presenterSrc.includes('cursor: pointer'),
-      'Phase 13.7: PluginsPresenter.js DEMO chip wires PluginKeyAvailability.getBadgeClickHandler() with cursor:pointer');
+      'Phase 13.7: src/presenters/PluginsPresenter.js DEMO chip wires PluginKeyAvailability.getBadgeClickHandler() with cursor:pointer');
     t.assert(presenterSrc.includes('const onclickAttr = badgeClickHandler') &&
              presenterSrc.includes('onclick="${badgeClickHandler}"'),
-      'Phase 13.7: PluginsPresenter.js predicates the onclick HTML attribute (omits `onclick=""` when the handler is unavailable)');
+      'Phase 13.7: src/presenters/PluginsPresenter.js predicates the onclick HTML attribute (omits `onclick=""` when the handler is unavailable)');
 
     // F. Phase 13.7 OFF\u2192ON toast confirmation uses LIVE
     //    computeStatus, NOT a cached data attribute. Pin both halves:
@@ -967,7 +967,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 13.8 Last Adventure card active-trip override', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const cms = fs.readFileSync(path.join(__dirname, '..', 'Onboarding', 'Client_Onboarding.html'), 'utf8');
+    const cms = fs.readFileSync(path.join(__dirname, '..', 'src', 'onboarding', 'Client_Onboarding.html'), 'utf8');
 
     // Locate the globalRefreshDashboardExtras function. Slice generously
     // (4500 chars) to cover the comment header + the new isHiddenByDismiss
@@ -1061,7 +1061,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 Pack List Optimizer custom-state removed', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const glm = fs.readFileSync(path.join(__dirname, '..', 'GearLogicManagerComponent.mjs'), 'utf8');
+    const glm = fs.readFileSync(path.join(__dirname, '..', 'src/components/GearLogicManagerComponent.mjs'), 'utf8');
 
     // A. The chip element is GONE from the rendered HTML. The
     // earlier replacement kept a hidden placeholder span
@@ -1169,7 +1169,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 parse guard for Phase-14-touched files', async (t) => {
     // SCOPE: Narrow to ONLY the files Phase 14 actually edited. The
     // earlier broad walk over every root .html produced 7 false-
-    // positives because inline scripts in Dialog.html / Auth/Login.html /
+    // positives because inline scripts in Dialog.html / src/auth/Login.html /
     // etc. contain template-literal HTML (e.g. `innerHTML =
     // '<button ...>'`) which `new Function()` interprets as the
     // less-than operator outside the template-literal context. Those
@@ -1185,7 +1185,7 @@ async function runTests() {
     //    only parses genuine JS (the .html file is server-concatenated
     //    into public/index.html, but the in-house harness parses the
     //    root .html directly).
-    const tunerSrc = fs.readFileSync(path.join(projectRoot, 'Component_LogicTuner/Component_LogicTuner.html'), 'utf8');
+    const tunerSrc = fs.readFileSync(path.join(projectRoot, 'src/components/logicTuner/logicTuner.html'), 'utf8');
     const tunerMatch = tunerSrc.match(/<script>([\s\S]*?)<\/script>/);
     if (tunerMatch) {
       const stripped = tunerMatch[1].replace(/<\?[^>]+>/g, 'null');
@@ -1197,7 +1197,7 @@ async function runTests() {
     } else {
       parseFailures.push('Component_LogicTuner.html (no <script> block found — file was emptied?)');
     }
-    // 2. GearLogicManagerComponent.mjs — the canonical gear-manager
+    // 2. src/components/GearLogicManagerComponent.mjs — the canonical gear-manager
     //    file (Phase 8b retired the .js mirror; this is the ESM
     //    canonical). `new Function()` cannot parse ESM `export` /
     //    `import` keywords, so we shell out to `node --check` which
@@ -1206,7 +1206,7 @@ async function runTests() {
     const { spawnSync } = require('child_process');
     const glmCheck = spawnSync(
       process.execPath,
-      ['--check', 'GearLogicManagerComponent.mjs'],
+      ['--check', 'src/components/GearLogicManagerComponent.mjs'],
       { cwd: projectRoot, encoding: 'utf8' }
     );
     if (glmCheck.status !== 0 || glmCheck.error) {
@@ -1215,7 +1215,7 @@ async function runTests() {
         : glmCheck.signal
           ? `signal ${glmCheck.signal}`
           : (glmCheck.stderr || glmCheck.stdout || '').trim() || `exit ${glmCheck.status}`;
-      parseFailures.push('GearLogicManagerComponent.mjs (parse error: ' + errMsg + ')');
+      parseFailures.push('src/components/GearLogicManagerComponent.mjs (parse error: ' + errMsg + ')');
     }
     t.assert(parseFailures.length === 0,
       'Phase-14-touched files parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
@@ -1231,7 +1231,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 14 orphan-code spot check (reset button injection)', async (t) => {
     const fs = require('fs');
     const path = require('path');
-    const tunerSrc = fs.readFileSync(path.join(__dirname, '..', 'Component_LogicTuner/Component_LogicTuner.html'), 'utf8');
+    const tunerSrc = fs.readFileSync(path.join(__dirname, '..', 'src/components/logicTuner/logicTuner.html'), 'utf8');
     t.assert(!tunerSrc.includes('btn-reset-hover'),
       'Component_LogicTuner.html contains NO btn-reset-hover injection — the reset button affordance is gone (Phase 14)');
     t.assert(!tunerSrc.includes("window.globalResetLogicRule('${key}')"),
@@ -1247,33 +1247,33 @@ async function runTests() {
   await tester.group('API.rpc — Phase 17 BulkActionsBar Quick Edit palette + divider contract', async (t) => {
     const fsBulk = require('fs');
     const pathBulk = require('path');
-    const bulkSrc = fsBulk.readFileSync(pathBulk.join(__dirname, '..', 'Component_BulkActionsBar.html'), 'utf8');
+    const bulkSrc = fsBulk.readFileSync(pathBulk.join(__dirname, '..', 'src/components/BulkActionsBar.html'), 'utf8');
 
     // Positive pin: Quick Edit trio uses blue-family background rgba.
     t.assert(
       bulkSrc.includes('rgba(52, 152, 219, 0.15)') &&
       bulkSrc.includes('rgba(41, 128, 185, 0.15)') &&
       bulkSrc.includes('rgba(93, 173, 226, 0.15)'),
-      'Component_BulkActionsBar.html Quick Edit trio (worn/cons/carry) uses a blue-family background palette'
+      'src/components/BulkActionsBar.html Quick Edit trio (worn/cons/carry) uses a blue-family background palette'
     );
 
     // Negative pin: old orange hue must NOT appear on bulk-cons.
     const oldOrangeOnCons = /bulk-btn\.bulk-cons\s*\{[^}]*rgba\(230,\s*126,\s*34/.test(bulkSrc);
     t.assert(!oldOrangeOnCons,
-      'Component_BulkActionsBar.html does NOT keep the old orange hue on bulk-cons — Quick Edit family is blue');
+      'src/components/BulkActionsBar.html does NOT keep the old orange hue on bulk-cons — Quick Edit family is blue');
 
     // Negative pin: old teal hue must NOT appear on bulk-carry.
     const oldTealOnCarry = /bulk-btn\.bulk-carry\s*\{[^}]*rgba\(26,\s*188,\s*156/.test(bulkSrc);
     t.assert(!oldTealOnCarry,
-      'Component_BulkActionsBar.html does NOT keep the old teal hue on bulk-carry — Quick Edit family is blue');
+      'src/components/BulkActionsBar.html does NOT keep the old teal hue on bulk-carry — Quick Edit family is blue');
 
     // Positive pin: divider is now 2px (NOT the old 1px) for clearer grouping.
     const dividerIsTwoPx = /bulk-divider\s*\{[^}]*width:\s*2px/.test(bulkSrc);
     t.assert(dividerIsTwoPx,
-      'Component_BulkActionsBar.html .bulk-divider is 2px wide — clarifies Quick Edit vs Edit group separation');    // Negative pin: old 1px divider must NOT appear.
+      'src/components/BulkActionsBar.html .bulk-divider is 2px wide — clarifies Quick Edit vs Edit group separation');    // Negative pin: old 1px divider must NOT appear.
     const dividerIsOnePx = /bulk-divider\s*\{[^}]*width:\s*1px/.test(bulkSrc);
     t.assert(!dividerIsOnePx,
-      'Component_BulkActionsBar.html does NOT keep the old 1px divider — too subtle for group separation'
+      'src/components/BulkActionsBar.html does NOT keep the old 1px divider — too subtle for group separation'
     );
 
     // Phase 17 (cont.) — fg-hue distinctness pins. Cycle-2 review
@@ -1307,39 +1307,39 @@ async function runTests() {
   await tester.group('API.rpc — Phase 18 Clothing Layout empty-layer warning + silhouette contract', async (t) => {
     const fsPrev = require('fs');
     const pathPrev = require('path');
-    const previewSrc = fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'Component_GearPreviewOverlay.html'), 'utf8');
+    const previewSrc = fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8');
 
     // Positive pin: .preview-hotspot.empty CSS state exists in the stylesheet
     // so unset hotspots render with dashed red ring + pulse animation.
     t.assert(
       /\.preview-hotspot\.empty\s*\{[^}]*stroke-dasharray/.test(previewSrc),
-      'Component_GearPreviewOverlay.html defines .preview-hotspot.empty with stroke-dasharray — dashed red ring for unset body parts'
+      'src/components/GearPreviewOverlay.html defines .preview-hotspot.empty with stroke-dasharray — dashed red ring for unset body parts'
     );
 
     // Positive pin: pulseEmpty keyframes are emitted so the empty layer pulses.
     t.assert(
       /@keyframes\s+pulseEmpty\s*\{/.test(previewSrc),
-      'Component_GearPreviewOverlay.html declares @keyframes pulseEmpty — empty hotspots visually pulse to draw user attention'
+      'src/components/GearPreviewOverlay.html declares @keyframes pulseEmpty — empty hotspots visually pulse to draw user attention'
     );
 
     // Positive pin: warning-marker class is declared and used.
     t.assert(
       /\.preview-warning-marker\s*\{/.test(previewSrc) && /preview-warning-marker/.test(previewSrc),
-      'Component_GearPreviewOverlay.html declares + applies .preview-warning-marker class for the ⚠ glyph'
+      'src/components/GearPreviewOverlay.html declares + applies .preview-warning-marker class for the ⚠ glyph'
     );
 
     // Positive pin: the updateSvgAndHotspots runtime toggle actively adds
     // .empty when gear[layer] is unset (so the badge pulls the CSS in).
     t.assert(
       /hs\.classList\.add\(['"]empty['"]\)/.test(previewSrc),
-      'Component_GearPreviewOverlay.html updateSvgAndHotspots adds .empty class to unset hotspots (gates the dashed-red CSS)'
+      'src/components/GearPreviewOverlay.html updateSvgAndHotspots adds .empty class to unset hotspots (gates the dashed-red CSS)'
     );
 
     // Positive pin: the warning glyph is appended via DOM/SVG api to the
     // hotspot's ownerSVGElement (must not use innerHTML to avoid XSS-style traps).
     t.assert(
       /createElementNS\(\s*['"]http:\/\/www\.w3\.org\/2000\/svg['"]\s*,\s*['"]text['"]\s*\)/.test(previewSrc),
-      'Component_GearPreviewOverlay.html appends the ⚠ glyph via createElementNS (safe DOM, not innerHTML)'
+      'src/components/GearPreviewOverlay.html appends the ⚠ glyph via createElementNS (safe DOM, not innerHTML)'
     );
 
     // Phase 18.2 — anatomical joint ellipses. The bike/run/hike human
@@ -1385,7 +1385,7 @@ async function runTests() {
     // grep can locate each change without manual archaeology.
     const phaseMarkerCount = (previewSrc.match(/Phase 18\.2/g) || []).length;
     t.assert(phaseMarkerCount >= 3,
-      `Phase 18.2 marker comment appears \u22653 times in Component_GearPreviewOverlay.html (one per activity variant); found ${phaseMarkerCount}`);
+      `Phase 18.2 marker comment appears \u22653 times in src/components/GearPreviewOverlay.html (one per activity variant); found ${phaseMarkerCount}`);
   });
 
   // 18b. Phase 18.3 — safer iframe-aware openLogicTunerModal lookup
@@ -1404,9 +1404,9 @@ async function runTests() {
     const path3 = require('path');
     const projRoot3 = path3.join(__dirname, '..');
     const sources = [
-      { rel: 'Component_GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
-      { rel: 'GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
-      { rel: 'Component_LogicTuner/Component_LogicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
+      { rel: 'src/components/GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
+      { rel: 'src/components/GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
+      { rel: 'src/components/logicTuner/logicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
     ];
 
     // Per-file positive pin: every source file carries the safer
@@ -1486,7 +1486,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 19 Item Pack Optimiser Tour migration', async (t) => {
     const fs19 = require('fs');
     const path19 = require('path');
-    const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'GearLogicManagerComponent.mjs'), 'utf8');
+    const glmSrc = fs19.readFileSync(path19.join(__dirname, '..', 'src/components/GearLogicManagerComponent.mjs'), 'utf8');
 
     // String-/comment-aware bracket helper shared with the Phase 18.4
     // group below. Walks forward from `openIdx` (which points at an
@@ -1624,7 +1624,7 @@ async function runTests() {
   await tester.group('API.rpc — Phase 18.4 warning-marker NaN guard + parse safety', async (t) => {
     const fs18 = require('fs');
     const path18 = require('path');
-    const previewSrc = fs18.readFileSync(path18.join(__dirname, '..', 'Component_GearPreviewOverlay.html'), 'utf8');
+    const previewSrc = fs18.readFileSync(path18.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8');
 
     // (a) tagName === 'circle' — explicit circle filter.
     t.assert(
@@ -1657,7 +1657,7 @@ async function runTests() {
     // (d) Migration marker — Phase 18.4 must carry a marker so future
     //     archaeologists can locate the change without grep archaeology.
     t.assert(/Phase 18\.4/.test(previewSrc),
-      'Component_GearPreviewOverlay.html carries at least one "Phase 18.4" marker comment');
+      'src/components/GearPreviewOverlay.html carries at least one "Phase 18.4" marker comment');
 
     // (e) Surface-pattern pin — only the EXACT bug-surface code shape
     //     `.setAttribute('x', String(parseFloat(hs.getAttribute('cx'))
@@ -1674,7 +1674,7 @@ async function runTests() {
     const allWarnSurfaceMatches = [...previewSrc.matchAll(warnSurfacePattern)];
     t.assert(
       allWarnSurfaceMatches.length === 1,
-      `Phase 18.4: bug-surface .setAttribute('x', String(parseFloat(cx)+9)) pattern appears EXACTLY once in Component_GearPreviewOverlay.html \u2014 the warning marker code (0 = missing warning glyph; >1 = regression re-introduced the unguarded path). Found ${allWarnSurfaceMatches.length}`
+      `Phase 18.4: bug-surface .setAttribute('x', String(parseFloat(cx)+9)) pattern appears EXACTLY once in src/components/GearPreviewOverlay.html \u2014 the warning marker code (0 = missing warning glyph; >1 = regression re-introduced the unguarded path). Found ${allWarnSurfaceMatches.length}`
     );
     if (allWarnSurfaceMatches.length >= 1) {
       const m = allWarnSurfaceMatches[0];
@@ -1690,18 +1690,18 @@ async function runTests() {
     //     Phase 14 guard (for Component_LogicTuner.html + GLM) was
     //     motivated by a partial-replacement regression that left an
     //     orphan `}` and blanked the page with no console signature.
-    //     Mirroring that pattern for Component_GearPreviewOverlay.html
+    //     Mirroring that pattern for src/components/GearPreviewOverlay.html
     //     catches the same failure mode here even before the user
     //     reports it. GAS template-injection tags `<? !?>` are stripped
     //     so the harness only validates genuine JS.
     const scriptMatches = previewSrc.match(/<script>([\s\S]*?)<\/script>/g) || [];
     t.assert(scriptMatches.length >= 1,
-      'Component_GearPreviewOverlay.html has at least one <script> block to parse-guard');
+      'src/components/GearPreviewOverlay.html has at least one <script> block to parse-guard');
     const parseFailures = [];
     scriptMatches.forEach((block, idx) => {
       const body = block.replace(/^<script>/, '').replace(/<\/script>$/, '');
       // The file's template tags are all regular <script> blocks; strip
-      // any GAS <? incl/expr ?> tags defensively. Component_GearPreviewOverlay.html
+      // any GAS <? incl/expr ?> tags defensively. src/components/GearPreviewOverlay.html
       // has none in practice, but the strip is harmless and keeps the
       // guard compatible with future include additions.
       const stripped = body.replace(/<\?[^>]+>/g, 'null');
@@ -1712,7 +1712,7 @@ async function runTests() {
       }
     });
     t.assert(parseFailures.length === 0,
-      'Component_GearPreviewOverlay.html <script> blocks parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
+      'src/components/GearPreviewOverlay.html <script> blocks parse cleanly (no orphan braces / invalid syntax). Failures: ' + JSON.stringify(parseFailures));
   });
 
   // 20. Phase 40 PR-N — Last Adventure isolation. Extracts the inline
@@ -1728,7 +1728,7 @@ async function runTests() {
   //   A. The new file exists and parses cleanly (the orphan-`}`-in-`new
   //      Function()` failure mode that hit Phase 14 + 18.4).
   //   B. Both globalRenderLastAdventure and globalDismissLastAdventure
-  //      are exposed on window (callers in Onboarding/Client_Onboarding.html +
+  //      are exposed on window (callers in src/onboarding/Client_Onboarding.html +
   //      Component_PluginsManager reach them via window.*).
   //   C. ALL 7 semantic element IDs are emitted (no orphan IDs that
   //      nothing references).
@@ -1745,37 +1745,37 @@ async function runTests() {
   //   G. The OLD `window.globalDismissLastAdventure = function () {…}`
   //      block is REMOVED from Client_MissionSetup.html (moved to the
   //      new component).
-  //   H. Onboarding/Onboarding_Home.html includes the new component via the
+  //   H. src/onboarding/Onboarding_Home.html includes the new component via the
   //      GAS-style include directive so the script is inlined into
   //      the build bundle.
   await tester.group('API.rpc — Phase 40 PR-N Last Adventure isolation + semantic IDs', async (t) => {
     const fs40 = require('fs');
     const path40 = require('path');
     const projectRoot40 = path40.join(__dirname, '..');
-    const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'Component_LastAdventure.html'), 'utf8');
-    const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'Onboarding', 'Client_Onboarding.html'), 'utf8');
-    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'Onboarding/Onboarding_Home.html'), 'utf8');
+    const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/components/LastAdventure.html'), 'utf8');
+    const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'src', 'onboarding', 'Client_Onboarding.html'), 'utf8');
+    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/onboarding/Onboarding_Home.html'), 'utf8');
 
     // A. File exists + parses cleanly.
     t.assert(compSrc.length > 0,
-      'Component_LastAdventure.html exists and is non-empty');
+      'src/components/LastAdventure.html exists and is non-empty');
     const compScriptMatch = compSrc.match(/<script>([\s\S]*?)<\/script>/);
     t.assert(compScriptMatch !== null,
-      'Component_LastAdventure.html has a <script> block to parse-guard');
+      'src/components/LastAdventure.html has a <script> block to parse-guard');
     if (compScriptMatch) {
       const stripped = compScriptMatch[1].replace(/<\?[^>]+>/g, 'null');
       let parseOk = true;
       let parseErr = null;
       try { new Function(stripped); } catch (e) { parseOk = false; parseErr = e.message; }
       t.assert(parseOk,
-        'Component_LastAdventure.html <script> block parses cleanly via new Function() — caught orphan-`}` regressions like Phase 14. Parse error: ' + (parseErr || 'none'));
+        'src/components/LastAdventure.html <script> block parses cleanly via new Function() — caught orphan-`}` regressions like Phase 14. Parse error: ' + (parseErr || 'none'));
     }
 
     // B. Both helpers exposed on window.
     t.assert(/window\.globalRenderLastAdventure\s*=\s*globalRenderLastAdventure/.test(compSrc),
-      'globalRenderLastAdventure is exposed on window inside Component_LastAdventure.html');
+      'globalRenderLastAdventure is exposed on window inside src/components/LastAdventure.html');
     t.assert(/window\.globalDismissLastAdventure\s*=\s*globalDismissLastAdventure/.test(compSrc),
-      'globalDismissLastAdventure is exposed on window inside Component_LastAdventure.html');
+      'globalDismissLastAdventure is exposed on window inside src/components/LastAdventure.html');
 
     // C. All 7 semantic IDs emitted in the rendered HTML.
     const requiredIds = [
@@ -1789,35 +1789,35 @@ async function runTests() {
     ];
     requiredIds.forEach(id => {
       t.assert(compSrc.includes(`id="${id}"`),
-        `Component_LastAdventure.html emits id="${id}" on the rendered card`);
+        `src/components/LastAdventure.html emits id="${id}" on the rendered card`);
     });
 
     // D. addEventListener is the wiring source — NO inline onclick on
     //    the card or dismiss button. The OLD `onclick="globalLoadLogEntry(0, event)"`
     //    and `onclick="event.stopPropagation(); …"` patterns are GONE.
     t.assert(/getElementById\(['"]last-adventure-card['"]\)[\s\S]{0,200}?addEventListener\(['"]click['"]/.test(compSrc),
-      'Component_LastAdventure.html wires the card click via addEventListener (not inline onclick)');
+      'src/components/LastAdventure.html wires the card click via addEventListener (not inline onclick)');
     // The dismiss button has THREE addEventListener calls (mouseenter,
     // mouseleave, click) and the regex must skip past the two hover
     // handlers to find the click handler. 800 chars covers the full
     // gap (measured at ~680 chars in the actual file).
     t.assert(/getElementById\(['"]last-adventure-dismiss-btn['"]\)[\s\S]{0,800}?addEventListener\(['"]click['"]/.test(compSrc),
-      'Component_LastAdventure.html wires the dismiss button click via addEventListener (not inline onclick)');
+      'src/components/LastAdventure.html wires the dismiss button click via addEventListener (not inline onclick)');
     // Negative pin: the OLD inline onclick patterns must NOT appear.
     t.assert(!/onclick=["']globalLoadLogEntry\(0,\s*event\)/.test(compSrc),
-      'Component_LastAdventure.html does NOT carry the OLD inline `onclick="globalLoadLogEntry(0, event)"` form');
+      'src/components/LastAdventure.html does NOT carry the OLD inline `onclick="globalLoadLogEntry(0, event)"` form');
     t.assert(!/onclick=["']event\.stopPropagation\(\); window\.globalDismissLastAdventure/.test(compSrc),
-      'Component_LastAdventure.html does NOT carry the OLD inline dismiss onclick (event.stopPropagation + globalDismissLastAdventure) form');
+      'src/components/LastAdventure.html does NOT carry the OLD inline dismiss onclick (event.stopPropagation + globalDismissLastAdventure) form');
     t.assert(!/onmouseover=/.test(compSrc),
-      'Component_LastAdventure.html does NOT use inline onmouseover — hover state is wired via addEventListener (CSP-friendly)');
+      'src/components/LastAdventure.html does NOT use inline onmouseover — hover state is wired via addEventListener (CSP-friendly)');
     t.assert(!/onmouseout=/.test(compSrc),
-      'Component_LastAdventure.html does NOT use inline onmouseout — hover state is wired via addEventListener (CSP-friendly)');
+      'src/components/LastAdventure.html does NOT use inline onmouseout — hover state is wired via addEventListener (CSP-friendly)');
 
     // E. The card click handler passes the listener's `e` argument
     //    to globalLoadLogEntry (NOT the browser `event` global, which
     //    is only valid in inline handlers).
     t.assert(/card\.addEventListener\(['"]click['"]\s*,\s*\(e\)\s*=>\s*\{[\s\S]{0,200}?globalLoadLogEntry\(0\s*,\s*e\)/.test(compSrc),
-      'Component_LastAdventure.html card-click listener passes the explicit `e` argument to globalLoadLogEntry(0, e) — not the browser `event` global');
+      'src/components/LastAdventure.html card-click listener passes the explicit `e` argument to globalLoadLogEntry(0, e) — not the browser `event` global');
 
     // F. Client_MissionSetup.html's globalRefreshDashboardExtras delegates
     //    to the new component. The OLD inline template literal is GONE.
@@ -1843,16 +1843,16 @@ async function runTests() {
     //    refactor that re-inlined it would create dual definitions
     //    and shadow the canonical implementation in the new component.
     t.assert(!/^window\.globalDismissLastAdventure\s*=\s*function/m.test(cmsSrc),
-      'Client_MissionSetup.html no longer defines window.globalDismissLastAdventure directly — it lives in Component_LastAdventure.html (single source of truth)');
+      'Client_MissionSetup.html no longer defines window.globalDismissLastAdventure directly — it lives in src/components/LastAdventure.html (single source of truth)');
 
-    // H. Onboarding/Onboarding_Home.html includes the new component so the build
+    // H. src/onboarding/Onboarding_Home.html includes the new component so the build
     //    pipeline inlines its <script> into the dashboard bundle.
     t.assert(/<\?!=\s*include\(['"]Component_LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
-      'Onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
+      'src/onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
 
     // I. Phase 40 PR-N marker for code archaeologists.
     t.assert(compSrc.includes('Phase 40 PR-N'),
-      'Component_LastAdventure.html carries the Phase 40 PR-N marker comment for future code archaeologists');
+      'src/components/LastAdventure.html carries the Phase 40 PR-N marker comment for future code archaeologists');
   });
 
   // ─────────────────────────────────────────────────────────────────────

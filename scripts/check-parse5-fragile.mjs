@@ -10,7 +10,7 @@
  * HTML5 spec.
  *
  * Origin (Phase 51 PR-N4 cycle-fix prequel):
- *   Client_Modals.html:952 had a JSDoc comment containing the ASCII arrow
+ *   src/controllers/ModalsController.html:952 had a JSDoc comment containing the ASCII arrow
  *   `BASIC <-> PRO`. A tooling-time parse5 threw
  *     "invalid-first-character-of-tag-name at ...:28818:28"
  *   because the JSDoc was inside a `<script>` block and that toolchain

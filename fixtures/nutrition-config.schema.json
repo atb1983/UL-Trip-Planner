@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://tripdialed.app/schemas/nutrition-config.schema.json",
   "title": "Nutrition + hydration rate engine",
-  "description": "Single source of truth for the hydration + nutrition rate engine (NutritionService.mjs). Schema validates the structural shape (per-key type + range). The engine's semantic ordering of environment.tiers (top-down scan) and exclusive-flag comparator logic is enforced at runtime — JSON Schema cannot express 'the first tier whose predicate wins'; the validation only guarantees each tier is a { tempC, envMult, exclusive: bool }.",
+  "description": "Single source of truth for the hydration + nutrition rate engine (src/services/NutritionService.mjs). Schema validates the structural shape (per-key type + range). The engine's semantic ordering of environment.tiers (top-down scan) and exclusive-flag comparator logic is enforced at runtime — JSON Schema cannot express 'the first tier whose predicate wins'; the validation only guarantees each tier is a { tempC, envMult, exclusive: bool }.",
   "type": "object",
   "additionalProperties": false,
   "required": ["duration", "intensity", "environment", "stressCal", "electrolyte", "human", "dog", "consumables"],

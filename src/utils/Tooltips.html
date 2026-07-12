@@ -1,0 +1,226 @@
+<script>
+/**
+ * src/utils/Tooltips.html
+ * Specialized engine for the floating and inline technical tooltips.
+ */
+
+let activeFloatingTooltip = null;
+
+/**
+ * Shows a dynamically positioned tooltip, appended to document.body.
+ * This bypasses z-index and overflow issues of parent containers.
+ */
+function globalShowFloatingTooltip(targetElement, tooltipHtml, baseTooltipClass) {
+  globalHideFloatingTooltip();
+
+  const rect = targetElement.getBoundingClientRect();
+  const scrollX = window.scrollX || window.pageXOffset;
+  const scrollY = window.scrollY || window.pageYOffset;
+
+  const floatingTooltip = document.createElement('div');
+  floatingTooltip.className = `${baseTooltipClass} floating-tooltip`;
+  floatingTooltip.innerHTML = tooltipHtml;
+
+  document.body.appendChild(floatingTooltip);
+  const tooltipRect = floatingTooltip.getBoundingClientRect();
+
+  let top, left;
+  const offset = 10;
+
+  let preferredVertical = targetElement.classList.contains('tooltip-bottom') ? 'bottom' : 'top';
+  let initialTop;
+
+  if (preferredVertical === 'bottom') {
+    initialTop = rect.bottom + scrollY + offset;
+  } else {
+    initialTop = rect.top + scrollY - tooltipRect.height - offset;
+  }
+
+  if (initialTop < scrollY) {
+    top = rect.bottom + scrollY + offset;
+  } else if (initialTop + tooltipRect.height > window.innerHeight + scrollY) {
+    top = rect.top + scrollY - tooltipRect.height - offset;
+  } else {
+    top = initialTop;
+  }
+
+  let preferredHorizontal = 'center';
+  if (targetElement.classList.contains('tooltip-left')) preferredHorizontal = 'left';
+  else if (targetElement.classList.contains('tooltip-right')) preferredHorizontal = 'right';
+
+  if (preferredHorizontal === 'left') left = rect.left + scrollX;
+  else if (preferredHorizontal === 'right') left = rect.right + scrollX - tooltipRect.width;
+  else left = rect.left + scrollX + (rect.width / 2) - (tooltipRect.width / 2);
+
+  const padding = 5;
+  if (left < scrollX) left = scrollX + padding;
+  if (left + tooltipRect.width > window.innerWidth + scrollX) left = window.innerWidth + scrollX - tooltipRect.width - padding;
+
+  floatingTooltip.style.top = `${top}px`;
+  floatingTooltip.style.left = `${left}px`;
+  floatingTooltip.style.position = 'absolute';
+  floatingTooltip.style.zIndex = '99999';
+  floatingTooltip.classList.add('visible');
+
+  activeFloatingTooltip = floatingTooltip;
+}
+window.globalShowFloatingTooltip = globalShowFloatingTooltip;
+
+function globalHideFloatingTooltip() {
+  if (activeFloatingTooltip) {
+    activeFloatingTooltip.classList.remove('visible');
+    const el = activeFloatingTooltip;
+    setTimeout(() => {
+      if (el && el.parentNode) document.body.removeChild(el);
+    }, 200);
+    activeFloatingTooltip = null;
+  }
+}
+window.globalHideFloatingTooltip = globalHideFloatingTooltip;
+
+function globalToggleCustomTooltip(event, el) {
+  if (event) event.stopPropagation();
+
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(activeEl => {
+    if (activeEl !== el) activeEl.classList.remove('tooltip-open');
+  });
+
+  const tooltipContentEl = el.querySelector('.custom-tooltip') || el.querySelector('.score-tooltip') || el.querySelector('.location-tooltip');
+  if (!tooltipContentEl) return;
+
+  let baseClass = 'custom-tooltip';
+  if (tooltipContentEl.classList.contains('score-tooltip')) baseClass = 'score-tooltip';
+  else if (tooltipContentEl.classList.contains('location-tooltip')) baseClass = 'location-tooltip';
+
+  if (el.classList.contains('tooltip-open')) {
+    el.classList.remove('tooltip-open');
+    globalHideFloatingTooltip();
+  } else {
+    globalHideFloatingTooltip();
+    el.classList.add('tooltip-open');
+    globalShowFloatingTooltip(el, tooltipContentEl.innerHTML, baseClass);
+  }
+}
+window.globalToggleCustomTooltip = globalToggleCustomTooltip;
+
+function globalCloseAllTooltips() {
+  document.querySelectorAll('.has-tooltip.tooltip-open, .mission-score-badge.tooltip-open').forEach(el => el.classList.remove('tooltip-open'));
+  globalHideFloatingTooltip();
+}
+window.globalCloseAllTooltips = globalCloseAllTooltips;
+
+document.addEventListener('click', (event) => {
+  if (activeFloatingTooltip && !event.target.closest('.has-tooltip') && !event.target.closest('.mission-score-badge') && !event.target.closest('.floating-tooltip')) globalCloseAllTooltips();
+});
+
+/**
+ * Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix.
+ *
+ * User-reported symptom: dashboard tooltips are sometimes shown
+ *   "behind" other UI elements, especially the trip component card
+ *   (i.e. `#active-mission-summary-card`).
+ *
+ * Root cause: the trip-card wrapper #active-mission-summary-card has
+ *   `overflow: hidden` inline AND `backdrop-filter: blur(10px)` in
+ *   src/onboarding/Onboarding_Home.html. Both contribute to a stacking/o-clipping
+ *   problem for the inline `.custom-tooltip`/`.location-tooltip`/
+ *   `.score-tooltip` children of `.has-tooltip` triggers inside the
+ *   card. The CSS rule `.has-tooltip:hover .custom-tooltip` makes
+ *   the inline tooltip visible at `bottom: 125%` (i.e. above the
+ *   trigger). Because the card clips overflow and creates a stacking
+ *   context via backdrop-filter, the tooltip is either partially
+ *   clipped at the card boundary (looks "behind" the card chrome) or
+ *   stacked below other card siblings that win the in-card z-index
+ *   competition. The card's `transform: scale(1.01)` hover lift
+ *   (src/onboarding/Onboarding_Shell.html:82) and the standard `.card:hover`
+ *   translateY(-2px) further reinforce this stacking context.
+ *
+ * Fix: on hover of any `.has-tooltip` (or `.mission-score-badge`)
+ *   inside `#active-mission-summary-card`, defer to the existing
+ *   floating tooltip pipeline (`globalShowFloatingTooltip`). The
+ *   floating tooltip is appended to `document.body` with
+ *   `z-index: 99999`, so it sits above every parent stacking context
+ *   and overflow boundary. We deliberately scope this to the trip
+ *   card (vs wiring it document-wide) so other dashboard tooltips
+ *   keep their CSS-driven hover fallback for non-JS paths.
+ *
+ * Pair with the CSS override in `src/styles/Styles.html` /
+ *   `public/src/styles/Styles.html` that suppresses the inline tooltip's
+ *   `:hover` visibility specifically inside
+ *   `#active-mission-summary-card`. That rule prevents dual-render
+ *   (inline + floating showing simultaneously) once this JS handler
+ *   fires.
+ *
+ * Edge cases handled:
+ *   - Click-toggled pins (`tooltip-open` class on the trigger):
+ *     always respect them — both on enter and leave — so a click
+ *     that pins a tooltip stays open even if the mouse moves.
+ *   - Mouse moving inside the same trigger (`relatedTarget` still
+ *     inside `trigger`): skip both enter and leave to avoid
+ *     flicker as the cursor crosses child spans.
+ *   - `getBoundingClientRect` on the floating tooltip parent uses
+ *     viewport coords and is offset by scroll, so repositioned
+ *     tooltips remain correct after scroll. (Same pipeline the
+ *     click path uses.)
+ *   - Idempotent: we set a `data-` flag so re-running this script
+ *     (e.g. after a soft re-render) doesn't double-bind listeners.
+ */
+function globalAttachTripCardHoverTooltip() {
+  if (document.body.dataset.hoverTooltipDelegationBound === '1') return;
+  document.body.dataset.hoverTooltipDelegationBound = '1';
+
+  const resolveBaseClass = (content) => {
+    if (content.classList.contains('score-tooltip')) return 'score-tooltip';
+    if (content.classList.contains('location-tooltip')) return 'location-tooltip';
+    return 'custom-tooltip';
+  };
+
+  const handleOver = (event) => {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest('.active-mission-bg .has-tooltip, .active-mission-bg .mission-score-badge')
+      : null;
+    if (!trigger) return;
+    
+    // Respect click-pinned tooltips: don't replace them with a
+    // hover-only ephemeral re-show.
+    if (trigger.classList.contains('tooltip-open')) return;
+
+    // Mouse moved WITHIN the same trigger (e.g. from title span to
+    // pencil icon inside the .has-tooltip parent): skip so we don't
+    // re-show/hide and flicker the floating tooltip.
+    const related = event.relatedTarget;
+    if (related && (trigger === related || trigger.contains(related))) return;
+
+    const content = trigger.querySelector(':scope > .custom-tooltip, :scope > .score-tooltip, :scope > .location-tooltip');
+    if (!content) return;
+    if (typeof globalHideFloatingTooltip !== 'function' || typeof globalShowFloatingTooltip !== 'function') return;
+    globalHideFloatingTooltip();
+    globalShowFloatingTooltip(trigger, content.innerHTML, resolveBaseClass(content));
+  };
+
+  const handleOut = (event) => {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest('.active-mission-bg .has-tooltip, .active-mission-bg .mission-score-badge')
+      : null;
+    if (!trigger) return;
+
+    const related = event.relatedTarget;
+    if (related && (trigger === related || trigger.contains(related))) return;
+
+    // Keep click-pinned tooltips open until the user clicks elsewhere.
+    if (trigger.classList.contains('tooltip-open')) return;
+    if (typeof globalHideFloatingTooltip === 'function') globalHideFloatingTooltip();
+  };
+
+  document.body.addEventListener('mouseover', handleOver);
+  document.body.addEventListener('mouseout', handleOut);
+}
+window.globalAttachTripCardHoverTooltip = globalAttachTripCardHoverTooltip;
+
+// Auto-bind when the page loads.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', globalAttachTripCardHoverTooltip);
+} else {
+  globalAttachTripCardHoverTooltip();
+}
+</script>

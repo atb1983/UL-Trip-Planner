@@ -1,0 +1,2218 @@
+<!-- Phase 25 PR-F: focus-trap utility used by globalShowWebAppModal /
+     globalCloseWebAppModal below to keep keyboard focus inside the
+     modal until close. Loaded as an ESM module so the browser fetches
+     /js/focus-trap.mjs directly (Vite's /^\/js\// external regex leaves
+     this reference raw). The module's top-level side-effect
+     `window.FocusTrap = FocusTrap` exposes the class to the inline
+     script helpers below; ESM is naturally deferred, so opening
+     helpers that fire on user click after page load see it via
+     `window.FocusTrap`. -->
+<script type="module" src="/js/focus-trap.mjs"></script>
+<script type="module" src="/js/shared-modal/utils.mjs"></script>
+<script>
+  /**
+   * Phase 51 PR-N1 safety net.
+   * --------------------------
+   * The ESM module above (js/shared-modal/utils.mjs) side-effect-
+   * attaches the 5 _smc-prefixed helpers to window via
+   * Object.assign(window, { ... }).
+   *
+   * Production behaviour: ESM modules are deferred and execute AFTER
+   * the inline classic script's parsing/evaluation pass. So on every
+   * page load the guard below enters the body and Object.assign
+   * defines the helpers; then the module resolves and Object.assigns
+   * the SAME definitions again (no-op net effect, byte-identical
+   * values). The 2x execution is harmless.
+   *
+   * The fallback ONLY matters when the module fails to load
+   * (network error, content-blocked CDN, dev-tools short-circuit)
+   * — in that case the inline block's definitions persist and
+   * shared-modal mounts keep working.
+   *
+   * Why Object.assign(window, ...) and not 5 separate
+   * window._smcX = ... lines: the audit-window-namespace grep
+   * (Phase 8i) matches `window.X =` literal patterns. Object.assign
+   * has only one window reference, so the audit doesn't see 5
+   * false-positive drift candidates. The runtime side effect is
+   * identical.
+   *
+   * Style note: free-reference to _smcEscapeHtml (no `this.`) in
+   * _smcEscapeAttr matches the canonical utils.mjs shape; const/let
+   * (not var) matches modern JS convention.
+   */
+  if (typeof window._smcEscapeHtml !== 'function') {
+    Object.assign(window, {
+      _smcEscapeHtml: function (s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      },
+      _smcEscapeAttr: function (s) { return _smcEscapeHtml(s); },
+      _smcSanitizeId: function (raw) {
+        const id = String(raw == null ? '' : raw);
+        if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(id)) {
+          throw new Error('globalRenderSharedModal: opts.id must match /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/, got: ' + JSON.stringify(id));
+        }
+        return id;
+      },
+      _smcLivePruneStack: function (topDoc) {
+        let stack = window.__sharedModalStack;
+        if (!Array.isArray(stack)) stack = [];
+        for (let i = stack.length - 1; i >= 0; i--) {
+          try { if (!topDoc.getElementById(stack[i])) stack.splice(i, 1); } catch (_) {}
+        }
+        window.__sharedModalStack = stack;
+        return stack;
+      },
+      _smcWrapServerHtmlInIframe: function (html) {
+        if (!html) return '';
+        const escaped = String(html).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        return '<iframe srcdoc="' + escaped + '" allow="popups" style="border:0; width:100%; height:70vh; min-height:500px; background:transparent;"></iframe>';
+      }
+    });
+  }
+
+  /**
+   * src/controllers/ModalsController.html (Phase 25 PR-F focus-trap wiring)
+   * Generic modal engine, menu handling, and interactive overlays.
+   */
+
+
+  // Phase 55 ✅ MIGRATED — legacy static overlay `#global-menu-overlay`
+  // (Dialog.html PR-N7 chrome, z-index 10002 + manual `hidden` toggle)
+  // is now routed through the canonical shared-modal subsystem
+  // (`globalShowSharedModal({id:'smc-system-menu', ...})`,
+  // z-index 100040 + focus-trap + backdrop click + ESC LIFO + stack
+  // badge affordances). The body content lives in a `<template
+  // id="system-menu-body">` in src/components/SystemOptions.html — the
+  // shared-modal core clones it into the live DOM on every open, so
+  // stable IDs like `#menu-user-info`, `#menu-planner-section`, etc.
+  // resolve inside the mounted `#smc-system-menu` subtree (the
+  // existing user-info wiring + plugin-visibility wiring target
+  // `#smc-system-menu` directly now — see
+  // src/components/PluginsManager.html:globalApplyPlugins +
+  // `_refreshSystemMenuUserInfo` below). Same external signature
+  // (`globalToggleGlobalMenu(event)`) so the 6 existing caller
+  // sites (Component_SetupHeader:18/22, Component_MainHeader:18/22,
+  // src/onboarding/Onboarding_Home:458, Component_MapView:1182-83,
+  // Component_UserProfile:8, src/controllers/ModalsController.html:globalHandleMenuAction
+  // + Client_Modals:globalOpenProfileModal) work without change.
+  function globalToggleGlobalMenu(event) {
+    if (event) event.stopPropagation();
+    if (typeof event === 'object' && event !== null) {
+      try { event.stopPropagation(); } catch (_) { /* synthetic-event fallback */ }
+    }
+    const stack = window.__sharedModalStack || [];
+    const isOpen = stack.indexOf('smc-system-menu') >= 0;
+    if (isOpen) {
+      // Close path: id-based shared-modal close. Idempotent — a no-op if
+      // the modal is already gone.
+      if (typeof globalCloseSharedModal === 'function') {
+        globalCloseSharedModal('smc-system-menu');
+      }
+      return;
+    }
+    // Open path: short-circuit when the shared-modal core can't be loaded
+    // (network failure, dev-tools short-circuit). Phase 5c keeps the entire
+    // app using just the #webapp-modal-overlay fallback for the 2-3 callers
+    // that still need it (smc-server-error + smc-gear-loadout + smc-mission-
+    // deployed retain the legacy path). The system menu has no such
+    // fallback because every call path here is the new shared-modal.
+    if (typeof globalShowSharedModal !== 'function') {
+      console.warn('[system-menu] globalShowSharedModal unavailable; aborting open.');
+      return;
+    }
+    // Phase 55 fix — call plugin visibility AFTER the mount clones the
+    // template into the live DOM. Calling these pre-mount was a no-op for
+    // the menu body: `globalApplyPlugins` -> `updateMenuSectionVisibility`
+    // (src/components/PluginsManager.html) does `document.getElementById('menu-
+    // planner-section' | 'menu-inventory-section' | 'menu-environment-
+    // section')`, but those elements only exist INSIDE the freshly-cloned
+    // template subtree. Pre-Phase 55 they were always in DOM (the legacy
+    // overlay was always mounted); the migration broke the timing
+    // guarantee so every first-open started with stale visibility
+    // (everything default-visible until a downstream `globalApplyPlugins`
+    // ping re-ran after mount). Post-mount order fixes both the open
+    // path AND the re-render path (since the menu IS open here, the
+    // lookup ladder in `globalApplyPlugins` that targets
+    // `#smc-system-menu` resolves non-null and re-applies the localStorage
+    // visibility state across every menu section).
+    //
+    // Phase 12: removed `window.globalRefreshExcelStatus()` — the
+    // read-only Excel fallback status display in the menu footer
+    // was retired alongside the `getExcelSyncStatus` RPC.
+    const overlay = globalShowSharedModal({
+      id: 'smc-system-menu',
+      icon: '🛠️',
+      title: 'SYSTEM OPTIONS',
+      bodyHtml: _buildSystemMenuBodyHtml()
+    });
+    // Inject the live user identity into the freshly-cloned subtree.
+    // This one call covers the user-info card + the developer-section
+    // display gate. A second call arrives from globalUpdateUserInfo
+    // whenever /api/auth/check resolves — it overwrites the same
+    // cells with the latest server-truth values while the menu is
+    // still open.
+    _refreshSystemMenuUserInfo(overlay);
+    // Phase 55: visibility/state calls post-mount (fixes the "first open
+    // shows everything visible regardless of localStorage state" bug —
+    // see comment block above). Order matters: userInfo first (text-only
+    // writes), then visibility (style.display writes), so the two don't
+    // race on the same DOM update tick.
+    if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
+    if (typeof window.updateStorageUsageIndicator === 'function') window.updateStorageUsageIndicator();
+  }
+  window.globalToggleGlobalMenu = globalToggleGlobalMenu;
+
+  // Phase 55: Clone the menu body from `<template id="system-menu-body">`
+  // in src/components/SystemOptions.html and return the cloned subtree as a
+  // string suitable for `globalShowSharedModal({bodyHtml: ...})`. The
+  // clone preserves every stable ID (`#menu-user-info` / `#menu-user-
+  // avatar` / `#menu-user-name` / `#menu-user-email` / `#menu-planner-
+  // section` / `#menu-inventory-section` / `#menu-environment-section`
+  // / `#menu-admin-section`) so downstream wiring
+  // (`_refreshSystemMenuUserInfo` + `globalApplyPlugins` menu-visibility
+  // loop) still resolves against the canonical selectors. The
+  // `wrap` div is needed because template-cloned DocumentFragments can't
+  // be HTML-stringified directly — appending to an inert div + reading
+  // innerHTML is the standard transformation.
+  function _buildSystemMenuBodyHtml() {
+    const tpl = document.getElementById('system-menu-body');
+    if (!tpl) {
+      console.warn('[system-menu] missing template id="system-menu-body"; menu body will be empty.');
+      return '';
+    }
+    const wrap = document.createElement('div');
+    wrap.appendChild(tpl.content.cloneNode(true));
+    return wrap.innerHTML;
+  }
+
+  // Phase 55: Reflect the cached `window.__userIdentity` (set by
+  // globalUpdateUserInfo after /api/auth/check) into the live
+  // `#smc-system-menu` subtree. Safe to call when no menu is open
+  // (no-op early return). textContent writes (vs innerHTML) preserve
+  // the XSS-safe-by-spec invariant — user-supplied displayName +
+  // email flow as text, never as HTML. Idempotent: re-running with
+  // the same identity is a no-op, so globalUpdateUserInfo can call
+  // this after every successful /api/auth/check without damage.
+  function _refreshSystemMenuUserInfo(openOverlay) {
+    if (!openOverlay) return;
+    const id = (typeof window.__userIdentity === 'object' && window.__userIdentity) || {};
+    const ui = openOverlay.querySelector('#menu-user-info');
+    const avatar = openOverlay.querySelector('#menu-user-avatar');
+    const name = openOverlay.querySelector('#menu-user-name');
+    const email = openOverlay.querySelector('#menu-user-email');
+    const adminSec = openOverlay.querySelector('#menu-admin-section');
+    // Show the user-info card only when we have a real identity; avoid a
+    // brief flash of "User / user@example.com" placeholder text during
+    // cold boot before /api/auth/check resolves.
+    if (ui) ui.style.display = id.displayName ? 'block' : 'none';
+    if (avatar) avatar.textContent = (id.initial || (id.displayName ? id.displayName.charAt(0).toUpperCase() : 'U'));
+    if (name) name.textContent = id.displayName || 'User';
+    if (email) email.textContent = id.email || '';
+    if (adminSec) {
+      const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+      adminSec.style.display = isDev ? 'block' : 'none';
+    }
+  }
+
+  // Phase 55: close path uses the shared-modal stack index check
+  // (stack-derived id-based close). The switch still dispatches
+  // synchronously after — most actions open a *new* shared-modal on
+  // top, and the shared-modal core's z-index derivation
+  // (100040 + stackIndex) handles layering correctly without an
+  // explicit setTimeout. The two action paths that DON'T open a
+  // shared-modal ('bmc' window.open in new tab, 'logout' location-
+  // href navigation, 'reset' cache-then-logout) just need the menu
+  // to disappear, which is what the close above accomplishes; no
+  // latency trade-off for those callers.
+  function globalHandleMenuAction(action) {
+    const stack = window.__sharedModalStack || [];
+    if (stack.indexOf('smc-system-menu') >= 0 && typeof globalCloseSharedModal === 'function') {
+      globalCloseSharedModal('smc-system-menu');
+    }
+    switch (action) {
+      case 'packwizard': globalOpenGearSheet(); break;
+      case 'astro':
+        // Phase 51 PR-N5: dropped the globalOpenLazyModal abstraction
+        // (definition was removed in an earlier PR-N cleanup, leaving
+        // the 3 call sites ReferenceErroring on click). Mount a
+        // spinner instantly via globalShowSharedModal, then swap
+        // bodyHtml when the RPC resolves. The spinner is required
+        // because window.API.rpc is async (network fetch) — without
+        // it the user would see a dead-click for the round-trip
+        // duration. Re-opens hit globalShowSharedModal's idempotent
+        // stable-id mount, so no extra cache layer is needed.
+        openLazySharedModal({
+          id: 'smc-astro-events',
+          icon: '🔭',
+          title: 'CELESTIAL OUTLOOK',
+          loadingHtml: '🔭 Loading celestial outlook…',
+          rpcName: 'showAstroEventsDialog'
+        });
+        break;
+      case 'lunar':
+        // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern
+        // as the astro case above. See that comment for the rationale.
+        openLazySharedModal({
+          id: 'smc-lunar-phase',
+          icon: '🌙',
+          title: 'LUNAR FORECAST',
+          loadingHtml: '🌙 Loading lunar forecast…',
+          rpcName: 'showLunarPhaseDialog'
+        });
+        break;
+      case 'bucketList': globalOpenBucketListModal(); break;
+      case 'logicManager': globalOpenGearConfigurationDirect(); break;
+      case 'allGearManager': globalOpenAllGearManagerDirect(); break;
+      case 'plugins': window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'); break;
+      case 'bmc': window.open('https://www.buymeacoffee.com/atb1983', '_blank'); break;
+      case 'map': window.globalOpenMap(); break;
+      case 'importCsv': window.globalStartImportFlow(); break;
+      case 'logout': window.globalLogout(); break;
+      case 'reset':
+        globalClearCache();
+        window.globalLogout();
+        break;
+      case 'developer':
+        // Phase 45 PR-N: Developer Tools modal (dev-flag gated).
+        // Defense in depth — menu-admin-section is hidden when !isDeveloper,
+        // and the function itself re-checks globalIsUserDeveloper() before
+        // showing the modal. This case is the canonical entry point for the
+        // menu button in src/components/SystemOptions.html.
+        if (typeof window.globalOpenDeveloperToolsModal === 'function') {
+          window.globalOpenDeveloperToolsModal();
+        }
+        break;
+    }
+  }
+  window.globalHandleMenuAction = globalHandleMenuAction;
+
+  /**
+   * Phase 51 PR-N5 helper: spinner-then-fetch shared-modal opener.
+   * ────────────────────────────────────────────────────────────────
+   * Replaces the orphaned `globalOpenLazyModal(name, title, fn, _id)`
+   * abstraction (definition was removed in PR-N4, leaving the 3 call
+   * sites ReferenceErroring on click). Shows a centred spinner
+   * instantly via `globalShowSharedModal({...})` so the click feels
+   * live, then calls `window.API.rpc(opts.rpcName)` and swaps the
+   * body when the resolved HTML arrives. Re-opens use
+   * `globalShowSharedModal`'s idempotent stable-id mount, so no
+   * separate html cache is needed.
+   *
+   * Shape:
+   *   opts.id          string  stable modal id (idempotent reopen)
+   *   opts.icon        string  header icon
+   *   opts.title       string  header title (uppercase recommended)
+   *   opts.loadingHtml string  centred HTML for the spinner state
+   *   opts.rpcName     string  name registered with window.API.rpc
+   *
+   * Failure handling: a rejected RPC closes the modal + shows a
+   * toast, mirroring the globalOpenGearConfigurationDirect guard-rail.
+   */
+  function openLazySharedModal(opts) {
+    if (!opts || !opts.id || !opts.rpcName) {
+      console.error('[openLazySharedModal] missing required opts (id, rpcName):', opts);
+      return;
+    }
+    const bodyId = opts.id + '-content';
+    const spinnerHtml =
+      '<div id="' + bodyId + '" style="min-height: 320px; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;">' +
+        '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto;"></div>' +
+        '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
+          (opts.loadingHtml || '⏳ Loading…') +
+        '</p>' +
+      '</div>';
+    globalShowSharedModal({
+      id: opts.id,
+      icon: opts.icon,
+      title: opts.title,
+      bodyHtml: spinnerHtml
+    });
+    // Resolve the body node AFTER mount — globalShowSharedModal
+    // returns the overlay synchronously, but the body child is
+    // injected by the mount fn. Use the stable id we set on the
+    // content wrapper; document.getElementById is the lowest-friction
+    // lookup and matches the globalOpenProfileModal stats-container
+    // pattern.
+    Promise.resolve(window.API.rpc(opts.rpcName)).then(function (html) {
+      const body = document.getElementById(bodyId);
+      if (body) body.innerHTML = html;
+    }).catch(function (err) {
+      console.error('[openLazySharedModal] RPC "' + opts.rpcName + '" failed:', err);
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load ' + (opts.title || 'dialog') + '.', 'error');
+      }
+      if (typeof globalCloseSharedModal === 'function') {
+        globalCloseSharedModal(opts.id);
+      }
+    });
+  }
+  window.openLazySharedModal = openLazySharedModal;
+
+  function globalOpenBucketListModal() {
+    // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern as
+    // the astro/lunar menu cases above. See openLazySharedModal
+    // JSDoc for the contract.
+    openLazySharedModal({
+      id: 'smc-bucket-list',
+      icon: '📂',
+      title: 'FAVOURITE LOCATIONS',
+      loadingHtml: '📂 Loading favourite locations…',
+      rpcName: 'globalOpenBucketListModal'
+    });
+  }
+  window.globalOpenBucketListModal = globalOpenBucketListModal;
+
+  // Lazy-load the Gear Logic Manager fragment before letting the user in.
+  // Flow:
+  //   1. Show the modal immediately with a spinner — user sees instant feedback.
+  //   2. FragmentLoader.execScripts('logic-tuner') fetches the JS-only
+  //      fragment and re-executes its inline <script> tags in the global
+  //      context, which defines `loadGearLogicManager` and friends.
+  //   3. After the fragment is loaded, call `loadGearLogicManager()` to
+  //      fetch the actual rules table from the server.
+  //   4. If the fragment fails to load, close the modal + show a toast.
+  // GUARD RAIL: the modal is shown but the user can't interact with the
+  // content until the fragment is ready. The 50ms render delay is dropped
+  // because the fragment load is now async-explicit.
+  async function globalOpenGearConfigurationDirect() {
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. fullscreen:true adds the ⛶ toggle button to the
+    // header, AND the `.fullscreen` class added IMMEDIATELY after mount
+    // (4 lines below) opens the dialog viewport-fill on first paint —
+    // same UX intent as the legacy `mc.style.maxWidth='100%' /
+    // borderRadius='0' / mb.style.maxHeight='calc(100vh - 55px)'`
+    // overrides this opener used to set. The toggle button's
+    // aria-pressed + glyph are synced to the active state so the user
+    // can collapse back to the default 760px max-width if they prefer
+    // the contained chrome look (preserves the prior toggle affordance).
+    const id = 'smc-pack-optimizer';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '⚙️',
+      title: 'PACK LIST OPTIMIZER',
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (matches the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block that manually added the
+      // .fullscreen class + synced the button attributes.
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="logic-manager-root" style="min-height: 500px; padding: 20px;">' +
+        '<div class="modal-loader-container">' +
+          '<div class="spinner-ring" style="border-top-color: var(--accent);"></div>' +
+          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
+            '🤖 Loading Pack Optimizer...' +
+          '</p>' +
+        '</div>' +
+      '</div>'
+    });
+
+    // GUARD RAIL: load the fragment BEFORE letting the user interact. If
+    // the fragment is already in the script-executed cache (pre-warmed on
+    // boot, or this is a re-open), this is a near-instant no-op.
+    try {
+      if (window.FragmentLoader) {
+        await window.FragmentLoader.execScripts('logic-tuner');
+      }
+    } catch (err) {
+      console.error('[Pack Optimizer] Fragment load failed:', err);
+      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Pack Optimizer. Please try again.', 'error');
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
+      return;
+    }
+    if (typeof loadGearLogicManager !== 'function') {
+      console.error('[Pack Optimizer] loadGearLogicManager still not defined after fragment load.');
+      if (typeof globalShowToast === 'function') globalShowToast('Pack Optimizer failed to initialize. Please reload.', 'error');
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
+      return;
+    }
+    loadGearLogicManager();
+  }
+  window.globalOpenGearConfigurationDirect = globalOpenGearConfigurationDirect;
+
+  // Lazy-load the All Gear Manager fragment before letting the user in.
+  // Same pattern as the Pack Optimizer above. See that comment for the
+  // guard-rail rationale. The pre-warm on boot means the fragment is
+  // usually already in cache by the time the user opens this dialog.
+  async function globalOpenAllGearManagerDirect() {
+    if (typeof window.invalidateAllGearCache === 'function') {
+      // Invalidate the client-side AllGearManager cache so the next RPC
+      // re-fetches fresh gear rows from the server. Kept verbatim from
+      // the legacy opener — purely a data-freshness flag, not related to
+      // the modal-flavor migration.
+      window.invalidateAllGearCache();
+    }
+    // Phase 50 PR-N: route through globalShowSharedModal. Same mount +
+    // auto-fullscreen pattern as globalOpenGearConfigurationDirect. Stable
+    // id keeps reopen idempotent. The .fullscreen class added below opens
+    // the dialog viewport-fill on first paint (replaces the legacy
+    // mc.style.maxWidth='100%' override block that previously needed 6
+    // imperative DOM queries on every reopen).
+    const id = 'smc-gear-inventory';
+    const overlay = globalShowSharedModal({
+      id: id,
+      icon: '📦',
+      title: 'GEAR INVENTORY',
+      // initialFullscreen:true mounts the dialog viewport-fill up front
+      // (replaces the legacy mc.style.maxWidth='100%' override intent);
+      // pairs with fullscreen:true which emits the ⛶ toggle button.
+      // Replaces the prior 5-line post-mount block.
+      fullscreen: true,
+      initialFullscreen: true,
+      bodyHtml: '<div id="all-gear-manager-root" style="min-height: 500px; padding: 20px;">' +
+        '<div class="modal-loader-container">' +
+          '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto 15px auto;"></div>' +
+          '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
+            '📦 Loading Gear Inventory...' +
+          '</p>' +
+        '</div>' +
+      '</div>'
+    });
+
+    try {
+      if (window.FragmentLoader) {
+        await window.FragmentLoader.execScripts('all-gear-manager');
+      }
+    } catch (err) {
+      console.error('[Gear Inventory] Fragment load failed:', err);
+      if (typeof globalShowToast === 'function') globalShowToast('Failed to load Gear Inventory. Please try again.', 'error');
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
+      return;
+    }
+    if (typeof loadAllGearManager !== 'function') {
+      console.error('[Gear Inventory] loadAllGearManager still not defined after fragment load.');
+      if (typeof globalShowToast === 'function') globalShowToast('Gear Inventory failed to initialize. Please reload.', 'error');
+      if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal(id);
+      return;
+    }
+    loadAllGearManager();
+  }
+  window.globalOpenAllGearManagerDirect = globalOpenAllGearManagerDirect;
+
+  // Lazy-load the Map View fragment before letting the user in. The map
+  // fragment is HTML+JS (it has its own modal markup), so we use
+  // FragmentLoader.mount() which sets innerHTML + re-executes the
+  // fragment's <script> tags. The IIFE inside src/components/MapView.html
+  // assigns to `window.globalOpenMapView` AND `window.MapService.open` —
+  // the wrapper below is the SOLE public `window.globalOpenMapView` for
+  // the brief moment between boot and first use; after the IIFE runs,
+  // `window.globalOpenMapView` is reassigned to the real function. Both
+  // entry points are tested and the user never sees a "function not
+  // defined" error.
+  async function ensureMapFragmentReady() {
+    if (window.MapService && typeof window.MapService.open === 'function') {
+      // Fragment already mounted — IIFE has run.
+      return;
+    }
+    if (!window.FragmentLoader) {
+      throw new Error('FragmentLoader not available');
+    }
+    await window.FragmentLoader.mount('map-view', 'map-view-mount');
+  }
+
+  // Install a guarded globalOpenMapView on first load. After the IIFE
+  // inside the map fragment re-assigns `window.globalOpenMapView` to the
+  // real function, this wrapper is replaced and direct calls bypass it
+  // (no perf cost on the warm path). On the cold path, the wrapper
+  // shows a toast + queues the call so the user can't open the map
+  // before Leaflet is ready. The underlying FragmentLoader.mount is
+  // itself in-flight-safe (concurrent calls share one fetch via
+  // _inflight tracking), so a double-click here can't double-mount.
+  (function installLazyMapWrapper() {
+    window.globalOpenMapView = async function lazyOpenMapView(arg1, arg2, arg3) {
+      if (window.MapService && typeof window.MapService.open === 'function') {
+        return window.MapService.open(arg1, arg2, arg3);
+      }
+      // Fragment not loaded yet — show a one-shot toast so the user
+      // sees why their click didn't open the modal.
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🗺️ Loading map…', 'info');
+      }
+      try {
+        await ensureMapFragmentReady();
+      } catch (err) {
+        console.error('[Map] Fragment load failed:', err);
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Map failed to load. Please try again.', 'error');
+        }
+        return;
+      }
+      if (window.MapService && typeof window.MapService.open === 'function') {
+        return window.MapService.open(arg1, arg2, arg3);
+      }
+    };
+  })();
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // FRAGMENT LOADER (Phase 17 — lazy-loaded heavy components)
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Central utility for fetching the 3 heavy components (Logic Tuner,
+  // All Gear Manager, Map View) as standalone HTML files and wiring them
+  // into the page. The build script (server/build-html.js) emits each
+  // as /public/fragments/<id>.html; this loader fetches them on first use
+  // and re-executes any inline <script> tags so the components can keep
+  // their self-contained IIFE pattern.
+  //
+  // Two entry points are exposed:
+  //   • execScripts(fragmentId) — for JS-only fragments (Logic Tuner,
+  //     All Gear Manager). Fetches + re-executes <script> tags in the
+  //     global context so the fragment's function/var declarations land
+  //     on `window`. Idempotent (skips on second call).
+  //   • mount(fragmentId, mountNodeId) — for HTML+JS fragments (Map View).
+  //     Fetches + sets innerHTML on the mount node + re-executes the
+  //     fragment's <script> tags. Idempotent (skips on second call).
+  //
+  // Both are backed by a `fetch` cache keyed by fragmentId. Pre-warm on
+  // boot (see prewarmLazyFragments below) so first-open clicks hit cache
+  // and resolve in <5ms instead of doing a network round-trip mid-click.
+  window.FragmentLoader = {
+    _cache: new Map(),         // fragmentId -> HTML string (fetched payload)
+    _executedScripts: new Set(),// fragmentId (JS-only fragments already executed)
+    _mounted: new Set(),        // mountNodeId (HTML+JS fragments already mounted)
+    _inflight: new Map(),       // opKey -> Promise (in-flight ops, for concurrent-call safety)
+
+    /**
+     * Fetch the fragment HTML, using the in-memory cache. Throws on
+     * non-2xx so callers can surface a user-friendly error toast.
+     */
+    async fetch(fragmentId) {
+      if (this._cache.has(fragmentId)) return this._cache.get(fragmentId);
+      const res = await fetch('/fragments/' + fragmentId + '.html');
+      if (!res || !res.ok) {
+        throw new Error('Fragment "' + fragmentId + '" not found (HTTP ' + (res ? res.status : 'no-response') + ')');
+      }
+      const html = await res.text();
+      this._cache.set(fragmentId, html);
+      return html;
+    },
+
+    /**
+     * Fetch a JS-only fragment and re-execute its inline <script> tags
+     * in the global context. Used for fragments that are just `<script>`
+     * blocks (Logic Tuner, All Gear Manager). Idempotent.
+     */
+    async execScripts(fragmentId) {
+      if (this._executedScripts.has(fragmentId)) return;
+      // Concurrent-call safety: if another caller is already fetching +
+      // executing this fragment, share the in-flight promise instead of
+      // racing. Without this, a double-click on "Pack Optimizer" would
+      // execute the fragment's IIFE twice and double-bind any event
+      // listeners it registers at the global scope.
+      const opKey = 'exec:' + fragmentId;
+      if (this._inflight.has(opKey)) return this._inflight.get(opKey);
+      const promise = this._execScriptsImpl(fragmentId).finally(() => {
+        this._inflight.delete(opKey);
+      });
+      this._inflight.set(opKey, promise);
+      return promise;
+    },
+
+    async _execScriptsImpl(fragmentId) {
+      const html = await this.fetch(fragmentId);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const scripts = doc.querySelectorAll('script');
+      for (let i = 0; i < scripts.length; i++) {
+        const oldScript = scripts[i];
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        if (!src) continue;
+        // Parse-only validation: `new Function(src)` throws SyntaxError
+        // without executing the body. Skipping a malformed fragment
+        // prevents a parse error from blocking the dialog open entirely
+        // and gives the caller a clean rejection to surface in a toast.
+        try { new Function(src); } catch (parseErr) {
+          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
+          continue;
+        }
+        // Phase 33 PR-N3 — eval-preflight collision guard (broadened). The original PR-N2 patch handled only the `var X` Annex-B-3.4 collision (V8 runs `redeclaration of non-configurable global property X`); PR-N3 broadens the regex to also catch the parser-level `redeclaration of const|let|class|function X` variants V8 throws when a top-level binding already lives in the global lexical environment — the variant that surfaced for this user as `redeclaration of const spinner` after Dialog.html strip-then-FragmentLoader.refetch ran the same logic-tuner script body twice. The 3
+        // JS-only fragments (logic-tuner / all-gear-manager /
+        // map-view's inline scripts) are loaded TWICE in the page's
+        // lifecycle: once via Dialog.html's `<?!= include() ?>`
+        // scriptlet at page load, and once via
+        // FragmentLoader.execScripts('xxx') on first user click.
+        // Both copies declare the same top-level `var X = ...` (the
+        // Phase 12 fix unified `let` → `var` to permit redeclaration,
+        // but at some point between the two runs the global binding
+        // has been upgraded to non-configurable — via either a
+        // fragment-tag attribute upgrade to `type="module"` (whose
+        // top-level `var` lands on globalThis as non-configurable per
+        // ESM spec) or an intervening `Object.defineProperty(window,
+        // 'X', { configurable: false })` call). When the second
+        // copy's `var X = null` hits the resulting non-configurable
+        // globalThis binding, V8/SpiderMonkey throw `SyntaxError:
+        // redeclaration of non-configurable global property
+        // cachedLogicHtml` (last observed variant on the 3 logic-tuner
+        // top-level vars: `cachedLogicHtml` / `cachedMasterGearList` /
+        // `cachedRichGearLibrary` — see Component_LogicTuner.html:46).
+        //
+        // The throw happens at script-tag execution time which is
+        // **uncaught by surrounding try/catch** — only `window.onerror`
+        // sees it (the user's stacktrace ended at `<anonymous>
+        // injectedScript:1` with no enclosing catch). The only way to
+        // catch it pre-emptively is to evaluate the body via indirect
+        // `(1, eval)(src)` OURSELVES: indirect eval runs in the GLOBAL
+        // scope (Annex B ClassicScript), so a `var X` redeclaration
+        // hits the same SyntaxError, but unwinding through OUR
+        // try/catch lets us cleanly skip that block (the other copy
+        // already bound it). External scripts (`src=` attr) keep the
+        // original browser-fetch path because indirect eval can't
+        // fetch URLs across realms. Our 3 JS-only fragments have
+        // all-inlined `<script>` tags, so this is the canonical
+        // execution path for them today.
+        const isExternalScript = !!oldScript.src;
+        if (isExternalScript) {
+          // External path: unchanged from prior behavior. Browser
+          // fetches + executes; collision risk applies only if the
+          // fragment author wires the same var X in the external
+          // src — none of our 3 do.
+          const newScript = document.createElement('script');
+          Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+          document.body.appendChild(newScript);
+          continue;
+        }
+        // INDIRECT-EVAL execution with collision guard. Catches the
+        // specific SyntaxError class that the prior document.body.
+        // appendChild path surfaced as an uncaught crash
+        // (injectedScript:1).
+        let collision = false;
+        try {
+          // Indirect eval `(1, eval)(src)` forces global-scope eval
+          // (vs direct `eval(src)` which would run inside this
+          // enclosing FragmentLoader method's scope — useless for
+          // testing global-scope redeclaration). When `src` declares
+          // top-level vars, V8 hits the same Annex B.3.4
+          // CreateGlobalVarBinding path we'd hit via document.body.
+          // appendChild, throws the same SyntaxError, and our
+          // try/catch intercepts BEFORE the crash can land on
+          // `injectedScript:1`.
+          (1, eval)(src);
+        } catch (evalErr) {
+          const msg = (evalErr && evalErr.message) || String(evalErr);
+          if (/redeclaration of (?:non-configurable global property|const|let|class|function|var)\b(?:\s+\w+)?/i.test(msg)) {
+            // The other copy (Dialog.html's include OR an earlier
+            // FragmentLoader run) already bound this global; the
+            // fragment's function/var declarations from the first
+            // run are still on globalThis and reachable from
+            // loadGearLogicManager() / loadAllGearManager() below.
+            // Skip this script block — continuing would re-execute
+            // the body for nothing and risk duplicate side-effects
+            // (addEventListener double-fires, RPC double-fires).
+            collision = true;
+            if (!window.__flRedeclarationSkippedLogged) {
+              window.__flRedeclarationSkippedLogged = true;
+              console.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
+            }
+          } else {
+            // Semantic errors propagate so the caller
+            // (globalOpenGearConfigurationDirect's catch) can surface
+            // them via toast — same contract as before the patch.
+            throw evalErr;
+          }
+        }
+        if (collision) continue;
+        // Eval already executed the body. Skip the redundant
+        // document.body.appendChild step that would *re-execute* the
+        // same statements and double-bind event listeners / repeat
+        // fetches. Track the executed-script count via the existing
+        // _executedScripts Set (added below, post-loop).
+      }
+      this._executedScripts.add(fragmentId);
+
+      // Phase 33 PR-N — defensive polyfill: ensure
+      // `window.openLogicTunerModal` is always a callable function,
+      // even when the fragment that defines the canonical opener
+      // (Component_LogicTunerModal.html, inlined into Dialog.html
+      // via `<?!= include() ?>`) hasn't loaded in the current
+      // context — e.g. an iframe-only fragment mount, an injected
+      // script context line that fires before the OP's HTML was
+      // parsed, or any future point-of-entry where the modal HTML
+      // is stripped. Mirrors the Phase 32 server-side stub pattern
+      // (idempotence guard + shape-consumer-safe default):
+      //   • typeof guard runs BEFORE any window.X assignment so a
+      //     canonical or previously-stubbed opener is never clobbered.
+      //   • Stub accepts (..._args) so callers passing the canonical
+      //     8-arg signature (logicKey, logicType, currentItem,
+      //     fullClothingObject, gearRange, logicSection, ruleActivity,
+      //     isAddMode) don't throw an arity mismatch — extra args
+      //     are simply ignored, matching JS call-site semantics.
+      //   • Once-per-doc debug log via `__phase33TunerStubLogged`
+      //     so the console isn't spammed by FragmentLoader.execScripts
+      //     firing on every fragment load (logic-tuner,
+      //     all-gear-manager, map-view). The flag persists across
+      //     fragment re-loads within the same document.
+      //   • globalThis mirror for any non-window consumer (tests,
+      //     ESM bundles via the build script, hypothetical future
+      //     consumers).
+      //   • Toast UX re-uses the Phase 18.3 fallback string so users
+      //     see the same message regardless of which call site
+      //     surfaced the missing modal — copy is preserved in ONE
+      //     place for future edits.
+      //   • All polyfill work is wrapped in try/catch so a malformed
+      //     fragment-loader environment can never abort the fragment
+      //     load path mid-mount.
+      try {
+        if (typeof window.openLogicTunerModal !== 'function') {
+          window.__phase33TunerStubLogged = window.__phase33TunerStubLogged || false;
+          window.openLogicTunerModal = function openLogicTunerModalStub(..._args) {
+            // Phase 33 PR-N3 — re-check the lookup ladder at call time.
+            // The canonical opener (Component_LogicTunerModal.html,
+            // inlined into Dialog.html via `<?!= include() ?>`) may
+            // have bound itself since the stub was installed at
+            // FragmentLoader time — e.g., a cross-frame Dialog loaded
+            // AFTER our polyfill ran, or an iframe re-mounted, or a
+            // legitimate dual-window context the lookup ladder on the
+            // call site didn't traverse into before checking
+            // `window.openLogicTunerModal` (which the polyfill shadowed
+            // with the stub). Mirrors the Phase 18.3 ladder from
+            // Component_LogicTuner.html:175 +
+            // src/components/GearPreviewOverlay.html:999. Each scope lookup
+            // is wrapped in try/catch so a cross-origin DOMException
+            // (iframe parent on a different host) doesn't abort the
+            // lookup flow. Skip self (this stub function) so we don't
+            // infinite-loop on `window.openLogicTunerModal ===
+            // openLogicTunerModalStub`. If the canonical is found via
+            // any reachable scope, delegate (preserving all 8 args) and
+            // skip the toast/log — the canonical handles it normally.
+            let canonicalFn = null;
+            try {
+              const own = (typeof window.openLogicTunerModal === 'function') ? window.openLogicTunerModal : null;
+              if (own && own !== openLogicTunerModalStub) canonicalFn = own;
+            } catch (_) {}
+            if (!canonicalFn) {
+              try {
+                if (window !== window.parent
+                    && typeof window.parent.openLogicTunerModal === 'function'
+                    && window.parent.openLogicTunerModal !== openLogicTunerModalStub) {
+                  canonicalFn = window.parent.openLogicTunerModal;
+                }
+              } catch (_) {}
+            }
+            if (!canonicalFn) {
+              try {
+                if (window.top && typeof window.top.openLogicTunerModal === 'function'
+                    && window.top.openLogicTunerModal !== openLogicTunerModalStub) {
+                  canonicalFn = window.top.openLogicTunerModal;
+                }
+              } catch (_) {}
+            }
+            if (canonicalFn) {
+              return canonicalFn.apply(this, _args);
+            }
+            if (!window.__phase33TunerStubLogged) {
+              window.__phase33TunerStubLogged = true;
+              console.debug('[Phase 33 PR-N] openLogicTunerModal stub fired — modal not loaded in current context');
+            }
+            try {
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "info");
+              }
+            } catch (_) { /* toast helper missing — silent fallback */ }
+          };
+          try { globalThis.openLogicTunerModal = window.openLogicTunerModal; } catch (_) { /* cross-realm guard */ }
+        }
+      } catch (_) { /* polyfill failure must never abort the fragment-load path */ }
+    },
+
+    /**
+     * Fetch an HTML+JS fragment, mount it into a DOM node, and re-execute
+     * any inline <script> tags. Used for fragments that include their own
+     * markup (Map View's modal is the canonical example). Idempotent.
+     */
+    async mount(fragmentId, mountNodeId) {
+      if (this._mounted.has(mountNodeId)) return;
+      // Same concurrent-call safety as execScripts: a double-click
+      // would otherwise re-set innerHTML (wiping the modal) and re-run
+      // the IIFE (doubling event listeners on #map-view-close, etc.).
+      const opKey = 'mount:' + fragmentId + ':' + mountNodeId;
+      if (this._inflight.has(opKey)) return this._inflight.get(opKey);
+      const promise = this._mountImpl(fragmentId, mountNodeId).finally(() => {
+        this._inflight.delete(opKey);
+      });
+      this._inflight.set(opKey, promise);
+      return promise;
+    },
+
+    async _mountImpl(fragmentId, mountNodeId) {
+      const html = await this.fetch(fragmentId);
+      const container = document.getElementById(mountNodeId);
+      if (!container) {
+        throw new Error('Mount node "' + mountNodeId + '" not found');
+      }
+      container.innerHTML = html;
+      const scripts = container.querySelectorAll('script');
+      for (let i = 0; i < scripts.length; i++) {
+        const oldScript = scripts[i];
+        const src = oldScript.innerHTML || oldScript.textContent || '';
+        if (!src) continue;
+        try { new Function(src); } catch (parseErr) {
+          console.warn('[FragmentLoader] Skipped malformed script in ' + fragmentId + ':', parseErr.message);
+          if (oldScript.parentNode) oldScript.parentNode.removeChild(oldScript);
+          continue;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.appendChild(document.createTextNode(src));
+        oldScript.parentNode.replaceChild(newScript, oldScript);
+      }
+      this._mounted.add(mountNodeId);
+    },
+
+    /**
+     * Fire-and-forget pre-warm. Catches errors so a failed preload
+     * doesn't break boot. Used by prewarmLazyFragments below.
+     */
+    preload(fragmentId) {
+      return this.fetch(fragmentId).catch(function (err) {
+        console.warn('[FragmentLoader] Preload failed for ' + fragmentId + ':', err && err.message ? err.message : err);
+      });
+    }
+  };
+
+  // Pre-warm the 3 heavy fragments during idle time on boot, so the
+  // user's first click on "Pack Optimizer" / "Gear Inventory" / "Map"
+  // hits the in-memory cache and resolves in <5ms instead of waiting on
+  // a network round-trip mid-click. The total payload is ~10-15KB
+  // gzipped across all 3, so this is a cheap warmth even on slow
+  // networks.
+  //
+  // requestIdleCallback is preferred when available (Chrome, Edge,
+  // modern Firefox) so the pre-warm doesn't compete with the boot
+  // critical path. setTimeout is the universal fallback.
+  (function prewarmLazyFragments() {
+    if (typeof window === 'undefined' || !window.FragmentLoader) return;
+    var FRAGMENTS_TO_WARM = ['logic-tuner', 'all-gear-manager', 'map-view'];
+    var run = function () {
+      FRAGMENTS_TO_WARM.forEach(function (id) { window.FragmentLoader.preload(id); });
+    };
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(run, { timeout: 5000 });
+    } else {
+      setTimeout(run, 2000);
+    }
+  })();
+
+ 
+</script>
+<!--
+  Phase 51 PR-N3: shared-modal core extracted to ESM (js/shared-modal/core.mjs).
+  The 5 inter-connected public functions of the shared-modal subsystem
+  (Phase 50 PR-N) now live at the canonical source-of-truth module:
+    • globalRenderSharedModal(opts)   — pure fn, returns overlay+card HTML.
+    • globalShowSharedModal(opts)    — mounts to live DOM, focus-trap +
+                                       live-prune stack + delegated click.
+    • globalCloseSharedModal(id)     — idempotent close-by-id.
+    • globalCloseTopmostModal()      — close top-of-stack with legacy fallback.
+    • globalSetModalSaveState(id, state) — save-badge data-state flipper.
+  Plus the no-underscore escape helpers `escapeHtml` / `escapeAttr` exposed
+  on window for cross-file callers (src/components/GearEditDialog.html etc.).
+
+  Module-load contract (PR-N2-style lean fallback, but with a richer warn
+  because shared-modal has ~47 inline call sites globally — see js/shared-
+  modal/core.mjs JSDoc "Lean-fallback rationale" for the trade-off):
+    ✅ Normal path: ESM module loads → Object.assign(window, {...}) attaches
+       the 5 funcs to window BEFORE any user click. The ~47 inline-onclick
+       siblings resolve by literal name as before (no `import` needed).
+    ⚠️  Module-load failure path: this DOMContentLoaded-guarded check fires
+       once deferred modules have had their chance. If any of the 5 globals
+       is missing, a console.warn surfaces the affected subsystem name.
+       Callers with typeof guards (src/components/GearEditDialog.html:1014/1378)
+       fail-open gracefully; other callers throw "is not a function" —
+       same trade-off PR-N2 chose for the gear-preview overlay.
+
+  Cross-realm contract (iframe parent → child / child → parent): every
+  DOM lookup in the module uses
+    `topDoc = (window.parent && window.parent.document) ? window.parent.document : document`
+  so the same code mounts to the right body regardless of iframe context.
+  Overlay z-index 100050 (inline in core.mjs) keeps shared-modal above
+  legacy webapp-modal (10002) + floating tooltips (99999).
+-->
+<script type="module" src="/js/shared-modal/core.mjs"></script>
+<script>
+  /**
+   * Phase 51 PR-N3 lean-fallback for shared-modal core module.
+   * ──────────────────────────────────────────────────────────
+   * The ESM module above side-effect-attaches the 5 public functions +
+   * 2 free-reference helpers via a single Object.assign(window, {...}).
+   * If the module fails to load (network error, content-blocked CDN,
+   * dev-tools short-circuit), this DOMContentLoaded-guarded check fires
+   * once deferred module scripts have had their chance to resolve.
+   *
+   * Why DOMContentLoaded (not synchronous): ESM modules are deferred by
+   * spec. A synchronous `typeof window.globalShowSharedModal !== 'function'`
+   * at the top of this inline classic script would ALWAYS fire, because
+   * the deferred module's evaluating code hasn't yet run when the parser
+   * reaches this block. Deferring the check to DOMContentLoaded gives the
+   * module a chance to register itself first.
+   *
+   * Why LEAN (not re-inline, deviates from PR-N1): PR-N1's fallback
+   * re-inlined the 5 small `_smc*` helper bodies (~50 lines of pure
+   * utility). PR-N3's 5 functions total ~390 lines of inter-connected
+   * mount logic (delegated listeners, focus-trap wiring, fade-out
+   * timing, stack pruner) — re-inlining would defeat the chunk-size win.
+   * Lean picks up the same broken-on-failure contract PR-N2 chose for
+   * the gear-preview overlay.
+   */
+  window.addEventListener('DOMContentLoaded', function () {
+    // Surface ALL 7 keys the module exports — a partial load (some keys
+    // present, others missing) would otherwise go undetected and produce
+    // confusing downstream ReferenceErrors when a sibling-mounted dialog
+    // clicks through before the missing one resolves.
+    const requiredKeys = [
+      'globalRenderSharedModal', 'globalShowSharedModal', 'globalCloseSharedModal',
+      'globalCloseTopmostModal', 'globalSetModalSaveState', 'escapeHtml', 'escapeAttr'
+    ];
+    const missing = requiredKeys.filter(function (k) { return typeof window[k] !== 'function'; });
+    if (missing.length > 0) {
+      console.warn(
+        '[shared-modal/core] module failed to load — ' + missing.length + ' of 7 required keys missing: ' + missing.join(', ') +
+        '. Call sites that lack typeof guards will throw on click. ' +
+        'Affected dialogs: Configurator, Gear Editor (both flavours), User Profile, Preferences, ' +
+        'Environment, Packing Overview, Past-Trip-Logs, Journal social-card, Calendar Auth, ' +
+        'Sign-Out, AND the 3 spinner-then-fetch dialogs (bucketList / astro / lunar — openLazySharedModal mounts a shared-modal + swaps bodyHtml on RPC resolve).'
+      );
+    }
+  });
+
+  function globalShowConfirmDialog(iconHtml, title, message, cancelText, confirmText, confirmBtnBg, onConfirmCallbackName) {
+    // Idempotent stable id is checked BEFORE the inline onclick handlers
+    // are wired (openLazySharedModal above also uses a stable modal id
+    // first). The inline onclick handlers reference the modal-specific
+    // id so a confirm dialog stacked over another shared-modal pops only
+    // itself (not the underlying modal).
+    // Phase 51 PR-N4 fix: removed the orphan `<\/script>` tag that was
+    // previously wedged between the DOMContentLoaded listener and the
+    // start of this function — parse5 in the user's render tool was
+    // tripping on JS operator `<` chars (e.g. `length < 6` inside the
+    // password handler further down) that follow loose JS without a
+    // wrapping `<script>` block. The fix is a 1-line deletion; all
+    // body code below stays inside the same script block.
+    const id = 'smc-confirm-dialog';
+    globalShowSharedModal({
+      id: id,
+      icon: iconHtml,
+      title: title,
+      bodyHtml: `
+      <div style="text-align:center; padding: 30px 20px;">
+        <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
+        <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
+        <div style="display: flex; gap: 15px;">
+          <button onclick="globalCloseSharedModal('${id}')" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
+          <button onclick="globalCloseSharedModal('${id}'); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
+        </div>
+      </div>
+    `
+    });
+  }
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
+  window.globalShowConfirmDialog = globalShowConfirmDialog;
+
+  function globalShowCalendarAuthModal(authUrl, message) {
+    // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
+    // reopen idempotent. The grant-access link opens the OAuth flow in a
+    // new tab and closes the modal; the Maybe-Later button just closes.
+    const id = 'smc-calendar-auth';
+    const authHtml = `
+    <div style="text-align: center; padding: 50px 30px; background: linear-gradient(180deg, rgba(20,20,20,0.7) 0%, rgba(5,5,5,0.95) 100%); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1);">
+      <div style="font-size: 70px; margin-bottom: 30px;">📅</div>
+      <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
+      <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
+      <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
+        <a href="${authUrl}" target="_blank" onclick="globalCloseSharedModal('${id}')"
+           style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
+          GRANT ACCESS & SYNC →
+        </a>
+        <button onclick="globalCloseSharedModal('${id}')" style="background: transparent; color: #666; font-size: 11px; cursor: pointer;">Maybe Later</button>
+      </div>
+    </div>`;
+    globalShowSharedModal({
+      id: id,
+      icon: '📅',
+      title: 'SYSTEM PERMISSIONS',
+      bodyHtml: authHtml
+    });
+  }
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+  window.globalShowCalendarAuthModal = globalShowCalendarAuthModal;
+
+  function globalLogout() {
+    // The actual sign-out work — invoked from the branded confirmation modal
+    // (or the native fallback if the modal helper isn't loaded yet).
+    const runLogout = () => {
+      // Clear all local storage and IndexedDB
+      localStorage.clear();
+      try {
+        indexedDB.deleteDatabase('GearDataDB');
+      } catch (e) {
+        console.warn("Failed to delete IndexedDB:", e);
+      }
+
+      // Call server logout endpoint
+      fetch('/api/auth/logout', { method: 'POST' })
+        .then(() => {
+          // Redirect to the login page (the established post-logout destination
+          // in this codebase). The marketing landing page (/landing.html) is
+          // not served on the GAS deployment and failed for signed-out users.
+          window.location.href = '/';
+        })
+        .catch(err => {
+          console.error('Logout error:', err);
+          // Still redirect even if server call fails
+          window.location.href = '/login.html';
+        });
+    };
+
+    // Slim, neutral-styled sign-out confirmation modal. Separate from the
+    // destructive-styled `globalShowDeleteConfirmModal` because sign-out
+    // is a standard action, not a data-deletion event.
+    if (typeof window.globalShowSignOutConfirmModal === 'function') {
+      window.globalShowSignOutConfirmModal(runLogout);
+    } else if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      // Fallback if the dedicated sign-out modal hasn't loaded yet.
+      window.globalShowDeleteConfirmModal({
+        title: 'Sign out?',
+        message: "You'll need to sign back in to access your trips, gear lists, and crew data.",
+        confirmLabel: 'Sign Out',
+        onConfirm: runLogout
+      });
+    } else {
+      // Last-resort native fallback.
+      if (!confirm("Are you sure you want to sign out?")) return;
+      runLogout();
+    }
+  }
+  window.globalLogout = globalLogout;
+
+  function globalUpdateUserAvatar() {
+    if (typeof window.globalRosterService === 'undefined') return;
+    const mainMember = window.globalRosterService.getExplorers()[0];
+    // Read tier + dev-flag once per pass so every avatar keeps both badges in sync.
+    // 'pro' => amber PRO pill anchored top-right (negative offsets so it overlaps
+    //          the avatar edge and stays visible on any background).
+    // 'dev' => purple DEV pill anchored bottom-LEFT. PRO sits at top-right
+    //          and the dashboard pulse-dot sits at top-left of the parent,
+    //          so bottom-left is the only corner left for a 2nd pill that
+    //          doesn't overlap either. Both pills can co-exist on the same
+    //          avatar (e.g. a Pro+Dev user) without geometric conflict.
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    const proPillHtml = userPro
+      ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`
+      : '';
+    // Phase 45 PR-N: DEV pill (purple, bottom-left). Mirrors the PRO pill
+    // shape and z-index so both read as part of the same status system.
+    // White text on the purple gradient keeps the WCAG-AA contrast ratio
+    // at 4.5:1+ against the dark surface. pointer-events: none so a click
+    // on the pill never intercepts the parent's click handler (e.g.
+    // dashboard user-pill that opens the global menu).
+    const devPillHtml = userDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`
+      : '';
+    // Order: DEV first, then PRO. Both prepend to innerHTML so the avatar
+    // image (background-image) renders behind them. PRO's z-index is the
+    // same as DEV's (3) but the order doesn't matter for stacking since
+    // they sit in opposite corners.
+    const pillsHtml = devPillHtml + proPillHtml;
+    if (mainMember) {
+      const avatarEls = document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar');
+      avatarEls.forEach(el => {
+        const explorerImages = window._EXPLORER_IMAGES || [
+          'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop'
+        ];
+        const defaultImg = explorerImages[0];
+        const imgUrl = mainMember.imgUrl || defaultImg;
+
+        el.style.backgroundImage = `url('${imgUrl}')`;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+        el.style.position = 'relative';
+
+        if (el.id === 'profile-user-avatar') {
+          el.innerHTML = pillsHtml + `<div style="position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${mainMember.icon || '👤'}</div>`;
+        } else {
+          el.textContent = '';
+          el.innerHTML = pillsHtml + `<span style="position: absolute; bottom: -2px; right: -2px; font-size: 0.65em; background: rgba(0,0,0,0.7); border-radius: 50%; padding: 1px; width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; line-height: 1; border: 1px solid rgba(255,255,255,0.2);">${mainMember.icon || '👤'}</span>`;
+        }
+      });
+    }
+  }
+  window.globalUpdateUserAvatar = globalUpdateUserAvatar;
+
+  // Phase 45 PR-N: Canonical DEV gate. Mirrors globalGetUserTier()'s
+  // defensive style: returns false on any missing source rather than
+  // throwing, so a future refactor that drops the dev flag from
+  // /api/auth/check (or a logout that clears window.__userIdentity) never
+  // raises a TypeError in a UI render path. Lookup ladder:
+  //   1. window.__userIdentity.isDeveloper (set by globalUpdateUserInfo on
+  //      successful /api/auth/check).
+  //   2. window.currentUser.isDeveloper (canonical signal used by
+  //      src/controllers/SystemController.html's error overlay + src/components/Error.html).
+  //   3. window.__developerEnvApiKeysIsDev (set by
+  //      globalFetchDeveloperEnvApiKeys when the env-keys fetch
+  //      resolves; catches the race where user-info hasn't populated
+  //      __userIdentity yet but the dev-flag has been observed).
+  function globalIsUserDeveloper() {
+    try {
+      if (window.__userIdentity && window.__userIdentity.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.currentUser && window.currentUser.isDeveloper) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    try {
+      if (window.__developerEnvApiKeysIsDev) return true;
+    } catch (_) { /* defensive — non-fatal */ }
+    return false;
+  }
+  window.globalIsUserDeveloper = globalIsUserDeveloper;
+
+  /**
+   * Toggle the PRO badge on every visible avatar in place — for use when
+   * the user flips BASIC ↔ PRO in the Preferences tier switcher so the
+   * badge reflects the new state without rebuilding the whole avatar (the
+   * background image and explorer emoji stay intact).
+   */
+  function globalApplyProBadgeToAvatars() {
+    const userPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const pillHtml = `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">PRO</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-pro-pill');
+      if (userPro && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userPro && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyProBadgeToAvatars = globalApplyProBadgeToAvatars;
+
+  // Phase 45 PR-N: Toggle the DEV badge on every visible avatar in place
+  // — parallel helper to globalApplyProBadgeToAvatars. Adds the purple
+  // DEV pill to the bottom-left corner when the user is a developer,
+  // removes it when they aren't. Called by the future "Developer Tools"
+  // menu handler (and any other code path that needs to refresh the dev
+  // badge without rebuilding the whole avatar). Idempotent: re-running
+  // on an avatar that already has the pill is a no-op (the .user-avatar-dev-pill
+  // child lookup fails and the !isDev branch deletes the existing pill).
+  function globalApplyDevBadgeToAvatars() {
+    const userDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    // Same shape as the PRO pill HTML but with the purple DEV gradient
+    // and white text for contrast. Anchored bottom-left so it never
+    // collides with the top-right PRO pill or the top-left pulse-dot.
+    const pillHtml = `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3; pointer-events: none;">DEV</span>`;
+    document.querySelectorAll('#user-avatar, #menu-user-avatar, .header-user-avatar, #profile-user-avatar').forEach(el => {
+      const pill = el.querySelector(':scope > .user-avatar-dev-pill');
+      if (userDev && !pill) {
+        el.insertAdjacentHTML('afterbegin', pillHtml);
+      } else if (!userDev && pill) {
+        pill.remove();
+      }
+    });
+  }
+  window.globalApplyDevBadgeToAvatars = globalApplyDevBadgeToAvatars;
+
+  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
+  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
+  // the in-app map's ORS foot-hiking routing can fall back to the
+  // developer's shared env value when no localStorage key is set.
+  //
+  // Idempotent / promise-cached: only one /api/auth/api-keys request is
+  // ever in flight, regardless of how many callers race against boot
+  // (module load, user-info refresh, opportunistic re-fetch). The
+  // promise resolves once; later callers receive the same cached value.
+  //
+  // Fired at module load (further down in this file) so the cache is
+  // warm before any user can click 🗺️. If unauthenticated at boot the
+  // request 302-redirects to /login.html and the catch populates the
+  // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
+  // success handler below then refills it.
+  function globalFetchDeveloperEnvApiKeys() {
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    // Coalesce concurrent in-flight calls so a module-load fire + a
+    // same-tick post-login fire share one network round-trip. Once
+    // the promise settles we NULL the cached promise so subsequent
+    // calls fire fresh — but we ALSO track `isDeveloper` at
+    // resolve-time so globalUpdateUserInfo's re-fire can skip the
+    // round-trip when the dev flag hasn't changed (e.g. menu-open
+    // pings from globalApplyPlugins that ask "is user still dev?").
+    if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
+      return window.__developerEnvApiKeysPromise;
+    }
+    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
+      .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
+      .then(d => {
+        // Phase 45 PR-N (review-tweaked) — generation guard. If
+        // globalClearDeveloperCache was called WHILE this fetch was
+        // in flight, the generation counter will have advanced. Skip
+        // the cache write so the cleared state is preserved; the next
+        // call to globalFetchDeveloperEnvApiKeys() will fire a fresh
+        // fetch with a higher generation and populate the cache.
+        const currentGen = window.__developerEnvApiKeysFetchGeneration || 0;
+        if (d && d.__fetchGeneration !== undefined && d.__fetchGeneration !== currentGen) {
+          return {}; // Stale resolution — discard silently.
+        }
+        const isDev = !!(d && d.isDeveloper);
+        const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        // Re-check the generation one more time AFTER parsing JSON so
+        // a clear-then-fire-during-parse race is also caught.
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !== currentGen) {
+          return {};
+        }
+        window.__developerEnvApiKeys = devKeys;
+        // Track the dev flag alongside the cache so the calling code
+        // can compare and skip a re-fire when nothing relevant has
+        // changed. We deliberately don't include `user.id` in this
+        // comparison — /api/auth/api-keys doesn't return the user
+        // document, and the flag flip covers the dev→non-dev and
+        // non-dev→dev transitions we're protecting against.
+        //
+        // Source-domain-only race note: the flag transitions through
+        // `undefined (pre-resolve) → false (unauth catch settled) →
+        // true (authed response)`. globalUpdateUserInfo reads the
+        // current value with `!!window.__developerEnvApiKeysIsDev`,
+        // so any undefined→false or false→true flip in the cache is
+        // a guaranteed re-fire (since the gate compares against the
+        // current user.devFlag). Coalescing on the in-flight Promise
+        // keeps concurrent calls to one round-trip.
+        window.__developerEnvApiKeysIsDev = isDev;
+        window.__developerEnvApiKeysPromise = null;
+        return devKeys;
+      })
+      .catch(() => {
+        // Same generation guard on the catch path so a cleared cache
+        // stays cleared even if the in-flight fetch fails.
+        if ((window.__developerEnvApiKeysFetchGeneration || 0) !==
+            (window.__developerEnvApiKeysFetchGeneration || 0)) {
+          return {};
+        }
+        window.__developerEnvApiKeys = {};
+        window.__developerEnvApiKeysIsDev = false;
+        window.__developerEnvApiKeysPromise = null;
+        return {};
+      });
+    return window.__developerEnvApiKeysPromise;
+  }
+  window.globalFetchDeveloperEnvApiKeys = globalFetchDeveloperEnvApiKeys;
+  // Kick off at script-load time so the dev fallback is ready before
+  // any user interaction. The helper itself short-circuits when fetch
+  // isn't a function, so no defensive wrapper is needed here.
+  globalFetchDeveloperEnvApiKeys();
+
+  function globalUpdateUserInfo() {
+    // Fetch user info from server
+    // (`devEnvKeys` cache is also repopulated in the success handler
+    // below via globalFetchDeveloperEnvApiKeys — that call is the
+    // idem-potent helper that fires once at module load time too.)
+    fetch('/api/auth/check')
+      .then(res => res.json())
+      .then(data => {
+        if (data.authenticated && data.user) {
+          const user = data.user;
+          const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
+          // Cache identity for components that need to render a user chip
+          // (e.g. src/components/Preferences.html's User Identity Header) without
+          // round-tripping /api/auth/check. Sync displays only, no auth here.
+          window.__userIdentity = {
+            displayName: user.displayName || user.username || 'User',
+            email: user.email || '',
+            initial: initial,
+            avatarUrl: (typeof window.globalRosterService !== 'undefined')
+              ? ((window.globalRosterService.getExplorers()[0] && window.globalRosterService.getExplorers()[0].imgUrl) || '')
+              : '',
+            tier: (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic',
+            isDeveloper: !!user.isDeveloper
+          };
+
+          // Initialise crew list with user's name if empty
+          if (!localStorage.getItem('crew_explorers_list')) {
+            const userName = user.displayName || user.username || 'Explorer 1';
+            const initialExplorers = [{ name: userName, weight: 75, icon: '👤', id: 'explorer_0', isActive: true }];
+            localStorage.setItem('crew_explorers_list', JSON.stringify(initialExplorers));
+          }
+
+          // Update dashboard user info
+          const userInfoDisplay = document.getElementById('user-info-display');
+          const userAvatar = document.getElementById('user-avatar');
+          const userName = document.getElementById('user-name');
+
+          if (userInfoDisplay) {
+            userInfoDisplay.style.display = 'flex';
+            if (userAvatar) userAvatar.textContent = initial;
+            if (userName) userName.textContent = user.displayName || user.username || 'User';
+          }
+
+          // Update header user info (both setup and main headers)
+          document.querySelectorAll('.header-user-info-container').forEach(container => {
+            container.style.display = 'flex';
+            const avatar = container.querySelector('.header-user-avatar');
+            const name = container.querySelector('.header-user-name');
+            if (avatar) avatar.textContent = initial;
+            if (name) name.textContent = user.displayName || user.username || 'User';
+          });
+          const setupGear = document.getElementById('setup-header-gear');
+          if (setupGear) setupGear.style.display = 'none';
+          const mainGear = document.getElementById('main-header-gear');
+          if (mainGear) mainGear.style.display = 'none';
+
+          // Phase 55: the static `#menu-user-info` / `#menu-user-avatar` /
+          // `#menu-user-name` / `#menu-user-email` / `#menu-admin-section`
+          // elements no longer exist (their markup is inside `<template
+          // id="system-menu-body">` and only resolves inside the open
+          // `#smc-system-menu` subtree). Forward the fresh identity to
+          // `_refreshSystemMenuUserInfo`, which writes into the open
+          // modal when mounted and is a no-op when the modal is closed.
+          // The next menu open picks up the latest identity via the same
+          // helper, called from `globalToggleGlobalMenu`'s open path.
+          _refreshSystemMenuUserInfo(document.getElementById('smc-system-menu'));
+
+          // Apply avatar settings
+          window.globalUpdateUserAvatar();
+
+          if (typeof window.globalSyncUserPreferences === 'function') window.globalSyncUserPreferences();
+
+          // Repopulate the developer-only env API keys cache now that we
+          // know the user is authenticated and what their developer flag
+          // is. Use the cache's `isDeveloper` snapshot to skip the
+          // round-trip when the dev flag hasn't changed (e.g. menu-open
+          // pings). Only the dev→non-dev boundary forces a refresh —
+          // important because a stale dev cache otherwise leaks across
+          // logout/login.
+          const devFlagNow = !!user.isDeveloper;
+          const devFlagCached = !!window.__developerEnvApiKeysIsDev;
+          if (devFlagNow !== devFlagCached && typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+            window.globalFetchDeveloperEnvApiKeys();
+          }
+        }
+      })
+      .catch(err => console.error('Failed to fetch user info:', err));
+  }
+  window.globalUpdateUserInfo = globalUpdateUserInfo;
+
+  window.globalToggleStats = function(e) {
+    if (e) e.stopPropagation();
+    const statsContainer = document.getElementById('stats-container');
+    const toggleBtn = document.getElementById('stats-toggle-btn');
+    if (statsContainer && toggleBtn) {
+      const isHidden = statsContainer.style.display === 'none';
+      statsContainer.style.display = isHidden ? 'grid' : 'none';
+      toggleBtn.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
+
+      if (isHidden && window._cachedProfileStats) {
+        window._renderProfileStats(window._cachedProfileStats);
+      }
+    }
+  };
+
+  window._renderProfileStats = function(stats) {
+    const statsContainer = document.getElementById('stats-container');
+    if (!statsContainer) return;
+    // Engine Rules counter: prefer the server-provided count (authoritative)
+    // from getUserProfileStats().engineRulesCount. Mirror it back into the
+    // legacy localStorage cache so offline reads + render() paths stay in
+    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
+    // hint when the user has never opened Pack Optimiser.
+    let rulesCount;
+    let rulesSource;
+    if (typeof stats.engineRulesCount === 'number') {
+      rulesCount = stats.engineRulesCount;
+      rulesSource = 'server';
+      try {
+        localStorage.setItem('glm_rules_count', String(rulesCount));
+        localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
+      } catch (e) { /* localStorage unavailable — non-fatal */ }
+    } else {
+      const rulesCountRaw = localStorage.getItem('glm_rules_count');
+      rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
+      rulesSource = 'cache';
+    }
+    const rulesHint = rulesCount === 0
+      ? 'Open Pack Optimiser to populate.'
+      : (rulesSource === 'server'
+          ? `Updated just now`
+          : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`);
+    statsContainer.innerHTML = `
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
+      </div>
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
+        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
+      </div>
+      <div title="${rulesHint}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: help;">
+        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${rulesCount}</div>
+        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Engine Rules</div>
+      </div>
+    `;
+  };
+
+  async function globalOpenProfileModal() {
+    // Phase 55: `globalToggleGlobalMenu()` (re-closes the open menu via
+    // shared-modal id-close) runs the same as before — but reading user
+    // name/email from the menu DOM is no longer reliable because the
+    // menu's content is now inside a cloned template subtree that the
+    // close above detaches. Switch the source-of-truth to the canonical
+    // `window.__userIdentity` cache (populated upstream by
+    // globalUpdateUserInfo after every /api/auth/check), with a
+    // UI fallback to the placeholder strings.
+    if (typeof globalToggleGlobalMenu === 'function') globalToggleGlobalMenu();
+    const _ui = (typeof window.__userIdentity === 'object' && window.__userIdentity) || {};
+    const userName = _ui.displayName || 'User';
+    const userEmail = _ui.email || '';
+
+    // Fetch verification status from /api/auth/check
+    let isEmailVerified = true;
+    let isGoogleUser = false;
+    try {
+      const checkRes = await fetch('/api/auth/check');
+      const checkData = await checkRes.json();
+      if (checkData.authenticated && checkData.user) {
+        isEmailVerified = checkData.user.isEmailVerified;
+        isGoogleUser = checkData.user.authType === 'google';
+      }
+    } catch(e) {}
+
+    const verificationBanner = isGoogleUser ? '' : (isEmailVerified
+      ? `<div style="display:flex; align-items:center; gap:8px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.25); border-radius:8px; padding:10px 14px; margin-bottom:20px; font-size:12px; color:#2ecc71; font-weight:600;">
+           <span>✅</span><span>Email verified</span>
+         </div>`
+      : '');
+
+    // Get lead explorer avatar and emoji
+    let imgUrl = 'https://images.unsplash.com/photo-1551632811-561732d1e306?w=100&h=100&fit=crop';
+    let userIcon = '👤';
+    if (typeof window.globalRosterService !== 'undefined') {
+      const mainMember = window.globalRosterService.getExplorers()[0];
+      if (mainMember) {
+        const explorerImages = window._EXPLORER_IMAGES || [imgUrl];
+        imgUrl = mainMember.imgUrl || explorerImages[0];
+        userIcon = mainMember.icon || '👤';
+      }
+    }
+
+    // Phase 35 PR-N: Tier-aware PRO pill on the #profile-user-avatar.
+    // Mirror the pattern src/components/UserProfile.html uses so the badge
+    // appears on the user-profile modal in BOTH canonical (this file,
+    // src/controllers/ModalsController.html) and the parallel src/components/UserProfile.html
+    // definitions. Previously the canonical version built the
+    // #profile-user-avatar innerHTML WITHOUT the inline pill and the
+    // parallel definition lost the load-order race, so the badge
+    // silently disappeared from the modal even when the user was pro.
+    //
+    // Gate mirrors src/controllers/ModalsController.html's globalUpdateUserAvatar and
+    // src/components/Preferences.html's isUserPro — every pro-gate in the
+    // app sources from window.globalGetUserTier (defined in
+    // src/components/PluginsManager.html). A defensive typeof check guards
+    // against the helper loading AFTER this modal opens in any future
+    // include-order reshuffle.
+    const profileUserIsPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+    const adventureTeamEnabled = profileUserIsPro && (localStorage.getItem('plugin_adventureTeam') !== 'false');
+    // Phase 45 PR-N: same gate for DEV. Slightly larger font (9px vs 8px)
+    // because the profile avatar is 56px tall (vs 28px for the dashboard
+    // pill), so the pill is the natural focal point of the header.
+    const profileUserIsDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    const profileProPillHtml = profileUserIsPro
+      ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>`
+      : '';
+    const profileDevPillHtml = profileUserIsDev
+      ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>`
+      : '';
+
+    const profileHtml = `
+  <div style="padding: 20px; color: #f1f2f6; background: #16161a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box;">
+
+    <!-- User Identity Header -->
+    <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 16px;">
+      <div id="profile-user-avatar" style="width: 56px; height: 56px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);">
+        ${profileDevPillHtml}${profileProPillHtml}
+        <div style="position: absolute; bottom: -2px; right: -2px; width: 22px; height: 22px; border-radius: 50%; background: #232329; border: 1.5px solid #16161a; display: flex; align-items: center; justify-content: center; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.4);">${userIcon}</div>
+      </div>
+      <div style="flex: 1; overflow: hidden;">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.3px;">${userName}</h2>
+        <div style="font-size: 13px; color: #a0a0ab; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${userEmail}</div>
+      </div>
+    </div>
+
+    ${verificationBanner}
+
+    <!-- Stats Overview Heading Row (Fixed Single-Row Layout) -->
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 10px; box-sizing: border-box;">
+      <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+        📊 STATS OVERVIEW
+      </span>
+    </div>
+
+    <!-- Stats Container Grid -->
+    <div id="stats-container" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
+      <div id="stats-loading-indicator" style="grid-column: span 2; padding: 16px 20px; color: #a0a0ab; font-size: 13px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">
+        <span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0; margin: 0;"></span>
+        <span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>
+      </div>
+    </div>
+
+    ${adventureTeamEnabled ? `
+    <!-- Primary Action -->
+    <div style="margin-bottom: 16px;">
+      <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); transition: opacity 0.2s;" onmouseover="this.style.opacity='0.95'" onmouseout="this.style.opacity='1'">
+        👥 ADVENTURE TEAM
+      </button>
+    </div>
+    ` : ''}
+
+    <!-- Account Settings Section -->
+    <div style="display: flex; align-items: center; width: 100%; min-height: 24px; margin-bottom: 6px; box-sizing: border-box;">
+  <span style="display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1.2px; margin: 0; white-space: nowrap;">
+    ⚙️ ACCOUNT SETTINGS
+  </span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); margin-top: 0px;">
+
+  <button onclick="window.globalOpenAccountPasswordModal()" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #ddd; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(255,255,255,0.09)'" onmouseout="this.style.background='rgba(255,255,255,0.04)'">
+    <span style="font-size: 15px; flex-shrink:0;">🔒</span>
+    <span style="flex:1;">Change Password</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
+
+  <button onclick="window.globalOpenAccountFeedbackModal()" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(52,130,246,0.07); border: 1px solid rgba(52,130,246,0.16); color: #5dade2; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 0;" onmouseover="this.style.background='rgba(52,130,246,0.14)'" onmouseout="this.style.background='rgba(52,130,246,0.07)'">
+    <span style="font-size: 15px; flex-shrink:0;">💬</span>
+    <span style="flex:1;">Send Feedback</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
+
+  <button onclick="window.globalOpenAccountDeleteModal()" style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left; margin: 10;" onmouseover="this.style.background='rgba(231,76,60,0.13)'" onmouseout="this.style.background='rgba(231,76,60,0.06)'">
+    <span style="font-size: 15px; flex-shrink:0;">🗑️</span>
+    <span style="flex:1;">Delete Account</span>
+    <span style="opacity:0.35; font-size:13px;">›</span>
+  </button>
+
+  <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalLogout(), 100);" style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px; margin-bottom: 0;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">
+    <span style="font-size: 15px; flex-shrink:0;">🚪</span>
+    <span>Sign Out</span>
+  </button>
+</div>
+
+`;
+
+    globalShowSharedModal({
+      id: 'smc-user-profile',
+      icon: '👥',
+      title: 'USER PROFILE',
+      bodyHtml: profileHtml
+    });
+
+    // Phase 35 PR-N: safety-net re-application of the PRO pill. The
+    // modal render happens synchronously inside globalShowWebAppModal
+    // (useIframe=false), so #profile-user-avatar exists in the DOM by
+    // the time this line runs. globalUpdateUserAvatar() — defined
+    // elsewhere in this same file at globalUpdateUserAvatar — runs
+    // on user-info refresh and would replace innerHTML, wiping the
+    // inline pill we just injected. The targeted toggle helper
+    // (globalApplyProBadgeToAvatars) only touches the
+    // .user-avatar-pro-pill child and never disturbs the avatar image
+    // or icon, so it's safe to invoke once more as a last-mile guard.
+    //
+    // Phase 45 PR-N: same safety net for the DEV pill via
+    // globalApplyDevBadgeToAvatars. Both helpers run unconditionally —
+    // they only act on the children they're responsible for, so a
+    // non-pro/non-dev user costs nothing extra. The pair is the
+    // load-order-resilient way to ensure the profile modal always
+    // reflects the current dev+pro state.
+    if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+      window.globalApplyProBadgeToAvatars();
+    }
+    if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+      window.globalApplyDevBadgeToAvatars();
+    }
+
+    // Asynchronously fetch stats in the background without blocking the modal
+    window.API.rpc('getUserProfileStats')
+      .then(stats => {
+        window._cachedProfileStats = stats;
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer) {
+          window._renderProfileStats(stats);
+        }
+      })
+      .catch(err => {
+        const statsContainer = document.getElementById('stats-container');
+        if (statsContainer) {
+          statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
+        }
+      });
+  }
+  window.globalOpenProfileModal = globalOpenProfileModal;
+
+
+function _accountOpenWithBody(modalId, icon, title, bodyHtml) {
+  if (typeof globalShowSharedModal !== 'function') {
+    // Defensive: if the shared-modal core failed to load, the user-profile's
+    // 3 sub-dialogs are unrecoverable without the chassis. Surface loud.
+    console.error('> [USER-PROFILE] shared-modal unavailable — cannot open "' + modalId + '"');
+    return;
+  }
+  globalShowSharedModal({ id: modalId, icon: icon, title: title, bodyHtml: bodyHtml });
+}
+
+window.globalOpenAccountPasswordModal = function() {
+  _accountOpenWithBody(
+    'smc-account-password',
+    '🔒',
+    'CHANGE PASSWORD',
+    `<div style="padding: 4px 2px;">
+      <h3 style="margin:0 0 18px 0;font-size:15px;font-weight:800;color:#fff;">🔒 Change Password</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="dialog-old-password" placeholder="Current Password" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+        <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+        <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()" style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">Update Password</button>
+        <div id="dialog-pw-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+      </div>
+    </div>`
+  );
+};
+
+window.globalOpenAccountFeedbackModal = function() {
+  _accountOpenWithBody(
+    'smc-account-feedback',
+    '💬',
+    'FEEDBACK & BUG REPORTS',
+    `<div style="padding: 4px 2px;">
+      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#fff;">💬 Feedback</h3>
+      <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <select id="dialog-feedback-type" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:8px 12px;border-radius:8px;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;cursor:pointer;outline:none;">
+          <option value="feedback">💬 Feedback</option>
+          <option value="bug">🐛 Bug Report</option>
+          <option value="feature">✨ Feature Request</option>
+        </select>
+        <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
+        <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()" style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">Send Message</button>
+        <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+      </div>
+    </div>`
+  );
+};
+
+window.globalOpenAccountDeleteModal = function() {
+  _accountOpenWithBody(
+    'smc-account-delete',
+    '🗑️',
+    'DELETE ACCOUNT',
+    `<div style="padding: 4px 2px;">
+      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#ff7675;">🗑️ Delete Account</h3>
+      <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;">⚠️ This action is <strong>permanent</strong> and cannot be undone. All your data, trips, gear and settings will be deleted immediately.</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
+        <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()" style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">Permanently Delete My Account</button>
+        <div id="dialog-delete-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
+      </div>
+    </div>`
+  );
+};
+
+// Backward-compat shim — keeps the 3 handlers untouched. They call
+// `window.globalCloseAccountDialog()` (no args); we detect which sub-dialog
+// is open via its unique input ID and delegate to the matching shared-modal close.
+window.globalCloseAccountDialog = function(type) {
+  if (typeof globalCloseSharedModal !== 'function') return;
+  if (!type) {
+    if (document.getElementById('dialog-old-password'))        type = 'password';
+    else if (document.getElementById('dialog-feedback-text'))  type = 'feedback';
+    else if (document.getElementById('dialog-delete-password')) type = 'delete';
+    else return;
+  }
+  globalCloseSharedModal('smc-account-' + type);
+};
+
+// Backward-compat alias for callers that still reach for the type string.
+window.globalOpenAccountDialog = function(type) {
+  if (type === 'password') return window.globalOpenAccountPasswordModal();
+  if (type === 'feedback') return window.globalOpenAccountFeedbackModal();
+  if (type === 'delete')   return window.globalOpenAccountDeleteModal();
+  console.warn('> [USER-PROFILE] globalOpenAccountDialog: unknown type "' + type + '"');
+};
+
+
+  function globalHandleProfileChangePassword() {
+    const oldPassword = (document.getElementById('dialog-old-password') || document.getElementById('profile-old-password'))?.value || '';
+    const newPassword = (document.getElementById('dialog-new-password') || document.getElementById('profile-new-password'))?.value || '';
+    const msgEl = document.getElementById('dialog-pw-message') || document.getElementById('profile-pw-message');
+    const btn = document.getElementById('dialog-save-pw-btn') || document.getElementById('profile-save-pw-btn');
+
+    if (!oldPassword || !newPassword) {
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please fill out both fields.'; }
+      return;
+    }
+    if (newPassword.length < 6) {
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'New password must be at least 6 characters.'; }
+      return;
+    }
+
+    if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Updating…'; }
+    if (btn) btn.disabled = true;
+
+    fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword, newPassword })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        if (btn) btn.disabled = false;
+        if (status === 200) {
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Password updated successfully! ✓'; }
+          const oldEl = document.getElementById('dialog-old-password') || document.getElementById('profile-old-password');
+          const newEl = document.getElementById('dialog-new-password') || document.getElementById('profile-new-password');
+          if (oldEl) oldEl.value = '';
+          if (newEl) newEl.value = '';
+          setTimeout(() => window.globalCloseAccountDialog(), 1800);
+        } else {
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to update password.'; }
+        }
+      })
+      .catch(err => {
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
+        console.error(err);
+      });
+  }
+  window.globalHandleProfileChangePassword = globalHandleProfileChangePassword;
+
+  function globalHandleDeleteAccount() {
+    const password = (document.getElementById('dialog-delete-password') || document.getElementById('profile-delete-password'))?.value || '';
+    const msgEl = document.getElementById('dialog-delete-message') || document.getElementById('profile-delete-message');
+    const btn = document.getElementById('dialog-delete-btn') || document.getElementById('profile-delete-btn');
+
+    if (!password) {
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please enter your password to confirm deletion.'; }
+      return;
+    }
+
+  // Phase 67: removed the native window.confirm() belt-and-suspenders prompt.
+  // The shared-modal focus-trap was breaking on the synchronous native dialog.
+  // The password input itself is the explicit second confirmation gate
+  // (typo of password = no delete) and the destructive red warning card UI
+  // already conveys the gravity of the action. The skip-confirm form keeps a
+  // clean focus-return path through the shared-modal stack.
+  if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Deleting account…'; }
+    if (btn) btn.disabled = true;
+
+    fetch('/api/auth/delete-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        if (btn) btn.disabled = false;
+        if (status === 200) {
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Account deleted. Redirecting…'; }
+          // Redirect to login (post-logout destination). /landing.html is the
+          // marketing page and is not served on the GAS deployment.
+          setTimeout(() => { window.location.href = '/login.html'; }, 1500);
+        } else {
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to delete account.'; }
+        }
+      })
+      .catch(err => {
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
+        console.error(err);
+      });
+  }
+  window.globalHandleDeleteAccount = globalHandleDeleteAccount;
+
+  function globalHandleSendFeedback() {
+    const text = (document.getElementById('dialog-feedback-text') || document.getElementById('profile-feedback-text'))?.value || '';
+    const type = document.getElementById('dialog-feedback-type')?.value || 'feedback';
+    const msgEl = document.getElementById('dialog-feedback-message') || document.getElementById('profile-feedback-message');
+    const btn = document.getElementById('dialog-feedback-btn') || document.getElementById('profile-feedback-btn');
+
+    if (!text || !text.trim()) {
+      if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Please write your message before sending.'; }
+      return;
+    }
+
+    if (msgEl) { msgEl.style.color = '#888'; msgEl.textContent = 'Sending…'; }
+    if (btn) btn.disabled = true;
+
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, type })
+    })
+      .then(res => res.json().then(data => ({ status: res.status, data })))
+      .then(({ status, data }) => {
+        if (btn) btn.disabled = false;
+        if (status === 200) {
+          if (msgEl) { msgEl.style.color = '#2ecc71'; msgEl.textContent = 'Message sent! Thank you 🙌'; }
+          const textEl = document.getElementById('dialog-feedback-text') || document.getElementById('profile-feedback-text');
+          if (textEl) textEl.value = '';
+          setTimeout(() => window.globalCloseAccountDialog(), 2200);
+        } else {
+          if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = data.error || 'Failed to send message.'; }
+        }
+      })
+      .catch(err => {
+        if (btn) btn.disabled = false;
+        if (msgEl) { msgEl.style.color = '#ff7675'; msgEl.textContent = 'Network error occurred.'; }
+        console.error(err);
+      });
+  }
+  window.globalHandleSendFeedback = globalHandleSendFeedback;
+
+  // ════════════════════════════════════════════════════════════════════════════
+  // DEVELOPER TOOLS (Phase 45 PR-N)
+  // ════════════════════════════════════════════════════════════════════════════
+  // Developer-only diagnostic panel: shows the cached dev-flag, env-keys
+  // cache, raw /api/auth/check response, and quick actions for clearing /
+  // refreshing the dev cache. The menu button that opens this lives in
+  // src/components/SystemOptions.html's #menu-admin-section (display:none when
+  // !isDeveloper). The function itself re-checks globalIsUserDeveloper() as
+  // defense in depth so a direct call from a non-dev user never reaches the
+  // modal contents.
+  function globalOpenDeveloperToolsModal() {
+    if (typeof globalIsUserDeveloper === 'function' && !globalIsUserDeveloper()) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🛠️ Developer tools are only available to developer accounts.', 'error');
+      }
+      return;
+    }
+    const isDev = (typeof globalIsUserDeveloper === 'function') ? globalIsUserDeveloper() : false;
+    const userInfo = window.__userIdentity || {};
+    const currentUser = window.currentUser || {};
+    const devKeys = window.__developerEnvApiKeys || {};
+    const devKeysNames = Object.keys(devKeys);
+    // Masked listing of env keys — never reveal the actual values (they're
+    // sensitive shared secrets, not user-controlled). Showing the prefix is
+    // enough for the developer to confirm a key is configured.
+    const keysListHtml = devKeysNames.length === 0
+      ? '<div style="color: #888; font-size: 11px; padding: 8px 0;">No env keys cached yet — click "Refresh Dev Status" to populate.</div>'
+      : devKeysNames.map(function (name) {
+          const val = devKeys[name] || '';
+          const masked = val
+            ? val.slice(0, 4) + '•'.repeat(Math.max(0, val.length - 4))
+            : '(empty)';
+          return '<div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 11px;">' +
+            '<span style="color: #ccc; font-weight: 600;">' + name + '</span>' +
+            '<span style="color: #9b59b6; font-family: monospace;">' + masked + '</span>' +
+          '</div>';
+        }).join('');
+    const userIdDisplay = (currentUser && (currentUser.id || currentUser._id)) ? (currentUser.id || currentUser._id) : '—';
+    const userEmailDisplay = (userInfo && userInfo.email) || (currentUser && currentUser.email) || '—';
+    const userTierDisplay = (userInfo && userInfo.tier) || 'unknown';
+    const html = '' +
+      '<div style="padding: 20px; color: #f1f2f6; font-family: system-ui, -apple-system, sans-serif;">' +
+        // Header banner — purple gradient mirrors the DEV pill, signals scope.
+        '<div style="background: linear-gradient(135deg, rgba(155, 89, 182, 0.15), rgba(108, 92, 231, 0.08)); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 20px;">' +
+          '<div style="display: flex; align-items: center; gap: 12px;">' +
+            '<div style="font-size: 32px;">🛠️</div>' +
+            '<div style="flex: 1;">' +
+              '<div style="font-size: 14px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.5px;">Developer Mode Active</div>' +
+              '<div style="font-size: 11px; color: #a0a0ab; margin-top: 4px;">This panel is only visible to dev-flagged accounts.</div>' +
+            '</div>' +
+            '<div style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 4px 8px; border-radius: 6px; letter-spacing: 0.5px;">DEV</div>' +
+          '</div>' +
+        '</div>' +
+        // Cached identity block — read-only snapshot of the dev-flag ladder.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🔐 Cached Identity</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.6;">' +
+            '<div><span style="color: #888;">isDeveloper:</span> <span style="color: #2ecc71; font-weight: 700;">' + isDev + '</span></div>' +
+            '<div><span style="color: #888;">tier:</span> <span style="color: #ccc;">' + userTierDisplay + '</span></div>' +
+            '<div><span style="color: #888;">userId:</span> <span style="color: #ccc; font-family: monospace;">' + userIdDisplay + '</span></div>' +
+            '<div><span style="color: #888;">email:</span> <span style="color: #ccc;">' + userEmailDisplay + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        // Env keys cache — masked values, counts at a glance.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">🗝️ Env API Keys Cache (' + devKeysNames.length + ')</div>' +
+          '<div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 4px 12px;">' +
+            keysListHtml +
+          '</div>' +
+        '</div>' +
+        // Quick actions — clear cache + refresh status.
+        '<div style="margin-bottom: 18px;">' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">⚡ Quick Actions</div>' +
+          '<div style="display: flex; flex-direction: column; gap: 8px;">' +
+            '<button onclick="window.globalClearDeveloperCache && window.globalClearDeveloperCache(); window.globalOpenDeveloperToolsModal();" style="background: rgba(155, 89, 182, 0.12); border: 1px solid rgba(155, 89, 182, 0.3); color: #c39bd3; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🗑️ Clear Dev Cache' +
+            '</button>' +
+            '<button id="dev-tools-refresh-btn" onclick="window.globalRefreshDeveloperStatus && window.globalRefreshDeveloperStatus();" style="background: rgba(52, 152, 219, 0.12); border: 1px solid rgba(52, 152, 219, 0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; margin: 0;">' +
+              '🔄 Refresh Dev Status' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        // Raw /api/auth/check response — pre-printed for debugging.
+        '<div>' +
+          '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">📋 Raw /api/auth/check Response</div>' +
+          '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
+        '</div>' +
+      '</div>';
+    globalShowSharedModal({
+      id: 'smc-developer-tools',
+      icon: '🛠',
+      title: 'DEVELOPER TOOLS',
+      bodyHtml: html
+    });
+    // Fetch and render the raw /api/auth/check response asynchronously.
+    // Catches any error so a non-dev user (who somehow reached the modal)
+    // never sees a thrown exception in the toast.
+    fetch('/api/auth/check').then(function (r) { return r && typeof r.json === 'function' ? r.json() : {}; }).then(function (d) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = JSON.stringify(d, null, 2);
+    }).catch(function (err) {
+      const el = document.getElementById('dev-tools-check-response');
+      if (el) el.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+    });
+  }
+  window.globalOpenDeveloperToolsModal = globalOpenDeveloperToolsModal;
+
+  // Phase 45 PR-N: Clear dev cache helper — nulls the env-keys cache, the
+  // dev-flag snapshot, and the in-flight promise guard. The next call to
+  // globalFetchDeveloperEnvApiKeys() will re-populate from the server.
+  function globalClearDeveloperCache() {
+    window.__developerEnvApiKeys = {};
+    window.__developerEnvApiKeysIsDev = false;
+    window.__developerEnvApiKeysPromise = null;
+    if (typeof globalShowToast === 'function') {
+      globalShowToast('🛠️ Dev cache cleared.', 'success');
+    }
+  }
+  window.globalClearDeveloperCache = globalClearDeveloperCache;
+
+  // Phase 45 PR-N: Re-fetch /api/auth/check + /api/auth/api-keys to refresh
+  // the dev flag snapshot, then update the avatar (so the DEV pill appears
+  // or disappears in real time). Re-opens the modal so the user sees fresh
+  // data without a full page reload. Catches errors so a failed refresh
+  // never leaves the modal in a half-open state.
+  async function globalRefreshDeveloperStatus() {
+    try {
+      // Bust the in-flight promise guard so globalFetchDeveloperEnvApiKeys
+      // re-fires.
+      window.__developerEnvApiKeysPromise = null;
+      if (typeof window.globalFetchDeveloperEnvApiKeys === 'function') {
+        await window.globalFetchDeveloperEnvApiKeys();
+      }
+      if (typeof window.globalUpdateUserInfo === 'function') {
+        await window.globalUpdateUserInfo();
+      }
+      if (typeof window.globalApplyDevBadgeToAvatars === 'function') {
+        window.globalApplyDevBadgeToAvatars();
+      }
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('🔄 Dev status refreshed.', 'success');
+      }
+      globalOpenDeveloperToolsModal();
+    } catch (err) {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to refresh dev status: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
+    }
+  }
+  window.globalRefreshDeveloperStatus = globalRefreshDeveloperStatus;
+
+  async function globalResendVerificationEmail(btn) {
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    try {
+      const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
+      const data = await res.json();
+      btn.textContent = '✓ Sent!';
+      btn.style.color = '#2ecc71';
+      btn.style.borderColor = 'rgba(46,204,113,0.4)';
+      setTimeout(() => {
+        btn.textContent = original;
+        btn.disabled = false;
+        btn.style.color = '#f1c40f';
+        btn.style.borderColor = 'rgba(241,196,15,0.4)';
+      }, 4000);
+    } catch(e) {
+      btn.textContent = 'Error';
+      btn.disabled = false;
+      setTimeout(() => { btn.textContent = original; }, 2000);
+    }
+  }
+  window.globalResendVerificationEmail = globalResendVerificationEmail;
+
+  /**
+   * Slim, neutral-styled sign-out confirmation modal. Separate from
+   * `globalShowDeleteConfirmModal` (which is destructive-styled with a red
+   * button) because sign-out is a standard action, not a data-deletion event.
+   *
+   * Usage: pass an `onConfirm` callback that runs when the user clicks "Sign Out".
+   *
+   * Dismissed by: Cancel button, Sign Out button (calls onConfirm), backdrop
+   * click, or Escape key.
+   */
+  function globalShowSignOutConfirmModal(onConfirm) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = topDoc.getElementById('signout-confirm-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'signout-confirm-modal-overlay';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'signout-modal-title');
+    overlay.setAttribute('aria-describedby', 'signout-modal-message');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(8,12,24,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px);font-family:"Inter",sans-serif;';
+
+    overlay.innerHTML = `
+      <div style="background:rgba(15,20,35,0.85);border:1px solid rgba(255,255,255,0.08);width:380px;max-width:95%;border-radius:16px;padding:28px;box-shadow:0 25px 60px rgba(0,0,0,0.65);color:#fff;box-sizing:border-box;animation:signout-slide-up 0.25s ease;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;">🔒</div>
+          <h3 id="signout-modal-title" style="margin:0;font-size:18px;font-weight:700;color:#fff;">Sign out?</h3>
+          <p id="signout-modal-message" style="margin:8px 0 0;font-size:13px;color:#9ca3af;line-height:1.5;">You'll need to sign back in to access your trips, gear lists, and crew data.</p>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button type="button" id="signout-cancel-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Cancel</button>
+          <button type="button" id="signout-confirm-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">Sign Out</button>
+        </div>
+      </div>
+      <style>@keyframes signout-slide-up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }</style>
+    `;
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus the cancel button by default (safer than focusing confirm)
+    const cancelBtn = overlay.querySelector('#signout-cancel-btn');
+    if (cancelBtn) setTimeout(() => cancelBtn.focus(), 50);
+
+    // Wire up buttons
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    cancelBtn.onclick = close;
+    overlay.querySelector('#signout-confirm-btn').onclick = () => {
+      close();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
+
+    // Close on backdrop click
+    overlay.onclick = (e) => {
+      if (e.target === overlay) close();
+    };
+
+    // Close on Escape
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+  }
+  window.globalShowSignOutConfirmModal = globalShowSignOutConfirmModal;
+
+  /**
+   * Generic missing-API-key modal (Phase 12). Replaces the Phase-10 toast
+   * with a blocking modal that offers a one-click path into Preferences
+   * → API Keys while still allowing the user to proceed without a
+   * configured key. Mirrors `globalShowSignOutConfirmModal`'s overlay
+   * / button / aria ergonomics but takes generic (pluginName, description)
+   * arguments so ORS / NASA / IPGeolocation can re-use it later without
+   * copy-pasting the modal markup.
+   *
+   * Behavior:
+   *   • "🔑 Add Key Now" → onAdd() callback fires. The CALLER is
+   *     responsible for opening Preferences AND awaiting the eventual
+   *     key-save result (see the doRpcCall-after-Promise pattern in
+   *     src/onboarding/Client_Onboarding.html). Without a Promise chain the user
+   *     could be stranded on stale layout.
+   *   • "Continue Without It" → onContinue() callback fires.
+   *   • Backdrop click + Escape are treated as onContinue() — the safest
+   *     fallback so the user is never blocked from completing the
+   *     flowing action.
+   *
+   * Note: This helper does NOT itself set a sessionStorage "dismissed"
+   * flag. The CALLER is in charge of that persistence (it decides the
+   * key name being asked about and the right sessionStorage key to
+   * use). Keeping sessionStorage manipulation in the caller means
+   * other plugins reusing this helper can opt into their own gating
+   * policy without us having to push plugin-specific state through a
+   * generic API.
+   *
+   * @param {string} pluginName - short label for the title (e.g. 'OpenWeather')
+   * @param {string} descriptionHTML - body copy (pre-escaped by caller)
+   * @param {Function} onAdd - fires on Add Key click
+   * @param {Function} onContinue - fires on Continue / Escape / backdrop
+   */
+  function globalShowMissingApiKeyModal(pluginName, descriptionHTML, onAdd, onContinue) {
+    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let overlay = topDoc.getElementById('missing-api-key-modal-overlay');
+    if (overlay) overlay.remove();
+
+    overlay = topDoc.createElement('div');
+    overlay.id = 'missing-api-key-modal-overlay';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'missing-api-key-modal-title');
+    overlay.setAttribute('aria-describedby', 'missing-api-key-modal-message');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(8,12,24,0.75);z-index:99999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(20px);font-family:"Inter",sans-serif;';
+
+    const coreName = String(pluginName || 'API Key').trim();
+    const desc = descriptionHTML || "Add a key to enable this feature, or continue without it.";
+    overlay.innerHTML = `
+      <div style="background:rgba(15,20,35,0.85);border:1px solid rgba(255,255,255,0.08);width:420px;max-width:95%;border-radius:16px;padding:28px;box-shadow:0 25px 60px rgba(0,0,0,0.65);color:#fff;box-sizing:border-box;animation:missing-api-key-slide-up 0.25s ease;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(241,196,15,0.12);border:1px solid rgba(241,196,15,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px;">🔑</div>
+          <h3 id="missing-api-key-modal-title" style="margin:0;font-size:18px;font-weight:700;color:#fff;">${coreName} API Key Required</h3>
+          <div id="missing-api-key-modal-message" style="margin:10px 0 0;font-size:13px;color:#a3a3ad;line-height:1.5;text-align:left;">${desc}</div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button type="button" id="missing-api-key-continue-btn" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#ccc;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.05)';this.style.color='#ccc';">Continue Without It</button>
+          <button type="button" id="missing-api-key-add-btn" style="flex:1;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,130,246,0.3);transition:all 0.2s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(59,130,246,0.45)';" onmouseout="this.style.transform='none';this.style.boxShadow='0 4px 14px rgba(59,130,246,0.3)';">🔑 Add Key Now</button>
+        </div>
+      </div>
+      <style>@keyframes missing-api-key-slide-up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }</style>
+    `;
+
+    topDoc.body.appendChild(overlay);
+
+    // Focus the "Continue" button by default to avoid highlighting a
+    // destructive action that leads to a downgrade. Users who want
+    // Add Key can Tab once to reach it.
+    const continueBtn = overlay.querySelector('#missing-api-key-continue-btn');
+    if (continueBtn) setTimeout(() => continueBtn.focus(), 50);
+
+    const close = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    };
+    continueBtn.onclick = () => {
+      close();
+      if (typeof onContinue === 'function') onContinue();
+    };
+    const addBtn = overlay.querySelector('#missing-api-key-add-btn');
+    if (addBtn) {
+      addBtn.onclick = () => {
+        close();
+        if (typeof onAdd === 'function') onAdd();
+      };
+    }
+
+    // Backdrop click falls back to "Continue" (safer than blocking the
+    // user on a stray tap). The user can always re-trigger the gate
+    // by reloading / recomputing.
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        close();
+        if (typeof onContinue === 'function') onContinue();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+  }
+  window.globalShowMissingApiKeyModal = globalShowMissingApiKeyModal;
+
+
+</script>

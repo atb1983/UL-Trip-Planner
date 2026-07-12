@@ -5,7 +5,7 @@
  * ── Phase 1C: ESM migration ─────────────────────────────────────────
  * This file is the second .js → .mjs migration. Previously it was
  * `js/api.service.js` (classic-script, loaded via `<script src>` in
- * Global_Core.html + 3 dialog HTMLs). The Node VM `loadScripts()` loop
+ * src/utils/GlobalCore.html + 3 dialog HTMLs). The Node VM `loadScripts()` loop
  * does NOT load it — the file is browser-only — so there were no
  * Node-side consumers to migrate. The test file
  * `js/api.service.tests.js` used `require()` to import `rpc` +
@@ -34,7 +34,7 @@
 
 // `process` is a Node global and is undefined in the browser. Guard the
 // lookup so this file can be loaded as a `<script type="module" src>` in
-// the bundled `public/index.html` (loaded from `Global_Core.html`).
+// the bundled `public/index.html` (loaded from `src/utils/GlobalCore.html`).
 // Without the guard, the browser would throw a ReferenceError on first
 // parse and the whole `window.API` registration at the bottom of this
 // file would never run — taking the migrated `await API.rpc(...)` call
@@ -74,7 +74,7 @@ export async function apiRequest(endpoint, method = 'GET', data = null) {
 
 /**
  * Generic RPC client — the modern async/await replacement for the
- * `google.script.run` polyfill in `Global_Core.html`. Migrated call sites
+ * `google.script.run` polyfill in `src/utils/GlobalCore.html`. Migrated call sites
  * can `await API.rpc('method', arg1, arg2)` instead of building
  * `.withSuccessHandler().withFailureHandler()` chains. The polyfill stays
  * in place until every call site is migrated, so existing code is

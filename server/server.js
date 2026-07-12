@@ -80,7 +80,7 @@ app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
 app.use('/fixtures', express.static(path.join(__dirname, '..', 'fixtures')));
 // Fragments (3 lazy-loaded components: logic-tuner, all-gear-manager,
 // map-view) are emitted to public/fragments/ by vite.config.mjs's
-// fragmentsEmitPlugin and fetched by Client_Modals.html's FragmentLoader
+// fragmentsEmitPlugin and fetched by src/controllers/ModalsController.html's FragmentLoader
 // as `/fragments/<id>.html`. Vite's dev middleware doesn't serve them
 // (publicDir: false), so we mount them here for both dev (Vite 404s
 // → falls through to express) and production. The 1-year immutable
@@ -964,14 +964,14 @@ async function startServer() {
       // Phase 25 PR-N (refined): explicit per-file sendFile fallbacks
       // for the three project-root ES modules. Vite's transform pipeline
       // misfires on these:
-      //   • Config.mjs — top-level `await` + Node-only dynamic
+      //   • src/utils/Config.mjs — top-level `await` + Node-only dynamic
       //     `await import('./server/config-loader.mjs')` confuses Vite's
       //     resolver (the Node branch is dead in the browser, but the
       //     static analyzer can't tell). Vite served returned 500 or a
       //     broken transform that Chrome reports as "Loading failed".
-      //   • Theme.mjs — no top-level issue, but racing Vite's transform
+      //   • src/utils/Theme.mjs — no top-level issue, but racing Vite's transform
       //     alongside express.static was racy and intermittently 500d.
-      //   • PluginsPresenter.js — classic-script form, but Vite did not
+      //   • src/presenters/PluginsPresenter.js — classic-script form, but Vite did not
       //     always serve it with the right MIME and the inline html
       //     `<script>` tag couldn't tell that.
       // Sendfile-handlers mounted BEFORE vite.middlewares give the browser
@@ -979,14 +979,14 @@ async function startServer() {
       // `send` library under the hood; `send` consults mime-types 2.x for
       // .mjs → application/javascript, so Content-Type is correct. The
       // browser's native ESM resolver handles the relative
-      // `import './Theme.mjs'` from /Config.mjs by re-hitting the
-      // fallback mount for /Theme.mjs, no Vite rewriting required.
+      // `import './src/utils/Theme.mjs'` from /src/utils/Config.mjs by re-hitting the
+      // fallback mount for /src/utils/Theme.mjs, no Vite rewriting required.
       // Fallback order (file → mime → vite) preserved: vite never sees
       // these three URLs.
       const sendRootFile = (urlPath, absPath) => app.get(urlPath, (req, res) => {
         // No-store: each reload should re-hit disk during dev iteration;
         // matches the legacy staticFilesPlugin build output's behaviour
-        // where every server restart rewrites Config.mjs in public/.
+        // where every server restart rewrites src/utils/Config.mjs in public/.
         res.setHeader('Cache-Control', 'no-store');
         // dotfiles: 'deny' is irrelevant here (no .dotfile names) but
         // keeps the option set explicit for future contributors; the
@@ -1002,12 +1002,12 @@ async function startServer() {
           }
         });
       });
-      sendRootFile('/Config.mjs',         path.join(__dirname, '..', 'Config.mjs'));
-      sendRootFile('/Theme.mjs',          path.join(__dirname, '..', 'Theme.mjs'));
-      sendRootFile('/PluginsPresenter.js', path.join(__dirname, '..', 'PluginsPresenter.js'));
+      sendRootFile('/src/utils/Config.mjs',         path.join(__dirname, '..', 'src/utils/Config.mjs'));
+      sendRootFile('/src/utils/Theme.mjs',          path.join(__dirname, '..', 'src/utils/Theme.mjs'));
+      sendRootFile('/src/presenters/PluginsPresenter.js', path.join(__dirname, '..', 'src/presenters/PluginsPresenter.js'));
 
       // Phase 25 PR-N: catch-all guard for any other .mjs/.js URL Vite
-      // does see (e.g. /@fs/<abs>/Theme.mjs?import rewrites, future
+      // does see (e.g. /@fs/<abs>/src/utils/Theme.mjs?import rewrites, future
       // static assets). Sets Content-Type only — no writeHead wrapper
       // because mutating the caller's explicitHeaders object is a hazard
       // if Vite caches a headers instance across requests. setHeader
@@ -1083,17 +1083,17 @@ async function startServer() {
   // `THEME is not defined` at classic-script load time.
   //
   // Phase 2: Config is now ALSO loaded from its ESM form
-  // (Config.mjs) so the server doesn't depend on the legacy
+  // (src/utils/Config.mjs) so the server doesn't depend on the legacy
   // Config.js classic-script (which would otherwise re-declare
   // CONFIG). The classic Config.js is still on disk for the
   // BROWSER (which loads it as `<script src="Config.js">`), but
   // is excluded from the VM loop below. The browser copy doesn't
   // read process.env (its PropertiesService getter never fires in
   // the browser because the browser never reads CONFIG.API_CONFIG).
-  const { THEME } = await import('../Theme.mjs');
-  const { TYPOGRAPHY } = await import('../Typography.mjs');
-  const { EnvironmentUtils } = await import('../EnvironmentUtils.mjs');
-  const configModule = await import('../Config.mjs');
+  const { THEME } = await import('../src/utils/Theme.mjs');
+  const { TYPOGRAPHY } = await import('../src/utils/Typography.mjs');
+  const { EnvironmentUtils } = await import('../src/utils/EnvironmentUtils.mjs');
+  const configModule = await import('../src/utils/Config.mjs');
   const CONFIG = configModule.CONFIG;
   const APP_URLS = configModule.APP_URLS;
   const APP_CONSTANTS = configModule.APP_CONSTANTS;
@@ -1116,10 +1116,10 @@ async function startServer() {
   // Phase 5: Mirror the 4 ESM modules onto `globalThis` too — the VM
   // context is a SEPARATE object (it becomes the VM's global via
   // `vm.createContext`, but Node's actual `globalThis` is unaffected).
-  // The new .mjs files (LogisticsEvaluator.mjs, MissionWindowService.mjs,
-  // NutritionService.mjs, etc.) are loaded OUTSIDE the VM via
+  // The new .mjs files (src/services/LogisticsEvaluator.mjs, src/services/MissionWindowService.mjs,
+  // src/services/NutritionService.mjs, etc.) are loaded OUTSIDE the VM via
   // `await import(...)`. Their bare-identifier reads (e.g.
-  // `THEME.PALETTE.GOLD` inside MissionWindowService.mjs) resolve via
+  // `THEME.PALETTE.GOLD` inside src/services/MissionWindowService.mjs) resolve via
   // the standard ESM/globalThis chain, not via the VM context. Without
   // this mirror they'd hit a `ReferenceError: THEME is not defined` at
   // module-evaluation time — the kind of crash that passes `node -c`
@@ -1149,7 +1149,7 @@ async function startServer() {
   // dispatcher is ready; the RPC dispatcher reassigns it on every
   // `/api/rpc` call (see dispatchUser() below) so per-user scoping lands
   // before any storage I/O happens in the new GearRepository instance.
-  const { default: GearRepositoryESM } = await import('../GearRepository.mjs');
+  const { default: GearRepositoryESM } = await import('../src/repositories/GearRepository.mjs');
   const gearRepository = new GearRepositoryESM(db, '');
   context.GearRepositoryInstance = gearRepository;      globalThis.GearRepositoryInstance = gearRepository;
       context.dao = { gear: gearRepository };
@@ -1178,7 +1178,7 @@ async function startServer() {
     //
     // Fix: define a minimal `ServiceRegistry` on `context` + `globalThis`
     // BEFORE the first /api/rpc request can fire. getGearRepository()
-    // returns the live Phase-4 GearRepository.mjs instance (already on
+    // returns the live Phase-4 src/repositories/GearRepository.mjs instance (already on
     // context.GearRepositoryInstance via the block above). Every read is
     // scoped via _scopeFilter() so rows never leak across userId
     // boundaries. getMissionPlanner() returns the loaded classic-script
@@ -1200,7 +1200,7 @@ async function startServer() {
 
     // Phase 18.1: extend the ServiceRegistry bridge so MissionPlanner.js's
     // bare `ServiceRegistry.getAstroEventsService()` read (line ~61) resolves.
-    // AstroEventsService.mjs (loaded via MIGRATED_FILES loop below) is the
+    // src/services/AstroEventsService.mjs (loaded via MIGRATED_FILES loop below) is the
     // canonical replacement. No-op stub fallback preserves MissionPlanner's
     // existing null-safety (`astroData.events || { events: [] }`) so a
     // future regression that lands AstroEventsService elsewhere won't
@@ -1238,8 +1238,8 @@ async function startServer() {
           : 'An unknown error occurred.');
         // Two-field envelope covers BOTH client consumption shapes:
         //   * `if (r.error)` truthy check (Dialog.html line ~315,
-        //     Onboarding/Client_Onboarding.html .catch handler at ~754)
-        //   * `r.error` displayed inline (Onboarding/Client_Onboarding.html globalDraw
+        //     src/onboarding/Client_Onboarding.html .catch handler at ~754)
+        //   * `r.error` displayed inline (src/onboarding/Client_Onboarding.html globalDraw
         //     directly prints the string)
         return { error: message, message };
       }
@@ -1268,15 +1268,15 @@ async function startServer() {
     // sidesteps the ordering dependency without rearranging the boot
     // sequence — and it costs one extra dynamic import at boot (cheap).
     // Module-cache dedup means the Phase-5 MIGRATED_FILES loop's later
-    // `import('../FavoritePlacesRepository.mjs')` gets the same module
+    // `import('../src/repositories/FavoritePlacesRepository.mjs')` gets the same module
     // instance, so there's no double-eval.
-    const { FavoritePlacesRepository } = await import('../FavoritePlacesRepository.mjs');
+    const { FavoritePlacesRepository } = await import('../src/repositories/FavoritePlacesRepository.mjs');
     const favoritePlacesRepository = new FavoritePlacesRepository(db);
     context.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
     globalThis.FavoritePlacesRepositoryInstance = favoritePlacesRepository;
 
     // Phase 6: load `fixtures/nutrition-config.json5` server-side and
-    // mirror onto globalThis + context so `NutritionService.mjs` (loaded
+    // mirror onto globalThis + context so `src/services/NutritionService.mjs` (loaded
     // via the MIGRATED_FILES loop below) reads the real config instead
     // of falling back to its hard-coded FALLBACK_CONFIG. The browser
     // gets the same fixture via `server/build-legacy-pipeline.js →
@@ -1284,10 +1284,10 @@ async function startServer() {
     // = {...};</script>`. This is the server-side equivalent.
     //
     // We load here (before the MIGRATED_FILES loop) because
-    // `NutritionService.mjs` evaluates its `_hasRealConfig` check and
+    // `src/services/NutritionService.mjs` evaluates its `_hasRealConfig` check and
     // logs the `⚠️ globalThis.NUTRITION_CONFIG is missing` warning AT
     // MODULE-LOAD time — not at first call — so the global has to be
-    // set before the `await import('../NutritionService.mjs')` runs.
+    // set before the `await import('../src/services/NutritionService.mjs')` runs.
     try {
       const { getNutritionConfig } = require('./config-loader.mjs');
       const NUTRITION_CONFIG = getNutritionConfig();
@@ -1295,7 +1295,7 @@ async function startServer() {
       context.NUTRITION_CONFIG = NUTRITION_CONFIG;
       console.log(`[Phase 6] NUTRITION_CONFIG loaded from fixtures/nutrition-config.json5 (${Object.keys(NUTRITION_CONFIG).length} top-level keys)`);
     } catch (e) {
-      // Loader failure is non-fatal: NutritionService.mjs will fall back
+      // Loader failure is non-fatal: src/services/NutritionService.mjs will fall back
       // to FALLBACK_CONFIG and log its own warning. We add a louder
       // error here so the boot log makes the cause obvious.
       console.error('[Phase 6] Failed to load NUTRITION_CONFIG (NutritionService will use FALLBACK_CONFIG):', e.message);
@@ -1312,7 +1312,7 @@ async function startServer() {
     // which are already on globalThis by the time this loop runs
     // (gas-shim.js attaches the shim globals at the top of server.js;
     // the 4 ESM imports above set THEME/CONFIG/etc. on context before
-    // GearRepository.mjs is loaded, and the mirror below propagates
+    // src/repositories/GearRepository.mjs is loaded, and the mirror below propagates
     // them to globalThis).
     const MIGRATED_FILES = [
       'SavedLocationsPresenter',
@@ -1336,7 +1336,7 @@ async function startServer() {
       // ServiceRegistry, APP_CONSTANTS, SLEEP_MODE_COMFORT,
       // GearLogicManagerComponent, ErrorHandler as bare identifiers —
       // most of those globals are no longer needed by the migrated
-      // code; see GearLogicService.mjs header for the full rationale).
+      // code; see src/services/GearLogicService.mjs header for the full rationale).
       'GearLogicService',
       // Phase 21a: Global_PDF_Service — single named export, mirrored
       // onto `context` + `globalThis` by the loop below.
@@ -1347,9 +1347,9 @@ async function startServer() {
       // getRandomULTip) stay private — they're only used by
       // WarningService.getTripInsights / getRandomULTip internally.
       // Phase 24 / PR 2 backend rewires: file renamed
-      // AdviceEngine.mjs → WarningService.mjs (the file basename now
+      // AdviceEngine.mjs → src/services/WarningService.mjs (the file basename now
       // leads with the dominant exported surface per ARCHITECTURE.md
-      // §10 row 9a). Migration history: see git log --follow -- WarningService.mjs.
+      // §10 row 9a). Migration history: see git log --follow -- src/services/WarningService.mjs.
       'WarningService',
       // Phase 21c: JournalService — single named export.
       'JournalService',
@@ -1368,22 +1368,33 @@ async function startServer() {
       //              `_wgear*` helpers kept module-scoped private)
       //   5 exports: WeatherService (3 classes + MANUAL_TEMP_BUCKETS
       //               + WeatherInteractor)
-      'AllGearManagerComponent',
-      'ApiKeyManager',
-      'GearLogicManagerComponent',
-      'MissionPlanner',
-      'SituationReportPresenter',
-      'SituationReportView',
-      'SkyTimelineUI',
-      'WeatherCoordinator',
-      'WeatherProcessingService',
-      'WeatherService',
+      'AllGearManagerComponent',      // still at project root (not restructured)
+      'ApiKeyManager',                 // still at project root (not restructured)
     ];
+    // Phase 106 PR-N — post-restructure paths for files that moved into src/
+    const MIGRATED_FILES_SRC = {
+      'GearLogicManagerComponent': 'src/components/GearLogicManagerComponent.mjs',
+      'MissionPlanner':            'src/services/MissionPlanner.mjs',
+      'SituationReportPresenter':  'src/presenters/SituationReportPresenter.mjs',
+      'SituationReportView':       'src/views/SituationReportView.mjs',
+      'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
+      'WeatherCoordinator':        'src/services/WeatherCoordinator.mjs',
+      'WeatherProcessingService':  'src/services/WeatherProcessingService.mjs',
+      'WeatherService':            'src/services/WeatherService.mjs',
+    };
     for (const name of MIGRATED_FILES) {
       const mod = await import(`../${name}.mjs`);
       for (const [exp, val] of Object.entries(mod)) {
         context[exp] = val;     // visible to the VM (classic scripts)
         globalThis[exp] = val;  // visible to any other .mjs file
+      }
+    }
+    // Phase 106 PR-N — load files that moved into src/ subdirectories
+    for (const [, relPath] of Object.entries(MIGRATED_FILES_SRC)) {
+      const mod = await import(`../${relPath}`);
+      for (const [exp, val] of Object.entries(mod)) {
+        context[exp] = val;
+        globalThis[exp] = val;
       }
     }
 // Phase 50 PR-N12.1 — eager warm-up of server-side overpass-discovery.
@@ -1422,15 +1433,15 @@ try {
     //  so the same property assignment lands on both surfaces.
 
     // Phase 26 PR-N: bridge the GLOBAL_<X> client-side helpers that bare server-side
-    // .mjs identifiers reference. Three .mjs files (AstroEvaluator.mjs,
-    // SituationReportPresenter.mjs, SituationReportView.mjs) call
+    // .mjs identifiers reference. Three .mjs files (src/services/AstroEvaluator.mjs,
+    // src/presenters/SituationReportPresenter.mjs, src/views/SituationReportView.mjs) call
     // `globalGetWeatherEmoji(...)` as a bare identifier — they resolve through Node's
     // ESM globalThis at call time, and on the server no canonical AppGlobals.js
     // populates that global. Without a stub the call surfaces as
     //   { error: "globalGetWeatherEmoji is not defined",
     //     message: "globalGetWeatherEmoji is not defined" }
     // from the Phase 18.2 ErrorHandler bridge. We mirror the body of the
-    // canonical Global_Core.html:869 function so the server output stays
+    // canonical src/utils/GlobalCore.html:869 function so the server output stays
     // string-identical to the browser output.
     //
     // Unicorn emoji codes are written as \uXXXX escapes (pure ASCII in source)
@@ -1453,7 +1464,7 @@ try {
     }
 
     // Phase 26 PR-N: companion stub for globalEnrichLocationMetadata. Same
-    // .mjs-bare-identifier pattern — SituationReportPresenter.mjs:619 calls
+    // .mjs-bare-identifier pattern — src/presenters/SituationReportPresenter.mjs:619 calls
     // `Object.assign(locationDetails, globalEnrichLocationMetadata(name))`
     // and would crash identically the moment the emoji stub fix lands.
     // Identity stub is sufficient: only `name` is consumed downstream in
@@ -1467,8 +1478,8 @@ try {
 
     // Phase 27 PR-N: bridge the additional GLOBAL_<X> client-side render
     // helpers that bare server-side .mjs identifiers reference. Three .mjs
-    // files (AstroEvaluator.mjs, SituationReportPresenter.mjs,
-    // SituationReportView.mjs) call these as bare identifiers — they resolve
+    // files (src/services/AstroEvaluator.mjs, src/presenters/SituationReportPresenter.mjs,
+    // src/views/SituationReportView.mjs) call these as bare identifiers — they resolve
     // through Node's ESM globalThis at call time, and on the server no
     // canonical AppGlobals.js populates those globals. Without stubs the
     // calls surface as
@@ -1478,7 +1489,7 @@ try {
     // after) from the Phase 18.2 ErrorHandler bridge.
     //
     // These stubs are SAFE-DEGRADATION rather than 1:1 canonical mirrors.
-    // The canonical browser impls (Global_UI_Renderers.html:745 / :691)
+    // The canonical browser impls (src/utils/UiRenderers.html:745 / :691)
     // recursively call 4+ other bare global* helpers (globalRenderWeatherIcon,
     // globalRenderWeatherIconWithOverlay, globalRenderTimeWindowStatus, plus
     // already-stubbed globalGetWeatherEmoji). Mirroring them all would
@@ -1511,7 +1522,7 @@ try {
     }
 
     // Phase 27 PR-N: companion stub for globalWeatherTooltip, also called
-    // bare from SituationReportView.mjs:1390. Returns a minimal HTML
+    // bare from src/views/SituationReportView.mjs:1390. Returns a minimal HTML
     // fragment so downstream template renderers (the tooltip embeds it
     // inside an outer-tooltip container) don't crash on undefined input.
     if (typeof context.globalWeatherTooltip !== 'function') {
@@ -1528,13 +1539,13 @@ try {
 
     // Phase 28 PR-N: bridge the GAS-template `include(...)` helper when
     // called as a bare function from server-loaded .mjs files.
-    // SituationReportView.mjs:1113 reads `const stormStyles =
-    // include('StylesEnvTactics');` synchronously at module-init time,
+    // src/views/SituationReportView.mjs:1113 reads `const stormStyles =
+    // include('src/styles/StylesEnvTactics');` synchronously at module-init time,
     // expecting an HTML fragment with embedded <style> tags. The canonical
     // GAS-template renderer handles `<?!= include('X') ?>` via a regex
     // replace on the template string BEFORE it ever reaches the JS engine
     // — but a .mjs file is pure ESM, no template pre-processor applies. So
-    // `include('StylesEnvTactics')` reaches Node as a real ReferenceError,
+    // `include('src/styles/StylesEnvTactics')` reaches Node as a real ReferenceError,
     // MissionPlanner.plan() catches it via `ErrorHandler.format(e)` and
     // re-throws out of getGearData, surfacing as
     //   [Phase 21] getGearData failed: include is not defined.
@@ -1577,7 +1588,7 @@ try {
     // (this PR) of all 30 MIGRATED_FILES + their transitive references
     // found two previously-uncovered bugs:
     //
-    //   [BUG 1] SavedLocationsPresenter.mjs:67 calls
+    //   [BUG 1] src/presenters/SavedLocationsPresenter.mjs:67 calls
     //     const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
     //     template.isSelectionDisabled = isSelectionDisabled;
     //     return { html: template.evaluate().getContent(), title: ... };
@@ -1597,7 +1608,7 @@ try {
     //     1. A Proxy on the returned template-object captures
     //        `template.X = Y` assignments into a vars bag so the
     //        `isSelectionDisabled` scriptlet-variable lands where
-    //        Dialog_SavedLocation.html's `<?= isSelectionDisabled ?>`
+    //        src/views/DialogSavedLocation.html's `<?= isSelectionDisabled ?>`
     //        can read it.
     //     2. `.evaluate().getContent()` routes through
     //        `renderTemplate(name, vars)` — the canonical template
@@ -1606,7 +1617,7 @@ try {
     //        inline placeholder is returned so the caller's `html:`
     //        slot never crashes control flow.
     //
-    //   [BUG 2] Global_PDF_Service.mjs:43 calls
+    //   [BUG 2] src/services/PdfService.mjs:43 calls
     //     const scriptUrl = ScriptApp.getService().getUrl();
     //   to embed the deployed Apps Script URL into a
     //   `qrserver.com`-hosted QR code. On Node the Apps Script
@@ -1671,15 +1682,15 @@ try {
     }
 
     // Phase 30 PR-N: bridge PackingService — a GAS-time helper that
-    // survived the Phase 21a (Global_PDF_Service.mjs) and Phase 22
-    // (SituationReportPresenter.mjs) ESM migrations as a bare-identifier
+    // survived the Phase 21a (src/services/PdfService.mjs) and Phase 22
+    // (src/presenters/SituationReportPresenter.mjs) ESM migrations as a bare-identifier
     // call. Audit-sweep counter had missed this one because the .mjs
     // per-file grep filtered it out: every mention of PackingService
-    // was inside a docblock comment header (Global_PDF_Service.mjs:6)
+    // was inside a docblock comment header (src/services/PdfService.mjs:6)
     // BUT two real call sites remained:
-    //   - SituationReportPresenter.mjs:291
+    //   - src/presenters/SituationReportPresenter.mjs:291
     //       const packedMap = PackingService.getPackedMap();
-    //   - Global_PDF_Service.mjs:49
+    //   - src/services/PdfService.mjs:49
     //       const packedMap = PackingService.getPackedMap();
     // Both consume the result as `packedMap[item.name]` bracket access.
     // A canonical server-side impl (the GAS-time PackingService lived
@@ -1733,8 +1744,8 @@ try {
     //
     // Decision (safe-default no-op success, NOT safe-default-empty):
     // There's no canonical MongoDB-backed per-user logic-rules
-    // collection yet. GearRepository.mjs covers gear-library items but
-    // NOT custom logic rules. Today, GearLogicService.mjs exposes
+    // collection yet. src/repositories/GearRepository.mjs covers gear-library items but
+    // NOT custom logic rules. Today, src/services/GearLogicService.mjs exposes
     // `updateOverride(section, ruleKey, gearObject)` as a `return true`
     // no-op (Section "5. KEPT updateOverride / resetOverride as no-op
     // stubs (they were already no-ops in the classic .js — persistence
@@ -1742,7 +1753,7 @@ try {
     // applies here: the canonical mutations live client-side in
     // `globalPreferenceManager` localStorage today, and the canonical
     // server-side persistence is a known follow-up (mirror every other
-    // GearRepository.mjs pattern with a `userLogicRules` collection).
+    // src/repositories/GearRepository.mjs pattern with a `userLogicRules` collection).
     //
     // Until that canonical impl lands, the most honest response shape
     // is success-shaped so the client treats the operation as completed
@@ -1788,19 +1799,19 @@ try {
     //
     // Each stub is a per-method closure whose return shape matches
     // what the consumer (HTML/JS) reads from the RPC response:
-    //        //   - exportJournalOnlyPdf / exportMissionPdf: Global_PDF.html
+    //        //   - exportJournalOnlyPdf / exportMissionPdf: src/utils/GlobalPdf.html
     //     uses the response to either navigate (a { url } field) or
     //     throw. Returning `{ url: null, skipped: true }` lets the
     //     `if (data.url)` branch in the consumer no-op cleanly while
     //     surfacing `skipped: true` for diagnostics.
     //
     //   - generateSocialShareHtml / getAdventureNarrative /
-    //     getShortAdventureNarrative: Client_Journal.html consumers
+    //     getShortAdventureNarrative: src/views/JournalView.html consumers
     //     either inline the string into a `data:image/...` URI
     //     or display it directly. Returning `''` is safe for both
     //     (data: URI becomes empty image; display becomes blank cell).
     //
-    //   - getCategoryValuesServer: Component_ImportDialog.html iterates
+    //   - getCategoryValuesServer: src/components/ImportDialog.html iterates
     //     over the array. Returning `[]` makes the dropdown show
     //     "no values" — matches a fresh-user data set.
     //
@@ -1809,12 +1820,12 @@ try {
     //     the polling loop on the first tick — same shape a successful
     //     end-of-import would produce.
     //
-    //   - getInspirationData: Component_Inspiration.html's
+    //   - getInspirationData: src/components/Inspiration.html's
     //     loadInspiration() expects a payload object. Returning `{}`
     //     lets the `if (data.error)` and `data.location || '—'`
     //     branches degrade to their empty/blank paths.
     //
-    //   - getSheetUrl: Client_System.html reads the URL string. Returning
+    //   - getSheetUrl: src/controllers/SystemController.html reads the URL string. Returning
     //     `''` will be falsy in the consumer's `if (!url)` branch so
     //     the boot falls through to its dev fallback (matches the
     //     behavior the user already sees when no .env sync URL is set).
@@ -1823,14 +1834,14 @@ try {
     //     { success, imported } envelope. Returning a no-op-success
     //     shape matches the legacy "import skipped" branch.
     //
-    //   - searchUnsplash: Client_Journal.html reads as a URL string.
+    //   - searchUnsplash: src/views/JournalView.html reads as a URL string.
     //     Returning `''` lets the consumer's `if (!url)` branch fall
     //     back to a placeholder thumbnail.
     //
     // Note re backwards-compat: `getPluginTiers` is ALREADY on context
-    // (line ~1402 above, imported from Config.mjs as a named export) so
+    // (line ~1402 above, imported from src/utils/Config.mjs as a named export) so
     // the cross-reference correctly excluded it from the 12 below —
-    // adding it here would be a no-op guard. If Config.mjs ever drops
+    // adding it here would be a no-op guard. If src/utils/Config.mjs ever drops
     // the export, this block will silently re-stub it (safe default ).
     //
     // Note re shape precision: every schema above is `permissive`
@@ -1846,7 +1857,7 @@ try {
     if (typeof context.getInspirationData        !== 'function') { const f = (..._args) => ({});                                                                                    context.getInspirationData        = f; globalThis.getInspirationData        = f; }
     // Phase 8 allowlist mentions `globalRenderInspirationCard` (the canonical
     // HTML-returning renderer) but no production server impl has ever been
-    // ported from GAS — Component_Inspiration.html:669 calls it as
+    // ported from GAS — src/components/Inspiration.html:669 calls it as
     //   `window.API.rpc('globalRenderInspirationCard', choice).then(html => inspSlot.innerHTML = html)`
     // and the dispatcher would otherwise throw
     //   `RPC Method 'globalRenderInspirationCard' not available on the server runtime`.
@@ -1859,12 +1870,12 @@ try {
     if (typeof context.importFromExcelFallback   !== 'function') { const f = (..._args) => ({ success: true, imported: 0, skipped: true, note: 'Phase 32 no-op stub' });           context.importFromExcelFallback   = f; globalThis.importFromExcelFallback   = f; }
     if (typeof context.searchUnsplash            !== 'function') { const f = (..._args) => '';                                                                                     context.searchUnsplash            = f; globalThis.searchUnsplash            = f; }
 
-    // Phase 33 PR-N: bridge `getGearLibraryFull` to GearRepository.mjs's
+    // Phase 33 PR-N: bridge `getGearLibraryFull` to src/repositories/GearRepository.mjs's
     //                 canonical impl. User-reported runtime error:
     //                 "Failed to load rich gear library: Error: RPC Method
     //                 'getGearLibraryFull' not available on the server runtime"
     //                 fires from `window.API.rpc('getGearLibraryFull')` calls in
-    //                 Component_LogicTunerModal.html:677, Component_AllGearManager.html:1450,
+    //                 Component_LogicTunerModal.html:677, src/components/AllGearManager.html:1450,
     //                 and the bundled public/index.html. The schema is
     //                 already allowlisted in server/rpc-schemas.js:78
     //                 (`z.tuple([])`), but the dispatcher (Phase-32 pattern
@@ -1872,7 +1883,7 @@ try {
     //                 so the `Method is allowlisted but missing from VM context`
     //                 guard fires and the RPC 500s.
     //
-    //                 The canonical impl lives at GearRepository.mjs:221 —
+    //                 The canonical impl lives at src/repositories/GearRepository.mjs:221 —
     //                 it processes the master gear catalog into the rich-library
     //                 shape the AGF consumer expects (per-row header-indexed
     //                 values: brand, category, image, weight, tags, plus the
@@ -1947,12 +1958,12 @@ try {
     // 100) but have NO server-side impl. User just reported:
     //   [RPC] Method 'setMissionLockState' is allowlisted but missing
     //         from VM context
-    //   [triggered from Client_Navigation.html:518,547 +
-    //    Onboarding/Client_Onboarding.html:535,593]
+    //   [triggered from src/controllers/NavigationController.html:518,547 +
+    //    src/onboarding/Client_Onboarding.html:535,593]
     //   Batch Packing Sync Failed: Error: RPC Method
     //         'toggleMultipleItemsPacked' not available on the server
     //         runtime
-    //   [triggered from Client_Packing.html:135 batch-pack-all /
+    //   [triggered from src/views/PackingView.html:135 batch-pack-all /
     //    batch-unpack-all clicks]
     //
     // SCHEMA PIN: do NOT change the stubs' signatures without
@@ -1973,7 +1984,7 @@ try {
     // Decision (safe-default no-op success, NOT safe-default-empty):
     // Same rationale as the Phase 31/32 logic-rule stubs: there's no
     // canonical per-user mission-lock-state collection or
-    // per-user packing-state collection yet (GearRepository.mjs
+    // per-user packing-state collection yet (src/repositories/GearRepository.mjs
     // covers gear-library items but NOT custom rules or packing
     // state). Client-side state lives in `globalPreferenceManager`
     // localStorage today; canonical server-side persistence is a
@@ -2013,10 +2024,10 @@ try {
     }
 
     // Phase 39 PR-N: bridge 3 missing server-side RPC stubs for favourite
-    // locations. User reported from Dialog_SavedLocation.html:2212:
+    // locations. User reported from src/views/DialogSavedLocation.html:2212:
     //   [RPC] Method 'addFavoritePlaceEnriched' is allowlisted but missing
     //         from VM context
-    // Client call sites (Dialog_SavedLocation.html):
+    // Client call sites (src/views/DialogSavedLocation.html):
     //   • addFavoritePlaceEnriched(place)        — line 2212 (live error)
     //   • deleteFavoritePlace(name)               — lines 2472 + 2738
     //   • saveMultipleFavoritePlaces(rows)        — lines 1815 + 2808
@@ -2036,7 +2047,7 @@ try {
     //   - addMany(places)    — returns {insertedCount}; bulk method exists
     //
     // Return-shape mapping: the repo returns raw strings/booleans/counts,
-    // but Dialog_SavedLocation.html consumers branch on specific shapes:
+    // but src/views/DialogSavedLocation.html consumers branch on specific shapes:
     //   • globalAdd().then(res => ... res?.success / res?.error / res?.place
     //   • globalSaveSelectedDiscovery doesn't read the response
     //   • bulk delete iterates and asks individual deleteFavoritePlace calls
@@ -2050,7 +2061,7 @@ try {
         try {
           if (context.FavoritePlacesRepositoryInstance && typeof context.FavoritePlacesRepositoryInstance.add === 'function') {
             // Client expects { success: true, place: payload } shape
-            // (Dialog_SavedLocation.html:2245 uses res.place to optimistically
+            // (src/views/DialogSavedLocation.html:2245 uses res.place to optimistically
             // push into state.items and res.success for the toast).
             const id = await context.FavoritePlacesRepositoryInstance.add(payload);
             return { success: true, place: { ...payload, _id: id } };
@@ -2114,12 +2125,12 @@ try {
     //   [FIRST_RUN] Failed to import sample data: Error: RPC Method
     //         'seedCategoryServer' not available on the server runtime
     // Client call sites (5 total, all reachable from /api/rpc dispatcher):
-    //   * Onboarding/Onboarding_Welcome.html:926  (clothing cacheData + seed)
-    //   * Onboarding/Onboarding_Welcome.html:942  (sleep cacheData + seed)
-    //   * Onboarding/Onboarding_Welcome.html:995  (master gear cacheData + seed)
-    //   * Component_ImportDialog.html:455         (per-row re-seed during CSV merge)
-    //   * Component_ImportDialog.html:547         (full replacement on CSV import)
-    //   * Component_AllGearManager.html:647       (per-row seed on manager save)
+    //   * src/onboarding/Onboarding_Welcome.html:926  (clothing cacheData + seed)
+    //   * src/onboarding/Onboarding_Welcome.html:942  (sleep cacheData + seed)
+    //   * src/onboarding/Onboarding_Welcome.html:995  (master gear cacheData + seed)
+    //   * src/components/ImportDialog.html:455         (per-row re-seed during CSV merge)
+    //   * src/components/ImportDialog.html:547         (full replacement on CSV import)
+    //   * src/components/AllGearManager.html:647       (per-row seed on manager save)
     // Each call follows the canonical fetch -> parse -> cacheData ->
     // seedCategoryServer pattern: GearDataImporter.cacheData() writes to
     // localStorage (immediate UI read), then seedCategoryServer RPC fires
@@ -2139,13 +2150,13 @@ try {
     // Decision (safe-default no-op success, NOT safe-default-empty):
     // Same rationale as the Phase 31/32/34/39 stubs: there's no canonical
     // MongoDB-backed per-user gear-library collection yet for this RPC's
-    // exact 2D-array write shape. GearRepository.mjs covers
+    // exact 2D-array write shape. src/repositories/GearRepository.mjs covers
     // getGearLibraryFull + the gear-library reads, but NOT a per-category
     // 2D-array write that would let a returning user re-load their
     // library on a fresh device. Today, the canonical localStorage write
     // (in GearDataImporter.cacheData, fired BEFORE the RPC) is what the
     // user sees on the dashboard; cross-device sync is a known follow-up
-    // that mirrors every other GearRepository.mjs pattern with a
+    // that mirrors every other src/repositories/GearRepository.mjs pattern with a
     // `userGearLibrary` collection + the 2D-array upsert.
     //
     // Until that canonical impl lands, the most honest response shape
@@ -2204,13 +2215,13 @@ try {
 
     // 4) globalOpenBucketListModal — Phase 16: converted from the Phase-13
     //    safety-net stub to a real server-side implementation. Renders the
-    //    Dialog_SavedLocation.html template (the canonical "favourite
+    //    src/views/DialogSavedLocation.html template (the canonical "favourite
     //    locations" dialog shell — 3,196 lines with 2 include directives).
     //
     //    Allowlisted in server/rpc-schemas.js line ~158 as `permissive`.
     //    Called from 3 client sites (all 0-arg today):
-    //      • global_menu 'bucketList' case (Client_Modals.html + public/modals.html)
-    //      • Onboarding/Onboarding_Home "Favourite Locations" mgmt-card onclick
+    //      • global_menu 'bucketList' case (src/controllers/ModalsController.html + public/modals.html)
+    //      • src/onboarding/Onboarding_Home "Favourite Locations" mgmt-card onclick
     //      • Step_Environment saved-locations shortcut button
     //    Permissive schema accepts any args; we use (...args) so future
     //    callers can forward a location-filter / sort-mode hint through
@@ -2224,8 +2235,8 @@ try {
     //         via the <?= … ?> auto-escape scriptlet that wraps a hidden
     //         input. Passing `false` matches the menu's selection-enabled
     //         normal-mode intent.
-    //      b) The template recurses into <?!= include('Global_Core') ?>
-    //         and <?!= include('Component_LocationInput') ?> (around line
+    //      b) The template recurses into <?!= include('src/utils/GlobalCore') ?>
+    //         and <?!= include('src/components/LocationInput') ?> (around line
     //         946–947). Those resolve via renderTemplate's recursive call;
     //         the Phase-12 cycle-detection protects against malformed
     //         recursion. Both include targets live at the project root
@@ -2352,8 +2363,8 @@ try {
     //    yield to a real implementation when one lands).
     //
     //    Allowlisted in server/rpc-schemas.js line ~117 as `permissive`.
-    //    Called from the global_menu 'astro' case (Client_Modals.html:34-39 +
-    //    public/modals.html:54-59) and from Client_Environment_UI.html:104
+    //    Called from the global_menu 'astro' case (src/controllers/ModalsController.html:34-39 +
+    //    public/modals.html:54-59) and from src/views/EnvironmentView.html:104
     //    / public/environment.html:124. All observed call sites fire
     //    `globalOpenLazyModal('astro', '🔭 CELESTIAL OUTLOOK',
     //     () => window.API.rpc('showAstroEventsDialog'), 'astro_default')`
@@ -2365,7 +2376,7 @@ try {
     //    Arc (real impl):
     //      a) AstroEventsPresenter.getForecast(locationInfo, mode,
     //         forceRefresh) — Phase 5 MIGRATED_FILES loaded
-    //         AstroEventsPresenter.mjs and mirrored it onto context. The
+    //         src/presenters/AstroEventsPresenter.mjs and mirrored it onto context. The
     //         presenter internally reads its location from
     //         getLastMissionState(), which today is a Phase-6 stub
     //         returning empty defaults. So `forecast.location` falls back
@@ -2422,7 +2433,7 @@ try {
       ].join('');
       const showAstroEventsDialog = async (locationInfo = null, mode = null, forceRefresh = false) => {
         try {
-          // getForecast is a sync function in AstroEventsPresenter.mjs
+          // getForecast is a sync function in src/presenters/AstroEventsPresenter.mjs
           // (no `async` keyword) — AstroEventsService.fetchEvents
           // returns synchronously through the GAS-shimmed UrlFetchApp
           // chain. We don't `await` since doing so would just wrap the
@@ -2463,7 +2474,7 @@ try {
     //    the Phase-15 showAstroEventsDialog pattern.
     //
     //    Allowlisted in server/rpc-schemas.js line ~118 as `permissive`.
-    //    Called from the global_menu 'lunar' case (Client_Modals.html:42-48 +
+    //    Called from the global_menu 'lunar' case (src/controllers/ModalsController.html:42-48 +
     //    public/modals.html), the Environment step's lunar-forecast
     //    shortcut, and the location-button row. All observed callers pass
     //    0 args today; the 1-arg variant (a location string) is reserved
@@ -2473,7 +2484,7 @@ try {
     //
     //    Arc (real impl):
     //      a) LunarPhasePresenter.getLunarForecastData(locationInfo, mode)
-    //         — Phase 5 MIGRATED_FILES loaded LunarPhasePresenter.mjs and
+    //         — Phase 5 MIGRATED_FILES loaded src/presenters/LunarPhasePresenter.mjs and
     //         mirrored it onto context. The presenter takes 2 args
     //         (no forceRefresh — lunar data shifts slowly so the explicit
     //         invalidation point is the 10-minute TTL memo cache, keyed on
@@ -2546,7 +2557,7 @@ try {
 
     // 8) getAllGearHtml — allowlisted in server/rpc-schemas.js line ~77
     //    as `z.tuple([z.string(), z.string()])` — i.e. exactly 2 string
-    //    args. Called by Component_AllGearManager.html /
+    //    args. Called by src/components/AllGearManager.html /
     //    public/fragments/all-gear-manager.html `loadAllGearManager()`
     //    with `(viewMode, weightUnit)` where `viewMode ∈ ['list','grid']`
     //    and `weightUnit ∈ ['g','oz']`. Schema enforces the shape; calls
@@ -2596,7 +2607,7 @@ try {
           const safeViewMode = viewMode || 'list';
           const safeWeightUnit = weightUnit || 'g';
           // fetch the per-user scoped gear library via the
-          // GearRepository.mjs instance constructed at boot (mirror of
+          // src/repositories/GearRepository.mjs instance constructed at boot (mirror of
           // the Phase-4 pattern). The repo's getGearLibraryFull()
           // respects globalThis.currentUser.id via _scopeFilter-style
           // filtering on the userId column.
@@ -2712,7 +2723,7 @@ try {
     //          $in:['clothing','sleep'] filter is the cheapest
     //          equivalent that maps to "rule" rows in the live data.)
     //       b) tripsCount — `db.collection('trip_logs')
-    //          .countDocuments({ userId })`. TripLogsRepository.mjs
+    //          .countDocuments({ userId })`. src/repositories/TripLogsRepository.mjs
     //          itself is in the Phase-5 MIGRATED_FILES list but has
     //          no count method today, so a raw countDocuments is the
     //          cheapest user-scoped path. A future repo.countForUser
@@ -2757,7 +2768,7 @@ try {
           return {
             // Phase 34 PR-N: server returns `undefined` (not 0) when it has
             // no canonical logic-rules count. The profile-modal renderer
-            // (Client_Modals.html ~1253) gates on
+            // (src/controllers/ModalsController.html ~1253) gates on
             // `typeof stats.engineRulesCount === `number`` and only falls
             // back to client-side `localStorage.glm_rules_count` (the
             // canonical GearLogicManagerComponent.js writer) when that
@@ -2789,7 +2800,7 @@ try {
     //     server/rpc-schemas.js line ~231 as `permissive` and flagged
     //     by the inline TODO as "the single most-called legacy
     //     endpoint". Real impl (NOT a stub) — the response shape is a
-    //     structured JSON object that `Onboarding/Client_Onboarding.html →
+    //     structured JSON object that `src/onboarding/Client_Onboarding.html →
     //     globalDraw(r, targetTab)` iterates (weather / clothing /
     //     sleep / dog / totalList / weight / briefing / ...) so a
     //     placeholder string would break every consumer.
@@ -2891,7 +2902,7 @@ try {
         // Phase 50 PR-N12.1 — safety-net stub for fetchNearbyLocations.
     // The canonical Overpass API client is eager-loaded during startServer();
     // this stub only fires if that load failed. Returns [] so the consumer
-    // (Dialog_SavedLocation.html) never sees a thrown error.
+    // (src/views/DialogSavedLocation.html) never sees a thrown error.
     if (typeof context.fetchNearbyLocations !== 'function') {
       const fetchNearbyLocationsStub = async (..._args) => {
         console.error('[Phase 50 PR-N12.1] no-op stub (eager load failed); returning []');
@@ -3012,7 +3023,7 @@ app.get('/reset-password.html', async (req, res) => {
 // Serve terms page
 app.get('/terms.html', async (req, res) => {
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Terms.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'src/views/Terms.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
@@ -3026,8 +3037,8 @@ app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
 });
 
 // Serve PluginsPresenter client script
-app.get('/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'PluginsPresenter.js'));
+app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'src/presenters/PluginsPresenter.js'));
 });
 
 // POST endpoint to handle client-side RPC calls
@@ -3163,7 +3174,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   } finally {
     // Phase 7: best-effort cleanup of `globalThis.currentUser`.
     //
-    // Today this is benign — the only consumer (AstroEventsService.mjs)
+    // Today this is benign — the only consumer (src/services/AstroEventsService.mjs)
     // reads it from inside a fully-synchronous `fetchEvents`, so the
     // read happens BEFORE the `await` yields the event loop. No
     // interleaving is possible.

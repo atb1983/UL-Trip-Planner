@@ -2,7 +2,7 @@
   // Phase 66: DASHBOARD RECOMMENDED-GEAR ASIDE CATALOG (SOT for SCHEMA-VALIDATED FIXTURE)
   //
   // Schema:  fixtures/recommended-gear-catalog.schema.json
-  // Runtime: SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (the .mjs
+  // Runtime: src/presenters/SponsorPresenter.mjs#RAW_RECOMMENDED_GEAR_CATALOG (the .mjs
   //          is the runtime constant; this .json5 is the contract SOT — CI validates
   //          its shape via scripts/validate-config.mjs. Keep the two in lockstep
   //          on every PR that adds an item.)
@@ -64,7 +64,7 @@
       bestForActivity: 'backpacking',
       tags: ['mid', 'dcf', 'two-person'],
       // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
       // slides to rotate on day one. URL is a representative product page.
       isSponsored: true,
       sponsorLabel: 'Hyperlite Mountain Gear',
@@ -111,7 +111,7 @@
       bestForActivity: 'backpacking',
       tags: ['inflatable', 'r-value-4-5'],
       // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
       // slides to rotate on day one. URL is a representative product page.
       isSponsored: true,
       sponsorLabel: 'Therm-a-Rest',
@@ -282,7 +282,7 @@
       bestForActivity: 'backpacking',
       tags: ['stove', 'canister', 'cold-weather'],
       // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (Component_SponsorSlideshow.html) has 3+ real sponsored
+      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
       // slides to rotate on day one. URL is a representative product page.
       isSponsored: true,
       sponsorLabel: 'MSR',

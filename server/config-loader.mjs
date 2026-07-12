@@ -4,9 +4,9 @@
  * Phase 24 / PR 2 backend rewires (see ARCHITECTURE.md §3.2 + §10 row 9a):
  * renamed from server/json5-loader.js → server/config-loader.mjs. The
  * .js → .mjs extension flip puts this on the ESM canonical surface so it
- * composes cleanly with Config.mjs's existing `await import('./server/...')`
+ * composes cleanly with src/utils/Config.mjs's existing `await import('./server/...')`
  * pattern and with the .mjs files loaded via the server.js MIGRATED_FILES
- * loop (render-template.mjs, WarningService.mjs, etc.). Sync CJS consumers
+ * loop (render-template.mjs, src/services/WarningService.mjs, etc.). Sync CJS consumers
  * (server.js + server/build-legacy-pipeline.js + gear-weight-estimates
  * .tests.js) keep using `require(...)` which works for synchronous .mjs
  * modules in Node 22.12+ (`require(esm)` stable in 25.9, which this
@@ -129,7 +129,7 @@ function getScoreThresholds() {
  *
  * Server-side mirror of the inlined `window.NUTRITION_CONFIG` that
  * `server/build-legacy-pipeline.js → inlineNutritionConfig` injects into the
- * browser bundle. Without this, `NutritionService.mjs` (loaded via the
+ * browser bundle. Without this, `src/services/NutritionService.mjs` (loaded via the
  * MIGRATED_FILES loop) logs a `⚠️ globalThis.NUTRITION_CONFIG is
  * missing` warning on every server boot and falls back to its
  * hard-coded FALLBACK_CONFIG. The fixture is the source of truth on
@@ -150,7 +150,7 @@ function getNutritionConfig() {
  * `server/build-legacy-pipeline.js → inlineWeatherGearConfig`. Both reach
  * the same canonical fixture, closing the P-data drift hazard that the
  * pre-Phase-6a manual `FALLBACK_WEATHER_GEAR_CONFIG` JS mirror at the top
- * of `WeatherProcessingService.mjs` used to encode.
+ * of `src/services/WeatherProcessingService.mjs` used to encode.
  */
 function getWeatherGearConfig() {
   const filePath = path.join(__dirname, '..', 'fixtures', 'weather-gear-config.json5');

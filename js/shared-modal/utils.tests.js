@@ -3,7 +3,7 @@
  *
  * Happy-path companion tests for js/shared-modal/utils.mjs (the
  * canonical source for the 5 `_smc*` helpers extracted from
- * Client_Modals.html). Required by the §9.3 "unit-test on extraction
+ * src/controllers/ModalsController.html). Required by the §9.3 "unit-test on extraction
  * day" rule (codified in scripts/audit-test-coverage.mjs) so the new
  * subdirectory `js/shared-modal/utils.mjs` doesn't appear as a
  * MEDIUM-risk uncovered file in `npm run audit:test-coverage`.

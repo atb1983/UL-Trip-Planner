@@ -1,0 +1,100 @@
+<script>
+/**
+ * MissionProgression.html
+ * Programmatic renderer for the Setup Wizard progress indicator.
+ * Follows SRP by decoupling wizard state from the visual stepper implementation.
+ *
+ * Phase 90 NAMING IMPROVEMENTS (2026-07-12): renamed from
+ * Component_SetupStepper.html → MissionProgression.html (the wizard
+ * stepper is now a semantically-named artifact, not a Component_ boilerplate).
+ * Consequential internal renames:
+ *   • function globalRenderSetupStepper → globalRenderMissionProgression
+ *   • container #setup-stepper → #mission-progression
+ *   • all 8 CSS selectors inside the <style> below target #mission-progression
+ * All callers updated (src/controllers/NavigationController.html:globalChangeStep + Onboarding_Shell.html mount div).
+ * Reference: ARCHITECTURE.md §17.4 Phase 90 NAMING IMPROVEMENTS PROPOSAL.
+ */
+
+function globalRenderMissionProgression(currentStep) {
+  const container = document.getElementById('mission-progression');
+  if (!container) return;
+
+  // Hide the stepper if on the Dashboard (Step 0)
+  if (currentStep === 0) {
+    container.innerHTML = '';
+    container.style.display = 'none';
+    return;
+  }
+
+  container.style.display = 'flex';
+
+  const steps = [
+    { id: 1, label: 'Environment', icon: '🌍' },
+    { id: 2, label: 'Profile', icon: '👤' },
+    { id: 3, label: 'Plan', icon: '🕒' }
+  ];
+
+  let html = '<div class="mission-stepper">';
+
+  steps.forEach((step, idx) => {
+    const isActive = step.id === currentStep;
+    const isCompleted = step.id < currentStep;
+    const isLocked = step.id > currentStep + 1 && currentStep !== 0;
+    const statusClass = isActive ? 'active' : (isCompleted ? 'completed' : (isLocked ? 'locked' : ''));
+
+    html += `
+      <div class="mission-step ${statusClass}" onclick="globalChangeStep(${step.id})">
+        <div class="step-circle">
+          ${isCompleted ? '✅' : (isLocked ? '🔒' : (isActive ? '<b>' + step.id + '</b>' : step.icon))}
+        </div>
+        <span class="step-label">${step.label}</span>
+      </div>
+    `;
+
+    if (idx < steps.length - 1) {
+      const isConnectorActive = currentStep > step.id;
+      const nextStep = steps[idx + 1];
+      const isNextStepLocked = nextStep.id > currentStep + 1 && currentStep !== 0;
+      html += `<div class="mission-step-line ${isConnectorActive ? 'active' : ''} ${isNextStepLocked ? 'locked' : ''}"></div>`;
+    }
+  });
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+window.globalRenderMissionProgression = globalRenderMissionProgression;
+</script>
+
+<style>
+  /* Setup-specific overrides to match Trip Main navigation exactly */
+  #mission-progression .mission-stepper {
+    width: 100%;
+    max-width: 460px;
+    margin-left: auto;
+    margin-right: auto;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  #mission-progression .mission-step { flex: 0 0 65px; padding: 10px 0; }
+  #mission-progression .mission-step-line { flex: 0 1 40px; margin-top: 24px; min-width: 10px; }
+
+  /* Locked State Visuals */
+  #mission-progression .mission-step.locked,
+  #mission-progression .mission-step.locked .step-label {
+    opacity: 0.5 !important;
+    pointer-events: none !important;
+    filter: grayscale(0.6) brightness(0.7);
+    cursor: not-allowed;
+  }
+  #mission-progression .mission-step.locked .step-circle {
+    background: rgba(0,0,0,0.2) !important;
+    border-color: rgba(255,255,255,0.08) !important;
+    color: #888 !important;
+    box-shadow: none !important;
+    transform: scale(1) !important;
+  }
+  #mission-progression .mission-step-line.locked {
+    opacity: 0.2 !important;
+    background: rgba(255,255,255,0.05) !important;
+  }
+</style>

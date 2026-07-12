@@ -12,7 +12,7 @@
  *   1. Orphan `</script>` followed by loose JavaScript (a `</script>` not
  *      followed by a re-opened `<script>` and then prose with a JS-shaped
  *      token — `const`, `let`, `var`, `function`, or `window.X = ...`).
- *      This is the bug class Client_Modals.html had at line 768: an orphan
+ *      This is the bug class src/controllers/ModalsController.html had at line 768: an orphan
  *      `</script>` left ~1500 lines of loose function bodies outside any
  *      script wrapper, which parse5 then read as opaque HTML and choked on
  *      the JS `<` operator chars inside the password handler.
@@ -138,7 +138,7 @@ const HTML_OR_CSS_SHAPE_RE = /^\s*[<.\/:@#&]|<\s*\/\s*style|^\s*@|\bstyle\s*=|\b
  * literal `</script>` token (in case-insensitive form). It does NOT
  * understand JS comments or template literals, so a `</script>` text
  * inside a `//` comment IS a real close from the browser's perspective
- * (this is the Client_Modals.html L775 bug class). Stripping JS
+ * (this is the src/controllers/ModalsController.html L775 bug class). Stripping JS
  * comments before counting would mask that very bug. State-tracking
  * preserves it: the L775 literal-close is counted as a real close
  * (we're in script mode at that point), the script mode flips off, and
@@ -193,11 +193,11 @@ function findDefectsInFile(html, fileRel) {
   // literal outside any open script is just text. This eliminates
   // false-positives from JSDoc / JS-line-comments / template-literal-
   // in-comment that mention `<script>` for documentation purposes (the
-  // canonical example is Client_Modals.html's FragmentLoader JSDoc which
+  // canonical example is src/controllers/ModalsController.html's FragmentLoader JSDoc which
   // says `re-executes its inline <script> tags` 8+ times).
   //
   // The actual bug class — a literal `</script>` text in raw text mode
-  // that the browser DOES treat as a close (e.g. Client_Modals.html L775
+  // that the browser DOES treat as a close (e.g. src/controllers/ModalsController.html L775
   // before the source-level `<\/script>` escape) — is STILL caught:
   // countRealScriptTags sees we're in a script at the literal-close
   // position, decrements inScript, and counts it as a real close. The
@@ -233,7 +233,7 @@ function findDefectsInFile(html, fileRel) {
   // trigger the orphan check on CSS class names.
   //
   // Phase 51 PR-N5 round-3: explicit in-style tracking added so the
-  // Component_StartDateSelection.html case (orphan+style-block) is
+  // src/components/StartDateSelection.html case (orphan+style-block) is
   // correctly excluded. See scripts/audit-html-orphans.tests.js for the
   // locked-in fixtures.
   const lines = cleanHtml.split('\n');

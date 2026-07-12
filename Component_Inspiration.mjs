@@ -33,7 +33,7 @@
 // ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
 
 import path from 'node:path';
-import { FavoritePlacesRepository } from './FavoritePlacesRepository.mjs';
+import { FavoritePlacesRepository } from './src/repositories/FavoritePlacesRepository.mjs';
 import { loadJson5Config } from './server/config-loader.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
@@ -50,7 +50,7 @@ let _favPlacesInstance = null;
  * GAS code this was a function in AppGlobals.js that the legacy
  * UrlFetchApp → Mongo interceptor called. We delegate to the
  * FavoritePlacesRepository class (already in the codebase as
- * FavoritePlacesRepository.mjs), which centralises the per-user
+ * src/repositories/FavoritePlacesRepository.mjs), which centralises the per-user
  * scoping and the MongoDB query.
  *
  * Returns an empty array on any failure (no db, no currentUser,
@@ -223,7 +223,7 @@ export const InspirationComponent = {
     // keeps three behaviors in lockstep so a future refactor can't
     // accidentally enable the Plan button on a card whose location has
     // no real coordinates (e.g. the fallback `{ name: 'Dark Sky Area' }`
-    // that slips past __isUsablePlace in Component_Inspiration.html
+    // that slips past __isUsablePlace in src/components/Inspiration.html
     // when the user has zero favorites + zero discovery places).
     //
     // The three "no Plan button" branches are:

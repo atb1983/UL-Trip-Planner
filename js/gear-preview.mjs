@@ -1,7 +1,7 @@
 /**
  * js/gear-preview.mjs — Phase 51 PR-N2 (canonical source).
  * ─────────────────────────────────────────────────────────────────────────
- * Extracted from Component_GearPreviewOverlay.html — a self-contained
+ * Extracted from src/components/GearPreviewOverlay.html — a self-contained
  * reusable overlay that renders the 👕 Clothing Layout (or 🛌 Sleep
  * System) inside a beautiful z-index-100060 modal. The SVG figure is
  * parametric on activity (hike/run/cycle) and gear dict keys; hotspots
@@ -29,7 +29,7 @@
  * for all click-triggered code paths).
  *
  * Phase 51 PR-N2 — Migration contract:
- *   - Removed from: Component_GearPreviewOverlay.html (now contains only
+ *   - Removed from: src/components/GearPreviewOverlay.html (now contains only
  *     a `<script type="module" src="/js/gear-preview.mjs">` loader +
  *     DOMContentLoaded-guarded toast-on-failure stub — kept minimal per
  *     thinker-prompt: re-inlining 400+ lines inside the fallback would

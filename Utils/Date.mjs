@@ -3,7 +3,7 @@
  * ─────────────────────────────────────────────────────────────────────────
  * Shared timezone-aware date formatters for .mjs modules. Replaces the
  * inlined `formatDateYMD` / `formatDate` helpers that were copy-pasted
- * into AstroEventsService.mjs and LunarPhasePresenter.mjs (Phase 7
+ * into src/services/AstroEventsService.mjs and src/presenters/LunarPhasePresenter.mjs (Phase 7
  * cleanup). Built on `Intl.DateTimeFormat` so output is identical to
  * the GAS `Utilities.formatDate(date, tz, "yyyy-MM-dd")` for all
  * non-edge timezones.

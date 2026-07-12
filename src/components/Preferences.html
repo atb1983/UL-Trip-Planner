@@ -1,0 +1,2334 @@
+<script>
+  /**
+   * src/components/Preferences.html
+   * Unified Preferences hub — now hosts the plugin manager that used to
+   * live in src/components/PluginsManager.html's standalone modal.
+   *
+   * Sections (side-nav):
+   *   - 🎨 Preferences   Activities / Units / Ultralight / History toggles.
+   *   - 🧩 Plugins       Basic + Pro plugin toggles, with API-key CTAs.
+   *                       Source of truth: src/components/PluginsManager.html
+   *                       (canonical `pluginList`) — accessed via
+   *                       window.globalGetPluginCatalog() to avoid drift.
+   *   - 🔔 Notifications Pro-only — celestial events + weather advisories.
+   *
+   * Auto-save per toggle/segment writes to localStorage and flashes an
+   * "Auto-saved" chip in the section header. Server persistence is best-
+   * effort via POST /api/auth/preferences on each toggle.
+   */
+
+  const PREFERENCES_NAV = [
+    { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
+    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
+    { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
+    { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' },
+    { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' },
+    { id: 'network',       label: 'Network',      icon: '📡', section: 'sec-network' }
+  ];
+
+  // Canonical metadata for the API Keys section. Each row renders from
+  // this list; signUpUrl stays in sync with the runtime pluginKeysMap in
+  // src/components/PluginsManager.html. The `validation` block lets the input
+  // surface live per-vendor format hints and block saving malformed keys.
+  const API_KEY_INFO = [
+    { keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast',
+      validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' } },
+    { keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
+      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' } },
+    { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
+    { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
+      // ORS keys are 64-character alphanumeric strings; base64-derived
+      // keys (e.g. self-hosted or rotated credentials) can also include
+      // `=` as base64 padding, so we accept that character at any
+      // position. The character set is permissive: a malformed key
+      // still triggers a 401 from ORS, which the map surfaces as
+      // 'Invalid ORS API key' toast — so over-permissive validation
+      // here is cheap, but over-strict validation (rejecting `=`) would
+      // silently lock out valid pasted keys.
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } },
+    { keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
+      // Unsplash access keys are 43-character base64url strings
+      // (alphanumeric + `-` and `_`). The official sign-up flow generates
+      // them at https://unsplash.com/oauth/applications — free tier is
+      // 50 requests/hour, sufficient for the journal photo search +
+      // inspiration card use cases.
+      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' } }
+  ];
+
+  /**
+   * Per-vendor validation helper. Returns { ok, reason } where reason is:
+   *   - 'empty'      → key cleared / not yet entered (display chip: Missing)
+   *   - 'tooShort'   → below minimum character count
+   *   - 'invalidChars' → contains characters outside the allowed charset
+   *   - null         → when ok === true
+   */
+  function validateApiKey(info, rawValue) {
+    const trimmed = (rawValue || '').trim();
+    if (!trimmed) return { ok: false, reason: 'empty' };
+    const v = info.validation;
+    if (trimmed.length < v.minLength) return { ok: false, reason: 'tooShort' };
+    if (v.pattern && !v.pattern.test(trimmed)) return { ok: false, reason: 'invalidChars' };
+    return { ok: true, reason: null };
+  }
+
+  function validationMessage(info, value) {
+    const trimmed = (value || '').trim();
+    if (!trimmed) return { tone: 'neutral', text: 'Awaiting key' };
+    const result = validateApiKey(info, trimmed);
+    if (result.ok) return { tone: 'ok', text: '✓ Looks good — ' + trimmed.length + ' chars' };
+    if (result.reason === 'tooShort') {
+      return { tone: 'warn', text: '⚠️ Too short (need at least ' + info.validation.minLength + ' characters)' };
+    }
+    if (result.reason === 'invalidChars') {
+      return { tone: 'error', text: '⚠️ Invalid characters — ' + info.validation.formatLabel };
+    }
+    return { tone: 'neutral', text: '' };
+  }
+
+  // Map a validation tone to its inline CSS — keeps the render function
+  // compact and centralises colour choices for any future re-theme. When
+  // the input is empty we keep the default muted colour so empty + invalid
+  // are visually distinct.
+  const VALIDATION_TONE_CSS = {
+    neutral: 'color: #888;',
+    ok:      'color: #2ecc71;',
+    warn:    'color: #f1c40f;',
+    error:   'color: #ff7675;'
+  };
+  const VALIDATION_INPUT_BORDER = {
+    neutral: 'rgba(255,255,255,0.15)',
+    ok:      'rgba(46,204,113,0.6)',
+    warn:    'rgba(241,196,15,0.6)',
+    error:   'rgba(255,118,117,0.6)'
+  };
+
+  function isUserPro() {
+    return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+  }
+
+  // ── Plugin rendering ─────────────────────────────────────────────────────
+  // Shared tile renderer — same visual for plugin / notification / inspiration / preference
+  // switches. Caller passes the fully-formed switch markup in `control` (so any per-tile data-*
+  // attributes + disabled / aria-checked stay where the wirePreferenceHandlers click handler
+  // expects them), and optionally a `footer` (pro-locked callout) + `extra` (keyBadgeHtml).
+  // `wrapAttrs` is a free-form string of extra attributes (data-*, style) merged onto the
+  // outer tile so the plugin keyConfigure handler can still find its cards via
+  // [data-plugin-card="..."] and the pro-locked visual lock can be expressed as a style.
+  function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
+    return `
+      <div class="pref-tile" ${wrapAttrs || ''}>
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">${icon}</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name">${title}</span>
+              ${badgeHtml || ''}
+            </div>
+            <div class="pref-tile-desc">${desc}</div>
+            ${extra || ''}
+          </div>
+          ${control || ''}
+        </div>
+        ${footer || ''}
+      </div>
+    `;
+  }
+
+  function renderPluginCard(p, tier, userApiKeys) {
+    const userPro = isUserPro();
+    const stored = localStorage.getItem(`plugin_${p.id}`);
+    // Default-rule parity with the legacy modal:
+    //   - Pro user: respect localStorage (default-on via !== 'false').
+    //   - Basic user: basic plugins default-on; pro plugins always OFF,
+    //     even if localStorage carries a stale 'true' from a previous Pro
+    //     session — we visually flip them off and write 'false' back.
+    const isProLocked = tier === 'pro' && !userPro;
+    if (isProLocked && stored === 'true') {
+      try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) {}
+    }
+
+    const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
+      ? (window.globalGetPluginKeysMap()[p.id] || null)
+      : null;
+    const hasKey = keyInfo ? ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0 : true;
+    // Phase 13.7 — semantics change: a plugin whose key is missing is no
+    // longer HARD-locked (the prior hard-lock blocked the switch and
+    // forced the plugin off). Below we track the new variable as
+    // `isKeyMissing` to reflect that distinction.
+    // Users can now toggle it on and the plugin runs in Demo Mode
+    // (MockWeatherProvider / NASA DEMO_KEY / _getMockEvents) per
+    // PluginKeyAvailability.computeStatus returning demo:true. The
+    // "Configure key" CTA stays so users are nudged toward live data, and
+    // the Phase 13.7 PluginKeyAvailability.refresh() injects a yellow
+    // DEMO badge into the pref-tile-title once a key-missing plugin is
+    // flipped on, so the active demo state is visible at a glance.
+    //
+    // Lock states (priority order):
+    //   1. Pro-locked:    tier is pro and user is basic → switch forced
+    //                     off, switch disabled, "Upgrade to Pro" footer.
+    //   2. Key-missing:   plugin needs a key the user hasn't set. Switch
+    //                     is NOT disabled — toggling on still works. The
+    //                     tile gets a yellow dashed border + the
+    //                     Configure key CTA. The footer reflects the
+    //                     current demo state once toggled ("Running in
+    //                     Demo Mode") OR the un-toggled prompt ("Key
+    //                     missing — falls back to Demo Mode").
+    //   3. Default:       user can toggle freely.
+    const isKeyMissing = !isProLocked && keyInfo && !hasKey;
+    const isChecked = isProLocked ? false : (stored !== 'false');
+
+    let keyBadgeHtml = '';
+    // Key CTAs now show whenever the user can toggle the plugin (i.e.
+    // NOT pro-locked). Previously suppressed for basic users, but the
+    // Configure-key prompt is universally meaningful — a basic user
+    // enabling Weather without an OPENWEATHER_KEY is exactly the case
+    // this CTA nudges toward a fix.
+    if (keyInfo && !isProLocked) {
+      if (hasKey) {
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+      } else {
+        keyBadgeHtml = `
+          <div data-plugin-key-status="${p.id}" style="margin-top: 6px;">
+            <button type="button" data-configure-key="${p.id}"
+              style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
+              onmouseover="this.style.background='rgba(241,196,15,0.25)'"
+              onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+              ⚠️ Configure key
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
+    const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
+    const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
+    const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
+    // Phase 13.7 — no cached hint on the switch. The click handler
+    // derives demo-mode state live via window.PluginKeyAvailability.
+    // computeStatus which keeps it in sync after persistApiKey updates
+    // window.currentPluginsApiKeys (so when a user adds a key, then
+    // toggles a plugin OFF→ON, the toast correctly reads "available,
+    // not demo"). Single source of truth; no staleness window.
+    const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
+    let footerHtml = '';
+    if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
+    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f1c40f;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
+    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
+    // Visual states (Phase 13.7):
+    //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
+    //   - Key-missing:   yellow tint + dashed border — fixable signal,
+    //                    identical look whether or not the plugin is
+    //                    currently toggled on.
+    let wrapStyle = '';
+    if (isProLocked) wrapStyle = 'opacity: 0.55;';
+    else if (isKeyMissing) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
+    return renderPrefTile({
+      icon: p.icon,
+      title: p.label,
+      badgeHtml: badgeHtml,
+      desc: p.desc,
+      control: controlHtml,
+      footer: footerHtml,
+      extra: keyBadgeHtml,
+      wrapAttrs: `data-plugin-card="${p.id}"${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
+    });
+  }
+
+  function renderPluginsPanel(tiers, userApiKeys) {
+    const userPro = isUserPro();
+    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    if (!catalog.length) {
+      // Fallback: catalog helper isn't loaded (e.g. very early boot or a
+      // partial include). Render an explicit empty state so the user
+      // understands why nothing appears here.
+      return `
+        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+          <header>
+            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+          </header>
+          <div style="padding: 18px; color: #888; font-size: 12px;">Plugin catalog not available. The Plugins module failed to load.</div>
+        </div>
+      `;
+    }
+    // Apply the server-provided tier overrides onto each catalog entry, then
+    // split into Basic / Pro buckets sorted alphabetically by label so both
+    // subsections read top-to-bottom in name order (per user spec).
+    const withTier = catalog.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
+    const basicEntry = withTier.filter(e => e.tier !== 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+    const proEntry = withTier.filter(e => e.tier === 'pro')
+      .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
+
+    const renderSubsection = (headingLabel, accentColor, entries) => {
+      if (!entries.length) return '';
+      const isBasic = headingLabel.includes('Basic');
+      return `
+        <div style="margin-top: 4px;">
+          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px;">
+            <span>${headingLabel}</span>
+            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
+            ${isBasic ? `
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="enable-basic" title="Enable all Basic plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✓ Enable All</button>
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="reset" title="Reset all plugins to default" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">↺ Reset</button>
+            ` : `
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="disable-pro" title="Disable all Pro plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✕ Disable All</button>
+            `}
+          </h4>
+          <div class="pref-card-grid">
+            ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    return `
+      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+        </header>
+        ${!userPro ? `
+          <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 22px;">⭐</div>
+            <div style="flex: 1;">
+              <div style="font-weight: 800; font-size: 13px; color: #f1c40f;">Basic User Mode</div>
+              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic plugins are enabled below. Pro plugins are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+            </div>
+          </div>
+        ` : ''}
+        ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
+        ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
+      </div>
+    `;
+  }
+
+  // ── API Keys section ──────────────────────────────────────────────────────
+  // Renders one pref-card per supported API key with a password-masked
+  // input, a status pill, and a "Get yours" outbound link to the sign-up
+  // page. Auto-save is wired in wirePreferenceHandlers (debounced 600ms
+  // per input; immediate on blur) and POSTs the full 3-key payload to
+  // /api/auth/api-keys on every save.
+  function renderApiKeysPanel(userApiKeys) {
+    const keys = userApiKeys || {};
+    return `
+      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f39c12; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent plugin. Each key only needs to be entered once.</div>
+        ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+      </div>
+    `;
+  }
+
+  function renderApiKeyCard(info, currentValue) {
+    const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    const hasDevKey = isDev && !!(devKeys[info.keyName] && String(devKeys[info.keyName]).trim());
+    const hasKey = (currentValue || '').trim().length > 0 || hasDevKey;
+    const maskedTail = hasKey ? ('••••••••' + (currentValue ? currentValue.slice(-4) : (hasDevKey ? devKeys[info.keyName].slice(-4) : ''))) : 'Paste your API key…';
+    const initialMsg = hasDevKey && !(currentValue || '').trim()
+      ? { tone: 'ok', text: '✓ Active via developer .env config' }
+      : validationMessage(info, currentValue || '');
+    return `
+      <div class="pref-card" data-api-key-card="${info.keyName}">
+        <div class="pref-card-icon">${info.icon}</div>
+        <div class="pref-card-body" style="width: 100%;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div class="pref-card-title">${info.displayName} API Key</div>
+            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" class="pref-api-status-badge" style="${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? (hasDevKey && !(currentValue || '').trim() ? '✓ Configured (.env)' : '✓ Configured') : '⚠️ Missing'}</span>
+          </div>
+          <div class="pref-card-desc" style="margin-top: 2px;">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
+          <div class="pref-api-format-hint">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
+          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; width: 100%;">
+            <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
+              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
+            <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" class="pref-section-restore-btn" style="padding: 6px 10px; font-size: 12px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">👁️</button>
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="padding: 6px 12px; font-size: 11px; height: 32px;">Verify Key</button>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; flex-wrap: wrap; gap: 4px;">
+            <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
+            <div data-api-test-feedback="${info.keyName}" style="font-size: 10px; font-weight: 700;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Notifications prefs (Pro only) ────────────────────────────────────────
+  window.globalGetNotificationPrefs = function () {
+    try {
+      return JSON.parse(localStorage.getItem('pref_notifications')) || {
+        celestialNearby: true,
+        weatherAdvisory: true,
+        savedDayWindow: true
+      };
+    } catch (e) {
+      return { celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
+    }
+  };
+
+  window.globalSetNotificationPref = function (key, value) {
+    const prefs = window.globalGetNotificationPrefs();
+    if (!(key in prefs)) return;
+    prefs[key] = !!value;
+    localStorage.setItem('pref_notifications', JSON.stringify(prefs));
+  };
+
+  // ── Preferences section renderer ────────────────────────────────────────
+  // All 4 cards (Activities, Weight Units, Ultralight, History) sit in a single
+  // 2-column pref-card-grid so the section reads as a uniform 2×2 tile mosaic
+  // matching the plugin/notification/inspiration sections. Each tile uses the
+  // shared renderPrefTile so the icon / title / desc / control / footer layout
+  // is consistent across every section of the dialog.
+  //   - Activities: pref-tile with a 2-col sub-grid of activity switches rendered
+  //     inside the body via the `extra` slot.
+  //   - Weight Units: pref-tile with the 2-button segmented control rendered
+  //     in the right-side control slot.
+  //   - Ultralight + History: pref-tile with a single switch (pro-locked footer
+  //     appears when the user is on Basic User Mode).
+  function renderPreferencesPanel() {
+    const activities = window.UNIFIED_ACTIVITIES || [];
+    const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
+
+    const activitiesHtml = `
+      <div class="pref-act-grid" style="${activitiesPluginEnabled ? '' : 'pointer-events: none; opacity: 0.5;'}">
+        ${activities.map(act => {
+          const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
+          const checked = localStorage.getItem('activity_' + act.label) !== 'false';
+          return `<div class="pref-act-row">
+            <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch" ${activitiesPluginEnabled ? '' : 'disabled'}></button>
+            <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+
+    // Phase 6a §10.5 — defensive read (see Storage.mjs). Kept `||`
+    // (not `??`) for behavioral parity with the pre-fix intent.
+    const currentSettingsUnit = (Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
+    const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
+    const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+    const ultralightDisabledForBasic = !isUserPro();
+    const historyDisabledForBasic = !isUserPro();
+
+    return `
+      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+            <button type="button" class="pref-section-restore-btn" data-pref-restore-defaults aria-label="Restore preferences section to defaults">↺ Restore defaults</button>
+          </div>
+        </header>
+        <div class="pref-card-grid pref-card-grid--2col">
+          ${renderPrefTile({
+            icon: '🏃',
+            title: 'Setup Activities',
+            desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
+            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" plugin to configure</div>' : ''),
+            extra: activitiesHtml
+          })}
+          ${renderPrefTile({
+            icon: '⚖️',
+            title: 'Weight Units',
+            desc: 'Choose the default measurement unit across gear weight displays.',
+            control: `<div class="pref-tile-segmented">
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
+              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
+            </div>`
+          })}
+          ${renderPrefTile({
+            icon: '📜',
+            title: 'Trip & Search History',
+            desc: 'Track recent coordinates search history and archived trip logs.',
+            footer: historyDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
+            control: `<button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>`
+          })}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderNotificationsPanel() {
+    const notifPrefs = window.globalGetNotificationPrefs();
+    const proLocked = !isUserPro();
+    return `
+      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
+        </header>
+        ${proLocked ? `
+          <div class="pref-pro-locked-card">
+            <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
+            <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
+            <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
+            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseSharedModal && window.globalCloseSharedModal('smc-preferences'); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
+          </div>
+        ` : `
+          <div class="pref-card-grid">
+            ${[
+              { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
+              { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
+              { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
+            ].map(meta => renderPrefTile({
+              icon: meta.icon,
+              title: meta.title,
+              desc: meta.desc,
+              control: `<button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch pref-tile-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] ? 'true' : 'false'}"></button>`
+            })).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // ── Inspiration settings (formerly a standalone dialog) ──────────────────
+  // Same 2-col card grid + unified .pref-tile visual as the plugin / notification
+  // sections, so a plugin tile and an inspiration tile are visually consistent.
+  // Each switch writes to localStorage.insp_<key>, the same key the dashboard's
+  // picker / generate functions already read.
+  function renderInspirationPanel() {
+    const items = [
+      { key: 'celestial',  title: 'Celestial Windows',     icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.' },
+      { key: 'moon',       title: 'Moon Phases',           icon: '🌙', desc: 'New & full moon ideas for dark-sky or night hikes.' },
+      { key: 'favorites',  title: 'Saved Favorites',       icon: '⭐', desc: 'Trips near spots you starred.' },
+      { key: 'discovery',  title: 'Discovered Landmarks',  icon: '🛰️', desc: 'New places the engine found nearby.' },
+      { key: 'activities', title: 'Activity Ideas',        icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
+      { key: 'tips',       title: 'Mission Tips',          icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
+    ];
+    return `
+      <div class="pref-section" id="sec-inspiration" data-section="inspiration" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Personalize your adventure discovery engine. At least one source must remain enabled. Changes apply on the next refresh of the inspiration card.</div>
+        <div class="pref-card-grid">
+          ${items.map(item => renderPrefTile({
+            icon: item.icon,
+            title: item.title,
+            desc: item.desc,
+            control: `<button type="button" role="switch" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle pref-switch pref-tile-switch" aria-checked="${localStorage.getItem('insp_' + item.key) !== 'false' ? 'true' : 'false'}"></button>`
+          })).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Support panel (Buy Me a Coffee) ─────────────────────────────────────────
+  // Sits directly below the inspiration section per user request: a single
+  // self-contained CTA card with a Coffee emoji, the support blurb, and a
+  // single 'Buy Me a Coffee' button that opens the external donation page
+  // in a new tab. Renders identically for Basic and Pro users — backing
+  // the project is a free action. No side-nav entry is created so the
+  // support surface never feels like a feature to enable/disable.
+  // The inner tile reuses the shared renderPrefTile helper so the icon /
+  // title / desc layout matches every other Preferences tile; only the
+  // CTA button styling is bespoke (yellow gradient + lift on hover).
+  function renderSupportPanel() {
+    // Single-tile layout (no `pref-card-grid--2col` so the tile shrinks to
+    // fit its content, not constrained to ~50% of the main column width).
+    // The flex container with `flex-wrap: wrap` lets the row stack on
+    // narrow viewports instead of overflowing horizontally. The button
+    // is `flex: 0 0 auto` so its width follows the label rather than
+    // the surrounding 50% column, and `white-space: nowrap` keeps the
+    // emoji + label on one line. On narrow viewports the row wraps so
+    // the button drops below the body.
+    return `
+      <div class="pref-section" id="sec-support" data-section="support" style="background: rgba(255,221,0,0.06); border: 1px solid rgba(255,221,0,0.18); border-left: 3px solid #ffdd00; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #ffdd00; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">☕ SUPPORT THE PROJECT</h3>
+        </header>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 6px 0 2px 0;">
+          <div style="font-size: 24px; flex-shrink: 0;">☕</div>
+          <div style="flex: 1 1 220px; min-width: 200px;">
+            <div style="font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 2px;">Buy Me a Coffee</div>
+            <div style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
+          </div>
+          <button type="button" data-buymecoffee-btn
+            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(241,196,15,0.25); white-space: nowrap;"
+            onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(241,196,15,0.4)'; this.style.filter='brightness(1.05)';"
+            onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(241,196,15,0.25)'; this.style.filter='none';"
+            onmousedown="this.style.transform='scale(0.97)';"
+            onmouseup="this.style.transform='translateY(-1px)';">
+            ☕ Buy Me a Coffee
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Phase 65: Network panel (compact mirror of Component_NetworkStats) ──
+  // Renders a 2-button segmented mode switcher + an "Open Live Tracker…" CTA
+  // that closes the prefs modal and opens smc-network-stats (where the user
+  // gets the sparkline + live counters). Reads NetworkMonitor live via the
+  // singleton so the tile + dialog stay coherent when the user toggles mode
+  // in one place and re-opens the other. The tile intentionally omits the
+  // sparkline canvas (compact) and the live counters (dialog-only) — full
+  // bandwidth UI lives in smc-network-stats.
+  function renderNetworkPanel() {
+    const Nm = window.NetworkMonitor;
+    const mode = (Nm && typeof Nm.getMode === 'function') ? Nm.getMode() : { allowMobileData: true };
+    const exposesConn = !!(Nm && Nm.exposesConnectionInfo && Nm.exposesConnectionInfo());
+    const isCellular = !!(Nm && Nm.isCellular && Nm.isCellular());
+    const statusChart = !exposesConn
+      ? '<span style="color: #f1c40f;">Browser doesn’t expose connection info — gate is best-effort.</span>'
+      : (!mode.allowMobileData && isCellular)
+        ? '<span style="color: #ff7675;">⚠️ On cellular — fetches blocked.</span>'
+        : (!mode.allowMobileData)
+          ? '<span style="color: #f1c40f;">🛑 WiFi-only mode active.</span>'
+          : '<span style="color: #2ecc71;">✅ All networks allowed.</span>';
+    return `
+      <div class="pref-section" id="sec-network" data-section="network" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>
+          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">📡 NETWORK</h3>
+          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+        </header>
+        <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 10px;">
+          Track bandwidth (KB/s down + up) and gate fetches to WiFi only. Live panel + all-time totals live in the dedicated tracker — this tile is the quick-togglable surface. ${statusChart}
+        </div>
+        <div class="pref-tile-segmented" style="margin: 0 0 10px 0; background: rgba(0,0,0,0.2);">
+          <button type="button" class="pref-seg-btn ${mode.allowMobileData ? 'active' : ''}" data-network-mode="all" data-network-active="${mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 + 📱 WiFi + Mobile</button>
+          <button type="button" class="pref-seg-btn ${!mode.allowMobileData ? 'active' : ''}" data-network-mode="wifi" data-network-active="${!mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 WiFi only</button>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenNetworkStatsModal) window.globalOpenNetworkStatsModal(); }, 100);"
+            style="flex: 1; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
+            onmouseover="this.style.background='rgba(52,152,219,0.25)'"
+            onmouseout="this.style.background='rgba(52,152,219,0.15)'">
+            📊 Open Live Tracker…
+          </button>
+          <button type="button" onclick="if (window.NetworkMonitor && typeof window.NetworkMonitor.resetSession === 'function') window.NetworkMonitor.resetSession();"
+            style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #ccc; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
+            onmouseover="this.style.background='rgba(255,255,255,0.12)'"
+            onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+            ↺ Reset Session
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSectionPanels(tiers, userApiKeys) {
+    // Match the order declared in PREFERENCES_NAV so the scroll view reads
+    // in the same sequence the side-nav promises. Otherwise users land on
+    // a section that isn't the first in the nav — disorienting.
+    // Pro-only sections (Plugins, Notifications, Inspiration) are skipped
+    // entirely for Basic users so the prefs dialog reads as a focused
+    // Preferences + API Keys hub instead of teasing locked content.
+    const proLocked = !isUserPro();
+    return renderPreferencesPanel()
+      + (proLocked ? '' : renderPluginsPanel(tiers || {}, userApiKeys || {}))
+      + renderApiKeysPanel(userApiKeys || {})
+      + (proLocked ? '' : renderNotificationsPanel())
+      + (proLocked ? '' : renderInspirationPanel())
+      + renderNetworkPanel()
+      + renderSupportPanel();
+  }
+
+  function renderSideNav() {
+    const proLocked = !isUserPro();
+    return `
+      <nav class="pref-sidenav">
+        ${PREFERENCES_NAV.map(item => {
+          // Render Pro-only items as grayed/locked instead of hiding them
+          // entirely. Basic users see what they'd unlock without losing
+          // the visual path to the Pro upgrade. aria-disabled keeps the
+          // click handler in wirePreferenceHandlers from scrolling to a
+          // section that doesn't render for that tier.
+          const isLocked = item.proOnly && proLocked;
+          const cls = isLocked ? 'pref-sidenav-item locked' : 'pref-sidenav-item';
+          const hrefAttr = isLocked ? '' : `href="#${item.section}"`;
+          const lockAttr = isLocked ? 'aria-disabled="true" tabindex="-1"' : '';
+          return `
+            <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
+              <span class="pref-sidenav-icon">${item.icon}</span>
+              <span class="pref-sidenav-label">${item.label}</span>
+              ${isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : ''}
+            </a>
+          `;
+        }).join('')}
+      </nav>
+    `;
+  }
+
+  // ── Modal open + async loader ────────────────────────────────────────────
+  // Optional `initialSection` argument ('plugins' | 'preferences' |
+  // 'notifications') lands the user on that side-nav section. Used by the
+  // hamburger-menu Plugins button so a click there opens Preferences at
+  // the Plugin section instead of at the default first entry.
+  //
+  // Soft refresh: clicking the BASIC | PRO segmented tier switcher does NOT
+  // close + reopen the modal (which would cause a visible flicker). Instead
+  // it re-renders the .pref-root in place via getMarkup(), re-wires the
+  // tier switcher and section handlers, and re-applies fullscreen styles.
+  // The fullscreen button in the OUTER modal-header persists because the
+  // modal-header itself isn't replaced — only modal-body.innerHTML changes.
+  function globalOpenPreferencesModal(initialSection) {
+    // currentInitialSection is tracked across soft refreshes so the user
+    // stays on the same section after a tier switch. If the section is
+    // hidden for the new tier, wirePreferenceHandlers falls back to the
+    // first available section via its existing initialSection fallback.
+    // The caller passes the ID (e.g. 'inspiration', 'plugins'), but the
+    // data-section-target uses the full section name (e.g. 'sec-inspiration'),
+    // so we translate the ID to its matching section name. Already-prefixed
+    // values like 'sec-inspiration' pass through unchanged.
+    let currentInitialSection = (() => {
+      if (!initialSection) return null;
+      if (typeof initialSection === 'string' && initialSection.indexOf('sec-') === 0) return initialSection;
+      const nav = PREFERENCES_NAV.find(n => n.id === initialSection);
+      return nav ? nav.section : initialSection;
+    })();
+
+    // Fullscreen toggle. Persists across opens via localStorage.pref_fullscreen
+    // so re-opening lands the user in the same size they left. Read once
+    // at open; the fullscreen button's click handler manages subsequent
+    // writes.
+    const fullscreenInitial = (() => { try { return localStorage.getItem('pref_fullscreen') === 'true'; } catch (e) { return false; } })();
+
+    // Pull avatar URL fresh from the roster at prefs-open time because
+    // window.__userIdentity may not be populated yet on first open (the
+    // /api/auth/check cache can race the roster). The cache is still the
+    // preferred source — it's kept in sync by src/controllers/ModalsController.html's
+    // globalUpdateUserInfo. If both miss we fall through to a gradient
+    // + initial placeholder.
+    function __resolveAvatarUrl() {
+      try {
+        // 1. The user identity cache (populated by globalUpdateUserInfo in src/controllers/ModalsController.html)
+        if (window.__userIdentity && window.__userIdentity.avatarUrl) {
+          return window.__userIdentity.avatarUrl;
+        }
+        // 2. Firebase-style auth shape (in case it leaks in from other modules)
+        if (window.currentUser && window.currentUser.photoURL) {
+          return window.currentUser.photoURL;
+        }
+        // 3. Explicit global hook a custom auth provider can populate
+        if (window.__googleProfilePhotoUrl) {
+          return window.__googleProfilePhotoUrl;
+        }
+        // 4. Cached /api/auth/check response (saved by other modules' `insp_cache_user`)
+        try {
+          const cached = JSON.parse(localStorage.getItem('insp_cache_user') || 'null');
+          if (cached && cached.photoURL) return cached.photoURL;
+        } catch (e) { /* localStorage may be unavailable */ }
+        // 5. Roster service — the lead explorer's imgUrl. For new users this
+        //    is often empty until they save a profile photo.
+        const svc = window.globalRosterService;
+        if (svc && typeof svc.getExplorers === 'function') {
+          const exp = svc.getExplorers()[0];
+          if (exp && exp.imgUrl) return exp.imgUrl;
+        }
+      } catch (e) { /* fall through */ }
+      return '';
+    }
+
+    // Returns the full .pref-root + <style> HTML for the CURRENT tier state.
+    // Called for the initial mount AND for every soft refresh on tier switch.
+    // Re-renders the identity header (PRO badge appears/disappears), the
+    // tier segmented (active arm flips), the side-nav (proOnly entries
+    // hide/show), and the section panels (Plugins/Notifications/Inspiration
+    // are conditionally rendered based on tier). Reading isUserPro() at
+    // render time (not at open time) is what makes the soft refresh work.
+    function getMarkup() {
+      const userPro = isUserPro();
+      const viewMode = localStorage.getItem('pref_view_mode') || 'grid';
+      const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
+      __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
+      const __hasAvatar = !!__identity.avatarUrl;
+      // Defensively escape the URL before interpolating into an HTML attribute —
+      // a roster URL that contains `"` or `&` would otherwise corrupt the
+      // markup. Roster values come from controlled origins today so this is
+      // belt-and-braces rather than a known exploit vector.
+      const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+      const identityHtml = `
+        <div data-pref-identity-header
+          onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
+          style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.15s; min-width: 0;"
+          onmouseover="this.style.background='rgba(255,255,255,0.05)'"
+          onmouseout="this.style.background='transparent'"
+          title="Open user profile">
+          <div style="position: relative; flex-shrink: 0;">
+            <div data-pref-identity-avatar
+              style="position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: white;">
+              <span data-pref-identity-initial style="display:flex; align-items:center; justify-content:center; width:100%; height:100%; position:relative; z-index:1;">
+                ${__identity.initial || 'U'}
+              </span>
+              ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:2; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onerror="this.remove();" />` : ''}
+            </div>
+            ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
+            ${(typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper() ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>` : ''}
+          </div>            <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
+              <div style="font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.displayName || 'User'}</div>
+              <div style="font-size: 9px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.email || ''}</div>
+            </div>
+        </div>
+      `;
+      // Right: BASIC | PRO segmented tier switcher. Click persists the tier
+      // via globalSetUserTierPersist and triggers a SOFT REFRESH (see
+      // wireTierSwitcher below) so all derived state — side-nav proOnly
+      // entries, plugin tier badges, Pro notifications gate, Ultralight
+      // plugin visibility — reflects the new tier without closing the
+      // modal. Hover styling is wired in JS (data-tier-active) so the
+      // template-literal substitutions stay unnested.
+      const tierSegHtml = `
+    <div data-tier-segmented
+      style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+      <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
+        style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+        👤 Basic
+      </button>
+      <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
+        style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+        ⭐ Pro
+      </button>
+    </div>
+  `;
+
+      // First paint: shell + side-nav + a loading placeholder in main. The
+      // shell is mounted synchronously so the user sees responsive feedback
+      // even while tiers + API keys are still in flight.
+      return `
+        <div class="pref-root ${viewMode === 'table' ? 'pref-view-table' : ''}" data-pref-root>
+          <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
+            ${identityHtml}
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              ${tierSegHtml}
+              <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+            </div>
+          </header>
+          <div class="pref-shell">
+            ${renderSideNav()}
+            <main class="pref-main" data-pref-main tabindex="-1">
+              <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                  <div style="position: relative; flex: 1;">
+                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
+                    <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
+                      aria-label="Search preferences"
+                      style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
+                      onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
+                      onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
+                    <button type="button" data-pref-search-clear aria-label="Clear search"
+                      style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
+                      onmouseover="this.style.background='rgba(255,255,255,0.12)';"
+                      onmouseout="this.style.background='rgba(255,255,255,0.06)';">
+                      ✕
+                    </button>
+                  </div>
+                  <!-- View Mode Segmented Control -->
+                  <div class="pref-tile-segmented" style="margin: 0; flex-shrink: 0; display: flex;" role="group" aria-label="View Mode">
+                    <button type="button" class="pref-seg-btn ${viewMode === 'grid' ? 'active' : ''}" data-pref-view-mode="grid" title="Grid View" style="padding: 5px 10px; font-size: 10px;">⛃ Grid</button>
+                    <button type="button" class="pref-seg-btn ${viewMode === 'table' ? 'active' : ''}" data-pref-view-mode="table" title="Table Row View" style="padding: 5px 10px; font-size: 10px;">☷ Table</button>
+                  </div>
+                </div>
+                <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
+                <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
+                  No matches found.
+                </div>
+              </div>
+              <div data-pref-content>
+                <div style="text-align: center; padding: 60px 20px; color: #888;">
+                  <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
+                  <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+
+        <style>
+          .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 800px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
+          .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 740px; flex: 1; min-height: 0; }
+          .pref-root--fullscreen { min-height: 0; height: 100%; }
+          .pref-root--fullscreen .pref-shell { min-height: 0; }
+          .pref-root--fullscreen .pref-main { max-height: none; height: 100%; }
+          @media (max-width: 700px) {
+            .pref-shell { grid-template-columns: 180px 1fr; }
+          }
+          .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
+          .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
+          .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
+          .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
+          .pref-sidenav-icon { font-size: 16px; }
+          .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
+          .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+          .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 760px; }
+          @keyframes pref-save-glow {
+            0% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(46,204,113,0.6); }
+            30% { box-shadow: 0 0 0 4px rgba(46,204,113,0.3); border-color: #2ecc71; }
+            100% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(255,255,255,0.05); }
+          }
+          .pref-tile-saved-glow, .pref-card-saved-glow {
+            animation: pref-save-glow 1.5s ease-out;
+          }
+          .pref-root.pref-view-table .pref-card-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .pref-root.pref-view-table .pref-card-grid--2col {
+            grid-template-columns: 1fr !important;
+          }
+          .pref-section { display: flex; flex-direction: column; gap: 12px; }
+          .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+          .pref-autosave-chip {
+            display: inline-flex; align-items: center; justify-content: center;
+            gap: 6px; height: 28px; padding: 0 10px;
+            background: rgba(46,204,113,0.18); color: #2ecc71;
+            font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+            border: 1px solid rgba(46,204,113,0.3);
+            border-radius: 6px; white-space: nowrap;
+            transition: opacity 0.5s ease;
+          }
+          .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
+          .pref-card:hover { background: rgba(255,255,255,0.05); }
+          .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
+          .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
+          .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
+          .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
+          .pref-tile { position: relative; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px 64px 12px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
+          .pref-tile:hover { background: rgba(255,255,255,0.05); }
+          .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; }
+          .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
+          .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+          .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+          .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
+          .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
+          .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
+          .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f1c40f; margin-top: 4px; }
+          .pref-tile-switch { position: absolute; bottom: 12px; right: 12px; }
+          .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
+          .pref-api-format-hint { font-size: 10px; color: #888; opacity: 0; max-height: 0; overflow: hidden; transition: all 0.2s ease-in-out; }
+          .pref-card:focus-within .pref-api-format-hint { opacity: 1; max-height: 24px; margin-top: 6px; }
+          .pref-act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
+          .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+          .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
+          .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; }
+          .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
+          .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
+          .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+          .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+          .pref-seg-btn.active { background: #3498db; color: #fff; }
+          .pref-switch {
+            position: relative; display: inline-block;
+            width: 44px; height: 24px;
+            border-radius: 12px; padding: 0; margin: 0; flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            cursor: pointer; outline: none; vertical-align: middle;
+            transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+          }
+          .pref-switch::after {
+            content: ''; position: absolute; top: 2px; left: 2px;
+            width: 18px; height: 18px; border-radius: 50%;
+            background: #888;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+            pointer-events: none;
+          }
+          .pref-switch[aria-checked="true"] {
+            background: rgba(46, 204, 113, 0.18);
+            border-color: rgba(46, 204, 113, 0.6);
+          }
+          .pref-switch[aria-checked="true"]::after {
+            background: #2ecc71;
+            transform: translateX(20px);
+            box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
+            /* ✓ glyph renders inside the dot for ON state so the toggle is
+               not color-only. Font-size shrinks the glyph to fit the 18px
+               dot; line-height centres it against the 2px top offset. */
+            content: '✓';
+            color: #0f1225;
+            font-size: 13px;
+            font-weight: 900;
+            line-height: 18px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .pref-switch[disabled], .pref-switch[aria-disabled="true"] {
+            opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
+          }
+          .pref-switch:focus-visible {
+            outline: 2px solid rgba(52, 152, 219, 0.55);
+            outline-offset: 2px;
+          }
+          /* Side-nav locked items render for Basic users with a 🔒 PRO pill
+             so the path to Pro features stays discoverable instead of
+             silently disappearing. Pointer + cursor signals non-actionable
+             state without breaking the scroll-anchor layout. */
+          .pref-sidenav-item.locked { opacity: 0.55; cursor: not-allowed; }
+          .pref-sidenav-item.locked:hover { background: transparent; }
+          .pref-sidenav-item.locked .pref-sidenav-pro { background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; margin-left: auto; }
+          /* Restore Defaults button — small subdued text button that lives
+             in the section header. Hover lifts the colour so the secondary
+             action reads as clickable without competing with the section
+             title weight. */
+          .pref-section-restore-btn { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: #aaa; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+          .pref-section-restore-btn:hover { background: rgba(255,255,255,0.06); color: #fff; border-color: rgba(255,255,255,0.3); }
+          /* Bulk action strip above Basic/Pro plugin subsections. Single
+             compact row of ghost buttons so users can mass-toggle without
+             scrolling through every tile. */
+          .pref-bulk-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px 0; padding: 6px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
+          .pref-bulk-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #ccc; padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+          .pref-bulk-btn:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
+          /* Search result count chip — subdued single-line text that fades
+             in only when a query is non-empty. Sits below the search input
+             so the count reads as a continuation of the search box. */
+          .pref-search-count { font-size: 10px; font-weight: 700; color: #888; padding: 4px 6px 0 2px; letter-spacing: 0.4px; }
+          .pref-card-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+          }
+          @media (min-width: 1100px) {
+            .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
+          }
+          @media (max-width: 800px) {
+            .pref-card-grid { grid-template-columns: 1fr !important; }
+            .pref-card-grid--2col { grid-template-columns: 1fr !important; }
+          }
+          .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
+          .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+        </style>
+      `;
+    }
+
+    // Widen the modal on desktops so the 3-col plugin/notification grids
+    // breathe (1100px minus the 240px side-nav leaves ~860px for cards).
+    // On smaller viewports we still get a comfortable fit via 95vw. If the
+    // user persisted pref_fullscreen=true, override to full-bleed instead
+    // so the saved size matches the previous session. Re-queried on every
+    // call so tier-switch soft refreshes (which replace the pref-root)
+    // get the class toggled on the new element.
+    function applyPrefsFullscreenStyles(on) {
+      // Phase 51 PR-N11: shared-modal selector (the Preferences modal mounts
+      // via globalShowSharedModal with id 'smc-preferences'). The CARD is
+      // the structural equivalent of the legacy `.modal-content` — `.smc-body`
+      // is only the scrollable inner region inside it, so the legacy pattern
+      // would have targeted the wrong node.
+      const mc = document.querySelector('#smc-preferences .shared-modal-card');
+      const mb = document.getElementById('modal-body');
+      if (!mc) return;
+      if (on) {
+        mc.style.maxWidth = '100%';
+        mc.style.width = '100%';
+        mc.style.height = '100%';
+        mc.style.borderRadius = '0';
+    if (mb) {
+      // Measure the modal-header height LIVE rather than hardcoding 55px.
+      // Long modal titles that wrap, a future search-bar / tier-switcher
+      // row appended to the header, or a custom decoration injected by
+      // per-dialog openers could push the body off-screen if the static
+      // value isn't bumped. Live measurement follows the same
+      // defensive re-query pattern as mc / mb / prefRoot below so a
+      // soft refresh that swaps the header re-measures on the next call.
+      // Math.floor + 40px floor handles the edge case where the header
+      // hasn't been rendered yet (or its bbox is 0 — display:none, etc.);
+      // without the floor a 0px header would push `calc(100vh - 0px)` to
+      // a value that overlaps the modal overlay's bottom margin.
+      // Phase 51 PR-N11: shared-modal selector (paired with the mc lookup
+      // above). .smc-header is the shared-modal equivalent of .modal-header.
+      const headerEl = document.querySelector('#smc-preferences .smc-header');
+      const headerHeight = Math.round(Math.max(40, ((headerEl && headerEl.getBoundingClientRect().height) || 40)));
+      const bodyHeight = 'calc(100vh - ' + headerHeight + 'px)';
+      // Both maxHeight AND height are needed: maxHeight caps when the
+      // content grows beyond the viewport; height gives the pref-root
+      // (with its flex column + min-height: 0 chain) a determinate
+      // parent height so its child .pref-shell can fill.
+      mb.style.maxHeight = bodyHeight;
+      mb.style.height = bodyHeight;
+    }
+      } else {
+        mc.style.maxWidth = '1100px';
+        mc.style.width = '95vw';
+        mc.style.height = '';
+        mc.style.borderRadius = '';
+        if (mb) { mb.style.maxHeight = ''; mb.style.height = ''; }
+      }
+      // Toggle the .pref-root--fullscreen class so the CSS rule-strip
+      // drops the 560px cap on the scrolling region (.pref-main) and lets
+      // it fill every available pixel of the modal body. Re-query each
+      // call rather than caching — soft refreshes destroy the previous
+      // pref-root, leaving any cached reference stale.
+      const prefRoot = document.querySelector('[data-pref-root]');
+      if (prefRoot) {
+        prefRoot.classList.toggle('pref-root--fullscreen', !!on);
+      }
+    }
+
+    // Tier switcher wiring — called on initial mount AND after every soft
+    // refresh. Re-queries the pref-root each time because soft refreshes
+    // replace the element. Hover handlers use data-tier-active so the
+    // active arm keeps its bold color while the inactive arm gets a light
+    // shimmer. The click handler is the soft-refresh entry point.
+    function wireTierSwitcher() {
+      const prefRootModal = document.querySelector('[data-pref-root]');
+      if (!prefRootModal) return;
+      prefRootModal.querySelectorAll('button[data-set-tier]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'rgba(255,255,255,0.06)';
+          btn.style.color = '#ccc';
+        });
+        btn.addEventListener('mouseleave', () => {
+          if (btn.getAttribute('data-tier-active') === '1') return;
+          btn.style.background = 'transparent';
+          btn.style.color = '#888';
+        });
+        btn.addEventListener('click', () => {
+          const newTier = btn.getAttribute('data-set-tier');
+          if (typeof window.globalSetUserTierPersist === 'function') {
+            window.globalSetUserTierPersist(newTier);
+          }
+          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+            window.globalApplyProBadgeToAvatars();
+          }
+          if (typeof window.globalApplyPlugins === 'function') {
+            window.globalApplyPlugins();
+          }
+          // Soft refresh: re-render the .pref-root in place so the user
+          // stays in the dialog (no close+reopen flicker) and the
+          // fullscreen button in the OUTER modal-header persists across
+          // the tier switch. modal-body.innerHTML replaces the pref-root
+          // and its <style> block atomically; the modal-header is not
+          // touched.
+          const mb = document.getElementById('modal-body');
+          if (mb) mb.innerHTML = getMarkup();
+          // Re-establish DOM bindings on the new pref-root.
+          wireTierSwitcher();
+          applyPrefsFullscreenStyles(fullscreenInitial);
+          // Focus reset: soft refresh wipes modal-body, dropping keyboard
+          // focus on document.body. Pull focus onto the new prefMain
+          // (set tabindex="-1" in getMarkup) so screen-reader users land
+          // back inside the dialog without re-tabbing from the top.
+          loadContent().then(() => {
+            const newMain = document.querySelector('[data-pref-main]');
+            if (newMain) newMain.focus({ preventScroll: true });
+          });
+        });
+      });
+    }
+
+    // Async fetch: plugin tiers (from GAS) + current API keys (from REST).
+    // Both fetches are failure-tolerant — empty fallbacks keep the modal
+    // usable even if either endpoint is down at open time. Called on
+    // initial mount AND after every soft refresh. Passes the FULL
+    // pref-root (not just the main area) to wirePreferenceHandlers so the
+    // side-nav click handler can find its [data-section-target] items
+    // (which are siblings of the main area, not children). Scroll resets
+    // to 0 on every render so wirePreferenceHandlers' scrollIntoView on
+    // currentInitialSection lands the user at the top of the new section.
+    //
+    // Targets [data-pref-content] specifically — NOT [data-pref-main] —
+    // so the sticky search bar (a sibling of [data-pref-content] inside
+    // pref-main) is preserved across every content re-render. Writing to
+    // .pref-main.innerHTML directly would wipe the search bar and crash
+    // wirePreferenceHandlers when it later tried to attach event
+    // listeners to the now-missing data-pref-search-input.
+    function loadContent() {
+      // Returns the Promise so callers can chain focus resets / reload
+      // handoffs after the async fetch completes. Required by the tier
+      // switch handler so it can call .focus() on the freshly-mounted
+      // prefMain after the soft refresh has wired its event handlers.
+      //
+      // Phase 107 PR-N: Pro-user "Loading plugin configurations…" hang
+      // guard. The .then body runs SYNCHRONOUSLY after the await; if
+      // renderSectionPanels throws (a Pro-only render path hitting an
+      // unexpected shape from the server, e.g. tiers as an array), the
+      // throw becomes an unhandled Promise rejection, the loading
+      // placeholder stays mounted, and the user sees an infinite spinner
+      // with no diagnostics. Wrapping the body in try/catch + adding a
+      // .catch handler swaps the placeholder for a visible error chip
+      // + toast so the user gets actionable feedback instead of a
+      // frozen modal. The catch is intentionally narrow — the tiers +
+      // apiKeys already resolve to safe defaults upstream, so the only
+      // realistic throw site is the render pass.
+      //
+      // _showPrefsError(err) is the shared fallback for both catch paths
+      // (render throw inside the .then body, fetch throw from the outer
+      // Promise.all). It writes the error chip into [data-pref-content],
+      // wires the inline Retry button to re-invoke loadContent(), and
+      // surfaces a toast. Centralised so the two catch sites don't drift
+      // (chip styling, toast copy, retry wiring) on future edits.
+      const _showPrefsError = (err) => {
+        const msg = (err && err.message) || 'Unknown error';
+        const content = document.querySelector('[data-pref-content]');
+        if (content) {
+          content.innerHTML = '<div style="text-align: center; padding: 60px 20px; color: #ff7675;">'
+            + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
+            + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
+            + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
+            + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+            + '</div>';
+          const retry = content.querySelector('[data-pref-retry]');
+          if (retry) retry.addEventListener('click', () => loadContent());
+        }
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Failed to load preferences. See console for details.', 'error');
+        }
+      };
+
+      return Promise.all([fetchPluginTiers(), fetchUserApiKeys()])
+        .then(([tiers, userApiKeys]) => {
+          try {
+            const content = document.querySelector('[data-pref-content]');
+            const root = document.querySelector('[data-pref-root]');
+            if (content && root) {
+              content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+              const main = document.querySelector('[data-pref-main]');
+              if (main) main.scrollTop = 0;
+              requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+            }
+          } catch (renderErr) {
+            console.error('[PREFS] loadContent render failed:', renderErr);
+            _showPrefsError(renderErr);
+          }
+          return { tiers, userApiKeys };
+        })
+        .catch(fetchErr => {
+          // fetchPluginTiers/fetchUserApiKeys are both .catch-guarded
+          // upstream, so this only fires if the Promise.all itself
+          // misbehaves (e.g. a third-party monkey-patch throws).
+          // Same diagnostic pattern as the render catch above.
+          console.error('[PREFS] loadContent fetch failed:', fetchErr);
+          _showPrefsError(fetchErr);
+        });
+    }
+
+    // ── Initial mount ──────────────────────────────────────────────────────
+    globalShowSharedModal({
+      id: 'smc-preferences',
+      icon: '⚙️',
+      title: 'Preferences',
+      bodyHtml: getMarkup()
+    });
+
+    // Inject the fullscreen toggle into the OUTER modal-header (icon-only,
+    // beside the close button). The button is mounted here (post-show)
+    // rather than in the inner header template because the inner markup
+    // can't substitute the click handler — it lives in JS scope. Soft
+    // refreshes don't re-call this because the modal-header isn't replaced
+    // (only the modal-body innerHTML changes), and the defensive
+    // stale.remove() at the top of the IIFE would just be a no-op.
+    (function attachFullscreenToggleToModalHeader() {
+      // Phase 51 PR-N11: shared-modal selector (the second occurrence —
+      // used by `attachFullscreenToggleToModalHeader` IIFE).
+      const modalHeader = document.querySelector('#smc-preferences .smc-header');
+      if (!modalHeader) return;
+      // Defensive cleanup: any stale button from a prior prefs session
+      // would accumulate if the modal is re-opened without a full close.
+      const stale = modalHeader.querySelector('[data-prefs-fullscreen-btn]');
+      if (stale) stale.remove();
+      const fsBtn = document.createElement('button');
+      fsBtn.type = 'button';
+      fsBtn.setAttribute('data-prefs-fullscreen-btn', '1');
+      fsBtn.setAttribute('aria-pressed', fullscreenInitial ? 'true' : 'false');
+      fsBtn.title = fullscreenInitial ? 'Restore to normal size' : 'Expand to full screen';
+      fsBtn.setAttribute('aria-label', fsBtn.title);
+      // margin-left:auto is the key: the modal-header is a flex container with
+      // justify-content: space-between, so without auto-margin the button would
+      // be pushed to the CENTER of the header rather than flush right next to
+      // the X. With margin-left:auto only the button + everything to its right
+      // (the close X) get pushed to the right edge — exactly the "top right
+      // corner, just before the X" placement requested.
+      fsBtn.style.cssText = 'background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); color: #fff; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; margin-right: 4px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.4); position: relative; z-index: 10;';
+      // The parent .modal-header already declares `align-items: center`,
+      // so this button inherits the cross-axis centering automatically
+      // — no `align-self: center` needed here. The button size matches
+      // the h3 natural height (~24px @ font-size 16 + line-height 1.5).
+      // Deliberately smaller than Component_PastTripLogs' 34px fullscreen
+      // button: the Preferences header is a single compact row, while
+      // PastTripLogs sits in a more spacious header with a search bar.
+      fsBtn.onmouseover = function () { this.style.background = 'rgba(255,255,255,0.22)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.45)'; this.style.transform = 'scale(1.05)'; };
+      fsBtn.onmouseout = function () { this.style.background = 'rgba(255,255,255,0.10)'; this.style.color = '#fff'; this.style.borderColor = 'rgba(255,255,255,0.22)'; this.style.transform = 'scale(1)'; };
+      fsBtn.onmousedown = function () { this.style.transform = 'scale(0.94)'; };
+      fsBtn.textContent = fullscreenInitial ? '⤡' : '⛶';
+      const actionsContainer = modalHeader.querySelector('.smc-header-actions');
+      if (actionsContainer) {
+        const closeBtn = actionsContainer.querySelector('.smc-btn-close');
+        if (closeBtn) actionsContainer.insertBefore(fsBtn, closeBtn);
+        else actionsContainer.appendChild(fsBtn);
+      } else {
+        const closeBtn = modalHeader.querySelector('.smc-btn-close') || modalHeader.querySelector('.modal-close');
+        if (closeBtn) closeBtn.parentNode.insertBefore(fsBtn, closeBtn);
+        else modalHeader.appendChild(fsBtn);
+      }
+      fsBtn.addEventListener('click', () => {
+        const wasOn = fsBtn.getAttribute('aria-pressed') === 'true';
+        const next = !wasOn;
+        try { localStorage.setItem('pref_fullscreen', next ? 'true' : 'false'); } catch (e) { /* storage may be unavailable */ }
+        applyPrefsFullscreenStyles(next);
+        fsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        fsBtn.textContent = next ? '⤡' : '⛶';
+        const t = next ? 'Restore to normal size' : 'Expand to full screen';
+        fsBtn.title = t;
+        fsBtn.setAttribute('aria-label', t);
+      });
+    })();
+
+    // Apply fullscreen styles + wire tier switcher + async fetch.
+    applyPrefsFullscreenStyles(fullscreenInitial);
+    wireTierSwitcher();
+    loadContent();
+  }
+
+  function fetchPluginTiers() {
+    return new Promise(resolve => {
+      try {
+        if (typeof window.API === 'undefined' || typeof window.API.rpc !== 'function') {
+          return resolve({});
+        }
+        window.API.rpc('getPluginTiers')
+          .then(res => resolve(res || {}))
+          .catch(() => resolve({}));
+      } catch (e) {
+        resolve({});
+      }
+    });
+  }
+
+  function fetchUserApiKeys() {
+    // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys into
+    // `effectiveApiKeys` (dev-priority, user-floor). Prefer it; legacy
+    // `data.apiKeys` is the floor for old backends that haven't shipped
+    // the merge yet. The returned shape stays
+    // `{ openweather, nasa, ipgeolocation, openrouteservice }` on every
+    // path (never `undefined`), so consumers like renderPluginsPanel
+    // can index straight in.
+    if (typeof fetch !== 'function') return Promise.resolve({});
+    return new Promise(resolve => {
+      fetch('/api/auth/api-keys')
+        .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
+        .then(data => resolve((data && (data.effectiveApiKeys || data.apiKeys)) || {}))
+        .catch(() => resolve({}));
+    });
+  }
+
+  // Single wiring pass for every interaction in the modal:
+  //   - side-nav scroll-to-section
+  //   - activities minimum-one guard
+  //   - weight units segmented
+  //   - ultralight / history plugin toggles
+  //   - plugin manager auto-save per toggle
+  //   - API key "Configure" CTAs (close prefs → open ApiKeyManager)
+  //   - notification toggles
+  //   - optionally land on a caller-requested section via `initialSection`
+  async function testApiKeyDirectly(keyName, keyValue) {
+    const val = (keyValue || '').trim();
+    if (!val) return { ok: false, msg: 'Please enter a key first' };
+    try {
+      if (keyName === 'openweather') {
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=59.3293&lon=18.0686&appid=${val}`);
+        if (res.status === 200) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'nasa') {
+        const res = await fetch(`https://api.nasa.gov/planetary/apod?api_key=${val}`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 403 || res.status === 400) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'ipgeolocation') {
+        const res = await fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${val}`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'openrouteservice') {
+        const res = await fetch(`https://api.openrouteservice.org/v2/directions/foot-hiking?api_key=${val}&start=8.682127,49.412188&end=8.687872,49.420318`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+      if (keyName === 'unsplash') {
+        const res = await fetch(`https://api.unsplash.com/search/photos?query=test&per_page=1&client_id=${val}`);
+        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+      }
+    } catch (err) {
+      return { ok: false, msg: '❌ Network / CORS error checking key' };
+    }
+    return { ok: false, msg: 'Unknown service' };
+  }
+
+  function wirePreferenceHandlers(root, initialSection) {
+    // View Mode Switcher
+    root.querySelectorAll('[data-pref-view-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-pref-view-mode');
+        localStorage.setItem('pref_view_mode', mode);
+        root.querySelectorAll('[data-pref-view-mode]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-pref-view-mode') === mode);
+        });
+        root.classList.toggle('pref-view-table', mode === 'table');
+      });
+    });
+
+    // Toggle Password Visibility
+    root.querySelectorAll('[data-toggle-password]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const keyName = btn.getAttribute('data-toggle-password');
+        const input = root.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (!input) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        btn.textContent = isPassword ? '🙈' : '👁️';
+      });
+    });
+
+    // Verify API Key
+    root.querySelectorAll('[data-test-key]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const keyName = btn.getAttribute('data-test-key');
+        const input = root.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (!input) return;
+        let val = input.value.trim();
+        if (!val) {
+          val = input.getAttribute('data-current-value') || '';
+        }
+        const feedbackDiv = root.querySelector(`[data-api-test-feedback="${keyName}"]`);
+        if (feedbackDiv) {
+          feedbackDiv.textContent = '⏳ Testing...';
+          feedbackDiv.style.color = '#f1c40f';
+        }
+        const result = await testApiKeyDirectly(keyName, val);
+        if (feedbackDiv) {
+          feedbackDiv.textContent = result.msg;
+          feedbackDiv.style.color = result.ok ? '#2ecc71' : '#ff7675';
+        }
+      });
+    });
+
+    // Side-nav Keyboard Arrow Navigation
+    const sideNavContainer = root.querySelector('.pref-sidenav');
+    if (sideNavContainer) {
+      sideNavContainer.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        const items = Array.from(sideNavContainer.querySelectorAll('.pref-sidenav-item:not(.locked)'));
+        const activeIdx = items.indexOf(document.activeElement);
+        if (activeIdx === -1) return;
+        ev.preventDefault();
+        let nextIdx = activeIdx + (ev.key === 'ArrowDown' ? 1 : -1);
+        if (nextIdx < 0) nextIdx = items.length - 1;
+        if (nextIdx >= items.length) nextIdx = 0;
+        items[nextIdx].focus();
+      });
+    }
+
+    // Side-nav: scroll to anchor when clicked, mark current active.
+    root.querySelectorAll('[data-section-target]').forEach(link => {
+      link.addEventListener('click', (ev) => {
+        // Locked (Pro-only, basic-user) items don't have a section in the
+        // DOM, so scrolling would jump to the top. Bail silently rather
+        // than attempt scrollIntoView on null.
+        if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
+        const target = link.getAttribute('data-section-target');
+        const secEl = document.getElementById(target);
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ev.preventDefault();
+        // aria-current is the standard pattern screen readers announce —
+        // setting it alongside .active keeps the highlight accessible.
+        const nav = link.closest('.pref-sidenav');
+        if (nav) nav.querySelectorAll('.pref-sidenav-item').forEach(i => {
+          i.classList.remove('active');
+          i.removeAttribute('aria-current');
+        });
+        link.classList.add('active');
+        link.setAttribute('aria-current', 'true');
+      });
+    });
+
+    // Search/filter + clear. Operates on visible content only:
+    //   - Each section header stays visible when ANY of its descendants
+    //     match the query (so the user can still see *which* section a
+    //     matched tile belongs to).
+    //   - The whole section hides when nothing inside it matches.
+    // Case-insensitive, matches tile title + tile description + vendor name
+    // + section title. Cleared via the ✕ button or by emptying the input.
+    // We deliberately do NOT persist the search query across reopens — a
+    // stale filter stranded from a previous session would hide every
+    // section on next open and confuse the user.
+    //
+    // searchInput may legitimately be null on this wire-up pass if the
+    // search-bar wrapper ever degrades — the subsequent `if (searchInput)`
+    // guards make this a no-op rather than a crash. The clear-button and
+    // empty-state siblings are handled the same way (no-op when missing).
+    const searchInput = root.querySelector('[data-pref-search-input]');
+    const searchClear = root.querySelector('[data-pref-search-clear]');
+    const searchEmpty = root.querySelector('[data-pref-search-empty]');
+    const searchCount = root.querySelector('[data-pref-search-count]');
+    const prefMain = root.querySelector('[data-pref-main]');
+    // Debounce the per-keystroke DOM iteration so rapid typing doesn't
+    // thrash the section-hide/show loop on slower devices. 80ms feels
+    // instant to the user but collapses runs of keystrokes into a single
+    // apply. Single-timer pattern (no chip-array tracking) because there
+    // is exactly one search input per dialog.
+    let searchTimer = null;
+    const applySearch = (rawQuery) => {
+      if (!prefMain) return;
+      const q = (rawQuery || '').trim().toLowerCase();
+      const hasQuery = q.length > 0;
+      if (searchClear) searchClear.style.display = hasQuery ? 'inline-flex' : 'none';
+      const sections = Array.from(prefMain.querySelectorAll('.pref-section'));
+      let totalMatches = 0;
+      sections.forEach(sec => {
+        // Anything inside a section that could potentially match: tiles,
+        // API key cards, footer descriptions. We collect their text +
+        // section title + section data-section name and check once.
+        const secText = (sec.querySelector('h3') ? sec.querySelector('h3').textContent : '') +
+                        ' ' + (sec.getAttribute('data-section') || '');
+        const secMatches = secText.toLowerCase().indexOf(q) !== -1;
+        let visibleChildren = 0;
+        const candidates = Array.from(sec.querySelectorAll('.pref-tile, .pref-card'));
+        candidates.forEach(node => {
+          const text = ((node.querySelector('.pref-tile-name, .pref-card-title') || {}).textContent || '') +
+                       ' ' + ((node.querySelector('.pref-tile-desc, .pref-card-desc') || {}).textContent || '');
+          const match = !hasQuery || secMatches || text.toLowerCase().indexOf(q) !== -1;
+          if (match) {
+            node.style.display = '';
+            visibleChildren++;
+          } else {
+            node.style.display = 'none';
+          }
+        });
+        // Also handle unsupported primitives: if the section has no .pref-tile / .pref-card
+        // children (e.g. a renderer with bespoke markup), fall back to matching
+        // against the section text + any header hints so the section can
+        // surface its own internal matches via a minimum visibility rule:
+        // show the section when no children required filtering OR when the
+        // section header itself matches the query.
+        const hasTokenChildren = candidates.length > 0;
+        const showSection = !hasQuery
+          ? true
+          : (secMatches || visibleChildren > 0 || !hasTokenChildren);
+        sec.style.display = showSection ? '' : 'none';
+        if (showSection) totalMatches += visibleChildren;
+        
+        const secId = sec.getAttribute('id');
+        const navLink = root.querySelector(`[data-section-target="${secId}"]`);
+        if (navLink) {
+          navLink.style.display = showSection ? '' : 'none';
+        }
+      });
+      if (searchEmpty) searchEmpty.style.display = (hasQuery && totalMatches === 0) ? 'block' : 'none';
+      // Result count chip — surfaces during a query so the user knows
+      // whether to broaden their search. Hidden again on empty input.
+      if (searchCount) {
+        if (!hasQuery) {
+          searchCount.textContent = '';
+          searchCount.style.display = 'none';
+        } else {
+          searchCount.textContent = totalMatches === 0
+            ? 'No matches'
+            : (totalMatches + ' match' + (totalMatches === 1 ? '' : 'es'));
+          searchCount.style.display = 'block';
+        }
+      }
+    };
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { searchTimer = null; applySearch(searchInput.value); }, 80);
+      });
+    }
+    if (searchClear) {
+      searchClear.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        applySearch('');
+        if (searchInput) searchInput.focus();
+      });
+    }
+    // '/' shortcut to focus the search box — common pattern in Gmail,
+    // GitHub, Linear. Guarded so it only fires when the modal is open and
+    // the user isn't already typing in an input/textarea. Targeted
+    // preventDefault stops '/' from also being typed into the focused
+    // element (rare but possible on form-heavy sub-trees).
+    if (searchInput) {
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== '/') return;
+        if (!root.isConnected) return;
+        const tag = (ev.target && ev.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || ev.target.isContentEditable) return;
+        ev.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      });
+    }
+
+    // Buy Me a Coffee CTA — sideways-mirror the System Options menu's
+    // bmc action so the user can support the project from inside the
+    // Preferences dialog without opening the hamburger menu.
+    root.querySelectorAll('[data-buymecoffee-btn]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        // Same URL + window.open(..., '_blank', 'noopener') pattern as
+        // src/controllers/ModalsController.html's globalHandleMenuAction('bmc') so the
+        // donation target lives in one place. Returns null if the popup
+        // is blocked — non-fatal, the user can still click again.
+        window.open('https://www.buymeacoffee.com/atb1983', '_blank', 'noopener');
+      });
+    });
+
+    // Restore defaults for the Preferences section. Scoped to activities,
+    // weight units, ultralight (pro-only) and history (basic) so the user
+    // doesn't accidentally reset API keys, tier, or notifications. The
+    // native confirm() guard stops a stray misclick from clobbering
+    // deliberate choices. After applying, we re-mount the section tiles
+    // by re-running renderSectionPanels in place — a full
+    // loadContent would re-fetch tiers + keys for no UX gain.
+    root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, ultralight toggle, and history toggle will be reset.')) return;
+        const userPro = isUserPro();
+        const activities = window.UNIFIED_ACTIVITIES || [];
+        activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
+        // Phase 6a §10.5 — defensive write. Setter failures shouldn't
+        // break the prefs dialog (see Storage.mjs). Optional chaining
+        // alone prevents the TypeError; Storage.set() already handles
+        // localStorage errors internally and returns false.
+        Storage?.agm?.setWeightUnit?.('g');
+        localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true' /* locked on for basic */);
+        localStorage.setItem('plugin_history', 'true');
+        if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
+        window.globalApplyPlugins && window.globalApplyPlugins();
+        // Re-render the section panels so the visible switch + segmented
+        // state reflects the new defaults without a full modal close.
+        const content = document.querySelector('[data-pref-content]');
+        if (content) {
+          Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+            content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+            const newRoot = document.querySelector('[data-pref-root]');
+            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            flashSaved(newRoot);
+          });
+        } else {
+          flashSaved(root);
+        }
+      });
+    });
+
+    // Bulk plugin actions — single-click mass toggle so the user doesn't
+    // click 21 switches in a row. Each action runs the same persist path
+    // (localStorage write + globalApplyPlugins + missing-key recheck)
+    // with confirm() guard so users don't accidentally disable the whole
+    // catalog. The 'reset' action restores the catalog defaults
+    // (Basic: ON; Pro optional: ON for pro users, OFF for basic).
+    root.querySelectorAll('[data-pref-bulk]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-pref-bulk');
+        const confirmMsg = action === 'enable-basic'
+          ? 'Enable every Basic plugin? You can still toggle individual plugins off afterwards.'
+          : action === 'disable-pro'
+          ? 'Disable every Pro plugin? You can re-enable them individually later.'
+          : 'Reset every plugin to its default? Basic plugins enabled; Pro plugins follow your current tier.';
+        if (!window.confirm(confirmMsg)) return;
+        const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        const userPro = isUserPro();
+        catalog.forEach(p => {
+          let desired;
+          if (action === 'enable-basic') desired = p.tier !== 'pro';
+          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
+          else desired = (p.tier !== 'pro') || userPro;
+          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
+        });
+        // Single network round-trip for the bulk write rather than one
+        // fetch per plugin — the server endpoint accepts an object map.
+        const payload = {};
+        catalog.forEach(p => {
+          let desired;
+          if (action === 'enable-basic') desired = p.tier !== 'pro';
+          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
+          else desired = (p.tier !== 'pro') || userPro;
+          payload['plugin_' + p.id] = desired ? 'true' : 'false';
+        });
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: payload })
+          }).catch(() => {});
+        } catch (e) {}
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) {}
+        }
+        window.globalApplyPlugins && window.globalApplyPlugins();
+        // Re-render in place to reflect the new switch states.
+        const content = document.querySelector('[data-pref-content]');
+        if (content) {
+          Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+            content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+            const newRoot = document.querySelector('[data-pref-root]');
+            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            flashSaved(newRoot);
+          });
+        } else {
+          flashSaved(root);
+        }
+      });
+    });
+
+    // Activities toggles — enforce "at least one activity enabled".
+    root.querySelectorAll('button[data-pref-key^="activity__"]').forEach(cb => {
+      cb.addEventListener('click', () => {
+        const label = cb.getAttribute('data-pref-key').replace('activity__', '');
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        if (!desired) {
+          const enabledCount = Array.from(root.querySelectorAll('button[data-pref-key^="activity__"]'))
+            .filter(el => el !== cb && el.getAttribute('aria-checked') === 'true').length;
+          if (enabledCount === 0) {
+            if (typeof globalShowToast === 'function') globalShowToast('At least one activity must remain enabled.', 'error');
+            return;
+          }
+        }
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('activity_' + label, desired ? 'true' : 'false');
+        flashSaved(root, cb);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Weight units segmented.
+    root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const value = btn.getAttribute('data-pref-key').replace('unit__', '');
+        root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
+        // Phase 6a §10.5 — defensive write. See Storage.mjs.
+        Storage?.agm?.setWeightUnit?.(value);
+        if (typeof window.globalSetWeightUnit === 'function') {
+          window.globalSetWeightUnit(value);
+        }
+        flashSaved(root, btn);
+      });
+    });
+
+    // Ultralight / History toggles (rendered in the Preferences section).
+    ['ultralight', 'history'].forEach(id => {
+      const cb = root.querySelector(`button[data-pref-key="plugin__${id}"]`);
+      if (!cb) return;
+      cb.addEventListener('click', () => {
+        if (cb.hasAttribute('disabled')) return;
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        // Basic-user mode locks these ON — we don't let a click flip them off.
+        if (!isUserPro() && !desired) {
+          if (typeof globalShowToast === 'function') globalShowToast('Locked while on Basic User Mode.', 'warn');
+          return;
+        }
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        // Ultralight / History toggle plugin_<id> on / off; the dashboard
+        // banner should re-evaluate so the row disappears immediately when
+        // the user has satisfied all the dependent keys.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        flashSaved(root, cb);
+        window.globalApplyPlugins && window.globalApplyPlugins();
+      });
+    });
+
+    // Plugin Manager auto-save per toggle. Basic users cannot enable Pro
+    // plugins — defending belt-and-braces against browser-vendor differences
+    // where disabled checkboxes occasionally fire 'change' on programmatic
+    // flips is unnecessary here because the disabled flag is set in markup;
+    // belt-and-braces re-confirm from the data-plugin-tier attribute.
+    root.querySelectorAll('button[data-plugin-id]').forEach(cb => {
+      cb.addEventListener('click', () => {
+        const id = cb.getAttribute('data-plugin-id');
+        const tier = cb.getAttribute('data-plugin-tier');
+        // Phase 13.7 — derive demo-mode state LIVE from
+        // PluginKeyAvailability.computeStatus. This is the single
+        // source of truth, so a persistApiKey write to
+        // window.currentPluginsApiKeys is reflected immediately: the
+        // user adding an API key, then toggling a previously-key-missing
+        // plugin OFF→ON, no longer receives a stale "Running in Demo
+        // Mode" toast. The fallback to null keeps the handler safe if
+        // PluginKeyAvailability hasn't loaded (test environments, etc).
+        const wasKeyMissing = (window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function')
+          ? window.PluginKeyAvailability.computeStatus(id).demo === true
+          : false;
+        // Disabled switch clicks are no-ops at the handler level — the
+        // CSS already paints them greyed out, so this is purely defensive
+        // against disabled-button clicks firing in any browser.
+        if (cb.hasAttribute('disabled')) return;
+        if (!isUserPro() && tier === 'pro') {
+          cb.setAttribute('aria-checked', 'false');
+          localStorage.setItem('plugin_' + id, 'false');
+          // Pro-locked clears also update localStorage.plugin_<id>; the banner
+          // wants the new state, not the stale one from before the click.
+          if (typeof window.globalCheckMissingApiKeys === 'function') {
+            try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+          }
+          flashSaved(root, cb);
+          return;
+        }
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('plugin_' + id, desired ? 'true' : 'false');
+        // Phase 13.7 confirmation toast — fires only on the OFF→ON
+        // transition AND only when the plugin needs a key the user
+        // hasn't set. The transition + key-missing conditions match
+        // the user's intent: "we can add a badge demo to those when
+        // you enable them and api key is still missing". Without this
+        // toast users toggling a key-missing plugin would notice the
+        // yellow tile + footer change but not realise the plugin is
+        // actually running in Demo Mode. The handler-side hint
+        // (`wasKeyMissing`) keeps this branch independent from
+        // window.PluginKeyAvailability — a second fetch / re-derive
+        // would risk a stale read right at the click moment.
+        if (!wasChecked && desired && wasKeyMissing && typeof globalShowToast === 'function') {
+          globalShowToast('Running in Demo Mode — add an API key in 🔑 for live data.', 'info');
+        }
+        try {
+          fetch('/api/auth/preferences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preferences: { ['plugin_' + id]: desired ? 'true' : 'false' } })
+          }).catch(() => {});
+        } catch (e) {}
+        if (typeof window.globalApplyPlugins === 'function') {
+          window.globalApplyPlugins();
+        }
+        if (id === 'activities') {
+          const actGrid = root.querySelector('.pref-act-grid');
+          if (actGrid) {
+            actGrid.style.pointerEvents = desired ? '' : 'none';
+            actGrid.style.opacity = desired ? '' : '0.5';
+            actGrid.querySelectorAll('button[data-pref-key^="activity__"]').forEach(btn => {
+              if (desired) btn.removeAttribute('disabled');
+              else btn.setAttribute('disabled', '');
+            });
+            const tile = actGrid.closest('.pref-tile');
+            if (tile) {
+              let footer = tile.querySelector('.pref-tile-footer');
+              if (!desired) {
+                if (!footer) {
+                  footer = document.createElement('div');
+                  footer.className = 'pref-tile-footer';
+                  tile.appendChild(footer);
+                }
+                footer.innerText = 'Enable the "Activities Customisation" plugin to configure';
+              } else {
+                if (footer) footer.remove();
+              }
+            }
+          }
+        }
+        // Re-check the dashboard missing-key banner after any plugin toggle —
+        // the disabled-then-reenabled path doesn't write localStorage when
+        // cb.checked stays the same, but pro-locked clears above do, and we
+        // want the banner to disappear the moment there are zero mismatches.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        flashSaved(root, cb);
+      });
+    });
+
+    // API key "Configure" CTAs (now scroll within the Prefs modal to the
+    // API Keys section instead of opening the standalone ApiKeyManager).
+    // The legacy standalone modal stays intact for direct callers.
+    root.querySelectorAll('button[data-configure-key]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const secEl = document.getElementById('sec-apikeys');
+        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const prefRoot = btn.closest('.pref-root');
+        const nav = prefRoot && prefRoot.querySelector('.pref-sidenav');
+        if (nav) {
+          nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
+          const link = nav.querySelector('[data-section-target="apikeys"]');
+          if (link) link.classList.add('active');
+        }
+      });
+    });
+
+    // API key inputs — live format validation surfaces in a coloured hint
+    // line under the input (and a matching border on the input itself).
+    // Saving is gated by the validator: empty inputs POST as a clear,
+    // well-formed input POSTs the value, malformed input surfaces a
+    // toast and skips the POST so the user can fix the format.
+    const keyDebounceTimers = {};
+    root.querySelectorAll('input[data-api-key-input]').forEach(input => {
+      const keyName = input.getAttribute('data-api-key-input');
+      const info = API_KEY_INFO.find(k => k.keyName === keyName);
+      const applyVisualState = () => {
+        if (!info) return;
+        let val = input.value;
+        if (!val && input.dataset.userEdited !== 'true') {
+          val = input.getAttribute('data-current-value') || '';
+        }
+        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+        const msg = (hasDevKey && !val)
+          ? { tone: 'ok', text: '✓ Active via developer .env config' }
+          : validationMessage(info, val);
+        const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
+        if (hintEl) {
+          hintEl.textContent = msg.text;
+          hintEl.setAttribute('data-api-validation-tone', msg.tone);
+          hintEl.style.cssText = 'font-size: 10px; font-weight: 700; margin-top: 4px; ' + VALIDATION_TONE_CSS[msg.tone];
+        }
+        input.style.borderColor = VALIDATION_INPUT_BORDER[msg.tone];
+      };
+      applyVisualState();
+      input.addEventListener('input', () => {
+        input.dataset.userEdited = 'true';
+        applyVisualState();
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        keyDebounceTimers[keyName] = setTimeout(() => persistApiKey(root, keyName, input.value), 600);
+      });
+      input.addEventListener('blur', () => {
+        if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
+        // Confirmation gate: clearing a key the user previously set is a
+        // destructive action (dependent plugins stop working). Compare
+        // against the cached currentPluginsApiKeys — the input.value is
+        // always empty for unedited fields, so checking the input alone
+        // would falsely prompt when the user blurs without editing.
+        const cachedValue = ((window.currentPluginsApiKeys || {})[keyName] || '').trim();
+        const trimmed = (input.value || '').trim();
+        if (cachedValue && !trimmed) {
+          if (!window.confirm('Clear this API key? Dependent plugins will stop working until you enter a new one.')) {
+            // User cancelled — restore the masked placeholder so the next
+            // paint doesn't look like a cleared field. Persist is skipped.
+            return;
+          }
+        }
+        persistApiKey(root, keyName, input.value);
+      });
+    });
+
+    // Notification toggles (only rendered for Pro users).
+    root.querySelectorAll('.pref-notif-toggle').forEach(cb => {
+      cb.addEventListener('click', () => {
+        const key = cb.getAttribute('data-notif-key');
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        window.globalSetNotificationPref(key, desired);
+        if (desired && 'Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
+        }
+        flashSaved(root, cb);
+      });
+    });
+
+    // Inspiration source toggles — "at least one" rule mirrors the legacy
+    // standalone dialog's behaviour. Toggle writes localStorage.insp_<key>;
+    // the dashboard's generate / refresh picks up the change on the next
+    // render (no extra plumbing).
+    root.querySelectorAll('.pref-insp-toggle').forEach(cb => {
+      cb.addEventListener('click', () => {
+        const key = cb.getAttribute('data-insp-key');
+        if (!key) return;
+        const wasChecked = cb.getAttribute('aria-checked') === 'true';
+        const desired = !wasChecked;
+        if (!desired) {
+          const stillEnabled = Array.from(root.querySelectorAll('.pref-insp-toggle'))
+            .filter((el) => el !== cb && el.getAttribute('aria-checked') === 'true').length;
+          if (stillEnabled === 0) {
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('At least one inspiration source must remain enabled.', 'error');
+            }
+            return;
+          }
+        }
+        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+        localStorage.setItem('insp_' + key, desired ? 'true' : 'false');
+        flashSaved(root, cb);
+      });
+    });
+
+    // Scrollspy: mark the side-nav item whose section is the topmost one in
+    // the scrolling [data-pref-main] viewport. Built on IntersectionObserver
+    // so the highlight stays in sync with free-form scrolling inside the
+    // plugins region even when it's the tallest section in the dialog.
+    // Each time a section's intersection ratio crosses a threshold we
+    // recompute the trigger-line winner; the very first observer fire is
+    // suppressed so the initialSection-driven default active at the end of
+    // wirePreferenceHandlers stays the seed until the user scrolls.
+    const sideNav = root.querySelector('.pref-sidenav');
+    const navItems = Array.from(root.querySelectorAll('[data-section-target]'));
+    if (prefMain && sideNav && navItems.length && typeof IntersectionObserver !== 'undefined') {
+      // Shared gate so BOTH the IO observer AND the defensive scrollspy
+      // sit out the initial scrollIntoView('start') driven by initialSection.
+      // Without it, the scroll handler can race the default-active logic
+      // and overwrite the seed before the user has scrolled. The gate
+      // clears on a 500ms timeout (rather than on the first observer fire)
+      // so a tall section like PLUGINS that never crosses a threshold during
+      // the initial scroll still gets the gate released — otherwise the
+      // scroll listener would stay frozen if the user opened prefs at the
+      // PLUGINS section and never saw a threshold-crossing event.
+      let spyFirstFire = true;
+      setTimeout(() => { spyFirstFire = false; recomputeActive(); }, 500);
+      const recomputeActive = () => {
+        const containerTop = prefMain.getBoundingClientRect().top;
+        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
+        let bestId = navItems[0].getAttribute('data-section-target');
+        if (isAtBottom) {
+          const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
+          if (nonDisabledItems.length) {
+            bestId = nonDisabledItems[nonDisabledItems.length - 1].getAttribute('data-section-target');
+          }
+        } else {
+          for (const link of navItems) {
+            const secId = link.getAttribute('data-section-target');
+            const secEl = document.getElementById(secId);
+            if (!secEl || secEl.style.display === 'none') continue;
+            const rect = secEl.getBoundingClientRect();
+            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+          }
+        }
+        // aria-current pairs with .active so the scrollspy winner is
+        // announced by screen readers without depending on CSS colour.
+        navItems.forEach((l) => {
+          const isActive = l.getAttribute('data-section-target') === bestId;
+          l.classList.toggle('active', isActive);
+          if (isActive) l.setAttribute('aria-current', 'true');
+          else l.removeAttribute('aria-current');
+        });
+      };
+      const observer = new IntersectionObserver(() => {
+        if (spyFirstFire) { return; }
+        recomputeActive();
+      }, { root: prefMain, threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '0px' });
+      navItems.forEach(item => {
+        const secId = item.getAttribute('data-section-target');
+        const secEl = document.getElementById(secId);
+        if (secEl) observer.observe(secEl);
+      });
+      // Defensive rAF scrollspy in tandem with the IO observer. Gates on
+      // spyFirstFire too so it never races the initial-section scrollIntoView;
+      // once the user scrolls, the rAF listener catches updates the observer
+      // might miss (sections that exactly fit the viewport and never cross a
+      // threshold). Recompute is idempotent so dual-fire is harmless.
+      let spyRafPending = false;
+      prefMain.addEventListener('scroll', () => {
+        if (spyRafPending || spyFirstFire) return;
+        spyRafPending = true;
+        requestAnimationFrame(() => { spyRafPending = false; recomputeActive(); });
+      });
+    } else if (prefMain && navItems.length) {
+      // Pre-IO browsers fall back to a rAF-throttled scroll listener.
+      let spyFirstFire = true;
+      const applyActive = () => {
+        spyRafPending = false;
+        const containerTop = prefMain.getBoundingClientRect().top;
+        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
+        let bestId = navItems[0].getAttribute('data-section-target');
+        if (isAtBottom) {
+          const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
+          if (nonDisabledItems.length) {
+            bestId = nonDisabledItems[nonDisabledItems.length - 1].getAttribute('data-section-target');
+          }
+        } else {
+          for (const link of navItems) {
+            const secId = link.getAttribute('data-section-target');
+            const secEl = document.getElementById(secId);
+            if (!secEl || secEl.style.display === 'none') continue;
+            const rect = secEl.getBoundingClientRect();
+            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+          }
+        }
+        navItems.forEach((l) => {
+          const isActive = l.getAttribute('data-section-target') === bestId;
+          l.classList.toggle('active', isActive);
+          if (isActive) l.setAttribute('aria-current', 'true');
+          else l.removeAttribute('aria-current');
+        });
+      };
+      let spyRafPending = false;
+      prefMain.addEventListener('scroll', () => {
+        if (spyRafPending || spyFirstFire) return;
+        spyRafPending = true;
+        requestAnimationFrame(applyActive);
+      });
+      requestAnimationFrame(() => { spyFirstFire = false; applyActive(); });
+    }
+
+    // Default active section: either the caller-requested one (e.g. 'plugins'
+    // from the hamburger menu), or the first item in the side-nav. Skip
+    // locked items so a Basic user doesn't seed the highlight on a section
+    // they can't actually see — fall back to the first NON-locked link.
+    let activeLink = null;
+    if (initialSection) {
+      activeLink = root.querySelector(`[data-section-target="${initialSection}"]`);
+      if (activeLink && activeLink.getAttribute('aria-disabled') === 'true') activeLink = null;
+      const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
+      if (secEl) secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+    if (!activeLink) activeLink = root.querySelector('[data-section-target]:not([aria-disabled="true"])');
+    if (activeLink) {
+      activeLink.classList.add('active');
+      activeLink.setAttribute('aria-current', 'true');
+    }
+  }
+
+  function flashSaved(root, elementToHighlight = null) {
+    // The Auto-saved chip is hidden by default and only surfaces after a
+    // save event — per the user-facing UX contract, idle = invisible.
+    // On every save we expose the chip with a "Saved ✓" message for ~1.3s,
+    // then fade it out (.pref-autosave-chip has a 0.5s opacity transition)
+    // and hide it again so it never lingers in the chrome.
+    //
+    // Rapid successive saves race risk: without per-chip timer tracking a
+    // second flash before the first chain finishes would schedule a second
+    // hide timeout while the first chain's is still armed. The chip would
+    // then disappear early (when the first chain's hide fires) instead of
+    // staying visible for the full duration of the second flash. To avoid
+    // that we stash the in-flight timer IDs on the chip itself and clear
+    // them on every new flash.
+    const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
+    const chips = scope.querySelectorAll('[data-autosave-status]');
+    chips.forEach(chip => {
+      if (chip._saveFadeTimers && chip._saveFadeTimers.length) {
+        chip._saveFadeTimers.forEach(id => clearTimeout(id));
+      }
+      chip._saveFadeTimers = [];
+      chip.textContent = '💾 Saved ✓';
+      chip.style.display = 'inline-flex';
+      chip.style.opacity = '1';
+      const fadeTimer = setTimeout(() => {
+        chip.style.opacity = '0';
+        const hideTimer = setTimeout(() => {
+          chip.style.display = 'none';
+          chip.style.opacity = '';
+          chip.textContent = '💾 Saved';
+        }, 500);
+        chip._saveFadeTimers.push(hideTimer);
+      }, 1300);
+      chip._saveFadeTimers.push(fadeTimer);
+    });
+
+    if (elementToHighlight) {
+      const card = elementToHighlight.closest('.pref-tile, .pref-card, .pref-act-row');
+      if (card) {
+        card.classList.remove('pref-tile-saved-glow');
+        void card.offsetWidth; // Trigger reflow to restart animation
+        card.classList.add('pref-tile-saved-glow');
+        setTimeout(() => {
+          card.classList.remove('pref-tile-saved-glow');
+        }, 1500);
+      }
+    }
+  }
+
+  // Persist a single API key (alongside the staged values from the other
+  // two inputs) to /api/auth/api-keys. On success, refresh the status pill
+  // and the masked placeholder, update window.currentPluginsApiKeys, flash
+  // the Auto-saved chip, and surface a small toast — same UX as the legacy
+  // globalSaveSingleApiKey but stays inside the Prefs modal.
+  //
+  // Validation gate: malformed values are rejected before the network
+  // round-trip so the server never receives a bogus key. Empty input still
+  // POSTs (the server treats empty as a key-clear), but malformed input
+  // surfaces an error toast and keeps the user's edit intact.
+  function persistApiKey(root, keyName, value) {
+    if (typeof fetch !== 'function') return;
+    const info = API_KEY_INFO.find(k => k.keyName === keyName);
+    const trimmed = (value || '').trim();
+    if (trimmed.length > 0 && info) {
+      const result = validateApiKey(info, trimmed);
+      if (!result.ok && result.reason !== 'empty') {
+        // Skip the POST; the visual state already shows the format issue.
+        // Surface a toast so the user understands why the green Auto-saved
+        // chip didn't light up — silent rejection is worse UX.
+        if (typeof globalShowToast === 'function') {
+          const reasonText = result.reason === 'tooShort'
+            ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
+            : ' has invalid characters';
+          globalShowToast(info.displayName + reasonText + '. Not saved.', 'error');
+        }
+        return;
+      }
+    }
+    // CRITICAL: payload MUST seed from the in-memory cache, NOT iterate
+    // every input. Inputs render with `placeholder` set to the masked key
+    // tail but `input.value === ''` (we never repopulate the value
+    // attribute for security — a shoulder-surfer could otherwise read it
+    // out of DevTools). Reading input.value for unedited fields would
+    // send `''` and the server's `/api/auth/api-keys` replace-merge would
+    // wipe those sibling keys. Always start from window.currentPluginsApiKeys.
+    const payload = { ...(window.currentPluginsApiKeys || {}) };
+    // Now write the field actually being saved — `value` is the string
+    // passed by the caller (the input's current content); fall back to
+    // '' so a key clear still works.
+    payload[keyName] = value || '';
+    fetch('/api/auth/api-keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(res => (res && typeof res.json === 'function') ? res.json() : {})
+      .then(data => {
+        if (!data || data.success === false) {
+          // Surface server-side validation/network failures so the user
+          // isn't left wondering why the green Auto-saved chip never lit up.
+          if (typeof globalShowToast === 'function') {
+            const msg = (data && data.error) ? data.error : ('Failed to save ' + (info ? info.displayName : 'API key') + '.');
+            globalShowToast(msg, 'error');
+          }
+          return;
+        }
+        // Phase 36 PR-N — trust the server's freshly merged
+        // `effectiveApiKeys` for the runtime view of
+        // `currentPluginsApiKeys` instead of locally merging the
+        // just-sent payload. Dev users get their .env key back as the
+        // effective runtime key, even if the just-sent
+        // user.apiKeys.<key> is blank. Fall back to the local payload
+        // for pre-PR-N backends.
+        window.currentPluginsApiKeys = {
+          ...(window.currentPluginsApiKeys || {}),
+          ...((data && data.effectiveApiKeys) || payload)
+        };
+        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+        const pill = root.querySelector('[data-api-status="' + keyName + '"]');
+        const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
+        if (pill) {
+          if (trimmed.length > 0 || hasDevKey) {
+            pill.textContent = hasDevKey && trimmed.length === 0 ? '✓ Configured (.env)' : '✓ Configured';
+            pill.style.background = 'rgba(46,204,113,0.15)';
+            pill.style.color = '#2ecc71';
+            if (matchingInput) {
+              const displayVal = trimmed || (hasDevKey ? devKeys[keyName] : '');
+              matchingInput.placeholder = '••••••••' + displayVal.slice(-4);
+              matchingInput.setAttribute('data-current-value', trimmed);
+              delete matchingInput.dataset.userEdited;
+            }
+          } else {
+            pill.textContent = '⚠️ Missing';
+            pill.style.background = 'rgba(241,196,15,0.15)';
+            pill.style.color = '#f1c40f';
+            if (matchingInput) {
+              matchingInput.placeholder = 'Paste your API key…';
+              matchingInput.setAttribute('data-current-value', '');
+              delete matchingInput.dataset.userEdited;
+            }
+          }
+        }
+        flashSaved(root, matchingInput);
+        if (info && typeof globalShowToast === 'function') {
+          globalShowToast(info.displayName + ' API key saved.', 'success');
+        }
+        // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
+        // has been updated — if this save was triggered from a banner click, the banner
+        // should disappear; if it was a manual edit, the banner should reflect the new state.
+        if (typeof window.globalCheckMissingApiKeys === 'function') {
+          try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        // Targeted plugin-tile refresh: if the user is currently inside the
+        // prefs modal looking at the plugins section, the matching tile is
+        // in its key-locked state and needs the yellow tint stripped +
+        // "Configure key" button swapped for the verified badge. Doing a
+        // full modal soft-refresh here would re-fetch tiers + keys and
+        // scroll the user back to the top, so we walk the minimal DOM
+        // mutations instead. No-op when the tile isn't in the DOM (the
+        // helper bails on a null querySelector result).
+        if (trimmed.length > 0 && typeof window.globalUpdatePluginTileAfterKeySave === 'function') {
+          try { window.globalUpdatePluginTileAfterKeySave(keyName); } catch (e) { /* best-effort */ }
+        }
+      })
+      .catch(() => {
+        // Network failure (offline, CSP, etc.) — show a toast so the user
+        // knows their edit didn't persist silently.
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Network error — ' + (info ? info.displayName : '') + ' API key not saved.', 'error');
+        }
+      });
+  }
+
+  window.globalOpenPreferencesModal = globalOpenPreferencesModal;
+
+  /**
+   * globalHighlightApiKeyCard(keyName)
+   * Called by the dashboard banner after globalOpenPreferencesModal('apikeys')
+   * has mounted the API keys section. Scrolls the matching card into view
+   * and pulses a 2.5s amber-aura highlight so the user lands directly on
+   * the key they came to enter. Idempotent — calling twice is harmless.
+   */
+  window.globalHighlightApiKeyCard = function (keyName) {
+    if (!keyName) return;
+    const card = document.querySelector('[data-api-key-card="' + keyName + '"]');
+    if (!card) return;
+    // Mark first so any parallel mark-then-scroll is idempotent.
+    card.setAttribute('data-highlight-pulse', '1');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.style.transition = 'box-shadow 0.6s ease, border-color 0.6s ease, transform 0.6s ease';
+    card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.85), 0 0 22px rgba(241,196,15,0.45)';
+    card.style.borderColor = '#f1c40f';
+    card.style.transform = 'translateZ(0) scale(1.015)';
+    setTimeout(() => {
+      card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.4), 0 0 26px rgba(241,196,15,0.6)';
+    }, 350);
+    setTimeout(() => {
+      card.style.boxShadow = '';
+      card.style.borderColor = '';
+      card.style.transform = '';
+      card.removeAttribute('data-highlight-pulse');
+    }, 2500);
+  };
+
+  /**
+   * globalUpdatePluginTileAfterKeySave(keyName)
+   *
+   * Targeted DOM update for the matching plugin tile after a successful
+   * API-key save. Avoids a full prefs modal soft refresh (which would
+   * re-fetch plugin tiers + api keys and disrupt scroll position) by
+   * walking the minimal set of mutations needed to reflect the new
+   * "verified" state:
+   *   1. Remove the yellow tint + dashed border from the tile.
+   *   2. Swap the "⚠️ Configure key" button for the "🔑 API Key verified" badge.
+   *   3. Remove the "Add API key to enable" footer (no longer accurate).
+   *   4. Enable the switch (remove the `disabled` attribute) so the user
+   *      can toggle the plugin. aria-checked is left as-is because it
+   *      already reflects the stored preference set by renderPluginCard
+   *      on the initial mount — adding the key just unblocks toggling.
+   *
+   * Idempotent: calling on a tile that isn't in the key-locked state is
+   * a no-op (each find() returns null and we bail). The keyMap lookup
+   * uses the same src/components/PluginsManager.html pluginKeysMap exposed
+   * via window.globalGetPluginKeysMap, so a vendor rename only needs to
+   * land in one place.
+   */
+  window.globalUpdatePluginTileAfterKeySave = function (keyName) {
+    if (!keyName) return;
+    const keyMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
+    const pluginId = Object.keys(keyMap).find(id => keyMap[id].keyName === keyName);
+    if (!pluginId) return;
+    const tile = document.querySelector('[data-plugin-card="' + pluginId + '"]');
+    if (!tile) return;
+    // Strip the yellow tint. We set style.background and style.border to
+    // '' so the .pref-tile CSS rules (solid background, solid border) take
+    // over — the inline style was set by renderPluginCard only for the
+    // key-locked visual lock, and we want the un-locked visual back.
+    tile.style.background = '';
+    tile.style.border = '';
+    // Swap the "Configure key" button for the "verified" badge. outerHTML
+    // is the cleanest path because the wrapper <div data-plugin-key-status>
+    // is a single element with a known replacement shape. We only swap
+    // when the current contents are the button — if the tile was already
+    // in the verified state (e.g. user pasted the same key twice), this
+    // is a no-op.
+    const statusEl = tile.querySelector('[data-plugin-key-status="' + pluginId + '"]');
+    if (statusEl && statusEl.querySelector('[data-configure-key]')) {
+      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>';
+    }
+    // Drop the "Add API key to enable" footer — the switch is now
+    // available, so the warning is no longer accurate.
+    const footer = tile.querySelector('[data-plugin-key-footer="' + pluginId + '"]');
+    if (footer) footer.remove();
+    // Re-enable the switch. If the switch was already enabled (e.g. the
+    // plugin doesn't require a key), removeAttribute is a no-op.
+    const sw = tile.querySelector('button[data-plugin-id="' + pluginId + '"]');
+    if (sw && sw.hasAttribute('disabled')) sw.removeAttribute('disabled');
+  };
+</script>

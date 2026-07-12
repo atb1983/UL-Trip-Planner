@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
+  <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Outfit is for accent typography. Pre-parallel with src/styles/Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
+  <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+  <link rel="preload" href="/assets/fonts/Outfit-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+  <!-- Phase 46 9.3.A: warm-cache the 3 heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
+  <link rel="preload" href="/fragments/logic-tuner.html" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="/fragments/all-gear-manager.html" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
+  <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE src/styles/Styles.html so the very
+     first paint already has theme tokens + body bg + base font, eliminating the
+     ~200-400ms white-on-white flash while src/styles/Styles.html's 110KB rule set parses.
+     Only the truly pre-src/styles/Styles.html selectors are extracted (theme :root vars,
+     box-sizing reset, html/body bg+font, html min-height for full-viewport
+     bg). The 9.3.D font preloads above ensure @font-face resolves from cache,
+     so first paint picks Inter and Outfit (no FOIT). The bulk (~110KB of
+     cards/modals/animations/themes) stays in src/styles/Styles.html. Cost: ~700 bytes
+     of inline-block bloat in <head>. Benefit: no theme-token FOUC. See
+     §9.4 acceptance metrics.
+
+     MAINTAINABILITY: the values below are a SUBSET of src/styles/Styles.html's `:root`
+     + `*` + `body` rules (see src/styles/Styles.html's "Theme Tokens" section near the
+     top of its <style> block for the canonical source — marked
+     `PHASE_46_CRITICAL_CSS_CANONICAL_SOURCE`). src/styles/Styles.html overrides this
+     block at body-parse (~200-400ms later) with the same or more specific
+     values, so visual diff at frame N>1 is nil. If theme tokens change in
+     src/styles/Styles.html, mirror the change here OR land the build-pipeline
+     auto-extraction pattern (server/build-legacy-pipeline.js) that emits
+     the marked section inline.
+     The font-family here intentionally matches src/styles/Styles.html's first body
+     rule fallback chain (NO 'Inter' first) so the 9.3.D preload benefit
+     doesn't disappear at body-parse. Inter is still primary for
+     shared-modal chrome (see src/styles/Styles.html's .shared-modal-card rule). -->
+  <style>
+    :root { --bg: #0b0f19; --card: #111a2e; --accent: #3b82f6; --text: #f3f4f6; --border: rgba(59, 130, 246, 0.25); --sun: hsl(45, 80%, 55%); --sky-extract: hsl(220, 65%, 45%); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; min-height: 100%; }
+  </style>
+  <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
+     paint shows the spinner without a 200-400ms FOUC window while src/styles/Styles.html
+     parses. The .hidden { display: none !important; } rule lives in this inline
+     block (BEFORE src/styles/Styles.html's <style>) so it survives a src/styles/Styles.html parse
+     race. Order in <head> for 9.3.D + 9.3.B: 9.3.B critical-CSS subset →
+     9.3.D loader CSS → src/styles/Styles.html include (parsed last). -->
+  <style>
+    .mini-spinner { position: absolute; top: 15px; right: 15px; z-index: 100; width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.08); border-top-color: #3498db; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .hidden { display: none !important; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+  </style>
+  <?!= include('src/styles/Styles'); ?>
+  <!-- Inlined via GAS include() (NOT external <script src="/...">) so Firefox
+       DevTools does not try to resolve a source-map URL on a script that
+       resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
+       The explicit `.js` extension here is REQUIRED: GAS's HtmlService
+       include() helper falls back to `<name>.html` when no extension is
+       supplied, but only `ApiKeyManager.js` / `src/presenters/PluginsPresenter.js` exist
+       in the project (no .html wrappers). Omitting the extension triggers
+       `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
+  <script type="module">
+  <?!= include('ApiKeyManager.mjs'); ?>
+  </script>
+  <script>
+  <?!= include('src/presenters/PluginsPresenter.js'); ?>
+  </script>
+</head>
+
+<body>
+  <!-- Force browser to load preloaded fonts immediately to prevent unused warnings -->
+  <div style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;" aria-hidden="true">
+    <span style="font-family: 'Inter';">i</span>
+    <span style="font-family: 'Outfit';">o</span>
+  </div>
+  <script>
+    // Configuration constants for local Node.js development
+    // Note: When deployed to Google Apps Script, these values are injected via < ?= ? > scriptlet tags.
+    const APP_CONFIG = { SCORE_THRESHOLDS: {} };
+    const APP_MISSION_DEFAULTS = { USER_WEIGHT: 68, DOG_WEIGHT: 8.7 };
+    const THEME = {
+      PALETTE: {
+        GREEN: '#2ecc71',
+        ORANGE: '#e67e22',
+        RED: '#e74c3c',
+        BLUE_MAIN: '#3498db',
+        PURPLE_SOFT: '#9b59b6',
+        GRAY_DIM: '#7f8c8d',
+        GRAY_SOFT: '#95a5a6',
+        VIOLET: '#8e44ad'
+      },
+      SEMANTIC: {
+        WARNING: '#f1c40f',
+        INFO: '#3498db'
+      }
+    };
+    const APP_URLS = { ASSETS: { WEATHER_RAIN: '', WEATHER_CLOUDS: '', WEATHER_CLEAR: '' } };
+    const WEIGHT_SETTINGS = { USER: { MIN: 30, MAX: 200 }, DOG: { MIN: 5, MAX: 80 } };
+    const CLIENT_VERSION_ID = "local-dev";
+    // Client-side constants for sleep modes
+    const SLEEP_MODE_ULTRALIGHT = 'ultralight';
+    const SLEEP_MODE_COMFORT = 'comfort';
+  </script>
+
+  <?!= include('src/components/Error'); ?>
+
+  <!-- Email Verification Banner -->
+  <div id="email-verification-banner" class="hidden"
+    style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
+    <div style="font-size: 13px; font-weight: 500;">
+      <strong>Action Required:</strong> Please check your inbox to verify your email address.
+    </div>
+    <button id="resend-verify-btn" onclick="handleResendVerification(event)"
+      style="background: #926c09; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+      Resend Email
+    </button>
+  </div>
+
+  <?!= include('src/onboarding/MissionProgression'); ?>
+  <!-- Phase 92: include the time-of-day backdrop OUTSIDE the dashboard
+       (and outside src/onboarding/Onboarding_Shell) so the dashboard's CSS
+       transform during step-transition animations (tabFadeIn) doesn't
+       clip the backdrop via the position:fixed / stacking-context
+       pitfall. Mounted as a sibling of Onboarding_Shell inside the
+       same #setup-view wrapper so its lifecycle is gated by the
+       dashboard's setup-view visibility. -->
+  <div id="setup-view" data-region="mission-dashboard" class="hidden">
+    <?!= include('src/components/TimeOfDayBackdrop'); ?>
+    <?!= include('src/onboarding/Onboarding_Shell'); ?>
+  </div>
+
+  <?!= include('src/components/Loader'); ?>
+  <?!= include('src/components/Journal'); ?>
+  <?!= include('src/components/PastTripLogs'); ?>
+  <?!= include('src/components/NetworkStats'); ?>
+  <?!= include('src/components/TripCommonCard'); ?>
+  <?!= include('src/components/CalendarAuth'); ?>
+
+  <div id="loadout-mini-loader" class="mini-spinner hidden"
+    style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
+  <div id="result-view" data-region="mission-results" class="hidden">
+    <?!= include('src/views/TripMainView'); ?>
+    <?!= include('src/components/Footer'); ?>
+  </div>
+  <?!= include('src/utils/GlobalPreferences'); ?>
+  <?!= include('src/utils/GlobalCore'); ?>
+  <?!= include('src/utils/GlobalRoster'); ?>
+  <?!= include('src/components/StartDateSelection'); ?>
+  <?!= include('src/components/DurationSelection'); ?>
+  <?!= include('src/components/LocationInput'); ?>
+  <?!= include('src/components/RecentLocations'); ?>
+  <?!= include('src/utils/UiRenderers'); ?>
+  <?!= include('src/utils/GlobalJournal'); ?>
+  <?!= include('src/utils/AnimationEffects'); ?>
+
+  <?!= include('src/components/SystemOptions'); ?>
+
+  <div id="confetti-container"></div>
+
+  <!-- Phase 68 REVISED PROPOSAL: #webapp-modal-overlay chassis is RETAINED here as the shared-modal anchor parent. Chassis retirement deferred to Phase 89 (cross-cutting migration touching the 8 HTML consumer files + js/shared-modal/core.mjs traversal). DO NOT remove this DOM element in any future PR until Phase 89 ships. Reference: ARCHITECTURE.md §17.4 Phase 68 REVISED PROPOSAL. -->
+  <!-- Phase 90 NAMING IMPROVEMENTS ✅ SHIPPED 2026-07-12:
+       1. data-region="mission-setup" → "mission-dashboard" (the area is the MISSION DASHBOARD, not a generic setup subview).
+       2. id="step-0" (in src/onboarding/Onboarding_Home.html) → id="dashboard" (the dashboard is no longer "step 0 of a wizard" — it's a distinct parking state).
+       3. Component_SetupStepper.html → MissionProgression.html (+ function globalRenderSetupStepper → globalRenderMissionProgression, container #setup-stepper → #mission-progression, all 8 CSS selectors).
+       4. Component_MissionStepper.html → src/components/MissionResultsStepper.html (post-mission stepper filename differentiates from wizard stepper).
+       Legacy id="setup-view" preserved for backwards compat (Option A additive, per Phase 68). Reference: ARCHITECTURE.md §17.4 Phase 90 NAMING IMPROVEMENTS PROPOSAL. -->
+  <div id="webapp-modal-overlay" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title">Settings</h3>
+        <span class="modal-close" onclick="globalCloseTopmostModal()">&times;</span>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ── Lazy-loaded fragment mount points ──────────────────────────────────
+       The 3 heavy components (Logic Tuner, All Gear Manager, Map View) are
+       built as separate /public/fragments/<id>.html files and fetched on
+       first use by src/controllers/ModalsController.html's FragmentLoader. The build script
+       (server/build-html.js) inserts `<div id="map-view-mount">` here
+       when it strips Component_MapView's include — that's the static
+       parent FragmentLoader.mount('map-view', 'map-view-mount') needs
+       for the map's modal markup. Logic Tuner and All Gear Manager are
+       JS-only fragments, so the build script strips their includes
+       without replacement (their callers create the mount div in
+       modal-body at open time).
+  -->
+
+  <!-- ── Full-Screen Chart Modals (Phase 51 PR-N13) ────────────────────────
+       The 5 legacy `<div id="...-fullscreen-overlay" class="modal-overlay hidden">`
+       blocks (sky-timeline, trends, temperature-graph, rain-graph, wind-graph)
+       were DELETED in PR-N13. Their functionality is now served by the
+       shared-modal subsystem (globalShowSharedModal with fullscreen:true +
+       initialFullscreen:true), mounted on-demand by the
+       `mountFullscreenChart(cfg, wrapper)` helper in src/views/EnvironmentView.html.
+       The per-modal CSS overrides (src/styles/Styles.html: ~L2452 PHASE_51_PR-N13 block)
+       zero out the body padding + add flex-column so the chart libs that use
+       `width:100%; height:100%` resolve against a known-flex parent instead
+       of collapsing to 0. The previous chart-rescue path (MutationObserver
+       on data-open="false") is documented in the helper.
+
+       The import-progress-modal below is RETAINED — it's a RPC-polling
+       progress indicator (globalStartImportFlow at Dialog.html L491ish),
+       not a static "open-and-forget" modal, and the 600ms polling + DOM-
+       driven progress-bar logic doesn't benefit from mounting via the
+       shared-modal. See src/components/ImportDialog.html for the import flow's
+       main chrome. -->
+
+  <!-- ── CSV Fallback Import Progress Modal (Phase 51 PR-N13 migration) ────────
+       The 5 fullscreen-chart static overlays were deleted in PR-N13 (see the
+       comment block above). The import-progress static overlay was kept as
+       the LAST remaining `.modal-overlay` element on this page through
+       PR-N13 because the v1 import flow was heavy on direct DOM operations
+       (per-tick bar/msg updates + a 600ms polling interval). The flow was
+       migrated in this PR via globalShowSharedModal({id:'smc-import-progress',
+       ...}) + re-querying the overlay subtree each tick + the
+       MutationObserver cleanup pattern. The static overlay div is RETIRED
+       — globalStartImportFlow mounts a fresh overlay on every open. Z-index
+       contract: smc-import-progress lands at 100040 (shared-modal stack base),
+       a deliberate semantic shift from the v1 z-index:2000 (above legacy
+       `#webapp-modal-overlay` 10002) — the new value is above all legacy
+       modals AND the loading-overlay (1000000), which matches the
+       "modality of the import progress" UX intent (the user can't act on
+       anything else until they Cancel the import or wait for completion). -->
+
+  <?!= include('src/utils/ClientUtils'); ?>
+  <?!= include('src/components/BulkActionsBar'); ?>
+  <?!= include('src/components/GearPreviewOverlay'); ?>
+  <?!= include('src/components/logicTuner/logicTuner'); ?>
+  <?!= include('src/components/AllGearManager'); ?>
+  <?!= include('src/components/GearEditDialog'); ?>
+  <?!= include('src/components/logicTuner/logicTunerModal'); ?>
+  <?!= include('src/components/CrewQuickEditor'); ?>
+  <?!= include('src/utils/Tooltips'); ?>
+  <?!= include('src/components/PluginsManager'); ?>
+  <?!= include('src/components/Preferences'); ?>
+  <?!= include('src/onboarding/Onboarding_Spotlight'); ?>
+  <?!= include('src/components/FetchBadge'); ?>
+  <?!= include('src/controllers/ModalsController'); ?>
+  <?!= include('src/controllers/NavigationController'); ?>
+  <?!= include('src/components/MapView'); ?>
+  <?!= include('src/views/EnvironmentView'); ?>
+  <?!= include('src/controllers/QuickEditorsController'); ?>
+  <?!= include('src/controllers/SystemController'); ?>
+  <?!= include('src/components/NotificationCenter'); ?>
+  <?!= include('src/views/PackingView'); ?>
+  <?!= include('src/views/JournalView'); ?>
+  <?!= include('src/views/ResultDisplayView'); ?>
+  <?!= include('src/utils/GlobalPdf'); ?>
+  <?!= include('src/utils/GearDataImporter'); ?>
+  <?!= include('src/onboarding/Onboarding_Welcome'); ?>
+  <?!= include('src/onboarding/Onboarding_Handler'); ?>
+  <?!= include('src/components/LifetimeStats'); ?>
+  <?!= include('src/onboarding/Client_Onboarding'); ?>
+  <?!= include('src/components/ImportDialog'); ?>
+
+  <script>
+      // This logic runs after all includes are loaded.
+      // Emit granular progress so the dashboard loader has live context text
+      // during the very first paint — globalUpdateLoader is queue-safe and
+      // drains any pre-DOM updates once #loader is mounted.
+      // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
+      // Stage 30 ("Checking identity") is set by src/onboarding/Onboarding_Handler just before
+      // its server RPC, so we don't double-update here.
+      document.addEventListener('DOMContentLoaded', () => {
+        if (typeof globalUpdateLoader === 'function') {
+          globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
+        }
+        if (typeof globalApplyPlugins === 'function') {
+          if (typeof globalUpdateLoader === 'function') {
+            globalUpdateLoader(20, 'Loading workspace', 'Applying preset…');
+          }
+          globalApplyPlugins();
+        }
+        if (typeof handleFirstRun === 'function') {
+          // Phase 46 9.3.E: defer handleFirstRun() to idle so DOM paint isn't
+          // blocked by the RPC chain (getAccountStatus → showWelcome / applyPreset).
+          // The fallback path is a 50ms setTimeout on browsers without
+          // requestIdleCallback (Safari < 16.4, older mobile). The 2s
+          // timeout option inside requestIdleCallback guarantees the call
+          // isn't deferred past user-perceptible latency — on a packed
+          // main thread, falls back to a normal call within 2s (reviewer
+          // feedback: 5s was too lax; mandatory welcome dialog surfacing
+          // 5s late on a returning user feels like a glitch).
+          const runHandleFirstRun = () => {
+            if (typeof requestIdleCallback === 'function') {
+              requestIdleCallback(handleFirstRun, { timeout: 2000 });
+            } else {
+              setTimeout(handleFirstRun, 50);
+            }
+          };
+          runHandleFirstRun();
+        }
+      });
+  </script>
+
+  <script>
+    /**
+     * Centralized orchestration for the getGearData RPC.
+     * Pulls all user state from local storage via the globalPreferenceManager
+     * to ensure the server-side processing has a complete context (overrides, settings, checklist).
+     */
+    function globalRefreshMissionData(forceRefresh = false) {
+      const p = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
+
+      // Guard: never fire a blind RPC. getGearData() requires at least a
+      // cityInput or lat/lon — without it the server's InputValidator throws
+      // "Please enter a destination to fetch the forecast." and the response
+      // comes back as a 200-OK with { error: "..." } that the success path
+      // must then route to the error overlay. Skipping the call entirely when
+      // there's no mission to refresh is cleaner and matches the user mental
+      // model: "refresh" implies something to refresh.
+      if (!p || !p.cityInput) {
+        console.warn("> [REFRESH] No mission params in localStorage; skipping getGearData() RPC.");
+        if (typeof window.globalHideLoader === 'function') {
+          window.globalHideLoader({ skipMinDelay: true });
+        }
+        return;
+      }
+
+      // Consolidate parameters into a single object to avoid positional argument bugs
+      const rpcParams = {
+        ...p,
+        forceRefresh: forceRefresh,
+        clientOverrides: {
+          ...globalPreferenceManager.get(globalPreferenceManager.KEYS.WEIGHT_OVERRIDES, {}),
+          ...globalPreferenceManager.get(globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {})
+        },
+        clientSettings: {
+          ulTarget: globalPreferenceManager.get(globalPreferenceManager.KEYS.UL_TARGET, 5.0)
+        },
+        clientPackedState: globalPreferenceManager.get(globalPreferenceManager.KEYS.GEAR_CHECKLIST, {}),
+        clientBriefingOrder: [], // Reserved for future UI sequence preferences
+        clientAnswers: globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_DRAFT, {}),
+        userCount: p.userCount || 1,
+        petCount: p.petCount || 0,
+        customStartTs: p.customStartTs || null,
+        customDurationHours: p.customDurationHours || null
+      };
+
+      if (typeof window.globalUpdateLoader === 'function') {
+        window.globalUpdateLoader(40, 'Refreshing context', 'Pulling updated configurations…', true);
+      }
+
+      window.API.rpc('getGearData', rpcParams)
+        .then(res => {
+          // Server-side errors come back as a 200-OK with a formatted error
+          // object (ErrorHandler.format wraps the thrown Error). Detect that
+          // shape here and route to the same error overlay that the failure
+          // handler would, so the loader doesn't get stuck on "Refreshing
+          // context" forever when the server rejects the params.
+          if (res && res.error) {
+            if (typeof window.globalHandleGlobalError === 'function') {
+              window.globalHandleGlobalError(res);
+            } else {
+              alert("Refresh Error: " + res.error);
+            }
+            return;
+          }
+
+          // Render via globalDraw (the same renderer used by process() and the
+          // window.load restore path). The previous call site referenced
+          // `globalHandleMissionResult`, which is not defined anywhere in the
+          // codebase — that left the loader stuck on every refresh, regardless
+          // of whether the result was an error or valid data.
+          //
+          // If the user is on the dashboard (step 0), avoid yanking them to
+          // the briefing tab — just refresh the cached result and the summary
+          // card so the dashboard countdowns and metrics update in place.
+          // The loader is hidden here because `updateActiveMissionSummaryCard`
+          // and `globalRefreshDashboardExtras` don't tear it down on their
+          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
+          // anti-flash minimum is bypassed since the user already saw the
+          // "Refreshing context" overlay for the duration of the RPC.
+          const step0 = document.getElementById('dashboard'); // Phase 90: id="step-0" → id="dashboard" rename
+          const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
+          if (isOnDashboard) {
+            lastApiResult = res;
+            if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(res);
+            if (typeof window.globalRefreshDashboardExtras === 'function') window.globalRefreshDashboardExtras();
+            if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
+          } else {
+            const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
+            if (typeof window.globalDraw === 'function') {
+              window.globalDraw(res, activeTab);
+            }
+          }
+        })
+        .catch(err => {
+          if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
+          else alert("Trip Refresh Failed: " + (err && err.message ? err.message : err));
+        });
+    }
+
+    // Phase 12: removed `globalRefreshExcelStatus` and its window
+    // assignment. The function was a read-only display of the Excel
+    // fallback file's last-sync timestamp in the System Options
+    // menu's footer (the "excel-status-display" span in
+    // src/components/SystemOptions.html). The user no longer wants this
+    // surface, and the corresponding `getExcelSyncStatus` RPC was
+    // removed from server/rpc-schemas.js at the same time. The
+    // import flow below (`globalStartImportFlow`) is RETAINED — the
+    // user-facing "Sync from Excel" modal is unrelated to the
+    // read-only status display.
+
+    function globalStartImportFlow() {
+      // Phase 51 PR-N13: full migration from a static `<div id="import-progress-modal"
+      // class="modal-overlay hidden">` overlay to the canonical shared-modal
+      // subsystem. Three deliberate design points vs the v1 implementation:
+      //
+      //   1. The bar/msg/closeBtn subtree is FRESH on every open. The closed-
+      //      then-reopened cycle creates a new overlay + new DOM children,
+      //      so any capture at the outer scope would point at detached nodes
+      //      after a close. Instead, the polling closure RE-QUERIES the
+      //      overlay subtree on each tick via `overlay.querySelector('#…')`.
+      //      The first-tick captures (right after mount) and the polling
+      //      captures are independent; once the overlay is mounted, the
+      //      subtree ids are stable for the lifetime of that mount.
+      //
+      //   2. The polling interval is cleaned up TWO ways for defense in depth:
+      //      (a) percent === 100 / -1 clearInterval themselves at the natural
+      //          completion boundary (the v1 contract);
+      //      (b) a `parentNode === null` check at the top of each tick
+      //          short-circuits polling if the overlay was torn down (X
+      //          button, Escape, backdrop-click) BEFORE natural completion.
+      //          Without this guard, a Cancel-during-import would silently
+      //          fire RPCs against a detached DOM tree at 600ms intervals
+      //          until the natural completion (the v1 contract didn't have
+      //          this risk because the static overlay stayed mounted — the
+      //          bar/msg updates were no-ops on detached nodes but the
+      //          RPC was always network-spent).
+      //      Both paths converge on clearInterval so a re-open doesn't
+      //      leak orphan pollers.
+      //
+      //   3. The close button is bound ONCE at mount time via addEventListener
+      //      rather than an inline onclick. Inline onclick on a stripped
+      //      substring would need either the static `#import-progress-modal`
+      //      div (gone) or a `globalCloseSharedModal('smc-import-progress')`
+      //      reference that's set later; either way an inline string would
+      //      need hardcoding the modal id in HTML. Wiring at mount keeps
+      //      the markup declarative (no inline handlers, matches the
+      //      data-action="close-modal" pattern the shared-modal already
+      //      delegates). When the close button becomes visible at the end
+      //      of the import (percent === 100 / -1), the listener is already
+      //      attached.
+      //
+      // The bodyHtml is byte-equivalent to the v1 markup minus the wrapping
+      // `.modal-overlay.hidden` chrome (now provided by the shared-modal
+      // subsystem) and the close button's inline onclick (replaced by the
+      // mount-time listener). The start-of-import visual state ("Starting
+      // import...") is set via direct DOM writes AFTER mount, matching v1's
+      // "Initializing..." reset pattern.
+      const bodyHtml = `
+        <div style="text-align: center; padding: 4px 0 0 0;">
+          <div id="import-progress-message" style="color: #aaa; font-size: 13px; margin: 16px 0 24px 0; min-height: 38px;">Initializing...</div>
+          <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 8px; overflow: hidden; margin-bottom: 24px;">
+            <div id="import-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.3s ease;"></div>
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button id="import-close-btn" class="hidden" style="background: #3498db; color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none; outline: none; margin: 0; width: 100%;">Close</button>
+          </div>
+        </div>
+      `;
+
+      if (typeof globalShowSharedModal !== 'function') return; // Lean-fallback: silent no-op if module failed
+      // Close any prior smc-import-progress overlay first (idempotent re-open:
+      // shared-modal core's `prior.remove()` does this automatically, but a
+      // stale in-flight import's interval would race the new mount without
+      // an explicit close. Cheap clean-up.)
+      try {
+        if (typeof globalCloseSharedModal === 'function') globalCloseSharedModal('smc-import-progress');
+      } catch (_) { /* none mounted yet — fine */ }
+
+      const overlay = globalShowSharedModal({
+        id: 'smc-import-progress',
+        icon: '📥',
+        title: 'SYNCING GEAR SYSTEM',
+        bodyHtml: bodyHtml,
+        fullscreen: false
+      });
+      if (!overlay) return;
+
+      // Wire the close handler once. The button starts hidden so click
+      // can't fire until percent === 100 / -1 reveals it; the listener
+      // is attached now so no race is possible.
+      const closeBtn = overlay.querySelector('#import-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          if (typeof globalCloseSharedModal === 'function') {
+            globalCloseSharedModal('smc-import-progress');
+          }
+        });
+      }
+      // Reset to "Starting import..." state (matches v1 — the bodyHtml
+      // template renders "Initializing..." placeholder).
+      const msgStart = overlay.querySelector('#import-progress-message');
+      if (msgStart) msgStart.innerText = 'Starting import...';
+
+      // Trigger server-side import
+      window.API.rpc('importFromExcelFallback')
+        .then(res => {
+          console.log('Import started on server:', res);
+        })
+        .catch(err => {
+          const m = overlay.querySelector('#import-progress-message');
+          const c = overlay.querySelector('#import-close-btn');
+          if (m) m.innerHTML = `<span style="color: #e74c3c;">Import Failed: ${(err && err.message) || err}</span>`;
+          if (c) c.classList.remove('hidden');
+        });
+
+      // Phase 51 PR-N13: MutationObserver cleanup pattern. The shared-modal
+      // close flow (`globalCloseSharedModal`) sets `data-open="false"`
+      // SYNCHRONOUSLY to start the 320ms opacity-only fade-out, then
+      // detach the overlay from the DOM after the fade. A naive cleanup
+      // guard (`if (!overlay.parentNode)`) inside the interval tick
+      // catches only the post-removal window — during the 320ms fade
+      // window the parentNode is still truthy, so the interval keeps
+      // firing RPCs against a fading (opacity:0) overlay. The owner (who
+      // dismissed) sees no visible harm but the server keeps polling.
+      // The MutationObserver fires SYNCHRONOUSLY on the attribute flip,
+      // clearing the interval the instant the user closes — same pattern
+      // proven by `mountFullscreenChart` in src/views/EnvironmentView.html
+      // for the 5 fullscreen chart overlays migrated in the previous PR.
+      // Defense-in-depth: `parentNode` check stays as a fallback for the
+      // MutationObserver-less case (very old browser) AND for the
+      // post-removal window between the 320ms fade and the next tick.
+      let intervalId = null;
+      let cleared = false;
+      const clearPoller = function () {
+        if (cleared) return;
+        cleared = true;
+        if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      };
+      try {
+        const closeObserver = new MutationObserver(function () {
+          if (overlay.getAttribute('data-open') === 'false') {
+            clearPoller();
+            closeObserver.disconnect();
+          }
+        });
+        closeObserver.observe(overlay, { attributes: true, attributeFilter: ['data-open'] });
+      } catch (_) { /* MutationObserver unavailable — fall back to parentNode guard */ }
+
+      // Start polling progress
+      intervalId = setInterval(() => {
+        // Defense-in-depth cleanup (also catches post-320ms-removal ticks
+        // where the observer-based cleanup already fired and disconnected).
+        if (!overlay.parentNode) {
+          clearPoller();
+          return;
+        }
+        window.API.rpc('getImportProgress')
+          .then(status => {
+            if (!status) return;
+            if (status.percent !== undefined) {
+              // Re-query each tick so close-then-reopen (which produces a
+              // fresh overlay subtree) doesn't reuse detached refs. The
+              // outer `overlay` ref is the original mount; if it's
+              // detached, the guard above catches it. If a NEW overlay was
+              // mounted at the same id (rare race), we still target the
+              // closed-then-reopened subtree via `topDoc.getElementById`
+              // — the original mount's ref is no longer relevant.
+              const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+              const liveOverlay = topDoc.getElementById('smc-import-progress') || overlay;
+              const barNow = liveOverlay.querySelector('#import-progress-bar');
+              const msgNow = liveOverlay.querySelector('#import-progress-message');
+              const closeNow = liveOverlay.querySelector('#import-close-btn');
+              if (barNow) barNow.style.width = status.percent + '%';
+              if (msgNow) msgNow.innerText = status.message || 'Processing...';
+
+              if (status.percent === 100) {
+                clearInterval(intervalId);
+                if (closeNow) closeNow.classList.remove('hidden');
+                // Phase 12: removed `window.globalRefreshExcelStatus()` —
+                // the read-only status display it triggered was retired
+                // alongside the `getExcelSyncStatus` RPC. Just trigger the
+                // mission refresh to load the new gear list.
+                if (typeof window.globalRefreshMissionData === 'function') {
+                  window.globalRefreshMissionData();
+                }
+              } else if (status.percent === -1) {
+                clearInterval(intervalId);
+                if (msgNow) msgNow.innerHTML = `<span style="color: #e74c3c;">${status.message}</span>`;
+                if (closeNow) closeNow.classList.remove('hidden');
+              }
+            }
+          })
+          .catch(err => {
+            console.error('Progress polling failed:', err);
+          });
+      }, 600);
+    }
+    window.globalStartImportFlow = globalStartImportFlow;
+
+    /**
+     * Client-side function to handle location selection from inspiration or saved lists.
+     * This function is intended to be run in the browser context.
+     * It updates the main destination input and navigates to the trip profile wizard.
+     */
+    function globalSelectLocation(name, lat, lon, activity = null, time = null, skipAutoPlan = false) {
+      console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
+
+      // Store coordinates if provided
+      if (lat && lon) {
+        localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+      }
+      if (name) {
+        localStorage.setItem('user_location_name', name);
+      }
+
+      // Update the modern location component input (loc-in) in step 1.
+      // Apply three times to cover the realistic DOM timing windows after
+      // clicking "PLAN" on an inspiration card from the dashboard:
+      //   1. synchronously for an already-mounted input,
+      //   2. on the next animation frame in case globalChangeStep re-mounts
+      //      the input as part of switching to step 1,
+      //   3. ~250ms later in case the post-RPC success handler
+      //      (globalHandleMissionResult) re-renders the input area.
+      // The apply is idempotent: it returns early when the input already
+      // matches the suggested location, so the repeats are essentially free.
+      const applyLocationToLocIn = () => {
+        const locIn = document.getElementById('loc-in');
+        if (!locIn || !name) return;
+        // Round to 4 decimals to avoid floating-point brittleness when the
+        // suggested lat/lon drift by sub-meter amounts across server calls.
+        const round4 = n => Math.round(n * 10000) / 10000;
+        const alreadyCorrect = locIn.value === name
+          && locIn.dataset.resolvedName === name
+          && (!lat || round4(parseFloat(locIn.dataset.lat)) === round4(lat));
+        if (alreadyCorrect) return;
+        locIn.value = name;
+        locIn.dataset.validated = 'true';
+        locIn.dataset.resolvedName = name;
+        if (lat && lon) {
+          locIn.dataset.lat = lat;
+          locIn.dataset.lon = lon;
+        }
+        if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      };
+      applyLocationToLocIn();
+      requestAnimationFrame(applyLocationToLocIn);
+      setTimeout(applyLocationToLocIn, 250);
+
+      // Also update the legacy city-input if present
+      const cityInput = document.getElementById('city-input');
+      if (cityInput && name) {
+        cityInput.value = name;
+      }
+
+      // Automatically set the activity on step 2 if provided
+      if (activity && typeof window.globalSetActivity === 'function') {
+        // Reconstruct full activity name with emoji, since globalSetActivity expects e.g. "Hiking 🏔️"
+        const activityMap = {
+          'Walk': 'Walk 🚶',
+          'Hike': 'Hiking 🏔️',
+          'Hiking': 'Hiking 🏔️',
+          'Cycle': 'Cycling 🚴',
+          'Cycling': 'Cycling 🚴',
+          'Run': 'Running 🏃',
+          'Running': 'Running 🏃'
+        };
+        const fullActivity = activityMap[activity] || activity;
+        window.globalSetActivity(fullActivity);
+      }
+
+      // Prefill mission parameters with the selected location
+      if (typeof window.globalPreferenceManager !== 'undefined') {
+        const currentParams = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.MISSION_PARAMS) || {};
+        const updatedParams = {
+          ...currentParams,
+          cityInput: name,
+          lat: lat,
+          lon: lon,
+          locationLabel: name
+        };
+        window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
+      }
+
+      // Navigate to wizard step 1 (Trip Profile) if not already there
+      if (typeof window.globalChangeStep === 'function') {
+        const setupView = document.getElementById('setup-view');
+        if (setupView) {
+          setupView.classList.remove('hidden');
+        }
+        window.globalChangeStep(1);
+        window.globalDisplayMissionCompletedStatus(); // Clear any completion status
+
+        // Focus the location input and scroll it into view so the user lands
+        // right on the field they just set. Mirrors the empty-state basecamp
+        // CTA pattern in src/components/Inspiration.html.
+        if (skipAutoPlan) {
+          setTimeout(() => {
+            const locIn = document.getElementById('loc-in');
+            if (locIn) {
+              if (typeof locIn.focus === 'function') locIn.focus();
+              if (typeof locIn.scrollIntoView === 'function') {
+                locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+            }
+          }, 220);
+        }
+      }
+
+      // Trigger mission data refresh with new location. Skipped when the
+      // caller wants to land the user on step 1 of the wizard (e.g. the
+      // inspiration card "PLAN" CTA), because the auto-refresh would
+      // transition to the result view via globalHandleMissionResult and
+      // yank the user away from the wizard before they can confirm the
+      // location.
+      if (!skipAutoPlan && typeof window.globalRefreshMissionData === 'function') {
+        window.globalRefreshMissionData(true);
+      }
+    }
+    window.globalSelectLocation = globalSelectLocation;
+
+  </script>
+
+  <script>
+    // Email verification banner logic
+    function showVerificationBanner(isVerified) {
+      const banner = document.getElementById('email-verification-banner');
+      if (banner) {
+        banner.classList.toggle('hidden', isVerified);
+      }
+    }
+
+    async function handleResendVerification(e) {
+      e.preventDefault();
+      const button = document.getElementById('resend-verify-btn');
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Sending...';
+
+      try {
+        const response = await fetch('/api/auth/resend-verification', { method: 'POST' });
+        const data = await response.json();
+        globalShowToast(data.message || 'Verification email sent!', 'success');
+      } catch (err) {
+        globalShowToast('An error occurred. Please try again.', 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }
+  </script>
+
+  <!-- Phase 54 ✅ REUSABLE SUPPORT STRIPE — Buy Me a Coffee + Language badge
+       Wrapped in a single fixed-position cluster so both widgets share the
+       same bottom-right corner with consistent spacing. The .lang-badge
+       clusters with #floating-bmc-widget on every other page too (Auth/Landing)
+       via matching class names — see Component_SupportStripe contract below. -->
+  <div class="floating-support-cluster" data-support-stripe="bmc+lang">
+    <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="floating-bmc-widget"
+      class="bmc-badge"
+      aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
+      <span aria-hidden="true">☕</span> <span data-i18n="bmc.badge">Buy me a coffee</span>
+    </a>
+    <button type="button" id="floating-lang-badge" class="lang-badge"
+      data-locale-target="toggle"
+      data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
+      <span aria-hidden="true">🌐</span>
+      <span data-i18n="locale.current">English</span> <span class="lang-badge-divider">|</span> <span data-i18n="locale.target">Español</span>
+    </button>
+  </div>
+  <style>
+    /* The cluster IS the fixed-position container so the BMC + lang badge
+       share the same corner + z-index without stacking-pixel-races. */
+    .floating-support-cluster {
+      position: fixed;
+      bottom: 15px;
+      right: 15px;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    /* CANONICAL support-pill style: shared by #floating-bmc-widget +
+       .lang-badge. Class-only (no inline styles) — matches the project
+       pattern on src/views/Landing.html's .nav-lang-badge + .bmc-badge + the Auth
+       pages' .auth-pill.* family. WCAG 2.5.5 tap-target: min-height 44px
+       + 8px vertical padding (AGENTS.md §17.1 row 7). */
+    #floating-bmc-widget,
+    .lang-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 14px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      backdrop-filter: blur(4px);
+      color: var(--color-text, #fff);
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+    }
+    /* BMC has a slightly subtler default opacity than the lang-badge so
+       it reads as "support CTA you don't need every session", while the
+       lang-badge reads as "sometimes-useful toggle you may need often". */
+    #floating-bmc-widget { opacity: 0.35; }
+    .lang-badge { opacity: 0.85; }
+    /* Hover: gentle lift + accent border so the surface reads interactive.
+       The BMC keeps its yellow-tint (rgba(255,221,0,...)) to reinforce the
+       "coffee/support" semantics; the lang-badge uses blue (rgba(96,165,250))
+       to reinforce the "switch config / language" semantics. */
+    #floating-bmc-widget:hover {
+      opacity: 0.95 !important;
+      transform: translateY(-2px);
+      border-color: rgba(255, 221, 0, 0.4);
+      background: rgba(17, 25, 40, 0.85);
+    }
+    .lang-badge:hover {
+      opacity: 1 !important;
+      transform: translateY(-2px);
+      border-color: rgba(96, 165, 250, 0.55);
+      background: rgba(17, 25, 40, 0.95);
+    }
+    /* Keyboard focus ring (WCAG 2.4.7): same accent as the lang-badge
+       hover so mouse + keyboard users see the same affordance. Mirrors
+       the :focus-visible rule on .nav-lang-badge in src/views/Landing.html + the
+       Auth pages' universal :focus-visible ring on .auth-pill. */
+    .lang-badge:focus-visible {
+      outline: 2px solid rgba(96, 165, 250, 0.75);
+      outline-offset: 2px;
+      transform: translateY(-2px);
+      border-color: rgba(96, 165, 250, 0.7);
+      background: rgba(17, 25, 40, 0.95);
+    }
+    /* Pipe separator visual: dimmed so the current locale reads as the
+       active state and the target reads as the affordance. */
+    .lang-badge-divider {
+      opacity: 0.55;
+      margin: 0 2px;
+    }
+    /* Honour reduced-motion: disable the transition (matches the existing
+       Dialog.html global rule on Dialog-included fragments). */
+    @media (prefers-reduced-motion: reduce) {
+      #floating-bmc-widget,
+      .lang-badge { transition: none !important; }
+    }
+    /* Phase 54 collision fix: Onboarding_Home.html renders its own
+       #bmc-corner-btn at fixed bottom-right (because src/onboarding/* are
+       GAS-included into Dialog.html — the file is rendered alongside the
+       SPA). Without this override, both BMC anchors stack at the same
+       corner/z-index and scroll-flash. Hide the duplicate; Dialog.html's
+       new .floating-support-cluster host owns the BMC display surface.
+       Onboarding_Home's `#bmc-corner-btn` is now redundant (Phase 54 §17.4
+       cleanup listed in followups: prune the dead anchor entirely). */
+    #bmc-corner-btn { display: none !important; }
+  </style>
+  <!-- Phase 25 PR-N follow-up: defensive polyfills for Global_Core weather globals.
+       Re-binds window.X IF the canonical script failed to load (mid-script syntax
+       error, hot-reload race, network blip), so the remaining 6 unguarded callers
+       (src/onboarding/Client_Onboarding.html:469, src/views/SituationReportView.mjs:102,
+       src/presenters/SituationReportPresenter.mjs:327/616/839) don't throw
+       "globalGetWeatherEmoji is not defined". One polyfill-point covers all
+       call sites without per-callsite typeof bloat. Mirrors the canonical
+       behavior 1:1 so the fallback is invisible in normal operation. The
+       re-bind only fires when `typeof window.X !== 'function'`, so the
+       canonical definition (which already assigns the same function to
+       window) is never overwritten when it loaded correctly. -->
+  <script>
+    if (typeof window.globalGetWeatherEmoji !== 'function') {
+      window.globalGetWeatherEmoji = function (condition, isNight, temp) {
+        const c = String(condition || '').toLowerCase();
+        if (c.includes('thunderstorm')) return '⛈️';
+        if (c.includes('rain') || c.includes('drizzle')) return '🌧️';
+        if (c.includes('snow')) return '❄️';
+        if (temp !== null && temp <= 10) return '🧊';
+        if (c.includes('clear') || c.includes('sun')) return isNight ? '🌙' : '☀️';
+        if (c.includes('cloud')) return '☁️';
+        if (c.includes('mist') || c.includes('fog') || c.includes('haze')) return '🌫️';
+        return isNight ? '🌙' : '🌡️';
+      };
+    }
+    if (typeof window.globalIsNight !== 'function') {
+      window.globalIsNight = function (w) {
+        if (!w || !w.dt) return false;
+        return w.dt < (w.sunriseRaw || 0) || w.dt > (w.sunsetRaw || 0);
+      };
+    }
+    if (typeof window.globalGetWeatherBackground !== 'function') {
+      window.globalGetWeatherBackground = function (condition) {
+        return (window.APP_URLS && window.APP_URLS.ASSETS && (window.APP_URLS.ASSETS.default || window.APP_URLS.ASSETS.WEATHER_DEFAULT)) || '';
+      };
+    }
+  </script>
+  <!-- Phase 24 PR-N14d: i18n attr-bridge activation for Dialog.html.
+       Dialog.html is the SPA host for the 5 GAS-injected src/onboarding/*
+       fragments but ships without an inline i18n.apply() walker, so
+       the 4 forward-compat `data-i18n-aria-label` / `data-i18n-title`
+       attrs on Onboarding_Home.html (user pill + 2 status badges,
+       all with hardcoded English fallback) would otherwise stay
+       dormant. The bridge module walks `[data-i18n-*]` on the live
+       document and resolves each via the dict below. Runs on
+       DOMContentLoaded so the GAS-included fragments are already
+       in the DOM (include() is a server-side template directive).
+       Locale persisted via `localStorage.td_locale` (matches the
+       convention used on the 4 standalone pages). The dict covers
+       the 4 forward-compat hooks + the dashboard greeting
+       (title/subtext, picked up by the bridge too). See
+       ARCHITECTURE.md §17.5 for the full audit + scope matrix.
+       Maintenance note: if the English fallback text on the
+       Onboarding_Home.html hooks changes, the `en` dict below
+       must change in lockstep. -->
+  <script type="module">
+    import { applyI18nBridge, lookupKey } from '/js/i18n-bridge.mjs';
+    import TD_ATTR_BRIDGE_DICT from '/js/i18n-dict.mjs';
+    // COORDINATION CONTRACT for the live textContent-walker PR (Phase 53d):
+    // the dict imported above (`TD_ATTR_BRIDGE_DICT` from js/i18n-dict.mjs)
+    // is now LIVE — both attribute hooks
+    // (data-i18n-title / data-i18n-aria-label / data-i18n-placeholder /
+    // data-i18n-alt) AND plain [data-i18n] textContent resolve to the active
+    // locale at DOMContentLoaded + each dynamic content injection (modal
+    // mount, preset mode switch, preset info popover). The {count} /
+    // {proCount} placeholders on 2 popover subtitles interpolate from
+    // el.dataset.count / el.dataset.proCount — the source in
+    // Onboarding_Welcome.html bakes these into data-* attrs. The t(key, vars)
+    // convention from the auth pages' i18n helper
+    // (src/views/Landing.html + Auth/{Login,ForgotPassword,ResetPassword}.html) is the
+    // model. See js/i18n-bridge.mjs::applyI18nBridge for the walker
+    // implementation + the missing-key guard.
+    // ── i18n dict extracted to /js/i18n-dict.mjs in Phase 57 (import above).
+    function tdGetLocale() {
+      try {
+        const saved = localStorage.getItem('td_locale');
+        if (saved === 'es' || saved === 'en') return saved;
+      } catch (_) { /* localStorage may be unavailable */ }
+      return 'en';
+    }
+    // Phase 53d: window-level helpers so Onboarding_Welcome.html can (a)
+    // resolve modal titles BEFORE calling globalShowSharedModal (the
+    // shared-modal renders the title synchronously, so we want it in
+    // Spanish at mount-time, not via a re-walk pass) and (b) re-walk the
+    // document after each dynamic content injection (preset mode switch
+    // reassigns optionsContainer.innerHTML, globalShowPresetInfo
+    // appendChilds the popover to document.body).
+    //
+    // Both are cheap (lookupKey is a single Object access; the re-walk is
+    // a querySelectorAll + per-node attribute set). They short-circuit
+    // silently when the module failed to load (e.g. legacy build skipped
+    // the type=module script), so the wizard degrades to English.
+    window.globalT = function (key) {
+      return lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    };
+    window.globalReapplyI18n = function () {
+      applyI18nBridge(document, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      window.globalReapplyI18n();
+    });
+
+    // Phase 54 ✅ Language badge click handler — toggles localStorage.td_locale
+    // between 'en' and 'es' on every button matching [data-locale-target="toggle"].
+    // The Dialog.html i18n walker already exposed a DOMContentLoaded re-walk
+    // above; clicking the badge re-runs the walker synchronously after the
+    // localStorage flip so the user sees a Spanish-rendered DOM immediately.
+    // No reload needed: the walker handles every [data-i18n] / [data-i18n-*]
+    // attr in document (including the user's own badge via its own
+    // data-i18n-aria-label). Hardcoded English strings in src/onboarding/Home and
+    // src/onboarding/Spotlight (which lack data-i18n attrs) won't translate —
+    // that's a §17.4 migration item, not a Phase 54 scope concern.
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-locale-target="toggle"]');
+      if (!btn) return;
+      const current = tdGetLocale();
+      const next = current === 'es' ? 'en' : 'es';
+      try { localStorage.setItem('td_locale', next); } catch (_) { /* localStorage may be unavailable */ }
+      window.globalReapplyI18n();
+    });
+  </script>
+</body>
+
+</html>

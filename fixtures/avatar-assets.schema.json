@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://tripdialed.app/schemas/avatar-assets.schema.json",
   "title": "Avatar asset URLs for Adventure Team crew randomization",
-  "description": "Single source of truth for the Unsplash avatar URLs that the Adventure Team plugin (Component_CrewQuickEditor.html) uses to randomize the visual look of crew + their pets. 20 total entries (8 explorer + 4 dog). Schema validates the structural contract; the legacy flat-URL derived globals (window._EXPLORER_IMAGES / window._DOG_IMAGES) are emitted by server/build-legacy-pipeline.js → inlineAvatarAssetsConfig and consumed by the existing 8+ call sites without consumer-side changes. New URLs fail CI loud unless this schema is updated in the same PR.",
+  "description": "Single source of truth for the Unsplash avatar URLs that the Adventure Team plugin (src/components/CrewQuickEditor.html) uses to randomize the visual look of crew + their pets. 20 total entries (8 explorer + 4 dog). Schema validates the structural contract; the legacy flat-URL derived globals (window._EXPLORER_IMAGES / window._DOG_IMAGES) are emitted by server/build-legacy-pipeline.js → inlineAvatarAssetsConfig and consumed by the existing 8+ call sites without consumer-side changes. New URLs fail CI loud unless this schema is updated in the same PR.",
   "type": "object",
   "additionalProperties": false,
   "required": ["_meta", "explorers", "dogs"],

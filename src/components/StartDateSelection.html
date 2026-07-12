@@ -1,0 +1,343 @@
+<script>
+/**
+ * src/components/StartDateSelection.html
+ * Handles the rendering and logic for start date selection, including the custom window fine-tuner.
+ */
+
+function globalToggleCustomWindow() {
+  globalSetStartDate('custom');
+  // Capture the existing template content
+  const tunerHtml = window._getCustomWindowTunerHtml();
+
+  // Display in the standard Web App Modal
+  // Phase 51 PR-N11: migrated from the legacy modal-overlay to shared-modal
+  // system. Stable id `smc-mission-window-config` keeps re-opens idempotent
+  // and unlocks the 17+ -modal back+stack-badge affordance + focus trap +
+  // ESC LIFO for this 1 site.
+  globalShowSharedModal({
+    id: 'smc-mission-window-config',
+    icon: '🛰️',
+    title: 'MISSION WINDOW CONFIGURATION',
+    bodyHtml: tunerHtml
+  });
+
+  // Defer initialization to ensure modal DOM is ready for the sliders
+  setTimeout(() => globalUpdateCustomWindow(), 50);
+}
+window.globalToggleCustomWindow = globalToggleCustomWindow;
+
+function globalResetCustomWindow() {
+  const startSlider = document.getElementById('custom-start-slider');
+  const endSlider = document.getElementById('custom-end-slider');
+  if (startSlider) startSlider.value = 0;
+  if (endSlider) endSlider.value = 4;
+  globalUpdateCustomWindow();
+}
+window.globalResetCustomWindow = globalResetCustomWindow;
+
+function globalUpdateCustomWindow(movedHandle, triggerEl) {
+  // Scoped Selection: Prefer elements within the modal if active, else fallback to document
+  const root = (triggerEl ? triggerEl.closest('#modal-body') : null) || document.getElementById('modal-body') || document;
+
+  const startSlider = root.querySelector('#custom-start-slider');
+  const endSlider = root.querySelector('#custom-end-slider');
+  const viz = root.querySelector('#custom-timeline-viz');
+  if (!startSlider || !endSlider) return;
+
+  let startOff = parseInt(startSlider.value);
+  let endOff = parseInt(endSlider.value);
+
+  // Pro-level Collision Logic: Push handles to maintain a minimum 1h mission window
+  if (startOff >= endOff) {
+    if (movedHandle === 'start') {
+      endSlider.value = endOff = Math.min(72, startOff + 1);
+    } else {
+      startSlider.value = startOff = Math.max(0, endOff - 1);
+    }
+  }
+
+  const dur = Math.max(1, endOff - startOff);
+
+  // Sync to Global State for RPC use
+  window.customStartOffset = startOff;
+  window.customDurationHours = dur;
+  const nowTs = Math.floor(Date.now() / 1000);
+  window.customStartTs = nowTs + (startOff * 3600);
+
+  // Sync numeric inputs within the same scope
+  const startInput = root.querySelector('#custom-start-offset-in');
+  const durInput = root.querySelector('#custom-duration-hours-in');
+  if (startInput) startInput.value = startOff;
+  if (durInput) durInput.value = dur;
+
+  // Update UI Readouts
+  const durValEl = root.querySelector('#custom-dur-val');
+  if (durValEl) durValEl.innerText = dur + 'h';
+
+  const startDate = new Date((nowTs + (startOff * 3600)) * 1000);
+  const startDateFormatted = startDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }); // No change here
+  const endDate = new Date((nowTs + (endOff * 3600)) * 1000);
+
+  // 3.5. Dynamic Icon Selection Logic
+  const getDynamicIcon = (date, dayIcon) => {
+    const h = date.getHours();
+    if (h >= 7 && h < 19) return dayIcon; // 07:00 - 18:59 (Day)
+    if (h >= 5 && h < 7) return '🌅';      // 05:00 - 06:59 (Sunrise)
+    if (h >= 19 && h < 22) return '🌇';     // 19:00 - 21:59 (Sunset)
+    return '🌙';                          // Night
+  };
+
+  const startIcon = getDynamicIcon(startDate, '🚀');
+  const endIcon = getDynamicIcon(endDate, '🏁');
+
+  // Dynamic Glow Styles (Active vs Idle)
+  const activeGlow = 'filter: drop-shadow(0 0 8px var(--accent)) brightness(1.2); transform: translate(-50%, -50%) scale(1.1);';
+  const idleGlow = 'filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); transform: translate(-50%, -50%); opacity: 0.9;';
+
+  const startLabelEl = root.querySelector('#custom-start-label');
+  if (startLabelEl) {
+    const h = startDate.getHours();
+    const icon = (h >= 6 && h <= 20) ? '☀️' : '🌙';
+    startLabelEl.innerHTML = `<span style="font-size:14px; margin-right:6px;">${icon}</span>` + startDateFormatted;
+  }
+
+  const endLabelEl = root.querySelector('#custom-dur-label');
+  if (endLabelEl) {
+    endLabelEl.innerText = endDate.toLocaleString('en-GB', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // 4. Update Visual Timeline & Color Gradings
+  if (viz) {
+    const totalRange = 72; // Total hours shown in viz
+    const startPct = (startOff / totalRange) * 100;
+    const durPct = (dur / totalRange) * 100;
+
+    // 4.5. High-Resolution Atmospheric Gradient (73 stops for 72 hours)
+    const weather = lastApiResult?.weather;
+    const days = weather?.days || [];
+    const stops = [];
+
+    for (let i = 0; i <= 72; i++) {
+      const targetTs = nowTs + (i * 3600);
+      const targetDate = new Date(targetTs * 1000);
+      const segH = targetDate.getHours();
+
+      // Attempt to find actual solar data for this specific timestamp from mission results
+      const dayData = days.find(d => Math.abs(d.dt - targetTs) < 43200);
+
+      let color;
+      if (dayData && dayData.sunriseRaw && dayData.sunsetRaw) {
+        const twilight = 4500; // 1.25 hour transition buffer
+        if (targetTs >= dayData.sunriseRaw + twilight && targetTs <= dayData.sunsetRaw - twilight) color = SKY_PALETTE.DAY;
+        else if (Math.abs(targetTs - dayData.sunriseRaw) <= twilight || Math.abs(targetTs - dayData.sunsetRaw) <= twilight) color = SKY_PALETTE.TWILIGHT;
+        else color = SKY_PALETTE.NIGHT;
+      } else {
+        if (segH < 5 || segH > 21) color = SKY_PALETTE.NIGHT_STATIC;
+        else if ((segH >= 5 && segH < 8) || (segH >= 18 && segH <= 21)) color = SKY_PALETTE.TWILIGHT;
+        else color = SKY_PALETTE.DAY;
+      }
+      stops.push(`${color} ${(i / 72 * 100).toFixed(2)}%`);
+    }
+
+    // 5. Generate Overlays
+    let markersHtml = '';
+    for (let h = 1; h < totalRange; h++) {
+      const pct = (h / totalRange) * 100;
+      const targetDate = new Date((nowTs + h * 3600) * 1000);
+      if (targetDate.getHours() === 0) {
+        // Midnight Line (Day Change)
+        const dayLabel = targetDate
+        .toLocaleDateString('en-GB', { weekday: 'short' })
+        .toUpperCase();
+        markersHtml += `<div style="position:absolute; top:0; bottom:0; left:${pct}%; width:1px; background:${SKY_PALETTE.MIDNIGHT_LINE}; z-index:2;">` +
+                       `<span style="position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:7px; color:rgba(255,255,255,0.4); font-weight:900; white-space:nowrap;">${dayLabel}</span></div>`;
+      }
+    }
+
+    // Performance: Only update dynamic styles if structure exists
+    if (!viz.querySelector('#viz-highlight')) {
+      viz.innerHTML = markersHtml + `
+        <div id="viz-stars" class="viz-stars-layer"></div>
+        <div id="viz-highlight" style="position:absolute; top:0; height:100%; background:rgba(255,255,255,0.15); border:2px solid #fff; border-radius:14px; z-index:10; box-shadow:0 0 20px rgba(255,255,255,0.3); backdrop-filter:blur(2px); pointer-events:none;"></div>
+        <span id="viz-handle-start" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
+        <span id="viz-handle-end" style="position:absolute; top:50%; font-size:16px; z-index:50; pointer-events:none; line-height:1; display:inline-block; transition: transform 0.1s ease, filter 0.2s ease;"></span>
+        <span id="viz-delta-label" style="position:absolute; top:-20px; font-size:9px; font-weight:900; color:var(--sky-extract); white-space:nowrap; pointer-events:none; text-shadow:0 0 5px rgba(0,0,0,0.5);"></span>
+        <div class="custom-tooltip" style="width: 220px; bottom: 125%; text-transform:none; font-weight:normal; letter-spacing:normal;"><b>Mission Timeline</b><br>Visualizes the 72-hour forecast window. Colors represent Day, Twilight, and Night cycles for the chosen location.</div>
+      `;
+    }
+
+    // Update Atmosphere & Stars (Layered for independent animation)
+    const stars = `radial-gradient(1px 1px at 25% 35%, #fff 50%, transparent 100%), radial-gradient(1px 1px at 60% 65%, #fff 50%, transparent 100%), radial-gradient(1.5px 1.5px at 85% 20%, #fff 50%, transparent 100%)`;
+    const starsLayer = viz.querySelector('#viz-stars');
+    if (starsLayer) {
+      starsLayer.style.backgroundImage = stars;
+      starsLayer.style.backgroundSize = '200px 100%';
+    }
+    viz.style.backgroundImage = `linear-gradient(to right, ${stops.join(', ')})`;
+
+    const highlight = viz.querySelector('#viz-highlight');
+    highlight.style.left = startPct + '%';
+    highlight.style.width = durPct + '%';
+
+    const hStart = viz.querySelector('#viz-handle-start');
+    hStart.innerHTML = startIcon;
+    hStart.style.cssText = `position:absolute; left:${startPct}%; top:50%; font-size:12px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: filter 0.2s ease, transform 0.15s ease; ${movedHandle === 'start' ? activeGlow : idleGlow}`;
+
+    const hEnd = viz.querySelector('#viz-handle-end');
+    hEnd.innerHTML = endIcon;
+    hEnd.style.cssText = `position:absolute; left:${(startPct + durPct)}%; top:50%; font-size:12px; z-index:50; pointer-events:none; line-height:1; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; transition: filter 0.2s ease, transform 0.15s ease; ${movedHandle === 'end' ? activeGlow : idleGlow}`;
+
+    const delta = viz.querySelector('#viz-delta-label');
+    delta.style.left = (startPct + durPct) + '%';
+    delta.style.transform = 'translateX(-50%)';
+    delta.innerText = `+${dur}H`;
+  }
+}
+window.globalUpdateCustomWindow = globalUpdateCustomWindow;
+
+function globalFocusSlider(handle) {
+  const s = document.getElementById('custom-start-slider');
+  const e = document.getElementById('custom-end-slider');
+  if (!s || !e) return;
+
+  s.style.zIndex = (handle === 'start') ? "30" : "20";
+  e.style.zIndex = (handle === 'end') ? "30" : "20";
+}
+window.globalFocusSlider = globalFocusSlider;
+
+function globalRenderStartDateOptions() {
+  const optsContainer = document.getElementById('start-date-opts');
+  const selectContainer = document.getElementById('start-date-in');
+  if (!optsContainer || !selectContainer) return;
+
+  const options = window.MISSION_START_DATE_OPTIONS || [];
+  let currentValue = selectContainer.value || (options.length > 0 ? options[0].value : '0');
+
+  // Fallback to standard start date if the current value is set to 'custom' (since Manual is hidden)
+  if (currentValue === 'custom') {
+    currentValue = '0';
+    selectContainer.value = '0';
+  }
+
+  optsContainer.innerHTML = options.map(opt => `
+    <div class="option-opt ${opt.value === currentValue ? 'active' : ''}"
+         data-value="${opt.value}"
+         onclick="globalSetStartDate('${opt.value}')">
+      <span>${opt.icon}</span>${opt.label}
+    </div>
+  `).join('');
+
+  selectContainer.innerHTML = options.map(opt => `
+    <option value="${opt.value}">${opt.value}</option>
+  `).join('');
+
+  selectContainer.value = currentValue;
+}
+window.globalRenderStartDateOptions = globalRenderStartDateOptions;
+
+// Define the sync helper used by Component_DurationSelection to ensure label updates
+window._updateStartDateSummary = function() {
+  globalRenderStartDateOptions();
+};
+
+window._getCustomWindowTunerHtml = function() {
+  return `
+    <div style="margin-bottom: 30px; text-align: center;">
+       <div style="display: flex; justify-content: center; gap: 20px; background: rgba(0,0,0,0.25); padding: 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);">
+          <div style="text-align: left; flex: 1;">
+             <small style="display:block; font-size:7px; opacity:0.4; font-weight: 900; letter-spacing: 1px; margin-bottom:4px;">DEPLOY</small>
+             <div id="custom-start-label" style="font-weight: 800; font-size: 12px; color: #fff; font-family: 'Consolas', monospace;">--</div>
+          </div>
+          <div style="width: 1px; background: rgba(255,255,255,0.05);"></div>
+          <div style="text-align: center; flex: 0.8;">
+             <small style="display:block; font-size:7px; opacity:0.4; font-weight: 900; letter-spacing: 1px; margin-bottom:4px;">DURATION</small>
+             <div id="custom-dur-val" style="font-weight: 900; font-size: 16px; color: ${window.SKY_PALETTE.DURATION}; font-family: 'Consolas', monospace; text-shadow: 0 0 10px rgba(46, 204, 113, 0.3);">--</div>
+          </div>
+          <div style="width: 1px; background: rgba(255,255,255,0.05);"></div>
+          <div style="text-align: right; flex: 1;">
+             <small style="display:block; font-size:7px; opacity:0.4; font-weight: 900; letter-spacing: 1px; margin-bottom:4px;">EXTRACT</small>
+             <div id="custom-dur-label" style="font-weight: 800; font-size: 12px; color: #fff; font-family: 'Consolas', monospace;">--</div>
+          </div>
+       </div>
+    </div>
+    <div class="dual-range-container" style="position: relative; height: 88px; margin: 30px 0 45px 0; padding: 0;">
+      <!-- Navigation Markers Above Slider -->
+      <div style="position:absolute; top:8px; left:12px; font-size:9px; opacity:0.8; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--accent);"><span>🕒</span>NOW</div>
+      <div style="position:absolute; top:8px; left:33.3%; transform:translateX(-50%); font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌤️</span>+24H</div>
+      <div style="position:absolute; top:8px; left:66.6%; transform:translateX(-50%); font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌙</span>+48H</div>
+      <div style="position:absolute; top:8px; right:12px; font-size:9px; opacity:0.4; font-weight:900; letter-spacing: 1.2px; display:flex; flex-direction:column; align-items:center; gap:2px;"><span>🌌</span>+72H</div>
+
+      <div id="custom-timeline-viz" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="position: absolute; top: 48px; left: 26px; right: 26px; height: 32px; border-radius: 16px; background: #000; border: none; box-shadow: inset 0 2px 15px rgba(0,0,0,0.8); box-sizing: border-box; cursor: help; transition: all 0.3s ease;"></div>
+      <input type="range" id="custom-start-slider" min="0" max="72" step="1" value="${window.customStartOffset || 0}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('start', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('start')" ontouchstart="globalFocusSlider('start')" aria-label="Trip Start Offset in Hours">
+      <input type="range" id="custom-end-slider" min="0" max="72" step="1" value="${(window.customStartOffset || 0) + (window.customDurationHours || 4)}" class="dual-handle-slider" style="left:12px; width:calc(100% - 24px); top:48px;" oninput="globalUpdateCustomWindow('end', this)" onchange="globalUpdateCustomWindow()" onmousedown="globalFocusSlider('end')" ontouchstart="globalFocusSlider('end')" aria-label="Trip End Offset in Hours">
+    </div>
+    <div style="text-align: center; margin-top: 15px;">
+      <p style="font-size: 10px; color: #888; margin-bottom: 10px;">Drag handles or use numeric inputs for fine-tuning.</p>
+
+      <div style="display: flex; justify-content: space-between; gap: 10px;">
+        <button onclick="globalResetCustomWindow()" class="btn-secondary" style="flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #eee; font-weight: 800; border-radius: 10px;">↺ Reset Window</button>
+        <button onclick="globalSaveCustomWindowSettings()" class="btn-primary" style="flex: 2; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px;">✅ Save</button>
+      </div>
+    </div>
+  `;
+};
+
+// New function to apply the custom window settings to the local state
+function globalSaveCustomWindowSettings() {
+  console.log("> Trip Start Date Saving custom window settings.");
+  console.log(`> [CUSTOM_WINDOW] Custom Start Offset: ${window.customStartOffset}h, Custom Duration: ${window.customDurationHours}h`);
+  globalSetStartDate('custom'); // Ensure the main UI's hidden input is set to 'custom'
+  globalRenderStartDateOptions(); // Refresh Step 3 cards to show the saved custom values
+  console.log("> [CUSTOM_WINDOW] globalSetStartDate('custom') called.");
+  globalCloseTopmostModal();
+  console.log("> [CUSTOM_WINDOW] globalCloseTopmostModal() called.");
+  if (window.globalShowToast) {
+    globalShowToast("Custom mission window updated!", "success");
+    console.log("> [CUSTOM_WINDOW] Confirmation toast triggered.");
+  }
+}
+window.globalSaveCustomWindowSettings = globalSaveCustomWindowSettings;
+</script>
+
+<style>
+  .dual-handle-slider { -webkit-appearance:none; appearance:none; height:32px; position:absolute; background:transparent; pointer-events:none; outline:none; margin:0; padding:0; cursor: default; box-sizing: border-box; }
+  .dual-handle-slider::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:30px; height:30px; border-radius:50%; background: linear-gradient(145deg, #34495e, #1a2533); cursor:pointer; pointer-events:auto; border:4px solid var(--accent, #3498db); box-shadow:0 4px 15px rgba(0,0,0,0.8); position:relative; transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.2s; }
+  .dual-handle-slider::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 20px var(--accent, #3498db); }
+  .dual-handle-slider::-webkit-slider-thumb:active { transform: scale(1.1) translateY(-2px); }
+  .dual-handle-slider::-moz-range-thumb { width:30px; height:30px; border-radius:50%; background: linear-gradient(145deg, #34495e, #1a2533); cursor:pointer; border:4px solid var(--accent, #3498db); box-shadow:0 4px 15px rgba(0,0,0,0.8); pointer-events:auto; }
+  #custom-start-slider { z-index: 30; }
+  #custom-end-slider { z-index: 20; }
+  #custom-end-slider::-webkit-slider-thumb { border-color: var(--sky-extract, #2ecc71); }
+  #custom-end-slider::-moz-range-thumb { border-color: var(--sky-extract, #2ecc71); }
+  #custom-end-slider::-webkit-slider-thumb:hover { box-shadow: 0 0 15px var(--sky-extract, #2ecc71); }
+
+  #custom-timeline-viz:hover {
+    box-shadow: inset 0 2px 15px rgba(0,0,0,0.8), 0 0 15px rgba(52, 152, 219, 0.3);
+  }
+  .radar-scan {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 100px;
+    background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.12), transparent);
+    z-index: 5;
+    pointer-events: none;
+    animation: radar-sweep 2.5s infinite linear;
+  }
+  @keyframes radar-sweep {
+    0% { left: -100px; }
+    100% { left: 100%; }
+  }
+
+  .viz-stars-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    animation: viz-stars-twinkle 4s infinite ease-in-out;
+  }
+  @keyframes viz-stars-twinkle {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+  }
+</style>

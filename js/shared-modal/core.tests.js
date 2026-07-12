@@ -2,7 +2,7 @@
  * js/shared-modal/core.tests.js — Phase 51 PR-N3.
  * ─────────────────────────────────────────────────────────────────────────
  * Companion tests for js/shared-modal/core.mjs (the 5-function
- * shared-modal core extracted from Client_Modals.html). Required by
+ * shared-modal core extracted from src/controllers/ModalsController.html). Required by
  * the §9.3 "unit-test on extraction day" rule (codified in
  * scripts/audit-test-coverage.mjs) so the new module doesn't appear
  * as a MEDIUM-risk uncovered file in `npm run audit:test-coverage`.
@@ -27,7 +27,7 @@
  *
  * The tests deliberately exercise the EXPORT SURFACE so a `grep`-style
  * audit can confirm the canonical ESM module's public API matches
- * what Client_Modals.html's inline-fallback contract expected pre-PR-N3.
+ * what src/controllers/ModalsController.html's inline-fallback contract expected pre-PR-N3.
  */
 
 import test from 'node:test';

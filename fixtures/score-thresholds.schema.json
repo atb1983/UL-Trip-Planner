@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://tripdialed.app/schemas/score-thresholds.schema.json",
   "title": "Score thresholds",
-  "description": "Single source of truth for advisory / safety thresholds that gate every planner alert, weather tooltip, and safety-score penalty. Pinned to byte-for-byte parity with the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js; the Config.mjs mirror is RETIRED in Phase 6a §2.3 (see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break).",
+  "description": "Single source of truth for advisory / safety thresholds that gate every planner alert, weather tooltip, and safety-score penalty. Pinned to byte-for-byte parity with the pre-refactor APP_CONSTANTS.SCORE_THRESHOLDS hard-coded in Config.js; the src/utils/Config.mjs mirror is RETIRED in Phase 6a §2.3 (see ARCHITECTURE.md §1.0 + §2 + §11.1 + §15 audit history for the P-data break).",
   "type": "object",
   "additionalProperties": false,
   "required": [
