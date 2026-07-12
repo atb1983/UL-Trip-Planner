@@ -4,7 +4,7 @@
      because Component_Loader/Onboarding/Onboarding_Home are GAS-included into the
      main template and may render before any global stylesheet is
      available. */
-  #step-0 {
+  #dashboard {
     --db-card: rgba(15, 22, 36, 0.7);
     --db-card-glass: rgba(15, 22, 36, 0.55);
     --db-card-solid: hsl(210, 12%, 15%);
@@ -510,7 +510,7 @@
   }
 </style>
 
-<div id="step-0" class="setup-step" role="region" aria-labelledby="dashboard-title" style="position: relative;">
+<div id="dashboard" class="setup-step" data-step-index="0" role="region" aria-labelledby="dashboard-title" style="position: relative;">
   <!-- Buy Me a Coffee — subtle fixed corner badge -->
   <a href="https://buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="bmc-corner-btn"
     style="position: fixed; bottom: 18px; right: 18px; z-index: 9990; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-decoration: none; backdrop-filter: blur(6px); cursor: pointer; white-space: nowrap; user-select: none;"

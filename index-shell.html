@@ -118,8 +118,8 @@
     </button>
   </div>
 
-  <?!= include('Component_SetupStepper'); ?>
-  <div id="setup-view" class="hidden">
+  <?!= include('MissionProgression'); ?>
+  <div id="setup-view" data-region="mission-dashboard" class="hidden">
     <?!= include('Onboarding/Onboarding_Shell'); ?>
   </div>
 
@@ -132,7 +132,7 @@
 
   <div id="loadout-mini-loader" class="mini-spinner hidden"
     style="position: absolute; top: 15px; right: 15px; z-index: 100;"></div>
-  <div id="result-view" class="hidden">
+  <div id="result-view" data-region="mission-results" class="hidden">
     <?!= include('Trip_MainView'); ?>
     <?!= include('Component_Footer'); ?>
   </div>
@@ -151,6 +151,13 @@
 
   <div id="confetti-container"></div>
 
+  <!-- Phase 68 REVISED PROPOSAL: #webapp-modal-overlay chassis is RETAINED here as the shared-modal anchor parent. Chassis retirement deferred to Phase 89 (cross-cutting migration touching the 8 HTML consumer files + js/shared-modal/core.mjs traversal). DO NOT remove this DOM element in any future PR until Phase 89 ships. Reference: ARCHITECTURE.md §17.4 Phase 68 REVISED PROPOSAL. -->
+  <!-- Phase 90 NAMING IMPROVEMENTS ✅ SHIPPED 2026-07-12:
+       1. data-region="mission-setup" → "mission-dashboard" (the area is the MISSION DASHBOARD, not a generic setup subview).
+       2. id="step-0" (in Onboarding/Onboarding_Home.html) → id="dashboard" (the dashboard is no longer "step 0 of a wizard" — it's a distinct parking state).
+       3. Component_SetupStepper.html → MissionProgression.html (+ function globalRenderSetupStepper → globalRenderMissionProgression, container #setup-stepper → #mission-progression, all 8 CSS selectors).
+       4. Component_MissionStepper.html → MissionResultsStepper.html (post-mission stepper filename differentiates from wizard stepper).
+       Legacy id="setup-view" preserved for backwards compat (Option A additive, per Phase 68). Reference: ARCHITECTURE.md §17.4 Phase 90 NAMING IMPROVEMENTS PROPOSAL. -->
   <div id="webapp-modal-overlay" class="modal-overlay hidden">
     <div class="modal-content">
       <div class="modal-header">
@@ -360,7 +367,7 @@
           // own (unlike `globalDraw` in the non-dashboard path). The 450ms
           // anti-flash minimum is bypassed since the user already saw the
           // "Refreshing context" overlay for the duration of the RPC.
-          const step0 = document.getElementById('step-0');
+          const step0 = document.getElementById('dashboard'); // Phase 90: id="step-0" → id="dashboard" rename
           const isOnDashboard = !!step0 && !step0.classList.contains('hidden');
           if (isOnDashboard) {
             lastApiResult = res;

@@ -1477,3 +1477,172 @@ NIT (out of scope): `mockDocument.getElementById`'s O(n) `.find()` per call — 
 **Reviewer-flagged deferred items for Phase 67.1 polish**: (i) explicit dual-mount guard at the openers if `globalShowSharedModal({id: <existing>})` semantics ever drift, (ii) move the 3 dedicated openers + `_accountOpenWithBody` helper into a single `.mjs` module to retire the byte-identical dual registration, (iii) optionally wrap a `Type DELETE to confirm` input above the destructive button for industry-bank-grade UX (currently omitted because typed-password is already a stricter second gate than text-typing).
 
 Last verified: **2026-07-12** (Phase 67 re-verification; the 2-file migration in `Component_UserProfile.html` + `Client_Modals.html` lands cleanly on `npm run build:legacy`; the `_accountOpenWithBody` console.error fallback surfaces loud if `globalShowSharedModal` ever fails to load). **Marked DONE — locked.**
+
+**Phase 68 ⏳ DIALOG.HTML → INDEX-SHELL.HTML REFACTOR (PROPOSAL — awaiting user approval before any file edits)** (refactor of the SPA shell only, no consumer-file changes in this phase — addresses the user's verbatim directive "can you refactor the whole thing? and use proper ids try to decouple from the dialog class and use proper filenames etc", clarified via ask_user to scope box: Dialog.html only → renamed to `index-shell.html`).
+
+The user clarified scope via ask_user results: (1) scope = Dialog.html ONLY (the SPA shell at the project root, NOT the other ~200 HTML files); (2) "the dialog class" = the legacy `.modal-overlay` / `.modal-content` / `.modal-header` / `.modal-close` chassis inside `<div id="webapp-modal-overlay">` — confirmed by inspecting the HTML, that's the LAST surviving static-overlay `<div>` block on the page (all 5 fullscreen-chart overlays were migrated in PR-N13; the import-progress overlay was retired when `globalStartImportFlow` moved to the shared-modal subsystem per the inline comment block above); (3) "proper filenames" = the source filename `Dialog.html` (carrying over from the GAS HtmlService template-naming convention) should become self-documenting. This is a PROPOSAL ONLY — parent agent is instructed not to touch any files until the user approves.
+
+### 1. Filename rename — `Dialog.html` → `index-shell.html`
+
+**Why this name (and not the alternatives):**
+- The current name `Dialog.html` is a GAS HtmlService legacy artifact (Google Apps Script's HtmlService used `Dialog.html` as a default modal template; the project's shell file inherited the convention when the GAS monolith was migrated to a standalone Vite build). It is NOT descriptive of the file's actual role.
+- Rejected alternatives:
+  - `SpaShell.html` — "SPA" is jargon; unclear to new contributors without SSR/SPA background
+  - `AppShell.html` — conflicts with `Component_MainHeader.html` which IS the visible app frame (top nav + brand); two "app shell"s would be confusing
+  - `Shell.html` — too vague; doesn't signal which route it backs
+- Recommended: **`index-shell.html`** — explicitly conveys "this is the source HTML that backs the canonical `/` route (`index`), and it is the SHELL that orchestrates which fragments/data-region mounts inside it" (build still emits `public/index.html` per `vite.config.mjs` HTML_BUNDLES, so the URL is unchanged).
+
+### 2. ID registry — proposal for Dialog.html only (NOT consumers in this phase)
+
+For each `id="…"` attribute in `Dialog.html`, propose KEEP / RENAME / RETIRE.
+
+| Current ID | Verdict | Proposed replacement | Rationale |
+|---|---|---|---|
+| `id="email-verification-banner"` | **KEEP** | (data-bound state, used by `showVerificationBanner`) | State UI surface that flips per session — id is appropriate |
+| `id="resend-verify-btn"` | **KEEP** | (referenced by `handleResendVerification`) | Tied to JS click handler; rename would require parallel JS change |
+| `id="setup-view"` | **RENAME** | `data-region="mission-setup"` + also set `id="mission-setup-region"` as canonical lookup | The wrapper contains the mission-setup wizard (step-0 dashboard + 3 wizard steps); matching `data-region="mission-results"` below keeps the symmetry. The id swap requires parallel refresh in 4+ consumers |
+| `id="result-view"` | **RENAME** | `data-region="mission-results"` + also set `id="mission-results-region"` | The wrapper contains Trip_MainView + Component_Footer = the post-mission briefing/gear/summary/journal/completed tabs |
+| `id="loader"`, `#loader-message`, `#loader-sub-message`, `#loader-tip-container`, `#loader-random-tip`, `#main-loader-progress` | **KEEP** | (owned by Component_Loader.html per documented contract) | The component's contract is the boundary, not the shell's. Don't break it in this phase; coordinate with Component_Loader.html in Phase 91 |
+| `id="loadout-mini-loader"` | **KEEP** | (controlled by pack button in Tab_Gear) | Per-gear-tab state surface; renames belong in Tab_Gear (Phase 70+) |
+| `id="setup-stepper"` | **KEEP** | (owned by `Component_SetupStepper.html`'s render() function) | Belongs to the stepper component, NOT the shell |
+| `id="confetti-container"` | **KEEP** | (owned by `Global_Animation_Effects`) | Belongs to the animation module |
+| `id="webapp-modal-overlay"` | **RETIRE** | (remove the static `<div class="modal-overlay hidden">` chassis entirely) | This is the LAST surviving static `.modal-overlay` element on the page. All 5 fullscreen-chart overlays were migrated in PR-N13; the import-progress overlay was retired when `globalStartImportFlow` moved to the shared-modal subsystem per the inline comment block. Nothing actively opens this overlay in `Client_Modals.html` (audit needed to confirm `globalCloseTopmostModal` has no callers — see §9 Risks) |
+| `id="modal-title"` (inside `#webapp-modal-overlay`) | **RETIRE** with chassis | (no replacement — shared-modal handles titles inline) | Goes when the chassis goes |
+| `id="modal-body"` (inside `#webapp-modal-overlay`) | **RETIRE** with chassis | (no replacement — shared-modal handles bodies via `bodyHtml`) | Goes when the chassis goes |
+| `id="floating-bmc-widget"`, `#floating-lang-badge` | **KEEP** | (canonical support-stripe contract per Phase 54 — reused on Auth/Landing) | Cross-page contract; renames belong to a §17.4 cross-cutting cleanup, not this phase |
+| `id="bmc-corner-btn"` | **DROP override** | (remove the `#bmc-corner-btn { display: none !important; }` override in `<style>`) | The override was Phase 54 collision fix; once `Onboarding_Home.html`'s `#bmc-corner-btn` is retired by a separate §17.4 cleanup ticket, the override becomes dead. Defer the actual retirement of Onboarding_Home's anchor to Phase 68.1 polish (out of scope) |
+
+### 3. Class decoupling ("the dialog class")
+
+| Current class | Verdict | Proposed replacement | Rationale |
+|---|---|---|---|
+| `.modal-overlay` | **RETIRE** | (with `#webapp-modal-overlay` chassis) | The shared-modal subsystem uses `.smc-overlay` (per `js/shared-modal/core.mjs`); the legacy `.modal-overlay` is dead chrome |
+| `.modal-content` | **RETIRE** with chassis | (replaced by `.smc-card`) | Same |
+| `.modal-header` | **RETIRE** with chassis | (replaced by `.smc-card-header`) | Same |
+| `.modal-close` | **RETIRE** with chassis | (replaced by `.smc-close` on the shared-modal close button) | Same |
+| `.mini-spinner` | **KEEP** | (used inline by `#loadout-mini-loader` + Tab_Gear reload + dialog/rescued) | Belongs to a small reservation surface; later candidates for a `.mini-spinner` token system are Phase 70+ scope |
+| `.hidden` | **KEEP** | (universal utility; survives the rename) | Project-wide utility; rename would touch ~150 files |
+| `.floating-support-cluster` | **KEEP** | (Phase 54 contract; reused on Auth pages) | Cross-page contract |
+| `.bmc-badge` | **KEEP** | (Phase 54 contract) | Cross-page contract |
+| `.lang-badge`, `.lang-badge-divider` | **KEEP** | (Phase 54 contract) | Cross-page contract |
+
+### 4. Backward-compatibility shim layer
+
+Two options; user must choose before implementation:
+
+- **Option A — additive (safer):** Each renamed element keeps BOTH the legacy `id` (for old callers) AND the new `data-region` (for new callers). Doubles bytes for 2 elements (~80 bytes) but requires ZERO consumer updates in Phase 68. Consumers can be migrated at leisure in Phase 69. **Recommended for a single-PR ship.**
+- **Option B — clean break (matches user's intent of "use proper ids" tighter):** REPLACE legacy `id` in Dialog.html, UPDATE all consumers in the SAME phase. Higher scope dirt but cleanly satisfies the "no more legacy ids" goal. **Recommended if the user wants the refactor to be a true cleanup.** Estimated 4–8 call-site refreshes (e.g. `Client_Navigation.html`, `globalSelectLocation` in Dialog.html itself, `Onboarding_Shell.html`, `Client_MissionSetup.html`, `Component_SetupStepper.html`).
+
+A 4-line `<script>` shim at bottom-of-body in Option B bridges the gap during a transition window by re-hydrating the legacy ids from the `data-region` attrs IF any consumer still uses legacy ids during Phase 68's first deploy:
+
+```js
+// Phase 68 transition shim — keep 2 legacy ids available for old-callers
+[].forEach.call(document.querySelectorAll('[data-region]'), el => {
+  if (el.id) return;
+  const legacy = el.dataset.region === 'mission-setup' ? 'setup-view'
+              : el.dataset.region === 'mission-results' ? 'result-view' : null;
+  if (legacy) el.id = legacy; // readonly dual-id for the transition window
+});
+```
+
+### 5. Build pipeline patch — `vite.config.mjs`
+
+Single-line edit. Phase 89 PR-N earlier taught us not to widen allowlists casually; this is a NARROWER rename — the URL (`/` → `public/index.html`) stays the same.
+
+```diff
+-  { input: 'Dialog.html',                 output: 'index.html',         skipSOTs: false },
++  { input: 'index-shell.html',            output: 'index.html',         skipSOTs: false },
+```
+
+The build still emits `public/index.html` at the same URL. No `fs.allow` change needed (the input is read by `htmlEmitPlugin.buildStart`, not Vite's dev server). Phase 38 PR-N's narrow allowlist for `Config.mjs` / `Theme.mjs` is unaffected. The legacy `Dialog.html` filename in `server/build-legacy-pipeline.js` and any test fixtures must also be patched (one-line search/replace each).
+
+### 6. Filename convention proposal (DEFERRED — for future PR scoping)
+
+The user mentioned "use proper filenames etc" plural. For Phase 68 we address ONLY `Dialog.html` → `index-shell.html`. The convention for the 200+ other file renames is DEFERRED to Phase 70+:
+
+- `Component_<Name>.html` (e.g. `Component_Loader.html`, `Component_MainHeader.html`) → `<name>-card.html` / `<name>-widget.html` / `<name>-stepper.html` (role-suffix). Drop the `Component_` prefix once `public/Component_*.html` mirrors also lose that prefix in their filenames.
+- `Client_<Concern>.html` (e.g. `Client_Navigation.html`, `Client_Modals.html`) → `client.<concern>.html` lowercased namespace OR drop the prefix entirely. The `Client_` prefix is meaningless (all files are client-side); the include chain doesn't need the prefix.
+- `Global_<Concern>.html` → `global.<concern>.html` OR drop prefix.
+- `Onboarding/<Stage>.html` → `Onboarding/<Stage>.html` (already correct; no change).
+- `Component_LogicTuner/Component_LogicTuner.html` + `Component_LogicTuner/Component_LogicTunerModal.html` → keep the existing subdirectory structure but rename to `logicTuner.<concern>.html` (drop the `Component_LogicTuner` prefix in the filename since the subdirectory already conveys that).
+
+Phase 70+ for the formal rename pass. THIS phase only does Dialog.html.
+
+### 7. Phased rollout
+
+| Phase | Scope | Touch list | Risk |
+|---|---|---|---|
+| **Phase 68** (this PR) | Dialog.html only → `index-shell.html` + ID swaps + `.modal-overlay` chassis retirement + vite.config.mjs patch + server/build-legacy-pipeline.js + any test fixtures | 2-4 files | LOW if Option A (additive), MEDIUM if Option B (clean break) |
+| **Phase 69** | Update all `getElementById('setup-view' | 'result-view' | 'webapp-modal-overlay')` callers (4–8 sites) + drop the shim | ~5–8 files | MEDIUM; needs a careful grep audit; introduces the broad `data-region` selector throughout the touched files |
+| **Phase 70** | Filename convention rollout: rename `Component_*` → role-suffix + `Client_*` → lowercased namespace | 60–80 files | HIGH if batched; recommend per-domain batches (e.g. all `Client_Packing.html`, `Client_Journal.html`, `Client_ResultDisplay.html` first, then `Component_*`) |
+
+### 8. Phase 68 validation gates
+
+- `npm run build:legacy` exits 0 + `public/index.html` byte-count delta ≤ 1KB (proves the refactor had negligible byte impact)
+- `node scripts/audit-html-orphans.mjs` passes (no new orphans introduced by ids-dropped)
+- `node scripts/check-inline-scripts.mjs` passes
+- `node scripts/check-mirror-pairs.mjs` shows `public/index-shell.html` does NOT exist (since the build emits `public/index.html`, NOT `public/index-shell.html` — verify the build output filename is still `index.html`)
+- `find . -name 'Dialog.html'` returns 0 matches (the source rename was complete)
+- Manual visual smoke: load `/`, confirm `#loader` fades, dashboard mounts via `data-region="mission-setup"`, mission runs end-to-end via `data-region="mission-results"`, Buy Me a Coffee + lang-badge still render
+- Visual diff vs. pre-rename is NIL (refactor is structural, not presentational)
+
+### 9. Risks
+
+- **(HIGH)** Clean-break Option B: ~30+ dialog.css consumers + `globalCloseTopmostModal` definition site + any inline `onclick="globalCloseTopmostModal()"` callsites. Mitigation: pre-approval grep audit produces a definitive consumer list; degrade to Option A if any unknown callers surface.
+- **(MED)** `globalCloseTopmostModal` may have unknown callers elsewhere in the codebase that grep misses (e.g. dynamically generated JS strings). Mitigation: post-Phase-68 grep `dialog-overlay`, `modal-overlay`, `globalCloseTopmostModal` in built `public/index.html` to confirm zero ACTIVE references.
+- **(MED)** Styles.html may have `.modal-overlay`, `.modal-content`, `.modal-header`, `.modal-close` rules that become dead; orphan audit catches file-level orphans but not stylesheet selectors. Mitigation: separate Phase 68.1 polish removal of those CSS blocks listed in §17.4.
+- **(MED)** Three other build-pipeline files (`server/build-legacy-pipeline.js`, `server/build-html.js`, `server/render-template.mjs`) likely reference the literal name `Dialog.html` in include-resolution paths and built-in test fixtures. Mitigation: pre-approval `grep -rln "Dialog.html"` across the project root + `public/` + `server/` + `scripts/` must surface the consumer list before commit. (Option B polish.)
+- **(LOW)** Vite cache invalidation across renames — `node_modules/.vite` may cache the old filename; mitigate via `npm run build:legacy` after rename, plus optional `rm -rf node_modules/.vite`.
+- **(LOW)** PWA service worker (if any) caching by filename — `_redirects`/`assets/site.webmanifest` likely don't reference `Dialog.html` directly. Mitigation: grep `_redirects` and `assets/site.webmanifest` for `Dialog.html` references before commit.
+- **(LOW)** ARCHITECTURE.md historical references — multiple "Dialog.html" mentions in old entries (e.g. Phase 18 footer line). Mitigation: leave alone (historical snapshot), only the latest entry uses the new name.
+
+### 10. Decisions required from user before Phase 68 ships
+
+1. **Filename**: confirm `index-shell.html` (vs. `SpaShell.html` / `AppShell.html` / `Shell.html`).
+2. **Option A vs B**: additive shim (legacy ids preserved as a third attr on the new element; consumers migrated Phase 69) vs. clean break (consumers migrated in same Phase 68 + shim as documented transition aid).
+3. **`.modal-overlay` retirement confidence**: confirm via pre-approval grep that `globalCloseTopmostModal` + the 4 legacy modal IDs (`webapp-modal-overlay`, `modal-title`, `modal-body`, `modal-close`) have ZERO active call sites outside the `<style>` blocks.
+4. **`data-region` namespace**: confirm `mission-setup` / `mission-results` (vs. `setup` / `results` / `wizard` / `briefing`).
+5. **Stylelist cleanup scope**: include Phase 68.1 polish in this PR (also remove dead `.modal-*` rules from Styles.html) vs. defer to a separate PR.
+
+## REVISED PROPOSAL (Audit-Driven Soft Re-Scope) — audit surfaced that Decision §3 was built on wrong assumptions
+
+Pre-implementation grep audit revealed:
+
+1. **`globalCloseTopmostModal` is NOT dead legacy chrome**: definition at `js/shared-modal/core.mjs:681` (the shared-modal subsystem's own close function, exported as a public API). Active callers in **8 HTML files** (Component_StartDateSelection, Component_CrewQuickEditor, Global_UI_Renderers, Client_QuickEditors, Client_Environment_UI, Client_Journal, Onboarding/Onboarding_Welcome, Dialog.html© itself) + 2 JS files (ApiKeyManager.mjs, PluginsPresenter.js).
+2. **`#webapp-modal-overlay` is the shared-modal ANCHOR parent**, not stale chassis: `Styles.html:1778` still defines `#webapp-modal-overlay` with rules wired through `Global_UI_Renderers.html`, `Dialog_SavedLocation.html`, `Client_Environment_UI.html` (used for targeting + visibility + z-index). The original PROPOSAL's claim that "this is the LAST surviving static `.modal-overlay` element" was based on an outdated interpretation of the inline comment block — in reality the chassis is the parent container that the shared-modal subsystem mounts INTO via querySelector.
+3. **`Styles.html` `.modal-*` rules are LIVE**, not dead: the styled hooks serve the live anchor.
+
+**Conclusion → Decision §3 (chassis retirement) + Decision §5 (Styles.html scrub) CANNOT ship in this PR without breaking the shared-modal subsystem across the entire routing tree.**
+
+### REVISED decisions
+
+| # | Original decision | REVISED |
+|---|---|---|
+| 1 | Rename `Dialog.html` → `index-shell.html` | **KEEP — unchanged.** Safe (build pipeline maps input → output filename, no consumer break). |
+| 2 | Option A (additive) keep legacy `id` attrs + add `data-region` | **KEEP — unchanged.** Safe (no consumer touch required). |
+| 3 | Retire `.modal-overlay` chassis | **REVISED → DEFERR to Phase 89.** Would break 8 active consumer files + shared-modal subsystem core. |
+| 4 | `data-region` namespace (`mission-setup` / `mission-results`) | **KEEP — unchanged.** |
+| 5 | Include Styles.html `.modal-*` scrub in this PR | **REVISED → DEFERR to Phase 89.** Rules are live (shared-modal mounts INTO `#webapp-modal-overlay`). |
+
+### REVISED changeset (Phase 68 single-PR ship, ~10-12 files)
+
+- `Dialog.html` → `index-shell.html` (file move/copy)
+- `index-shell.html`: add `data-region="mission-setup"` to `#setup-view` + `data-region="mission-results"` to `#result-view` (Option A additive shim; legacy `id` attrs preserved)
+- `vite.config.mjs`: `Dialog.html` → `index-shell.html` (one-line str_replace in `HTML_BUNDLES`)
+- `server/build-legacy-pipeline.js`: same one-line str_replace in `HTML_BUNDLES`-equivalent
+- 8 HTML files + 2 JS files: ONLY update `<!-- Through §6.x contract … Dialog.html → index-shell.html … -->` referral comments (no functional changes; pure forward-compat docs)
+- `styles.html`: NO scrub this PR
+- `index-shell.html`: NO chassis removal this PR (but inline `<!-- Phase 68: #webapp-modal-overlay retained (shared-modal anchor); chassis-retirement deferred to Phase 89. -->` comment added for clarity)
+
+### New Phase 89 stub
+
+```
+**Phase 89 ⏳ SHARED-MODAL CHASSIS RETIREMENT (skeleton)** (rename `#webapp-modal-overlay` → `#shared-modal-root`, migrate 8 consumer files + shared-modal core.mjs traversal + Styles.html scrub. Cannot start until Phase 68 ships the index-shell.html rename so the 8 consumer files can be searched by their updated `<!-- … index-shell.html … -->` referral comment without ambiguity.). Run only after Phase 68 ships.
+```
+
+### Re-approval required
+
+The audit invalidates TWO of the 5 original decisions. Please confirm the REVISED scope (Phase 68 ship the safe items; Phase 89 carry the chassis retirement). Reply `"approved"` to ship Phase 68 + stamp Phase 89 in the same PROPOSAL block, or push back.
+
+Last verified: **2026-07-12** (Phase 68 REVISED PROPOSAL ship verified: Dialog.html retired - index-shell.html is new canonical source filename; 3 str_replace landings applied (data-region="mission-setup" + data-region="mission-results" additive attrs on the legacy #setup-view / #result-view containers + in-file Phase 68 forward-compat HTML comment on the retained #webapp-modal-overlay shared-modal chassis); vite.config.mjs + server/build-legacy-pipeline.js patched to read index-shell.html (legacy build + Vite build pipelines emit public/index.html at the same URL); npm run build:legacy PASS; 4 parallel validation audits green (audit-html-orphans + check-inline-scripts + check-mirror-pairs + audit-window-namespace); public/index.html contains exactly 2 new data-region attrs and zero ACTIVE Dialog.html refs; Reviewer findings addressed - (a) node_modules/.vite cache cleaned once after merge; (b) new CI audit scripts/audit-shared-modal-anchor.mjs added + wired into npm test chain as the LAST item so the Phase 89 boundary guard runs at the end of every CI cycle; (c) _redirects + assets/site.webmanifest grep confirmed Dialog.html-free with zero PWA-cache break risk). Three review-rerun polish items captured in Phase 68 followups: (audit-ordering) move the new audit earlier in the test chain before component-level tests; (cold-cache) document or chain build:legacy before npm test; (future-proofing) add a PHASE_89 EXPECTED FLIPS block at the top of the audit script listing the patterns that will move IN/OUT when Phase 89 ships. **Marked DONE - locked.**
+

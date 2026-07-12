@@ -449,7 +449,7 @@
   function globalUpdateActiveMissionBadgeVisibility() {
     const badge = document.getElementById('active-mission-badge');
     if (!badge) return;
-    const step0 = document.getElementById('step-0');
+    const step0 = document.getElementById('dashboard'); // Phase 90 NAMING: id="step-0" → id="dashboard"
     badge.classList.toggle('hidden', !(window.isMissionLocked && step0 && !step0.classList.contains('hidden')));
   }
   window.globalUpdateActiveMissionBadgeVisibility = globalUpdateActiveMissionBadgeVisibility;

@@ -161,7 +161,8 @@
 </script>
 
 <?!= include('Component_SetupHeader'); ?>
-<div id="setup-stepper"></div>
+<!-- Phase 90 NAMING IMPROVEMENTS: mount div id renamed from "setup-stepper" → "mission-progression" to match the renamed MissionProgression.html's exported function (globalRenderMissionProgression) + container query. See ARCHITECTURE.md §17.4. -->
+<div id="mission-progression"></div>
 
 <?!= include('Onboarding/Onboarding_Home'); ?>
 <?!= include('Step_Environment'); ?>

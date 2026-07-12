@@ -652,7 +652,7 @@ function build() {
   console.log('🔨 Building HTML files...\n');
 
   const bundles = [
-    { input: 'Dialog.html', output: 'index.html' },
+    { input: 'index-shell.html', output: 'index.html' },
     { input: 'Landing.html', output: 'landing.html', skipNutritionConfig: true }, // marketing — no Nutrition/WeatherGearService consumers
     { input: 'Client_Modals.html', output: 'modals.html' },
     { input: 'Client_Environment_UI.html', output: 'environment.html' },
