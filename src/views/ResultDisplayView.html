@@ -145,7 +145,10 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     // the dark-frame gap the user reported — the loader fade-out is now
     // the sole visual motion.
     resultView.classList.remove('hidden');
-    document.getElementById('setup-view').classList.add('hidden');	if (typeof globalHideLoader === 'function') {
+    const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
+    if (!hasNewDashboard) {
+      document.getElementById('setup-view').classList.add('hidden');
+    }	if (typeof globalHideLoader === 'function') {
 		// globalHideLoader now always waits two animation frames before
 		// beginning its fade — the result-view is fully painted by the time
 		// the loader starts dimming, so the user never sees a blank frame.

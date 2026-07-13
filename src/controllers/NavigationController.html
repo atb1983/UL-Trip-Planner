@@ -93,6 +93,30 @@ function globalSwitchMainTab(tabId) {
   _syncStepperUI(tabId);
   _syncBottomNavUI(tabId);
 
+  // Sync Sidebar Trip Nav
+  document.querySelectorAll('#db-sidebar-nav-trip .db-sidebar-nav-item').forEach(item => {
+    item.classList.toggle('active', item.id === `sidebar-trip-${tabId}`);
+  });
+
+  // Sync Dashboard Header Text if nested
+  const titleEl = document.getElementById('dashboard-title');
+  const subEl = document.getElementById('dashboard-subtext');
+  if (titleEl && window.lastApiResult) {
+    titleEl.innerText = (window.lastApiResult.activity || window.lastApiResult.cityInput || 'Active Trip').toUpperCase();
+    titleEl.removeAttribute('data-i18n');
+  }
+  if (subEl) {
+    const tabLabels = {
+      briefing: 'Trip Briefing & Sit-Rep',
+      gear: 'Gear Checklist & Packing Progress',
+      summary: 'Trip Summary & Analytics',
+      journal: 'Trip Journal & Daily Notes',
+      completed: 'Trip Completed & Done'
+    };
+    subEl.innerText = tabLabels[tabId] || 'Trip View';
+    subEl.removeAttribute('data-i18n');
+  }
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 window.globalSwitchMainTab = globalSwitchMainTab;
