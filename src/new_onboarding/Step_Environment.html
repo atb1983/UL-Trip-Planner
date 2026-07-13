@@ -27,7 +27,7 @@
           </div>
           <div id="forecast-opts" class="option-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
             <div id="forecast-source-live-opt" class="option-opt active" data-value="live" data-plugin-id="plugin_weather" title="Visible because the Weather plugin is enabled." onclick="globalSetForecastSource('live')"
-                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               📡 Live Data
               <!-- Phase 119 PR-N — forecast plugin badge rebuilt as a small
                    icon + compact-name button. Clicking opens Preferences →
@@ -46,7 +46,7 @@
               </button>
             </div>
             <div id="forecast-source-mock-opt" class="option-opt" data-value="mock" data-plugin-id="plugin_mock" title="Visible because the Mock plugin is enabled." onclick="globalSetForecastSource('mock')"
-                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               🧪 Mock Simulator
               <button type="button" class="forecast-plugin-badge" data-plugin-id="plugin_mock" aria-label="Configure Mock in Preferences"
                       onclick="event.stopPropagation(); window.globalHandlePluginBadgeClick && window.globalHandlePluginBadgeClick(event, 'plugin_mock');"
@@ -206,11 +206,11 @@
           <div id="adventure-team-row" style="display: flex; gap: 10px; align-items: center;">
             <div id="dog-opts" class="option-grid" style="flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0;">
               <div class="option-opt active has-tooltip" id="dog-no-btn" onclick="globalSetDogComing(false)"
-                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
                 <span id="solo-btn-icon" style="font-size: 14px;">👤</span> Solo
               </div>
               <div class="option-opt has-tooltip" id="dog-yes-btn" onclick="globalSetDogComing(true)"
-                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
                 <span id="team-btn-icon" style="font-size: 14px;">👥</span> Team
               </div>
             </div>
@@ -402,8 +402,8 @@
     // plugin_mock). Show the button only if its plugin is enabled. If ALL
     // buttons are hidden, hide the entire parent Forecast Source section so
     // the user doesn't see an empty "Forecast Source" label with no options.
-    // The `[data-plugin-short="WTH"]` / `[data-plugin-short="MCK"]` badge
-    // inside each button tells the user WHY the option is visible (e.g.
+    // The `[data-plugin-id="plugin_weather"]` / `[data-plugin-id="plugin_mock"]`
+    // badge inside each button tells the user WHY the option is visible (e.g.
     // visible because Weather is enabled). Per-button `title` also explains.
     // The plugin IDs are the canonical localStorage keys (plugin_weather,
     // plugin_mock) so a future plugin added to the Forecast Source family
@@ -632,9 +632,53 @@
   //
   // The Preferences modal renders the Integrations panel asynchronously
   // (it fetches tiers + API keys via loadContent() inside getMarkup()),
-  // so we schedule the scroll + flash on a 700ms timeout — same envelope
-  // the Preferences tab-switch uses. If the modal is already open we
-  // skip the open call and just land on the tile.
+  // so we schedule the scroll + flash via a polling helper — covers (a)
+  // first-time open (the modal mount + async fetch), (b) modal already
+  // open in a different tab (tab switch is a data-attribute write but the
+  // tile may be hidden by display:none CSS rules under the wrong tab),
+  // and (c) the modal is mid-soft-refresh from a tier switch (.pref-root
+  // is atomically replaced, destroying the old tile for ~30-80ms). The
+  // polling ceiling is 480ms (8 attempts × 60ms) which covers all three
+  // cases without leaving the user staring at a dead click.
+  function _scrollAndFlashPluginTile(pluginId) {
+    const tile = document.querySelector('[data-plugin-card="' + pluginId + '"]');
+    if (!tile) return;
+    // Tab gate: if the modal is already mounted in a different tab, force
+    // it to 'plugins' first so the tile is actually visible (the CSS rule
+    // hides .pref-section[!=#sec-plugins] when active-tab != plugins).
+    // The data-attribute write is synchronous; no further wait needed.
+    const prefRoot = document.querySelector('[data-pref-root]');
+    if (prefRoot && prefRoot.getAttribute('data-active-tab') !== 'plugins') {
+      prefRoot.setAttribute('data-active-tab', 'plugins');
+    }
+    tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Restart the animation cleanly (in case a previous flash is still
+    // running for this tile — add+offsetWidth-read+remove trick forces a
+    // reflow so the keyframe restarts on the new add).
+    tile.classList.remove('plugin-jump-flash');
+    void tile.offsetWidth;
+    tile.classList.add('plugin-jump-flash');
+    // Race-safe remove (per code-reviewer round-3): if the user
+    // double-clicks the badge, the FIRST click's 2s remove setTimeout
+    // would still fire mid-SECOND-flash and clip the second pulse. Store
+    // the timeout ID on the tile's dataset so we can clearTimeout before
+    // adding the new class. Capped cleanup on success removes the dataset
+    // key so it doesn't accumulate between unrelated tiles.
+    if (tile.dataset.jumpFlashTimeout) {
+      clearTimeout(parseInt(tile.dataset.jumpFlashTimeout, 10));
+    }
+    const newId = setTimeout(() => {
+      tile.classList.remove('plugin-jump-flash');
+      delete tile.dataset.jumpFlashTimeout;
+    }, 2000);
+    tile.dataset.jumpFlashTimeout = String(newId);
+  }
+  function _waitForPluginTile(pluginId, attemptsLeft, cb) {
+    const tile = document.querySelector('[data-plugin-card="' + pluginId + '"]');
+    if (tile) return cb(tile);
+    if (attemptsLeft <= 0) return;
+    setTimeout(() => _waitForPluginTile(pluginId, attemptsLeft - 1, cb), 80);
+  }
   window.globalHandlePluginBadgeClick = function(e, pluginId) {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     if (!pluginId) return;
@@ -644,36 +688,26 @@
     const bareId = pluginId.indexOf('plugin_') === 0 ? pluginId.slice('plugin_'.length) : pluginId;
     const prefsAlreadyOpen = !!document.getElementById('smc-preferences');
     if (typeof window.globalOpenPreferencesModal === 'function') {
-      if (prefsAlreadyOpen) {
-        // Modal already mounted — just flip to the Integrations tab and
-        // stay on the tile. The tab switch is a data-attribute write so
-        // it's synchronous; we still need a beat for the [data-plugin-card]
-        // tile to be in the DOM (it was rendered on first open).
+      if (!prefsAlreadyOpen) {
+        // First-time open — Preferences renders content asynchronously
+        // (Promise.all of tiers + apiKeys inside loadContent). The 480ms
+        // polling ceiling covers the cache-warm local path; for slow
+        // first-paint the user sees the modal then a delayed scroll/flash.
+        window.globalOpenPreferencesModal('plugins');
+      } else {
+        // Modal already mounted — flip to the Integrations tab synchronously.
         const prefRoot = document.querySelector('[data-pref-root]');
         if (prefRoot) prefRoot.setAttribute('data-active-tab', 'plugins');
-        setTimeout(() => {
-          const tile = document.querySelector('[data-plugin-card="' + bareId + '"]');
-          if (!tile) return;
-          tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          tile.classList.add('plugin-jump-flash');
-          setTimeout(() => tile.classList.remove('plugin-jump-flash'), 2000);
-        }, 80);
-      } else {
-        // First-time open — Preferences renders content via
-        // Promise.all (tiers + apiKeys). 700ms is a safe envelope for
-        // local + cache-warm server; for very slow first-paint it might
-        // miss, but the worst case is no scroll (the flash class would
-        // attach on the next re-render, which the tier switcher already
-        // protects against via the loadContent().then() hook).
-        window.globalOpenPreferencesModal('plugins');
-        setTimeout(() => {
-          const tile = document.querySelector('[data-plugin-card="' + bareId + '"]');
-          if (!tile) return;
-          tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          tile.classList.add('plugin-jump-flash');
-          setTimeout(() => tile.classList.remove('plugin-jump-flash'), 2000);
-        }, 700);
       }
+      // Polling helper handles all 3 cases (first-open async + already-open
+      // tab-switch + tier-soft-refresh destroy/recreate). 12 × 80ms = 960ms
+      // ceiling — matches the tier-switch readiness envelope used inside
+      // Preferences.html itself, so the wizard feels consistent with its
+      // own modal. Slow-3G cold paths can stretch past 1s but the worst
+      // UX outcome is a no-op (the user just sees the modal); they can
+      // re-click the in-wizard badge from inside the prefs dialog if
+      // they need to land the tile after a slow first paint.
+      _waitForPluginTile(bareId, 12, () => _scrollAndFlashPluginTile(bareId));
     }
   };
 
@@ -683,6 +717,29 @@
   // imperatively; we deliberately avoid re-rendering the option grid
   // because that would blow away the Forecast Source selection state
   // (the active class on the option-opt).
+  //
+  // Length-budget safety (per code-reviewer round-2): if a future
+  // plugin ships without a shortLabel AND its full label is too long
+  // to fit inline (a 9px badge inside a flex option button on a
+  // narrow viewport can clip text past ~14 chars), fall back to the
+  // first whitespace-delimited word. This is cheaper than asking
+  // every future plugin author to remember the shortLabel contract.
+  //
+  // DORMANT NOTE: the current 2 entries (weather='Detailed Forecast'
+  // 16 chars, mock='Scenario Mocking' 17 chars) both have explicit
+  // shortLabel so this fallback's `length > 14` branch is never
+  // reached. Kept as forward-defense for pluginList entries that ship
+  // without opt-in.
+  function _shortLabelForBadge(p) {
+    if (p.shortLabel) return p.shortLabel;
+    if (!p.label) return p.id;
+    if (p.label.length <= 14) return p.label;
+    // Length-budget fallback — first word only. "Scenario Mocking"
+    // collapses to "Scenario"; "Live Weather Forecast" → "Live".
+    // If the first word is itself too long, take its first 10 chars.
+    const firstWord = p.label.split(/\s+/)[0] || p.label;
+    return firstWord.length <= 12 ? firstWord : firstWord.slice(0, 10);
+  }
   window.globalRefreshPluginBadges = function() {
     const catalog = (typeof window.globalGetPluginCatalog === 'function')
       ? window.globalGetPluginCatalog()
@@ -699,7 +756,7 @@
       const iconEl = btn.querySelector('.badge-icon');
       const nameEl = btn.querySelector('.badge-name');
       if (iconEl) iconEl.textContent = entry.icon;
-      const displayName = entry.shortLabel || entry.label;
+      const displayName = _shortLabelForBadge(entry);
       if (nameEl) nameEl.textContent = displayName;
       btn.setAttribute('aria-label', 'Configure ' + displayName + ' in Preferences');
       btn.setAttribute('title', 'Click to configure ' + displayName + ' in Preferences');
@@ -955,6 +1012,48 @@
     window.globalUpdateWizardSummary();
   };
 
+  // ── Phase 119 PR-N — keyboard focus visibility for plugin badges ──
+  // UA default focus rings on small <button class="forecast-plugin-badge">
+  // elements are pale-blue and blend into the cyan/yellow gradient
+  // backgrounds. Explicit :focus-visible keeps WCAG 2.4.7 compliant
+  // AND keeps the visual identity of each badge — the ring color
+  // matches the badge's own accent (cyan for Weather, yellow for Mock)
+  // via currentColor inheritance. Skipping this would force keyboard
+  // users to TAB through indistinct outlines and miss the affordance.
+  // The selector targets the class only (no need to repeat per-plugin)
+  // so a 3rd forecast plugin (e.g. plugin_combined) gets it for free.
+  // The block sits inside the same <script> the badge markup renders
+  // from, so the inline <style> tag here is scoped to this file only.
+</script>
+<style>
+  .forecast-plugin-badge:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+    filter: brightness(1.2);
+  }
+  .forecast-plugin-badge:focus:not(:focus-visible) {
+    /* Suppress the ring on click-focus so mouse users see a clean state. */
+    outline: none;
+  }
+  /* iOS Safari / emoji-font ligature fix (code-reviewer round-3 → round-4 → round-5 trim):
+     Emoji glyphs render against the OS emoji font (iOS Safari's Apple
+     Color Emoji, Chrome's Noto Color Emoji) which ignores the parent's
+     font-size by design. Forcing font-size: inherit on the emoji span
+     (.badge-icon only) keeps it on the badge's 9px baseline so the 🌤️ /
+     🧪 doesn't descender-clip or vertical-misalign with the .badge-name
+     text. color: inherit is best-effort — iOS Safari renders Apple Color
+     Emoji glyphs in its native full-color palette and may ignore the
+     inherit on some versions (a tint via filter: drop-shadow() would be
+     reliable cross-platform, deferred until a light theme exists). The
+     plain text span (.badge-name) inherits font-size/color/line-height
+     by cascade — no explicit override needed. */
+  .forecast-plugin-badge .badge-icon {
+    font-size: inherit;
+    color: inherit;
+    line-height: inherit;
+  }
+</style>
+<script>
   // Run initial plugin controls sync after DOM loads
   setTimeout(() => {
     window.globalSyncPluginControlsInWizard();

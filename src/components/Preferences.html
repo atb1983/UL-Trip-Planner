@@ -1306,6 +1306,27 @@
           }
           .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
           .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+
+          /* Phase 119 PR-N — plugin-jump-flash. Trip Designer plugin badges
+             (src/new_onboarding/Step_Environment.html) jump to the matching
+             plugin tile via globalHandlePluginBadgeClick(), which adds
+             .plugin-jump-flash to [data-plugin-card="..."] for 2s. The
+             cyan ring matches the global accent (#06b6d4) so the highlight
+             reads as the same UI affordance regardless of which plugin
+             surface launched it. The flash is bright at frame 1 (clear
+             "found it" signal) and decays to nothing by frame 100% so
+             it doesn't overwrite the tile's natural :hover rest state.
+             We deliberately target box-shadow + border-color (NOT
+             background-color) so Pro-locked / key-missing tiles keep
+             their dashed-border + yellow tint signals during the flash. */
+          @keyframes plugin-jump-flash {
+            0%   { box-shadow: 0 0 0 0px rgba(6, 182, 212, 0); border-color: rgba(6, 182, 212, 0.6); }
+            20%  { box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.4); border-color: #06b6d4; }
+            100% { box-shadow: 0 0 0 0px rgba(6, 182, 212, 0); border-color: rgba(255,255,255,0.08); }
+          }
+          .plugin-jump-flash {
+            animation: plugin-jump-flash 2s ease-out 1;
+          }
         </style>
       `;
     }
