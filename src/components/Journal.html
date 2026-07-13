@@ -1,28 +1,3 @@
-<!-- Phase 109 PR-N 6.1: Journal welcome state.
-     Shown when the journal is empty (no entries yet). Gives first-time
-     users clear guidance on what the journal is for + 3 example prompts
-     to lower the activation barrier. -->
-<div id="journal-welcome" class="journal-welcome" style="text-align: center; padding: 40px 24px; max-width: 520px; margin: 24px auto; background: linear-gradient(135deg, rgba(52,152,219,0.06) 0%, rgba(46,204,113,0.04) 100%); border: 1px solid rgba(52,152,219,0.18); border-radius: 14px;">
-<!-- Phase 109 PR-N 6.2: Auto-save indicator.
-     Small pill in the top-right of the journal. JS updates the .state-*
-     class + text content. Default state is "Saved" so users see a
-     non-anxious state on first load. -->
-<div id="journal-autosave" class="journal-autosave state-saved" role="status" aria-live="polite" style="position: absolute; top: 8px; right: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; border-radius: 12px; background: rgba(46,204,113,0.12); border: 1px solid rgba(46,204,113,0.35); color: #2ecc71; z-index: 5;">
-  <span class="autosave-dot" aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 6px rgba(46,204,113,0.6);"></span>
-  <span class="autosave-text" data-i18n="journal.autosave.saved">Saved</span>
-</div>
-<style>
-  .journal-autosave.state-saving { background: rgba(243,156,18,0.12); border-color: rgba(243,156,18,0.4); color: #f39c12; }
-  .journal-autosave.state-saving .autosave-dot { background: #f39c12; box-shadow: 0 0 6px rgba(243,156,18,0.6); animation: pulse-dot 1s infinite; }
-  .journal-autosave.state-unsaved { background: rgba(231,76,60,0.12); border-color: rgba(231,76,60,0.4); color: #e74c3c; }
-  .journal-autosave.state-unsaved .autosave-dot { background: #e74c3c; box-shadow: 0 0 6px rgba(231,76,60,0.6); }
-  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-</style>
-
-  <div style="font-size: 48px; margin-bottom: 12px;" aria-hidden="true">📓</div>
-  <h3 style="margin: 0 0 20px 0; font-size: 18px; font-weight: 800; color: rgba(255,255,255,0.9);" data-i18n="journal.welcomeTitle">Your trail journal</h3>
-  <button onclick="globalFocusJournalEntry()" class="btn btn-primary" style="font-size: 13px; padding: 10px 20px;" data-i18n="journal.startWriting">Start writing</button>
-</div>
 
 <style>
   /* Journal Specific UI */
@@ -245,20 +220,7 @@
   .journal-group.collapsed .journal-group-content { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 </style>
 
-<!-- Phase 109 PR-N 6.3: Journal export button.
-     Calls globalExportJournal() in Client_Onboarding.html, which
-     downloads the user's entries as a markdown file (date + body,
-     separated by ---). The companion option to the trip-level
-     export from the Summary tab. -->
-<div style="margin: 20px 0; text-align: center;">
-  <button id="btn-journal-export" onclick="window.globalExportJournal && window.globalExportJournal()" class="has-tooltip"
-    style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 12px; font-weight: 700; padding: 10px 20px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0.5px; transition: all 0.2s ease;"
-    onmouseover="this.style.background='rgba(52,152,219,0.15)'; this.style.borderColor='rgba(52,152,219,0.4)';"
-    onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)';"
-    title="Export your journal entries as Markdown" data-i18n-title="journal.export.ariaLabel" aria-label="Export journal entries" data-i18n-aria-label="journal.export.ariaLabel">
-    <span aria-hidden="true">📥</span> <span data-i18n="journal.export.cta">EXPORT JOURNAL</span>
-  </button>
-</div>
+
 <script>
 /* Phase 109 PR-N 6.2 (round 5): Wire #journal-autosave.
    - Input listener in capture phase immediately flips to 'saving' on any
