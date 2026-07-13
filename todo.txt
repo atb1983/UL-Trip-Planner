@@ -19,6 +19,8 @@ backup copys of the mongodb? or how can we make sure our CICD is correct?
 
  have a retro theme like pixelated 
 
+can you take a look to the mockup of the welcome pages "scenario_welcome_inline_mockup_1783930181463.png" can you make the onboarding_welcome look a bit more like the mockup? the color schme of the mockup is not correct. let´s keep using the current app´s color scheme. givem your suggestions before continue  
+
 
 landing page: need a pass to remove the donation wrdoing  and 
 If Trip Dialed Helps You Plan Better Adventures…
