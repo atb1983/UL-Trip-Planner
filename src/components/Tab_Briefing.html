@@ -1,4 +1,17 @@
 <div id="view-briefing-tab" class="result-tab-content">
+    <!-- Phase 109 PR-N 3.6: Briefing skeleton/loading state.
+         Shown while globalUpdateMission() is awaiting the server
+         response. The 5 skeleton cards match the typical briefing
+         layout (insight + weather + trends + pitch + sky) so the
+         layout doesn't shift when the real content arrives. JS removes
+         this block (id="briefing-skeleton") once the real data lands. -->
+    <div id="briefing-skeleton" class="briefing-skeleton" aria-hidden="true" aria-label="Loading briefing">
+      <div class="briefing-skeleton-card"></div>
+      <div class="briefing-skeleton-card"></div>
+      <div class="briefing-skeleton-card"></div>
+      <div class="briefing-skeleton-card"></div>
+      <div class="briefing-skeleton-card"></div>
+    </div>
   <div id="out-status"></div>
 
   <!-- Stale Data Refresh Notice for Briefing Tab -->
@@ -17,4 +30,27 @@
   <button class="btn-primary next-step-btn" id="btn-check-gear" onclick="globalSwitchMainTab('gear')">
     🎒 CHECK YOUR GEAR →
   </button>
+
+<!-- Phase 109 PR-N 3.7: Sticky CTA bar on the briefing tab.
+       The previous CTA was buried at the bottom of the briefing — on
+       mobile users had to scroll past 5+ cards to find it. The sticky
+       bar mirrors the same btn-check-gear so users can advance to
+       Gear without scrolling. -->
+<div id="briefing-sticky-cta" class="briefing-sticky-cta" style="position: sticky; bottom: 0; left: 0; right: 0; z-index: 50; padding: 12px 16px; background: linear-gradient(180deg, rgba(15,23,42,0) 0%, rgba(15,23,42,0.85) 30%, rgba(15,23,42,0.95) 100%); backdrop-filter: blur(12px); display: flex; justify-content: center; pointer-events: none;">
+  <button class="btn-check-gear btn btn-primary" onclick="globalSwitchMainTab('gear')" style="pointer-events: auto; min-width: 240px; padding: 14px 24px; font-size: 14px; font-weight: 800; letter-spacing: 0.8px; box-shadow: 0 8px 24px rgba(52,152,219,0.35);" data-i18n="briefing.checkGear">
+    🎒 CHECK YOUR GEAR →
+  </button>
+</div>
+
+<!-- Phase 109 PR-N cross-cutting: empty + error state affordances.
+     Shown when the briefing payload is empty or the server call fails. -->
+<div id="briefing-empty" class="briefing-empty hidden" style="text-align: center; padding: 60px 20px; color: rgba(255,255,255,0.5); font-size: 14px;">
+  <div style="font-size: 36px; margin-bottom: 12px;" aria-hidden="true">📭</div>
+  <div data-i18n="briefing.empty">No briefing data yet — fill in your trip details to generate one.</div>
+</div>
+<div id="briefing-error" class="briefing-error hidden" style="text-align: center; padding: 40px 20px; color: #e74c3c; font-size: 14px; background: rgba(231,76,60,0.08); border: 1px solid rgba(231,76,60,0.25); border-radius: 12px; margin: 20px 0;">
+  <div style="font-size: 32px; margin-bottom: 8px;" aria-hidden="true">⚠️</div>
+  <div data-i18n="briefing.error" style="margin-bottom: 12px;">Couldn't load briefing. Check your connection and try again.</div>
+  <button onclick="globalRetryBriefing()" class="btn btn-secondary" style="font-size: 12px; padding: 8px 16px;" data-i18n="briefing.retry">Retry</button>
+</div>
 </div>

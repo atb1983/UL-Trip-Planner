@@ -301,6 +301,40 @@ for (const file of allFiles) {
     return `import('${newRelPath}')`;
   });
 
+  // E. Phase 112 PR-N: propagate folder renames into path.join(...) arg lists.
+  // The earlier pass B handles single-quoted-token references like 'Auth/Login.html'
+  // (slash-prefixed) but does NOT match comma-separated args like
+  // 'Auth', 'Login.html' (no slash, just a comma between them). That gap
+  // caused the login-screens regression: server.js had
+  //   fs.readFileSync(path.join(__dirname, '..', 'Auth', 'Login.html'), 'utf8')
+  // and pass B's regex (?<!<prefix>)Auth\\/(with trailing-slash required)
+  // did not match 'Auth' as a standalone quoted segment, so the rename
+  // to 'src/auth' never propagated to server.js. /login.html returned 500.
+  //
+  // Fix: for each folder rename in FILE_MAP, find every path.join(...) call
+  // and substitute any standalone quoted token equal to the old folder name
+  // with the new path as a single quoted token (path.join collapses internal
+  // '/' boundaries, so 'src/auth' joins cleanly).
+  //
+  // What this does NOT handle (deferred):
+  //   - Variable references like `const old = 'Auth'; path.join(__dirname, '..', old, ...)`
+  //     (out of scope — audit-server-routes.mjs catches these at runtime via
+  //     existsSync assertion if the result path is wrong).
+  //   - Path tokens longer than just the folder name (e.g. 'Auth/' + 'Login' inside
+  //     a single quoted string). Pass B handles those.
+  for (const [src, dest] of Object.entries(FILE_MAP)) {
+    if (!['Auth', 'Onboarding', 'Component_LogicTuner'].includes(src)) continue;
+    if (typeof dest !== 'string') continue;
+    const oldSeg = src;
+    const newSeg = dest; // e.g. 'src/auth'
+    const pathJoinCallRegex = /path\.join\(([^)]*)\)/g;
+    const oldTokenRegex = new RegExp(`(['"])(${escapeRegex(oldSeg)})\\1`, 'g');
+    newContent = newContent.replace(pathJoinCallRegex, (match, argList) => {
+      const rewritten = argList.replace(oldTokenRegex, (m, q) => `${q}${newSeg}${q}`);
+      return `path.join(${rewritten})`;
+    });
+  }
+
   if (newContent !== content) {
     fs.writeFileSync(file, newContent, 'utf8');
   }

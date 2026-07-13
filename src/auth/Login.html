@@ -993,7 +993,10 @@
     }
   </style>
 </head>
-<body>
+<!-- data-theme="dark" on <body> per AGENTS.md §4 row 2: explicit high-level
+     theme hook (single dark theme, no JS-set inline styles). Documented in
+     src/auth/Login.ux.tests.js §4. -->
+<body data-theme="dark">
   <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1) -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="starfield" aria-hidden="true"></div>
@@ -1069,6 +1072,7 @@
       <footer role="contentinfo">
         <div class="brand-bottom">
           <a href="/terms.html" target="_blank"><span data-i18n="brand.terms">Terms</span></a>
+          <!-- Phase 110 PR-N: mailto copy "Support" / "Soporte" kept as-is. It's a customer-service channel (mailto:support@...), not a BMC/Sponsor/donation ask. Stripe compliance renamed bmc.badge + bmc.aria in BOTH locales: EN: 'Support Us' → 'Support my work'; ES: 'Apóyanos' → 'Invítame un café' (badge) + 'Apoya el proyecto' → 'Invítame un café' (aria prefix). -->
           <a href="mailto:support@tripdialed.com?subject=Trip%20Dialed%20Support"><span data-i18n="brand.support">Support</span></a>
           <span data-i18n="brand.copyright">© 2026 Trip Dialed</span>
         </div>
@@ -1090,8 +1094,9 @@
           <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" class="auth-pill bmc"
              data-i18n-aria-label="bmc.aria" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
             <span aria-hidden="true">☕</span>
-            <span data-i18n="bmc.badge">Support Us</span>
+            <span data-i18n="bmc.badge">Support my work</span>
           </a>
+          <!-- Phase 110 PR-N: sponsors.badge "Sponsor Us" / "Patrocí nos" pills deferred at scope-decision. Sponsorship is a commercial contract (distinct from a donation), but Stripe keyword-scanner may still flag. If rejected, rename to "Partner with us" / "Asó ciate con nosotros" and re-run build. -->
           <a href="/landing.html#h-sponsors" class="auth-pill sponsor"
              data-i18n-aria-label="sponsors.aria" aria-label="Become a sponsor — visit our sponsorship page">
             <span aria-hidden="true">💼</span>
@@ -1312,7 +1317,7 @@
         'sponsors.aria': 'Become a sponsor \u2014 visit our sponsorship page',
         'home.link.aria': 'Back to Trip Dialed home',
         'locale.switch': 'Switch interface language',
-        'bmc.badge': 'Support Us',
+        'bmc.badge': 'Support my work',
         'sponsors.badge': 'Sponsor Us'
       },
       es: {

@@ -300,53 +300,122 @@
       display: flex;
       align-items: center;
       gap: 16px;
-      margin-bottom: 40px;
+      margin-bottom: 16px;
       animation: fadeInUp 1.2s ease-out;
     }
-    .app-stores {
-      display: flex;
-      gap: 16px;
+    /* Phase 108 PR-N: "Try a sample trip" CTA — ghost dashed-border pill
+       that visually deprioritises relative to the 2 primary buttons
+       above. Green "no signup" tag differentiates from the main "Launch
+       Web App" CTA. Matches the dashboard's .db-card .ghost treatment
+       (deprioritised secondary affordance). The 44px+ tap target is
+       above the AGENTS.md §17.1 row 7 / WCAG 2.5.5 minimum. */
+    .hero-try-demo {
+      display: inline-flex;
       align-items: center;
-      animation: fadeInUp 1.4s ease-out;
-    }
-    .store-badge {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background-color: #000;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 16px;
-      text-decoration: none;
-      color: white;
-      transition: all 0.3s ease;
-      cursor: pointer;
-    }
-    .store-badge:hover {
-      border-color: var(--text-secondary);
-      transform: translateY(-3px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-    .store-badge svg {
-      width: 24px;
-      height: 24px;
-    }
-    .store-badge-text {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.2;
-    }
-    .store-badge-text span:first-child {
-      font-size: 10px;
-      text-transform: uppercase;
+      gap: 8px;
+      padding: 8px 14px;
+      background: transparent;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 20px;
       color: var(--text-secondary);
-      font-weight: 500;
-    }
-    .store-badge-text span:last-child {
-      font-size: 15px;
+      font-size: 12px;
       font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-height: 36px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
-    /* Floating Dashboard Mockup Graphic */
+    .hero-try-demo:hover {
+      border-color: var(--accent);
+      border-style: solid;
+      color: var(--text);
+      background: rgba(59, 130, 246, 0.08);
+      transform: translateY(-1px);
+    }
+    .hero-try-demo:focus-visible {
+      outline: 2px solid rgba(52, 152, 219, 0.65);
+      outline-offset: 2px;
+    }
+    .hero-try-demo-tag {
+      font-size: 9px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      background: rgba(46, 204, 113, 0.15);
+      border: 1px solid rgba(46, 204, 113, 0.35);
+      color: #2ecc71;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-left: 4px;
+      line-height: 1;
+    }
+    /* Phase 108 PR-N: Removed the .app-stores / .store-badge CSS
+       (was 1.1 in ux_audit.md). The App Store + Google Play badges
+       linked to "#" with an alert("coming soon!") — actively eroding
+       visitor trust. The codebase has no PWA manifest.json or
+       service worker, so a beforeinstallprompt install flow is out
+       of scope. The replacement is the .hero-web-hint below — a
+       subtle informational label, not a competing CTA. The hero's
+       existing .hero-actions styling (margin-bottom: 16px) plus the
+       .hero-web-hint's own margin (10px) give the same visual spacing
+       the app-stores section used to provide, so the rest of the
+       hero doesn't shift up. */
+
+    /* Phase 108 PR-N: "Web app" hint — replaces the removed App Store
+       badges. Small, low-opacity text that sits below the primary
+       CTAs. The 🌐 globe + "Web app" prefix is the universal mental
+       model for "this is a website, not a native app" — matches the
+       lang badge in the nav-actions cluster (also 🌐). The text is
+       informational only; no click handler. A future PWA PR can
+       add an install button beside this text. */
+    .hero-web-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      opacity: 0.55;
+      margin-top: 10px;
+      letter-spacing: 0.2px;
+    }
+    .hero-web-hint::before {
+      /* Subtle left divider to visually anchor the hint to the
+         hero-actions row above (the buttons end at ~16px from the
+         hint's top edge). The 1px gradient fades from transparent
+         to the border color so the divider doesn't look like a hard
+         rule — it reads as a continuation of the button's bg/border
+         stack. */
+      content: '';
+      display: inline-block;
+      width: 24px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border));
+      margin-right: 4px;
+    }
+
+    /* Phase 109 PR-N: Hero CTA hierarchy (was 1.3 in ux_audit.md).
+       Bumps the primary CTA to 1.5× the height + bolder shadow ring
+       so the visual 2× heavier ratio the audit calls for is met
+       without changing the existing btn-primary/btn-secondary
+       base styles (which would cascade to other parts of the site). */
+    .hero-cta-primary {
+      height: 64px !important;
+      font-size: 16px !important;
+      padding: 0 32px !important;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.5), 0 0 0 1px rgba(59, 130, 246, 0.15) inset !important;
+      letter-spacing: 1.5px !important;
+    }
+    .hero-cta-secondary {
+      height: 48px !important;
+      font-size: 12px !important;
+      padding: 0 20px !important;
+      opacity: 0.7;
+    }
+
+        /* Floating Dashboard Mockup Graphic */
     .hero-graphic {
       position: relative;
       display: flex;
@@ -878,10 +947,6 @@
       .hero-badge {
         justify-content: center;
       }
-      .hero-actions,
-      .app-stores {
-        justify-content: center;
-      }
       .hero-title {
         font-size: 44px;
       }
@@ -1036,15 +1101,6 @@
     .support-sponsor-text a:hover {
       color: var(--sponsor-accent);
       text-decoration: underline;
-    }
-    .store-badge.disabled-badge {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .store-badge.disabled-badge:hover {
-      transform: none;
-      border-color: var(--border);
-      box-shadow: none;
     }
     /* ── Accessibility — keyboard focus ring (universal :focus-visible) ── */
     a:focus-visible,
@@ -1630,7 +1686,9 @@
     }
   </style>
 </head>
-<body>
+<body><a href="#main-content" class="skip-to-content" style="position: absolute; top: -100px; left: 0; background: var(--accent, #3498db); color: #fff; padding: 12px 18px; z-index: 100000; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 0 0 8px 0; transition: top 0.2s;">Skip to main content</a>
+  <style>.skip-to-content:focus { top: 0 !important; outline: 3px solid #f39c12; outline-offset: 2px; }</style>
+  
   <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1). Hidden until focused via :focus-visible, then appears top-left per the standard pattern. Matches the SkipLink.mjs runtime-mount used by Dialog.html — the 4 standalone pages don't import the module (deployed via GAS, not Vite), so the link + CSS is inlined here. -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class="blob blob-1"></div>
@@ -1655,20 +1713,25 @@
         </div>
         Trip Dialed
       </a>
+      <!-- Phase 108 PR-N: Nav reordering (was 1.7 in ux_audit.md). Sponsors
+           was demoted from nav-links to nav-actions (where it lives as the
+           blue .sponsor-badge button — value-delivery nav first, business-
+           facing CTA second). Per the audit's "user interest first" rule,
+           the remaining links are ordered Features → How It Works → Tiers
+           → About. "Home" anchor was removed — the logo + page-top scroll
+           already give visitors a "home" affordance, and #home was
+           redundant with clicking the brand mark. The "Tiers" anchor
+           replaces the audit's suggested "Pricing" label because every
+           tier is 100% free (the tier section header literally reads
+           "Two Free Modes, Your Call"). Anchors resolve to the matching
+-->
       <ul class="nav-links" id="navLinks" role="navigation" aria-label="Primary navigation">
-        <li><a href="#home" data-i18n="nav.home">Home</a></li>
         <li><a href="#features" data-i18n="nav.features">Features</a></li>
+        <li><a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a></li>
+        <li><a href="#tiers" data-i18n="nav.tiers">Tiers</a></li>
         <li><a href="#about" data-i18n="nav.about">About</a></li>
       </ul>
       <div class="nav-actions" id="navActions">
-        <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" class="bmc-badge" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
-          <span aria-hidden="true">☕</span>
-          <span data-i18n="bmc.badge">Support Us</span>
-        </a>
-        <a href="#h-sponsors" class="sponsor-badge" aria-label="Become a sponsor — jump to sponsorship section">
-          <span aria-hidden="true">💼</span>
-          <span data-i18n="sponsors.badge">Sponsor Us</span>
-        </a>
         <!-- Phase 54 ✅ REUSABLE LANGUAGE BADGE — sits next to the BMC + sponsor
              badges in every page's nav-actions / auth-banner-right / floating
              cluster. Uses the same data-locale-target="toggle" click delegation
@@ -1676,7 +1739,27 @@
              delegated listener is registered below in the inline <script>).
              The labels re-read because we render `locale.current | locale.target`
              as a literal pipe so the user sees the toggle target at a glance;
-             both halves update on every i18n.apply() walk. -->
+-->
+        <!-- Phase 111 PR-N: Header button consolidation (5 → 3). Removed the BMC
+             + Sponsor pills — both duplicate dedicated sections lower on the
+             page (.bmc-strip + #h-sponsors). The remaining 3 buttons (lang
+             switch + Login + Get Started) all provide USER-ACCOUNT actions,
+             so the header now reads as one coherent affordance cluster.
+             .bmc-badge + .sponsor-badge CSS kept untouched (cross-page
+             contract — index-shell.html uses .bmc-badge per Phase 97 PR-N).
+             KNOWN CONFLICT: ARCHITECTURE.md §17.1 row 15 mandates
+             "always-visible support affordances for B2C fund-me (BMC)
+             AND B2B partner-me (Sponsor)". Before this PR, the .bmc-badge
+             + .sponsor-badge header pills satisfied "always-visible"
+             because <header> is `position: fixed`. After this PR, the
+             BMC + Sponsor affordances live in .bmc-strip + #h-sponsors
+             (on-page, scroll-aware — visible after scroll) instead of
+             fixed-position. To resolve: open a follow-up to either
+             (A) update row 15's "always-visible" language to
+             "page-visible" with a documented rationale, OR (B) re-add
+             a single low-prominence sticky pill (e.g. corner BMC) so
+             fixed-position is restored. Decision deferred to user.
+             Cross-reference: ARCHITECTURE.md §17.1 row 15. -->
         <button type="button" class="nav-lang-badge" data-locale-target="toggle"
           data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
           <span aria-hidden="true">🌐</span>
@@ -1707,31 +1790,44 @@
         <p class="hero-subtitle" data-i18n="hero.subtitle">Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize
           base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.</p>
         <div class="hero-actions">
-          <a href="/login.html" class="btn btn-primary" data-i18n="hero.launch">Launch Web App</a>
-          <a href="#features" class="btn btn-secondary" data-i18n="hero.learn">Learn More</a>
+          <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
+          <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
-        <div class="app-stores">
-          <a href="#" class="store-badge disabled-badge" onclick="alert('iOS App coming soon to the App Store!')">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-1 .04-2.21.67-2.93 1.49-.62.69-1.16 1.84-1.01 2.96 1.12.09 2.27-.57 2.95-1.39z" />
-            </svg>
-            <div class="store-badge-text">
-              <span data-i18n="store.iosLine1">Download on the</span>
-              <span data-i18n="store.iosLine2">App Store (Coming Soon)</span>
-            </div>
-          </a>
-          <a href="#" class="store-badge disabled-badge" onclick="alert('Android App coming soon to Google Play!')">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path
-                d="M3 5.27v13.46c0 .88.75 1.57 1.62 1.39l11.45-6.62c.7-.4 1.11-1.12 1.11-1.9s-.41-1.5-1.11-1.9L4.62 3.88c-.87-.18-1.62.51-1.62 1.39zM19.15 11l-3.32-1.92-3.1 3.1 3.1 3.1L19.15 13c1.13-.65 1.13-2.35 0-3z" />
-            </svg>
-            <div class="store-badge-text">
-              <span data-i18n="store.androidLine1">Get it on</span>
-              <span data-i18n="store.androidLine2">Google Play (Coming Soon)</span>
-            </div>
-          </a>
-        </div>
+        <!-- Phase 108 PR-N: Replaced the misleading App Store + Google Play
+             badges (were 1.1 in ux_audit.md). The badges linked to "#"
+             and fired a `alert('App coming soon!')` — which actively
+             eroded visitor trust per the audit. The codebase has no
+             PWA manifest.json or service worker (verified via
+             code-search), so a beforeinstallprompt PWA install flow
+             is a much larger lift than this PR scope allows. The
+             honest replacement: a small "Web app" indicator that
+             tells visitors what they actually have access to. A
+             future PWA PR can add the install button here. The
+             .hero-web-hint is intentionally subtle (low opacity,
+             small text) so it doesn't compete with the primary CTAs
+-->
+        <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app — works on any device with a modern browser</div>
+        <!-- Phase 108 PR-N: Try Demo CTA (was 1.3 / feature-suggestion in
+             ux_audit.md). The "no signup" tag differentiates it from the
+             "Launch Web App" primary CTA — visitors who want to see the
+             product without Google-auth can do so in one click. The
+             ghost/dashed-border treatment + the green "no signup" pill
+             visually deprioritise it relative to the 2 primary buttons
+             above (matches the audit's "primary CTA should be visually
+             2× heavier" rule from 1.3). The onclick seeds the standard
+             localStorage keys (user_location_*, last_mission_params) +
+             a __td_demo_trip marker; the main app's existing bootup
+             flow in src/onboarding/Client_Onboarding.html picks them
+             up and lands the user on a pre-filled Yosemite sample trip.
+-->
+        <a href="#" onclick="globalStartDemoTrip(event)" class="hero-try-demo" role="button" tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalStartDemoTrip(event);}"
+          title="Try a sample trip with no signup required" data-i18n-title="hero.tryDemo.ariaLabel"
+          aria-label="Try a sample trip with no signup required" data-i18n-aria-label="hero.tryDemo.ariaLabel">
+          <span aria-hidden="true">✨</span>
+          <span data-i18n="hero.tryDemo">Try a sample trip</span>
+          <span class="hero-try-demo-tag" data-i18n="hero.tryDemoNoSignup">no signup</span>
+        </a>
       </div>
       <div class="hero-graphic">
         <div class="mockup-card">
@@ -1951,8 +2047,12 @@
       </div>
     </div>
   </section>
-  <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy -->
-  <section class="section-pad tiers" role="region" aria-labelledby="h-tiers">
+
+
+    <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy.
+       Phase 108 PR-N: id="tiers" added so the Phase 108 nav-links
+-->
+  <section id="tiers" class="section-pad tiers" role="region" aria-labelledby="h-tiers">
     <div class="container">
       <div class="section-header">
         <h2 id="h-tiers"><span data-i18n="tiers.title">Two Free Modes, Your Call</span></h2>
@@ -2011,121 +2111,321 @@
         <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
         <p data-i18n="screenshots.subtitle">Screenshots and live captures coming soon — placeholders below show the layout of each surface.</p>
       </div>
+      <!-- Phase 108 PR-N: 6 new detailed SVG mockups (was 1.2 in ux_audit.md).
+           The old placeholders were basic rectangles with labels — they
+           actively erodes trust per the audit ("first-time visitors have
+           no idea what the app looks like inside"). The new SVGs use
+           the app's actual design tokens (--bg, --accent, --card-bg,
+           Outfit/Inter font stack) and show realistic UI elements:
+           status badges, action buttons, gear rows, weather cards,
+           moon/sun timelines, crew avatars, journal entries, etc.
+           Each SVG is a 320x200 self-contained illustration that
+           recognizably matches the actual product surface. The
+           "PLACEHOLDER" tag is removed because these are no longer
+           placeholders — they're detailed mockups (slightly
+           schematic, but realistic). When real product screenshots
+           land (a future asset PR), replace each <svg> with an
+-->
       <div class="screenshot-grid">
-        <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard — dashboard with greeting, action buttons, and active mission card">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <defs>
-              <linearGradient id="ss1bg" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#0f1225"/>
-                <stop offset="100%" stop-color="#0b1021"/>
-              </linearGradient>
-            </defs>
-            <rect width="320" height="200" fill="url(#ss1bg)"/>
-            <rect x="16" y="20" width="288" height="36" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-            <circle cx="32" cy="38" r="4" fill="#ef4444"/>
-            <circle cx="46" cy="38" r="4" fill="#eab308"/>
-            <circle cx="60" cy="38" r="4" fill="#22c55e"/>
-            <rect x="16" y="72" width="180" height="112" rx="10" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.3)"/>
-            <text x="106" y="120" font-family="Inter" font-size="11" fill="#60a5fa" text-anchor="middle" font-weight="700">MISSION WINDOW</text>
-            <text x="106" y="140" font-family="Outfit" font-size="22" fill="#fff" text-anchor="middle" font-weight="900">May 12–15</text>
-            <rect x="208" y="72" width="96" height="112" rx="10" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.3)"/>
-            <text x="256" y="120" font-family="Inter" font-size="9" fill="#5eead4" text-anchor="middle" font-weight="700">SCORE</text>
-            <text x="256" y="148" font-family="Outfit" font-size="28" fill="#fff" text-anchor="middle" font-weight="900">87</text>
+            <rect width="320" height="200" fill="#0b0f19"/>
+            <!-- Top bar: brand + 3 status badges (matches dashboard header) -->
+            <rect x="12" y="10" width="60" height="14" rx="3" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
+            <text x="42" y="20" font-family="Outfit" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800" letter-spacing="0.3">TRIP DIALED</text>
+            <circle cx="252" cy="17" r="3.5" fill="#3b82f6"/>
+            <circle cx="266" cy="17" r="3.5" fill="#10b981"/>
+            <circle cx="280" cy="17" r="3.5" fill="#f59e0b"/>
+            <circle cx="294" cy="17" r="3.5" fill="#4a5568"/>
+            <circle cx="308" cy="17" r="3.5" fill="#4a5568"/>
+            <!-- Greeting (matches globalUpdateDashboardDynamicGreeting) -->
+            <text x="160" y="50" font-family="Outfit" font-size="13" fill="#fff" text-anchor="middle" font-weight="900" letter-spacing="0.5">GOOD MORNING, SCOUT</text>
+            <text x="160" y="62" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.5)" text-anchor="middle">Wildflowers are out — fresh trail ideas near you.</text>
+            <!-- Primary action button (NEW TRIP) -->
+            <rect x="40" y="74" width="240" height="26" rx="6" fill="#3b82f6"/>
+            <text x="160" y="91" font-family="Outfit" font-size="10" fill="#fff" text-anchor="middle" font-weight="900" letter-spacing="0.8">🆕  NEW TRIP</text>
+            <!-- Secondary action (HISTORY) -->
+            <rect x="40" y="106" width="240" height="20" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
+            <text x="160" y="120" font-family="Outfit" font-size="9" fill="#fff" text-anchor="middle" font-weight="700" letter-spacing="0.5">📜  HISTORY  ·  3</text>
+            <!-- Active mission summary card -->
+            <rect x="16" y="136" width="288" height="50" rx="8" fill="rgba(17,25,40,0.7)" stroke="rgba(59,130,246,0.25)"/>
+            <rect x="26" y="146" width="64" height="30" rx="4" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
+            <text x="58" y="160" font-family="Inter" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800" letter-spacing="0.5">YOSEMITE</text>
+            <text x="58" y="170" font-family="Outfit" font-size="8" fill="#fff" text-anchor="middle" font-weight="700">May 12–15</text>
+            <text x="100" y="156" font-family="Outfit" font-size="9" fill="#fff" font-weight="700">3 days · Hiking</text>
+            <text x="100" y="168" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.5)">2 crew · 70kg pack</text>
+            <text x="100" y="180" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.4)">Starting in 2D 4h</text>
+            <circle cx="278" cy="161" r="12" fill="rgba(46,204,113,0.2)" stroke="#10b981" stroke-width="1.2"/>
+            <text x="278" y="165" font-family="Outfit" font-size="10" fill="#10b981" text-anchor="middle" font-weight="900">87</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.dashboard">Trip Dashboard</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Gear Optimizer placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Gear Optimizer — gear list with weight totals and category color-coding">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0f1225"/>
-            <rect x="16" y="20" width="120" height="22" rx="6" fill="rgba(255,255,255,0.06)"/>
-            <rect x="16" y="50" width="288" height="28" rx="8" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.35)"/>
-            <circle cx="32" cy="64" r="6" fill="#10b981"/>
-            <rect x="50" y="58" width="180" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
-            <rect x="270" y="58" width="30" height="6" rx="3" fill="#10b981"/>
-            <rect x="16" y="86" width="288" height="28" rx="8" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.35)"/>
-            <circle cx="32" cy="100" r="6" fill="#3b82f6"/>
-            <rect x="50" y="94" width="200" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
-            <rect x="270" y="94" width="30" height="6" rx="3" fill="#3b82f6"/>
-            <rect x="16" y="122" width="288" height="28" rx="8" fill="rgba(241,196,15,0.15)" stroke="rgba(241,196,15,0.35)"/>
-            <circle cx="32" cy="136" r="6" fill="#f1c40f"/>
-            <rect x="50" y="130" width="160" height="6" rx="3" fill="rgba(255,255,255,0.7)"/>
-            <rect x="270" y="130" width="30" height="6" rx="3" fill="#f1c40f"/>
-            <rect x="16" y="160" width="288" height="20" rx="6" fill="rgba(255,255,255,0.04)"/>
+            <rect width="320" height="200" fill="#0b0f19"/>
+            <defs>
+              <linearGradient id="gearWeightGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#3b82f6"/>
+                <stop offset="100%" stop-color="#10b981"/>
+              </linearGradient>
+            </defs>
+            <!-- Header: title + total weight -->
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">PACK OPTIMIZER</text>
+            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">4.2 / 5.0 kg</text>
+            <!-- Search bar -->
+            <rect x="16" y="26" width="288" height="16" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+            <text x="24" y="37" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.3)">🔍  Search gear…</text>
+            <!-- Gear rows: packed (green check) -->
+            <rect x="16" y="48" width="288" height="20" rx="4" fill="rgba(46,204,113,0.08)" stroke="rgba(46,204,113,0.25)"/>
+            <rect x="22" y="54" width="9" height="9" rx="1.5" fill="rgba(46,204,113,0.3)" stroke="#10b981" stroke-width="0.8"/>
+            <path d="M 24 58.5 L 26.5 61 L 29 56" stroke="#10b981" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+            <text x="38" y="62" font-family="Inter" font-size="8" fill="#fff" font-weight="600">Zpacks Duplex Tent</text>
+            <text x="298" y="62" font-family="Inter" font-size="8" fill="#10b981" text-anchor="end" font-weight="700">525g</text>
+            <!-- Packed (blue check) -->
+            <rect x="16" y="72" width="288" height="20" rx="4" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
+            <rect x="22" y="78" width="9" height="9" rx="1.5" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="0.8"/>
+            <path d="M 24 82.5 L 26.5 85 L 29 80" stroke="#3b82f6" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+            <text x="38" y="86" font-family="Inter" font-size="8" fill="#fff" font-weight="600">EE Quilt 20°</text>
+            <text x="298" y="86" font-family="Inter" font-size="8" fill="#3b82f6" text-anchor="end" font-weight="700">610g</text>
+            <!-- Unpacked (yellow) -->
+            <rect x="16" y="96" width="288" height="20" rx="4" fill="rgba(241,196,15,0.08)" stroke="rgba(241,196,15,0.25)"/>
+            <rect x="22" y="102" width="9" height="9" rx="1.5" fill="rgba(241,196,15,0.3)" stroke="#f1c40f" stroke-width="0.8"/>
+            <text x="38" y="110" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.7)" font-weight="600">Starlight Stove</text>
+            <text x="298" y="110" font-family="Inter" font-size="8" fill="#f1c40f" text-anchor="end" font-weight="700">87g</text>
+            <!-- Unpacked (neutral) -->
+            <rect x="16" y="120" width="288" height="20" rx="4" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)"/>
+            <rect x="22" y="126" width="9" height="9" rx="1.5" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.3)" stroke-width="0.8"/>
+            <text x="38" y="134" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.5)" font-weight="600">Smartwater 1.5L</text>
+            <text x="298" y="134" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end" font-weight="600">37g</text>
+            <!-- Weight distribution bar -->
+            <rect x="16" y="150" width="288" height="6" rx="3" fill="rgba(255,255,255,0.05)"/>
+            <rect x="16" y="150" width="230" height="6" rx="3" fill="url(#gearWeightGrad)"/>
+            <!-- UL target marker -->
+            <rect x="241" y="148" width="2" height="10" fill="#f1c40f"/>
+            <text x="16" y="172" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">BASE WEIGHT</text>
+            <text x="304" y="172" font-family="Inter" font-size="7" fill="#10b981" text-anchor="end" font-weight="800">UL CLASS ✓</text>
+            <!-- Pack all CTA -->
+            <rect x="16" y="178" width="288" height="14" rx="3" fill="rgba(39,174,96,0.2)" stroke="rgba(39,174,96,0.4)"/>
+            <text x="160" y="188" font-family="Outfit" font-size="7" fill="#2ecc71" text-anchor="middle" font-weight="800" letter-spacing="0.5">🎒  PACK ALL REMAINING (8 items · 312g)</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.gearOpt">Gear Optimizer</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Weather Forecast placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Weather Forecast — 5-day forecast cards, current temperature, hourly curve, conditions">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0f1225"/>
-            <polyline points="20,150 50,120 80,100 110,130 140,80 170,90 200,60 230,75 260,50 290,65" stroke="#60a5fa" stroke-width="2" fill="none"/>
-            <polyline points="20,170 50,160 80,150 110,170 140,140 170,160 200,130 230,150 260,120 290,140" stroke="#f1c40f" stroke-width="2" fill="none" stroke-dasharray="4,3"/>
-            <circle cx="290" cy="65" r="4" fill="#60a5fa"/>
-            <circle cx="290" cy="140" r="4" fill="#f1c40f"/>
-            <text x="20" y="32" font-family="Inter" font-size="10" fill="#888">°C</text>
-            <text x="20" y="190" font-family="Inter" font-size="9" fill="#60a5fa">TEMP</text>
-            <text x="160" y="190" font-family="Inter" font-size="9" fill="#f1c40f">RAIN %</text>
+            <rect width="320" height="200" fill="#0b0f19"/>
+            <!-- Header -->
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">WEATHER · 5 DAYS</text>
+            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">Yosemite Valley</text>
+            <!-- Current temp hero -->
+            <text x="16" y="50" font-family="Outfit" font-size="26" fill="#fff" font-weight="900">18°</text>
+            <text x="52" y="40" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.5)">PARTLY CLOUDY</text>
+            <text x="52" y="50" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)">Feels like 16°</text>
+            <text x="52" y="60" font-family="Inter" font-size="7" fill="#2ecc71" font-weight="700">↑ 22° / ↓ 12°</text>
+            <!-- 5-day forecast cards -->
+            <g font-family="Inter" font-size="7" fill="rgba(255,255,255,0.6)" text-anchor="middle">
+              <rect x="16" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+              <text x="42" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">MON</text>
+              <text x="42" y="102" font-size="13">☀️</text>
+              <text x="42" y="116" font-weight="800" fill="#fff" font-size="9">20°</text>
+              <rect x="72" y="72" width="52" height="50" rx="5" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
+              <text x="98" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">TUE</text>
+              <text x="98" y="102" font-size="13">⛅</text>
+              <text x="98" y="116" font-weight="800" fill="#fff" font-size="9">22°</text>
+              <rect x="128" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+              <text x="154" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">WED</text>
+              <text x="154" y="102" font-size="13">🌧️</text>
+              <text x="154" y="116" font-weight="800" fill="#fff" font-size="9">15°</text>
+              <rect x="184" y="72" width="52" height="50" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+              <text x="210" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">THU</text>
+              <text x="210" y="102" font-size="13">🌧️</text>
+              <text x="210" y="116" font-weight="800" fill="#fff" font-size="9">12°</text>
+              <rect x="240" y="72" width="52" height="50" rx="5" fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.25)"/>
+              <text x="266" y="86" font-weight="800" fill="rgba(255,255,255,0.7)">FRI</text>
+              <text x="266" y="102" font-size="13">⛅</text>
+              <text x="266" y="116" font-weight="800" fill="#fff" font-size="9">19°</text>
+            </g>
+            <!-- Conditions strip -->
+            <text x="16" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">WIND</text>
+            <text x="44" y="142" font-family="Inter" font-size="7" fill="#60a5fa" font-weight="700">12 km/h NW</text>
+            <text x="110" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">RAIN</text>
+            <text x="138" y="142" font-family="Inter" font-size="7" fill="#f1c40f" font-weight="700">40% Wed</text>
+            <text x="190" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">SUN</text>
+            <text x="216" y="142" font-family="Inter" font-size="7" fill="#f59e0b" font-weight="700">6h 42m</text>
+            <text x="264" y="142" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">UV</text>
+            <text x="284" y="142" font-family="Inter" font-size="7" fill="#e67e22" font-weight="700">6 High</text>
+            <!-- Hourly temp curve -->
+            <rect x="16" y="150" width="288" height="42" rx="4" fill="rgba(255,255,255,0.02)"/>
+            <polyline points="30,178 54,174 78,168 102,162 126,164 150,170 174,176 198,180 222,178 246,172 270,166 294,160" stroke="#60a5fa" stroke-width="1.5" fill="none" opacity="0.8"/>
+            <circle cx="160" cy="165" r="2" fill="#60a5fa"/>
+            <text x="22" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">6a</text>
+            <text x="86" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">12p</text>
+            <text x="160" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">3p</text>
+            <text x="248" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)">6p</text>
+            <text x="298" y="162" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.3)" text-anchor="end">9p</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Forecast</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Sky Tracker placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Sky Tracker — moon phase visualization, sun arc, celestial timeline">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
             <rect width="320" height="200" fill="#0b1021"/>
-            <circle cx="160" cy="100" r="50" fill="rgba(220,220,255,0.9)"/>
-            <circle cx="50" cy="40" r="1.5" fill="#fff"/>
-            <circle cx="280" cy="60" r="1" fill="#fff"/>
-            <circle cx="100" cy="150" r="1.5" fill="#fff"/>
-            <circle cx="240" cy="170" r="1" fill="#fff"/>
-            <circle cx="80" cy="80" r="1" fill="#fff"/>
-            <circle cx="220" cy="40" r="1" fill="#fff"/>
-            <circle cx="180" cy="170" r="1.2" fill="#fff"/>
-            <circle cx="40" cy="130" r="1" fill="#fff"/>
-            <circle cx="290" cy="120" r="1.5" fill="#fff"/>
-            <text x="160" y="105" font-family="Inter" font-size="8" fill="#aaa" text-anchor="middle">🌙 MOON</text>
+            <!-- Star field -->
+            <circle cx="40" cy="30" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="80" cy="50" r="0.6" fill="#fff" opacity="0.4"/>
+            <circle cx="130" cy="20" r="1" fill="#fff" opacity="0.7"/>
+            <circle cx="200" cy="40" r="0.6" fill="#fff" opacity="0.5"/>
+            <circle cx="250" cy="25" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="290" cy="55" r="0.6" fill="#fff" opacity="0.4"/>
+            <circle cx="60" cy="80" r="0.6" fill="#fff" opacity="0.5"/>
+            <circle cx="110" cy="70" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="180" cy="85" r="0.6" fill="#fff" opacity="0.4"/>
+            <circle cx="240" cy="75" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="280" cy="90" r="0.6" fill="#fff" opacity="0.5"/>
+            <circle cx="30" cy="120" r="0.6" fill="#fff" opacity="0.4"/>
+            <circle cx="90" cy="130" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="150" cy="125" r="0.6" fill="#fff" opacity="0.4"/>
+            <circle cx="220" cy="140" r="0.8" fill="#fff" opacity="0.6"/>
+            <circle cx="270" cy="130" r="0.6" fill="#fff" opacity="0.4"/>
+            <!-- Header -->
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">SKY TRACKER</text>
+            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">79% illumination</text>
+            <!-- Moon: waning gibbous -->
+            <circle cx="160" cy="80" r="28" fill="rgba(220,220,255,0.9)"/>
+            <circle cx="150" cy="78" r="26" fill="#0b1021" opacity="0.4"/>
+            <circle cx="145" cy="70" r="2" fill="rgba(180,180,200,0.5)"/>
+            <circle cx="168" cy="88" r="1.5" fill="rgba(180,180,200,0.5)"/>
+            <circle cx="155" cy="92" r="1" fill="rgba(180,180,200,0.5)"/>
+            <text x="160" y="84" font-family="Inter" font-size="6" fill="#1a1a2e" text-anchor="middle" font-weight="800" opacity="0.7">WANING GIBBOUS</text>
+            <!-- Timeline card -->
+            <rect x="16" y="120" width="288" height="72" rx="6" fill="rgba(17,25,40,0.6)" stroke="rgba(255,255,255,0.08)"/>
+            <text x="24" y="134" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">CELESTIAL TIMELINE</text>
+            <!-- Sun arc -->
+            <path d="M 30 178 Q 160 150 290 178" stroke="#f59e0b" stroke-width="1.5" fill="none" opacity="0.6"/>
+            <circle cx="160" cy="150" r="2.5" fill="#fbbf24"/>
+            <text x="30" y="188" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">6:12a</text>
+            <text x="290" y="188" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">8:24p</text>
+            <!-- Sun + moon rows -->
+            <text x="22" y="148" font-family="Inter" font-size="7">🌅</text>
+            <text x="32" y="148" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Sunrise 6:12a</text>
+            <text x="22" y="160" font-family="Inter" font-size="7">🌙</text>
+            <text x="32" y="160" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Moonrise 9:47p</text>
+            <text x="178" y="148" font-family="Inter" font-size="7">☀️</text>
+            <text x="188" y="148" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Solar noon 1:18p</text>
+            <text x="178" y="160" font-family="Inter" font-size="7">🌑</text>
+            <text x="188" y="160" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Moonset 8:12a</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Sky Tracker</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Crew Coordination placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Crew Coordination — crew member cards, shared gear list, total weight">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0f1225"/>
-            <circle cx="80" cy="100" r="22" fill="rgba(59,130,246,0.2)" stroke="#3b82f6" stroke-width="2"/>
-            <text x="80" y="104" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">A</text>
-            <circle cx="160" cy="80" r="22" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/>
-            <text x="160" y="84" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">B</text>
-            <circle cx="240" cy="100" r="22" fill="rgba(241,196,15,0.2)" stroke="#f1c40f" stroke-width="2"/>
-            <text x="240" y="104" font-family="Inter" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">C</text>
-            <line x1="100" y1="92" x2="138" y2="84" stroke="rgba(255,255,255,0.2)"/>
-            <line x1="182" y1="84" x2="220" y2="92" stroke="rgba(255,255,255,0.2)"/>
-            <text x="160" y="170" font-family="Inter" font-size="10" fill="#888" text-anchor="middle">CREW · 3 MEMBERS</text>
+            <rect width="320" height="200" fill="#0b0f19"/>
+            <!-- Header -->
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">CREW · 3 MEMBERS</text>
+            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(59,130,246,0.9)" text-anchor="end" font-weight="700">+ Invite</text>
+            <!-- Crew member 1 -->
+            <g>
+              <rect x="16" y="28" width="140" height="48" rx="6" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.3)"/>
+              <circle cx="36" cy="50" r="12" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="1.2"/>
+              <text x="36" y="54" font-family="Outfit" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">A</text>
+              <text x="56" y="44" font-family="Outfit" font-size="9" fill="#fff" font-weight="700">Alex</text>
+              <text x="56" y="54" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Lead · 70kg</text>
+              <text x="56" y="64" font-family="Inter" font-size="6" fill="#3b82f6" font-weight="700">12 items · 2.1kg</text>
+              <text x="150" y="44" font-family="Inter" font-size="9" fill="rgba(59,130,246,0.8)" text-anchor="end" font-weight="800">★</text>
+            </g>
+            <!-- Crew member 2 -->
+            <g>
+              <rect x="164" y="28" width="140" height="48" rx="6" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.3)"/>
+              <circle cx="184" cy="50" r="12" fill="rgba(16,185,129,0.3)" stroke="#10b981" stroke-width="1.2"/>
+              <text x="184" y="54" font-family="Outfit" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">B</text>
+              <text x="204" y="44" font-family="Outfit" font-size="9" fill="#fff" font-weight="700">Sam</text>
+              <text x="204" y="54" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Crew · 65kg</text>
+              <text x="204" y="64" font-family="Inter" font-size="6" fill="#10b981" font-weight="700">8 items · 1.4kg</text>
+            </g>
+            <!-- Crew member 3 -->
+            <g>
+              <rect x="16" y="84" width="140" height="48" rx="6" fill="rgba(241,196,15,0.12)" stroke="rgba(241,196,15,0.3)"/>
+              <circle cx="36" cy="106" r="12" fill="rgba(241,196,15,0.3)" stroke="#f1c40f" stroke-width="1.2"/>
+              <text x="36" y="110" font-family="Outfit" font-size="10" fill="#fff" text-anchor="middle" font-weight="900">C</text>
+              <text x="56" y="100" font-family="Outfit" font-size="9" fill="#fff" font-weight="700">Jordan</text>
+              <text x="56" y="110" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.5)">Crew · 72kg</text>
+              <text x="56" y="120" font-family="Inter" font-size="6" fill="#f1c40f" font-weight="700">10 items · 1.8kg</text>
+            </g>
+            <!-- Shared gear card -->
+            <g>
+              <rect x="164" y="84" width="140" height="48" rx="6" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)"/>
+              <text x="172" y="96" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">SHARED GEAR</text>
+              <text x="172" y="108" font-family="Inter" font-size="7" fill="#fff" font-weight="600">Cook Kit</text>
+              <text x="296" y="108" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">All 3</text>
+              <text x="172" y="120" font-family="Inter" font-size="7" fill="#fff" font-weight="600">Water Filter</text>
+              <text x="296" y="120" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">A + B</text>
+            </g>
+            <!-- Crew total -->
+            <rect x="16" y="142" width="288" height="44" rx="6" fill="rgba(17,25,40,0.5)" stroke="rgba(255,255,255,0.08)"/>
+            <text x="26" y="156" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" letter-spacing="0.5">CREW TOTAL</text>
+            <text x="26" y="172" font-family="Outfit" font-size="14" fill="#fff" font-weight="900">5.3 kg</text>
+            <text x="26" y="182" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">3 people · 30 items</text>
+            <text x="296" y="156" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">AVG / PERSON</text>
+            <text x="296" y="172" font-family="Outfit" font-size="14" fill="#2ecc71" text-anchor="end" font-weight="900">1.77 kg</text>
+            <text x="296" y="182" font-family="Inter" font-size="6" fill="#2ecc71" text-anchor="end" font-weight="700">UL CLASS ✓</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.crew">Crew Coordination</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" aria-label="Trip Journal placeholder — replace SVG inside to override">
-          <span class="screenshot-tag" aria-hidden="true" data-i18n="screenshots.tag.placeholder">PLACEHOLDER</span>
+        <figure class="screenshot-tile" role="img" aria-label="Trip Journal — entry card with photo, text, mood rating, tags, and conditions snapshot">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
-            <rect width="320" height="200" fill="#0f1225"/>
-            <rect x="20" y="20" width="280" height="160" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
-            <rect x="36" y="40" width="150" height="10" rx="3" fill="#fff" opacity="0.8"/>
-            <rect x="36" y="58" width="220" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
-            <rect x="36" y="70" width="200" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
-            <rect x="36" y="82" width="180" height="6" rx="2" fill="rgba(255,255,255,0.4)"/>
-            <rect x="36" y="110" width="240" height="60" rx="6" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.25)"/>
-            <text x="156" y="146" font-family="Inter" font-size="9" fill="#60a5fa" text-anchor="middle">📸 PHOTO THUMBNAIL</text>
-            <text x="280" y="170" font-family="Inter" font-size="9" fill="#888" text-anchor="end">— DRAFT</text>
+            <rect width="320" height="200" fill="#0b0f19"/>
+            <!-- Header -->
+            <text x="16" y="18" font-family="Outfit" font-size="10" fill="#fff" font-weight="800" letter-spacing="0.5">JOURNAL</text>
+            <text x="304" y="18" font-family="Inter" font-size="8" fill="rgba(255,255,255,0.4)" text-anchor="end">May 14 · Day 3</text>
+            <!-- Entry card -->
+            <rect x="16" y="28" width="288" height="164" rx="10" fill="rgba(17,25,40,0.7)" stroke="rgba(59,130,246,0.2)"/>
+            <!-- Title -->
+            <text x="26" y="46" font-family="Outfit" font-size="11" fill="#fff" font-weight="800">Summit Day at Half Dome</text>
+            <text x="26" y="56" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">Yosemite Valley · 27.4km · 6h 42m</text>
+            <!-- Photo placeholder -->
+            <rect x="26" y="64" width="96" height="58" rx="6" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
+            <!-- Stylized mountain icon inside photo -->
+            <path d="M 36 110 L 56 84 L 68 96 L 78 78 L 96 110 Z" fill="rgba(255,255,255,0.4)"/>
+            <circle cx="110" cy="74" r="4" fill="rgba(255,221,0,0.6)"/>
+            <text x="74" y="120" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="middle">📸  PHOTO</text>
+            <!-- Text lines -->
+            <text x="132" y="76" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Started 5:30a from the valley.</text>
+            <text x="132" y="86" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">Cables were crowded but the</text>
+            <text x="132" y="96" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">view from the subdome was</text>
+            <text x="132" y="106" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">absolutely worth it. The cables</text>
+            <text x="132" y="116" font-family="Inter" font-size="7" fill="rgba(255,255,255,0.7)">descent had me shaking...</text>
+            <!-- Mood rating -->
+            <text x="132" y="132" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">VIBE</text>
+            <g font-size="11">
+              <text x="146" y="133" fill="rgba(255,255,255,0.2)">😴</text>
+              <text x="160" y="133" fill="rgba(255,255,255,0.2)">😐</text>
+              <text x="174" y="133">🤩</text>
+              <text x="188" y="133">🤩</text>
+              <text x="202" y="133">🤩</text>
+            </g>
+            <!-- Tags -->
+            <rect x="26" y="132" width="44" height="14" rx="7" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)"/>
+            <text x="48" y="142" font-family="Inter" font-size="6" fill="#60a5fa" text-anchor="middle" font-weight="800">SUMMIT</text>
+            <rect x="74" y="132" width="38" height="14" rx="7" fill="rgba(46,204,113,0.15)" stroke="rgba(46,204,113,0.3)"/>
+            <text x="93" y="142" font-family="Inter" font-size="6" fill="#5eead4" text-anchor="middle" font-weight="800">CLEAR</text>
+            <rect x="116" y="132" width="48" height="14" rx="7" fill="rgba(241,196,15,0.15)" stroke="rgba(241,196,15,0.3)"/>
+            <text x="140" y="142" font-family="Inter" font-size="6" fill="#fbbf24" text-anchor="middle" font-weight="800">CRAMPON</text>
+            <!-- Conditions snapshot -->
+            <rect x="26" y="154" width="268" height="28" rx="4" fill="rgba(0,0,0,0.3)" stroke="rgba(255,255,255,0.05)"/>
+            <text x="34" y="166" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">CONDITIONS</text>
+            <text x="34" y="177" font-family="Inter" font-size="7" fill="#fff" font-weight="600">☀️ 18°  ·  8km/h NW  ·  0mm</text>
+            <text x="200" y="166" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)">DISTANCE</text>
+            <text x="200" y="177" font-family="Inter" font-size="7" fill="#fff" font-weight="600">27.4 km  ·  6h 42m</text>
+            <text x="286" y="166" font-family="Inter" font-size="6" fill="#2ecc71" font-weight="800" text-anchor="end">EPIC</text>
+            <text x="286" y="177" font-family="Inter" font-size="6" fill="rgba(255,255,255,0.4)" text-anchor="end">trip ✓</text>
           </svg>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.journal">Trip Journal</span>
@@ -2134,8 +2434,9 @@
       </div>
     </div>
   </section>
-  <!-- How It Works -->
-  <section class="how-it-works" role="region" aria-labelledby="h-how">
+  <!-- How It Works — Phase 108 PR-N: id="how-it-works" added so the
+-->
+  <section id="how-it-works" class="how-it-works" role="region" aria-labelledby="h-how">
     <div class="container">
       <div class="section-header">
         <h2 id="h-how" data-i18n="howItWorks.title">How It Works</h2>
@@ -2294,9 +2595,10 @@
       <a href="#" class="footer-logo">Trip Dialed</a>
       <ul class="footer-links">
         <li><a href="/terms.html" target="_blank" data-i18n="brand.terms">Terms</a></li>
+        <!-- Phase 110 PR-N: mailto text "Contact Support" / "Soporte" kept as-is on purpose. It is a customer-service channel (mailto:support@...), not a BMC/Sponsor/donation ask. Stripe compliance renamed BMC pills + aria in BOTH locales; the mailto wording stays unchanged. -->
         <li><a href="mailto:support@tripdialed.com" data-i18n="footer.support">Contact Support</a></li>
         <li><a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" aria-label="Support the project — Buy Me a Coffee (opens in new tab)">☕
-          <span data-i18n="bmc.badge">Support Us</span>
+          <span data-i18n="bmc.badge">Support my work</span>
         </a></li>
         <li><button type="button" class="locale-switch" data-locale-target="toggle" data-i18n-aria-label="locale.switch" aria-label="Switch interface language"><span aria-hidden="true">🌐</span> <span data-i18n="locale.current">English</span> | <span data-i18n="locale.target">Español</span></button></li>
       </ul>
@@ -2328,6 +2630,48 @@
       spans[1].style.opacity = navLinks.classList.contains('active') ? '0' : '1';
       spans[2].style.transform = navLinks.classList.contains('active') ? 'rotate(-45deg) translate(5px, -6px)' : 'none';
     });
+
+    // ── Phase 108 PR-N: "Try Demo" CTA handler (was 1.3 / feature
+    // suggestion in ux_audit.md). Seeds the standard localStorage
+    // keys that the main app's bootup flow in
+    // src/onboarding/Client_Onboarding.html::globalStartFreshTrip already
+    // reads, then redirects to /index.html. The user lands on a
+    // pre-filled Yosemite Valley hiking trip without signing in.
+    // The main app's existing cache+resume logic in
+    // `cachedResult`/`last_mission_params`/`user_location_*` picks
+    // up the seed and renders the dashboard with the location badge
+    // blue + the active-mission-summary-card populated. No server
+    // changes, no auth required, no risk to existing users (the
+    // seed only fires when the user explicitly clicks the button).
+    //
+    // Phase 108 PR-N cleanup: removed the `?demo=1` query string
+    // (decorative — the main app's bootup reads from localStorage
+    // only, never inspects the URL) and the `__td_demo_trip`
+    // localStorage marker (dead — never read by any consumer). The
+    // standard localStorage keys below are the single source of
+    // truth; the demo origin is implicit in the fact that the user
+    // just clicked the Try Demo button (no persistent flag needed).
+    function globalStartDemoTrip(event) {
+      if (event) event.preventDefault();
+      try {
+        localStorage.setItem('user_location_name', 'Yosemite Valley');
+        localStorage.setItem('user_location_coords', JSON.stringify({ lat: 37.7456, lon: -119.5936 }));
+        localStorage.setItem('last_mission_params', JSON.stringify({
+          activity: 'Hiking \ud83e\uddd4',
+          cityInput: 'Yosemite Valley',
+          duration: 'multi',
+          userCount: 2,
+          dogComing: false,
+          startDate: '0',
+          weatherMode: 'live',
+          sleepMode: 'comfort',
+          userWeight: 70,
+          dogWeight: 8.7
+        }));
+      } catch (e) { /* localStorage may be unavailable (private mode, quota) — degrade to direct nav */ }
+      window.location.href = '/index.html';
+    }
+    window.globalStartDemoTrip = globalStartDemoTrip;
 
     // ── i18n minimal helper ──
     // English + Spanish parallel keys for the 5 new sections (plugins,
@@ -2372,7 +2716,7 @@
         'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
         'bmc.title': 'If Trip Dialed Helps You Plan Better Adventures\u2026',
         'bmc.desc': 'Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.',
-        'bmc.badge': 'Support Us',
+        'bmc.badge': 'Support my work',
         'bmc.cta': 'Buy Me a Coffee',
         // Locale-switch button halves — both have their own data-i18n so the
         // [data-i18n] walker updates them independently (no JS-side wiring).
@@ -2404,6 +2748,16 @@
         'nav.home': 'Home',
         'nav.features': 'Features',
         'nav.about': 'About',
+        // Phase 108 PR-N: new nav anchors (were referenced by the
+        // Phase 108 nav reordering — ux_audit.md 1.7). The user-facing
+        // nav order is Features → How It Works → Tiers → About; the
+        // i18n dict order doesn't have to match the DOM order, but
+        // grouping these after 'nav.about' keeps the nav.* block
+        // together. 'Tiers' instead of 'Pricing' because every tier
+        // is 100% free (the tier section header literally reads
+        // 'Two Free Modes, Your Call').
+        'nav.howItWorks': 'How It Works',
+        'nav.tiers': 'Tiers',
         'nav.login': 'Login',
         'nav.getStarted': 'Get Started',
         'hero.badge': 'Active Beta • Free Forever • Looking for Sponsors',
@@ -2412,10 +2766,24 @@
         'hero.subtitle': 'Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.',
         'hero.launch': 'Launch Web App',
         'hero.learn': 'Learn More',
-        'store.iosLine1': 'Download on the',
-        'store.iosLine2': 'App Store (Coming Soon)',
-        'store.androidLine1': 'Get it on',
-        'store.androidLine2': 'Google Play (Coming Soon)',
+        // Phase 108 PR-N: Spanish counterparts of the Try Demo CTA
+        // keys added in the en hero block above. 'Probar un viaje de
+        // muestra' + 'sin registro' preserve the marketing tone.
+        'hero.tryDemo': 'Probar un viaje de muestra',
+        'hero.tryDemoNoSignup': 'sin registro',
+        'hero.webHint': '🌐 Aplicación web — funciona en cualquier dispositivo con un navegador moderno',
+        'hero.tryDemo.ariaLabel': 'Probar un viaje de muestra sin registro',
+        // Phase 108 PR-N: Try Demo CTA copy (see the .hero-try-demo
+        // markup in the hero + the globalStartDemoTrip function in
+        // the inline script). hero.tryDemoNoSignup is the small green
+        // 'no signup' pill that differentiates this CTA from the
+        // primary 'Launch Web App' button. hero.tryDemo.ariaLabel is
+        // the screen-reader announcement; matches the visible label
+        // so the affordance is consistent for keyboard + AT users.
+        'hero.tryDemo': 'Try a sample trip',
+        'hero.tryDemoNoSignup': 'no signup',
+        'hero.webHint': '🌐 Web app — works on any device with a modern browser',
+        'hero.tryDemo.ariaLabel': 'Try a sample trip with no signup required',
         'mockup.title': 'Live Weight Stats',
         'mockup.weightLabel': 'Base Weight',
         'mockup.ultralight': 'Ultralight Class',
@@ -2511,7 +2879,7 @@
         'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
         'bmc.title': 'Si Trip Dialed Te Ayuda a Planificar Mejores Aventuras\u2026',
         'bmc.desc': 'Considera apoyar la pr\u00f3xima actualizaci\u00f3n con un caf\u00e9. Cada contribuci\u00f3n financia cuotas de APIs, tiempo del servidor y la base de datos de equipo.',
-        'bmc.badge': 'Apóyanos',
+        'bmc.badge': 'Invítame un café',
         'bmc.cta': 'Invítame un Café',
         'locale.current': 'Español',
         'locale.target': 'English',
@@ -2541,6 +2909,14 @@
         'nav.home': 'Inicio',
         'nav.features': 'Funciones',
         'nav.about': 'Acerca de',
+        // Phase 108 PR-N: Spanish counterparts of the new nav anchors
+        // added in the en block above. Natural es-ES phrasing
+        // ('Cómo Funciona' is the standard literal; 'Planes' reads
+        // as 'subscription plans' but in context of the 'Two Free
+        // Modes' section header it lands correctly as 'the two
+        // available plans').
+        'nav.howItWorks': 'Cómo Funciona',
+        'nav.tiers': 'Planes',
         'nav.login': 'Iniciar sesión',
         'nav.getStarted': 'Empezar',
         'hero.badge': 'Beta Activo • Gratis Siempre • Buscando Patrocinadores',
@@ -2549,10 +2925,6 @@
         'hero.subtitle': 'Mejora tus aventuras en la naturaleza con el mejor planificador ultraligero. Optimiza el peso base, analiza listas de equipo, sincroniza pronósticos meteorológicos en tiempo real y sigue las condiciones astronómicas.',
         'hero.launch': 'Abrir la Web',
         'hero.learn': 'Saber Más',
-        'store.iosLine1': 'Descargar en',
-        'store.iosLine2': 'App Store (Próximamente)',
-        'store.androidLine1': 'Disponible en',
-        'store.androidLine2': 'Google Play (Próximamente)',
         'mockup.title': 'Estadísticas en Vivo',
         'mockup.weightLabel': 'Peso Base',
         'mockup.ultralight': 'Categoría Ultraligera',

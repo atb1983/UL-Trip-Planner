@@ -2913,7 +2913,18 @@ app.get('/', async (req, res, next) => {
         }
       });
     }
-    let html = renderTemplate('Landing');
+    // Phase 108 PR-N followup: Landing.html was moved to src/views/ as
+    // part of the project restructure but this caller was never updated
+    // — it still referenced the old project-root path. The previous
+    // call `renderTemplate('Landing')` resolved to `<PROJ_DIR>/Landing.html`
+    // (which doesn't exist) and logged `[node] Include failed for
+    // Landing: not found` on every unauthenticated root request. Fix:
+    // pass the full relative path that the restructure landed on, so
+    // resolveIncludePath joins `<PROJ_DIR>/src/views/Landing.html` (exists).
+    // The Vite transform on the next line still picks up `<?!= include() ?>`
+    // directives + JSON5 SOT inlines in dev mode (NODE_ENV=development),
+    // so the resolution behavior matches the previous intent.
+    let html = renderTemplate('src/views/Landing');
     if (global.__viteDevServer) {
       // Phase 2: route through Vite so `<?!= include() ?>` directives +
       // JSON5 SOT inlines are resolved on-the-fly in dev mode. In prod
@@ -2947,7 +2958,7 @@ app.get('/login.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'Login.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'src/auth', 'Login.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
@@ -2961,7 +2972,7 @@ app.get('/forgot-password.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'ForgotPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'src/auth', 'ForgotPassword.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {
@@ -2975,7 +2986,7 @@ app.get('/reset-password.html', async (req, res) => {
     return res.redirect('/');
   }
   try {
-    let html = fs.readFileSync(path.join(__dirname, '..', 'Auth', 'ResetPassword.html'), 'utf8');
+    let html = fs.readFileSync(path.join(__dirname, '..', 'src/auth', 'ResetPassword.html'), 'utf8');
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
   } catch (err) {

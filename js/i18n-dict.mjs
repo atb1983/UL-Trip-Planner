@@ -38,6 +38,17 @@
 
 const TD_ATTR_BRIDGE_DICT = {
   en: {
+      'briefing.checkGear': '🎒 CHECK YOUR GEAR →',
+      'briefing.empty': 'No briefing data yet — fill in your trip details to generate one.',
+      'briefing.error': "Couldn't load briefing. Check your connection and try again.",
+      'briefing.retry': 'Retry',
+      'journal.welcomeTitle': 'Your trail journal',
+      'journal.startWriting': 'Start writing',
+      'journal.autosave.saved': 'Saved',
+      'journal.autosave.saving': 'Saving…',
+      'journal.autosave.unsaved': 'Unsaved',
+      'dashboard.continueTrip': '▶ Continue My Trip',
+      'dashboard.tooltip.continueTrip': 'Pick up where you left off.',
     'dashboard.userPill.tooltip': 'Account & System Status',
     'logic.tuner.loading': 'Loading…',
     'logic.tuner.loadingRule': 'Loading rule…',
@@ -155,7 +166,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // signoff is the standard precondition (see §17.4 Phase 53
     // Spanish review note).
     'bmc.aria': 'Support the project \u2014 Buy Me a Coffee (opens in new tab)',
-    'bmc.badge': 'Buy me a coffee',
+    'bmc.badge': 'Support my work',
     // Phase 99 PR-N: 6 dashboard tooltip translations closing the UX
     // audit P0 HIGH finding. Each tooltipped control now resolves via
     // the i18n walker on DOMContentLoaded, so Spanish users get
@@ -209,6 +220,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'sponsorSlideshow.next': 'Next slide',
   },
   es: {
+      'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
+      'briefing.empty': 'Aún no hay datos del briefing — completa los detalles de tu viaje para generar uno.',
+      'briefing.error': 'No se pudo cargar el briefing. Verifica tu conexión e inténtalo de nuevo.',
+      'briefing.retry': 'Reintentar',
+      'journal.welcomeTitle': 'Tu diario de ruta',
+      'journal.startWriting': 'Empezar a escribir',
+      'journal.autosave.saved': 'Guardado',
+      'journal.autosave.saving': 'Guardando…',
+      'journal.autosave.unsaved': 'Sin guardar',
+      'dashboard.continueTrip': '▶ Continuar mi viaje',
+      'dashboard.tooltip.continueTrip': 'Continúa donde lo dejaste.',
     'dashboard.userPill.tooltip': 'Estado de cuenta y del sistema',
     'logic.tuner.loading': 'Cargando…',
     'logic.tuner.loadingRule': 'Cargando regla…',
@@ -286,7 +308,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // (same key, same translation). bmc.badge is the badge text in
     // the #floating-bmc-widget + the Onboarding_Home #bmc-corner-btn
     // (identical data-i18n hook, see Onboarding_Home.html:535).
-    'bmc.aria': 'Apoya el proyecto \u2014 Buy Me a Coffee (se abre en nueva pesta\u00f1a)',
+    'bmc.aria': 'Invítame un café \u2014 Buy Me a Coffee (se abre en nueva pesta\u00f1a)',
     'bmc.badge': 'Invítame un café',
     // Spanish translations for the 6 dashboard tooltip keys above.
     // Calibrated against the existing dashboard.* es style (formal
