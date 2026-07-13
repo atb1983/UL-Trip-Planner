@@ -1579,6 +1579,10 @@
         }
         el.setAttribute('tabindex', '-1');
         el.setAttribute('aria-disabled', 'true');
+        if (el.tagName === 'BUTTON') {
+          el.setAttribute('data-original-disabled', el.disabled ? 'true' : 'false');
+          el.disabled = true;
+        }
       } else {
         var original = el.getAttribute('data-original-tabindex');
         if (original === 'none') {
@@ -1588,8 +1592,23 @@
         }
         el.removeAttribute('data-original-tabindex');
         el.removeAttribute('aria-disabled');
+        if (el.tagName === 'BUTTON') {
+          var originalDisabled = el.getAttribute('data-original-disabled');
+          el.disabled = originalDisabled === 'true';
+          el.removeAttribute('data-original-disabled');
+        }
       }
     });
+  };
+
+  /* Centralized setter for the welcome-active flag. Updates the flag and
+     syncs the disabled state of dashboard chrome in one place so callers
+     can't forget to refresh the UI. */
+  window.globalSetWelcomeActive = function(active) {
+    window.isWelcomeActive = !!active;
+    if (typeof window.globalUpdateWelcomeDisabledState === 'function') {
+      window.globalUpdateWelcomeDisabledState();
+    }
   };
 
   /* First-run logic block integration */
