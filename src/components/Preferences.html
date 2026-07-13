@@ -22,7 +22,7 @@
     { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration' },
+    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration', proOnly: true },
     { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' },
     { id: 'network',       label: 'Network',      icon: '📡', section: 'sec-network' }
   ];
@@ -1092,9 +1092,24 @@
           // fullscreen button in the OUTER modal-header persists across
           // the tier switch. modal-body.innerHTML replaces the pref-root
           // and its <style> block atomically; the modal-header is not
-          // touched.
+          // touched. In inline mode (new dashboard), target the
+          // preferences-inline-container instead of modal-body.
           const mb = document.getElementById('modal-body');
-          if (mb) mb.innerHTML = getMarkup();
+          if (mb) {
+            mb.innerHTML = getMarkup();
+          } else {
+            // Inline mode fallback: the new TRAILFLOW dashboard mounts
+            // preferences into #preferences-inline-container instead of
+            // the shared-modal's modal-body.
+            const inline = document.getElementById('preferences-inline-container');
+            if (inline) {
+              inline.innerHTML = getMarkup();
+              // Re-sync the dashboard sidebar subnav PRO-lock state after tier switch
+              if (typeof window.globalSyncPreferencesSubnav === 'function') {
+                window.globalSyncPreferencesSubnav(true);
+              }
+            }
+          }
           // Re-establish DOM bindings on the new pref-root.
           wireTierSwitcher();
           applyPrefsFullscreenStyles(fullscreenInitial);

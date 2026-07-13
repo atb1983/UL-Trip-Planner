@@ -10,6 +10,18 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 -  shall we have a staging environemnt ? where?
 
+migrate to the following modules to have sub navs
+- crew
+- saved routes 
+ etc
+
+
+dahsboard -> 
+
+ we have the  API Keys Required: NASA API Key, OpenWeather API Key, IP Geolocation API Key, OpenRouteService API Key 
+ what about hte user location permissions?  
+
+
 backup copys of the mongodb? or how can we make sure our CICD is correct?
 
 - user profile 
