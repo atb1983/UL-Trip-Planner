@@ -255,26 +255,39 @@
 
       <!-- Right Column: Preview, Map, Summary & Action -->
       <div style="display: flex; flex-direction: column; gap: 20px; background: rgba(0, 0, 0, 0.15); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05); padding: 18px;">
-        <h4 style="font-size: 14px; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 6px;">
-          <span>📊</span> Live Route &amp; Preview
-        </h4>
+        <!-- Phase 121 PR-N round-2 — h4 removed from this position; moved
+             INSIDE #wizard-map-section below so the title + badge + preview
+             hide as one unit when plugin_map is off. Originally left as a
+             sibling of the wrapper, which re-introduced the orphan-title
+             bug the user explicitly asked us to fix. -->
 
-        <!-- Live Route map preview container -->
-        <div id="wizard-map-preview-container" style="display: none; flex-direction: column; gap: 8px;">
-          <div id="wizard-map-preview" style="height: 160px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; background: #1a1a24; position: relative; z-index: 1;"></div>
-        </div>
 
-        <!-- Interactive Live Route Elevation Preview -->
-        <div>
-          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Elevation Profile</label>
-          <div class="db-graph-container" style="height: 100px; padding: 8px; border: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.25); border-radius: 8px;">
-            <svg viewBox="0 0 300 100" style="width: 100%; height: 100%;">
-              <path d="M 0 100 C 40 80, 80 50, 120 70 C 160 90, 200 30, 250 40 C 270 45, 290 10, 300 10 L 300 100 Z" fill="rgba(6, 182, 212, 0.08)" stroke="#06b6d4" stroke-width="1.5" />
-              <circle cx="120" cy="70" r="3" fill="#f59e0b" />
-              <circle cx="200" cy="30" r="3" fill="#06b6d4" />
-              <text x="128" y="73" fill="#64748b" font-size="7" font-weight="bold">Ridge Pass</text>
-              <text x="208" y="33" fill="#06b6d4" font-size="7" font-weight="bold">Base Camp</text>
-            </svg>
+        <!-- Phase 121 PR-N + round-2 — Map section wrapper. The h4 title,
+             plugin badge, AND Leaflet preview container all live inside
+             #wizard-map-section so the entire "Map" block shows/hides as
+             one unit when plugin_map is toggled. The summary panel +
+             Create Trip button below stay visible regardless. gap:10
+             applied (not gap:8) since there are now 2 children (h4 +
+             preview-container); the 2px extra gives the title breathing
+             room from the Leaflet tiles below. Emoji 🗺️ used bare (no
+             &zwj;) — consistent with 🌤️ / 🧪 / 📍 / 🏁 elsewhere in this
+             codebase. -->
+        <div id="wizard-map-section" style="display: none; flex-direction: column; gap: 10px;">
+          <h4 style="font-size: 14px; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 6px;">
+            <span style="font-size: 18px;">🗺️</span> Map
+            <button type="button" class="forecast-plugin-badge" data-plugin-id="plugin_map" aria-label="Configure Map in Preferences"
+                    onclick="event.stopPropagation(); window.globalHandlePluginBadgeClick && window.globalHandlePluginBadgeClick(event, 'plugin_map');"
+                    style="font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; background: rgba(6, 182, 212, 0.15); color: #06b6d4; border: 1px solid rgba(6, 182, 212, 0.3); margin-left: auto; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; line-height: 1.2; appearance: none; -webkit-appearance: none; color-scheme: dark; font-family: inherit; transition: all 0.2s;"
+                    onmouseover="this.style.background='rgba(6, 182, 212, 0.28)'; this.style.borderColor='rgba(6, 182, 212, 0.55)';"
+                    onmouseout="this.style.background='rgba(6, 182, 212, 0.15)'; this.style.borderColor='rgba(6, 182, 212, 0.3)';">
+              <span class="badge-icon" aria-hidden="true">🗺️</span>
+              <span class="badge-name">Map</span>
+            </button>
+          </h4>
+
+          <!-- Live map preview container (Leaflet mount only when section becomes visible) -->
+          <div id="wizard-map-preview-container" style="display: flex; flex-direction: column; gap: 8px;">
+            <div id="wizard-map-preview" style="height: 160px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; background: #1a1a24; position: relative; z-index: 1;"></div>
           </div>
         </div>
 
@@ -386,9 +399,16 @@
     // Check Map plugin
     const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
     const destGroup = document.getElementById('destination-setup-group');
-    const mapPreview = document.getElementById('wizard-map-preview-container');
+    // Phase 121 PR-N — gate the entire Map section (title + preview) via
+    // #wizard-map-section. Previously only the inner preview container
+    // toggled, leaving an orphaned "Live Route & Preview" header on
+    // screen for Basic users. The wrapper now hides together so the
+    // right column collapses cleanly to summary + create-trip when
+    // plugin_map is off. The inner #wizard-map-preview-container keeps
+    // display: flex so Leaflet mounts immediately on section re-show.
+    const mapSection = document.getElementById('wizard-map-section');
     if (destGroup) destGroup.style.display = mapEnabled ? 'block' : 'none';
-    if (mapPreview) mapPreview.style.display = mapEnabled ? 'flex' : 'none';
+    if (mapSection) mapSection.style.display = mapEnabled ? 'flex' : 'none';
 
     // Check Adventure Team plugin
     const teamEnabled = localStorage.getItem('plugin_adventureTeam') !== 'false';

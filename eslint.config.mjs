@@ -57,7 +57,6 @@ const projectGlobals = {
 // scripts + the legacy `globalPreferenceManager` shim in
 // `src/utils/GlobalPreferences.html`).
 const BARE_LOCALSTORAGE_BAN_FILES = [
-  'public/js/Storage.mjs',                  // the abstraction layer itself
   'scripts/migrate-violators.mjs',          // one-shot migration script
   'scripts/audit-localstorage-namespace.mjs', // the audit reporter
   'src/utils/GlobalPreferences.html',               // legacy `globalPreferenceManager` shim (retiring in PR-N+1)

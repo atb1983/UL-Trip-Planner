@@ -1767,31 +1767,7 @@
       
       <!-- COLUMN 1: Summary Stats + Status + Weather -->
       <div class="db-grid-col">
-        <!-- Current Trip Summary card (visible only with active trip) -->
-        <div id="dashboard-trip-summary-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Current Trip Summary</h3>
-            <span style="font-size: 14px;">🏔️</span>
-          </div>
-          <div class="db-summary-grid">
-            <div class="db-summary-box">
-              <div class="db-summary-val">45km</div>
-              <div class="db-summary-lbl">Distance</div>
-            </div>
-            <div class="db-summary-box">
-              <div class="db-summary-val">+1800m</div>
-              <div class="db-summary-lbl">Elev Gain</div>
-            </div>
-            <div class="db-summary-box">
-              <div class="db-summary-val">4 Days</div>
-              <div class="db-summary-lbl">Duration</div>
-            </div>
-            <div class="db-summary-box">
-              <div class="db-summary-val">11kg</div>
-              <div class="db-summary-lbl">Gear Weight</div>
-            </div>
-          </div>
-        </div>
+        <!-- Phase 125 PR-N — Current Trip Summary moved to floating widget (src/components/FloatingDashboardTripSummary.html, wired via the include directive at the bottom of this file). The floating card renders at the same dashboard column-1 visual position via defaultTop:130 + defaultLeft:300 config (overlapping where this inline card used to live — 260px sidebar + ~40px content padding/gap justification) and is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-dashboard-trip-summary-card entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-trip-summary-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
         <!-- Status Card (visible only with active trip) -->
         <div id="dashboard-status-checklist-card" class="db-card-premium hidden">
@@ -2026,6 +2002,7 @@
     <?!= include('src/components/FloatingLifetimeMetrics'); ?>
     <?!= include('src/components/FloatingSuggestions'); ?>
     <?!= include('src/components/FloatingGearClosetPrompt'); ?>
+    <?!= include('src/components/FloatingDashboardTripSummary'); ?>
     <?!= include('src/components/ApiKeyWarning'); ?>
     <?!= include('src/components/LastAdventure'); ?>
 
@@ -2041,7 +2018,7 @@
      so every state transition re-evaluates visibility. */
   window.globalUpdateDashboardTripWidgets = function() {
     var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
-    var widgetIds = ['dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card'];
+    var widgetIds = ['floating-dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card'];
     widgetIds.forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !hasActiveTrip);

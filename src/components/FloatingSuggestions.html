@@ -61,13 +61,14 @@
 
 <style>
   .fw-suggestions {
-    --fsg-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
-    --fsg-border: rgba(255, 255, 255, 0.1);
+    /* Phase 128 PR-N — dead CSS vars dropped (--fsg-bg / --fsg-border /
+       --fsg-accent-strong / --fsg-shadow were only used by the per-widget
+       inner-container chrome that Phase 126 PR-N removed). Kept --fsg-
+       accent / --fsg-text / --fsg-text-secondary since inner content
+       still references them. */
     --fsg-accent: #8b5cf6;
-    --fsg-accent-strong: #7c3aed;
     --fsg-text: #f8fafc;
     --fsg-text-secondary: #94a3b8;
-    --fsg-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
 
     position: fixed;
     right: 16px;
@@ -81,23 +82,17 @@
   .fw-suggestions.fw-visible {
     display: block;
   }
-  .fw-suggestions:focus-visible {
-    outline: 2px solid var(--fsg-accent);
-    outline-offset: 6px;
-    border-radius: 18px;
-  }
+  /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
+     `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
+     round-2) provides the unified focus ring (outline 2px solid #06b6d4,
+     outline-offset 2px) for all 6 Floating* widgets. */
 
   .fsg-container {
-    position: relative;
+    /* Phase 128 PR-N — chrome stripped. The shared `.fw-widget` rule in
+       FloatingWidget.html (Phase 126 PR-N) provides background / border /
+       border-radius / box-shadow / backdrop-filter. The container is now
+       a transparent layout wrapper (width 100% + flex column). */
     width: 100%;
-    background: var(--fsg-bg);
-    border: 1px solid var(--fsg-border);
-    border-top: 3px solid var(--fsg-accent);
-    border-radius: 18px;
-    box-shadow: var(--fsg-shadow);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    overflow: hidden;
     display: flex;
     flex-direction: column;
   }
@@ -272,11 +267,9 @@
     cursor: grabbing !important;
   }
 
-  /* Pinned state */
-  .fw-suggestions.fw-pinned .fsg-container {
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(139, 92, 246, 0.15);
-  }
+  /* Phase 128 PR-N — per-widget pinned-override rule removed. The shared
+     `.fw-widget.fw-pinned` rule in FloatingWidget.html (Phase 126 PR-N)
+     provides the unified pinned glow on the OUTER aside for all 6 widgets. */
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {

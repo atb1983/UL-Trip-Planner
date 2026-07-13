@@ -63,6 +63,14 @@ export default class GearRepository {
     this.userId = userId;
     this.collection = db.collection(COLLECTION);
     this._cache = createTtlCache();
+    // Phase 129 PR-N — boot-log line. Emitted on the FIRST repository
+    // instance (server boot). The constructor is called once by
+    // server.js's startServer() block, so a single log per boot is
+    // what we want — not a per-RPC log. A per-RPC cache hit/miss log
+    // would explode the console (gear reads are high-frequency).
+    if (typeof globalThis !== 'undefined' && typeof globalThis.__bootLog === 'function') {
+      globalThis.__bootLog('CACHE', 'GearRepository ready (TTL 3600s, userId-scoped, sheets collection)');
+    }
   }
 
   // ── Cache helpers (internal) ───────────────────────────────

@@ -2,6 +2,27 @@
 <html>
 
 <head>
+  <!-- Phase 129 PR-N — unified boot-log helper (inline mirror of
+       src/utils/BootLog.mjs). MUST stay inline + classic (no
+       `type="module"`) so it executes SYNCHRONOUSLY before any deferred
+       module + before any subsequent classic script. Defines
+       `window.__bootLog(stage, msg, level)` for client-side boot
+       reporting. The body is identical to src/utils/BootLog.mjs; if
+       the icon legend changes, both must change in lockstep.
+       See src/utils/BootLog.mjs JSDoc for the full icon legend. -->
+  <script>
+    (function () {
+      var PREFIX = '🚀';
+      function bootLog(stage, msg, level) {
+        var stageToken = (typeof stage === 'string' && stage.length > 0) ? stage : 'BOOT';
+        var line = PREFIX + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
+        if (level === 'error') console.error(line);
+        else if (level === 'warn') console.warn(line);
+        else console.log(line);
+      }
+      window.__bootLog = bootLog;
+    })();
+  </script>
   <meta charset="UTF-8">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Trip%20Dialed%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%234faafb%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakFront%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23e0f0ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22peakBack%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.65%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23cfe2ff%22%20stop-opacity%3D%220.5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3C%21--%20Rounded%20square%20background%20--%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%0A%20%20%3C%21--%20Sun%20%28upper%20right%2C%20large%20enough%20to%20read%20at%2016x16%29%20--%3E%0A%20%20%3Ccircle%20cx%3D%2248%22%20cy%3D%2216%22%20r%3D%226%22%20fill%3D%22%23ffd700%22%2F%3E%0A%0A%20%20%3C%21--%20Back%20mountain%20%28taller%2C%20right%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2040%2012%20L%2060%2052%20L%2022%2052%20Z%22%20fill%3D%22url%28%23peakBack%29%22%2F%3E%0A%0A%20%20%3C%21--%20Front%20mountain%20%28shorter%2C%20left%20side%29%20--%3E%0A%20%20%3Cpath%20d%3D%22M%2018%2024%20L%2038%2052%20L%204%2052%20Z%22%20fill%3D%22url%28%23peakFront%29%22%2F%3E%0A%3C%2Fsvg%3E">
@@ -219,6 +240,7 @@
        "modality of the import progress" UX intent (the user can't act on
        anything else until they Cancel the import or wait for completion). -->
 
+  <?!= include('src/utils/Storage'); ?>
   <?!= include('src/utils/ClientUtils'); ?>
   <?!= include('src/components/BulkActionsBar'); ?>
   <?!= include('src/components/GearPreviewOverlay'); ?>
@@ -261,6 +283,12 @@
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
           globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
+          // Phase 129 PR-N — boot-log: DOM is parsed, all includes mounted,
+          // ready to drive the staged initialization. The `window.__bootLog`
+          // mirror is defined in <head> so it's available synchronously.
+          if (typeof window.__bootLog === 'function') {
+            window.__bootLog('BOOT', 'DOMContentLoaded — all includes parsed, starting staged init');
+          }
         }
         if (typeof globalApplyPlugins === 'function') {
           if (typeof globalUpdateLoader === 'function') {

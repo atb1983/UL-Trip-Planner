@@ -95,20 +95,23 @@
     </div>
 
     <button id="ss-prev" class="ss-arrow ss-arrow-left" type="button" aria-label="Previous slide">‹</button>
-    <button id="ss-next" class="ss-arrow ss-arrow-right" type="button" aria-label="Next slide">›</button>
-
-    <div class="ss-dots" id="ss-dots" role="tablist" aria-label="Choose slide">
+    <button id="ss-next" class="ss-arrow ss-arrow-right" type="button" aria-label="Next slide">›</button>    <div class="ss-dots" id="ss-dots" role="tablist" aria-label="Choose slide">
       <!-- dots injected by JS -->
     </div>
+  </div>
 
-    <!-- Resize handle: bottom-right corner grip -->
-    <div id="ss-resize-handle" class="ss-resize-handle fw-resize-handle" title="Drag to resize" aria-label="Drag to resize widget">
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      </svg>
-    </div>
+  <!-- Resize handle: bottom-right corner grip — Phase 128 PR-N moved OUT
+       of .ss-container so it positions relative to the OUTER aside (its
+       padding-box is the containing block, the handle reaches the visual
+       border). The shared `.fw-widget` padding: 20px would otherwise inset
+       the handle 20px from the visual border. The .ss-container keeps
+       position: relative + overflow: hidden to clip the sliding track. -->
+  <div id="ss-resize-handle" class="ss-resize-handle fw-resize-handle" title="Drag to resize" aria-label="Drag to resize widget">
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+    </svg>
   </div>
 </aside>
 
@@ -117,13 +120,15 @@
        precedence when the dashboard is hidden, e.g. on auth pages) ── */
   .sponsor-slideshow {
     --fw-size: 280px;
-    --ss-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
-    --ss-border: rgba(255, 255, 255, 0.1);
+    /* Phase 128 PR-N — dead CSS vars dropped (--ss-bg / --ss-border /
+       --ss-shadow were only used by the per-widget inner-container chrome
+       that Phase 126 PR-N removed). Kept --ss-accent / --ss-accent-strong
+       / --ss-text / --ss-text-secondary / --ss-shadow-hover since inner
+       content still references them. */
     --ss-accent: #06b6d4;
     --ss-accent-strong: #3b82f6;
     --ss-text: #f8fafc;
     --ss-text-secondary: #94a3b8;
-    --ss-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
     --ss-shadow-hover: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.04);
 
     /* Positioning: fixed, vertically centered, right edge sits OUTSIDE
@@ -153,23 +158,21 @@
        container is visible. */
     outline: none;
   }
-  .sponsor-slideshow:focus-visible {
-    outline: 2px solid var(--ss-accent);
-    outline-offset: 6px;
-    border-radius: 18px;
-  }
+  /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
+     `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
+     round-2) provides the unified focus ring (outline 2px solid #06b6d4,
+     outline-offset 2px) for all 6 Floating* widgets. */
 
   .ss-container {
+    /* Phase 128 PR-N — chrome stripped (background / border / border-top
+       accent / border-radius / box-shadow / backdrop-filter). The shared
+       `.fw-widget` rule in FloatingWidget.html (Phase 126 PR-N) provides
+       them. KEPT: position: relative (for absolute-positioned .ss-arrow
+       children to anchor inside the slide area) + overflow: hidden
+       (clip the sliding .ss-track during horizontal transitions). */
     position: relative;
     width: 100%;
     height: 100%;
-    background: var(--ss-bg);
-    border: 1px solid var(--ss-border);
-    border-top: 3px solid var(--ss-accent);
-    border-radius: 18px;
-    box-shadow: var(--ss-shadow);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -532,10 +535,9 @@
   /* Pinned state: slightly more opaque border to signal "locked into place".
      The resize-handle hide is handled by the shared FloatingWidget
      (.fw-pinned .fw-resize-handle). */
-  .sponsor-slideshow.fw-pinned .ss-container {
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(6, 182, 212, 0.15);
-  }
+  /* Phase 128 PR-N — per-widget pinned-override rule removed. The shared
+     `.fw-widget.fw-pinned` rule in FloatingWidget.html (Phase 126 PR-N)
+     provides the unified pinned glow on the OUTER aside for all 6 widgets. */
 
   /* In-between desktop (1212–1291px): the 280px widget can't fit outside
      the 700px dashboard panel (700 + 16 + 280 = 996px minimum), but a

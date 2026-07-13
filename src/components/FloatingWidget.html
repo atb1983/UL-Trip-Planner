@@ -21,10 +21,11 @@
       defaultSize:  280,
       minSize:      200,
       maxSize:      500,
-      keepSquare:   true,                    // constrain resize to square
-      defaultTop:   -1,                      // -1 = CSS centering
-      defaultRight: -1,                      // -1 = CSS auto-position
-    });
+    keepSquare:   true,                    // constrain resize to square
+    defaultTop:   -1,                      // -1 = CSS centering
+    defaultRight: -1,                      // -1 = CSS auto-position
+    defaultPinned: false,                  // pin by default on first load (Phase 127 PR-N)
+  });
 
   CSS classes added by FloatingWidget at runtime:
     .fw-dragging  — on widget during drag
@@ -81,6 +82,78 @@
   }
   .fw-widget .fw-header .fw-pin-btn {
     font-size: 15px;
+  }
+
+  /* ── Phase 126 PR-N — Premium chrome default ──────────────────────────────
+     Extracted from `.db-card-premium` (owned by Onboarding_Home.html
+     lines ~540-600). User directive: "pick the floatingdashboardtripsummary
+     style and override the Generic floating with that style". Applied here
+     as a shared default so every `.fw-widget` element gets the same premium
+     glassmorphism look-out-of-the-box. Per-widget CSS may still override
+     individual properties (e.g. FLM's gradient background via local CSS vars)
+     — those override the shared bg/border on a per-widget basis.
+
+     CASCADE WARNING (footgun for future agents): per-widget CSS in
+     Floating* files renders AFTER FloatingWidget.html's shared rules
+     (because the FloatingWidget include precedes the per-widget includes
+     in src/new_onboarding/Onboarding_Home.html). Last-wins cascade
+     means any future per-widget rule like `.fw-WIDGET-name { background: ...
+     border: ...; }` will silently override the premium chrome declared
+     here. Do NOT re-declare background / border / border-radius / padding
+     / box-shadow on a per-widget basis unless the override is intentional
+     AND documented in the widget's file-header. The .fw-widget:focus-visible
+     rule below is the only safe per-widget-agnostic opt-in (every widget
+     needs a focus ring, none should be skipped). */
+  .fw-widget {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    color: #f8fafc;
+  }
+  .fw-widget:hover {
+    transform: translateY(-3px);
+    border-color: rgba(6, 182, 212, 0.25);
+    box-shadow: 0 12px 30px rgba(6, 182, 212, 0.12);
+  }
+  /* Pinned-state glow mirrors what FloatingDashboardTripSummary used to redeclare. */
+  .fw-widget.fw-pinned {
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 0 0 1px rgba(6, 182, 212, 0.15),
+      0 12px 40px rgba(0, 0, 0, 0.45);
+  }
+  /* Focus ring: Phase 126 PR-N round-2 ship-blocker fix. The previous
+     .db-card-premium class on FloatingDashboardTripSummary provided a
+     :focus-visible outline via Onboarding_Home.html's grouped focus rule
+     (.status-badge:focus-visible, .db-user-pill:focus-visible,
+     .db-card-premium:focus-visible, ...). Dropping that class stripped
+     the outline from this widget, AND from the 5 other Floating* widgets
+     that never had their own focus ring. Hoisting the rule to the shared
+     runtime gives all 6 widgets a visible keyboard-focus ring
+     (WCAG 2.4.7 + Phase 53 a11y contract).
+     Phase 128 PR-N: switched from `outline` to `box-shadow` so the focus
+     ring honors `border-radius: 16px;` (the .fw-widget body). Browsers
+     do NOT honor border-radius on the `outline` property (Firefox never,
+     Chrome only with an experimental flag), so a square focus ring would
+     render around the 16px-rounded widget body. box-shadow inherits the
+     parent's border-radius, producing a proper rounded ring. The ring
+     sits 2px outside the border (same visual position as the previous
+     outline-offset: 2px). */
+  .fw-widget:focus-visible {
+    box-shadow: 0 0 0 2px #06b6d4;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fw-widget {
+      transition: none !important;
+    }
+    .fw-widget:hover {
+      transform: none !important;
+    }
   }
 </style>
 
@@ -234,6 +307,12 @@
         keepSquare:   cfg.keepSquare !== false,
         defaultTop:   cfg.defaultTop !== undefined ? cfg.defaultTop : -1,
         defaultRight: cfg.defaultRight !== undefined ? cfg.defaultRight : -1,
+        // Phase 127 PR-N — new config option. Default false (existing widgets
+        // stay unpinned by default, backward-compat). FloatingDashboardTripSummary
+        // opts in to true so first-time visitors see the widget locked in
+        // place at its designed position (matching the OLD inline card's
+        // visual position that it replaced in Phase 125 PR-N).
+        defaultPinned: cfg.defaultPinned === true,
         minTop:       cfg.minTop !== undefined ? cfg.minTop : 0,
         boundary:     cfg.boundary || '.db-content-workspace',
         dragState:    null,
@@ -414,16 +493,23 @@
   }
 
   function _loadGeometry(inst) {
-    var pos = null, size = null, pinned = false;
+    var pos = null, size = null, pinnedStr = null;
     try { pos = JSON.parse(localStorage.getItem(inst.ns + '_pos')); } catch (_) {}
     try { size = JSON.parse(localStorage.getItem(inst.ns + '_size')); } catch (_) {}
-    try { pinned = localStorage.getItem(inst.ns + '_pinned') === 'true'; } catch (_) {}
+    // Phase 127 PR-N: read the pinned localStorage value as a raw string so
+    // we can distinguish "false" (explicit user-unpinned) from null (never
+    // touched). The new defaultPinned config option kicks in for the null
+    // case only, so existing widgets that have an explicit pinned state from
+    // earlier sessions keep it. A widget that never set pinned will use
+    // inst.defaultPinned (true for Phase 127's FloatingDashboardTripSummary,
+    // false for the 5 other Floating* widgets that still opt out by default).
+    try { pinnedStr = localStorage.getItem(inst.ns + '_pinned'); } catch (_) {}
     return {
       top:    (pos && typeof pos.top === 'number') ? pos.top : inst.defaultTop,
       right:  (pos && typeof pos.right === 'number') ? pos.right : inst.defaultRight,
       size:   (size && typeof size === 'number' && size >= inst.minSize && size <= inst.maxSize)
                 ? size : inst.defaultSize,
-      pinned: !!pinned
+      pinned: (pinnedStr === 'true') ? true : (pinnedStr === 'false' ? false : !!inst.defaultPinned)
     };
   }
 
@@ -657,6 +743,21 @@
     // For freeform widgets: use a diagonal delta but keepSquare=true
     // is the default for now (Phase 107 ships square-only; freeform
     // is a Phase 108 follow-up if another widget needs it).
+    //
+    // RUNTIME LIMITATION (Phase 127 PR-N): the final `width` and `height`
+    // are BOTH set to `newSize` below, so the resize always produces a
+    // square widget regardless of the `keepSquare` flag — that flag only
+    // affects the DELTA calculation (Math.max vs Euclidean), not the
+    // final shape. Any widget that needs a non-square footprint (e.g. a
+    // widget replacing a fixed-size inline card) can use a CSS
+    // `height: <N>px !important;` rule to override the inline height this
+    // function sets. Future agents implementing true freeform geometry
+    // should (a) add `defaultWidth` / `defaultHeight` config options to
+    // FloatingWidget.init, (b) split the saved geom into width+height in
+    // `_loadGeometry` / `_saveGeometry`, (c) compute newWidth + newHeight
+    // independently when `keepSquare: false`, (d) remove any widget's
+    // `!important` height workaround, and (e) update this file's
+    // file-header config table to document the new options.
     var delta = inst.keepSquare ? Math.max(dx, dy) : Math.sqrt(dx * dx + dy * dy);
     // Cap max size to boundary width so widget can't grow wider than its container
     var b = _getBoundsRect(inst);
