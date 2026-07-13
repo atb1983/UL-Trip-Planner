@@ -635,6 +635,96 @@
     display: none !important;
   }
 
+  /* Shared Modals design integration overrides */
+  .shared-modal-overlay {
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    background: rgba(4, 6, 12, 0.65) !important;
+  }
+  .shared-modal-card {
+    background: rgba(15, 23, 42, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.05) !important;
+    border-radius: 16px !important;
+    color: #f8fafc !important;
+  }
+  .smc-header {
+    background: rgba(0, 0, 0, 0.2) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    padding: 18px 24px !important;
+  }
+  .smc-title-text {
+    font-family: 'Outfit', sans-serif !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.3px !important;
+  }
+  .smc-close-btn, .smc-fullscreen-btn {
+    color: rgba(255, 255, 255, 0.4) !important;
+    transition: color 0.2s !important;
+  }
+  .smc-close-btn:hover, .smc-fullscreen-btn:hover {
+    color: #f8fafc !important;
+  }
+  .preferences-sidebar {
+    background: rgba(0, 0, 0, 0.15) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+  .preferences-nav-item {
+    border-radius: 8px !important;
+    color: #94a3b8 !important;
+    font-weight: 600 !important;
+    transition: all 0.2s !important;
+  }
+  .preferences-nav-item:hover {
+    color: #f8fafc !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+  }
+  .preferences-nav-item.active {
+    background: rgba(6, 182, 212, 0.12) !important;
+    color: #06b6d4 !important;
+    border-left: 3px solid #06b6d4 !important;
+  }
+  .shared-modal-card button:not(.smc-close-btn):not(.smc-fullscreen-btn) {
+    font-family: 'Inter', sans-serif !important;
+    border-radius: 10px !important;
+    transition: all 0.2s ease !important;
+  }
+  #preset-basic-card, #preset-pro-card {
+    border-radius: 14px !important;
+    transition: all 0.25s ease !important;
+    cursor: pointer !important;
+  }
+  #preset-basic-card:hover, #preset-pro-card:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.1) !important;
+  }
+  #loader {
+    --ld-bg: #070a13 !important;
+    --ld-accent: #06b6d4 !important;
+    --ld-accent-strong: #3b82f6 !important;
+  }
+
+  /* Flat styles for inline modals when mounted inside setup steps */
+  .setup-step .shared-modal-card {
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .setup-step .shared-modal-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: transparent !important;
+    position: static !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .setup-step .smc-header {
+    display: none !important; /* Hide dialog headers when inlined since the dashboard title block handles the header text! */
+  }
+
   /* Warning container styles */
   #dashboard-api-warnings {
     margin-bottom: 16px;
@@ -756,20 +846,20 @@
     </div>
 
     <div id="db-sidebar-nav-overview" class="db-sidebar-nav">
-      <div class="db-sidebar-nav-item active" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
+      <div class="db-sidebar-nav-item active" id="sidebar-overview" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
         <span class="db-sidebar-nav-item-icon">📊</span> Overview
       </div>
-      <div class="db-sidebar-nav-item" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()">
+      <div class="db-sidebar-nav-item" id="sidebar-trips" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()">
         <span class="db-sidebar-nav-item-icon">✈️</span> Trips
       </div>
-      <div class="db-sidebar-nav-item" onclick="window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('plugins')">
+      <div class="db-sidebar-nav-item" id="sidebar-gear" onclick="window.globalOpenGearClosetInline &amp;&amp; window.globalOpenGearClosetInline()">
         <span class="db-sidebar-nav-item-icon">📦</span> Gear Closet
       </div>
-      <div class="db-sidebar-nav-item" onclick="window.globalOpenBucketListModal &amp;&amp; window.globalOpenBucketListModal(this)">
+      <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Saved Routes
       </div>
-      <div class="db-sidebar-nav-item">
-        <span class="db-sidebar-nav-item-icon">🌤️</span> Weather
+      <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
+        <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
       </div>
     </div>
 
@@ -810,14 +900,21 @@
       </div>
     </div>
 
+    <!-- Welcome Wizard Sidebar Nav -->
+    <div id="db-sidebar-nav-welcome" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item active">
+        <span class="db-sidebar-nav-item-icon">🚀</span> Welcome Setup
+      </div>
+    </div>
+
     <div class="db-sidebar-footer">
       <!-- Favourites widget representation -->
-      <div id="dashboard-saved-locations-card" class="db-sidebar-nav-item" onclick="window.globalOpenBucketListModal(this)" style="margin: 0; background: transparent;">
+      <div id="dashboard-saved-locations-card" class="db-sidebar-nav-item" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()" style="margin: 0; background: transparent;">
         <span class="db-sidebar-nav-item-icon db-accent-yellow">🌟</span> Saved Locations
         <span id="saved-locations-count-badge" style="background: #06b6d4; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: auto; display: none;">0</span>
       </div>
       <!-- Plugins manager widget representation -->
-      <div id="dashboard-plugins-card" class="db-sidebar-nav-item" onclick="window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('plugins')" style="margin: 0; background: transparent;">
+      <div id="dashboard-plugins-card" class="db-sidebar-nav-item" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline('plugins')" style="margin: 0; background: transparent;">
         <span class="db-sidebar-nav-item-icon db-accent-purple">🧩</span> Manage Plugins
       </div>
       <!-- BMC Repositioned button -->
@@ -1165,6 +1262,33 @@
     <?!= include('src/new_onboarding/Step_TripProfile'); ?>
     <?!= include('src/new_onboarding/Step_Duration'); ?>
 
+    <!-- Inline Modal Containers integrated directly into Dashboard main panel -->
+    <div id="step-welcome" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="welcome-inline-container"></div>
+      </div>
+    </div>
+    <div id="step-preferences" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="preferences-inline-container"></div>
+      </div>
+    </div>
+    <div id="step-gear-closet" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="gear-closet-inline-container"></div>
+      </div>
+    </div>
+    <div id="step-saved-routes" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="saved-routes-inline-container"></div>
+      </div>
+    </div>
+    <div id="step-gear-optimizer" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="gear-optimizer-inline-container"></div>
+      </div>
+    </div>
+
     <!-- Result / Active Trip View Container -->
     <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
       <?!= include('src/views/TripMainView'); ?>
@@ -1193,6 +1317,86 @@
     } else {
       setTimeout(checkFirstRun, 900);
     }
+  })();
+
+  /* Dynamic Inline Modals Interceptor and Wrapper registration */
+  (function() {
+    // Helper triggers
+    window.globalOpenPreferencesInline = function(tabId) {
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal(tabId || 'plugins');
+      }
+    };
+    window.globalOpenGearClosetInline = function() {
+      if (typeof window.globalOpenAllGearManagerModal === 'function') {
+        window.globalOpenAllGearManagerModal();
+      }
+    };
+    window.globalOpenSavedRoutesInline = function() {
+      if (typeof window.globalOpenBucketListModal === 'function') {
+        window.globalOpenBucketListModal();
+      }
+    };
+
+    // Shared modal interceptor logic
+    const originalShowSharedModal = window.globalShowSharedModal;
+    window.globalShowSharedModal = function(opts) {
+      if (!opts || !opts.id) return originalShowSharedModal ? originalShowSharedModal(opts) : null;
+      
+      const targetMap = {
+        'smc-onboarding-welcome': { container: 'welcome-inline-container', step: 'welcome' },
+        'smc-preferences': { container: 'preferences-inline-container', step: 'preferences' },
+        'smc-gear-inventory': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+        'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
+        'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' }
+      };
+
+      const map = targetMap[opts.id];
+      if (map) {
+        const container = document.getElementById(map.container);
+        if (container) {
+          console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container}`);
+          container.innerHTML = opts.bodyHtml;
+          
+          // Re-apply translation immediately
+          if (typeof window.globalReapplyI18n === 'function') {
+            window.globalReapplyI18n();
+          }
+
+          // Go to corresponding step
+          if (typeof window.globalChangeStep === 'function') {
+            window.globalChangeStep(map.step);
+          }
+
+          // Build a mock overlay element to return so calling code doesn't crash on DOM queries
+          const mockOverlay = document.createElement('div');
+          mockOverlay.id = opts.id;
+          mockOverlay.className = 'shared-modal-overlay hidden';
+          mockOverlay.style.display = 'none';
+          
+          // Mimic common element operations
+          mockOverlay.querySelector = function(selector) {
+            return container.querySelector(selector);
+          };
+          mockOverlay.querySelectorAll = function(selector) {
+            return container.querySelectorAll(selector);
+          };
+          mockOverlay.classList = {
+            add: function() {},
+            remove: function() {},
+            contains: function() { return false; },
+            toggle: function() {}
+          };
+          mockOverlay.setAttribute = function() {};
+          mockOverlay.getAttribute = function() {};
+          mockOverlay.style = {};
+
+          return mockOverlay;
+        }
+      }
+
+      return originalShowSharedModal ? originalShowSharedModal(opts) : null;
+    };
   })();
 </script>
 
