@@ -528,6 +528,18 @@ function globalChangeStep(stepNumber) {
     try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
   }
 
+  // ── Floating widget visibility ─────────────────────────────────
+  // Synchronously show/hide the floating Quick Actions and Lifetime
+  // Metrics widgets based on whether the dashboard overview (step 0)
+  // is active. Each widget already has its own MutationObserver as a
+  // secondary safety net, but this synchronous control eliminates the
+  // race window where the observers haven't fired yet and the widgets
+  // remain visible over an inline step (e.g. Preferences).
+  ['fw-quick-actions-widget', 'fw-lifetime-metrics-widget', 'fw-suggestions-widget'].forEach(function(id) {
+    var w = document.getElementById(id);
+    if (w) w.classList.toggle('fw-visible', stepNumber === 0);
+  });
+
   if (typeof globalRenderMissionProgression === 'function') globalRenderMissionProgression(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 

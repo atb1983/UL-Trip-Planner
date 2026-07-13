@@ -5,12 +5,10 @@
  */
 
 async function globalOpenProfileModal() {
-  // Phase 55: parallel to src/controllers/ModalsController.html's same-name function. Read
-  // name + email from the canonical `window.__userIdentity` cache
-  // instead of the menu DOM (which no longer resolves once the menu
-  // is unmounted via the shared-modal close above). UI fallback strings
-  // preserved.
-  globalToggleGlobalMenu();
+  // Phase 115: System Options menu was removed; the prior
+  // globalToggleGlobalMenu() call to close the menu is no longer needed.
+  // Read name + email from the canonical `window.__userIdentity` cache
+  // instead of the menu DOM.
 
   const _ui = (typeof window.__userIdentity === 'object' && window.__userIdentity) || {};
   const userName = _ui.displayName || 'User';

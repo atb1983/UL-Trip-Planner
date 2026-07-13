@@ -153,13 +153,30 @@
   .db-accent-blue { color: var(--db-accent) !important; }
   .db-accent-green { color: #10b981 !important; }
 
-  /* Gradient text */
+  /* Gradient text — time-of-day variants toggled by JS */
   .db-grad-text {
     background: var(--db-grad-text);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
     color: transparent;
+  }
+  .greeting-morning {
+    --db-grad-text: linear-gradient(135deg, #f6d365 0%, #fda085 50%, #f093fb 100%);
+  }
+  .greeting-afternoon {
+    --db-grad-text: linear-gradient(135deg, #4facfe 0%, #3b82f6 40%, #06b6d4 100%);
+  }
+  .greeting-evening {
+    --db-grad-text: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #f093fb 100%);
+  }
+  .greeting-completed {
+    --db-grad-text: linear-gradient(135deg, #2ecc71 0%, #10b981 100%);
+  }
+
+  /* Fade transition for dynamic greeting updates */
+  #dashboard-title, #dashboard-subtext {
+    transition: opacity 0.6s ease;
   }
 
   /* Display typography */
@@ -296,7 +313,7 @@
     font-weight: 600;
   }
 
-  /* Dashboard status badges */
+  /* Dashboard status badges — toned down for dark theme */
   .status-badge {
     position: relative;
     width: 36px;
@@ -306,9 +323,9 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease, border-color 0.2s ease;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   }
   .status-badge::before {
     content: '';
@@ -381,10 +398,12 @@
     z-index: 5;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     margin-bottom: 18px;
+    min-height: 52px;
   }
   #dashboard-header #dashboard-status-badges {
     position: static;
     display: flex;
+    align-items: center;
     gap: 8px;
   }
   #dashboard-header #user-info-display {
@@ -467,6 +486,33 @@
     right: unset !important;
     z-index: unset !important;
   }
+
+  /* ── Custom tooltip fixes ────────────────────────────────────────────
+     Higher z-index to stay above floating widgets and modals.
+     Remove the generic bottom offset from hover to avoid conflicts
+     with inline positioning styles. Individual tooltips specify
+     their own positioning via inline styles. */
+  .custom-tooltip {
+    z-index: 100060 !important;
+    pointer-events: none;
+  }
+  .has-tooltip:hover .custom-tooltip,
+  .has-tooltip.tooltip-open .custom-tooltip {
+    bottom: auto;
+  }
+
+  /* Status badges toolbar: ensure the NEW TRIP button below is visually
+     aligned with the badge row's centerline. The header already uses
+     align-items:center with a min-height; the content buttons below
+     inherit natural flow alignment. */
+  #dashboard-primary-actions {
+    text-align: center;
+  }
+  #btn-new-trip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 </style>
 
 <div id="dashboard" class="setup-step" data-step-index="0" role="region" aria-labelledby="dashboard-title">
@@ -476,29 +522,29 @@
       <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
         onclick="globalHandleLocationBadgeClick(event, this)"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
-        style="background: #4a5568;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
+        style="background: #1e293b;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
         <span class="status-badge-icon" aria-hidden="true">📍</span>
         <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
       </div>
       <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
         onclick="globalToggleCustomTooltip(event, this)"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-        style="background: #4a5568;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
+        style="background: #1e293b;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
         <span class="status-badge-icon" aria-hidden="true">🔗</span>
         <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
       </div>
       <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
         onclick="globalToggleCustomTooltip(event, this)"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-        style="background: #4a5568;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
+        style="background: #1e293b;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
         <span class="status-badge-icon" aria-hidden="true">📡</span>
         <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
       </div>
     </div>
     <div id="user-info-display" class="db-user-pill has-tooltip" role="button" tabindex="0"
-      onclick="globalToggleGlobalMenu(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleGlobalMenu(event);}"
-      title="Account &amp; System Status" data-i18n-title="dashboard.userPill.tooltip"
-      aria-label="Account &amp; System Status" data-i18n-aria-label="dashboard.userPill.ariaLabel">
+      onclick="globalOpenProfileModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenProfileModal();}"
+      title="Account &amp; Profile" data-i18n-title="dashboard.userPill.tooltip"
+      aria-label="Account &amp; Profile" data-i18n-aria-label="dashboard.userPill.ariaLabel">
       <div style="position: relative; width: 28px; height: 28px; flex-shrink: 0;">
         <div id="user-avatar" class="db-user-avatar" style="width: 100%; height: 100%; margin: 0;">U</div>
       </div>

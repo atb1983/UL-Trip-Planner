@@ -10,8 +10,7 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 -  shall we have a staging environemnt ? where?
 
-
-instead of plugins, call them extensions
+add
 
 
 
