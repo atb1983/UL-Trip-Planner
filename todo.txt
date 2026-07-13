@@ -15,6 +15,8 @@ migrate to the following modules to have sub navs
 - saved routes 
  etc
 
+instead of plugins, call them extensions
+
 
 dahsboard -> 
 

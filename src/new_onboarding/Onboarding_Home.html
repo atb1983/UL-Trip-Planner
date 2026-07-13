@@ -1592,6 +1592,12 @@
     if (!subnav) return;
     if (visible) {
       subnav.classList.add('visible');
+      // Reset all sub-item display states (may be stale from a previous
+      // search session — the style observer only fires on changes, so
+      // items hidden before navigating away would stay hidden forever).
+      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+        item.style.display = '';
+      });
       // Sync PRO-locked state: read current tier and toggle .pro-locked
       var userPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
       subnav.querySelectorAll('[data-pro-only]').forEach(function(item) {
@@ -1613,6 +1619,10 @@
       if (window._prefSubMutationObserver) {
         window._prefSubMutationObserver.disconnect();
         window._prefSubMutationObserver = null;
+      }
+      if (window._prefSubStyleObserver) {
+        window._prefSubStyleObserver.disconnect();
+        window._prefSubStyleObserver = null;
       }
     }
   };
@@ -1639,10 +1649,15 @@
      .pref-section is currently visible in the inline container.
      Uses a MutationObserver to detect when async content (loadContent)
      finishes rendering .pref-section elements, then attaches the
-     IntersectionObserver to track scroll position. */
+     IntersectionObserver to track scroll position.
+     Also sets up a style-change observer that syncs sub-item visibility
+     when the search bar hides/shows sections via display:none. */
+  window._prefSubStyleObserver = null;
+
   window._prefSubStartObserver = function() {
     if (window._prefSubObserver) window._prefSubObserver.disconnect();
     if (window._prefSubMutationObserver) window._prefSubMutationObserver.disconnect();
+    if (window._prefSubStyleObserver) window._prefSubStyleObserver.disconnect();
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
 
@@ -1651,6 +1666,8 @@
       window._prefSubObserver = new IntersectionObserver(function(entries) {
         var bestEntry = null;
         entries.forEach(function(entry) {
+          // Skip sections hidden by search (display:none)
+          if (entry.target.style.display === 'none') return;
           if (entry.isIntersecting) {
             if (!bestEntry || entry.intersectionRatio > bestEntry.intersectionRatio) {
               bestEntry = entry;
@@ -1669,6 +1686,27 @@
       }, { root: document.querySelector('.db-main-content') || null, threshold: [0, 0.25, 0.5, 0.75] });
       container.querySelectorAll('.pref-section[id]').forEach(function(sec) {
         window._prefSubObserver.observe(sec);
+      });
+
+      // Also set up a style-change observer: when the search bar sets
+      // display:none on a section, hide the corresponding sub-item.
+      window._prefSubStyleObserver = new MutationObserver(function(mutations) {
+        var subnav = document.getElementById('sidebar-preferences-subnav');
+        if (!subnav) return;
+        mutations.forEach(function(mutation) {
+          if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
+            var sec = mutation.target;
+            if (!sec.classList.contains('pref-section') || !sec.id) return;
+            var isHidden = sec.style.display === 'none';
+            var subItem = subnav.querySelector('[data-pref-sub="' + sec.id + '"]');
+            if (subItem) {
+              subItem.style.display = isHidden ? 'none' : '';
+            }
+          }
+        });
+      });
+      container.querySelectorAll('.pref-section[id]').forEach(function(sec) {
+        window._prefSubStyleObserver.observe(sec, { attributes: true, attributeFilter: ['style'] });
       });
     };
 
