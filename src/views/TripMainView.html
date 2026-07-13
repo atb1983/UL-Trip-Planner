@@ -1,15 +1,31 @@
 <?!= include('src/components/MainHeader'); ?>
 
-<div id="main-content-wrapper">
+<div id="main-content-wrapper" style="width: 100%; max-width: 1200px; margin: 0 auto; padding: 0; box-sizing: border-box;">
   <!-- Infrastructure -->
   <?!= include('src/components/MissionResultsStepper'); ?>
 
-  <!-- Tab Contents -->
-  <?!= include('src/components/Tab_Briefing'); ?>
-  <?!= include('src/components/Tab_Gear'); ?>
-  <?!= include('src/components/Tab_Summary'); ?>
-  <?!= include('src/components/Tab_Journal'); ?>
-  <?!= include('src/components/Tab_Completed'); ?>
+  <!-- Responsive Layout Splitter -->
+  <div class="trip-layout-grid" style="width: 100%; box-sizing: border-box; display: flex; flex-direction: column;">
+    
+    <!-- Left Pane: Active Tab Content -->
+    <div class="trip-left-pane" style="flex: 1; min-width: 0; width: 100%;">
+      <!-- Tab Contents -->
+      <?!= include('src/components/Tab_Briefing'); ?>
+      <?!= include('src/components/Tab_Gear'); ?>
+      <?!= include('src/components/Tab_Summary'); ?>
+      <?!= include('src/components/Tab_Journal'); ?>
+      <?!= include('src/components/Tab_Completed'); ?>
+    </div>
+
+    <!-- Right Pane: Real-time Telemetry & Conditions -->
+    <div class="trip-right-pane" style="flex: 0 0 350px; min-width: 0; width: 100%; display: none;">
+      <!-- Interactive Sidebar Cards Container -->
+      <div id="trip-sidebar-cards" style="display: flex; flex-direction: column; gap: 20px; position: sticky; top: 120px; width: 100%;">
+        <!-- Hydrated side widgets will live here on desktop -->
+      </div>
+    </div>
+
+  </div>
 
   <!-- Hidden Component Storage (Shared across SIT-REP tabs) -->
   <div id="hidden-component-container" class="hidden">
@@ -197,9 +213,67 @@
     }
   }
   window.globalShareTrip = globalShareTrip;
+
+  window.globalSyncResponsiveLayout = function() {
+    const isWidescreen = window.innerWidth >= 960;
+    const sidebar = document.getElementById('trip-sidebar-cards');
+    const hiddenContainer = document.getElementById('hidden-component-container');
+    const grid = document.getElementById('out-briefing-grid');
+    
+    if (!sidebar) return;
+
+    const cardIds = [
+      'weather-card-id',
+      'insight-card-id',
+      'trends-card-id',
+      'pitch-assistant-card-id',
+      'sky-timeline-card-id',
+      'advice-tips-card-id'
+    ];
+
+    cardIds.forEach(id => {
+      const card = document.getElementById(id);
+      if (!card) return;
+
+      if (isWidescreen) {
+        if (card.parentElement !== sidebar) {
+          sidebar.appendChild(card);
+        }
+      } else {
+        const placeholder = document.getElementById(id.replace('-id', '-placeholder'));
+        if (placeholder && placeholder.parentElement) {
+          placeholder.replaceWith(card);
+        } else if (hiddenContainer && card.parentElement !== hiddenContainer) {
+          hiddenContainer.appendChild(card);
+        }
+      }
+    });
+  };
+
+  window.addEventListener('resize', function() {
+    if (typeof window.globalSyncResponsiveLayout === 'function') {
+      window.globalSyncResponsiveLayout();
+    }
+  });
+
+  setTimeout(function() {
+    if (typeof window.globalSyncResponsiveLayout === 'function') {
+      window.globalSyncResponsiveLayout();
+    }
+  }, 100);
 </script>
 
 <style>
+  @media (min-width: 960px) {
+    .trip-layout-grid {
+      flex-direction: row !important;
+      gap: 24px;
+    }
+    .trip-right-pane {
+      display: flex !important;
+    }
+  }
+
   /* Styling for Essentials filter buttons */
   .filter-bar .filter-btn {
     border-left: 3px solid transparent; /* Default */

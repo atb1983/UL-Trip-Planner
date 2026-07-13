@@ -356,6 +356,15 @@ function _updateBasicUI(r) { // Global function
       const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name', onclick: "globalToggleCustomTooltip(event, this)" });
       outHead.innerHTML = `${locationHtml}<span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">${weatherIconHtml}${tempText}</span>`;
     }
+
+    const hudWeatherSeverity = document.getElementById('hud-weather-severity');
+    if (hudWeatherSeverity) {
+      if (isMock) {
+        hudWeatherSeverity.textContent = 'Mock 🧪';
+      } else {
+        hudWeatherSeverity.textContent = (r.weather && r.weather.alerts && r.weather.alerts.length) ? '⚠️ Warning' : 'Mild ☀️';
+      }
+    }
   }
 
   if (hasW && w.current) {
@@ -418,6 +427,9 @@ function globalHydrateBriefingGrid(r) {
     adviceTipsPlaceholder.replaceWith(adviceTipsCard);
     const gridIcon = document.getElementById('advice-tips-icon-grid');
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[5] || '💡';
+  }
+  if (typeof window.globalSyncResponsiveLayout === 'function') {
+    window.globalSyncResponsiveLayout();
   }
 }
 window.globalHydrateBriefingGrid = globalHydrateBriefingGrid;

@@ -283,22 +283,33 @@ window._renderCrewModalContent = function() {
       /* Gallery Styles */
       .crew-composition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 12px; min-height: 120px; }
       .crew-mini-card {
-        background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px;
-        padding: 15px 8px; text-align: center; cursor: pointer; transition: all 0.3s; position: relative;
-      } /* No change here */
+        background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 18px;
+        padding: 16px 10px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+      }
       .crew-mini-card.active {
-        background: rgba(255,255,255,0.08); border-color: var(--accent); transform: scale(1.05);
-        box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px var(--accent);
+        background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
+        border-color: var(--accent);
+        transform: scale(1.05);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.4), 0 0 15px rgba(6, 182, 212, 0.3);
       }
 
       /* Lead Member Distinction */
       .crew-mini-card.is-main {
         border-color: rgba(241, 196, 15, 0.4);
-        background: linear-gradient(180deg, rgba(241, 196, 15, 0.08) 0%, rgba(0,0,0,0.2) 100%);
+        background: linear-gradient(180deg, rgba(241, 196, 15, 0.06) 0%, rgba(255,255,255,0.01) 100%);
       }
       .crew-mini-card.is-main.active {
          border-color: #f1c40f;
-         box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 0 2px #f1c40f;
+         box-shadow: 0 10px 30px rgba(0,0,0,0.4), 0 0 15px rgba(241, 196, 15, 0.3);
       }
       .crew-mini-card.is-main .card-avatar { border-color: rgba(241, 196, 15, 0.6); }
       .crew-mini-card.is-main.active .card-avatar { border-color: #f1c40f; box-shadow: 0 0 15px rgba(241, 196, 15, 0.4); }
