@@ -883,29 +883,6 @@
     <div id="dashboard-featured-card" class="hidden"
       style="width: 100%; max-width: var(--db-content-max); margin: 18px auto 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
 
-    <!-- Dashboard footer: BMC + language switcher in a unified glass row -->
-    <div id="dashboard-footer-bar" style="margin: 24px auto 8px auto; max-width: var(--db-content-max); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--db-border); border-radius: 14px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
-      <!-- BMC pill — warm amber on hover only -->
-      <a href="https://buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="bmc-corner-btn"
-        style="display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-decoration: none; cursor: pointer; white-space: nowrap; user-select: none;"
-        aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
-        <span style="font-size: 14px;" aria-hidden="true">☕</span>
-        <span data-i18n="bmc.badge" style="opacity: 0.75;">Buy me a coffee</span>
-      </a>
-      <!-- Language switcher -->
-      <div id="dashboard-lang-switcher" style="display: flex; align-items: center; gap: 6px;">
-        <span style="font-size: 10px; opacity: 0.35; letter-spacing: 0.5px;">🌐</span>
-        <button onclick="window.globalSetLocale && window.globalSetLocale('en')" data-lang="en"
-          style="background: none; border: none; color: var(--db-text-secondary); font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 6px; letter-spacing: 0.3px; transition: color 0.2s, background 0.2s;"
-          onmouseover="this.style.color='var(--db-text)'; this.style.background='rgba(255,255,255,0.06)';"
-          onmouseout="this.style.color=''; this.style.background='';">EN</button>
-        <span style="font-size: 9px; opacity: 0.2;">|</span>
-        <button onclick="window.globalSetLocale && window.globalSetLocale('es')" data-lang="es"
-          style="background: none; border: none; color: var(--db-text-secondary); font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 6px; border-radius: 6px; letter-spacing: 0.3px; transition: color 0.2s, background 0.2s;"
-          onmouseover="this.style.color='var(--db-text)'; this.style.background='rgba(255,255,255,0.06)';"
-          onmouseout="this.style.color=''; this.style.background='';">ES</button>
-      </div>
-    </div>
 
 
   </div>

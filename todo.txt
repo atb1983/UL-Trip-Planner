@@ -10,8 +10,7 @@ email
 Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we could incldude a link to the map or maybe a small picture of the route. if that plugin is enalbed of course.
 -  shall we have a staging environemnt ? where?
 
-preset-info-popover-wrapper  need some audit (baed on the agents.md file)
-
+backup copys of the mongodb? or how can we make sure our CICD is correct?
 
 - user profile 
   0 Engine Rules . the engine rule stats should be updated
@@ -21,9 +20,12 @@ preset-info-popover-wrapper  need some audit (baed on the agents.md file)
  have a retro theme like pixelated 
 
 
+landing page: need a pass to remove the donation wrdoing  and 
+If Trip Dialed Helps You Plan Better Adventures…
 
+Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.
+.   the support my work maybe should be a sticky floater . so it is more visiable
 
-create ui ux test files for lading,login and onboarding, make sure they follow the agents checklist 
 
  
 - ⚙️ PACK LIST OPTIMIZER´s
@@ -69,24 +71,7 @@ Step 3
     File naming , we need to make it more consistent  and remove non used clases and functions
 
 
----
-
-## 🎨 UI/UX & Layout Enhancements
-
-* **Skeleton Loaders for the Dashboard:** Instead of a generic loading spinner or progress text, use modern skeleton states that mimic the dashboard blocks. It reduces perceived waiting time significantly while your backend processes server data.
-
----
-
-## 🔮 Next-Level Ideas
-
-
-🔮 Future Features, Architecture & UI Changes
- - Theme
- - Language
-
-
-
-
+--
 * **Crowdsourced Parsing Dictionary:** For the feature that predicts "Optimization & Activity" based on item names, use a local dictionary file that maps keywords (e.g., "NeoAir" $\rightarrow$ Sleeping Pad, "Alpha Direct" $\rightarrow$ Active Insulation). As users correct it, the local dictionary gets smarter.
 * **Offline-First Capabilities (PWA):** Bikepacking and hiking locations usually have terrible cell service. Making the app a Progressive Web App (PWA) with local database storage (like IndexedDB/Mongoose offline sync) ensures users can check their pack lists or tune layers at the trailhead without a cellular connection.
 
