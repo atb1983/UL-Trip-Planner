@@ -83,8 +83,15 @@ const TD_ATTR_BRIDGE_DICT = {
     // TD_ATTR_BRIDGE_DICT for the walker contract).
     'onboarding.welcome.basic.title': 'Basic Version',
     'onboarding.welcome.basic.desc': 'Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.',
+    'onboarding.welcome.basic.feature1': 'Activities & Insights',
+    'onboarding.welcome.basic.feature2': 'Travel Tips & History',
+    'onboarding.welcome.basic.feature3': 'Weather & Geolocation',
     'onboarding.welcome.pro.title': 'Pro Version',
     'onboarding.welcome.pro.desc': 'Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.',
+    'onboarding.welcome.pro.feature1': 'Everything in Basic',
+    'onboarding.welcome.pro.feature2': 'Celestial, Lunar & Sky',
+    'onboarding.welcome.pro.feature3': 'Pack Wizard, Map & Gear Inventory',
+    'onboarding.welcome.pro.feature4': 'Inspiration & Sponsors',
     'onboarding.welcome.cta.continue': 'Continue',
     'onboarding.welcome.pro.options.desc': 'Choose how you want to initialize your gear repository for the Pro workspace preset:',
     'onboarding.welcome.pro.options.importCta': 'Import Recommended Data',
@@ -249,9 +256,16 @@ const TD_ATTR_BRIDGE_DICT = {
     // "Insights" kept as English brand name (it's a plugin tile in
     // the app, not a generic word — see src/components/PluginsManager.html).
     'onboarding.welcome.basic.desc': 'Espacio de trabajo más simple con los plugins principales habilitados: Actividades, Insights, Consejos de viaje e Historial.',
+    'onboarding.welcome.basic.feature1': 'Actividades e Insights',
+    'onboarding.welcome.basic.feature2': 'Consejos de viaje e Historial',
+    'onboarding.welcome.basic.feature3': 'Clima y Geolocalización',
     'onboarding.welcome.pro.title': 'Versión Pro',
     // "que habilitan" (plural) to agree with "los plugins avanzados".
     'onboarding.welcome.pro.desc': 'Espacio de trabajo con todas las funciones que habilitan los plugins avanzados, incluyendo Celestial, Lunar y Packwizard.',
+    'onboarding.welcome.pro.feature1': 'Todo lo del Básico',
+    'onboarding.welcome.pro.feature2': 'Celestial, Lunar y Sky',
+    'onboarding.welcome.pro.feature3': 'Pack Wizard, Mapa e Inventario de Equipo',
+    'onboarding.welcome.pro.feature4': 'Inspiración y Patrocinadores',
     'onboarding.welcome.cta.continue': 'Continuar',
     'onboarding.welcome.pro.options.desc': 'Elija cómo desea inicializar su repositorio de equipo para el perfil Pro:',
     'onboarding.welcome.pro.options.importCta': 'Importar datos recomendados',

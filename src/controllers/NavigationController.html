@@ -466,7 +466,7 @@ function globalChangeStep(stepNumber) {
   // backdrop aligned with the user's clock — no setInterval poll needed.
   // Reference: ARCHITECTURE.md §17.4 Phase 92 PROPOSAL ✅ DONE — locked (2026-07-12).
   if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
-    window.globalRenderTimeOfDayBackdrop(new Date().getHours(), stepNumber === 0);
+    window.globalRenderTimeOfDayBackdrop(new Date().getHours(), stepNumber === 0 || stepNumber === 'welcome');
   }
 }
 window.globalChangeStep = globalChangeStep;

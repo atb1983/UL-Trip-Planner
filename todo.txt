@@ -18,6 +18,8 @@ migrate to the following modules to have sub navs
 instead of plugins, call them extensions
 
 
+
+
 dahsboard -> 
 
  we have the  API Keys Required: NASA API Key, OpenWeather API Key, IP Geolocation API Key, OpenRouteService API Key 
