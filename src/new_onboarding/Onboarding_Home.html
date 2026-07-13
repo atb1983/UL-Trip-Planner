@@ -629,6 +629,12 @@
     opacity: 0.8 !important;
   }
 
+  /* Integrated results styling */
+  #dashboard #result-view .header,
+  #dashboard #result-view .mission-stepper {
+    display: none !important;
+  }
+
   /* Warning container styles */
   #dashboard-api-warnings {
     margin-bottom: 16px;
@@ -776,6 +782,31 @@
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-step-3" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(3)">
         <span class="db-sidebar-nav-item-icon">📅</span> 3. Dates &amp; Duration
+      </div>
+    </div>
+
+    <!-- Active Trip Navigation (Result Tabs integrated with Sidebar) -->
+    <div id="db-sidebar-nav-trip" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item" id="sidebar-trip-briefing" onclick="window.globalSwitchMainTab('briefing')">
+        <span class="db-sidebar-nav-item-icon">📋</span> Briefing
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-gear" onclick="window.globalSwitchMainTab('gear')">
+        <span class="db-sidebar-nav-item-icon">🎒</span> Gear Checklist
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-summary" onclick="window.globalSwitchMainTab('summary')">
+        <span class="db-sidebar-nav-item-icon">📊</span> Summary
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-journal" onclick="window.globalSwitchMainTab('journal')">
+        <span class="db-sidebar-nav-item-icon">📝</span> Journal
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-completed" onclick="window.globalSwitchMainTab('completed')">
+        <span class="db-sidebar-nav-item-icon">🏆</span> Final Report
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-replan" onclick="window.globalBackToWizard &amp;&amp; window.globalBackToWizard()" style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; color: #f59e0b;">
+        <span class="db-sidebar-nav-item-icon">✏️</span> Edit Details
+      </div>
+      <div class="db-sidebar-nav-item" style="color: #ef4444;" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()">
+        <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
       </div>
     </div>
 
@@ -1133,6 +1164,12 @@
     <?!= include('src/new_onboarding/Step_Environment'); ?>
     <?!= include('src/new_onboarding/Step_TripProfile'); ?>
     <?!= include('src/new_onboarding/Step_Duration'); ?>
+
+    <!-- Result / Active Trip View Container -->
+    <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
+      <?!= include('src/views/TripMainView'); ?>
+      <?!= include('src/components/Footer'); ?>
+    </div>
 
   </div>
 </div>

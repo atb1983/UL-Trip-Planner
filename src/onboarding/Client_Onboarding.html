@@ -895,8 +895,42 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     }
 
     // Immediate transition to shell
-    setupView.classList.add('hidden');
-    resultView.classList.remove('hidden');
+    const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
+    if (hasNewDashboard) {
+      setupView.classList.remove('hidden');
+      resultView.classList.remove('hidden');
+
+      const dbGrid = document.getElementById('dashboard-content-grid');
+      const inspiration = document.getElementById('dashboard-inspiration-container');
+      const featured = document.getElementById('dashboard-featured-card');
+      if (dbGrid) dbGrid.classList.add('hidden');
+      if (inspiration) inspiration.classList.add('hidden');
+      if (featured) featured.classList.add('hidden');
+
+      document.querySelectorAll('.setup-step').forEach(step => {
+        if (step.id === 'dashboard') step.classList.remove('hidden');
+        else step.classList.add('hidden');
+      });
+
+      const sideNavOverview = document.getElementById('db-sidebar-nav-overview');
+      const sideNavSetup = document.getElementById('db-sidebar-nav-setup');
+      const sideNavTrip = document.getElementById('db-sidebar-nav-trip');
+      if (sideNavOverview) {
+        sideNavOverview.classList.add('hidden');
+        sideNavOverview.style.display = 'none';
+      }
+      if (sideNavSetup) {
+        sideNavSetup.classList.add('hidden');
+        sideNavSetup.style.display = 'none';
+      }
+      if (sideNavTrip) {
+        sideNavTrip.classList.remove('hidden');
+        sideNavTrip.style.display = 'flex';
+      }
+    } else {
+      setupView.classList.add('hidden');
+      resultView.classList.remove('hidden');
+    }
 
     // Locally draw skeletons while RPC is in flight
     if (typeof window.globalDrawSkeletonShell === 'function') {
