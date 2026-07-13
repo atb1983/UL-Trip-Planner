@@ -1369,8 +1369,8 @@
       }
     };
     window.globalOpenGearClosetInline = function() {
-      if (typeof window.globalOpenAllGearManagerModal === 'function') {
-        window.globalOpenAllGearManagerModal();
+      if (typeof window.globalOpenAllGearManagerDirect === 'function') {
+        window.globalOpenAllGearManagerDirect();
       }
     };
     window.globalOpenSavedRoutesInline = function() {
@@ -1388,6 +1388,8 @@
         'smc-onboarding-welcome': { container: 'welcome-inline-container', step: 'welcome' },
         'smc-preferences': { container: 'preferences-inline-container', step: 'preferences' },
         'smc-gear-inventory': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+        'smc-gear-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+        'smc-gear-quick-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
         'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
         'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' }
       };
@@ -1451,6 +1453,21 @@
       }
 
       return originalShowSharedModal ? originalShowSharedModal(opts) : null;
+    };
+
+    // Close modal interceptor logic to restore master gear closet list on edit close
+    const originalCloseSharedModal = window.globalCloseSharedModal;
+    window.globalCloseSharedModal = function(id) {
+      console.log(`> [INLINE-INTERCEPT] Closing modal ${id}`);
+      if (id === 'smc-gear-edit' || id === 'smc-gear-quick-edit') {
+        // Restore the gear closet inventory list
+        setTimeout(() => {
+          if (typeof window.globalOpenAllGearManagerDirect === 'function') {
+            window.globalOpenAllGearManagerDirect();
+          }
+        }, 50);
+      }
+      return originalCloseSharedModal ? originalCloseSharedModal(id) : null;
     };
   })();
 </script>
