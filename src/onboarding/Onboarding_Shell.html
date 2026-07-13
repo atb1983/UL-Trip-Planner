@@ -149,8 +149,7 @@
   /* Phase 102 PR-N: .setup-step moved from src/styles/Styles.html (the global
      stylesheet) to here, where it semantically belongs. The Shell
      includes all 4 wizard step files (Step_Environment /
-     Step_TripProfile / Step_Duration) + the dashboard (Onboarding_Home)
-     + the post-mission stepper (Component_SetupHeader) via
+     Step_TripProfile / Step_Duration) + the dashboard (Onboarding_Home) via
      `<?!= include('...') ?>` below, so the rule is in scope for every
      .setup-step render before the step markup is parsed. The
      tabFadeIn animation keyframe is still defined in src/styles/Styles.html
@@ -176,7 +175,6 @@
   window.globalRenderSetupStep2MissionCard = globalRenderSetupStep2MissionCard;
 </script>
 
-<?!= include('src/onboarding/Component_SetupHeader'); ?>
 <!-- Phase 90 NAMING IMPROVEMENTS: mount div id renamed from "setup-stepper" → "mission-progression" to match the renamed MissionProgression.html's exported function (globalRenderMissionProgression) + container query. See ARCHITECTURE.md §17.4. -->
 <div id="mission-progression"></div>
 
