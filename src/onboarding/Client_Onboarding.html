@@ -1185,6 +1185,10 @@ function updateActiveMissionSummaryCard(r) {
     if (typeof dashboardCountdownInterval !== 'undefined' && dashboardCountdownInterval) {
       clearInterval(dashboardCountdownInterval);
     }
+    // Hide trip-dependent mockup widgets when no active trip exists.
+    if (typeof window.globalUpdateDashboardTripWidgets === 'function') {
+      window.globalUpdateDashboardTripWidgets();
+    }
     return;
   }
 
@@ -1289,6 +1293,12 @@ function updateActiveMissionSummaryCard(r) {
     if (dash && !dash.classList.contains('hidden')) {
       window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
     }
+  }
+
+  // Sync trip-dependent mockup widget visibility (Current Trip Summary,
+  // Gear Checklist, Weather Outlook) with current active-trip state.
+  if (typeof window.globalUpdateDashboardTripWidgets === 'function') {
+    window.globalUpdateDashboardTripWidgets();
   }
 }
 

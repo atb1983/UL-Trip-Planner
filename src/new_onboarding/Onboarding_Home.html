@@ -48,11 +48,11 @@
     width: 34px;
     height: 34px;
     border-radius: 9px;
-    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    background: linear-gradient(135deg, #4faafb 0%, #1d4ed8 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.4);
+    box-shadow: 0 4px 14px rgba(79, 170, 251, 0.4);
   }
   .db-sidebar-logo-icon svg {
     width: 18px;
@@ -877,13 +877,19 @@
   <div class="db-sidebar">
     <div class="db-sidebar-logo">
       <div class="db-sidebar-logo-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 18L12 11L7 18" />
-          <path d="M22 18L16 9L11 16" />
-          <circle cx="12" cy="5" r="2.5" fill="currentColor" />
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Trip Dialed" role="img">
+          <defs>
+            <linearGradient id="sidebarLogoBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4faafb"/>
+              <stop offset="100%" stop-color="#1d4ed8"/>
+            </linearGradient>
+          </defs>
+          <rect width="24" height="24" rx="5" fill="url(#sidebarLogoBg)"/>
+          <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
+          <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
         </svg>
       </div>
-      <span class="db-sidebar-logo-text">TRAILFLOW</span>
+      <span class="db-sidebar-logo-text">Trip Dialed</span>
     </div>
 
     <div id="db-sidebar-nav-overview" class="db-sidebar-nav">
@@ -1036,8 +1042,8 @@
       
       <!-- COLUMN 1: Summary Stats + Status + Weather -->
       <div class="db-grid-col">
-        <!-- Current Trip Summary card -->
-        <div class="db-card-premium">
+        <!-- Current Trip Summary card (visible only with active trip) -->
+        <div id="dashboard-trip-summary-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Current Trip Summary</h3>
             <span style="font-size: 14px;">🏔️</span>
@@ -1062,8 +1068,8 @@
           </div>
         </div>
 
-        <!-- Status Card -->
-        <div class="db-card-premium">
+        <!-- Status Card (visible only with active trip) -->
+        <div id="dashboard-status-checklist-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Status Checklist</h3>
             <span style="font-size: 14px;">📍</span>
@@ -1087,8 +1093,8 @@
           </div>
         </div>
 
-        <!-- Weather inline preview -->
-        <div class="db-card-premium">
+        <!-- Weather inline preview (visible only with active trip) -->
+        <div id="dashboard-weather-outlook-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Weather Outlook</h3>
             <span style="font-size: 14px;">☀️</span>
@@ -1120,8 +1126,8 @@
 
       <!-- COLUMN 2: Map & Route details + Graphs -->
       <div class="db-grid-col">
-        <!-- Route Map visualization card -->
-        <div class="db-card-premium">
+        <!-- Route Map visualization card (visible only with active trip) -->
+        <div id="dashboard-route-map-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Route Map Elevation Path</h3>
             <span style="font-size: 14px;">📈</span>
@@ -1148,8 +1154,8 @@
           </div>
         </div>
 
-        <!-- Trip progress metrics card -->
-        <div class="db-card-premium">
+        <!-- Trip progress metrics card (visible only with active trip) -->
+        <div id="dashboard-elevation-profile-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Trip Elevation Profile</h3>
             <span style="font-size: 14px;"> Ready for Departure</span>
@@ -1188,8 +1194,8 @@
 
       <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
       <div class="db-grid-col">
-        <!-- Gear Checklist component representation -->
-        <div class="db-card-premium">
+        <!-- Gear Checklist component representation (visible only with active trip) -->
+        <div id="dashboard-gear-checklist-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Gear Checklist</h3>
             <button class="db-btn-secondary" onclick="window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('plugins')" style="padding: 4px 10px; font-size: 11px; border-radius: 6px;">Edit Gear</button>
@@ -1340,6 +1346,20 @@
 </div>
 
 <script>
+  /* Trip-dependent widget visibility: mockup cards (Current Trip Summary,
+     Gear Checklist, Weather Outlook) are hidden by default and only shown
+     when there's an active trip (lastApiResult present and mission not
+     completed). Called from Client_Onboarding.html's updateActiveMissionSummaryCard
+     so every state transition re-evaluates visibility. */
+  window.globalUpdateDashboardTripWidgets = function() {
+    var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
+    var widgetIds = ['dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card'];
+    widgetIds.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !hasActiveTrip);
+    });
+  };
+
   /* First-run logic block integration */
   (function () {
     function checkFirstRun() {
