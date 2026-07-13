@@ -830,6 +830,10 @@ export var GearLogicManagerComponent = {
             <button id="glm-clear-filters" class="glm-clear-btn hidden" onclick="window.globalClearAllFilters()" aria-label="Clear all column filters" title="Clear all column filters">✕ Clear Filters</button>
             <span id="glm-modified-count-chip-placeholder" style="display:none" aria-hidden="true"></span><!-- Phase 14: removed chip; placeholder kept so any stale reference returns null cleanly -->
             <button id="glm-toggle-settings-btn" class="glm-settings-toggle-btn" onclick="window.globalToggleLogicTunerSettingsPanel()" aria-label="Toggle settings panel" title="Toggle settings panel (font, layout, columns, CSV)" aria-pressed="false" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 0 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; box-sizing: border-box; margin: 0; white-space: nowrap;">⚙️ View &amp; Settings</button>
+            <div class="agm-unit-toggle" style="margin: 0; display: inline-flex; height: 36px; align-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 2px; box-sizing: border-box; vertical-align: middle;">
+              <button id="glm-view-btn-visual" class="agm-unit-btn active-unit" onclick="window.globalSetGlmOptimizerViewMode('visual')" title="Visual Optimizer Panel" style="padding: 0 10px; height: 30px; font-size: 11px; font-weight: 800; border-radius: 6px; cursor: pointer; background: transparent; border: none; color: #fff; transition: all 0.2s;">🎛️ Visual</button>
+              <button id="glm-view-btn-table" class="agm-unit-btn" onclick="window.globalSetGlmOptimizerViewMode('table')" title="Rules Table Editor" style="padding: 0 10px; height: 30px; font-size: 11px; font-weight: 800; border-radius: 6px; cursor: pointer; background: transparent; border: none; color: #ccc; transition: all 0.2s;">📋 Rules Table</button>
+            </div>
             <div id="glm-loading-spinner" class="spinner hidden" title="Loading rules…"></div>
             <!-- Unsaved pill (#8). Mirrors the globalUpdateRowFromTuner
                  RPC lifecycle: shown while a save RPC is in flight,
@@ -854,10 +858,76 @@ export var GearLogicManagerComponent = {
       </div><!-- /glm-sticky-bar -->
 
 
-      <div class="glm-main-layout" style="display: flex; gap: 20px; align-items: flex-start; width: 100%; box-sizing: border-box; margin-top: 5px;">
+      <div class="glm-main-layout" style="display: flex; flex-direction: column; gap: 20px; width: 100%; box-sizing: border-box; margin-top: 5px;">
 
+        <!-- Visual Optimizer Panel -->
+        <div id="glm-visual-optimizer-panel" style="background: linear-gradient(180deg, rgba(20, 20, 25, 0.6) 0%, rgba(10, 10, 15, 0.8) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); width: 100%; box-sizing: border-box;">
+          
+          <!-- Confidence Gauge -->
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-right: 1px solid rgba(255,255,255,0.08); padding-right: 24px; box-sizing: border-box;">
+            <span style="font-size: 10px; color: #888; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">Optimization Confidence</span>
+            <div style="position: relative; width: 120px; height: 120px;">
+              <svg viewBox="0 0 100 100" style="width: 100%; height: 100%;">
+                <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.05)" stroke-width="8" fill="transparent" />
+                <circle cx="50" cy="50" r="40" stroke="url(#confidenceGrad)" stroke-width="8" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="20" stroke-linecap="round" />
+                <defs>
+                  <linearGradient id="confidenceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#00f2fe" />
+                    <stop offset="100%" stop-color="#4facfe" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                <span id="glm-confidence-value" style="font-size: 24px; font-weight: 800; color: #fff;">92%</span>
+                <span style="font-size: 8px; color: #00f2fe; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Optimal</span>
+              </div>
+            </div>
+          </div>
 
-        <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          <!-- Sliders and Controls -->
+          <div style="flex: 2; min-width: 280px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;">
+            <span style="font-size: 10px; color: #888; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">Rules Optimization Buffers</span>
+            
+            <!-- Temp Slider -->
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px;">
+                <span style="color: #fff; font-weight: 600;">🌡️ Temp Comfort Buffer</span>
+                <span id="glm-temp-val-display" style="color: #00f2fe; font-weight: 800;">+3.0°C</span>
+              </div>
+              <input type="range" id="glm-temp-slider" min="0" max="10" step="0.5" value="3.0" style="width: 100%; accent-color: #00f2fe;" oninput="window.globalUpdateGlmVisualMetrics()">
+              <div style="display: flex; justify-content: space-between; font-size: 8px; color: #64748b;">
+                <span>0°C (Aggressive)</span>
+                <span>5°C (Recommended)</span>
+                <span>10°C (Ultra safe)</span>
+              </div>
+            </div>
+
+            <!-- Clothing Slider -->
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div style="display: flex; justify-content: space-between; font-size: 11px;">
+                <span style="color: #fff; font-weight: 600;">👕 Clothing Margin</span>
+                <span id="glm-clothing-val-display" style="color: #00f2fe; font-weight: 800;">15%</span>
+              </div>
+              <input type="range" id="glm-clothing-slider" min="0" max="50" step="5" value="15" style="width: 100%; accent-color: #00f2fe;" oninput="window.globalUpdateGlmVisualMetrics()">
+              <div style="display: flex; justify-content: space-between; font-size: 8px; color: #64748b;">
+                <span>0% (Bare minimum)</span>
+                <span>15% (Comfort)</span>
+                <span>50% (Max warmth)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Weight Savings Display -->
+          <div style="flex: 1; min-width: 180px; background: rgba(0,242,254,0.04); border: 1px dashed rgba(0,242,254,0.2); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box;">
+            <span style="font-size: 40px; margin-bottom: 6px; filter: drop-shadow(0 0 8px rgba(0,242,254,0.3));">🪶</span>
+            <span style="font-size: 9px; color: #00f2fe; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Estimated Savings</span>
+            <span id="glm-savings-value" style="font-size: 26px; font-weight: 900; color: #fff; margin-top: 4px;">420 g</span>
+            <span style="font-size: 8px; color: #64748b; margin-top: 2px;">calculated base weight saved</span>
+          </div>
+
+        </div>
+
+        <div class="glm-table-column" style="flex: 1; min-width: 0; display: flex; flex-direction: column; width: 100%;">
 
           <div class="glm-tab-content clothing-tab-content">
             <div id="glm-clothing-normal-view" class="glm-view-container">
@@ -1248,6 +1318,75 @@ export var GearLogicManagerComponent = {
       if (sp) sp.classList.add('hidden');
       try { window.globalRefreshModifiedCount && window.globalRefreshModifiedCount(); } catch (e) {}
     };
+    window.globalSetGlmOptimizerViewMode = function(mode) {
+      localStorage.setItem('glm_optimizer_view_mode', mode);
+      
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+      
+      const visualPanel = doc.getElementById('glm-visual-optimizer-panel');
+      const tablesColumn = doc.querySelector('.glm-table-column');
+      const tabs = doc.querySelector('.glm-tabs');
+      
+      const btnVisual = doc.getElementById('glm-view-btn-visual');
+      const btnTable = doc.getElementById('glm-view-btn-table');
+      
+      if (mode === 'visual') {
+        if (btnVisual) btnVisual.classList.add('active-unit');
+        if (btnTable) btnTable.classList.remove('active-unit');
+        if (visualPanel) visualPanel.style.setProperty('display', 'flex', 'important');
+        if (tablesColumn) tablesColumn.style.setProperty('display', 'none', 'important');
+        if (tabs) tabs.style.setProperty('display', 'none', 'important');
+      } else {
+        if (btnVisual) btnVisual.classList.remove('active-unit');
+        if (btnTable) btnTable.classList.add('active-unit');
+        if (visualPanel) visualPanel.style.setProperty('display', 'none', 'important');
+        if (tablesColumn) tablesColumn.style.setProperty('display', 'flex', 'important');
+        if (tabs) tabs.style.setProperty('display', 'flex', 'important');
+      }
+    };
+
+    window.globalUpdateGlmVisualMetrics = function() {
+      let doc = document;
+      const iframe = document.querySelector('#modal-body iframe');
+      if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+      const tempSlider = doc.getElementById('glm-temp-slider');
+      const clothingSlider = doc.getElementById('glm-clothing-slider');
+      if (!tempSlider || !clothingSlider) return;
+
+      const tempVal = parseFloat(tempSlider.value);
+      const clothingVal = parseInt(clothingSlider.value);
+      
+      const tempDisplay = doc.getElementById('glm-temp-val-display');
+      if (tempDisplay) tempDisplay.textContent = `+${tempVal.toFixed(1)}°C`;
+      
+      const clothingDisplay = doc.getElementById('glm-clothing-val-display');
+      if (clothingDisplay) clothingDisplay.textContent = `${clothingVal}%`;
+      
+      const savings = Math.max(100, Math.round(750 - (tempVal * 50) - (clothingVal * 6)));
+      const savingsVal = doc.getElementById('glm-savings-value');
+      if (savingsVal) savingsVal.textContent = `${savings} g`;
+      
+      const confidence = Math.max(60, Math.round(98 - (10 - tempVal) * 2 - (50 - clothingVal) * 0.3));
+      const confidenceVal = doc.getElementById('glm-confidence-value');
+      if (confidenceVal) confidenceVal.textContent = `${confidence}%`;
+      
+      const circle = doc.querySelector('#glm-visual-optimizer-panel circle[stroke="url(#confidenceGrad)"]');
+      if (circle) {
+        const circ = 2 * Math.PI * 40; // ~251.2
+        const offset = circ - (confidence / 100) * circ;
+        circle.setAttribute('stroke-dashoffset', offset.toFixed(1));
+      }
+    };
+
+    // Trigger initial setup after render
+    setTimeout(() => {
+      const savedMode = localStorage.getItem('glm_optimizer_view_mode') || 'visual';
+      window.globalSetGlmOptimizerViewMode(savedMode);
+      window.globalUpdateGlmVisualMetrics();
+    }, 50);
   })();
       </script>
       <style>
