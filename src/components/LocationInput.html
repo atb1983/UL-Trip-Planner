@@ -151,8 +151,10 @@ function globalSaveLocationToStorage(prefix) {
 
   if (!isNaN(lat) && !isNaN(lon)) {
     const coords = { lat, lon };
-    localStorage.setItem('user_location_coords', JSON.stringify(coords));
-    localStorage.setItem('user_location_name', name);
+    const coordsKey = prefix === 'loc' ? 'user_location_coords' : `${prefix}_location_coords`;
+    const nameKey = prefix === 'loc' ? 'user_location_name' : `${prefix}_location_name`;
+    localStorage.setItem(coordsKey, JSON.stringify(coords));
+    localStorage.setItem(nameKey, name);
 
     const saveToHistory = window.globalSaveToLocationHistory || window.parent?.globalSaveToLocationHistory;
     if (saveToHistory) saveToHistory(name);
@@ -171,8 +173,10 @@ function globalRestoreLocationFromStorage(prefix, fallbackParams = null) {
   const input = document.getElementById(`${prefix}-in`);
   if (!input) return null;
 
-  const cachedCoords = localStorage.getItem('user_location_coords');
-  const cachedName = localStorage.getItem('user_location_name');
+  const coordsKey = prefix === 'loc' ? 'user_location_coords' : `${prefix}_location_coords`;
+  const nameKey = prefix === 'loc' ? 'user_location_name' : `${prefix}_location_name`;
+  const cachedCoords = localStorage.getItem(coordsKey);
+  const cachedName = localStorage.getItem(nameKey);
 
   let lat = null, lon = null, name = "";
 

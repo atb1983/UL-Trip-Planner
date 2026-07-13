@@ -331,10 +331,12 @@ window.addEventListener('load', function() {
           (res) => {
             if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
             if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
           },
           () => {
             if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
             if (typeof globalRenderRecentLocationsComponent === 'function') globalRenderRecentLocationsComponent('recent-locations');
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
           }
         );
 
@@ -344,6 +346,27 @@ window.addEventListener('load', function() {
           locInField.addEventListener('input', () => {
             if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
             if (typeof globalValidateWizardStep === 'function') globalValidateWizardStep(1);
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
+          });
+        }
+      }
+
+      // Render standardized Destination Location Component
+      const destSlot = document.getElementById('dest-loc-input-slot');
+      if (destSlot && typeof globalGetLocationInputHtml === 'function') {
+        destSlot.innerHTML = globalGetLocationInputHtml({ prefix: 'dest' });
+        globalInitLocationComponent('dest',
+          (res) => {
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
+          },
+          () => {
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
+          }
+        );
+        const destInField = document.getElementById('dest-in');
+        if (destInField) {
+          destInField.addEventListener('input', () => {
+            if (typeof window.globalUpdateWizardSummary === 'function') window.globalUpdateWizardSummary();
           });
         }
       }
@@ -369,6 +392,20 @@ window.addEventListener('load', function() {
             locIn.dataset.lat = c.lat;
             locIn.dataset.lon = c.lon;
             locIn.dataset.resolvedName = cachedName;
+          } catch(e) {}
+        }
+
+        const destIn = document.getElementById('dest-in');
+        const cachedDestName = localStorage.getItem('dest_location_name');
+        const cachedDestCoords = localStorage.getItem('dest_location_coords');
+        if (destIn && cachedDestName && cachedDestCoords && cachedDestName !== "null" && cachedDestCoords !== "null") {
+          try {
+            const c = JSON.parse(cachedDestCoords);
+            destIn.value = cachedDestName;
+            destIn.dataset.validated = 'true';
+            destIn.dataset.lat = c.lat;
+            destIn.dataset.lon = c.lon;
+            destIn.dataset.resolvedName = cachedDestName;
           } catch(e) {}
         }
 
@@ -890,6 +927,18 @@ window.globalConfirmStartFreshTrip = function() {
   window.isMissionCompleted = false;
   localStorage.removeItem('is_mission_completed');
 
+  localStorage.removeItem('dest_location_coords');
+  localStorage.removeItem('dest_location_name');
+  const destIn = document.getElementById('dest-in');
+  if (destIn) {
+    destIn.value = '';
+    destIn.dataset.validated = 'false';
+    destIn.dataset.lat = '';
+    destIn.dataset.lon = '';
+    destIn.dataset.resolvedName = '';
+    if (typeof destIn.syncComponentUI === 'function') destIn.syncComponentUI();
+  }
+
   missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
@@ -1059,7 +1108,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   }
 
   const activity = document.getElementById('act-in').value; // No change here
-  const location = document.getElementById('loc-in').value.trim(); // No change here
+  const startLoc = document.getElementById('loc-in').value.trim();
+  const destLoc = document.getElementById('dest-in')?.value.trim() || '';
   // Ensure userWeight and dogWeight are always valid numbers within expected ranges, falling back to defaults if invalid.
   const userWeight = parseFloat(document.getElementById('user-weight-in').value);
   const finalUserWeight = (isNaN(userWeight) || userWeight < WEIGHT_SETTINGS.USER.MIN || userWeight > WEIGHT_SETTINGS.USER.MAX) ? APP_MISSION_DEFAULTS.USER_WEIGHT : userWeight;
@@ -1085,10 +1135,14 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   const customStartTs = (startDate === 'custom') ? window.customStartTs : null;
   const customDurationHours = (startDate === 'custom') ? window.customDurationHours : null;
 
-  // Read coordinates from localStorage (stored during location selection in Step 2)
-  const coords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
-  const lat = coords.lat;
-  const lon = coords.lon;
+  // Read coordinates from localStorage
+  const startCoords = JSON.parse(localStorage.getItem('user_location_coords') || '{"lat":null, "lon":null}');
+  const destCoords = JSON.parse(localStorage.getItem('dest_location_coords') || '{"lat":null, "lon":null}');
+  const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+  const hasDest = mapEnabled && destCoords.lat !== null && destCoords.lon !== null;
+  const lat = hasDest ? destCoords.lat : startCoords.lat;
+  const lon = hasDest ? destCoords.lon : startCoords.lon;
+  const location = hasDest ? destLoc : startLoc;
 
   // Persist current mission parameters to localStorage
   const params = { activity, cityInput: location, userWeight, dogComing, dogWeight, duration, sleepMode, weatherMode, startDate, mockScenario };

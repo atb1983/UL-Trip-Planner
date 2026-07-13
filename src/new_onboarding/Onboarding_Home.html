@@ -1597,14 +1597,8 @@
     </div>
 
     <div id="db-sidebar-nav-setup" class="db-sidebar-nav hidden" style="display: none;">
-      <div class="db-sidebar-nav-item" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
-        <span class="db-sidebar-nav-item-icon">📍</span> 1. Environment
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-step-2" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(2)">
-        <span class="db-sidebar-nav-item-icon">🏔️</span> 2. Trip Profile
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-step-3" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(3)">
-        <span class="db-sidebar-nav-item-icon">📅</span> 3. Dates &amp; Duration
+      <div class="db-sidebar-nav-item active" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
+        <span class="db-sidebar-nav-item-icon">🗺️</span> Trip Designer
       </div>
     </div>
 
@@ -2561,6 +2555,30 @@
   window._prefSubScrollTo = function(sectionId) {
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
+    
+    // Switch the active tab first so the section is actually visible!
+    const SECTION_TO_TAB = {
+      'sec-preferences': 'general',
+      'sec-support': 'general',
+      'sec-network': 'general',
+      'sec-apikeys': 'apikeys',
+      'sec-plugins': 'plugins',
+      'sec-notifications': 'notifications',
+      'sec-inspiration': 'inspiration',
+      'sec-developer': 'developer'
+    };
+    const tabId = SECTION_TO_TAB[sectionId];
+    if (tabId) {
+      const root = container.querySelector('[data-pref-root]');
+      if (root) {
+        root.setAttribute('data-active-tab', tabId);
+        root.querySelectorAll('[data-pref-tab]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-pref-tab') === tabId);
+          btn.style.borderBottom = btn.getAttribute('data-pref-tab') === tabId ? '2px solid #3498db' : '2px solid transparent';
+        });
+      }
+    }
+
     var section = container.querySelector('#' + sectionId);
     if (section) {
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });

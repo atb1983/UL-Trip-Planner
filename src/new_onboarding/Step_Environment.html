@@ -4,87 +4,503 @@
     <b class="loader-message-text">LOCATING...</b>
   </div>
 
-  <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-    <div class="db-card-header" style="margin-bottom: 24px;">
-      <h3 class="db-card-title" style="font-size: 16px; color: #fff;">1. Environment Setup</h3>
-      <span style="font-size: 16px;">📍</span>
-    </div>
-
-    <!-- Forecast source selection card -->
-    <div style="margin-bottom: 24px;">
-      <label style="font-size: 11.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 10px;">Forecast Source</label>
-      <div id="forecast-opts" class="option-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-        <div class="option-opt active" data-value="live" onclick="globalSetForecastSource('live')" 
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s;">
-          <span style="font-size: 16px;">📡</span> Live Data
+  <div class="db-card-premium" style="max-width: 1080px; margin: 0 auto; text-align: left; padding: 24px;">
+    <!-- Unified 2-Column Trip Designer Layout -->
+    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+      
+      <!-- Left Column: Inputs -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="db-card-header" style="margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
+          <h3 class="db-card-title" style="font-size: 18px; color: #fff; margin: 0; display: flex; align-items: center; gap: 8px;">
+            <span>🗺️</span> Unified Trip Designer
+          </h3>
         </div>
-        <div class="option-opt" data-value="mock" onclick="globalSetForecastSource('mock')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 13px; cursor: pointer; transition: all 0.2s;">
-          <span style="font-size: 16px;">🧪</span> Mock Simulator
+
+        <!-- 1. Forecast Source selection -->
+        <div>
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Forecast Source</label>
+          <div id="forecast-opts" class="option-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="option-opt active" data-value="live" onclick="globalSetForecastSource('live')" 
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+              📡 Live Data
+            </div>
+            <div class="option-opt" data-value="mock" onclick="globalSetForecastSource('mock')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+              🧪 Mock Simulator
+            </div>
+          </div>
+          <select id="logic-in" class="hidden">
+            <option value="live">live</option>
+            <option value="mock">mock</option>
+          </select>
+        </div>
+
+        <!-- 2. Location setup group -->
+        <div id="location-setup-group">
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Start Location</label>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <div id="main-loc-input-slot" style="flex: 1;"></div>
+            <button id="step1-saved-locations-btn" onclick="window.globalOpenBucketListModal(this)" 
+                    style="width: 44px; height: 44px; margin: 0; padding: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; transition: all 0.2s;" 
+                    title="Open Favourite Locations" 
+                    onmouseover="this.style.background='rgba(6,182,212,0.15)'; this.style.borderColor='#06b6d4';" 
+                    onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
+              🌟
+            </button>
+          </div>
+          <div id="recent-locations" class="recent-locations-container hidden" style="margin-top: 8px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 6px;"></div>
+        </div>
+
+        <!-- 3. Destination setup group (if plugin_map is enabled) -->
+        <div id="destination-setup-group" style="display: none;">
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Destination (Optional)</label>
+          <div id="dest-loc-input-slot"></div>
+        </div>
+
+        <!-- Mock Simulator parameters box -->
+        <div id="mock-scenario-box" class="hidden">
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Select Scenario</label>
+          <div id="mock-scenario-opts" class="option-grid" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;">
+            <div class="option-opt active" data-value="clear" onclick="window.globalSetMockScenario('clear')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 14px; margin-bottom: 2px;">☀️</span> Clear
+            </div>
+            <div class="option-opt" data-value="bad" onclick="window.globalSetMockScenario('bad')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 14px; margin-bottom: 2px;">🚨</span> Alert
+            </div>
+            <div class="option-opt" data-value="extreme" onclick="window.globalSetMockScenario('extreme')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 14px; margin-bottom: 2px;">⛈️</span> Extreme
+            </div>
+            <div class="option-opt" data-value="heat" onclick="window.globalSetMockScenario('heat')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 14px; margin-bottom: 2px;">🔥</span> Heat
+            </div>
+            <div class="option-opt" data-value="night" onclick="window.globalSetMockScenario('night')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 8px 4px; text-align: center; font-weight: 600; font-size: 11px; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 14px; margin-bottom: 2px;">🌙</span> Night
+            </div>
+          </div>
+          <input type="hidden" id="mock-scenario-in" value="clear">
+        </div>
+
+        <!-- 4. Activity selection -->
+        <div>
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Select Activity &amp; Intensity</label>
+          <div id="activity-opts" class="option-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+            <div class="option-opt active" data-value="Walk 🚶" onclick="globalSetActivity('Walk 🚶')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px 4px; text-align: center; font-weight: 700; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 18px; margin-bottom: 4px;">🚶</span> Walk <small style="display: block; font-size: 8px; color: #10b981; margin-top: 2px;">LOW</small>
+            </div>
+            <div class="option-opt" data-value="Hiking 🏔️" onclick="globalSetActivity('Hiking 🏔️')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px 4px; text-align: center; font-weight: 700; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 18px; margin-bottom: 4px;">🏔️</span> Hike <small style="display: block; font-size: 8px; color: #f59e0b; margin-top: 2px;">MOD</small>
+            </div>
+            <div class="option-opt" data-value="Cycling 🚴" onclick="globalSetActivity('Cycling 🚴')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px 4px; text-align: center; font-weight: 700; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 18px; margin-bottom: 4px;">🚴</span> Cycle <small style="display: block; font-size: 8px; color: #ef4444; margin-top: 2px;">HIGH</small>
+            </div>
+            <div class="option-opt" data-value="Running 🏃" onclick="globalSetActivity('Running 🏃')"
+                 style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px 4px; text-align: center; font-weight: 700; cursor: pointer; transition: all 0.2s;">
+              <span style="display: block; font-size: 18px; margin-bottom: 4px;">🏃</span> Run <small style="display: block; font-size: 8px; color: #ef4444; margin-top: 2px;">HIGH</small>
+            </div>
+          </div>
+          <select id="act-in" class="hidden">
+            <option value="Walk 🚶">Walk 🚶</option>
+            <option value="Hiking 🏔️">Hiking 🏔️</option>
+            <option value="Cycling 🚴">Cycling 🚴</option>
+            <option value="Running 🏃">Running 🏃</option>
+          </select>
+        </div>
+
+        <!-- 5. Crew & Adventure Team configuration -->
+        <div id="wizard-crew-section" style="display: none;">
+          <label id="adventure-team-label" style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Adventure Crew</label>
+          <div id="adventure-team-row" style="display: flex; gap: 10px; align-items: center;">
+            <div id="dog-opts" class="option-grid" style="flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0;">
+              <div class="option-opt active has-tooltip" id="dog-no-btn" onclick="globalSetDogComing(false)"
+                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                <span id="solo-btn-icon" style="font-size: 14px;">👤</span> Solo
+              </div>
+              <div class="option-opt has-tooltip" id="dog-yes-btn" onclick="globalSetDogComing(true)"
+                   style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
+                <span id="team-btn-icon" style="font-size: 14px;">👥</span> Team
+              </div>
+            </div>
+            <button onclick="globalOpenCrewQuickEditor(event)" class="icon-action-btn"
+                    style="width: 38px; height: 38px; margin: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; font-size: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;"
+                    title="Team Configuration"
+                    onmouseover="this.style.background='rgba(255,255,255,0.08)';"
+                    onmouseout="this.style.background='rgba(255,255,255,0.03)';">
+              ⚙️
+            </button>
+          </div>
+          <input type="checkbox" id="dog-coming" class="hidden">
+          <input type="hidden" id="user-weight-in" value="68">
+          <input type="hidden" id="dog-weight-in" value="8.7">
+        </div>
+
+        <!-- 6. Dates and Duration selection -->
+        <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px;">
+          <div>
+            <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Trip Start Date</label>
+            <select id="start-date-in" style="width: 100%; height: 38px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 600; outline: none; padding: 0 8px; cursor: pointer;"></select>
+            <div id="start-date-opts" class="hidden"></div>
+          </div>
+          <div>
+            <label id="duration-label" style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Trip Duration</label>
+            <select id="duration-in" style="width: 100%; height: 38px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 600; outline: none; padding: 0 8px; cursor: pointer;"></select>
+            <div id="duration-opts" class="hidden"></div>
+          </div>
         </div>
       </div>
-      <select id="logic-in" class="hidden">
-        <option value="live">live</option>
-        <option value="mock">mock</option>
-      </select>
-    </div>
 
-    <!-- Location setup group -->
-    <div id="location-setup-group" style="margin-top: 24px;">
-      <label style="font-size: 11.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 10px;">Location (City or Coordinates)</label>
-      <div style="display: flex; gap: 12px; align-items: center;">
-        <div id="main-loc-input-slot" style="flex: 1;"></div>
+      <!-- Right Column: Preview, Map, Summary & Action -->
+      <div style="display: flex; flex-direction: column; gap: 20px; background: rgba(0, 0, 0, 0.15); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.05); padding: 18px;">
+        <h4 style="font-size: 14px; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 6px;">
+          <span>📊</span> Live Route &amp; Preview
+        </h4>
 
-        <!-- Favourite locations list shortcut button -->
-        <button id="step1-saved-locations-btn" onclick="window.globalOpenBucketListModal(this)" 
-                style="width: 48px; height: 48px; margin: 0; padding: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: all 0.2s;" 
-                title="Open Favourite Locations" 
-                onmouseover="this.style.background='rgba(6,182,212,0.15)'; this.style.borderColor='#06b6d4';" 
-                onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
-          🌟
-        </button>
-      </div>
+        <!-- Live Route map preview container -->
+        <div id="wizard-map-preview-container" style="display: none; flex-direction: column; gap: 8px;">
+          <div id="wizard-map-preview" style="height: 160px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; background: #1a1a24; position: relative; z-index: 1;"></div>
+        </div>
 
-      <!-- Recent locations history -->
-      <div id="recent-locations" class="recent-locations-container hidden" style="margin-top: 12px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 8px; padding: 8px;"></div>
-    </div>
+        <!-- Interactive Live Route Elevation Preview -->
+        <div>
+          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Elevation Profile</label>
+          <div class="db-graph-container" style="height: 100px; padding: 8px; border: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.25); border-radius: 8px;">
+            <svg viewBox="0 0 300 100" style="width: 100%; height: 100%;">
+              <path d="M 0 100 C 40 80, 80 50, 120 70 C 160 90, 200 30, 250 40 C 270 45, 290 10, 300 10 L 300 100 Z" fill="rgba(6, 182, 212, 0.08)" stroke="#06b6d4" stroke-width="1.5" />
+              <circle cx="120" cy="70" r="3" fill="#f59e0b" />
+              <circle cx="200" cy="30" r="3" fill="#06b6d4" />
+              <text x="128" y="73" fill="#64748b" font-size="7" font-weight="bold">Ridge Pass</text>
+              <text x="208" y="33" fill="#06b6d4" font-size="7" font-weight="bold">Base Camp</text>
+            </svg>
+          </div>
+        </div>
 
-    <!-- Mock Simulator parameters box -->
-    <div id="mock-scenario-box" class="hidden" style="margin-top: 24px;">
-      <label style="font-size: 11.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 10px;">Select Scenario</label>
-      <div id="mock-scenario-opts" class="option-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px;">
-        <div class="option-opt active" data-value="clear" onclick="window.globalSetMockScenario('clear')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; font-size: 12px; cursor: pointer; transition: all 0.2s;">
-          <span style="display: block; font-size: 18px; margin-bottom: 4px;">☀️</span> Clear
+        <!-- Setup Summary list panel -->
+        <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 12px; font-size: 12px; color: #cbd5e1;">
+          <label style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 6px;">Trip Summary</label>
+          <div id="wizard-summary-content" style="display: flex; flex-direction: column; gap: 6px;">
+            <div>⏳ Complete setup to view checklist overview.</div>
+          </div>
         </div>
-        <div class="option-opt" data-value="bad" onclick="window.globalSetMockScenario('bad')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; font-size: 12px; cursor: pointer; transition: all 0.2s;">
-          <span style="display: block; font-size: 18px; margin-bottom: 4px;">🚨</span> Alert
-        </div>
-        <div class="option-opt" data-value="extreme" onclick="window.globalSetMockScenario('extreme')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; font-size: 12px; cursor: pointer; transition: all 0.2s;">
-          <span style="display: block; font-size: 18px; margin-bottom: 4px;">⛈️</span> Extreme
-        </div>
-        <div class="option-opt" data-value="heat" onclick="window.globalSetMockScenario('heat')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; font-size: 12px; cursor: pointer; transition: all 0.2s;">
-          <span style="display: block; font-size: 18px; margin-bottom: 4px;">🔥</span> Heatwave
-        </div>
-        <div class="option-opt" data-value="night" onclick="window.globalSetMockScenario('night')"
-             style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 10px; text-align: center; font-weight: 600; font-size: 12px; cursor: pointer; transition: all 0.2s;">
-          <span style="display: block; font-size: 18px; margin-bottom: 4px;">🌙</span> Night
+
+        <!-- Create trip action button -->
+        <div style="margin-top: auto; padding-top: 10px;">
+          <button onclick="window.globalStartPlanning &amp;&amp; window.globalStartPlanning()" id="btn-start-planning" class="db-action-btn db-action-btn-primary" 
+                  style="width: 100%; height: 46px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: rgba(16, 185, 129, 0.2); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+            🚀 CREATE A TRIP
+          </button>
         </div>
       </div>
-      <input type="hidden" id="mock-scenario-in" value="clear">
-    </div>
 
-    <!-- Actions navigation layout footer -->
-    <div class="nav-buttons" style="display: flex; justify-content: space-between; margin-top: 32px;">
-      <button onclick="globalChangeStep(0)" class="db-action-btn db-action-btn-secondary" style="width: auto; padding: 0 24px; height: 46px;">
-        Cancel
-      </button>
-      <button onclick="globalValidateAndGoToProfile()" id="btn-next-profile" class="db-action-btn db-action-btn-primary" style="width: auto; padding: 0 28px; height: 46px;">
-        Next: Profile &rarr;
-      </button>
     </div>
   </div>
 </div>
+
+<script>
+  // Global helpers to wire options clicks
+  window.globalSetForecastSource = function(val) {
+    const opts = document.getElementById('forecast-opts');
+    if (opts) {
+      opts.querySelectorAll('.option-opt').forEach(opt => {
+        opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+      });
+    }
+    const input = document.getElementById('logic-in');
+    if (input) {
+      input.value = val;
+      // Trigger event so listeners (like simulation scenarios) react
+      input.dispatchEvent(new Event('change'));
+    }
+    // Update simulation cenário panel visibility
+    const scenarioBox = document.getElementById('mock-scenario-box');
+    if (scenarioBox) {
+      scenarioBox.classList.toggle('hidden', val !== 'mock');
+    }
+    if (typeof window.globalUpdateSetupHeader === 'function') window.globalUpdateSetupHeader(1);
+    window.globalUpdateWizardSummary();
+  };
+
+  window.globalSetMockScenario = function(val) {
+    const opts = document.getElementById('mock-scenario-opts');
+    if (opts) {
+      opts.querySelectorAll('.option-opt').forEach(opt => {
+        opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+      });
+    }
+    const input = document.getElementById('mock-scenario-in');
+    if (input) {
+      input.value = val;
+      input.dispatchEvent(new Event('change'));
+    }
+    window.globalUpdateWizardSummary();
+  };
+
+  window.globalSetActivity = function(val) {
+    const opts = document.getElementById('activity-opts');
+    if (opts) {
+      opts.querySelectorAll('.option-opt').forEach(opt => {
+        opt.classList.toggle('active', opt.getAttribute('data-value') === val);
+      });
+    }
+    const input = document.getElementById('act-in');
+    if (input) {
+      input.value = val;
+      input.dispatchEvent(new Event('change'));
+    }
+    window.globalUpdateWizardSummary();
+  };
+
+  window.globalSetDogComing = function(val) {
+    const noBtn = document.getElementById('dog-no-btn');
+    const yesBtn = document.getElementById('dog-yes-btn');
+    if (noBtn && yesBtn) {
+      noBtn.classList.toggle('active', !val);
+      yesBtn.classList.toggle('active', val);
+    }
+    const check = document.getElementById('dog-coming');
+    if (check) {
+      check.checked = val;
+      check.dispatchEvent(new Event('change'));
+    }
+    window.globalUpdateWizardSummary();
+  };
+
+  // Re-sync selector visibility based on plugins state
+  window.globalSyncPluginControlsInWizard = function() {
+    // Check Map plugin
+    const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+    const destGroup = document.getElementById('destination-setup-group');
+    const mapPreview = document.getElementById('wizard-map-preview-container');
+    if (destGroup) destGroup.style.display = mapEnabled ? 'block' : 'none';
+    if (mapPreview) mapPreview.style.display = mapEnabled ? 'flex' : 'none';
+
+    // Check Adventure Team plugin
+    const teamEnabled = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const crewGroup = document.getElementById('wizard-crew-section');
+    if (crewGroup) {
+      crewGroup.style.display = teamEnabled ? 'block' : 'none';
+    }
+
+    if (mapEnabled) {
+      // Lazy load Leaflet if needed and render map
+      window.globalInitWizardMap();
+    }
+  };
+
+  // Setup live summary updater
+  window.globalUpdateWizardSummary = function() {
+    const summaryContent = document.getElementById('wizard-summary-content');
+    if (!summaryContent) return;
+
+    const locIn = document.getElementById('loc-in');
+    const startName = locIn ? (locIn.dataset.resolvedName || locIn.value.trim() || 'Not set') : 'Not set';
+    
+    const destIn = document.getElementById('dest-in');
+    const destName = destIn ? (destIn.dataset.resolvedName || destIn.value.trim() || 'Not set') : 'Not set';
+
+    const activity = document.getElementById('act-in')?.value || 'Walk 🚶';
+    
+    const durationSelect = document.getElementById('duration-in');
+    const duration = durationSelect ? (durationSelect.options[durationSelect.selectedIndex]?.text || durationSelect.value || '1 Day') : '1 Day';
+
+    const teamEnabled = localStorage.getItem('plugin_adventureTeam') !== 'false';
+    const dogComing = teamEnabled && document.getElementById('dog-coming')?.checked;
+    const crewText = dogComing ? 'Explorer + Pet Companion' : 'Solo Explorer';
+
+    const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+
+    let html = `
+      <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 4px;">
+        <span style="color: #64748b;">Start:</span>
+        <span style="font-weight: 700; color: #fff;">${startName}</span>
+      </div>
+    `;
+
+    if (mapEnabled) {
+      html += `
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 4px;">
+          <span style="color: #64748b;">Destination:</span>
+          <span style="font-weight: 700; color: #fff;">${destName}</span>
+        </div>
+      `;
+    }
+
+    html += `
+      <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 4px;">
+        <span style="color: #64748b;">Activity:</span>
+        <span style="font-weight: 700; color: #fff;">${activity}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 4px;">
+        <span style="color: #64748b;">Duration:</span>
+        <span style="font-weight: 700; color: #fff;">${duration}</span>
+      </div>
+    `;
+
+    if (teamEnabled) {
+      html += `
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: #64748b;">Crew:</span>
+          <span style="font-weight: 700; color: #fff;">${crewText}</span>
+        </div>
+      `;
+    }
+
+    summaryContent.innerHTML = html;
+
+    // Refresh route lines on map
+    if (mapEnabled) {
+      window.globalUpdateWizardMapRoute();
+    }
+  };
+
+  // Wizard Map Route handling
+  let wizardMapInstance = null;
+  let startMarker = null;
+  let destMarker = null;
+  let routeLine = null;
+
+  window.globalInitWizardMap = function() {
+    const container = document.getElementById('wizard-map-preview');
+    if (!container || wizardMapInstance) return;
+
+    // Load Leaflet dynamically
+    const loadLeaflet = (callback) => {
+      if (window.L) { callback(); return; }
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = callback;
+      document.head.appendChild(script);
+    };
+
+    loadLeaflet(() => {
+      if (wizardMapInstance) return;
+      
+      // Default center coordinates (Sweden)
+      const lat = 59.3293;
+      const lon = 18.0686;
+      
+      wizardMapInstance = L.map(container, {
+        zoomControl: false,
+        attributionControl: false
+      }).setView([lat, lon], 5);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 20
+      }).addTo(wizardMapInstance);
+
+      // Force recalculation of container size
+      setTimeout(() => {
+        wizardMapInstance.invalidateSize();
+      }, 200);
+
+      window.globalUpdateWizardMapRoute();
+    });
+  };
+
+  window.globalUpdateWizardMapRoute = function() {
+    if (!wizardMapInstance || !window.L) return;
+
+    const locIn = document.getElementById('loc-in');
+    const startLat = locIn ? parseFloat(locIn.dataset.lat) : NaN;
+    const startLon = locIn ? parseFloat(locIn.dataset.lon) : NaN;
+
+    const destIn = document.getElementById('dest-in');
+    const destLat = destIn ? parseFloat(destIn.dataset.lat) : NaN;
+    const destLon = destIn ? parseFloat(destIn.dataset.lon) : NaN;
+
+    const bounds = [];
+
+    // Update start marker
+    if (!isNaN(startLat) && !isNaN(startLon)) {
+      const pos = [startLat, startLon];
+      bounds.push(pos);
+      if (startMarker) {
+        startMarker.setLatLng(pos);
+      } else {
+        startMarker = L.marker(pos, {
+          icon: L.divIcon({
+            html: '<span style="font-size: 20px;">📍</span>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 20]
+          })
+        }).addTo(wizardMapInstance);
+      }
+    } else if (startMarker) {
+      startMarker.remove();
+      startMarker = null;
+    }
+
+    // Update destination marker
+    if (!isNaN(destLat) && !isNaN(destLon)) {
+      const pos = [destLat, destLon];
+      bounds.push(pos);
+      if (destMarker) {
+        destMarker.setLatLng(pos);
+      } else {
+        destMarker = L.marker(pos, {
+          icon: L.divIcon({
+            html: '<span style="font-size: 20px;">🏁</span>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 20]
+          })
+        }).addTo(wizardMapInstance);
+      }
+    } else if (destMarker) {
+      destMarker.remove();
+      destMarker = null;
+    }
+
+    // Draw route line
+    if (bounds.length === 2) {
+      if (routeLine) {
+        routeLine.setLatLngs(bounds);
+      } else {
+        routeLine = L.polyline(bounds, {
+          color: '#06b6d4',
+          weight: 3,
+          dashArray: '5, 10'
+        }).addTo(wizardMapInstance);
+      }
+      wizardMapInstance.fitBounds(bounds, { padding: [20, 20] });
+    } else {
+      if (routeLine) {
+        routeLine.remove();
+        routeLine = null;
+      }
+      if (bounds.length === 1) {
+        wizardMapInstance.setView(bounds[0], 10);
+      }
+    }
+  };
+
+  // Run initial plugin controls sync after DOM loads
+  setTimeout(() => {
+    window.globalSyncPluginControlsInWizard();
+    window.globalUpdateWizardSummary();
+
+    // Re-verify summary when date and duration selects are changed
+    const startDateIn = document.getElementById('start-date-in');
+    const durationIn = document.getElementById('duration-in');
+    if (startDateIn) startDateIn.addEventListener('change', window.globalUpdateWizardSummary);
+    if (durationIn) durationIn.addEventListener('change', window.globalUpdateWizardSummary);
+
+    // Also observe updates to plugin configuration inside Preferences dialog
+    window.addEventListener('storage', (e) => {
+      if (e.key && (e.key.indexOf('plugin_') === 0)) {
+        window.globalSyncPluginControlsInWizard();
+        window.globalUpdateWizardSummary();
+      }
+    });
+  }, 300);
+</script>
