@@ -26,15 +26,36 @@
             <span title="Each option below is gated by a plugin. Hover to see why a button is or isn't visible." style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); color: #64748b; border: 1px solid rgba(255,255,255,0.08); text-transform: uppercase;">⌘ plugin-gated</span>
           </div>
           <div id="forecast-opts" class="option-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div id="forecast-source-live-opt" class="option-opt active" data-value="live" data-plugin-id="plugin_weather" data-plugin-short="WTH" title="Visible because the Weather plugin is enabled." onclick="globalSetForecastSource('live')" 
+            <div id="forecast-source-live-opt" class="option-opt active" data-value="live" data-plugin-id="plugin_weather" title="Visible because the Weather plugin is enabled." onclick="globalSetForecastSource('live')"
                  style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               📡 Live Data
-              <span class="forecast-plugin-badge" data-plugin-short="WTH" title="Weather plugin" style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(52, 152, 219, 0.15); color: #5dade2; border: 1px solid rgba(52, 152, 219, 0.3); text-transform: uppercase; margin-left: 4px;">WTH</span>
+              <!-- Phase 119 PR-N — forecast plugin badge rebuilt as a small
+                   icon + compact-name button. Clicking opens Preferences →
+                   Integrations → scrolls to + highlights the matching tile.
+                   The catalog (pluginList in PluginsManager.html) provides
+                   icon + shortLabel; we read it via globalGetPluginCatalog()
+                   in globalRefreshPluginBadges() so future plugins drop into
+                   the same pattern without edits here. -->
+              <button type="button" class="forecast-plugin-badge" data-plugin-id="plugin_weather" aria-label="Configure Weather in Preferences"
+                      onclick="event.stopPropagation(); window.globalHandlePluginBadgeClick && window.globalHandlePluginBadgeClick(event, 'plugin_weather');"
+                      style="font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; background: rgba(52, 152, 219, 0.15); color: #5dade2; border: 1px solid rgba(52, 152, 219, 0.3); margin-left: 6px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; line-height: 1.2; appearance: none; -webkit-appearance: none; color-scheme: dark; font-family: inherit; transition: all 0.2s;"
+                      onmouseover="this.style.background='rgba(52, 152, 219, 0.28)'; this.style.borderColor='rgba(52, 152, 219, 0.55)';"
+                      onmouseout="this.style.background='rgba(52, 152, 219, 0.15)'; this.style.borderColor='rgba(52, 152, 219, 0.3)';">
+                <span class="badge-icon" aria-hidden="true">🌤️</span>
+                <span class="badge-name">Weather</span>
+              </button>
             </div>
-            <div id="forecast-source-mock-opt" class="option-opt" data-value="mock" data-plugin-id="plugin_mock" data-plugin-short="MCK" title="Visible because the Mock plugin is enabled." onclick="globalSetForecastSource('mock')"
+            <div id="forecast-source-mock-opt" class="option-opt" data-value="mock" data-plugin-id="plugin_mock" title="Visible because the Mock plugin is enabled." onclick="globalSetForecastSource('mock')"
                  style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               🧪 Mock Simulator
-              <span class="forecast-plugin-badge" data-plugin-short="MCK" title="Mock plugin" style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); text-transform: uppercase; margin-left: 4px;">MCK</span>
+              <button type="button" class="forecast-plugin-badge" data-plugin-id="plugin_mock" aria-label="Configure Mock in Preferences"
+                      onclick="event.stopPropagation(); window.globalHandlePluginBadgeClick && window.globalHandlePluginBadgeClick(event, 'plugin_mock');"
+                      style="font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); margin-left: 6px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; line-height: 1.2; appearance: none; -webkit-appearance: none; color-scheme: dark; font-family: inherit; transition: all 0.2s;"
+                      onmouseover="this.style.background='rgba(241, 196, 15, 0.28)'; this.style.borderColor='rgba(241, 196, 15, 0.55)';"
+                      onmouseout="this.style.background='rgba(241, 196, 15, 0.15)'; this.style.borderColor='rgba(241, 196, 15, 0.3)';">
+                <span class="badge-icon" aria-hidden="true">🧪</span>
+                <span class="badge-name">Mock</span>
+              </button>
             </div>
           </div>
           <select id="logic-in" class="hidden">
@@ -416,6 +437,16 @@
     // The destination badge depends on plugin_map being enabled, so every
     // plugin-toggle cycle re-evaluates the collapsed/expanded default state.
     window.globalSyncLocationCollapseState();
+
+    // ── Phase 119 PR-N — refresh forecast plugin badge icon + name ──
+    // The badge markup is canned in HTML (icon + shortLabel), but the
+    // canonical icon and shortLabel live in pluginList (PluginsManager.html).
+    // If a plugin's icon or shortLabel changes upstream, we pick up the
+    // new values automatically. Cheaper than templating the markup every
+    // plugin-toggle cycle because we do a single batched DOM write.
+    if (typeof window.globalRefreshPluginBadges === 'function') {
+      window.globalRefreshPluginBadges();
+    }
   };
 
   // Phase 116 PR-N — Location badges + expand mode toggle
@@ -590,6 +621,89 @@
         toggleBtn.focus();
       }
     } catch (e) { /* focus moves are best-effort; don't block the toggle */ }
+  };
+
+  // ── Phase 119 PR-N — Forecast plugin badge → Preferences jump ──
+  // The forecast source buttons render a small icon + short-name badge
+  // (e.g. "🌤️ Weather" / "🧪 Mock"). Clicking it takes the user straight
+  // to Preferences → Integrations tab, scrolls the matching plugin tile
+  // into view, and flashes a glow ring around it so the user instantly
+  // sees which tile is theirs.
+  //
+  // The Preferences modal renders the Integrations panel asynchronously
+  // (it fetches tiers + API keys via loadContent() inside getMarkup()),
+  // so we schedule the scroll + flash on a 700ms timeout — same envelope
+  // the Preferences tab-switch uses. If the modal is already open we
+  // skip the open call and just land on the tile.
+  window.globalHandlePluginBadgeClick = function(e, pluginId) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (!pluginId) return;
+    // Strip the canonical "plugin_" prefix from called sites so the catalog
+    // lookup matches pluginList[i].id (no prefix). Pattern: callers pass
+    // "plugin_weather", catalog stores "weather".
+    const bareId = pluginId.indexOf('plugin_') === 0 ? pluginId.slice('plugin_'.length) : pluginId;
+    const prefsAlreadyOpen = !!document.getElementById('smc-preferences');
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      if (prefsAlreadyOpen) {
+        // Modal already mounted — just flip to the Integrations tab and
+        // stay on the tile. The tab switch is a data-attribute write so
+        // it's synchronous; we still need a beat for the [data-plugin-card]
+        // tile to be in the DOM (it was rendered on first open).
+        const prefRoot = document.querySelector('[data-pref-root]');
+        if (prefRoot) prefRoot.setAttribute('data-active-tab', 'plugins');
+        setTimeout(() => {
+          const tile = document.querySelector('[data-plugin-card="' + bareId + '"]');
+          if (!tile) return;
+          tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          tile.classList.add('plugin-jump-flash');
+          setTimeout(() => tile.classList.remove('plugin-jump-flash'), 2000);
+        }, 80);
+      } else {
+        // First-time open — Preferences renders content via
+        // Promise.all (tiers + apiKeys). 700ms is a safe envelope for
+        // local + cache-warm server; for very slow first-paint it might
+        // miss, but the worst case is no scroll (the flash class would
+        // attach on the next re-render, which the tier switcher already
+        // protects against via the loadContent().then() hook).
+        window.globalOpenPreferencesModal('plugins');
+        setTimeout(() => {
+          const tile = document.querySelector('[data-plugin-card="' + bareId + '"]');
+          if (!tile) return;
+          tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          tile.classList.add('plugin-jump-flash');
+          setTimeout(() => tile.classList.remove('plugin-jump-flash'), 2000);
+        }, 700);
+      }
+    }
+  };
+
+  // Phase 119 PR-N — re-paint the forecast plugin badges with the
+  // canonical icon + shortLabel pulled from pluginList. Safe to call
+  // repeatedly. The badge elements are queried once and updated
+  // imperatively; we deliberately avoid re-rendering the option grid
+  // because that would blow away the Forecast Source selection state
+  // (the active class on the option-opt).
+  window.globalRefreshPluginBadges = function() {
+    const catalog = (typeof window.globalGetPluginCatalog === 'function')
+      ? window.globalGetPluginCatalog()
+      : [];
+    if (!catalog.length) return; // PluginsManager.html hasn't loaded yet
+    // Walk the DOM once — known canvas is .forecast-plugin-badge which
+    // currently lives only inside #forecast-opts, but the generic selector
+    // is future-proof for badges that other wizard steps add.
+    document.querySelectorAll('.forecast-plugin-badge[data-plugin-id]').forEach(btn => {
+      const rawId = btn.getAttribute('data-plugin-id');
+      const bareId = rawId && rawId.indexOf('plugin_') === 0 ? rawId.slice('plugin_'.length) : rawId;
+      const entry = catalog.find(p => p.id === bareId);
+      if (!entry) return; // Unknown plugin — leave canned markup alone
+      const iconEl = btn.querySelector('.badge-icon');
+      const nameEl = btn.querySelector('.badge-name');
+      if (iconEl) iconEl.textContent = entry.icon;
+      const displayName = entry.shortLabel || entry.label;
+      if (nameEl) nameEl.textContent = displayName;
+      btn.setAttribute('aria-label', 'Configure ' + displayName + ' in Preferences');
+      btn.setAttribute('title', 'Click to configure ' + displayName + ' in Preferences');
+    });
   };
 
   // Setup live summary updater

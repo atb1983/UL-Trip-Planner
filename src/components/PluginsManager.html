@@ -62,12 +62,29 @@
    * `location` controls where each plugin surfaces in the Preferences hub:
    *   - 'plugin' → falls under Basic or Pro subsection (default-on / default-on-for-pro)
    *   - 'settings' → rendered in the Preferences section (Ultralight / History)
+   *
+   * Schema fields (every entry must have these):
+   *   - id          string  LocalStorage key suffix (canonical plugin_<id>)
+   *   - label       string  Full display name (used in Preferences hub cards)
+   *   - icon        string  Emoji icon (used everywhere this plugin surfaces)
+   *   - desc        string  Short description for the Preferences hub
+   *   - isCard      bool    Whether this plugin needs a full pref-card tile
+   *   - tier        string  'basic' | 'pro' — gates visibility for basic users
+   *   - location    string  'plugin' | 'settings' — where to render in Preferences
+   *   - category    string  Group label (Astronomy / Meteorology / etc.)
+   *
+   * Optional compact-display fields:
+   *   - shortLabel  string  Shorter version of `label` for inline badges in
+   *                         the Trip Designer (Phase 119 PR-N). Falls back
+   *                         to `label` if missing. Only set on plugins that
+   *                         need a compact 9px badge view (the long form
+   *                         wouldn't fit on one line in the wizard).
    */
   const pluginList = [
     { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
     { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
     { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
-    { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
+    { id: 'weather', label: 'Detailed Forecast', shortLabel: 'Weather', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
     { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
     { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
     { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
@@ -76,7 +93,7 @@
     { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'mock', label: 'Scenario Mocking', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'mock', label: 'Scenario Mocking', shortLabel: 'Mock', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
