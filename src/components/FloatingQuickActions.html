@@ -1,0 +1,304 @@
+<!--
+  src/components/FloatingQuickActions.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 108 PR-N: FLOATING QUICK ACTIONS WIDGET (drag, resize, pin).
+
+  Extracts the Quick Actions card from the dashboard grid and makes it a
+  floating widget (position:fixed) with full drag/resize/pin support via
+  the shared FloatingWidget component (src/components/FloatingWidget.html).
+
+  Preserves all existing element IDs (dashboard-primary-actions,
+  btn-continue-trip, dashboard-history-btn, history-count-badge) so
+  that existing JS in Client_Onboarding.html (globalRefreshDashboardExtras,
+  updateActiveMissionSummaryCard) and PluginsManager.html (globalApplyPlugins)
+  continues to work without changes.
+
+  Visibility: the widget auto-hides when the dashboard content grid is
+  hidden (during active trip views, wizard steps, inline modals) via a
+  MutationObserver on #dashboard-content-grid.
+
+  Default position: bottom-right corner of the viewport.
+  Default size: 220px wide, auto height (keepSquare: false).
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 108 PR-N row.
+-->
+
+<?!= include('src/components/FloatingWidget'); ?>
+
+<aside id="fw-quick-actions-widget" class="fw-quick-actions"
+       role="complementary" aria-label="Quick actions">
+  <div class="fqa-container">
+    <div class="fqa-header fw-header">
+      <span class="fqa-pill">⚡</span>
+      <span class="fqa-title">Quick Actions</span>
+      <button id="fqa-pin-btn" class="fqa-pin-btn fw-pin-btn" type="button"
+              title="Pin widget position" aria-label="Pin widget position">
+        <span class="fqa-pin-icon" aria-hidden="true">📌</span>
+      </button>
+    </div>
+
+    <div id="dashboard-primary-actions" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px 12px;">
+      <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="fqa-action-btn fqa-action-btn-primary hidden" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+        ▶️ <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
+      </button>
+      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="fqa-action-btn fqa-action-btn-secondary">
+        📜 <span data-i18n="dashboard.history"><b>HISTORY</b></span>
+        <span id="history-count-badge" style="background: #ef4444; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; margin-left: auto;">0</span>
+      </button>
+    </div>
+
+    <!-- Resize handle: bottom-right corner grip -->
+    <div id="fqa-resize-handle" class="fqa-resize-handle fw-resize-handle"
+         title="Drag to resize" aria-label="Drag to resize widget">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      </svg>
+    </div>
+  </div>
+</aside>
+
+<style>
+  .fw-quick-actions {
+    --fqa-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
+    --fqa-border: rgba(255, 255, 255, 0.1);
+    --fqa-accent: #06b6d4;
+    --fqa-accent-strong: #3b82f6;
+    --fqa-text: #f8fafc;
+    --fqa-text-secondary: #94a3b8;
+    --fqa-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+
+    position: fixed;
+    right: 16px;
+    bottom: 100px;
+    z-index: 10001;
+    width: 220px;
+    outline: none;
+    /* Hidden by default; shown when dashboard overview is active */
+    display: none;
+  }
+  .fw-quick-actions.fw-visible {
+    display: block;
+  }
+  .fw-quick-actions:focus-visible {
+    outline: 2px solid var(--fqa-accent);
+    outline-offset: 6px;
+    border-radius: 18px;
+  }
+
+  .fqa-container {
+    position: relative;
+    width: 100%;
+    background: var(--fqa-bg);
+    border: 1px solid var(--fqa-border);
+    border-top: 3px solid var(--fqa-accent);
+    border-radius: 18px;
+    box-shadow: var(--fqa-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header: drag handle */
+  .fqa-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 4px 12px;
+    flex-shrink: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 15px 15px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+  }
+  .fqa-header:active { cursor: grabbing; }
+  .fqa-header:hover { background: rgba(255, 255, 255, 0.02); }
+  .fqa-pill {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .fqa-title {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--fqa-text-secondary);
+    flex: 1;
+  }
+  .fqa-pin-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+  }
+  .fqa-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
+  .fqa-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+  .fqa-pin-btn.is-pinned:hover { color: #fbbf24; }
+  .fqa-pin-btn:focus-visible { outline: 2px solid var(--fqa-accent); outline-offset: 2px; }
+  .fqa-pin-icon { pointer-events: none; }
+
+  /* Action buttons */
+  .fqa-action-btn {
+    width: 100%;
+    height: 44px;
+    font-size: 12px;
+    font-weight: 750;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 0 12px;
+  }
+  .fqa-action-btn-primary {
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+  }
+  .fqa-action-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(6, 182, 212, 0.45);
+    filter: brightness(1.05);
+  }
+  .fqa-action-btn-secondary {
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--fqa-text-secondary);
+  }
+  .fqa-action-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: var(--fqa-text);
+    transform: translateY(-2px);
+  }
+  .fqa-action-btn:focus-visible {
+    outline: 2px solid var(--fqa-accent);
+    outline-offset: 2px;
+  }
+
+  /* Resize handle */
+  .fqa-resize-handle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 14px 0;
+  }
+  .fw-quick-actions:hover .fqa-resize-handle,
+  .fw-quick-actions.fw-dragging .fqa-resize-handle {
+    opacity: 1;
+  }
+  .fqa-resize-handle:hover {
+    background: rgba(6, 182, 212, 0.1);
+  }
+
+  /* Drag state */
+  .fw-quick-actions.fw-dragging {
+    cursor: grabbing !important;
+  }
+
+  /* Pinned state */
+  .fw-quick-actions.fw-pinned .fqa-container {
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(6, 182, 212, 0.15);
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .fqa-action-btn,
+    .fw-quick-actions {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  function init() {
+    var widget = document.getElementById('fw-quick-actions-widget');
+    if (!widget) return;
+
+    // Init shared drag/resize/pin
+    if (typeof window.FloatingWidget !== 'undefined') {
+      FloatingWidget.init({
+        widget: '#fw-quick-actions-widget',
+        header: '.fqa-header',
+        resizeHandle: '#fqa-resize-handle',
+        pinButton: '#fqa-pin-btn',
+        namespace: 'fqa_widget',
+        defaultSize: 220,
+        minSize: 180,
+        maxSize: 380,
+        keepSquare: false
+      });
+    }
+
+    // Visibility: show when dashboard overview is active, hide otherwise.
+    // Uses a MutationObserver on #dashboard with subtree:true to catch
+    // class changes on the grid, inline modal containers, and result-view.
+    // This covers all cases: wizard steps, inline modals (preferences,
+    // welcome, gear closet, etc.), and active trip views.
+    var dashboard = document.getElementById('dashboard');
+    var MODAL_IDS = ['step-welcome', 'step-preferences', 'step-gear-closet',
+                     'step-saved-routes', 'step-gear-optimizer', 'step-crew-editor',
+                     'result-view'];
+    function syncVisibility() {
+      var grid = document.getElementById('dashboard-content-grid');
+      var gridVisible = grid && !grid.classList.contains('hidden');
+      var modalActive = false;
+      for (var i = 0; i < MODAL_IDS.length; i++) {
+        var el = document.getElementById(MODAL_IDS[i]);
+        if (el && !el.classList.contains('hidden')) { modalActive = true; break; }
+      }
+      widget.classList.toggle('fw-visible', gridVisible && !modalActive);
+    }
+    if (dashboard) {
+      syncVisibility();
+      var observer = new MutationObserver(function() { syncVisibility(); });
+      observer.observe(dashboard, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    } else {
+      widget.classList.add('fw-visible');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>

@@ -1,0 +1,323 @@
+<!--
+  src/components/FloatingLifetimeMetrics.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 108 PR-N: FLOATING LIFETIME METRICS WIDGET (drag, resize, pin).
+
+  Extracts the Lifetime Metrics card from the dashboard grid and makes it a
+  floating widget (position:fixed) with full drag/resize/pin support via
+  the shared FloatingWidget component (src/components/FloatingWidget.html).
+
+  Preserves all existing element IDs (mgmt-stats-card, mgmt-stats-label,
+  mgmt-stats-tooltip, mgmt-stats-tooltip-inner) so that existing JS in
+  Client_Onboarding.html (globalRefreshDashboardExtras) and PluginsManager.html
+  (globalApplyPlugins) continues to work without changes.
+
+  Visibility: the widget auto-hides when the dashboard content grid is
+  hidden (during active trip views, wizard steps, inline modals) via a
+  MutationObserver on #dashboard-content-grid.
+
+  Default position: right side, above the Quick Actions widget.
+  Default size: 220px square (keepSquare: true).
+
+  Design: compact glassmorphic card showing cumulative km + trip count
+  with a click-to-expand tooltip and a chevron for the lifetime stats modal.
+  Mirrors the original db-card-premium aesthetic adapted for floating mode.
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 108 PR-N row.
+-->
+
+<?!= include('src/components/FloatingWidget'); ?>
+
+<aside id="fw-lifetime-metrics-widget" class="fw-lifetime-metrics"
+       role="complementary" aria-label="Lifetime metrics">
+  <div class="flm-container">
+    <div class="flm-header fw-header">
+      <span class="flm-pill">📈</span>
+      <span class="flm-title">Lifetime</span>
+      <button id="flm-pin-btn" class="flm-pin-btn fw-pin-btn" type="button"
+              title="Pin widget position" aria-label="Pin widget position">
+        <span class="flm-pin-icon" aria-hidden="true">📌</span>
+      </button>
+    </div>
+
+    <div id="mgmt-stats-card" class="flm-stats-card has-tooltip" role="button" tabindex="0"
+         onclick="globalOpenLifetimeStatsModal(event)"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenLifetimeStatsModal(event);}"
+         style="cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 12px;">
+      <div style="width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 10px rgba(6,182,212,0.3);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+          <polyline points="17 6 23 6 23 12" />
+        </svg>
+      </div>
+      <div style="flex: 1; min-width: 0;">
+        <div style="font-size: 9px; color: #06b6d4; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700;">Lifetime Metrics</div>
+        <div id="mgmt-stats-label" style="font-size: 15px; font-weight: 800; color: #f8fafc; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">0km • 0 trips</div>
+      </div>
+      <span style="font-size: 16px; color: #64748b; flex-shrink: 0;">›</span>
+      <div id="mgmt-stats-tooltip" class="flm-tooltip" style="width: 300px; bottom: 115%; left: 50%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
+        <div id="mgmt-stats-tooltip-inner" style="padding: 12px 14px;">
+          <span class="skeleton-dots" role="status" aria-label="Loading">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resize handle: bottom-right corner grip -->
+    <div id="flm-resize-handle" class="flm-resize-handle fw-resize-handle"
+         title="Drag to resize" aria-label="Drag to resize widget">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      </svg>
+    </div>
+  </div>
+</aside>
+
+<style>
+  .fw-lifetime-metrics {
+    --flm-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
+    --flm-border: rgba(255, 255, 255, 0.1);
+    --flm-accent: #06b6d4;
+    --flm-accent-strong: #3b82f6;
+    --flm-text: #f8fafc;
+    --flm-text-secondary: #94a3b8;
+    --flm-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+
+    position: fixed;
+    right: 16px;
+    bottom: 360px;
+    z-index: 10001;
+    width: 220px;
+    height: 220px;
+    outline: none;
+    /* Hidden by default; shown when dashboard overview is active */
+    display: none;
+  }
+  .fw-lifetime-metrics.fw-visible {
+    display: block;
+  }
+  .fw-lifetime-metrics:focus-visible {
+    outline: 2px solid var(--flm-accent);
+    outline-offset: 6px;
+    border-radius: 18px;
+  }
+
+  .flm-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--flm-bg);
+    border: 1px solid var(--flm-border);
+    border-top: 3px solid var(--flm-accent);
+    border-radius: 18px;
+    box-shadow: var(--flm-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header: drag handle */
+  .flm-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 4px 12px;
+    flex-shrink: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 15px 15px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+  }
+  .flm-header:active { cursor: grabbing; }
+  .flm-header:hover { background: rgba(255, 255, 255, 0.02); }
+  .flm-pill {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .flm-title {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--flm-text-secondary);
+    flex: 1;
+  }
+  .flm-pin-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+  }
+  .flm-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
+  .flm-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+  .flm-pin-btn.is-pinned:hover { color: #fbbf24; }
+  .flm-pin-btn:focus-visible { outline: 2px solid var(--flm-accent); outline-offset: 2px; }
+  .flm-pin-icon { pointer-events: none; }
+
+  /* Stats card area */
+  .flm-stats-card {
+    flex: 1;
+    transition: background 0.2s ease;
+    border-radius: 0;
+    min-height: 0;
+  }
+  .flm-stats-card:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .flm-stats-card:focus-visible {
+    outline: 2px solid var(--flm-accent);
+    outline-offset: -2px;
+    border-radius: 10px;
+  }
+
+  /* Tooltip — positioned above the card */
+  .flm-tooltip {
+    display: block;
+    box-sizing: border-box;
+    visibility: hidden;
+    background-color: rgba(15, 23, 42, 0.98);
+    color: #f8fafc;
+    text-align: left;
+    border: 1px solid rgba(255,255,255,0.15);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 10px;
+    position: absolute;
+    z-index: 10010;
+    opacity: 0;
+    transition: opacity 0.2s ease, bottom 0.2s ease;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    pointer-events: none;
+  }
+  .has-tooltip:hover .flm-tooltip,
+  .has-tooltip.tooltip-open .flm-tooltip {
+    visibility: visible;
+    opacity: 1;
+    bottom: 125%;
+  }
+
+  /* Resize handle */
+  .flm-resize-handle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 14px 0;
+  }
+  .fw-lifetime-metrics:hover .flm-resize-handle,
+  .fw-lifetime-metrics.fw-dragging .flm-resize-handle {
+    opacity: 1;
+  }
+  .flm-resize-handle:hover {
+    background: rgba(6, 182, 212, 0.1);
+  }
+
+  /* Drag state */
+  .fw-lifetime-metrics.fw-dragging {
+    cursor: grabbing !important;
+  }
+
+  /* Pinned state */
+  .fw-lifetime-metrics.fw-pinned .flm-container {
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(6, 182, 212, 0.15);
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .fw-lifetime-metrics {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  function init() {
+    var widget = document.getElementById('fw-lifetime-metrics-widget');
+    if (!widget) return;
+
+    // Init shared drag/resize/pin
+    if (typeof window.FloatingWidget !== 'undefined') {
+      FloatingWidget.init({
+        widget: '#fw-lifetime-metrics-widget',
+        header: '.flm-header',
+        resizeHandle: '#flm-resize-handle',
+        pinButton: '#flm-pin-btn',
+        namespace: 'flm_widget',
+        defaultSize: 220,
+        minSize: 180,
+        maxSize: 400,
+        keepSquare: true
+      });
+    }
+
+    // Visibility: show when dashboard overview is active, hide otherwise.
+    // Uses a MutationObserver on #dashboard with subtree:true to catch
+    // class changes on the grid, inline modal containers, and result-view.
+    var dashboard = document.getElementById('dashboard');
+    var MODAL_IDS = ['step-welcome', 'step-preferences', 'step-gear-closet',
+                     'step-saved-routes', 'step-gear-optimizer', 'step-crew-editor',
+                     'result-view'];
+    function syncVisibility() {
+      var grid = document.getElementById('dashboard-content-grid');
+      var gridVisible = grid && !grid.classList.contains('hidden');
+      var modalActive = false;
+      for (var i = 0; i < MODAL_IDS.length; i++) {
+        var el = document.getElementById(MODAL_IDS[i]);
+        if (el && !el.classList.contains('hidden')) { modalActive = true; break; }
+      }
+      widget.classList.toggle('fw-visible', gridVisible && !modalActive);
+    }
+    if (dashboard) {
+      syncVisibility();
+      var observer = new MutationObserver(function() { syncVisibility(); });
+      observer.observe(dashboard, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    } else {
+      widget.classList.add('fw-visible');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>

@@ -157,6 +157,13 @@
 
       _instances[id] = inst;
 
+      // Defensive: remove any stale .fw-dragging / .fw-resizing classes
+      // left from a previous touchcancel / broken session so the widget
+      // isn't permanently disabled on re-init.
+      widget.classList.remove('fw-dragging', 'fw-resizing');
+      inst.dragState = null;
+      inst.resizeState = null;
+
       // Load saved geometry from localStorage
       inst.geom = _loadGeometry(inst);
       _applyGeometry(inst, inst.geom);
@@ -168,10 +175,16 @@
         });
         inst.header.addEventListener('touchstart', function (e) {
           if (e.touches.length !== 1) return;
+          // Pass the real target so _startDrag's closest('button') guard
+          // works for touch events. Without this, touching the pin button
+          // would start a drag, add .fw-dragging, and the CSS rule
+          // `.fw-dragging * { pointer-events: none }` would swallow the
+          // subsequent click event — the pin button would never fire.
           _startDrag(inst, {
             clientX: e.touches[0].clientX,
             clientY: e.touches[0].clientY,
-            preventDefault: function () {}
+            target: e.target,
+            preventDefault: e.preventDefault.bind(e)
           });
         }, { passive: false });
       }
@@ -188,8 +201,9 @@
           _startResize(inst, {
             clientX: e.touches[0].clientX,
             clientY: e.touches[0].clientY,
-            preventDefault: function () {},
-            stopPropagation: function () {}
+            target: e.target,
+            preventDefault: e.preventDefault.bind(e),
+            stopPropagation: e.stopPropagation.bind(e)
           });
         }, { passive: false });
       }
@@ -423,6 +437,17 @@
       if (anyActive) e.preventDefault();
     }, { passive: false });
     document.addEventListener('touchend', function () {
+      for (var k in _instances) {
+        _endDrag(_instances[k]);
+        _endResize(_instances[k]);
+      }
+    });
+    // touchcancel fires when the touch sequence is interrupted — system
+    // gesture, dialog opening, welcome flow modal, etc. Without this,
+    // .fw-dragging / .fw-resizing stick forever and the CSS rule
+    // `.fw-dragging * { pointer-events: none !important; }` permanently
+    // disables ALL interactive children (pin button, arrows, CTA, dots).
+    document.addEventListener('touchcancel', function () {
       for (var k in _instances) {
         _endDrag(_instances[k]);
         _endResize(_instances[k]);
