@@ -1552,7 +1552,7 @@ try {
     // found two previously-uncovered bugs:
     //
     //   [BUG 1] src/presenters/SavedLocationsPresenter.mjs:67 calls
-    //     const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
+    //     const template = HtmlService.createTemplateFromFile('src/views/DialogSavedLocation');
     //     template.isSelectionDisabled = isSelectionDisabled;
     //     return { html: template.evaluate().getContent(), title: ... };
     //   In Apps Script, `template.X = Y` assigns X as a scriptlet-
@@ -2192,7 +2192,7 @@ try {
     //    pick them up.
     //
     //    Arc (real impl):
-    //      a) renderTemplate('Dialog_SavedLocation', { isSelectionDisabled:
+    //      a) renderTemplate('src/views/DialogSavedLocation', { isSelectionDisabled:
     //         false }) — renderTemplate is hoisted at the top of server.js
     //         so we close over it. The dialog reads `isSelectionDisabled`
     //         via the <?= … ?> auto-escape scriptlet that wraps a hidden
@@ -2233,7 +2233,7 @@ try {
           const renderVars = {
             isSelectionDisabled: false
           };
-          return renderTemplate('Dialog_SavedLocation', renderVars);
+          return renderTemplate('src/views/DialogSavedLocation', renderVars);
         } catch (e) {
           console.warn('[Phase 16] globalOpenBucketListModal render failed:', e.message);
           // Generic message — include-resolution failures can leak
