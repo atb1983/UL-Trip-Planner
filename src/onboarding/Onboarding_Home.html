@@ -765,39 +765,41 @@
       <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff;"><span aria-hidden="true">🔄</span> <span data-i18n="dashboard.refresh">REFRESH</span></button>
     </div>
 
-    <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
-    <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
-      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
-      style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;"
-      tabindex="0" role="button" aria-label="Resume active trip">
-      <!-- Populated via window.updateActiveMissionSummaryCard in src/onboarding/Client_Onboarding.html -->
-    </div>
+    <!-- Dashboard content layout grid -->
+    <div id="dashboard-content-grid">
+      <!-- Left Column: Active Trip Summary or Inspiration & Featured Cards -->
+      <div class="db-grid-col">
+        <!-- Unified Mission Summary Card (Shared with Journal) — above the fold when active -->
+        <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
+          style="position: relative; margin: 18px auto 0 auto; max-width: var(--db-content-max); overflow: hidden; cursor: pointer; text-align: left;"
+          tabindex="0" role="button" aria-label="Resume active trip">
+          <!-- Populated via window.updateActiveMissionSummaryCard in src/onboarding/Client_Onboarding.html -->
+        </div>
+
+        <!-- Trip Inspiration — secondary discovery, below utility navigation -->
+        <div id="dashboard-inspiration-container" style="margin: 18px auto 0 auto; max-width: var(--db-content-max); text-align: left;">
+          <?!= include('src/components/Inspiration'); ?>
+          <div id="inspiration-slot"></div>
+        </div>
+
+        <!-- Featured Card (Last Adventure Archive) -->
+        <div id="dashboard-featured-card" class="hidden"
+          style="width: 100%; max-width: var(--db-content-max); margin: 18px auto 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
+      </div>
+
+      <!-- Right Column: Primary Actions, Stats, and Management Grid -->
+      <div class="db-grid-col">
 
     <!-- Primary Actions — above the fold. Primary 64px / secondary 48px hierarchy. -->
     <div class="primary-action-container" id="dashboard-primary-actions" style="max-width: var(--db-content-max); margin: 22px auto 0 auto; display: flex; flex-direction: column; gap: 12px;">
-      <!-- Phase 109 PR-N 2.5: Quick-access to active trip.
-           Hidden by default. JS shows this when an active mission exists
-           (globalRefreshDashboardExtras is the canonical hook). When shown,
-           it's the most prominent CTA on the page (64px primary, accent
-           gradient) — even more visually than NEW TRIP — because the user
-           is mid-flow and the right action is to RESUME, not start fresh. -->
-      <button id="dashboard-continue-trip" onclick="globalResumeActiveMission()" class="db-btn-primary has-tooltip"
-        style="display: none; position: relative; height: 64px; font-size: 14px; letter-spacing: 1.2px; background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%); box-shadow: 0 6px 20px rgba(46,204,113,0.35);"
-        data-i18n="dashboard.continueTrip">
-        ▶ Continue My Trip
-        <div class="custom-tooltip" data-i18n="dashboard.tooltip.continueTrip" style="width: 160px; top: 110%; bottom: auto;">Pick up where you left off.</div>
+      <!-- Unified Continue My Trip Button -->
+      <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip && window.globalResumeActiveTrip()" class="db-btn-primary has-tooltip hidden"
+        style="position: relative; height: 64px; font-size: 14px; letter-spacing: 1.2px; background: linear-gradient(135deg, #2ecc71, #27ae60); margin-bottom: 10px; box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4);"
+        title="Continue your active trip" data-i18n-title="dashboard.continueTrip.ariaLabel" aria-label="Continue your active trip" data-i18n-aria-label="dashboard.continueTrip.ariaLabel">
+        <span style="font-size: 17px; margin-right: 8px;" aria-hidden="true">▶️</span> <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
       </button>
-
-      <!-- Phase 109 PR-N 2.5: Continue my trip button (was 2.5 in ux_audit.md).
-            Hidden by default, shown by globalShowContinueTripButton() in
-            Client_Onboarding.html when an active mission is detected.
-            Provides a persistent quick-access for returning users. -->
-        <button id="btn-continue-trip" onclick="window.globalContinueActiveTrip && window.globalContinueActiveTrip()" class="db-btn-primary has-tooltip hidden"
-          style="position: relative; height: 64px; font-size: 14px; letter-spacing: 1.2px; background: linear-gradient(135deg, #2ecc71, #27ae60); margin-bottom: 10px; box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4);"
-          title="Continue your active trip" data-i18n-title="dashboard.continueTrip.ariaLabel" aria-label="Continue your active trip" data-i18n-aria-label="dashboard.continueTrip.ariaLabel">
-          <span style="font-size: 17px; margin-right: 8px;" aria-hidden="true">▶️</span> <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
-        </button>
-        <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
+      <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-btn-primary has-tooltip"
         style="position: relative; height: 64px; font-size: 14px; letter-spacing: 1.2px;">
         <span style="font-size: 17px; margin-right: 8px;" aria-hidden="true">🆕</span> <span data-i18n="dashboard.newTrip"><b>NEW TRIP</b></span> <span id="new-trip-warning-badge"
           style="position: absolute; top: -5px; right: -5px; background: #e74c3c; color: #fff; font-size: 14px; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--db-bg); font-weight: 900; z-index: 5; animation: pulse-gps 1.5s infinite;">⚠️</span>
@@ -873,18 +875,8 @@
       </div>
     </div>
 
-    <!-- Trip Inspiration — secondary discovery, below utility navigation -->
-    <div id="dashboard-inspiration-container" style="margin: 18px auto 0 auto; max-width: var(--db-content-max); text-align: left;">
-      <?!= include('src/components/Inspiration'); ?>
-      <div id="inspiration-slot"></div>
-    </div>
-
-    <!-- Featured Card (Last Adventure Archive) -->
-    <div id="dashboard-featured-card" class="hidden"
-      style="width: 100%; max-width: var(--db-content-max); margin: 18px auto 0 auto; display: none; flex-direction: column; gap: 15px; text-align: left;"></div>
-
-
-
+      </div> <!-- End of Right Column -->
+    </div> <!-- End of #dashboard-content-grid -->
   </div>
 </div>
 <script>

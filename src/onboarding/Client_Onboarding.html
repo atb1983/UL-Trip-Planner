@@ -1130,12 +1130,14 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 function updateActiveMissionSummaryCard(r) {
   const container = document.getElementById('active-mission-summary-card');
   const btnNew = document.getElementById('btn-new-trip');
+  const btnContinue = document.getElementById('btn-continue-trip');
   const warningBadge = document.getElementById('new-trip-warning-badge');
   const inspContainer = document.getElementById('dashboard-inspiration-container');
 
   if (!container || !r) {
     if (container) container.classList.add('hidden');
     if (inspContainer) inspContainer.classList.remove('hidden');
+    if (btnContinue) btnContinue.classList.add('hidden');
     if (btnNew) {
       btnNew.style.setProperty('background', 'rgba(46, 204, 113, 0.1)', 'important');
       btnNew.style.setProperty('color', '#2ecc71', 'important');
@@ -1164,6 +1166,7 @@ function updateActiveMissionSummaryCard(r) {
   if (window.isMissionCompleted) {
     if (container) container.classList.add('hidden'); // Hide card for completed trips
     if (inspContainer) inspContainer.classList.remove('hidden');
+    if (btnContinue) btnContinue.classList.add('hidden');
     if (btnNew) {
       btnNew.style.setProperty('background', 'linear-gradient(135deg, #27ae60, #2ecc71)', 'important');
       btnNew.style.setProperty('color', '#fff', 'important');
@@ -1174,6 +1177,7 @@ function updateActiveMissionSummaryCard(r) {
   } else {
     if (container) container.classList.remove('hidden');
     if (inspContainer) inspContainer.classList.add('hidden');
+    if (btnContinue) btnContinue.classList.remove('hidden');
     if (btnNew) {
       btnNew.style.setProperty('background', 'rgba(231, 76, 60, 0.1)', 'important');
       btnNew.style.setProperty('color', '#ff7675', 'important');
