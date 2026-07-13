@@ -726,6 +726,143 @@
   }
 
   /* Inline preferences styling enhancements */
+
+  /* Full-width expansion for the preferences panel — removes the
+     800px cap so it fills the main content area. Scoped to preferences
+     only to avoid stretching the centered welcome panel. */
+  #step-preferences .db-card-premium {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  /* Hide the duplicate user identity header — the dashboard already
+     shows the user avatar + name in its top header bar. */
+  .setup-step [data-pref-identity-header] {
+    display: none !important;
+  }
+
+  /* Enlarge the BASIC | PRO tier switcher for inline mode. Bigger
+     buttons, more padding, larger font so it reads as a prominent
+     control rather than a cramped chip. */
+  .setup-step [data-tier-segmented] {
+    gap: 4px !important;
+    padding: 3px !important;
+    border-radius: 10px !important;
+  }
+  .setup-step [data-tier-segmented] button[data-set-tier] {
+    padding: 8px 18px !important;
+    font-size: 12px !important;
+    border-radius: 7px !important;
+    letter-spacing: 0.5px !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+  /* Active state: a subtle glow pulse on the active tier */
+  .setup-step [data-tier-segmented] button[data-set-tier][data-tier-active="1"] {
+    box-shadow: 0 0 14px rgba(46, 204, 113, 0.25) !important;
+  }
+  .setup-step [data-tier-segmented] button[data-set-tier="pro"][data-tier-active="1"] {
+    box-shadow: 0 0 14px rgba(241, 196, 15, 0.3) !important;
+  }
+
+  /* Tier-switch content transition: when the inner content re-renders
+     (soft refresh via getMarkup), this keyframe gives a subtle fade-up
+     effect. The animation is triggered by adding the class via the
+     interceptor; without it, the content just snaps. */
+  @keyframes prefInlineFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .setup-step .pref-root {
+    animation: prefInlineFadeIn 0.35s ease-out both;
+    /* Remove the modal-sized min-height constraint so the panel
+       fits naturally within the dashboard container. */
+    min-height: 0 !important;
+    background: transparent !important;
+  }
+  /* Let the side-nav + main shell fill naturally without a
+     hard-coded 740px floor (designed for modal viewports). */
+  .setup-step .pref-shell {
+    min-height: 0 !important;
+  }
+  /* Remove the 760px max-height cap on the scrolling region so
+     inline mode scrolls inside the dashboard's own scroll context. */
+  .setup-step .pref-main {
+    max-height: none !important;
+    padding: 16px 20px !important;
+  }
+
+  /* ── Preferences subnav integration: hide the internal .pref-sidenav
+     (replaced by the dashboard sidebar's expandable sub-items) and make
+     .pref-shell single-column so the content uses the full width. ── */
+  .setup-step .pref-sidenav {
+    display: none !important;
+  }
+  .setup-step .pref-shell {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* ── Dashboard sidebar sub-items (accordion expand under Preferences) ── */
+  #sidebar-preferences-subnav {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 28px;
+    margin-top: -2px;
+    margin-bottom: 6px;
+  }
+  #sidebar-preferences-subnav.visible {
+    display: flex;
+  }
+  .pref-sub-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+  }
+  .pref-sub-item:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .pref-sub-item.active {
+    color: #06b6d4;
+    background: rgba(6, 182, 212, 0.1);
+    border-left: 2px solid #06b6d4;
+    padding-left: 10px;
+  }
+  .pref-sub-item.pro-locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .pref-sub-item.pro-locked:hover {
+    background: transparent;
+    color: #94a3b8;
+  }
+  .pref-sub-item .pref-sub-icon {
+    font-size: 13px;
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .pref-sub-item .pref-sub-pro-badge {
+    margin-left: auto;
+    background: #f1c40f;
+    color: #000;
+    font-size: 7px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
   .setup-step .pref-section {
     background: rgba(255, 255, 255, 0.02) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -910,6 +1047,35 @@
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
         <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
+      </div>
+      <!-- Preferences subnav: accordion-expanded sub-items that replace
+           the internal .pref-sidenav. Visible only when the preferences
+           step is active. Sync'd by globalSyncPreferencesSubnav(). -->
+      <div id="sidebar-preferences-subnav">
+        <div class="pref-sub-item" data-pref-sub="sec-preferences" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-preferences');">
+          <span class="pref-sub-icon">🎨</span> Basic Settings
+        </div>
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-plugins" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-plugins');">
+          <span class="pref-sub-icon">🧩</span> Plugins
+          <span class="pref-sub-pro-badge">PRO</span>
+        </div>
+        <div class="pref-sub-item" data-pref-sub="sec-apikeys" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-apikeys');">
+          <span class="pref-sub-icon">🔑</span> API Keys
+        </div>
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-notifications" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-notifications');">
+          <span class="pref-sub-icon">🔔</span> Notifications
+          <span class="pref-sub-pro-badge">PRO</span>
+        </div>
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-inspiration" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-inspiration');">
+          <span class="pref-sub-icon">🚀</span> Inspiration
+          <span class="pref-sub-pro-badge">PRO</span>
+        </div>
+        <div class="pref-sub-item" data-pref-sub="sec-support" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-support');">
+          <span class="pref-sub-icon">☕</span> Support
+        </div>
+        <div class="pref-sub-item" data-pref-sub="sec-network" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-network');">
+          <span class="pref-sub-icon">📡</span> Network
+        </div>
       </div>
     </div>
 
@@ -1412,6 +1578,124 @@
     if (typeof window.globalOpenCrewQuickEditor === 'function') {
       window.globalOpenCrewQuickEditor();
     }
+  };
+
+  /* ── Preferences subnav integration ──────────────────────────────────
+     Replaces the internal .pref-sidenav with an accordion expand in the
+     dashboard sidebar. Called by NavigationController on step transitions:
+       - step 0 (overview): hides the subnav
+       - step 'preferences': shows + syncs PRO-lock state + starts observer */
+  window._prefSubObserver = null;
+
+  window.globalSyncPreferencesSubnav = function(visible) {
+    var subnav = document.getElementById('sidebar-preferences-subnav');
+    if (!subnav) return;
+    if (visible) {
+      subnav.classList.add('visible');
+      // Sync PRO-locked state: read current tier and toggle .pro-locked
+      var userPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+      subnav.querySelectorAll('[data-pro-only]').forEach(function(item) {
+        if (userPro) {
+          item.classList.remove('pro-locked');
+        } else {
+          item.classList.add('pro-locked');
+        }
+      });
+      // Start IntersectionObserver to track which section is in view
+      window._prefSubStartObserver();
+    } else {
+      subnav.classList.remove('visible');
+      // Tear down observers
+      if (window._prefSubObserver) {
+        window._prefSubObserver.disconnect();
+        window._prefSubObserver = null;
+      }
+      if (window._prefSubMutationObserver) {
+        window._prefSubMutationObserver.disconnect();
+        window._prefSubMutationObserver = null;
+      }
+    }
+  };
+
+  /* Scroll the preferences inline container to the target section.
+     Called from sub-item onclick handlers. */
+  window._prefSubScrollTo = function(sectionId) {
+    var container = document.getElementById('preferences-inline-container');
+    if (!container) return;
+    var section = container.querySelector('#' + sectionId);
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    // Immediately highlight the sub-item (observer will also catch it)
+    var subnav = document.getElementById('sidebar-preferences-subnav');
+    if (subnav) {
+      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+        item.classList.toggle('active', item.getAttribute('data-pref-sub') === sectionId);
+      });
+    }
+  };
+
+  /* IntersectionObserver: highlights the active sub-item based on which
+     .pref-section is currently visible in the inline container.
+     Uses a MutationObserver to detect when async content (loadContent)
+     finishes rendering .pref-section elements, then attaches the
+     IntersectionObserver to track scroll position. */
+  window._prefSubStartObserver = function() {
+    if (window._prefSubObserver) window._prefSubObserver.disconnect();
+    if (window._prefSubMutationObserver) window._prefSubMutationObserver.disconnect();
+    var container = document.getElementById('preferences-inline-container');
+    if (!container) return;
+
+    var attachIntersectionObserver = function() {
+      if (window._prefSubObserver) window._prefSubObserver.disconnect();
+      window._prefSubObserver = new IntersectionObserver(function(entries) {
+        var bestEntry = null;
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            if (!bestEntry || entry.intersectionRatio > bestEntry.intersectionRatio) {
+              bestEntry = entry;
+            }
+          }
+        });
+        if (bestEntry) {
+          var sectionId = bestEntry.target.id;
+          var subnav = document.getElementById('sidebar-preferences-subnav');
+          if (subnav) {
+            subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+              item.classList.toggle('active', item.getAttribute('data-pref-sub') === sectionId);
+            });
+          }
+        }
+      }, { root: document.querySelector('.db-main-content') || null, threshold: [0, 0.25, 0.5, 0.75] });
+      container.querySelectorAll('.pref-section[id]').forEach(function(sec) {
+        window._prefSubObserver.observe(sec);
+      });
+    };
+
+    // If sections already exist (soft refresh), attach immediately
+    var existingSections = container.querySelectorAll('.pref-section[id]');
+    if (existingSections.length > 0) {
+      attachIntersectionObserver();
+      return;
+    }
+
+    // Otherwise, wait for content to render via MutationObserver
+    window._prefSubMutationObserver = new MutationObserver(function(mutations) {
+      var sections = container.querySelectorAll('.pref-section[id]');
+      if (sections.length > 0) {
+        attachIntersectionObserver();
+        window._prefSubMutationObserver.disconnect();
+        window._prefSubMutationObserver = null;
+      }
+    });
+    window._prefSubMutationObserver.observe(container, { childList: true, subtree: true });
+    // Safety timeout: if content doesn't appear within 5s, stop waiting
+    setTimeout(function() {
+      if (window._prefSubMutationObserver) {
+        window._prefSubMutationObserver.disconnect();
+        window._prefSubMutationObserver = null;
+      }
+    }, 5000);
   };
 </script>
 

@@ -318,6 +318,10 @@ function globalChangeStep(stepNumber) {
     if (typeof window.globalUpdateDashboardDynamicGreeting === 'function') {
       window.globalUpdateDashboardDynamicGreeting();
     }
+    // Hide preferences subnav when returning to overview
+    if (typeof window.globalSyncPreferencesSubnav === 'function') {
+      window.globalSyncPreferencesSubnav(false);
+    }
   } else if (stepNumber === 'welcome') {
     if (dbGrid) dbGrid.classList.add('hidden');
     if (inspiration) inspiration.classList.add('hidden');
@@ -352,6 +356,10 @@ function globalChangeStep(stepNumber) {
     if (subEl) {
       subEl.innerText = 'Configure your ultralight workspace settings';
       subEl.removeAttribute('data-i18n');
+    }
+    // Show preferences subnav in the dashboard sidebar
+    if (typeof window.globalSyncPreferencesSubnav === 'function') {
+      window.globalSyncPreferencesSubnav(true);
     }
   } else if (stepNumber === 'gear-closet') {
     if (dbGrid) dbGrid.classList.add('hidden');
