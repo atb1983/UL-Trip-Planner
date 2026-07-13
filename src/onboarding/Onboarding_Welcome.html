@@ -114,6 +114,7 @@ window.globalSetPresetMode = function(mode) {
       document.getElementById('pro-scratch-btn').addEventListener('click', () => {
         applySelectedPreset();
         window.isWelcomeActive = false;
+        if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
         globalCloseTopmostModal();
         localStorage.setItem('has_seen_welcome_message', 'true');
         if (typeof window.globalChangeStep === 'function') {
@@ -732,6 +733,7 @@ a      <!-- Basic Option Card -->
     // ── Inline path continued: set welcome guard so NavigationController
     //    doesn't reset the step during boot hydration. ──
     window.isWelcomeActive = true;
+    if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
 
     // Phase 53d: re-walk the inline body so the subtitle + Basic/Pro card
     // titles + descriptions render in Spanish before the user perceives
@@ -747,6 +749,7 @@ a      <!-- Basic Option Card -->
     document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
       applySelectedPreset();
       window.isWelcomeActive = false;
+      if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
       localStorage.setItem('has_seen_welcome_message', 'true');
       // Return to the dashboard (step 0) instead of closing a modal.
       if (typeof window.globalChangeStep === 'function') {
@@ -915,6 +918,7 @@ function showImportSampleDataDialog() {
     // Set welcome guard so NavigationController doesn't reset the step
     // during boot hydration (mirrors the interceptor's capture listener).
     window.isWelcomeActive = true;
+    if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
 
     // Phase 53d: re-walk the inline body so step-1 content (subtitle +
     // Basic/Pro cards + the EMPTY options container) renders in Spanish
@@ -930,6 +934,7 @@ function showImportSampleDataDialog() {
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
       window.isWelcomeActive = false;
+      if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
       localStorage.setItem('has_seen_welcome_message', 'true');
       // Return to the dashboard (step 0) instead of closing a modal.
       if (typeof window.globalChangeStep === 'function') {

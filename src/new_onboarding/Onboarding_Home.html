@@ -576,6 +576,17 @@
     outline-offset: 2px;
   }
 
+  /* Welcome-flow disabled state: grays out and disables status badges,
+     user profile, and sidebar options while the welcome wizard is active. */
+  .welcome-disabled {
+    opacity: 0.45 !important;
+    filter: grayscale(100%) !important;
+    pointer-events: none !important;
+    cursor: not-allowed !important;
+    user-select: none !important;
+    transition: opacity 0.25s ease, filter 0.25s ease;
+  }
+
   /* Wizard Setup Card & Option overrides */
   .db-card-premium .option-opt,
   .db-card-premium .duration-opt {
@@ -1535,6 +1546,52 @@
     });
   };
 
+  /* Sync disabled state of dashboard chrome while the welcome flow is active.
+     Grays out and disables pointer events on status badges, user profile,
+     and sidebar options so the user can't navigate away from the welcome wizard. */
+  window.globalUpdateWelcomeDisabledState = function() {
+    var isWelcome = !!window.isWelcomeActive;
+    var selectors = [
+      '#dashboard-status-badges .status-badge',
+      '#user-info-display',
+      '#db-sidebar-nav-overview .db-sidebar-nav-item',
+      '#db-sidebar-nav-setup .db-sidebar-nav-item',
+      '#db-sidebar-nav-trip .db-sidebar-nav-item',
+      '.db-sidebar-footer .db-sidebar-nav-item',
+      '#bmc-corner-btn'
+    ];
+    var seen = new Set();
+    var elements = [];
+    selectors.forEach(function(sel) {
+      document.querySelectorAll(sel).forEach(function(el) {
+        if (seen.has(el)) return;
+        seen.add(el);
+        elements.push(el);
+      });
+    });
+
+    elements.forEach(function(el) {
+      el.classList.toggle('welcome-disabled', isWelcome);
+      if (isWelcome) {
+        if (!el.hasAttribute('data-original-tabindex')) {
+          var original = el.getAttribute('tabindex');
+          el.setAttribute('data-original-tabindex', original === null ? 'none' : original);
+        }
+        el.setAttribute('tabindex', '-1');
+        el.setAttribute('aria-disabled', 'true');
+      } else {
+        var original = el.getAttribute('data-original-tabindex');
+        if (original === 'none') {
+          el.removeAttribute('tabindex');
+        } else if (original !== null) {
+          el.setAttribute('tabindex', original);
+        }
+        el.removeAttribute('data-original-tabindex');
+        el.removeAttribute('aria-disabled');
+      }
+    });
+  };
+
   /* First-run logic block integration */
   (function () {
     function checkFirstRun() {
@@ -1774,11 +1831,13 @@
 
         if (opts.id === 'smc-onboarding-welcome') {
           window.isWelcomeActive = true;
+          if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
           setTimeout(() => {
             const okBtn = container.querySelector('#first-run-ok-btn');
             if (okBtn) {
               okBtn.addEventListener('click', function() {
                 window.isWelcomeActive = false;
+                if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
                 console.log('> [FIRST_RUN] Welcome inline completed. Welcome guard disabled.');
               }, { capture: true });
             }
