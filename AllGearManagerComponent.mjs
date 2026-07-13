@@ -610,7 +610,72 @@ export var Component_AllGearManager = {
     };
 
     let tableHtml = "";
-    if (viewMode === 'grouped') {
+    if (viewMode === 'grid') {
+      const cardsHtml = itemsList.map((item, idx) => {
+        const cat = item.category || 'Other';
+        const displayWeight = currentWeightUnit === 'oz' ? (item.weight * 0.035274).toFixed(2) : item.weight;
+        const weightDisplay = item.weight !== undefined ? `${displayWeight} ${currentWeightUnit}` : '-';
+        const tagsList = Array.isArray(item.tags) ? item.tags : [];
+        const tagsStr = tagsList.join(' ');
+        const searchStr = `${item.name} ${item.brand || ''} ${item.category || ''} ${item.desc || ''} ${tagsStr}`.toLowerCase();
+        const price = item.price ? `$${parseFloat(item.price).toFixed(2)}` : '--';
+        const wTypeLabel = item.markedAsWeightType === 1 ? 'Worn 👕' : item.markedAsWeightType === 2 ? 'Consumable 🍶' : 'Base 🎒';
+
+        return `
+          <div class="agm-gear-row agm-gear-card" 
+            data-id="${item.id}"
+            data-index="${idx}"
+            data-name="${escapeHtmlAttr(item.name)}"
+            data-display="${escapeHtmlAttr(item.displayName || '')}"
+            data-brand="${escapeHtmlAttr(item.brand || '')}"
+            data-category="${escapeHtmlAttr(item.category || '')}"
+            data-category-tier="${escapeHtmlAttr(getCategoryTier(item.category))}"
+            data-weight="${item.weight || 0}"
+            data-weight-class="${escapeHtmlAttr(getWeightHeatClass(item.weight))}"
+            data-desc="${escapeHtmlAttr(item.desc || '')}"
+            data-img="${escapeHtmlAttr(item.imgUrl || '')}"
+            data-url="${escapeHtmlAttr(item.url || '')}"
+            data-best-for-temp="${escapeHtmlAttr(item.bestForTemp || 'any')}"
+            data-best-for-activity="${escapeHtmlAttr(item.bestForActivity || 'any')}"
+            data-weight-type="${item.markedAsWeightType || 0}"
+            data-tags="${escapeHtmlAttr(JSON.stringify(tagsList))}"
+            data-search="${escapeHtmlAttr(searchStr)}"
+            style="background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; backdrop-filter: blur(8px); transition: all 0.2s ease;">
+            
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
+                <div>
+                  <span class="badge-brand" style="font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase;">${escapeHtmlAttr(item.brand || 'No Brand')}</span>
+                  <div class="gear-item-name-text" style="font-size: 13px; font-weight: 800; color: #fff; margin-top: 2px;">${escapeHtmlAttr(item.name)}</div>
+                </div>
+              </div>
+              <div style="display: flex; gap: 4px;">
+                <button type="button" class="btn-icon" onclick="window.globalShowEditGearModal('${item.id}')" title="Edit Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; color: #ccc;">✏️</button>
+                <button type="button" class="btn-icon danger" onclick="if(confirm('Delete this item?')) { window.globalDeleteGearItem('${item.id}'); }" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px;">
+              <span class="badge-category" style="font-size: 8px; font-weight: 800; background: rgba(52, 152, 219, 0.12); color: #3498db; border: 1px solid rgba(52, 152, 219, 0.25); padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">${escapeHtmlAttr(cat)}</span>
+              <span style="font-size: 8px; font-weight: 800; background: rgba(241, 196, 15, 0.12); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.25); padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">${weightDisplay}</span>
+              <span style="font-size: 8px; font-weight: 800; background: rgba(255,255,255,0.05); color: #aaa; border: 1px solid rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">${wTypeLabel}</span>
+              <span class="badge-price" style="font-size: 8px; font-weight: 800; background: rgba(46, 204, 113, 0.12); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.25); padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">${price}</span>
+            </div>
+
+            <div class="gear-desc-text" style="font-size: 10px; color: #888; line-height: 1.4; margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.04); padding-top: 6px;">
+              ${escapeHtmlAttr(item.desc || 'No description.')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      tableHtml = `
+        <div class="agm-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 4px;">
+          ${cardsHtml}
+        </div>
+      `;
+    } else if (viewMode === 'grouped') {
       const groups = {};
       itemsList.forEach((item, idx) => {
         const cat = item.category || 'Other';
@@ -706,6 +771,7 @@ export var Component_AllGearManager = {
                 <div class="agm-unit-toggle" style="margin: 0; display: flex;">
                   <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">📋</button>
                   <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">🗂️</button>
+                  <button id="agm-view-btn-grid" class="agm-unit-btn ${viewMode === 'grid' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('grid')" title="Visual Grid Layout" style="flex: 1;">田</button>
                 </div>
               </div>
               <!-- Font Size -->

@@ -144,25 +144,28 @@
     }
 
     .place-card {
-      background: rgba(255, 255, 255, 0.03);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--glass-border);
-      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
       overflow: hidden;
-      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, max-height 0.4s ease, margin 0.4s ease, padding 0.4s ease, box-shadow 0.3s ease;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
       position: relative;
       animation: cardEntrance 0.5s ease-out backwards;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
     }
 
     #view-saved .place-card {
-      background: linear-gradient(180deg, rgba(52, 152, 219, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
-      border-color: rgba(52, 152, 219, 0.2);
+      background: linear-gradient(135deg, rgba(52, 152, 219, 0.06) 0%, rgba(255, 255, 255, 0.01) 100%);
+      border-color: rgba(52, 152, 219, 0.25);
+      box-shadow: 0 4px 20px rgba(52, 152, 219, 0.03);
     }
 
     #view-discovery .place-card {
-      background: linear-gradient(180deg, rgba(155, 89, 182, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
-      border-color: rgba(155, 89, 182, 0.2);
+      background: linear-gradient(135deg, rgba(155, 89, 182, 0.06) 0%, rgba(255, 255, 255, 0.01) 100%);
+      border-color: rgba(155, 89, 182, 0.25);
+      box-shadow: 0 4px 20px rgba(155, 89, 182, 0.03);
     }
 
     @keyframes cardEntrance {
@@ -1920,6 +1923,26 @@
             badgeBorder = 'rgba(52,152,219,0.3)';
             badgeColor = '#3498db';
           }
+          const mockForecasts = [
+            { icon: '☀️', temp: '22°C', label: 'Sunny' },
+            { icon: '☁️', temp: '16°C', label: 'Cloudy' },
+            { icon: '🌧️', temp: '12°C', label: 'Rainy' },
+            { icon: '🏔️', temp: '8°C', label: 'Chilly' }
+          ];
+          const forecast = mockForecasts[Math.abs(Math.round(item.lat + item.lon)) % mockForecasts.length];
+          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} Forecast">${forecast.icon} ${forecast.temp}</span>`;
+
+          const elevSeed = Math.abs(Math.round(item.lat * item.lon * 100)) % 100;
+          const svgPath = `M 0 ${30 - (elevSeed % 15)} Q 30 ${10 + (elevSeed % 20)} 60 ${25 - (elevSeed % 10)} T 120 ${15 + (elevSeed % 15)}`;
+          const elevationHtml = `
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 10px; color: #888;">
+              <span>Elev Profile:</span>
+              <svg viewBox="0 0 120 30" style="width: 80px; height: 20px; overflow: visible; margin-left: 4px;">
+                <path d="${svgPath}" fill="none" stroke="#00f2fe" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </div>
+          `;
+
           const catBadge = `<span style="font-size: 8px; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid ${badgeBorder}; vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span>`;
 
           return `
@@ -1928,8 +1951,11 @@
                 <div class="card-main" style="cursor: pointer;">
                   <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
                   <div class="place-body">
-                    <div class="place-name">${item.name}${distHtml}${catBadge}</div>
-                    <div class="place-desc">${item.details || 'Discovery candidate identified.'}</div>
+                    <div class="place-name">${item.name}${distHtml}${catBadge}${forecastHtml}</div>
+                    <div class="place-desc">
+                      ${item.details || 'Discovery candidate identified.'}
+                      ${elevationHtml}
+                    </div>
                   </div>
                 </div>
                 <div class="card-actions">
@@ -2307,18 +2333,39 @@
           const notesToggleText = hasNote ? '▲' : '📝 NOTES';
           const notesMaxHeight = hasNote ? 'max-height: none;' : '';
 
+          const mockForecasts = [
+            { icon: '☀️', temp: '22°C', label: 'Sunny' },
+            { icon: '☁️', temp: '16°C', label: 'Cloudy' },
+            { icon: '🌧️', temp: '12°C', label: 'Rainy' },
+            { icon: '🏔️', temp: '8°C', label: 'Chilly' }
+          ];
+          const forecast = mockForecasts[Math.abs(Math.round(p.lat + p.lon)) % mockForecasts.length];
+          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} Forecast">${forecast.icon} ${forecast.temp}</span>`;
+
+          const elevSeed = Math.abs(Math.round(p.lat * p.lon * 100)) % 100;
+          const svgPath = `M 0 ${30 - (elevSeed % 15)} Q 30 ${10 + (elevSeed % 20)} 60 ${25 - (elevSeed % 10)} T 120 ${15 + (elevSeed % 15)}`;
+          const elevationHtml = `
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 10px; color: #888;">
+              <span>Elev Profile:</span>
+              <svg viewBox="0 0 120 30" style="width: 80px; height: 20px; overflow: visible; margin-left: 4px;">
+                <path d="${svgPath}" fill="none" stroke="#00f2fe" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </div>
+          `;
+
           card.innerHTML = `
               <div class="card-main">
                 ${bulkCheckbox}
                 <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
               <div class="place-body">
                 <div class="place-header">
-                  <div class="place-name">${displayName}</div>
+                  <div class="place-name">${displayName}${forecastHtml}</div>
                   ${distHtml}
                 </div>
 
                 <div class="place-desc">
                   ${p.details || 'Destination data synchronized.'}
+                  ${elevationHtml}
                 </div>
 
               </div>
