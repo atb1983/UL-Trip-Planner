@@ -269,15 +269,23 @@
       const isBasic = headingLabel.includes('Basic');
       return `
         <div style="margin-top: 4px;">
-          <h4 style="margin: 4px 0 8px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px;">
+          <h4 style="margin: 8px 0 12px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px; width: 100%;">
             <span>${headingLabel}</span>
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
-            ${isBasic ? `
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✓ Enable All</button>
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="reset" title="Reset all extensions to default" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">↺ Reset</button>
-            ` : `
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="disable-pro" title="Disable all Pro extensions" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✕ Disable All</button>
-            `}
+            <div style="display: flex; gap: 6px; align-items: center;">
+              ${isBasic ? `
+                <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="background: rgba(46,204,113,0.1); border: 1px solid rgba(46,204,113,0.2); color: #2ecc71;">
+                  <span>✓</span> Enable All
+                </button>
+                <button type="button" class="pref-toolbar-btn" data-pref-bulk="reset" title="Reset to defaults">
+                  <span>↺</span> Reset
+                </button>
+              ` : `
+                <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-pro" title="Disable all Pro extensions" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
+                  <span>✕</span> Disable All
+                </button>
+              `}
+            </div>
           </h4>
           <div class="pref-card-grid">
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
@@ -984,10 +992,10 @@
                       onmouseout="this.style.background='rgba(255,255,255,0.06)';"
                       >✕</button>
                   </div>
-                  <!-- View Mode Segmented Control -->
-                  <div class="pref-tile-segmented" style="margin: 0; flex-shrink: 0; display: flex;" role="group" aria-label="View Mode">
-                    <button type="button" class="pref-seg-btn ${viewMode === 'grid' ? 'active' : ''}" data-pref-view-mode="grid" title="Grid View" style="padding: 5px 10px; font-size: 10px;">⛃ Grid</button>
-                    <button type="button" class="pref-seg-btn ${viewMode === 'table' ? 'active' : ''}" data-pref-view-mode="table" title="Table Row View" style="padding: 5px 10px; font-size: 10px;">☷ Table</button>
+                  <!-- View Mode Switcher -->
+                  <div style="display: flex; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px; flex-shrink: 0;" role="group" aria-label="View Mode">
+                    <button type="button" class="pref-view-btn ${viewMode === 'grid' ? 'active' : ''}" data-pref-view-mode="grid" title="Grid View">田</button>
+                    <button type="button" class="pref-view-btn ${viewMode === 'table' ? 'active' : ''}" data-pref-view-mode="table" title="Table Row View">☰</button>
                   </div>
                 </div>
                 <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
@@ -1110,14 +1118,93 @@
             border-radius: 6px; white-space: nowrap;
             transition: opacity 0.5s ease;
           }
-          .pref-card { display: grid; grid-template-columns: 56px 1fr; gap: 14px; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; transition: all 0.2s; }
-          .pref-card:hover { background: rgba(255,255,255,0.05); }
+          .pref-card {
+            display: grid;
+            grid-template-columns: 56px 1fr;
+            gap: 14px;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+          }
+          .pref-card:hover {
+            background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
+            border-color: rgba(6, 182, 212, 0.45);
+            box-shadow: 0 10px 30px rgba(6, 182, 212, 0.08);
+            transform: translateY(-2px);
+          }
           .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
           .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
           .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
           .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
-          .pref-tile { position: relative; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 12px 64px 12px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; transition: background-color 0.2s, border-color 0.2s; }
-          .pref-tile:hover { background: rgba(255,255,255,0.05); }
+          .pref-tile {
+            position: relative;
+            background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 16px 64px 16px 16px;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+          }
+          .pref-tile:hover {
+            background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
+            border-color: rgba(6, 182, 212, 0.45);
+            box-shadow: 0 10px 30px rgba(6, 182, 212, 0.08);
+            transform: translateY(-2px);
+          }
+          .pref-view-btn {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #94a3b8;
+            font-size: 14px;
+            transition: all 0.2s;
+            line-height: 1;
+          }
+          .pref-view-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.04);
+          }
+          .pref-view-btn.active {
+            color: #fff !important;
+            background: rgba(255, 255, 255, 0.08) !important;
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.05);
+          }
+          .pref-toolbar-btn {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #ccc;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            line-height: 1.2;
+          }
+          .pref-toolbar-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+          }
+          .pref-toolbar-btn:active {
+            transform: translateY(0);
+          }
           .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; }
           .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
           .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
