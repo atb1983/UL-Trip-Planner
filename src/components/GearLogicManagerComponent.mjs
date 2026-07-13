@@ -1360,18 +1360,18 @@ export var GearLogicManagerComponent = {
       const clothingVal = parseInt(clothingSlider.value);
       
       const tempDisplay = doc.getElementById('glm-temp-val-display');
-      if (tempDisplay) tempDisplay.textContent = `+${tempVal.toFixed(1)}°C`;
+      if (tempDisplay) tempDisplay.textContent = '+' + tempVal.toFixed(1) + '°C';
       
       const clothingDisplay = doc.getElementById('glm-clothing-val-display');
-      if (clothingDisplay) clothingDisplay.textContent = `${clothingVal}%`;
+      if (clothingDisplay) clothingDisplay.textContent = clothingVal + '%';
       
       const savings = Math.max(100, Math.round(750 - (tempVal * 50) - (clothingVal * 6)));
       const savingsVal = doc.getElementById('glm-savings-value');
-      if (savingsVal) savingsVal.textContent = `${savings} g`;
+      if (savingsVal) savingsVal.textContent = savings + ' g';
       
       const confidence = Math.max(60, Math.round(98 - (10 - tempVal) * 2 - (50 - clothingVal) * 0.3));
       const confidenceVal = doc.getElementById('glm-confidence-value');
-      if (confidenceVal) confidenceVal.textContent = `${confidence}%`;
+      if (confidenceVal) confidenceVal.textContent = confidence + '%';
       
       const circle = doc.querySelector('#glm-visual-optimizer-panel circle[stroke="url(#confidenceGrad)"]');
       if (circle) {
@@ -1382,7 +1382,7 @@ export var GearLogicManagerComponent = {
     };
 
     // Trigger initial setup after render
-    setTimeout(() => {
+    setTimeout(function() {
       const savedMode = localStorage.getItem('glm_optimizer_view_mode') || 'visual';
       window.globalSetGlmOptimizerViewMode(savedMode);
       window.globalUpdateGlmVisualMetrics();
