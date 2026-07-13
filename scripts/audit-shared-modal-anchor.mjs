@@ -123,12 +123,6 @@ const CHECKS = [
     phase: 'Phase 90 NAMING IMPROVEMENTS',
   },
   {
-    label: '#mission-progression (Phase 90 RENAME: mount in Onboarding_Shell.html + 8 CSS selectors in MissionProgression.html). Hash-prefixed so `.foo-mission-progression-bar` substring matches do NOT satisfy the assertion — the contract is specifically the mount-div + CSS rule anchors.',
-    pattern: '#mission-progression',
-    mode: 'present',
-    phase: 'Phase 90 NAMING IMPROVEMENTS',
-  },
-  {
     label: 'STALE-JS guard: ZERO ACTIVE references to legacy `globalRenderSetupStepper` in public/ (Phase 90 RENAME: regex with code-context tokens survives comment/historical mentions)',
     re: STALE_PHASE_90_RE,
     mode: 'absent',

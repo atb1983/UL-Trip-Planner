@@ -549,7 +549,6 @@ function globalChangeStep(stepNumber) {
     if (w) w.classList.toggle('fw-visible', stepNumber === 0);
   });
 
-  if (typeof globalRenderMissionProgression === 'function') globalRenderMissionProgression(stepNumber);
   if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 
   // Phase 92 NAMING-LITE RENAME (was NAMING IMPROVEMENTS in prior Phases):

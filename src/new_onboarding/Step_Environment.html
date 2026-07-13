@@ -10,23 +10,31 @@
       
       <!-- Left Column: Inputs -->
       <div style="display: flex; flex-direction: column; gap: 20px;">
-        <div class="db-card-header" style="margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
-          <h3 class="db-card-title" style="font-size: 18px; color: #fff; margin: 0; display: flex; align-items: center; gap: 8px;">
-            <span>🗺️</span> Unified Trip Designer
-          </h3>
-        </div>
+        <!-- Phase 115 PR-N — "Unified Trip Designer" title + line separator removed
+             per user request. The dashboard sidebar nav already labels this
+             step as "🗺️ Trip Designer" (Onboarding_Home.html:1613), so the
+             in-card title was redundant chrome eating vertical space. The
+             border-bottom rule that lived on the removed .db-card-header
+             block is also gone (no replacement — the left column header
+             area is now a clean flex column starting directly with the
+             Forecast Source section). -->
 
-        <!-- 1. Forecast Source selection -->
-        <div>
-          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Forecast Source</label>
+        <!-- 1. Forecast Source selection (Phase 115 PR-N — plugin-gated) -->
+        <div id="forecast-source-section">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin: 0;">Forecast Source</label>
+            <span title="Each option below is gated by a plugin. Hover to see why a button is or isn't visible." style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); color: #64748b; border: 1px solid rgba(255,255,255,0.08); text-transform: uppercase;">⌘ plugin-gated</span>
+          </div>
           <div id="forecast-opts" class="option-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="option-opt active" data-value="live" onclick="globalSetForecastSource('live')" 
+            <div id="forecast-source-live-opt" class="option-opt active" data-value="live" data-plugin-id="plugin_weather" data-plugin-short="WTH" title="Visible because the Weather plugin is enabled." onclick="globalSetForecastSource('live')" 
                  style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               📡 Live Data
+              <span class="forecast-plugin-badge" data-plugin-short="WTH" title="Weather plugin" style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(52, 152, 219, 0.15); color: #5dade2; border: 1px solid rgba(52, 152, 219, 0.3); text-transform: uppercase; margin-left: 4px;">WTH</span>
             </div>
-            <div class="option-opt" data-value="mock" onclick="globalSetForecastSource('mock')"
+            <div id="forecast-source-mock-opt" class="option-opt" data-value="mock" data-plugin-id="plugin_mock" data-plugin-short="MCK" title="Visible because the Mock plugin is enabled." onclick="globalSetForecastSource('mock')"
                  style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;">
               🧪 Mock Simulator
+              <span class="forecast-plugin-badge" data-plugin-short="MCK" title="Mock plugin" style="font-size: 8px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 6px; border-radius: 4px; background: rgba(241, 196, 15, 0.15); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.3); text-transform: uppercase; margin-left: 4px;">MCK</span>
             </div>
           </div>
           <select id="logic-in" class="hidden">
@@ -35,15 +43,48 @@
           </select>
         </div>
 
-        <!-- 2. Location setup group -->
+        <!-- 2. Start Location (Phase 116 PR-N — collapsed badge + global expand toggle) -->
         <div id="location-setup-group">
-          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Start Location</label>
-          <div style="display: flex; gap: 10px; align-items: center;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin: 0;">Start Location</label>
+            <button id="step1-location-toggle-btn" type="button" data-mode="expanded" aria-expanded="true" aria-controls="start-location-expanded destination-expanded" onclick="globalToggleLocationExpand()"
+                    title="Toggle compact/input view"
+                    aria-label="Collapse Start Location and Destination to compact badge view"
+                    style="width: 28px; height: 28px; padding: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; transition: all 0.2s; flex-shrink: 0;"
+                    onmouseover="this.style.background='rgba(6,182,212,0.15)'; this.style.borderColor='#06b6d4';"
+                    onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
+              ⏷
+            </button>
+          </div>
+
+          <!-- Collapsed start-location badge (Phase 116 PR-N — native <button>
+               for proper AT support; aria-expanded tracks disclosure-widget state;
+               aria-controls points at the controlled content region so AT users
+               can jump straight to the expanded inputs.) -->
+          <button id="start-location-collapsed" type="button" class="location-summary-badge"
+                  style="display: none; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; cursor: pointer; transition: all 0.2s; color: inherit; font-family: inherit; font-size: inherit; line-height: 1.4; appearance: none; -webkit-appearance: none;"
+                  aria-label="Edit Start Location"
+                  aria-expanded="false"
+                  aria-controls="start-location-expanded"
+                  onclick="globalToggleLocationExpand()"
+                  onmouseover="this.style.background='rgba(6,182,212,0.08)'; this.style.borderColor='rgba(6,182,212,0.3)';"
+                  onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 18px; flex-shrink: 0;">📍</span>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px;">START</div>
+                <div id="start-location-collapsed-name" style="font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Not set</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Expanded start-location input row (Phase 116 PR-N — wrapped for show/hide) -->
+          <div id="start-location-expanded" style="display: flex; gap: 10px; align-items: center;">
             <div id="main-loc-input-slot" style="flex: 1;"></div>
-            <button id="step1-saved-locations-btn" onclick="window.globalOpenBucketListModal(this)" 
-                    style="width: 44px; height: 44px; margin: 0; padding: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; transition: all 0.2s;" 
-                    title="Open Favourite Locations" 
-                    onmouseover="this.style.background='rgba(6,182,212,0.15)'; this.style.borderColor='#06b6d4';" 
+            <button id="step1-saved-locations-btn" onclick="window.globalOpenBucketListModal(this)"
+                    style="width: 44px; height: 44px; margin: 0; padding: 0; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; transition: all 0.2s;"
+                    title="Open Favourite Locations"
+                    onmouseover="this.style.background='rgba(6,182,212,0.15)'; this.style.borderColor='#06b6d4';"
                     onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
               🌟
             </button>
@@ -51,10 +92,34 @@
           <div id="recent-locations" class="recent-locations-container hidden" style="margin-top: 8px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.03); border-radius: 6px; padding: 6px;"></div>
         </div>
 
-        <!-- 3. Destination setup group (if plugin_map is enabled) -->
+        <!-- 3. Destination (Phase 116 PR-N — collapsed badge + gated by plugin_map + global collapse state) -->
         <div id="destination-setup-group" style="display: none;">
-          <label style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Destination (Optional)</label>
-          <div id="dest-loc-input-slot"></div>
+          <div style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; display: block; margin-bottom: 8px;">Destination (Optional)</div>
+
+          <!-- Collapsed destination badge (Phase 116 PR-N — native <button>
+               per code-reviewer round-2 a11y recommendation; matches the
+               start-location-collapsed pattern above.) -->
+          <button id="destination-collapsed" type="button" class="location-summary-badge"
+                  style="display: none; width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 12px; cursor: pointer; transition: all 0.2s; color: inherit; font-family: inherit; font-size: inherit; line-height: 1.4; appearance: none; -webkit-appearance: none;"
+                  aria-label="Edit Destination"
+                  aria-expanded="false"
+                  aria-controls="destination-expanded"
+                  onclick="globalToggleLocationExpand()"
+                  onmouseover="this.style.background='rgba(241,196,15,0.08)'; this.style.borderColor='rgba(241,196,15,0.3)';"
+                  onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.06)';">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 18px; flex-shrink: 0;">🏁</span>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px;">DESTINATION</div>
+                <div id="destination-collapsed-name" style="font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Not set</div>
+              </div>
+            </div>
+          </button>
+
+          <!-- Expanded destination input row (Phase 116 PR-N — wrapped for show/hide) -->
+          <div id="destination-expanded">
+            <div id="dest-loc-input-slot"></div>
+          </div>
         </div>
 
         <!-- Mock Simulator parameters box -->
@@ -216,6 +281,19 @@
 <script>
   // Global helpers to wire options clicks
   window.globalSetForecastSource = function(val) {
+    // ── Phase 115 PR-N — defense-in-depth guard ──
+    // If the caller clicked a button whose plugin is disabled, ignore the
+    // selection. Prevents PluginsManager.html:348-354 (which toggles the
+    // selection on plugin enable/disable for UX consistency) from
+    // accidentally setting a value the UI can't show. Also protects the
+    // hidden select's value from desyncing from the visible UI.
+    const sourceOpt = (val === 'live' || val === 'mock')
+      ? document.querySelector('#forecast-opts .option-opt[data-value="' + val + '"]')
+      : null;
+    if (sourceOpt) {
+      const pluginId = sourceOpt.getAttribute('data-plugin-id');
+      if (pluginId && localStorage.getItem(pluginId) === 'false') return;
+    }
     const opts = document.getElementById('forecast-opts');
     if (opts) {
       opts.querySelectorAll('.option-opt').forEach(opt => {
@@ -298,10 +376,220 @@
       crewGroup.style.display = teamEnabled ? 'block' : 'none';
     }
 
+    // ── Phase 115 PR-N — Forecast Source plugin-gating ──
+    // Each option button carries a data-plugin-id attribute (plugin_weather,
+    // plugin_mock). Show the button only if its plugin is enabled. If ALL
+    // buttons are hidden, hide the entire parent Forecast Source section so
+    // the user doesn't see an empty "Forecast Source" label with no options.
+    // The `[data-plugin-short="WTH"]` / `[data-plugin-short="MCK"]` badge
+    // inside each button tells the user WHY the option is visible (e.g.
+    // visible because Weather is enabled). Per-button `title` also explains.
+    // The plugin IDs are the canonical localStorage keys (plugin_weather,
+    // plugin_mock) so a future plugin added to the Forecast Source family
+    // (e.g. plugin_combined) just needs a data-plugin-id attribute + a
+    // localStorage check — no JS change.
+    const forecastSection = document.getElementById('forecast-source-section');
+    const forecastOptsContainer = document.getElementById('forecast-opts');
+    if (forecastSection && forecastOptsContainer) {
+      const buttons = forecastOptsContainer.querySelectorAll('[data-plugin-id]');
+      let visibleCount = 0;
+      buttons.forEach(btn => {
+        const pluginId = btn.getAttribute('data-plugin-id');
+        const enabled = localStorage.getItem(pluginId) !== 'false';
+        btn.style.display = enabled ? 'flex' : 'none';
+        if (enabled) visibleCount++;
+      });
+      // Hide the entire section (label + buttons) if no plugin enabled the
+      // option set. This protects against orphan UI on minimalist installs
+      // (a Pro dev who disabled both weather + mock, or a Basic user with
+      // only the live source enabled should never see an empty labelled
+      // section).
+      forecastSection.style.display = (visibleCount === 0) ? 'none' : '';
+    }
+
     if (mapEnabled) {
       // Lazy load Leaflet if needed and render map
       window.globalInitWizardMap();
     }
+
+    // ── Phase 116 PR-N — keep collapsed badges in sync with plugin state ──
+    // The destination badge depends on plugin_map being enabled, so every
+    // plugin-toggle cycle re-evaluates the collapsed/expanded default state.
+    window.globalSyncLocationCollapseState();
+  };
+
+  // Phase 116 PR-N — Location badges + expand mode toggle
+  //
+  // User request: show 2 badges (saved user location + previously selected
+  // destination) plus a single expand-mode button. When expanded, the UI
+  // renders as it was before (input rows + saved-locations picker + recent
+  // list). When collapsed, both badges show their cached values inline.
+  //
+  // ── Design ──
+  // • Single global toggle (button at the Start Location label + clicking
+  //   either badge as a shortcut). Both fields share the same mode.
+  // • Default mode: collapsed IF both have cached values AND the map plugin
+  //   is enabled (otherwise the destination badge can't render anyway). New
+  //   users (no cached values) default to expanded so the input is visible.
+  // • Persistence: NO localStorage write — pure UI affordance. Reloading
+  //   the wizard re-runs the default-state logic, so users always land on
+  //   the badge view if their data is intact and the expanded input if
+  //   they're fresh.
+  // • Hook chain: globalSyncLocationCollapseState() runs (a) on boot via
+  //   the existing setTimeout(..., 300), (b) on every globalSyncPluginControls
+  //   InWizard call (so plugin_map toggles re-evaluate the destination
+  //   badge), (c) on every storage event for plugin_* / user_location_* /
+  //   dest_location_* keys.
+  // Phase 116 PR-N (tightened per code-reviewer) — single source of truth
+  // for visibility assignments. Both the default-state sync AND the manual
+  // toggle go through this. The "collapsed" arg is a boolean (true = badge
+  // view, false = input view). The cachedX + mapEnabled flags are pre-read
+  // by the caller and passed in to avoid repeat localStorage round-trips.
+  // We intentionally do NOT touch #recent-locations — LocationInput.html's
+  // component manages that panel's own display based on input focus +
+  // autocomplete state. Forcing it hidden here would override the
+  // component's contract; the panel safely doesn't render anyway when its
+  // input row is display:none.
+  function _applyLocationCollapseVisibility(opts) {
+    const collapsed = !!opts.collapsed;
+    const mapEnabled = !!opts.mapEnabled;
+    const cachedDest = !!opts.cachedDest;
+    const startCollapsedEl = document.getElementById('start-location-collapsed');
+    const startExpandedEl = document.getElementById('start-location-expanded');
+    const destCollapsedEl = document.getElementById('destination-collapsed');
+    const destExpandedEl = document.getElementById('destination-expanded');
+
+    // Start location badge vs input row.
+    if (startCollapsedEl) startCollapsedEl.style.display = collapsed ? 'block' : 'none';
+    if (startExpandedEl) startExpandedEl.style.display = collapsed ? 'none' : 'flex';
+
+    // Destination: gated by map plugin (parent #destination-setup-group is
+    // display:none when plugin is off, controlled by
+    // globalSyncPluginControlsInWizard). We render the explicit child
+    // visibility here so the toggle respects the same gate.
+    if (destCollapsedEl && destExpandedEl) {
+      if (!mapEnabled) {
+        destCollapsedEl.style.display = 'none';
+        destExpandedEl.style.display = 'none';
+      } else if (collapsed && cachedDest) {
+        // Collapsed + has destination + map enabled → show destination badge.
+        destCollapsedEl.style.display = 'block';
+        destExpandedEl.style.display = 'none';
+      } else {
+        // Expanded (regardless of cached) OR collapsed but no destination
+        // yet → show destination input. This avoids an orphan "Not set"
+        // badge when the user hasn't picked a destination.
+        destCollapsedEl.style.display = 'none';
+        destExpandedEl.style.display = 'block';
+      }
+    }
+  }
+
+  // Phase 116 PR-N (code-reviewer round-2 fix) — disclosure-widget a11y.
+  // Use aria-expanded (NOT aria-pressed) per WAI-ARIA Authoring Practices
+  // for show/hide content regions. aria-pressed is for 2-state toggle
+  // buttons (on/off like a power button); aria-expanded is for disclosure
+  // widgets (show/hide a content region). Pair with aria-controls on the
+  // button (initial markup) so AT users can navigate directly to the
+  // controlled content region via the standard accessibility tree.
+  // Glyph: ⏷ (expanded; points down = click to collapse) / ⏶ (collapsed;
+  // points up = click to expand). aria-label swap mirrors the affordance.
+  function _syncLocationToggleButton(collapsed) {
+    const toggleBtn = document.getElementById('step1-location-toggle-btn');
+    if (!toggleBtn) return;
+    collapsed = !!collapsed;
+    toggleBtn.dataset.mode = collapsed ? 'collapsed' : 'expanded';
+    toggleBtn.textContent = collapsed ? '⏶' : '⏷';
+    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggleBtn.setAttribute('aria-label',
+      collapsed
+        ? 'Expand Start Location and Destination inputs'
+        : 'Collapse Start Location and Destination to compact badge view');
+  }
+
+  // Reads localStorage once + returns the 4 booleans the visibility helper
+  // needs. Kept inline as IIFE's in the call sites previously; factored
+  // here so the 2 callers (default sync + manual toggle) cannot drift.
+  function _readLocationCollapseContext() {
+    const cachedStart = (() => {
+      const n = localStorage.getItem('user_location_name');
+      return !!(n && n !== 'null' && n !== '');
+    })();
+    const cachedDest = (() => {
+      const n = localStorage.getItem('dest_location_name');
+      return !!(n && n !== 'null' && n !== '');
+    })();
+    const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+    return { cachedStart, cachedDest, mapEnabled };
+  }
+
+  window.globalUpdateLocationCollapseBadges = function() {
+    const name = localStorage.getItem('user_location_name');
+    const startNameEl = document.getElementById('start-location-collapsed-name');
+    if (startNameEl) {
+      startNameEl.textContent = (name && name !== 'null' && name !== '') ? name : 'Not set';
+    }
+    const destName = localStorage.getItem('dest_location_name');
+    const destNameEl = document.getElementById('destination-collapsed-name');
+    if (destNameEl) {
+      destNameEl.textContent = (destName && destName !== 'null' && destName !== '') ? destName : 'Not set';
+    }
+  };
+
+  // Phase 116 PR-N — compute + apply default collapsed/expanded state.
+  // Rule (tightened per code-reviewer): collapse if start is cached (home
+  // base established). Destination is optional — its badge only appears
+  // in collapsed mode if (a) the user has previously picked one AND (b) the
+  // Map plugin is enabled. New users (no cachedStart) are force-expanded
+  // so the input is always visible. Idempotent — safe to call repeatedly.
+  window.globalSyncLocationCollapseState = function() {
+    window.globalUpdateLocationCollapseBadges();
+    const ctx = _readLocationCollapseContext();
+    const collapsed = ctx.cachedStart;
+    _applyLocationCollapseVisibility({ collapsed, ...ctx });
+    _syncLocationToggleButton(collapsed);
+  };
+
+  // Phase 116 PR-N — manual toggle (badge click or toggle button click).
+  // Flips the current mode. Re-reads localStorage so the badges show the
+  // freshest typed values even before the bucket-list modal save fires.
+  // Phase 116 PR-N (code-reviewer round-2) — focus management: after the
+  // user expands via the toggle button OR a collapsed-badge shortcut,
+  // move focus into the now-visible start input. After collapse (going
+  // from expanded to compact), move focus to whichever badge fired the
+  // toggle so the user retains context. When the user reaches the toggle
+  // via keyboard (e.g. screen-reader arrow nav) and presses Enter on the
+  // collapsed badge, focus lands naturally in the input on expand.
+  window.globalToggleLocationExpand = function() {
+    const toggleBtn = document.getElementById('step1-location-toggle-btn');
+    if (!toggleBtn) return;
+    const currentlyExpanded = toggleBtn.dataset.mode === 'expanded';
+    const collapsed = !currentlyExpanded;
+    window.globalUpdateLocationCollapseBadges();
+    const ctx = _readLocationCollapseContext();
+    _applyLocationCollapseVisibility({ collapsed, ...ctx });
+    _syncLocationToggleButton(collapsed);
+
+    // ── Focus management (Phase 116 PR-N round-2) ──
+    // Move focus into the first visible input (start location input) when
+    // the user expands. When going into collapse mode, retain focus on the
+    // toggle button (it just fired the action; AT users expect this). The
+    // badges are no longer focusable (`tabindex` removed in round-2) so we
+    // always return focus to the toggle button on collapse for stable nav.
+    try {
+      if (!collapsed) {
+        // Expanding: move focus into the start location input (only if map
+        // is on so the dest input wouldn't shadow the start input — by
+        // ordering, start is always present).
+        const startInput = document.getElementById('loc-in');
+        const startLocSlot = document.getElementById('main-loc-input-slot');
+        const target = startInput || (startLocSlot && startLocSlot.querySelector('input'));
+        if (target) target.focus();
+      } else {
+        // Collapsing: focus on the toggle button itself.
+        toggleBtn.focus();
+      }
+    } catch (e) { /* focus moves are best-effort; don't block the toggle */ }
   };
 
   // Setup live summary updater
@@ -581,10 +869,16 @@
     if (startDateIn) startDateIn.addEventListener('change', window.globalUpdateWizardSummary);
     if (durationIn) durationIn.addEventListener('change', window.globalUpdateWizardSummary);
 
-    // Also observe updates to plugin configuration inside Preferences dialog
+    // Also observe updates to plugin configuration inside Preferences dialog,
+    // AND updates to the cached location / destination values written by the
+    // bucket-list modal or the geolocation prompt (Phase 116 PR-N extension).
     window.addEventListener('storage', (e) => {
-      if (e.key && (e.key.indexOf('plugin_') === 0)) {
+      if (!e.key) return;
+      if (e.key.indexOf('plugin_') === 0
+          || e.key === 'user_location_name' || e.key === 'user_location_coords'
+          || e.key === 'dest_location_name'  || e.key === 'dest_location_coords') {
         window.globalSyncPluginControlsInWizard();
+        window.globalUpdateLocationCollapseBadges();
         window.globalUpdateWizardSummary();
       }
     });
