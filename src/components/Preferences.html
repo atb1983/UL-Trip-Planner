@@ -6,7 +6,7 @@
    *
    * Sections (side-nav):
    *   - 🎨 Preferences   Activities / Units / Ultralight / History toggles.
-   *   - 🧩 Plugins       Basic + Pro plugin toggles, with API-key CTAs.
+   *   - 🧩 Extensions    Basic + Pro extension toggles, with API-key CTAs.
    *                       Source of truth: src/components/PluginsManager.html
    *                       (canonical `pluginList`) — accessed via
    *                       window.globalGetPluginCatalog() to avoid drift.
@@ -19,7 +19,7 @@
 
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
-    { id: 'plugins',      label: 'Plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
+    { id: 'plugins',      label: 'Extensions',     icon: '🧩', section: 'sec-plugins', proOnly: true },
     { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
     { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration', proOnly: true },
@@ -248,10 +248,10 @@
       return `
         <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
           <header>
-            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
             <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
           </header>
-          <div style="padding: 18px; color: #888; font-size: 12px;">Plugin catalog not available. The Plugins module failed to load.</div>
+          <div style="padding: 18px; color: #888; font-size: 12px;">Extension catalog not available. The Extensions module failed to load.</div>
         </div>
       `;
     }
@@ -273,10 +273,10 @@
             <span>${headingLabel}</span>
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
             ${isBasic ? `
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="enable-basic" title="Enable all Basic plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✓ Enable All</button>
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="reset" title="Reset all plugins to default" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">↺ Reset</button>
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✓ Enable All</button>
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="reset" title="Reset all extensions to default" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">↺ Reset</button>
             ` : `
-              <button type="button" class="pref-section-restore-btn" data-pref-bulk="disable-pro" title="Disable all Pro plugins" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✕ Disable All</button>
+              <button type="button" class="pref-section-restore-btn" data-pref-bulk="disable-pro" title="Disable all Pro extensions" style="padding: 2px 6px; font-size: 9px; line-height: 1; border-radius: 4px;">✕ Disable All</button>
             `}
           </h4>
           <div class="pref-card-grid">
@@ -288,20 +288,19 @@
 
     return `
       <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 PLUGINS</h3>
+        <header>            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
         </header>
         ${!userPro ? `
           <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
             <div style="font-size: 22px;">⭐</div>
             <div style="flex: 1;">
               <div style="font-weight: 800; font-size: 13px; color: #f1c40f;">Basic User Mode</div>
-              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic plugins are enabled below. Pro plugins are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
             </div>
           </div>
         ` : ''}
-        ${renderSubsection('🟢 Basic Plugins', '#2ecc71', basicEntry)}
-        ${renderSubsection('🟡 Pro Plugins', '#f1c40f', proEntry)}
+        ${renderSubsection('🟢 Basic Extensions', '#2ecc71', basicEntry)}
+        ${renderSubsection('🟡 Pro Extensions', '#f1c40f', proEntry)}
       </div>
     `;
   }
@@ -319,7 +318,7 @@
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
-        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent plugin. Each key only needs to be entered once.</div>
+        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
         ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
       </div>
     `;
@@ -442,7 +441,7 @@
             icon: '🏃',
             title: 'Setup Activities',
             desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
-            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" plugin to configure</div>' : ''),
+            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" extension to configure</div>' : ''),
             extra: activitiesHtml
           })}
           ${renderPrefTile({
@@ -690,7 +689,7 @@
     // Match the order declared in PREFERENCES_NAV so the scroll view reads
     // in the same sequence the side-nav promises. Otherwise users land on
     // a section that isn't the first in the nav — disorienting.
-    // Pro-only sections (Plugins, Notifications, Inspiration) are skipped
+    // Pro-only sections (Extensions, Notifications, Inspiration) are skipped
     // entirely for Basic users so the prefs dialog reads as a focused
     // Preferences + API Keys hub instead of teasing locked content.
     const proLocked = !isUserPro();
@@ -734,10 +733,10 @@
   }
 
   // ── Modal open + async loader ────────────────────────────────────────────
-  // Optional `initialSection` argument ('plugins' | 'preferences' |
+  // Optional `initialSection` argument ('extensions' | 'preferences' |
   // 'notifications') lands the user on that side-nav section. Used by the
-  // hamburger-menu Plugins button so a click there opens Preferences at
-  // the Plugin section instead of at the default first entry.
+  // hamburger-menu Extensions button so a click there opens Preferences at
+  // the Extensions section instead of at the default first entry.
   //
   // Soft refresh: clicking the BASIC | PRO segmented tier switcher does NOT
   // close + reopen the modal (which would cause a visible flicker). Instead
@@ -807,7 +806,7 @@
     // Called for the initial mount AND for every soft refresh on tier switch.
     // Re-renders the identity header (PRO badge appears/disappears), the
     // tier segmented (active arm flips), the side-nav (proOnly entries
-    // hide/show), and the section panels (Plugins/Notifications/Inspiration
+    // hide/show), and the section panels (Extensions/Notifications/Inspiration
     // are conditionally rendered based on tier). Reading isUserPro() at
     // render time (not at open time) is what makes the soft refresh work.
     function getMarkup() {
@@ -884,7 +883,7 @@
                 <div style="display: flex; gap: 10px; align-items: center;">
                   <div style="position: relative; flex: 1;">
                     <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
-                    <input type="search" data-pref-search-input placeholder="Search preferences, plugins, API keys…" autofocus
+                    <input type="search" data-pref-search-input placeholder="Search preferences, extensions, API keys…" autofocus
                       aria-label="Search preferences"
                       style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
                       onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
@@ -910,7 +909,7 @@
               <div data-pref-content>
                 <div style="text-align: center; padding: 60px 20px; color: #888;">
                   <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
-                  <div style="font-size: 12px; font-weight: 700;">Loading plugin configurations…</div>
+                  <div style="font-size: 12px; font-weight: 700;">Loading extension configurations…</div>
                 </div>
               </div>
             </main>
@@ -1233,7 +1232,7 @@
       // switch handler so it can call .focus() on the freshly-mounted
       // prefMain after the soft refresh has wired its event handlers.
       //
-      // Phase 107 PR-N: Pro-user "Loading plugin configurations…" hang
+      // Phase 107 PR-N: Pro-user "Loading extension configurations…" hang
       // guard. The .then body runs SYNCHRONOUSLY after the await; if
       // renderSectionPanels throws (a Pro-only render path hitting an
       // unexpected shape from the server, e.g. tiers as an array), the
@@ -1763,10 +1762,10 @@
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-pref-bulk');
         const confirmMsg = action === 'enable-basic'
-          ? 'Enable every Basic plugin? You can still toggle individual plugins off afterwards.'
+          ? 'Enable every Basic extension? You can still toggle individual extensions off afterwards.'
           : action === 'disable-pro'
-          ? 'Disable every Pro plugin? You can re-enable them individually later.'
-          : 'Reset every plugin to its default? Basic plugins enabled; Pro plugins follow your current tier.';
+          ? 'Disable every Pro extension? You can re-enable them individually later.'
+          : 'Reset every extension to its default? Basic extensions enabled; Pro extensions follow your current tier.';
         if (!window.confirm(confirmMsg)) return;
         const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
         const userPro = isUserPro();

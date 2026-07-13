@@ -318,6 +318,31 @@
     flex-direction: column;
   }
 
+  /* Alert banner — hidden by default, shown when the app needs to surface
+     important info (API key warnings, stale data alerts, etc.) between the
+     header and the workspace content. */
+  .db-content-banner {
+    display: none;
+    flex-shrink: 0;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    background: rgba(6, 182, 212, 0.08);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    border-left: 4px solid #06b6d4;
+    color: #e2e8f0;
+    font-size: 13px;
+    line-height: 1.5;
+    animation: bannerFadeIn 0.35s ease-out both;
+  }
+  .db-content-banner.visible {
+    display: block;
+  }
+  @keyframes bannerFadeIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
   /* Header bar */
   .db-content-header {
     display: flex;
@@ -1255,9 +1280,9 @@
   .setup-step .pref-switch::before {
     /* background: #ffffff !important; — REMOVED: keep default knob color */
   }
-  /* Hide the duplicate 'Manage Plugins' sidebar item when the
+  /* Hide the duplicate 'Manage Extensions' sidebar item when the
      preferences step is active — the sidebar subnav already provides
-     the same navigation entry ("Plugins") without the duplication. */
+     the same navigation entry ("Extensions") without the duplication. */
   #dashboard.step-active-preferences #dashboard-plugins-card {
     display: none !important;
   }
@@ -1533,7 +1558,7 @@
           <span class="pref-sub-icon">🎨</span> Basic Settings
         </div>
         <div class="pref-sub-item pro-locked" data-pref-sub="sec-plugins" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-plugins');">
-          <span class="pref-sub-icon">🧩</span> Plugins
+          <span class="pref-sub-icon">🧩</span> Extensions
         </div>
         <div class="pref-sub-item" data-pref-sub="sec-apikeys" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-apikeys');">
           <span class="pref-sub-icon">🔑</span> API Keys
@@ -1638,6 +1663,13 @@
         <!-- New Trip button → moved to header -->
 
       </div>
+    </div>
+
+    <!-- Alert banner area — hidden by default, displayed when the app needs
+         to surface critical info (API key warnings, stale data, etc.) between
+         the header and the workspace content. -->
+    <div class="db-content-banner" id="db-content-banner">
+      <!-- Populated dynamically at runtime via globalShowDashboardBanner() -->
     </div>
 
     <!-- Content workspace — everything below the header bar, above the footer -->
@@ -2225,6 +2257,84 @@
   } else {
     initSidebarPluginsAndBadges();
   }
+
+  /* ── Dashboard Alert Banner ───────────────────────────────────────────
+     showDashboardBanner(message, options) — displays the .db-content-banner
+     with the given message. Options:
+       - type: 'info' | 'warning' | 'error' | 'success' (default: 'info')
+       - dismissable: boolean (default: true) — shows a ✕ close button
+       - duration: ms (default: 0 = persistent) — auto-dismiss after N ms
+       - action: { label, callback } — optional CTA button
+     Call with empty message or null to dismiss the banner. */
+  window.globalShowDashboardBanner = function(message, options) {
+    options = options || {};
+    var banner = document.getElementById('db-content-banner');
+    if (!banner) return;
+
+    if (window._dbBannerTimer) clearTimeout(window._dbBannerTimer);
+    if (!message) {
+      banner.classList.remove('visible');
+      banner.innerHTML = '';
+      return;
+    }
+
+    var type = options.type || 'info';
+    var dismissable = options.dismissable !== false;
+    var action = options.action || null;
+
+    // Type-based color tokens
+    var typeStyles = {
+      info:    { bg: 'rgba(6, 182, 212, 0.08)', border: 'rgba(6, 182, 212, 0.2)', accent: '#06b6d4', icon: '💡' },
+      warning: { bg: 'rgba(241, 196, 15, 0.08)', border: 'rgba(241, 196, 15, 0.25)', accent: '#f1c40f', icon: '⚠️' },
+      error:   { bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.25)', accent: '#ef4444', icon: '❌' },
+      success: { bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.2)', accent: '#10b981', icon: '✅' }
+    };
+    var ts = typeStyles[type] || typeStyles.info;
+
+    var html = '<div style="display: flex; align-items: center; gap: 10px;">' +
+      '<span>' + ts.icon + '</span>' +
+      '<span style="flex: 1;">' + message + '</span>';
+
+    if (action) {
+      html += '<button type="button" data-banner-action ' +
+        'style="flex-shrink: 0; padding: 5px 12px; background: ' + ts.accent + '; color: #000; border: none; border-radius: 6px; font-weight: 800; font-size: 11px; cursor: pointer;">' +
+        action.label + '</button>';
+    }
+
+    if (dismissable) {
+      html += '<button type="button" id="db-banner-dismiss-btn" ' +
+        'style="flex-shrink: 0; width: 24px; height: 24px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center;" ' +
+        'onclick="window.globalShowDashboardBanner(null)"' +
+        '>✕</button>';
+    }
+
+    html += '</div>';
+
+    // Apply type-based styling on the banner element itself
+    banner.style.background = ts.bg;
+    banner.style.borderColor = ts.border;
+    banner.style.borderLeftColor = ts.accent;
+    banner.innerHTML = html;
+    banner.classList.add('visible');
+
+    // Wire action button callback
+    if (action) {
+      var actionBtn = banner.querySelector('[data-banner-action]');
+      if (actionBtn) {
+        actionBtn.addEventListener('click', function(e) {
+          action.callback && action.callback(e);
+        });
+      }
+    }
+
+    // Auto-dismiss timer
+    if (options.duration > 0) {
+      if (window._dbBannerTimer) clearTimeout(window._dbBannerTimer);
+      window._dbBannerTimer = setTimeout(function() {
+        window.globalShowDashboardBanner(null);
+      }, options.duration);
+    }
+  };
 
   /* ── Notification Center Panel ─────────────────────────────────────────
      Notification center is now accessible from Preferences → Notifications.
