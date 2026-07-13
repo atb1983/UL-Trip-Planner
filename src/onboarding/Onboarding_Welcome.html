@@ -113,6 +113,7 @@ window.globalSetPresetMode = function(mode) {
       });
       document.getElementById('pro-scratch-btn').addEventListener('click', () => {
         applySelectedPreset();
+        window.isWelcomeActive = false;
         globalCloseTopmostModal();
         localStorage.setItem('has_seen_welcome_message', 'true');
         if (typeof window.globalChangeStep === 'function') {
@@ -687,6 +688,12 @@ async function handleStartImport() {
 function showWelcomeBackDialog() {
   console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
+  // ── Inline path: when the new dashboard (#welcome-inline-container) is
+  //    present, render the welcome-back dialog directly inside it instead of
+  //    opening a floating shared-modal. The inline path skips
+  //    globalShowSharedModal entirely so no modal-creation-then-interception
+  //    hack is needed. Close/OK transitions use globalChangeStep(0) to
+  //    return to the dashboard. ──
   const dialogInnerHTML = `
     <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
@@ -718,6 +725,47 @@ a      <!-- Basic Option Card -->
     </button>
   `;
 
+  const inlineContainer = document.getElementById('welcome-inline-container');
+  if (inlineContainer) {
+    inlineContainer.innerHTML = dialogInnerHTML;
+
+    // ── Inline path continued: set welcome guard so NavigationController
+    //    doesn't reset the step during boot hydration. ──
+    window.isWelcomeActive = true;
+
+    // Phase 53d: re-walk the inline body so the subtitle + Basic/Pro card
+    // titles + descriptions render in Spanish before the user perceives
+    // the mounted DOM (no English flash). globalSetPresetMode('basic')
+    // below also runs a re-walk, but doing it here first guarantees the
+    // visible body is translated before any focus event lands.
+    if (typeof window.globalReapplyI18n === 'function') {
+      window.globalReapplyI18n();
+    }
+
+    window.globalSetPresetMode('basic');
+
+    document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
+      applySelectedPreset();
+      window.isWelcomeActive = false;
+      localStorage.setItem('has_seen_welcome_message', 'true');
+      // Return to the dashboard (step 0) instead of closing a modal.
+      if (typeof window.globalChangeStep === 'function') {
+        window.globalChangeStep(0);
+      }
+      // Re-fire in case the window.load RPC hasn't resolved yet.
+      if (typeof window.globalUpdateUserInfo === 'function') {
+        window.globalUpdateUserInfo();
+      }
+    });
+
+    // Show the welcome step in the dashboard sidebar layout.
+    if (typeof window.globalChangeStep === 'function') {
+      window.globalChangeStep('welcome');
+    }
+    return;
+  }
+
+  // ── Modal path (legacy / no dashboard): open as a shared-modal. ──
   globalShowSharedModal({
     id: 'smc-onboarding-welcome-back',
     icon: '👋',
@@ -764,8 +812,8 @@ function showImportSampleDataDialog() {
   console.log("> [FIRST_RUN] Showing import sample data dialog.");
 
   // All 4 steps live inside ONE bodyHtml — showStep() toggles `.hidden`
-  // on each step div, no re-mount needed. The OK button on step 4 closes
-  // the modal via globalCloseTopmostModal() (replacing legacy overlay.remove()).
+  // on each step div, no re-mount needed. The OK button on step 4 navigates
+  // back to the dashboard (inline) or closes the modal (legacy).
   const dialogInnerHTML = `
     <div id="first-run-step-1">
       <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcome.fresh.subtitle">To get you started, choose your workspace preset and initialize your libraries.</p>
@@ -855,6 +903,62 @@ function showImportSampleDataDialog() {
     </div>
   `;
 
+  // ── Inline path: when the new dashboard (#welcome-inline-container) is
+  //    present, render the 4-step wizard directly inside it instead of
+  //    opening a floating shared-modal. The inline path skips
+  //    globalShowSharedModal entirely. OK/close transitions use
+  //    globalChangeStep(0) to return to the dashboard. ──
+  const inlineContainer = document.getElementById('welcome-inline-container');
+  if (inlineContainer) {
+    inlineContainer.innerHTML = dialogInnerHTML;
+
+    // Set welcome guard so NavigationController doesn't reset the step
+    // during boot hydration (mirrors the interceptor's capture listener).
+    window.isWelcomeActive = true;
+
+    // Phase 53d: re-walk the inline body so step-1 content (subtitle +
+    // Basic/Pro cards + the EMPTY options container) renders in Spanish
+    // before the user perceives the mounted DOM. globalSetPresetMode('basic')
+    // below also runs a re-walk, but doing it here first guarantees the
+    // visible body is translated before any focus event lands.
+    if (typeof window.globalReapplyI18n === 'function') {
+      window.globalReapplyI18n();
+    }
+
+    // Initial: highlight Basic card + render Basic options container.
+    window.globalSetPresetMode('basic');
+
+    document.getElementById('first-run-ok-btn').addEventListener('click', () => {
+      window.isWelcomeActive = false;
+      localStorage.setItem('has_seen_welcome_message', 'true');
+      // Return to the dashboard (step 0) instead of closing a modal.
+      if (typeof window.globalChangeStep === 'function') {
+        window.globalChangeStep(0);
+      }
+      // Re-fire in case the window.load RPC hasn't resolved yet.
+      if (typeof window.globalUpdateUserInfo === 'function') {
+        window.globalUpdateUserInfo();
+      }
+      // If the user picked "Import from Pack Wizard / CSV" on the gear
+      // closet step, open the onboarding import dialog so they can
+      // immediately drop in their CSV. The dialog is best-effort — if the
+      // helper isn't loaded (older static copies) we silently skip.
+      if (window._firstRunOpenImportDialog) {
+        window._firstRunOpenImportDialog = false;
+        if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+          window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+        }
+      }
+    });
+
+    // Show the welcome step in the dashboard sidebar layout.
+    if (typeof window.globalChangeStep === 'function') {
+      window.globalChangeStep('welcome');
+    }
+    return;
+  }
+
+  // ── Modal path (legacy / no dashboard): open as a shared-modal. ──
   globalShowSharedModal({
     id: 'smc-onboarding-welcome',
     icon: '🚀',
