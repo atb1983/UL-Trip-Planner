@@ -725,6 +725,47 @@
     display: none !important; /* Hide dialog headers when inlined since the dashboard title block handles the header text! */
   }
 
+  /* Inline preferences styling enhancements */
+  .setup-step .pref-section {
+    background: rgba(255, 255, 255, 0.02) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-left: 4px solid #06b6d4 !important; /* cyan border highlighting */
+    border-radius: 16px !important;
+    padding: 20px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
+  }
+  .setup-step .pref-card,
+  .setup-step .pref-tile {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-radius: 12px !important;
+    transition: all 0.2s ease-in-out !important;
+  }
+  .setup-step .pref-card:hover,
+  .setup-step .pref-tile:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(6, 182, 212, 0.3) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.08) !important;
+  }
+  .setup-step .preferences-nav-item {
+    font-weight: 600 !important;
+    letter-spacing: 0.05em !important;
+    border-radius: 8px !important;
+    padding: 10px 16px !important;
+  }
+  .setup-step .pref-switch[aria-checked="true"] {
+    background: #06b6d4 !important;
+  }
+  .setup-step .pref-switch::before {
+    background: #ffffff !important;
+  }
+  .setup-step .pref-api-status-badge {
+    border-radius: 8px !important;
+    padding: 4px 8px !important;
+    font-weight: 600 !important;
+  }
+
   /* Warning container styles */
   #dashboard-api-warnings {
     margin-bottom: 16px;
@@ -1357,6 +1398,20 @@
         if (container) {
           console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container}`);
           container.innerHTML = opts.bodyHtml;
+
+          if (opts.id === 'smc-onboarding-welcome') {
+            window.isWelcomeActive = true;
+            // Setup capture listener on OK button to clear the flag
+            setTimeout(() => {
+              const okBtn = container.querySelector('#first-run-ok-btn');
+              if (okBtn) {
+                okBtn.addEventListener('click', function() {
+                  window.isWelcomeActive = false;
+                  console.log('> [FIRST_RUN] Welcome inline completed. Welcome guard disabled.');
+                }, { capture: true });
+              }
+            }, 100);
+          }
           
           // Re-apply translation immediately
           if (typeof window.globalReapplyI18n === 'function') {
