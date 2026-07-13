@@ -905,6 +905,9 @@
       <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Saved Routes
       </div>
+      <div class="db-sidebar-nav-item" id="sidebar-crew" onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
+        <span class="db-sidebar-nav-item-icon">👥</span> Crew
+      </div>
       <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
         <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
       </div>
@@ -1336,6 +1339,12 @@
       </div>
     </div>
 
+    <div id="step-crew-editor" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="crew-editor-inline-container"></div>
+      </div>
+    </div>
+
     <!-- Result / Active Trip View Container -->
     <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
       <?!= include('src/views/TripMainView'); ?>
@@ -1380,117 +1389,124 @@
     }
   })();
 
-  /* Dynamic Inline Modals Interceptor and Wrapper registration */
-  (function() {
-    // Helper triggers
-    window.globalOpenPreferencesInline = function(tabId) {
-      if (typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal(tabId || 'plugins');
-      }
+  /* Dynamic Inline Modals — Helper triggers (classic script, run immediately).
+     These just forward to the real modal-opening functions; the actual
+     interceptor wrapping lives in the module script below so it runs AFTER
+     core.mjs defines globalShowSharedModal (ESM modules are deferred). */
+  window.globalOpenPreferencesInline = function(tabId) {
+    if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal(tabId || 'plugins');
+    }
+  };
+  window.globalOpenGearClosetInline = function() {
+    if (typeof window.globalOpenAllGearManagerDirect === 'function') {
+      window.globalOpenAllGearManagerDirect();
+    }
+  };
+  window.globalOpenSavedRoutesInline = function() {
+    if (typeof window.globalOpenBucketListModal === 'function') {
+      window.globalOpenBucketListModal();
+    }
+  };
+  window.globalOpenCrewEditorInline = function() {
+    if (typeof window.globalOpenCrewQuickEditor === 'function') {
+      window.globalOpenCrewQuickEditor();
+    }
+  };
+</script>
+
+<!-- Module script: wraps globalShowSharedModal AFTER core.mjs defines it.
+     classic scripts run immediately but ESM modules are deferred — core.mjs
+     Object.assigns the real globalShowSharedModal to window, then this module
+     runs and wraps it with the interceptor. Without the module boundary the
+     wrapper is installed first and silently overwritten by the deferred
+     core.mjs Object.assign. -->
+<script type="module">
+  // Import the real functions from core.mjs — this forces core.mjs to
+  // evaluate first, so window.globalShowSharedModal is the real (unwrapped)
+  // function by the time this module body executes.
+  import { globalShowSharedModal as _realShowSharedModal, globalCloseSharedModal as _realCloseSharedModal } from '/js/shared-modal/core.mjs';
+
+  // ── Show interceptor ──────────────────────────────────────────────────
+  window.globalShowSharedModal = function(opts) {
+    if (!opts || !opts.id) return _realShowSharedModal ? _realShowSharedModal(opts) : null;
+
+    const targetMap = {
+      'smc-onboarding-welcome': { container: 'welcome-inline-container', step: 'welcome' },
+      'smc-onboarding-welcome-back': { container: 'welcome-inline-container', step: 'welcome' },
+      'smc-preferences': { container: 'preferences-inline-container', step: 'preferences' },
+      'smc-gear-inventory': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+      'smc-gear-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+      'smc-gear-quick-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
+      'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
+      'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' },
+      'smc-crew-quick-editor': { container: 'crew-editor-inline-container', step: 'crew-editor' }
     };
-    window.globalOpenGearClosetInline = function() {
-      if (typeof window.globalOpenAllGearManagerDirect === 'function') {
-        window.globalOpenAllGearManagerDirect();
-      }
-    };
-    window.globalOpenSavedRoutesInline = function() {
-      if (typeof window.globalOpenBucketListModal === 'function') {
-        window.globalOpenBucketListModal();
-      }
-    };
 
-    // Shared modal interceptor logic
-    const originalShowSharedModal = window.globalShowSharedModal;
-    window.globalShowSharedModal = function(opts) {
-      if (!opts || !opts.id) return originalShowSharedModal ? originalShowSharedModal(opts) : null;
-      
-      const targetMap = {
-        'smc-onboarding-welcome': { container: 'welcome-inline-container', step: 'welcome' },
-        'smc-onboarding-welcome-back': { container: 'welcome-inline-container', step: 'welcome' },
-        'smc-preferences': { container: 'preferences-inline-container', step: 'preferences' },
-        'smc-gear-inventory': { container: 'gear-closet-inline-container', step: 'gear-closet' },
-        'smc-gear-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
-        'smc-gear-quick-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
-        'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
-        'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' }
-      };
+    const map = targetMap[opts.id];
+    if (map) {
+      const container = document.getElementById(map.container);
+      if (container) {
+        console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container}`);
+        container.innerHTML = opts.bodyHtml;
 
-      const map = targetMap[opts.id];
-      if (map) {
-        const container = document.getElementById(map.container);
-        if (container) {
-          console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container}`);
-          container.innerHTML = opts.bodyHtml;
-
-          if (opts.id === 'smc-onboarding-welcome') {
-            window.isWelcomeActive = true;
-            // Setup capture listener on OK button to clear the flag
-            setTimeout(() => {
-              const okBtn = container.querySelector('#first-run-ok-btn');
-              if (okBtn) {
-                okBtn.addEventListener('click', function() {
-                  window.isWelcomeActive = false;
-                  console.log('> [FIRST_RUN] Welcome inline completed. Welcome guard disabled.');
-                }, { capture: true });
-              }
-            }, 100);
-          }
-          
-          // Re-apply translation immediately
-          if (typeof window.globalReapplyI18n === 'function') {
-            window.globalReapplyI18n();
-          }
-
-          // Go to corresponding step
-          if (typeof window.globalChangeStep === 'function') {
-            window.globalChangeStep(map.step);
-          }
-
-          // Build a mock overlay element to return so calling code doesn't crash on DOM queries
-          const mockOverlay = document.createElement('div');
-          mockOverlay.id = opts.id;
-          mockOverlay.className = 'shared-modal-overlay hidden';
-          mockOverlay.style.display = 'none';
-          
-          // Mimic common element operations
-          mockOverlay.querySelector = function(selector) {
-            return container.querySelector(selector);
-          };
-          mockOverlay.querySelectorAll = function(selector) {
-            return container.querySelectorAll(selector);
-          };
-          mockOverlay.classList = {
-            add: function() {},
-            remove: function() {},
-            contains: function() { return false; },
-            toggle: function() {}
-          };
-          mockOverlay.setAttribute = function() {};
-          mockOverlay.getAttribute = function() {};
-          mockOverlay.style = {};
-
-          return mockOverlay;
+        if (opts.id === 'smc-onboarding-welcome') {
+          window.isWelcomeActive = true;
+          setTimeout(() => {
+            const okBtn = container.querySelector('#first-run-ok-btn');
+            if (okBtn) {
+              okBtn.addEventListener('click', function() {
+                window.isWelcomeActive = false;
+                console.log('> [FIRST_RUN] Welcome inline completed. Welcome guard disabled.');
+              }, { capture: true });
+            }
+          }, 100);
         }
-      }
 
-      return originalShowSharedModal ? originalShowSharedModal(opts) : null;
-    };
+        if (typeof window.globalReapplyI18n === 'function') {
+          window.globalReapplyI18n();
+        }
 
-    // Close modal interceptor logic to restore master gear closet list on edit close
-    const originalCloseSharedModal = window.globalCloseSharedModal;
-    window.globalCloseSharedModal = function(id) {
-      console.log(`> [INLINE-INTERCEPT] Closing modal ${id}`);
-      if (id === 'smc-gear-edit' || id === 'smc-gear-quick-edit') {
-        // Restore the gear closet inventory list
-        setTimeout(() => {
-          if (typeof window.globalOpenAllGearManagerDirect === 'function') {
-            window.globalOpenAllGearManagerDirect();
-          }
-        }, 50);
+        if (typeof window.globalChangeStep === 'function') {
+          window.globalChangeStep(map.step);
+        }
+
+        // Build a mock overlay element to return so calling code doesn't crash on DOM queries
+        const mockOverlay = document.createElement('div');
+        mockOverlay.id = opts.id;
+        mockOverlay.className = 'shared-modal-overlay hidden';
+        mockOverlay.style.display = 'none';
+        mockOverlay.querySelector = function(selector) { return container.querySelector(selector); };
+        mockOverlay.querySelectorAll = function(selector) { return container.querySelectorAll(selector); };
+        mockOverlay.classList = { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} };
+        mockOverlay.setAttribute = function() {};
+        mockOverlay.getAttribute = function() {};
+        mockOverlay.style = {};
+
+        return mockOverlay;
       }
-      return originalCloseSharedModal ? originalCloseSharedModal(id) : null;
-    };
-  })();
+    }
+
+    return _realShowSharedModal ? _realShowSharedModal(opts) : null;
+  };
+
+  // ── Close interceptor — inline panels navigate back to dashboard ──────
+  window.globalCloseSharedModal = function(id) {
+    console.log(`> [INLINE-INTERCEPT] Closing modal ${id}`);
+    if (id === 'smc-gear-edit' || id === 'smc-gear-quick-edit') {
+      setTimeout(() => {
+        if (typeof window.globalOpenAllGearManagerDirect === 'function') {
+          window.globalOpenAllGearManagerDirect();
+        }
+      }, 50);
+    }
+    if (id === 'smc-preferences' || id === 'smc-bucket-list' || id === 'smc-crew-quick-editor') {
+      if (typeof window.globalChangeStep === 'function') {
+        window.globalChangeStep(0);
+      }
+    }
+    return _realCloseSharedModal ? _realCloseSharedModal(id) : null;
+  };
 </script>
 
 <?!= include('src/components/SponsorSlideshow'); ?>
