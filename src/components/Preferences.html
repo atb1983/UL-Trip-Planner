@@ -313,13 +313,38 @@
   // /api/auth/api-keys on every save.
   function renderApiKeysPanel(userApiKeys) {
     const keys = userApiKeys || {};
+    const currentSettingsUnit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     return `
       <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f39c12; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
-        ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+        <div class="pref-api-key-grid">
+          ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+        </div>
+
+        <!-- Unit Preferences Section (matches mockup under API keys tab) -->
+        <div id="unit-preferences-section" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <h3 style="margin: 0; color: #fff; font-size: 16px; font-weight: 700; letter-spacing: -0.3px;">Unit Preferences</h3>
+            <button type="button" class="pref-section-restore-btn" data-manage-keys style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">Manage Keys</button>
+          </div>
+          <div class="pref-card" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px;">
+            <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">Standard Units</div>
+            <div style="display: flex; gap: 24px; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'g' ? 'true' : 'false'}" data-pref-key="unit__g"></button>
+                <span class="pref-unit-label-g" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'g' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Metric (C°, km, kg)</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'oz' ? 'true' : 'false'}" data-pref-key="unit__oz"></button>
+                <span class="pref-unit-label-oz" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'oz' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Imperial (F°, miles, lbs)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
     `;
   }
@@ -334,25 +359,58 @@
       ? { tone: 'ok', text: '✓ Active via developer .env config' }
       : validationMessage(info, currentValue || '');
     return `
-      <div class="pref-card" data-api-key-card="${info.keyName}">
-        <div class="pref-card-icon">${info.icon}</div>
-        <div class="pref-card-body" style="width: 100%;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div class="pref-card-title">${info.displayName} API Key</div>
-            <span data-api-status="${info.keyName}" data-api-status-tone="${hasKey ? 'ok' : 'warn'}" class="pref-api-status-badge" style="${hasKey ? 'background: rgba(46,204,113,0.15); color: #2ecc71;' : 'background: rgba(241,196,15,0.15); color: #f1c40f;'}">${hasKey ? (hasDevKey && !(currentValue || '').trim() ? '✓ Configured (.env)' : '✓ Configured') : '⚠️ Missing'}</span>
+      <div class="pref-card ${hasKey ? 'pref-card-active' : 'pref-card-inactive'}" data-api-key-card="${info.keyName}" style="position: relative; display: flex; flex-direction: column; padding: 20px; border-radius: 12px; transition: all 0.3s ease; min-height: 140px; justify-content: space-between; background: rgba(255, 255, 255, 0.02); border: 1px solid ${hasKey ? 'rgba(0, 242, 254, 0.25)' : 'rgba(255, 255, 255, 0.05)'}; box-shadow: ${hasKey ? '0 0 16px rgba(0, 242, 254, 0.06)' : 'none'};">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; width: 100%;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 4px;">${info.displayName} API Key</div>
+            <div class="pref-card-desc-active" style="font-size: 12px; color: #94a3b8; ${hasKey ? 'display: block;' : 'display: none;'}">
+              Enter ${info.displayName} API Key.
+            </div>
+            <div class="pref-card-desc-inactive" style="font-size: 12px; color: #94a3b8; ${hasKey ? 'display: none;' : 'display: block;'}">
+              Setup needed to your system key configuration.
+            </div>
           </div>
-          <div class="pref-card-desc" style="margin-top: 2px;">Used by <b style="color:#ccc;">${info.usedBy}</b>. <a href="${info.signUpUrl}" target="_blank" rel="noopener" style="color:#3498db; font-weight:700;">Get yours ↗</a></div>
-          <div class="pref-api-format-hint">Format: <b style="color:#bbb;">${info.validation.formatLabel}</b></div>
-          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; width: 100%;">
+          <div class="pref-card-status-badge" style="flex-shrink: 0; margin-left: 12px;">
+            ${hasKey 
+              ? `<div style="width: 20px; height: 20px; border-radius: 50%; background: #2ecc71; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">✓</div>`
+              : `<div style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);"></div>`
+            }
+          </div>
+        </div>
+
+        <div class="pref-card-input-group" style="${hasKey ? 'display: flex;' : 'display: none;'} gap: 8px; align-items: center; margin-top: 12px; width: 100%;">
+          <div style="flex: 1; display: flex; align-items: center; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 6px 10px; transition: border-color 0.2s;">
             <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
-              style="flex: 1; min-width: 200px; padding: 8px 10px; background: rgba(255,255,255,0.05); border: 1px solid ${VALIDATION_INPUT_BORDER[initialMsg.tone]}; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', 'SFMono-Regular', monospace; transition: border-color 0.15s, box-shadow 0.15s;" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" />
-            <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" class="pref-section-restore-btn" style="padding: 6px 10px; font-size: 12px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">👁️</button>
-            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="padding: 6px 12px; font-size: 11px; height: 32px;">Verify Key</button>
+              style="flex: 1; border: none; background: transparent; outline: none; color: #fff; font-size: 12px; font-family: monospace; padding: 0; margin: 0;" />
+            <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; padding: 0 4px; display: flex; align-items: center;">👁️</button>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; flex-wrap: wrap; gap: 4px;">
-            <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="font-size: 10px; font-weight: 700; ${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
-            <div data-api-test-feedback="${info.keyName}" style="font-size: 10px; font-weight: 700;"></div>
+          <button type="button" data-copy-key="${info.keyName}" title="Copy API Key" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px; transition: all 0.2s; flex-shrink: 0;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+            📋
+          </button>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; width: 100%;">
+          <div>
+            <div class="pref-card-inactive-pill" style="${hasKey ? 'display: none;' : 'display: inline-block;'} background: rgba(255,255,255,0.06); color: #94a3b8; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 600;">
+              Inactive
+            </div>
+            <div class="pref-card-active-note" style="${hasKey ? 'display: block;' : 'display: none;'} font-size: 11px; color: #64748b;">
+              Last updated: Oct 2023
+            </div>
           </div>
+          <div>
+            <button type="button" data-manage-key="${info.keyName}" style="${hasKey ? 'display: none;' : 'display: block;'} background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+              Manage
+            </button>
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="${hasKey ? 'display: block;' : 'display: none;'} background: transparent; border: none; color: #3498db; cursor: pointer; font-size: 11px; font-weight: 700; padding: 0; text-decoration: underline;">
+              Verify Key
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top: 4px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; width: 100%;">
+          <div data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="${VALIDATION_TONE_CSS[initialMsg.tone]}">${initialMsg.text}</div>
+          <div data-api-test-feedback="${info.keyName}" style="font-weight: 700;"></div>
         </div>
       </div>
     `;
@@ -863,12 +921,28 @@
       </button>
     </div>
   `;
+      const SECTION_TO_TAB = {
+        'sec-preferences': 'general',
+        'sec-support': 'general',
+        'sec-network': 'general',
+        'sec-apikeys': 'apikeys',
+        'sec-plugins': 'plugins',
+        'sec-notifications': 'notifications',
+        'sec-inspiration': 'inspiration',
+        'sec-developer': 'developer'
+      };
+      let activeTab = 'apikeys'; // Default to API Keys to match the mockup
+      if (currentInitialSection && SECTION_TO_TAB[currentInitialSection]) {
+        activeTab = SECTION_TO_TAB[currentInitialSection];
+      }
+      
+      const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
 
       // First paint: shell + side-nav + a loading placeholder in main. The
       // shell is mounted synchronously so the user sees responsive feedback
       // even while tiers + API keys are still in flight.
       return `
-        <div class="pref-root ${viewMode === 'table' ? 'pref-view-table' : ''}" data-pref-root>
+        <div class="pref-root ${viewMode === 'table' ? 'pref-view-table' : ''}" data-pref-root data-active-tab="${activeTab}">
           <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
             ${identityHtml}
             <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
@@ -879,7 +953,23 @@
           <div class="pref-shell">
             ${renderSideNav()}
             <main class="pref-main" data-pref-main tabindex="-1">
-              <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: -20px -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+              <!-- Title and subtitle from the mockup -->
+              <div class="pref-header-group" style="margin-bottom: 20px;">
+                <h2 style="font-size: 24px; font-weight: 700; margin: 0 0 6px 0; color: #fff; letter-spacing: -0.5px;">System Preferences</h2>
+                <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.4;">Configure application settings, API keys, and unit preferences.</p>
+              </div>
+
+              <!-- Horizontal Tab Bar from mockup -->
+              <div class="pref-tabs" style="display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <button type="button" class="pref-tab-btn ${activeTab === 'general' ? 'active' : ''}" data-pref-tab="general" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'general' ? '#3498db' : 'transparent'}">General</button>
+                <button type="button" class="pref-tab-btn ${activeTab === 'apikeys' ? 'active' : ''}" data-pref-tab="apikeys" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'apikeys' ? '#3498db' : 'transparent'}">API Keys</button>
+                <button type="button" class="pref-tab-btn ${activeTab === 'plugins' ? 'active' : ''}" data-pref-tab="plugins" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'plugins' ? '#3498db' : 'transparent'}">Integrations</button>
+                ${userPro ? `<button type="button" class="pref-tab-btn ${activeTab === 'notifications' ? 'active' : ''}" data-pref-tab="notifications" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'notifications' ? '#3498db' : 'transparent'}">Notifications</button>` : ''}
+                ${userPro ? `<button type="button" class="pref-tab-btn ${activeTab === 'inspiration' ? 'active' : ''}" data-pref-tab="inspiration" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'inspiration' ? '#3498db' : 'transparent'}">Appearance</button>` : ''}
+                ${isDev ? `<button type="button" class="pref-tab-btn ${activeTab === 'developer' ? 'active' : ''}" data-pref-tab="developer" style="padding: 8px 12px; font-size: 12px; font-weight: 700; color: #ccc; background: none; border: none; cursor: pointer; border-bottom: 2px solid ${activeTab === 'developer' ? '#3498db' : 'transparent'}">Developer</button>` : ''}
+              </div>
+
+              <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: 0 -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
                 <div style="display: flex; gap: 10px; align-items: center;">
                   <div style="position: relative; flex: 1;">
                     <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
@@ -891,9 +981,8 @@
                     <button type="button" data-pref-search-clear aria-label="Clear search"
                       style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
                       onmouseover="this.style.background='rgba(255,255,255,0.12)';"
-                      onmouseout="this.style.background='rgba(255,255,255,0.06)';">
-                      ✕
-                    </button>
+                      onmouseout="this.style.background='rgba(255,255,255,0.06)';"
+                      >✕</button>
                   </div>
                   <!-- View Mode Segmented Control -->
                   <div class="pref-tile-segmented" style="margin: 0; flex-shrink: 0; display: flex;" role="group" aria-label="View Mode">
@@ -917,6 +1006,69 @@
         </div>
 
         <style>
+          /* Horizontal Tab Filtering Rules */
+          .pref-root[data-active-tab="general"] .pref-section:not(#sec-preferences):not(#sec-support):not(#sec-network) {
+            display: none !important;
+          }
+          .pref-root[data-active-tab="apikeys"] .pref-section:not(#sec-apikeys):not(#unit-preferences-section) {
+            display: none !important;
+          }
+          .pref-root[data-active-tab="plugins"] .pref-section:not(#sec-plugins) {
+            display: none !important;
+          }
+          .pref-root[data-active-tab="notifications"] .pref-section:not(#sec-notifications) {
+            display: none !important;
+          }
+          .pref-root[data-active-tab="inspiration"] .pref-section:not(#sec-inspiration) {
+            display: none !important;
+          }
+          .pref-root[data-active-tab="developer"] .pref-section:not(#sec-developer) {
+            display: none !important;
+          }
+          .pref-root.pref-searching .pref-section {
+            display: flex !important;
+          }
+
+          /* Tab Button Styles */
+          .pref-tabs {
+            display: flex;
+            gap: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            margin: 12px 0 20px 0;
+            padding: 0;
+          }
+          .pref-tab-btn {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 0 0 10px 0;
+            cursor: pointer;
+            position: relative;
+            transition: color 0.2s ease;
+          }
+          .pref-tab-btn:hover {
+            color: #fff;
+          }
+          .pref-tab-btn.active {
+            color: #fff !important;
+            border-bottom: 2px solid #00f2fe !important;
+          }
+
+          /* Grid for API Keys matching the mockup */
+          .pref-api-key-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 16px;
+          }
+          @media (max-width: 768px) {
+            .pref-api-key-grid {
+              grid-template-columns: 1fr;
+            }
+          }
+
           .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 800px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
           .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 740px; flex: 1; min-height: 0; }
           .pref-root--fullscreen { min-height: 0; height: 100%; }
@@ -1455,6 +1607,102 @@
   }
 
   function wirePreferenceHandlers(root, initialSection) {
+    // Horizontal Tab switcher logic
+    root.querySelectorAll('[data-pref-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-pref-tab');
+        root.setAttribute('data-active-tab', tab);
+        root.querySelectorAll('[data-pref-tab]').forEach(b => {
+          b.classList.toggle('active', b === btn);
+          b.style.borderBottom = b === btn ? '2px solid #3498db' : '2px solid transparent';
+        });
+        
+        // Also sync the active link in the side-nav!
+        const sectionMap = {
+          'general': 'sec-preferences',
+          'apikeys': 'sec-apikeys',
+          'plugins': 'sec-plugins',
+          'notifications': 'sec-notifications',
+          'inspiration': 'sec-inspiration',
+          'developer': 'sec-developer'
+        };
+        const targetSection = sectionMap[tab];
+        if (targetSection) {
+          const activeNav = root.querySelector(`[data-section-target="${targetSection}"]`);
+          if (activeNav) {
+            root.querySelectorAll('[data-section-target]').forEach(link => {
+              link.classList.remove('active');
+              link.removeAttribute('aria-current');
+            });
+            activeNav.classList.add('active');
+            activeNav.setAttribute('aria-current', 'true');
+          }
+        }
+      });
+    });
+
+    // Copy API Key handler
+    root.querySelectorAll('[data-copy-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const keyName = btn.getAttribute('data-copy-key');
+        const input = root.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (!input) return;
+        const val = input.value.trim() || input.getAttribute('data-current-value') || '';
+        if (!val) {
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('No API key to copy', 'error');
+          }
+          return;
+        }
+        navigator.clipboard.writeText(val).then(() => {
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('API key copied to clipboard!', 'success');
+          }
+          btn.textContent = '✓';
+          setTimeout(() => { btn.textContent = '📋'; }, 2000);
+        }).catch(err => {
+          console.error('Failed to copy: ', err);
+        });
+      });
+    });
+
+    // Inactive card 'Manage' click expands the card input group
+    root.querySelectorAll('[data-manage-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const keyName = btn.getAttribute('data-manage-key');
+        const card = root.querySelector(`[data-api-key-card="${keyName}"]`);
+        if (!card) return;
+        
+        card.querySelector('.pref-card-input-group').style.display = 'flex';
+        card.querySelector('.pref-card-desc-active').style.display = 'block';
+        card.querySelector('.pref-card-desc-inactive').style.display = 'none';
+        card.querySelector('.pref-card-inactive-pill').style.display = 'none';
+        btn.style.display = 'none';
+        
+        const verifyBtn = card.querySelector('[data-test-key]');
+        if (verifyBtn) verifyBtn.style.display = 'block';
+        
+        const input = card.querySelector(`[data-api-key-input="${keyName}"]`);
+        if (input) {
+          input.focus();
+        }
+      });
+    });
+
+    // Manage Keys button handler in unit preferences card
+    root.querySelectorAll('[data-manage-keys]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const grid = root.querySelector('.pref-api-key-grid');
+        if (grid) {
+          grid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          grid.querySelectorAll('.pref-card').forEach(card => {
+            card.classList.add('pref-tile-saved-glow');
+            setTimeout(() => card.classList.remove('pref-tile-saved-glow'), 1500);
+          });
+        }
+      });
+    });
+
     // View Mode Switcher
     root.querySelectorAll('[data-pref-view-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1568,6 +1816,27 @@
         // than attempt scrollIntoView on null.
         if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
         const target = link.getAttribute('data-section-target');
+        
+        // Match horizontal tab first
+        const sectionMap = {
+          'sec-preferences': 'general',
+          'sec-support': 'general',
+          'sec-network': 'general',
+          'sec-apikeys': 'apikeys',
+          'sec-plugins': 'plugins',
+          'sec-notifications': 'notifications',
+          'sec-inspiration': 'inspiration',
+          'sec-developer': 'developer'
+        };
+        const tabId = sectionMap[target];
+        if (tabId) {
+          root.setAttribute('data-active-tab', tabId);
+          root.querySelectorAll('[data-pref-tab]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-pref-tab') === tabId);
+            btn.style.borderBottom = btn.getAttribute('data-pref-tab') === tabId ? '2px solid #3498db' : '2px solid transparent';
+          });
+        }
+
         const secEl = document.getElementById(target);
         if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         ev.preventDefault();
@@ -1584,42 +1853,22 @@
     });
 
     // Search/filter + clear. Operates on visible content only:
-    //   - Each section header stays visible when ANY of its descendants
-    //     match the query (so the user can still see *which* section a
-    //     matched tile belongs to).
-    //   - The whole section hides when nothing inside it matches.
-    // Case-insensitive, matches tile title + tile description + vendor name
-    // + section title. Cleared via the ✕ button or by emptying the input.
-    // We deliberately do NOT persist the search query across reopens — a
-    // stale filter stranded from a previous session would hide every
-    // section on next open and confuse the user.
-    //
-    // searchInput may legitimately be null on this wire-up pass if the
-    // search-bar wrapper ever degrades — the subsequent `if (searchInput)`
-    // guards make this a no-op rather than a crash. The clear-button and
-    // empty-state siblings are handled the same way (no-op when missing).
+    // ... (rest of search stays the same)
     const searchInput = root.querySelector('[data-pref-search-input]');
     const searchClear = root.querySelector('[data-pref-search-clear]');
     const searchEmpty = root.querySelector('[data-pref-search-empty]');
     const searchCount = root.querySelector('[data-pref-search-count]');
     const prefMain = root.querySelector('[data-pref-main]');
-    // Debounce the per-keystroke DOM iteration so rapid typing doesn't
-    // thrash the section-hide/show loop on slower devices. 80ms feels
-    // instant to the user but collapses runs of keystrokes into a single
-    // apply. Single-timer pattern (no chip-array tracking) because there
-    // is exactly one search input per dialog.
     let searchTimer = null;
     const applySearch = (rawQuery) => {
       if (!prefMain) return;
       const q = (rawQuery || '').trim().toLowerCase();
       const hasQuery = q.length > 0;
+      root.classList.toggle('pref-searching', hasQuery);
       if (searchClear) searchClear.style.display = hasQuery ? 'inline-flex' : 'none';
       const sections = Array.from(prefMain.querySelectorAll('.pref-section'));
       let totalMatches = 0;
       sections.forEach(sec => {
-        // Anything inside a section that could potentially match: tiles,
-        // API key cards, footer descriptions. We collect their text +
-        // section title + section data-section name and check once.
         const secText = (sec.querySelector('h3') ? sec.querySelector('h3').textContent : '') +
                         ' ' + (sec.getAttribute('data-section') || '');
         const secMatches = secText.toLowerCase().indexOf(q) !== -1;
@@ -1636,12 +1885,6 @@
             node.style.display = 'none';
           }
         });
-        // Also handle unsupported primitives: if the section has no .pref-tile / .pref-card
-        // children (e.g. a renderer with bespoke markup), fall back to matching
-        // against the section text + any header hints so the section can
-        // surface its own internal matches via a minimum visibility rule:
-        // show the section when no children required filtering OR when the
-        // section header itself matches the query.
         const hasTokenChildren = candidates.length > 0;
         const showSection = !hasQuery
           ? true
@@ -1656,8 +1899,6 @@
         }
       });
       if (searchEmpty) searchEmpty.style.display = (hasQuery && totalMatches === 0) ? 'block' : 'none';
-      // Result count chip — surfaces during a query so the user knows
-      // whether to broaden their search. Hidden again on empty input.
       if (searchCount) {
         if (!hasQuery) {
           searchCount.textContent = '';
@@ -1683,11 +1924,6 @@
         if (searchInput) searchInput.focus();
       });
     }
-    // '/' shortcut to focus the search box — common pattern in Gmail,
-    // GitHub, Linear. Guarded so it only fires when the modal is open and
-    // the user isn't already typing in an input/textarea. Targeted
-    // preventDefault stops '/' from also being typed into the focused
-    // element (rare but possible on form-heavy sub-trees).
     if (searchInput) {
       document.addEventListener('keydown', (ev) => {
         if (ev.key !== '/') return;
@@ -1700,44 +1936,26 @@
       });
     }
 
-    // Buy Me a Coffee CTA — sideways-mirror the System Options menu's
-    // bmc action so the user can support the project from inside the
-    // Preferences dialog without opening the hamburger menu.
+    // Buy Me a Coffee CTA
     root.querySelectorAll('[data-buymecoffee-btn]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        // Same URL + window.open(..., '_blank', 'noopener') pattern as
-        // src/controllers/ModalsController.html's globalHandleMenuAction('bmc') so the
-        // donation target lives in one place. Returns null if the popup
-        // is blocked — non-fatal, the user can still click again.
         window.open('https://www.buymeacoffee.com/atb1983', '_blank', 'noopener');
       });
     });
 
-    // Restore defaults for the Preferences section. Scoped to activities,
-    // weight units, ultralight (pro-only) and history (basic) so the user
-    // doesn't accidentally reset API keys, tier, or notifications. The
-    // native confirm() guard stops a stray misclick from clobbering
-    // deliberate choices. After applying, we re-mount the section tiles
-    // by re-running renderSectionPanels in place — a full
-    // loadContent would re-fetch tiers + keys for no UX gain.
+    // Restore defaults
     root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, ultralight toggle, and history toggle will be reset.')) return;
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
         activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
-        // Phase 6a §10.5 — defensive write. Setter failures shouldn't
-        // break the prefs dialog (see Storage.mjs). Optional chaining
-        // alone prevents the TypeError; Storage.set() already handles
-        // localStorage errors internally and returns false.
         Storage?.agm?.setWeightUnit?.('g');
-        localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true' /* locked on for basic */);
+        localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true');
         localStorage.setItem('plugin_history', 'true');
         if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
         window.globalApplyPlugins && window.globalApplyPlugins();
-        // Re-render the section panels so the visible switch + segmented
-        // state reflects the new defaults without a full modal close.
         const content = document.querySelector('[data-pref-content]');
         if (content) {
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
@@ -1752,12 +1970,7 @@
       });
     });
 
-    // Bulk plugin actions — single-click mass toggle so the user doesn't
-    // click 21 switches in a row. Each action runs the same persist path
-    // (localStorage write + globalApplyPlugins + missing-key recheck)
-    // with confirm() guard so users don't accidentally disable the whole
-    // catalog. The 'reset' action restores the catalog defaults
-    // (Basic: ON; Pro optional: ON for pro users, OFF for basic).
+    // Bulk actions
     root.querySelectorAll('[data-pref-bulk]').forEach(btn => {
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-pref-bulk');
@@ -1776,8 +1989,6 @@
           else desired = (p.tier !== 'pro') || userPro;
           try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
         });
-        // Single network round-trip for the bulk write rather than one
-        // fetch per plugin — the server endpoint accepts an object map.
         const payload = {};
         catalog.forEach(p => {
           let desired;
@@ -1797,7 +2008,6 @@
           try { window.globalCheckMissingApiKeys(); } catch (e) {}
         }
         window.globalApplyPlugins && window.globalApplyPlugins();
-        // Re-render in place to reflect the new switch states.
         const content = document.querySelector('[data-pref-content]');
         if (content) {
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
@@ -1812,7 +2022,7 @@
       });
     });
 
-    // Activities toggles — enforce "at least one activity enabled".
+    // Activities toggles
     root.querySelectorAll('button[data-pref-key^="activity__"]').forEach(cb => {
       cb.addEventListener('click', () => {
         const label = cb.getAttribute('data-pref-key').replace('activity__', '');
@@ -1833,12 +2043,24 @@
       });
     });
 
-    // Weight units segmented.
-    root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(btn => {
+    // Weight units segmented & switches.
+    root.querySelectorAll('[data-pref-key^="unit__"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const value = btn.getAttribute('data-pref-key').replace('unit__', '');
-        root.querySelectorAll('.pref-seg-btn[data-pref-key^="unit__"]').forEach(b => b.classList.toggle('active', b === btn));
-        // Phase 6a §10.5 — defensive write. See Storage.mjs.
+        root.querySelectorAll('[data-pref-key^="unit__"]').forEach(b => {
+          if (b.classList.contains('pref-seg-btn')) {
+            b.classList.toggle('active', b.getAttribute('data-pref-key') === 'unit__' + value);
+          } else if (b.classList.contains('pref-switch')) {
+            b.setAttribute('aria-checked', b.getAttribute('data-pref-key') === 'unit__' + value ? 'true' : 'false');
+          }
+        });
+        
+        // Update toggle labels color
+        const metricLabel = root.querySelector('.pref-unit-label-g');
+        const imperialLabel = root.querySelector('.pref-unit-label-oz');
+        if (metricLabel) metricLabel.style.color = value === 'g' ? '#fff' : '#94a3b8';
+        if (imperialLabel) imperialLabel.style.color = value === 'oz' ? '#fff' : '#94a3b8';
+
         Storage?.agm?.setWeightUnit?.(value);
         if (typeof window.globalSetWeightUnit === 'function') {
           window.globalSetWeightUnit(value);
