@@ -1,9 +1,29 @@
 <div id="view-gear-tab" class="result-tab-content hidden" style="position: relative;">
   <div id="gear-tab-ready-status" style="margin-bottom: 15px;"></div>
-  <div onclick="globalShowGearConfigModal()" style="position: absolute; top: 0; right: 0; padding: 10px; cursor: pointer; opacity: 0.6; font-size: 14px; z-index: 5;" title="Config Gear Weights">⚙️</div>
+  
 
   <div id="loadout-system-card" class="card" style="margin-bottom: 15px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(52, 152, 219, 0.3); padding: 16px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
-    <div style="font-size: 11px; font-weight: bold; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; text-align: center;">🧳Trip Loadout System</div>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 10px;">
+      <div style="font-size: 11px; font-weight: 800; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px;">🧳 Trip Loadout System</div>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <!-- Phase 109 PR-N: Inline weight indicator (was 4.4 in ux_audit.md).
+             Populated by globalUpdateGearWeightIndicator() in
+             Client_Onboarding.html. The 3-column compact format keeps
+             it readable on a single line in the loadout card header. -->
+        <div id="loadout-weight-indicator" aria-label="Weight breakdown" data-i18n-aria-label="gear.weight.ariaLabel" style="display: flex; align-items: center; gap: 8px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: rgba(255,255,255,0.7);">
+          <span style="color: var(--accent);">⚖️ <span id="loadout-weight-base" data-i18n="gear.weight.base">Base 0.0kg</span></span>
+          <span style="opacity: 0.4;">·</span>
+          <span style="color: #2ecc71;">🎒 <span id="loadout-weight-worn" data-i18n="gear.weight.worn">Worn 0.0kg</span></span>
+          <span style="opacity: 0.4;">·</span>
+          <span style="color: #f39c12;">📦 <span id="loadout-weight-total" data-i18n="gear.weight.total">Total 0.0kg</span></span>
+        </div>
+        <!-- Phase 109 PR-N: Gear config moved from absolute overlay
+             (was 4.1 in ux_audit.md). Sits inline with the weight
+             indicator, far enough right that it never overlaps the
+             category card headers below on narrow screens. -->
+        <button onclick="globalShowGearConfigModal()" class="has-tooltip" aria-label="Configure gear weights" data-i18n-aria-label="gear.config.ariaLabel" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; letter-spacing: 0.3px; transition: background 0.2s, border-color 0.2s;" onmouseover="this.style.background='rgba(52,152,219,0.15)'; this.style.borderColor='rgba(52,152,219,0.4)';" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.12)';">⚙️ <span data-i18n="gear.config.cta">Config</span></button>
+      </div>
+    </div>
     <div id="loadout-system-opts" class="option-grid" style="margin-top: 0; grid-template-columns: 1fr 1fr;">
       <div class="option-opt has-tooltip" data-value="comfort" onclick="globalToggleCustomTooltip(event, this); globalSetSleepMode(SLEEP_MODE_COMFORT, true)"><span>🧳</span>Comfort
         <div class="custom-tooltip" style="width: 180px;">Standard setup with higher safety margins.</div>
@@ -25,7 +45,7 @@
       <span style="display: flex; align-items: center; gap: 10px;">
         <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
         <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items">🎒</span>
+        <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
       </span>
     </h3>
     <div id="out-cloth"></div>
@@ -36,7 +56,7 @@
       <span>🐾 Pet Gear</span>
       <span style="display: flex; align-items: center; gap: 10px;">
         <span onclick="globalOpenNewItemEditor(event, 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items">🎒</span>
+        <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
       </span>
     </h3>
     <div id="out-dog"></div>
@@ -52,7 +72,7 @@
       <span>🛌 Sleep System</span>
       <span style="display: flex; align-items: center; gap: 10px;">
         <span onclick="globalOpenNewItemEditor(event, 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items">🎒</span>
+        <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
       </span>
     </h3>
     <div id="out-sleep"></div>
@@ -75,7 +95,7 @@
       <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
         <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
         <span onclick="globalOpenNewItemEditor(event, 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; margin-right: 5px;" title="Add custom item">✚</span>
-        <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items">🎒</span>
+        <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items" aria-label="Toggle all items">🎒</span>
       </span>
     </h3>
     <div id="checklist-container" style="margin-top: 15px;"></div>

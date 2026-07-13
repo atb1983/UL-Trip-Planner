@@ -12,3 +12,15 @@ public/assets/
 public/*
 !public/.gitkeep
 
+# Phase 112 PR-N: external editor/backup-file safety net. The login-screens
+# bugfix (see ARCHITECTURE.md §11.3) was complicated by a `server.js.bak`
+# stranded in the working tree after an early `sed -i.bak` mistype during
+# diagnosis. blocking `*.bak`, `*.swp`, `*~`, `*.orig` files from
+# being committed prevents future noisy diffs from a similar accident.
+*.bak
+*.swp
+*~
+*.orig
+
+
+public/.gitkeep

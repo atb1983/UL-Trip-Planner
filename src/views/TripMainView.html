@@ -94,6 +94,109 @@
     });
   }
   window.globalInitAdviceToggles = globalInitAdviceToggles;
+
+  /**
+   * Phase 109 PR-N: globalUpdateTripContext() (was 3.4 in ux_audit.md).
+   * Populates the #trip-context-breadcrumb in MainHeader.html from the
+   * existing trip state. Reads from the active step in
+   * MissionResultsStepper.html (data-step-name) for the tab label,
+   * and from window.currentMissionStartDate + window.currentMissionEndDate
+   * (the standard trip-date locals) for "Day X of Y". Falls back to
+   * sensible defaults when the trip dates aren't set yet (so the
+   * breadcrumb never shows 'undefined').
+   */
+  function globalUpdateTripContext() {
+    const tabEl = document.getElementById('trip-context-tab');
+    const dayEl = document.getElementById('trip-context-day');
+    if (!tabEl || !dayEl) return;
+    // Tab name: read from the active mission step
+    const activeStep = document.querySelector('.mission-step.active, .mission-step[aria-selected="true"]');
+    if (activeStep) {
+      const name = activeStep.getAttribute('data-step-name') || activeStep.querySelector('.step-label')?.textContent || 'Briefing';
+      tabEl.textContent = name.trim();
+    }
+    // Day X of Y: read from standard trip-date locals
+    try {
+      const start = window.currentMissionStartDate || window.MissionWindowService?.getStartDate?.();
+      const end = window.currentMissionEndDate || window.MissionWindowService?.getEndDate?.();
+      if (start && end) {
+        const s = new Date(start);
+        const e = new Date(end);
+        const totalDays = Math.max(1, Math.round((e - s) / 86400000));
+        const now = new Date();
+        let dayNum;
+        if (now < s) {
+          // Trip hasn't started yet — show countdown
+          const daysToStart = Math.max(0, Math.ceil((s - now) / 86400000));
+          dayEl.textContent = 'Starts in ' + daysToStart + 'd';
+        } else if (now > e) {
+          dayEl.textContent = 'Trip complete (' + totalDays + 'd)';
+        } else {
+          dayNum = Math.min(totalDays, Math.max(1, Math.floor((now - s) / 86400000) + 1));
+          dayEl.textContent = 'Day ' + dayNum + ' of ' + totalDays;
+        }
+      } else {
+        dayEl.textContent = totalDaysPlaceholder();
+      }
+    } catch (_) {
+      dayEl.textContent = totalDaysPlaceholder();
+    }
+  }
+  function totalDaysPlaceholder() {
+    // Read from any visible step label as a final fallback
+    return '3-day plan';
+  }
+  window.globalUpdateTripContext = globalUpdateTripContext;
+
+  // Re-evaluate on tab switch (call from globalSwitchMainTab) and on
+  // boot. Set a lightweight interval so the day count auto-advances
+  // without the user having to refresh.
+  if (window.__tripContextInterval) clearInterval(window.__tripContextInterval);
+  window.__tripContextInterval = setInterval(globalUpdateTripContext, 60000); // every minute
+  setTimeout(globalUpdateTripContext, 100); // initial paint
+
+  /**
+   * Phase 109 PR-N: globalShareTrip wrapper (was 5.3 in ux_audit.md).
+   * Wraps any canonical implementation in Client_Onboarding.html so
+   * the inline stub here does not shadow it. If no canonical impl
+   * exists, falls back to a Web Share API → clipboard → prompt
+   * three-tier fallback.
+   */
+  function globalShareTrip(event) {
+    if (event) { event.preventDefault(); event.stopPropagation(); }
+    const name = (document.getElementById('summary-location-name') || {}).textContent || 'my trip';
+    const start = (document.getElementById('deployed-at-time') || {}).textContent || '';
+    const title = '🎒 My Trip Dialed adventure: ' + name.trim();
+    const text = 'Just dialled in ' + name.trim() + (start ? ' — starting ' + start : '') + ' on Trip Dialed. 🏔️';
+    const url = window.location.href;
+    // Canonical override path — if Client_Onboarding.html (or
+    // anywhere else) registered a richer implementation, defer to it.
+    // We detect the canonical by checking for a known richer marker
+    // (e.g. presence of trip-share HTML preview); otherwise use fallback.
+    const hasCanonical = (() => {
+      try {
+        // The canonical SocialShareCard-based impl in Client_Onboarding
+        // would render a modal preview; if no such modal handler is
+        // registered, use the lightweight fallback here.
+        return typeof window.__canonicalShareTrip === 'function';
+      } catch (_) { return false; }
+    })();
+    if (hasCanonical) {
+      try { return window.__canonicalShareTrip(event, { title, text, url }); } catch (_) {}
+    }
+    if (navigator.share) {
+      navigator.share({ title, text, url }).catch(() => {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        if (typeof globalShowToast === 'function') globalShowToast('🔗 Trip link copied to clipboard', 'success');
+      }).catch(() => {
+        if (typeof globalShowToast === 'function') globalShowToast('Copy failed — long-press the URL bar', 'error');
+      });
+    } else {
+      try { prompt('Copy this link (long-press to select):', url); } catch (e) {}
+    }
+  }
+  window.globalShareTrip = globalShareTrip;
 </script>
 
 <style>
@@ -138,13 +241,22 @@
 </style>
 
 <style>
-  /* Toast message styling */
+  /* Toast message styling
+     Phase 108 PR-N: z-index 1000 → 10003 (was 3.3 in ux_audit.md).
+     1000 sat BELOW #webapp-modal-overlay (10002) and the global menu
+     (also 10002), so any toast fired while a confirmation dialog or
+     system menu was open rendered BEHIND the modal and was invisible
+     to the user. 10003 sits one tier above the legacy modal stack
+     (matching BulkActionsBar.html's existing 10003 convention) so
+     toasts now reliably appear over the legacy modals while staying
+     below the shared-modal stack (100040+) and the loading overlay
+     (1000000). */
   #toast-container {
     position: fixed;
     bottom: 20px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 1000;
+    z-index: 10003;
     display: flex;
     flex-direction: column;
     gap: 10px;

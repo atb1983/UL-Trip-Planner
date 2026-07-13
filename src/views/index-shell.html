@@ -757,7 +757,8 @@
     <a href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" id="floating-bmc-widget"
       class="bmc-badge"
       aria-label="Support the project — Buy Me a Coffee (opens in new tab)">
-      <span aria-hidden="true">☕</span> <span data-i18n="bmc.badge">Buy me a coffee</span>
+      <span aria-hidden="true">☕</span> <!-- Phase 110 PR-N: This BMC widget is an intentional divergence from the auth-page pill wording. Auth pages use Support my work / Invítame un café; the SPA host keeps the verbatim brand phrase. Both are Stripe-compliant. Do not unify without re-reading ARCHITECTURE.md §17.6. -->
+            <span data-i18n="bmc.badge">Buy me a coffee</span>
     </a>
     <button type="button" id="floating-lang-badge" class="lang-badge"
       data-locale-target="toggle"

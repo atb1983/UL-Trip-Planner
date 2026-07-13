@@ -1,25 +1,65 @@
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center;">
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
-      <div onclick="globalReturnToDashboard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 6px;">🏠
+      <!-- Phase 108 PR-N: Home button deprioritised (was 7.1 in ux_audit.md).
+           Visual hierarchy now matches action weight: REPLAN is the
+           primary in-trip action (labeled pill, full .header-btn chrome)
+           while Home is the destructive-ish exit (icon-only, ghost by
+           default with a red-tinted hover to signal "leaves trip context").
+           Default opacity 0.45 keeps the header visually quiet; the
+           red hover hint (rgba(231,76,60,...)) preserves the
+           destructive-action cue without being noisy at rest. Title +
+           aria-label + role + tabindex + onkeydown added so keyboard /
+           screen-reader users get the same affordance the visible hover
+           gives mouse users. -->
+      <div onclick="globalReturnToDashboard()" class="header-btn has-tooltip" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalReturnToDashboard();}"
+        title="Return to Dashboard" aria-label="Return to Dashboard"
+        style="font-size: 14px; padding: 4px 6px; background: transparent; border: 1px solid transparent; opacity: 0.45; transition: opacity 0.2s, background 0.2s, border-color 0.2s;"
+        onmouseover="this.style.opacity='1'; this.style.background='rgba(231,76,60,0.1)'; this.style.borderColor='rgba(231,76,60,0.3)';"
+        onmouseout="this.style.opacity='0.45'; this.style.background='transparent'; this.style.borderColor='transparent';">🏠
         <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
       </div>
-      <div id="btn-replan-header" onclick="globalBackToWizard()" class="header-btn has-tooltip" style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
+      <!-- Phase 108 PR-N: Replan a11y mirrors the home button above
+           (role=button + tabindex + onkeydown + title + aria-label)
+           so keyboard / screen-reader users get the same affordance
+           on both header actions. Addresses the a11y-asymmetry
+           callout from the Phase 108 code review. -->
+      <div id="btn-replan-header" onclick="globalBackToWizard()" class="header-btn has-tooltip" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalBackToWizard();}"
+        title="Edit Trip Parameters" aria-label="Edit Trip Parameters"
+        style="font-size: 10px; padding: 4px 8px; white-space: nowrap;">⬅️ REPLAN
         <div class="custom-tooltip" style="width: 120px; top: 125%; bottom: auto;">Edit Trip Parameters</div>
       </div>
     </div>
-    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; justify-content: center;">
+    <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
       <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
         <span id="out-location-name"></span>
         <span id="out-location-weather"></span>
       </h2>
+      <div id="trip-context-breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1;">
+        <span id="trip-context-tab" data-i18n="tabs.briefing" style="color: var(--accent);">Briefing</span>
+        <span style="opacity: 0.4;">•</span>
+        <span id="trip-context-day" data-i18n="tripContext.day">Day 1 of 3</span>
+      </div>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
       <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
         <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
         <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
       </div>
-      <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn" title="More Options">⚙️</div>
+      <!-- Phase 109 PR-N: ⚙️ → ••• (was 7.4 in ux_audit.md).
+     The gear icon was identical to the gear config button on the
+     Gear tab, causing confusion (two identical icons, two different
+     actions). Three horizontal dots is the universal "more options"
+     affordance and doesn't collide with any in-tab icon. Also adds
+     aria-label + keyboard support to match the rest of the header. -->
+     <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn has-tooltip" role="button" tabindex="0"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleGlobalMenu(event);}"
+       title="More Options" aria-label="More Options" data-i18n-aria-label="header.moreOptions"
+       style="font-size: 18px; padding: 4px 8px; letter-spacing: 0;">⋮
+       <div class="custom-tooltip" data-i18n="header.moreOptions" style="width: 100px; top: 125%; bottom: auto;">More Options</div>
+     </div>
     </div>
   </div>
 </div>
@@ -37,60 +77,12 @@
     syncVisibility(); // Initial check
   })();
 </script>
-<script>
-// LiveEditor – simplified toolbar (no drag & drop)
-(function() {
-  document.addEventListener('DOMContentLoaded', initLiveEditor);
-  function initLiveEditor() {
-    const liveEls = document.querySelectorAll('[data-live-edit="true"]');
-    liveEls.forEach(el => {
-      if (getComputedStyle(el).position === 'static' || !getComputedStyle(el).position) {
-        el.style.position = 'relative';
-      }
-      if (!el.querySelector('.live-toolbar')) {
-        const toolbar = document.createElement('div');
-        toolbar.className = 'live-toolbar';
-        toolbar.innerHTML = `
-          <button class="toolbar-btn" title="Add" onclick="liveAdd(this)">➕</button>
-          <button class="toolbar-btn" title="Edit" onclick="liveEdit(this)">✏️</button>
-          <button class="toolbar-btn" title="Delete" onclick="liveDelete(this)">🗑️</button>
-        `;
-        el.appendChild(toolbar);
-      }
-    });
-  }
-  window.liveAdd = function(btn) {
-    const container = btn.closest('[data-live-edit="true"]');
-    const type = prompt('Enter element type (e.g., div, p, img)');
-    if (!type) return;
-    const newEl = document.createElement(type);
-    if (type.toLowerCase() === 'img') {
-      const src = prompt('Image URL:');
-      if (src) newEl.src = src;
-      newEl.alt = 'New Image';
-    } else {
-      newEl.textContent = 'New ' + type;
-    }
-    newEl.classList.add('editable');
-    container.appendChild(newEl);
-  };
-  window.liveEdit = function(btn) {
-    const container = btn.closest('[data-live-edit="true"]');
-    container.querySelectorAll('.editable').forEach(el => {
-      el.setAttribute('contenteditable', 'true');
-      if (!document.activeElement || document.activeElement === document.body) {
-        el.focus();
-      }
-    });
-  };
-  window.liveDelete = function(btn) {
-    if (confirm('Delete this block?')) {
-      const target = btn.closest('[data-live-edit="true"]');
-      if (target) target.remove();
-    }
-  };
-})();
-</script>
+<!-- Phase 108 PR-N: liveEditor dev toolkit removed (was 3.5 / 7.3 in
+     ux_audit.md — production-leaked prompt()-based DOM editor). The
+     initLiveEditor / liveAdd / liveEdit / liveDelete functions + the
+     toolbar injection are gone; dead `.live-toolbar` / `.toolbar-btn` /
+     `.editable` / `[data-live-edit="true"]` rules in src/styles/Styles.html
+     become unreachable and can be pruned in a follow-up. -->
 
 <style>
   #out-location-name {
