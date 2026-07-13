@@ -901,6 +901,18 @@
     display: none !important;
   }
 
+  /* Phase 114 PR-N — hide the dynamic greeting while the welcome dialog is
+     showing. The welcome card already carries its own greeting copy (preset
+     cards + first-run ok button); the time-of-day greeting ("🌇 GOOD EVENING,
+     VOYAGER NEAR HOME" + "Golden hour on the trail — pure magic.") painted
+     behind the welcome panel is visual noise. CSS-driven (vs. JS-blanking)
+     so it auto-restores when globalUpdateWelcomeDisabledState() removes the
+     .welcome-active-mode class — no race condition, no stuck-blank risk,
+     no i18n-text loss. */
+  #dashboard.welcome-active-mode .db-header-title-block {
+    display: none !important;
+  }
+
   /* Wizard Setup Card & Option overrides */
   .db-card-premium .option-opt,
   .db-card-premium .duration-opt {

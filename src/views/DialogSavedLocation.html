@@ -25,11 +25,23 @@
     body {
       font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
       background-color: var(--bg);
-      background-image: linear-gradient(rgba(10, 10, 10, 0.88), rgba(10, 10, 10, 0.98)),
-        url('https://images.unsplash.com/photo-1440688807730-73e4e2169fb8?auto=format&fit=crop&w=1200&q=80');
-      background-size: cover;
-      /* Phase 97 cleanup: contract-violation marker — ARCHITECTURE.md §11.5 flags this `background-attachment: fixed` + the parent body{} as INTENTIONALLY NOT consolidated in Phase 96 (different dialog context + scoped `--bg: #0a0a0a` + different hero photo `photo-1440688807730-…`). The Phase 97 cleanup replaces this with `background-attachment: scroll` (or just drops the line) to cure the mobile Safari/Chrome repaint jank. Until then, treat this line as the 1-line audit pointer for the Phase 97 deferral — see §11.5 sibling-track entry. */
-      background-attachment: fixed;
+      /* Phase 114 PR-N — Phase 97 cleanup SHIPPED: removed the stale
+         Unsplash mountain photo (`images.unsplash.com/photo-1440688807730-
+         73e4e2169fb8` — the canonical `var(--bg)` hero for this dialog
+         since Phase 96) and the `background-attachment: fixed` line
+         that caused the documented mobile Safari/Chrome repaint jank.
+         The dialog now relies on the solid gradient overlay over the
+         dialog-scoped `var(--bg)` theme token (declared at `:root {}`
+         line 14 of this file as `--bg: #0a0a0a`; see §11.1 Phase 96
+         row for the dialog-isolation rationale). `background-size: cover`
+         was dropped alongside the image URL (no-op without image). If a
+         hero image is ever wanted here again, route it through
+         fixtures/unsplash-assets.json5 (per AGENTS.md canonical SOT
+         pattern) and use `background-attachment: scroll` to avoid the
+         repaint bug. Cross-reference: ARCHITECTURE.md §11.1 Phase 114
+         PR-N row, §11.5 two-layer ambient catalog + Phase 96 sibling-
+         track entry that was closed by this PR. */
+      background-image: linear-gradient(rgba(10, 10, 10, 0.88), rgba(10, 10, 10, 0.98));
       color: var(--text);
       margin: 0;
       padding: 15px;
