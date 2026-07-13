@@ -262,7 +262,7 @@ function globalChangeStep(stepNumber) {
   // Ensure all tooltips are cleared before transitioning setup steps
   if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
 
-  // If the dashboard is present, keep it visible for steps 0, 1, 2, 3
+  // If the dashboard is present, keep it visible for steps 0, 1, 2, 3, welcome, preferences, gear-closet, saved-routes
   const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
   document.querySelectorAll('.setup-step').forEach(step => {
     if (hasNewDashboard && step.id === 'dashboard') {
@@ -272,19 +272,31 @@ function globalChangeStep(stepNumber) {
     }
   });
 
-  const target = stepNumber === 0
+  const target = (stepNumber === 0)
     ? document.getElementById('dashboard')
     : document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
 
-  // Toggle dashboard overview content grid vs setup steps
+  // Toggle dashboard overview content grid vs setup steps vs inline views
   const dbGrid = document.getElementById('dashboard-content-grid');
   const inspiration = document.getElementById('dashboard-inspiration-container');
   const featured = document.getElementById('dashboard-featured-card');
   const sideNavOverview = document.getElementById('db-sidebar-nav-overview');
   const sideNavSetup = document.getElementById('db-sidebar-nav-setup');
+  const sideNavTrip = document.getElementById('db-sidebar-nav-trip');
+  const sideNavWelcome = document.getElementById('db-sidebar-nav-welcome');
   const titleEl = document.getElementById('dashboard-title');
   const subEl = document.getElementById('dashboard-subtext');
+
+  // Hide result-view if we go back to dashboard/overview/wizard/welcome
+  const resultView = document.getElementById('result-view');
+  if (resultView && stepNumber !== 'result') resultView.classList.add('hidden');
+
+  // Reset display of nav lists
+  if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }
+  if (sideNavSetup) { sideNavSetup.classList.add('hidden'); sideNavSetup.style.display = 'none'; }
+  if (sideNavTrip) { sideNavTrip.classList.add('hidden'); sideNavTrip.style.display = 'none'; }
+  if (sideNavWelcome) { sideNavWelcome.classList.add('hidden'); sideNavWelcome.style.display = 'none'; }
 
   if (stepNumber === 0) {
     if (dbGrid) dbGrid.classList.remove('hidden');
@@ -293,27 +305,96 @@ function globalChangeStep(stepNumber) {
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
       sideNavOverview.style.display = 'flex';
-    }
-    if (sideNavSetup) {
-      sideNavSetup.classList.add('hidden');
-      sideNavSetup.style.display = 'none';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-overview');
+      });
     }
     if (typeof window.globalUpdateDashboardDynamicGreeting === 'function') {
       window.globalUpdateDashboardDynamicGreeting();
     }
-  } else {
+  } else if (stepNumber === 'welcome') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavWelcome) {
+      sideNavWelcome.classList.remove('hidden');
+      sideNavWelcome.style.display = 'flex';
+    }
+    if (titleEl) {
+      titleEl.innerText = 'WELCOME TO TRIP DIALED';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = "Let's configure your workspace preset";
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'preferences') {
     if (dbGrid) dbGrid.classList.add('hidden');
     if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
-      sideNavOverview.classList.add('hidden');
-      sideNavOverview.style.display = 'none';
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-preferences');
+      });
     }
+    if (titleEl) {
+      titleEl.innerText = 'PREFERENCES & PLUGINS';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Configure your ultralight workspace settings';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'gear-closet') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-gear');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'GEAR CLOSET';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Manage your master gear inventory';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'saved-routes') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-routes');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'SAVED ROUTES';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Browse and manage your route maps';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else {
+    const numStep = parseInt(stepNumber);
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
     if (sideNavSetup) {
       sideNavSetup.classList.remove('hidden');
       sideNavSetup.style.display = 'flex';
       document.querySelectorAll('#db-sidebar-nav-setup .db-sidebar-nav-item').forEach(item => {
-        item.classList.toggle('active', item.id === `sidebar-step-${stepNumber}`);
+        item.classList.toggle('active', item.id === `sidebar-step-${numStep}`);
       });
     }
     if (titleEl) {
@@ -321,7 +402,7 @@ function globalChangeStep(stepNumber) {
       titleEl.removeAttribute('data-i18n');
     }
     if (subEl) {
-      subEl.innerText = `Step ${stepNumber} of 3`;
+      subEl.innerText = `Step ${numStep} of 3`;
       subEl.removeAttribute('data-i18n');
     }
   }
