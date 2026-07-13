@@ -918,16 +918,54 @@
      like a native dashboard view while keeping the preset cards prominent. */
   #step-welcome {
     animation: tabFadeIn 0.5s ease-out;
-  }
-  #step-welcome .db-card-premium {
-    max-width: 900px !important;
-    margin: 0 auto !important;
-    background: linear-gradient(180deg, rgba(15,23,42,0.45) 0%, rgba(7,10,19,0.75) 100%) !important;
-    border: 1px solid rgba(255,255,255,0.08) !important;
-    box-shadow: 0 24px 80px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.04) !important;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
   }
   #step-welcome #welcome-inline-container {
     width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  /* Cap the width of the welcome action buttons so they don't stretch
+     across the entire integrated panel on wide screens, and center them
+     with comfortable spacing above. */
+  #step-welcome #welcome-inline-container .preset-cta-primary,
+  #step-welcome #welcome-inline-container #welcome-back-ok-btn,
+  #step-welcome #welcome-inline-container #first-run-ok-btn {
+    max-width: 420px;
+    display: block;
+    margin: 32px auto 0;
+  }
+  /* Keep the Basic/Pro preset cards from stretching too wide on large
+     screens so the welcome panel feels balanced and not like a modal. */
+  #step-welcome #welcome-inline-container .welcome-preset-cards-row {
+    justify-content: center;
+  }
+  #step-welcome #welcome-inline-container .preset-card {
+    max-width: 520px;
+    flex: 1 1 0;
+  }
+  @media (max-width: 600px) {
+    #step-welcome #welcome-inline-container .welcome-preset-cards-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    #step-welcome #welcome-inline-container .preset-card {
+      max-width: none;
+      width: 100%;
+    }
   }
   #step-welcome #welcome-inline-container > p:first-of-type {
     font-size: 15px;
@@ -1518,9 +1556,7 @@
 
     <!-- Inline Modal Containers integrated directly into Dashboard main panel -->
     <div id="step-welcome" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="welcome-inline-container"></div>
-      </div>
+      <div id="welcome-inline-container"></div>
     </div>
     <div id="step-preferences" class="setup-step hidden">
       <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
