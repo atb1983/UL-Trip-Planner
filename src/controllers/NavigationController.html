@@ -326,9 +326,14 @@ function globalChangeStep(stepNumber) {
     if (dbGrid) dbGrid.classList.add('hidden');
     if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
-    if (sideNavWelcome) {
-      sideNavWelcome.classList.remove('hidden');
-      sideNavWelcome.style.display = 'flex';
+    // Show the overview sidebar during welcome so users can see the tier
+    // badges on each nav item, but keep it disabled/grayed out.
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.remove('active');
+      });
     }
     if (titleEl) {
       titleEl.innerText = 'WELCOME TO TRIP DIALED';

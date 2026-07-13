@@ -86,6 +86,7 @@
     { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'sponsorslideshow', label: 'Sponsor Slideshow', icon: '💎', desc: 'Display a floating slideshow of sponsored gear recommendations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
+    { id: 'statusBar', label: 'Status Bar', icon: '📶', desc: 'System status indicators for location, connection, and network quality.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings', hasSidebarMode: true, sidebarSection: 'overview' },
 
     // Settings-only entries — these always render under the Preferences
     // section's History card, not under the plugin subsections.
@@ -110,6 +111,17 @@
     const safe = tier === 'pro' ? 'pro' : 'basic';
     localStorage.setItem('user_tier', safe);
     window.currentUserTier = safe;
+    // Persist to server so the tier survives across sessions / devices.
+    // Best-effort POST — the localStorage write is the floor; the server
+    // write is the ceiling. Failure is silent (the tier change still
+    // applies locally; the next globalSyncUserPreferences will reconcile).
+    try {
+      fetch('/api/auth/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { user_tier: safe } })
+      }).catch(function () { /* server unreachable — localStorage is the floor */ });
+    } catch (e) { /* fetch may not exist in test envs */ }
   };
 
   function globalSyncUserPreferences() {
@@ -151,6 +163,7 @@
     const lifetime = localStorage.getItem('plugin_lifetime') !== 'false';
     const lastAdventure = localStorage.getItem('plugin_lastAdventure') !== 'false';
     const sponsorslideshow = localStorage.getItem('plugin_sponsorslideshow') !== 'false';
+    const statusBar = localStorage.getItem('plugin_statusBar') !== 'false';
 
     // For basic users: enforce that no pro plugin is operational, even if
     // the localStorage flag is stale (e.g. carried over from a previous
@@ -417,6 +430,21 @@
           window.SponsorSlideshow.resume();
         }
       }
+    }
+
+    const statusBadges = document.getElementById('dashboard-status-badges');
+    if (statusBadges) {
+      statusBadges.style.display = (statusBar && userIsPro) ? '' : 'none';
+    }
+
+    // Sync sidebar plugin item visibility with their toggles.
+    if (typeof window.globalUpdateSidebarPluginVisibility === 'function') {
+      window.globalUpdateSidebarPluginVisibility();
+    }
+
+    // Update the notification bell counter badge after every plugin-apply.
+    if (typeof window.updateNotificationBadge === 'function') {
+      window.updateNotificationBadge();
     }
   }
   window.globalApplyPlugins = globalApplyPlugins;

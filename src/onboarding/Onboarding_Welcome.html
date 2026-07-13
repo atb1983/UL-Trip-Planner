@@ -34,7 +34,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding-right: 44px; /* clear the ? button */
   }
   .preset-card-icon {
     font-size: 22px;
@@ -98,18 +97,6 @@
   .preset-card-pro .preset-card-features li::before {
     color: #f59e0b;
   }
-  .preset-card-pro .preset-card-features li.pro-only::after {
-    content: 'PRO';
-    margin-left: auto;
-    font-size: 8px;
-    font-weight: 900;
-    letter-spacing: 0.5px;
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: rgba(245,158,11,0.15);
-    color: #f59e0b;
-    border: 1px solid rgba(245,158,11,0.25);
-  }
   .preset-options-panel {
     margin-top: 8px;
   }
@@ -163,6 +150,55 @@
     background: rgba(255,255,255,0.08);
     border-color: rgba(255,255,255,0.15);
   }
+  /* Expandable tier details panel (replaces the old "?" popover) */
+  .preset-card-details {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-height 0.35s ease, opacity 0.25s ease, margin-top 0.35s ease;
+    margin-top: 0;
+    text-align: left;
+  }
+  .preset-card-details.expanded {
+    max-height: 70vh;
+    opacity: 1;
+    margin-top: 14px;
+    overflow-y: auto;
+  }
+  .preset-card-details-inner {
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.18);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .preset-card-details-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+  }
+  .preset-card-details-toggle:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.15);
+    color: #f8fafc;
+  }
+  .preset-card-details-toggle .chevron {
+    transition: transform 0.25s ease;
+    font-size: 10px;
+  }
+  .preset-card-details-toggle.expanded .chevron {
+    transform: rotate(180deg);
+  }
 </style>
 
 <script>
@@ -196,9 +232,7 @@
  *   - window.globalHandleGearClosetChoice(choice) (step-3 → step-4 picker)
  *   - window.globalImportSampleData(onProgress)   (CSV: clothing + sleep)
  *   - window.globalImportMasterGearSample(onProgress) (CSV: atb1983's Pack)
- *   - window.globalShowPresetInfo(event, mode)   ("?" plugin-list popover)
- *   - window.globalClosePresetInfo()         (close that popover)
- *   - window.globalBuildPresetInfoPanel(mode) (HTML builder for that popover)
+ *   - window.globalTogglePresetDetails(event, mode) (expand/collapse tier details)
  *
  * Cleanup: the original src/onboarding/Onboarding_Handler duplicated `let selectedPreset = 'basic'`
  * (module-level + inside showImportSampleDataDialog shadowing the outer) and
@@ -383,66 +417,24 @@ function applySelectedPreset(saveToServer = true) {
   });
 }
 
-// ─── Preset info popover (the "?" button plugin list) ──────────────────
+// ─── Preset details panel (expandable tier plugin list) ────────────────
 // Data-driven list of every plugin in the catalog, grouped by category and
 // split into "Enabled" / "Pro only" sections. Reads from
 // window.globalGetAllPlugins() (defined in src/components/PluginsManager.html)
 // so adding a plugin to the catalog automatically surfaces it here.
-const PRESET_INFO_POPOVER_STYLES = {
-  popover: 'position: absolute; z-index: var(--z-floating-tooltip, 100080); /* Phase 53c — sit ABOVE the shared-modal stack (100040+) so the popover is visible when opened from inside the welcome dialog. The `z-index:` property name was missing in the original Phase 53c change — `var(...)` is a value, not a property, so the browser silently dropped the declaration and the popover rendered behind the welcome dialog. */ background: var(--color-card-bg, #1a1a1a); color: var(--color-text, #fff); border: 1px solid var(--color-border, #444); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); width: min(340px, calc(100vw - 16px)); max-height: min(480px, calc(100vh - 32px)); display: flex; flex-direction: column; animation: presetInfoFadeIn 0.2s ease;',
-  header: 'padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;',
-  // white-space: nowrap + overflow: hidden + text-overflow: ellipsis keeps
-  // the title on a single row even when the popover is narrow. `min-width: 0`
-  // overrides the flex child's default `min-width: auto` so the ellipsis
-  // can actually trigger instead of letting the title overflow the popover.
-  title: 'font-weight: 900; font-size: 14px; color: var(--color-accent, #3498db); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
-  subtitle: 'font-size: 11px; color: #888; margin-top: 2px;',
-  body: 'overflow-y: auto; padding: 10px 8px; flex: 1;',
-  // Footer carries the Close button so the popover stays open during
-  // scroll (no more auto-dismiss). The user dismisses explicitly.
-  footer: 'padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end; flex-shrink: 0;',
-  closeFooterBtn: 'background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: var(--color-text, #fff); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; font-family: inherit;',
-  sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; padding: 0 8px; display: flex; align-items: center; gap: 4px;',
-  groupTitle: 'font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px; padding: 0 8px;',
-  item: 'display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); margin-bottom: 2px;',
+// Replaces the old "?" button popover with an inline expandable panel.
+const PRESET_DETAILS_STYLES = {
+  sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; padding: 0 4px; display: flex; align-items: center; gap: 4px;',
+  groupTitle: 'font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px;',
+  item: 'display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); margin-bottom: 4px;',
   itemIcon: 'font-size: 16px; line-height: 1; flex-shrink: 0; margin-top: 1px;',
   itemBody: 'flex: 1; min-width: 0;',
   itemName: 'font-size: 12px; font-weight: 700; color: var(--color-text, #fff);',
   itemDesc: 'font-size: 11px; color: #888; line-height: 1.3; margin-top: 2px;'
 };
 
-// @keyframes for the popover's fade-in animation. Injected into <head>
-// once on first open so the animation works on first render and we never
-// accumulate stale <style> blocks.
-let _presetInfoStyleInjected = false;
-const _ensurePresetInfoStyles = () => {
-  if (_presetInfoStyleInjected) return;
-  _presetInfoStyleInjected = true;
-  const style = document.createElement('style');
-  style.id = 'preset-info-keyframes';
-  // Phase 59 (AGENTS.md re-audit): honor prefers-reduced-motion. The popover's
-// fade-in is a pure-aesthetic motion; users with the system reduce-motion
-// preference (WCAG 2.3.3 / vestibular-disorder accessibility) get the popover
-// rendered in its final state with no entrance animation. The guard targets
-// the popover specifically — the shared-modal wrapper's own scale-in is
-// already covered by src/styles/Styles.html's global reduce-motion rule, so no
-// double-suppression risk. Idempotent: same one-shot guard pattern as the
-// existing _presetInfoStyleInjected flag (declared a few lines above).
-//
-// Phase 62 (transitions completeness): extend the reduced-motion guard
-// to ALSO disable the popover's transition properties. The popover's
-// outerCSS references transitions via the shared-modal wrapper; if a
-// future tweak adds `transition: opacity X` directly to the popover,
-// the reduce-motion override needs to catch that too. Decision is to
-// kill BOTH `animation` AND `transition` for total motion suppression —
-// reduced-motion users get the popover in its final position with zero
-// smooth-state animation.
-style.textContent = '@keyframes presetInfoFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { #preset-info-popover { animation: none !important; transition: none !important; } }';
-  document.head.appendChild(style);
-};
-
 // Phase 62 (AGENTS.md §6 row 1 focus-visible polish): inject a single
-// keyboard-focus ring rule for every wizard + preset-card + preset-info
+// keyboard-focus ring rule for every wizard + preset-card + details-toggle
 // button. Each button is inline-styled (no shared class) so refactoring
 // every one of them to add `:focus-visible` would be invasive. Instead
 // inject one idempotent rule at script-load that names every known ID +
@@ -466,7 +458,7 @@ const _ensureWizardFocusRingStyles = () => {
   // For now, step-1 cards are mouse-only (no tabindex) so this rule
   // doesn't fire on them but will silently activate if a future PR
   // adds tabindex. Scope: ALL `.preset-card` instances.
-  style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,#preset-info-close-btn:focus-visible,.preset-card:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
+  style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,.preset-card:focus-visible,.preset-card-details-toggle:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
   document.head.appendChild(style);
 };
 _ensureWizardFocusRingStyles();
@@ -477,7 +469,7 @@ _ensureWizardFocusRingStyles();
 // non-configurable global property" because the `function` declaration
 // already created a non-deletable property on `window`. Arrow function
 // assigned to `const` is a local binding only, so no collision here.
-const _presetInfoEscapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+const _presetDetailsEscapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
 
@@ -513,41 +505,30 @@ const _groupPluginsByCategory = (plugins) => {
 };
 
 const _renderPresetInfoItem = (p, dim) => `
-  <div style="${PRESET_INFO_POPOVER_STYLES.item}${dim ? ' opacity: 0.45;' : ''}">
-    <span style="${PRESET_INFO_POPOVER_STYLES.itemIcon}">${_presetInfoEscapeHtml(p.icon || '•')}</span>
-    <div style="${PRESET_INFO_POPOVER_STYLES.itemBody}">
-      <div style="${PRESET_INFO_POPOVER_STYLES.itemName}">${_presetInfoEscapeHtml(p.label || p.id)}</div>
-      <div style="${PRESET_INFO_POPOVER_STYLES.itemDesc}">${_presetInfoEscapeHtml(p.desc || '')}</div>
+  <div style="${PRESET_DETAILS_STYLES.item}${dim ? ' opacity: 0.45;' : ''}">
+    <span style="${PRESET_DETAILS_STYLES.itemIcon}">${_presetDetailsEscapeHtml(p.icon || '•')}</span>
+    <div style="${PRESET_DETAILS_STYLES.itemBody}">
+      <div style="${PRESET_DETAILS_STYLES.itemName}">${_presetDetailsEscapeHtml(p.label || p.id)}</div>
+      <div style="${PRESET_DETAILS_STYLES.itemDesc}">${_presetDetailsEscapeHtml(p.desc || '')}</div>
     </div>
   </div>
 `;
 
 const _renderPresetInfoGroup = (group, dim) => `
   <div style="margin-bottom: 6px;">
-    <div style="${PRESET_INFO_POPOVER_STYLES.groupTitle}">${_presetInfoEscapeHtml(group.name)}</div>
+    <div style="${PRESET_DETAILS_STYLES.groupTitle}">${_presetDetailsEscapeHtml(group.name)}</div>
     ${group.items.map(p => _renderPresetInfoItem(p, dim)).join('')}
   </div>
 `;
 
-const _buildPresetInfoPanelHTML = (mode) => {
+const _buildPresetDetailsHTML = (mode) => {
   const isPro = mode === 'pro';
   const allPlugins = (typeof window.globalGetAllPlugins === 'function')
     ? window.globalGetAllPlugins()
     : null;
 
   if (!allPlugins || allPlugins.length === 0) {
-    return `<div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}top: 50%; left: 50%; transform: translate(-50%, -50%);">
-      <div style="${PRESET_INFO_POPOVER_STYLES.header}">
-        <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}"><span data-i18n="onboarding.presetInfo.unavailable.title">Plugin catalog unavailable</span></div>
-        <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}"><span data-i18n="onboarding.presetInfo.unavailable.hint">Try reloading the page.</span></div>
-      </div>
-      <div style="${PRESET_INFO_POPOVER_STYLES.footer}">
-        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" data-i18n-aria-label="common.close" aria-label="Close" title="Close">
-          <span style="font-size: 14px; line-height: 1;" aria-hidden="true">✕</span>
-          <span data-i18n="common.close">Close</span>
-        </button>
-      </div>
-    </div>`;
+    return `<div style="font-size:12px; color:#888;"><span data-i18n="onboarding.presetInfo.unavailable.hint">Try reloading the page.</span></div>`;
   }
 
   // Split by enabled vs Pro-only. `location: 'settings'` and
@@ -568,182 +549,59 @@ const _buildPresetInfoPanelHTML = (mode) => {
   const enabledGroups = _groupPluginsByCategory(enabled);
   const proOnlyGroups = _groupPluginsByCategory(proOnly);
 
-  // Phase 53d: <span data-i18n> wrappers + the re-walk call below
-  // (after document.body.appendChild) jointly translate the live locale.
-  // {count} / {proCount} placeholders substitute from the same elements'
-  // dataset via the i18n-bridge textContent walker.
-  const title = isPro
-    ? '<span aria-hidden="true">🚀</span> <span data-i18n="onboarding.presetInfo.title.pro">Pro Workspace</span>'
-    : '<span aria-hidden="true">🟢</span> <span data-i18n="onboarding.presetInfo.title.basic">Basic Workspace</span>';
-  const subtitle = isPro
-    ? `<span data-i18n="onboarding.presetInfo.subtitle.pro" data-count="${enabled.length}">${enabled.length} plugins enabled</span>`
-    : `<span data-i18n="onboarding.presetInfo.subtitle.basic" data-count="${enabled.length}" data-pro-count="${proOnly.length}">${enabled.length} enabled • ${proOnly.length} Pro-only</span>`;
-
   return `
-    <div id="preset-info-popover" role="dialog" aria-modal="true" aria-labelledby="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.popover}">
-      <div style="${PRESET_INFO_POPOVER_STYLES.header}">
-        <div id="preset-info-title" style="${PRESET_INFO_POPOVER_STYLES.title}">${title}</div>
-        <div style="${PRESET_INFO_POPOVER_STYLES.subtitle}">${subtitle}</div>
+    <div style="margin-bottom: 12px;">
+      <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: #2ecc71;">
+        <span aria-hidden="true">✓</span> <span data-i18n="onboarding.presetInfo.section.enabled">Enabled</span>
       </div>
-      <div style="${PRESET_INFO_POPOVER_STYLES.body}">
-        <div style="margin-bottom: 12px;">
-          <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #2ecc71;">
-            <span aria-hidden="true">✓</span> <span data-i18n="onboarding.presetInfo.section.enabled">Enabled</span>
-          </div>
-          ${enabledGroups.map(g => _renderPresetInfoGroup(g, false)).join('')}
-        </div>
-        ${proOnly.length > 0 ? `
-          <div>
-            <div style="${PRESET_INFO_POPOVER_STYLES.sectionTitle}color: #f1c40f;">
-              <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Pro Only — upgrade to unlock</span>
-            </div>
-            ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
-          </div>
-        ` : ''}
-      </div>
-      <div style="${PRESET_INFO_POPOVER_STYLES.footer}">
-        <button id="preset-info-close-btn" onclick="window.globalClosePresetInfo()" style="${PRESET_INFO_POPOVER_STYLES.closeFooterBtn}" onmouseenter="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onmouseleave="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" onfocus="this.style.background='rgba(52,152,219,0.2)';this.style.borderColor='#3498db';" onblur="this.style.background='rgba(255,255,255,0.05)';this.style.borderColor='rgba(255,255,255,0.1)';" data-i18n-aria-label="common.close" aria-label="Close" title="Close">
-          <span style="font-size: 14px; line-height: 1;" aria-hidden="true">✕</span>
-          <span data-i18n="common.close">Close</span>
-        </button>
-      </div>
+      ${enabledGroups.map(g => _renderPresetInfoGroup(g, false)).join('')}
     </div>
+    ${proOnly.length > 0 ? `
+      <div style="margin-top: 12px;">
+        <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: #f1c40f;">
+          <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Pro Only — upgrade to unlock</span>
+        </div>
+        ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
+      </div>
+    ` : ''}
   `;
 };
 
-window.globalBuildPresetInfoPanel = function (mode) {
-  return _buildPresetInfoPanelHTML(mode);
-};
-
-const _presetInfoOutsideClick = (e) => {
-  const popover = document.getElementById('preset-info-popover');
-  // Ignore clicks on the "?" buttons themselves (they call globalShowPresetInfo,
-  // which will close-then-reopen for the new card).
-  if (e.target.closest && e.target.closest('.preset-info-btn')) return;
-  if (popover && !popover.contains(e.target)) {
-    window.globalClosePresetInfo();
-  }
-};
-
-const _presetInfoEscHandler = (e) => {
-  if (e.key === 'Escape') window.globalClosePresetInfo();
-};
-
-// Stashed between open and close so we can return focus to the trigger
-// button on close. Reset to null on every open so a stale reference never
-// survives across popover lifecycles.
-let _presetInfoTrigger = null;
-
-window.globalShowPresetInfo = function (event, mode) {
+// Toggle the expandable details panel for a preset card.
+// Called by the "See details" / "Hide details" button inside each card.
+window.globalTogglePresetDetails = function(event, mode) {
   if (event) {
     event.stopPropagation();
     event.preventDefault();
   }
-  // Close any existing popover so re-clicking re-centers on the new button
-  // instead of leaving the old one in place.
-  if (typeof window.globalClosePresetInfo === 'function') {
-    window.globalClosePresetInfo();
-  }
+  const card = document.getElementById('preset-' + mode + '-card');
+  if (!card) return;
+  const details = card.querySelector('.preset-card-details');
+  const toggle = card.querySelector('.preset-card-details-toggle');
+  if (!details || !toggle) return;
 
-  // Make sure the fade-in keyframes are present in <head> on first open.
-  _ensurePresetInfoStyles();
-
-  const wrapper = document.createElement('div');
-  wrapper.id = 'preset-info-popover-wrapper';
-  wrapper.innerHTML = _buildPresetInfoPanelHTML(mode);
-  document.body.appendChild(wrapper);
-
-  // Phase 53d: re-walk the document after the popover is mounted so the
-  // <span data-i18n> nodes (title/subtitle/section/group items) resolve
-  // in the active locale. Including {count} / {proCount} interpolation
-  // from el.dataset on the subtitle row. Cheap + idempotent (every node
-  // already-translated is a no-op on the re-assign). typeof guard for
-  // the same reason as globalSetPresetMode's re-walk above (old
-  // classic-script + new deferred-module-script timing split).
-  if (typeof window.globalReapplyI18n === 'function') {
-    window.globalReapplyI18n();
-  }
-
-  const inner = wrapper.firstElementChild;
-  // Force layout so offsetHeight/offsetWidth reflect the rendered size.
-  inner.getBoundingClientRect();
-
-  if (event && event.currentTarget) {
-    const btn = event.currentTarget;
-    _presetInfoTrigger = btn;
-    const rect = btn.getBoundingClientRect();
-    const popH = inner.offsetHeight;
-    const popW = inner.offsetWidth;
-    const margin = 8;
-
-    // Default: below the button, right-aligned so it points at the card.
-    let top = rect.bottom + margin;
-    let left = rect.right - popW;
-
-    // Flip above the button if there isn't room below.
-    if (top + popH > window.innerHeight - margin) {
-      top = rect.top - popH - margin;
-    }
-    // Clamp to the viewport.
-    if (left < margin) left = margin;
-    if (left + popW > window.innerWidth - margin) left = window.innerWidth - popW - margin;
-    if (top < margin) top = margin;
-
-    inner.style.top = top + 'px';
-    inner.style.left = left + 'px';
+  const isExpanded = details.classList.contains('expanded');
+  if (isExpanded) {
+    details.classList.remove('expanded');
+    toggle.classList.remove('expanded');
+    toggle.innerHTML = '<span class="chevron" aria-hidden="true">▼</span> <span data-i18n="onboarding.presetInfo.seeDetails">See details</span>';
+    toggle.setAttribute('data-i18n-aria-label', 'onboarding.presetInfo.toggleAriaLabel');
   } else {
-    _presetInfoTrigger = null;
-    inner.style.top = '50%';
-    inner.style.left = '50%';
-    inner.style.transform = 'translate(-50%, -50%)';
-  }
-
-  // Defer the outside-click listener so the click that opened the popover
-  // doesn't immediately close it. No scroll-to-close: the user explicitly
-  // asked the popover to stay open while reading the long plugin list,
-  // and they dismiss via the footer Close button, ESC, or outside click.
-  setTimeout(() => {
-    document.addEventListener('click', _presetInfoOutsideClick);
-    document.addEventListener('keydown', _presetInfoEscHandler);
-  }, 0);
-
-  // Move focus to the close button so keyboard users land inside the
-  // popover. The close button is the only focusable element by design;
-  // we don't implement a full focus trap because the popover is read-only
-  // info (no inputs to land on).
-  const closeBtn = inner.querySelector('#preset-info-close-btn');
-  if (closeBtn) {
-    try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); }
+    // Populate on first open so the plugin catalog is available.
+    if (!details.dataset.populated) {
+      details.innerHTML = '<div class="preset-card-details-inner">' + _buildPresetDetailsHTML(mode) + '</div>';
+      details.dataset.populated = 'true';
+      if (typeof window.globalReapplyI18n === 'function') {
+        window.globalReapplyI18n();
+      }
+    }
+    details.classList.add('expanded');
+    toggle.classList.add('expanded');
+    toggle.innerHTML = '<span class="chevron" aria-hidden="true">▲</span> <span data-i18n="onboarding.presetInfo.hideDetails">Hide details</span>';
+    toggle.setAttribute('data-i18n-aria-label', 'onboarding.presetInfo.toggleAriaLabel');
   }
 };
 
-window.globalClosePresetInfo = function () {
-  const wrapper = document.getElementById('preset-info-popover-wrapper');
-  if (wrapper) wrapper.remove();
-  document.removeEventListener('click', _presetInfoOutsideClick);
-  document.removeEventListener('keydown', _presetInfoEscHandler);
-  // Return focus to the trigger button so keyboard users don't lose their
-  // place in the dialog. Skip if the trigger was unmounted (e.g. user
-  // clicked OK on the welcome dialog while the popover was open).
-  const trigger = _presetInfoTrigger;
-  _presetInfoTrigger = null;
-  if (trigger && document.body.contains(trigger)) {
-    try { trigger.focus({ preventScroll: true }); } catch (e) { trigger.focus(); }
-  }
-};
-
-// Inline "?" button HTML injected into each preset card. Centralised so the
-// styling, label, and handler stay consistent across both welcome dialogs.
-// Hover/focus state is inline (no <style> block) — onmouseenter / onmouseleave
-// toggle the visual affordance directly. Focus styles are the same as hover
-// so keyboard users see the same affordance as mouse users.
-//
-// Phase 53 a11y fix: the click target was 22×22px (well below the AGENTS.md
-// §17.1 Row 7 44×44px WCAG minimum). Now the button is 44×44px (transparent)
-// with a 22×22px visible chrome inside a child <span>, so the visual stays
-// compact while the hit area meets the touch-target rule. The parent preset
-// card's title row also bumps `padding-right: 26px` → `48px` to clear the
-// larger button.
 // Renders the Basic or Pro preset card. `selected` pre-applies the
 // selection class so the initial render already has the right tint.
 const _renderPresetCard = (mode, selected = false) => {
@@ -764,14 +622,13 @@ const _renderPresetCard = (mode, selected = false) => {
     : `<li data-i18n="onboarding.welcome.pro.feature1">Everything in Basic</li>
        <li data-i18n="onboarding.welcome.pro.feature2">Celestial, Lunar & Sky</li>
        <li data-i18n="onboarding.welcome.pro.feature3">Pack Wizard, Map & Gear Inventory</li>
-       <li class="pro-only" data-i18n="onboarding.welcome.pro.feature4">Inspiration & Sponsors</li>`;
+       <li data-i18n="onboarding.welcome.pro.feature4">Inspiration & Sponsors</li>`;
 
   return `
     <div id="preset-${mode}-card" class="preset-card ${cardClass} ${selectedClass}" role="button" tabindex="0"
       onclick="window.globalSetPresetMode('${mode}', true)"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('${mode}', true);}"
       aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
-      ${_renderPresetInfoButton(mode)}
       <div class="preset-card-header">
         <span class="preset-card-icon" aria-hidden="true">${icon}</span>
         <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic Version' : 'Pro Version'}</span>
@@ -781,24 +638,14 @@ const _renderPresetCard = (mode, selected = false) => {
       <ul class="preset-card-features">
         ${features}
       </ul>
+      <button type="button" class="preset-card-details-toggle" onclick="window.globalTogglePresetDetails(event, '${mode}')" data-i18n-aria-label="onboarding.presetInfo.toggleAriaLabel" aria-label="See details for this workspace preset">
+        <span class="chevron" aria-hidden="true">▼</span> <span data-i18n="onboarding.presetInfo.seeDetails">See details</span>
+      </button>
+      <div class="preset-card-details" aria-live="polite" onclick="event.stopPropagation();">
+        <div class="preset-card-details-inner"></div>
+      </div>
     </div>
   `;
-};
-
-const _renderPresetInfoButton = (mode) => {
-  const btnStyle = 'position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; background: transparent; border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 2; font-family: inherit;';
-  const innerStyle = 'width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;';
-  const hoverStyle = "this.firstElementChild.style.background='rgba(52,152,219,0.3)';this.firstElementChild.style.borderColor='#3498db';this.firstElementChild.style.color='#fff';this.firstElementChild.style.transform='scale(1.1)';";
-  const restStyle = "this.firstElementChild.style.background='rgba(255,255,255,0.08)';this.firstElementChild.style.borderColor='rgba(255,255,255,0.18)';this.firstElementChild.style.color='#fff';this.firstElementChild.style.transform='scale(1)';";
-  // Phase 53d i18n hardening: hardcoded English title/aria-label are now
-  // data-i18n-* attrs that the i18n-bridge walker resolves on the next
-  // re-walk pass (which fires immediately after the modal mounts in
-  // showImportSampleDataDialog / showWelcomeBackDialog). English stays as
-  // the HTML fallback so a Spanish user on a legacy build (no bridge) still
-  // sees a useful label. The walker updates the title/aria-label only
-  // when the dict has a value for the active locale (missing-key guard
-  // is `v !== key`), so a missing dict entry degrades silently to English.
-  return `<button type="button" class="preset-info-btn" onclick="window.globalShowPresetInfo(event, '${mode}')" onmouseenter="${hoverStyle}" onmouseleave="${restStyle}" onfocus="${hoverStyle}" onblur="${restStyle}" data-i18n-title="onboarding.presetInfo.button.title" data-i18n-aria-label="onboarding.presetInfo.button.ariaLabel" title="See all plugins in this preset" aria-label="See all plugins in this preset" style="${btnStyle}"><span style="${innerStyle}">?</span></button>`;
 };
 
 // ─── Step switcher + success-message builder ──────────────────────────

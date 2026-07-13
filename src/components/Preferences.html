@@ -362,18 +362,18 @@
   window.globalGetNotificationPrefs = function () {
     try {
       return JSON.parse(localStorage.getItem('pref_notifications')) || {
+        notificationsEnabled: true,
         celestialNearby: true,
         weatherAdvisory: true,
         savedDayWindow: true
       };
     } catch (e) {
-      return { celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
+      return { notificationsEnabled: true, celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
     }
   };
 
   window.globalSetNotificationPref = function (key, value) {
     const prefs = window.globalGetNotificationPrefs();
-    if (!(key in prefs)) return;
     prefs[key] = !!value;
     localStorage.setItem('pref_notifications', JSON.stringify(prefs));
   };
@@ -415,6 +415,18 @@
     const ultralightDisabledForBasic = !isUserPro();
     const historyDisabledForBasic = !isUserPro();
 
+    // Language switcher: read current locale from localStorage.td_locale
+    // (matches the canonical tdGetLocale() in index-shell.html).
+    const currentLocale = (function() {
+      try {
+        var saved = localStorage.getItem('td_locale');
+        return (saved === 'es') ? 'es' : 'en';
+      } catch(e) { return 'en'; }
+    })();
+    const localeLabel = currentLocale === 'es' ? 'Español' : 'English';
+    const localeTargetLabel = currentLocale === 'es' ? 'English' : 'Español';
+    const localeEmoji = currentLocale === 'es' ? '🇪🇸' : '🇬🇧';
+
     return `
       <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
@@ -448,6 +460,16 @@
             footer: historyDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
             control: `<button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>`
           })}
+          ${renderPrefTile({
+            icon: localeEmoji,
+            title: 'Language',
+            desc: 'Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.',
+            extra: `<div class="pref-tile-segmented" style="margin-top: 6px;">
+              <button type="button" id="pref-locale-en" data-locale-toggle="en" class="pref-seg-btn ${currentLocale === 'en' ? 'active' : ''}" style="font-size: 11px;">🇬🇧 English</button>
+              <button type="button" id="pref-locale-es" data-locale-toggle="es" class="pref-seg-btn ${currentLocale === 'es' ? 'active' : ''}" style="font-size: 11px;">🇪🇸 Español</button>
+            </div>`,
+            wrapAttrs: 'data-locale-tile'
+          })}
         </div>
       </div>
     `;
@@ -469,8 +491,9 @@
             <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseSharedModal && window.globalCloseSharedModal('smc-preferences'); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
           </div>
         ` : `
-          <div class="pref-card-grid">
+          <div class="pref-card-grid" style="margin-bottom: 4px;">
             ${[
+              { icon: '🔕', key: 'notificationsEnabled', title: 'Enable Notifications', desc: 'Master switch that turns all browser notifications on or off. This site must be allowed to send notifications in your browser for this to work.' },
               { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
               { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
               { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
@@ -478,7 +501,8 @@
               icon: meta.icon,
               title: meta.title,
               desc: meta.desc,
-              control: `<button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch pref-tile-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] ? 'true' : 'false'}"></button>`
+              control: `<button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch pref-tile-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] !== false ? 'true' : 'false'}"></button>`,
+              footer: (meta.key !== 'notificationsEnabled' && notifPrefs.notificationsEnabled === false) ? '<div class="pref-tile-footer" style="color: #888;">Notifications are paused</div>' : ''
             })).join('')}
           </div>
         `}
@@ -1081,6 +1105,14 @@
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
           }
+          // Toast feedback so the user gets immediate confirmation
+          // that the tier switch was applied (server sync is best-effort,
+          // but the localStorage + UI update is synchronous).
+          if (typeof globalShowToast === 'function') {
+            var t = typeof window.globalT === 'function' ? window.globalT : function(k, fb) { return fb || k; };
+            var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
+            globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+          }
           if (typeof window.globalApplyProBadgeToAvatars === 'function') {
             window.globalApplyProBadgeToAvatars();
           }
@@ -1379,6 +1411,48 @@
           b.classList.toggle('active', b.getAttribute('data-pref-view-mode') === mode);
         });
         root.classList.toggle('pref-view-table', mode === 'table');
+      });
+    });
+
+    // Language Switcher — toggles localStorage.td_locale and re-walks the
+    // entire document so every data-i18n element reflects the new locale.
+    // Also soft-refreshes the Preferences panel inline so the language
+    // tile itself updates (the active arm + the "Currently: X" label).
+    root.querySelectorAll('[data-locale-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-locale-toggle');
+        if (!next) return;
+        try { localStorage.setItem('td_locale', next); } catch(_) {}
+        // Re-apply i18n across the whole page so every translated element
+        // picks up the new locale immediately (no page reload).
+        if (typeof window.globalReapplyI18n === 'function') {
+          window.globalReapplyI18n();
+        }
+        // Soft-refresh the Preferences panel so the language tile's
+        // own active state + "Currently: X" label + emoji icon update inline.
+        var mb = document.getElementById('modal-body');
+        var inline = document.getElementById('preferences-inline-container');
+        if (mb || inline) {
+          // We can't call getMarkup() directly — it's inside globalOpenPreferencesModal's
+          // closure. Instead update the tile UI manually for a fast response.
+          root.querySelectorAll('[data-locale-toggle]').forEach(function(b) {
+            var loc = b.getAttribute('data-locale-toggle');
+            b.classList.toggle('active', loc === next);
+          });
+          // Update the "Currently: X" label + icon emoji on the language tile.
+          var localeTile = root.querySelector('[data-locale-tile]');
+          if (localeTile) {
+            var desc = localeTile.querySelector('.pref-tile-desc');
+            if (desc) {
+              var label = next === 'es' ? 'Español' : 'English';
+              desc.innerHTML = 'Switch the interface language. Currently: <b>' + label + '</b>. Changes apply immediately across every page.';
+            }
+            var icon = localeTile.querySelector('.pref-tile-icon');
+            if (icon) {
+              icon.textContent = next === 'es' ? '🇪🇸' : '🇬🇧';
+            }
+          }
+        }
       });
     });
 

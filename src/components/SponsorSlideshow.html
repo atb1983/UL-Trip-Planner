@@ -57,7 +57,13 @@
   for the canonical fallbacks).
 
   Cross-reference: ARCHITECTURE.md §11.1 Phase 106 PR-N row.
+  Phase 107 PR-N: drag/resize/pin extracted to shared FloatingWidget component
+  (src/components/FloatingWidget.html). This file includes it via the
+  <?!= include directive below so the shared behaviour is available
+  without duplicating ~120 lines of geometry management.
 -->
+
+<?!= include('src/components/FloatingWidget'); ?>
 
 <aside id="sponsor-slideshow-widget" class="sponsor-slideshow"
        role="region" aria-roledescription="carousel"
@@ -71,9 +77,14 @@
   <!-- Main widget container. The track is a flex row; currentIndex drives
        translateX(0/-100/-200/...) on the track. Slides are injected by JS. -->
   <div id="ss-container" class="ss-container">
-    <div class="ss-header">
+    <div class="ss-header fw-header">
       <span class="ss-pill" id="ss-pill-text" data-i18n="sponsorSlideshow.pill">SPONSORED</span>
-      <button id="ss-close-mobile" class="ss-close-btn" type="button" aria-label="Close widget" hidden>×</button>
+      <div class="ss-header-actions">
+        <button id="ss-pin-btn" class="ss-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
+          <span class="ss-pin-icon" aria-hidden="true">📌</span>
+        </button>
+        <button id="ss-close-mobile" class="ss-close-btn" type="button" aria-label="Close widget" hidden>×</button>
+      </div>
     </div>
 
     <!-- SR-only live region for slide-change announcements. -->
@@ -89,6 +100,15 @@
     <div class="ss-dots" id="ss-dots" role="tablist" aria-label="Choose slide">
       <!-- dots injected by JS -->
     </div>
+
+    <!-- Resize handle: bottom-right corner grip -->
+    <div id="ss-resize-handle" class="ss-resize-handle fw-resize-handle" title="Drag to resize" aria-label="Drag to resize widget">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      </svg>
+    </div>
   </div>
 </aside>
 
@@ -96,7 +116,7 @@
   /* ── Tokens (fallback values; document-level theme via src/utils/Theme.mjs takes
        precedence when the dashboard is hidden, e.g. on auth pages) ── */
   .sponsor-slideshow {
-    --ss-size: 280px;
+    --fw-size: 280px;
     --ss-bg: rgba(15, 22, 36, 0.85);
     --ss-border: rgba(255, 255, 255, 0.15);
     --ss-accent: #3b82f6;
@@ -123,11 +143,11 @@
        even during a brief resize). */
     position: fixed;
     top: 50%;
-    right: max(16px, calc(50vw - var(--ss-size) - 366px));
+    right: max(16px, calc(50vw - var(--fw-size) - 366px));
     transform: translateY(-50%);
     z-index: 9000;
-    width: var(--ss-size);
-    height: var(--ss-size);
+    width: var(--fw-size);
+    height: var(--fw-size);
     /* The aside itself is focusable for keyboard nav; only the inner
        container is visible. */
     outline: none;
@@ -154,15 +174,56 @@
     flex-direction: column;
   }
 
-  /* Header row: SPONSORED pill on the left, close button on the right
-     (close is mobile-only via @media). */
+  /* Header row: SPONSORED pill on the left, pin + close buttons on the right.
+     The entire header acts as the drag handle (the widget is repositioned
+     by dragging this area). */
   .ss-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px 4px 12px;
+    padding: 8px 8px 4px 12px;
+    flex-shrink: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 13px 13px 0 0;
+    transition: background 0.15s ease;
+  }
+  .ss-header:active { cursor: grabbing; }
+  .ss-header:hover { background: rgba(255, 255, 255, 0.02); }
+  .ss-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     flex-shrink: 0;
   }
+  /* Pin button: subtle ghost button that toggles between pinned/unpinned.
+     Pinned = 📌 is visible, widget stays where the user placed it.
+     Unpinned = the icon changes to 📍 (or dims), widget could snap back. */
+  .ss-pin-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+  }
+  .ss-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
+  .ss-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+  .ss-pin-btn.is-pinned:hover { color: #fbbf24; }
+  .ss-pin-btn:focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 2px; }
+  .ss-pin-icon { pointer-events: none; }
   .ss-pill {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 8px;
@@ -431,6 +492,43 @@
     }
   }
 
+  /* Resize handle: bottom-right corner grip. Hidden on mobile (< 1212px)
+     where the widget is either hidden or in expanded-pill mode. */
+  .ss-resize-handle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 14px 0;
+  }
+  .sponsor-slideshow:hover .ss-resize-handle,
+  .sponsor-slideshow.ss-dragging .ss-resize-handle {
+    opacity: 1;
+  }
+  .ss-resize-handle:hover {
+    background: rgba(59, 130, 246, 0.08);
+  }
+  /* During drag, cursor becomes grabbing. Pointer-events disable on
+     children is handled by the shared FloatingWidget (.fw-dragging *). */
+  .sponsor-slideshow.fw-dragging {
+    cursor: grabbing !important;
+  }
+  /* Pinned state: slightly more opaque border to signal "locked into place".
+     The resize-handle hide is handled by the shared FloatingWidget
+     (.fw-pinned .fw-resize-handle). */
+  .sponsor-slideshow.fw-pinned .ss-container {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
   /* In-between desktop (1212–1291px): the 280px widget can't fit outside
      the 700px dashboard panel (700 + 16 + 280 = 996px minimum), but a
      240px widget can (700 + 16 + 240 = 956px minimum). The user's
@@ -444,7 +542,7 @@
      is true when 50vw ≥ 606, i.e. screens ≥ 1212px). */
   @media (min-width: 1212px) and (max-width: 1291px) {
     .sponsor-slideshow {
-      --ss-size: 240px;
+      --fw-size: 240px;
     }
   }
 
@@ -903,6 +1001,15 @@
     }
   }
 
+  // ── Drag / Resize / Pin ─────────────────────────────────────────────────
+  // Delegated to the shared FloatingWidget component
+  // (src/components/FloatingWidget.html, loaded via <?!= include above).
+  // All geometry state (position, size, pinned) is managed by
+  // FloatingWidget and persisted to localStorage under the 'ss_widget'
+  // namespace. The widget element receives .fw-dragging / .fw-resizing /
+  // .fw-pinned classes at runtime; this file's CSS targets those classes
+  // for slideshow-specific visual styling (cursor, border, etc.).
+
   // ── Init ──
   function init() {
     if (!document.getElementById('sponsor-slideshow-widget')) return;
@@ -912,6 +1019,25 @@
 
     bindEvents();
     refresh();
+
+    // Init shared drag/resize/pin via FloatingWidget (Phase 107 PR-N).
+    // Replaces the ~120-line inline geometry manager that was extracted
+    // to src/components/FloatingWidget.html. The 'ss_widget' namespace
+    // matches the old localStorage keys so existing saved positions are
+    // preserved across the migration.
+    if (typeof window.FloatingWidget !== 'undefined') {
+      FloatingWidget.init({
+        widget: '#sponsor-slideshow-widget',
+        header: '.ss-header',
+        resizeHandle: '#ss-resize-handle',
+        pinButton: '#ss-pin-btn',
+        namespace: 'ss_widget',
+        defaultSize: 280,
+        minSize: 200,
+        maxSize: 500,
+        keepSquare: true
+      });
+    }
   }
 
   // ── Public API ──

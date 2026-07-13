@@ -115,10 +115,17 @@
   // Defaults to TRUE when no prefKey exists (e.g. tripReady / missionComplete
   // haven't been surfaced in the prefs panel yet — we keep them on for
   // Pro users by default rather than silencing silently).
+  // The master toggle (notificationsEnabled) is checked FIRST — if the user
+  // has paused all notifications, every type returns false regardless of
+  // its individual toggle.
   function _isPrefEnabled(type) {
-    const def = NOTIFICATION_TYPES[type];
+    // Master kill-switch: if the user disabled notifications entirely,
+    // don't send ANY notification regardless of individual prefs.
+    var prefs = _getPrefs();
+    if (prefs.notificationsEnabled === false) return false;
+
+    var def = NOTIFICATION_TYPES[type];
     if (!def || !def.prefKey) return true;
-    const prefs = _getPrefs();
     // Map `.savedDayWindow` (legacy pref name) correctly here:
     return prefs[def.prefKey] !== false;
   }
