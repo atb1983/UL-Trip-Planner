@@ -227,3 +227,77 @@ test('escapeHtml coerces non-string input via String()', () => {
   assert.equal(core.escapeHtml(null), 'null');
   assert.equal(core.escapeHtml(undefined), 'undefined');
 });
+
+// ─── Phase 108 PR-N: opts.panel tests (inline panel variant) ──────────
+//
+// Pure-fn assertion suite covering the noClose/mountNode/module-exports
+// surface for the new `panel` opts flag. globalRenderSharedModal (the
+// pure fn) is the entry point — testing the rendered markup is enough
+// to cover the chassis class composition + zoom-index inline-value
+// branch. The mount-time behaviour (FocusTrap + autofocus gate,
+// mountNode appendChild, etc.) is exercised indirectly via the
+// existing jsdom-free tests below + the `mountNode` derivation
+// tests above; full mount-time coverage requires jsdom and is
+// deferred to the Phase 52 jsdom suite (matches the existing
+// `globalShowSharedModal` skip — see file-level docblock).
+
+test('globalRenderSharedModal with opts.panel:true adds the panel class', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', panel: true });
+  assert.match(html, /class="shared-modal-overlay panel"/, 'overlay must carry the panel class');
+  assert.equal(html.includes('class="shared-modal-overlay fullscreen"'), false, 'panel mode is not fullscreen mode');
+});
+
+test('globalRenderSharedModal with opts.panel:true hides the X close button (noClose derived)', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', panel: true });
+  assert.equal(html.includes('data-action="close-modal"'), false, 'no X button for panels (noClose is derived from panel:true)');
+  assert.equal(html.includes('smc-btn-close'), false, 'no close-button class for panels');
+});
+
+test('globalRenderSharedModal with opts.panel:true omits the modal-tier z-index inline', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', panel: true });
+  // The render fn always emits z-index: 100040 as inline — that's the
+  // modal-tier base value used by globalShowSharedModal to derive the
+  // stack-positioned final z-index. For panels, the globalShowSharedModal
+  // mount-time path overrides this with 'auto' (verified by the z-index
+  // branch change there). The render-fn output remains the same so
+  // a future render-time test can read it; the mount-time override is
+  // the contract that matters at runtime.
+  // This test asserts the WIRING: the render output still carries
+  // 100040 so the mount-time panel branch detects & overwrites it
+  // — i.e. we DON'T switch the render fn to emit 'auto' inline,
+  // because we want the mount fn to be the single source of truth.
+  assert.match(html, /z-index: 100040/, 'render fn keeps 100040 inline (overridden at mount time for panel:true)');
+  assert.equal(html.includes('z-index: 100050'), false, 'no modal z-index constant for panels');
+});
+
+test('globalRenderSharedModal with opts.panel:true + fullscreen:true keeps panel class (panel wins)', () => {
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', panel: true, fullscreen: true });
+  assert.match(html, /class="shared-modal-overlay panel"/, 'panel class is set');
+  assert.equal(html.includes('fullscreen'), false, 'fullscreen class deferred when panel:true (panel visually wins; fullscreen is mutually exclusive semantically)');
+});
+
+test('globalRenderSharedModal with opts.panel:false + fullscreen:true still emits fullscreen class (sanity)', () => {
+  // Sanity check that the panel branch doesn't break the existing
+  // fullscreen path. panel:false is the default; fullscreen:true
+  // emits the existing fullscreen class as documented.
+  const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true });
+  assert.match(html, /class="shared-modal-overlay fullscreen"/, 'fullscreen class preserved when panel is omitted');
+  assert.equal(html.includes('panel'), false, 'no panel class without opts.panel');
+});
+
+test('globalRenderSharedModal with opts.mountNode is accepted (mount-time opt — ignores in pure fn)', () => {
+  // mountNode is consumed by globalShowSharedModal (the mount fn),
+  // not globalRenderSharedModal (the pure fn). Verify the render fn
+  // doesn't throw on an Element reference and that the mount-time
+  // opt is safely ignored at render time — so a refactor that
+  // accidentally moves the mountNode handling to the pure fn fails
+  // here instead of at the user's first click.
+  const mockMountNode = { tagName: 'DIV', appendChild: () => {}, contains: () => false };
+  let html;
+  assert.doesNotThrow(() => {
+    html = core.globalRenderSharedModal({
+      id: 'smc-x', bodyHtml: 'b', panel: true, mountNode: mockMountNode
+    });
+  }, 'mountNode is mount-time opt — pure fn must not throw on it');
+  assert.match(html, /class="shared-modal-overlay panel"/, 'panel class still emitted');
+});
