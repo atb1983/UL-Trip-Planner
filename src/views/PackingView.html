@@ -355,6 +355,11 @@ function globalUpdateProgressBar(skipCelebration = false) {
   updateEl('ft-carry-weight', baseWeight.toFixed(2));
   updateEl('ft-cons-weight', consWeight.toFixed(2));
 
+  // Sync with main header telemetry HUD
+  updateEl('hud-worn-weight', wornWeight.toFixed(2) + ' kg');
+  updateEl('hud-carry-weight', baseWeight.toFixed(2) + ' kg');
+  updateEl('hud-consumable-weight', consWeight.toFixed(2) + ' kg');
+
   // Update Counts
   updateEl('ft-worn-count', wornCount);
   updateEl('ft-carry-count', carryCount);

@@ -1040,6 +1040,17 @@ body {
     transform: translateY(-2px); /* Subtle lift when hovering */
   }
 
+  @media (min-width: 768px) {
+    .gear-cards-grid {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 20px !important;
+    }
+    #essentials-card {
+      grid-column: span 2 !important;
+    }
+  }
+
   /* Better Buttons */
   button {
     background: linear-gradient(135deg, #2c3e50, #34495e);
@@ -1065,68 +1076,82 @@ body {
   /* Progress Stepper */
   .mission-stepper {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    margin: 5px 0 25px 0;
-    padding: 0 20px;
+    margin: 15px auto 25px auto;
+    padding: 6px 12px;
+    background: rgba(20, 20, 30, 0.4);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 30px;
+    max-width: fit-content;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
     transition: opacity 0.3s ease;
+    gap: 8px;
   }
   .mission-step {
     display: flex;
-    flex-direction: column;
+    flex-direction: row; /* Horizontal layout for premium look */
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     position: relative;
     z-index: 1;
-    opacity: 0.4;
-    transition: all 0.3s ease;
-    padding: 10px 15px;
-    border-radius: 12px;
+    opacity: 0.6;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    padding: 8px 18px;
+    border-radius: 20px;
     cursor: pointer;
   }
   .mission-step.active {
     opacity: 1;
-    background: rgba(52, 152, 219, 0.15);
+    background: rgba(6, 182, 212, 0.12); /* accent glow background */
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    box-shadow: inset 0 0 10px rgba(6, 182, 212, 0.1);
   }
-  .mission-step.completed { opacity: 0.8; }
+  .mission-step.completed { opacity: 0.85; }
   .step-circle {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: #1a1a1a;
-    border: 2px solid #333;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 800;
     color: #fff;
     transition: all 0.3s ease;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
   }
   .mission-step.active .step-circle {
     background: var(--accent);
     border-color: var(--accent);
-    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
-    transform: scale(1.15);
+    box-shadow: 0 0 12px var(--accent);
+    transform: scale(1.1);
   }
-  .mission-step.completed .step-circle { background: #27ae60; border-color: #27ae60; }
+  .mission-step.completed .step-circle {
+    background: #10b981;
+    border-color: #10b981;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+  }
   .step-label {
     font-size: 10px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #666;
+    color: rgba(255,255,255,0.6);
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    height: 18px; /* Fixed height to prevent vertical jitter between steps */
     line-height: 1;
+    transition: all 0.3s ease;
   }
-  .mission-step.active .step-label { color: var(--accent); }
-  .mission-step.active .step-label { text-shadow: 0 0 8px rgba(52, 152, 219, 0.6); }
-
+  .mission-step.active .step-label {
+    color: #fff;
+    text-shadow: 0 0 8px rgba(6, 182, 212, 0.4);
+  }
   .step-label.locked-label { white-space: nowrap; }
   /* All Packed Success Highlight */
   .mission-step.step-all-packed .step-circle {

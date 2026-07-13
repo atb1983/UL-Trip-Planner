@@ -39,68 +39,65 @@
   <div id="out-gear-summary"></div>
   <div id="ul-goal-info" class="ul-goal-tag" style="display:none; margin: 10px 0 15px 0; text-align:center;"></div>
 
-  <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
-    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-      <span>🧥 Clothing</span>
-      <span style="display: flex; align-items: center; gap: 10px;">
-        <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
-        <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
-      </span>
-    </h3>
-    <div id="out-cloth"></div>
-  </div>
+  <div class="gear-cards-grid" style="display: flex; flex-direction: column; gap: 20px;">
+    <div class="card" id="clothing-card" style="background: linear-gradient(rgba(230, 126, 34, 0.1), rgba(0,0,0,0)); border-left: 4px solid #e67e22; position: relative;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🧥 Clothing</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span id="clothing-weather-icon" class="has-tooltip" onclick="globalToggleCustomTooltip(event, this)" style="font-size: 20px; cursor: help;"></span>
+          <span onclick="globalOpenNewItemEditor(event, 'clothing')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+          <span id="pack-all-clothing-icon" class="pack-icon pack-all" data-section-id="clothing" onclick="globalPackAllCategoryItems('clothing', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
+        </span>
+      </h3>
+      <div id="out-cloth"></div>
+    </div>
 
-  <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
-    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-      <span>🐾 Pet Gear</span>
-      <span style="display: flex; align-items: center; gap: 10px;">
-        <span onclick="globalOpenNewItemEditor(event, 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
-      </span>
-    </h3>
-    <div id="out-dog"></div>
-  </div>
+    <div class="card hidden" id="dog-card-section" style="background: linear-gradient(rgba(155, 89, 182, 0.1), rgba(0,0,0,0)); border-left: 4px solid #9b59b6; position: relative;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🐾 Pet Gear</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="globalOpenNewItemEditor(event, 'dog')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+          <span id="pack-all-dog-icon" class="pack-icon pack-all" data-section-id="dog" onclick="globalPackAllCategoryItems('dog', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
+        </span>
+      </h3>
+      <div id="out-dog"></div>
+    </div>
 
-  <div id="trip-ready-indicator" class="card hidden" style="text-align: center; padding: 30px 20px; background: linear-gradient(135deg, rgba(46, 204, 113, 0.15), rgba(0,0,0,0.3)); border: 1px solid rgba(46, 204, 113, 0.3); margin-bottom: 15px; border-radius: 12px;">
-    <h3 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900;">🚀 READY TO GO</h3>
-    <p style="color: #eee; font-size: 14px;">All your gear is ready. Have a great adventure!</p>
-  </div>
+    <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
+      <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>🛌 Sleep System</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="globalOpenNewItemEditor(event, 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+          <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
+        </span>
+      </h3>
+      <div id="out-sleep"></div>
+    </div>
 
-  <div class="card hidden" id="out-sleep-card" style="background: linear-gradient(rgba(139, 92, 246, 0.1), rgba(0,0,0,0)); border-left: 4px solid #8b5cf6;">
-    <h3 id="sleep-card-title" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-      <span>🛌 Sleep System</span>
-      <span style="display: flex; align-items: center; gap: 10px;">
-        <span onclick="globalOpenNewItemEditor(event, 'sleep')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-sleep-icon" class="pack-icon pack-all" data-section-id="sleep" onclick="event.stopPropagation(); globalPackAllCategoryItems('sleep', this)" title="Pack all items" aria-label="Pack all items">🎒</span>
-      </span>
-    </h3>
-    <div id="out-sleep"></div>
-  </div>
+    <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>💧 Nutrition & Hydration</span>
+        <span style="display: flex; align-items: center; gap: 10px;">
+          <span onclick="globalOpenNewItemEditor(event, 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
+          <span id="pack-all-nutrition-icon" class="pack-icon pack-all" data-section-id="nutrition" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
+        </span>
+      </h3>
+      <div id="out-nutrition"></div>
+    </div>
 
-  <div class="card" id="nutrition-card" style="background: linear-gradient(rgba(46, 204, 113, 0.1), rgba(0,0,0,0)); border-left: 4px solid #2ecc71;">
-    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-      <span>💧 Nutrition & Hydration</span>
-      <span style="display: flex; align-items: center; gap: 10px;">
-        <span onclick="globalOpenNewItemEditor(event, 'nutrition')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1;" title="Add custom item">✚</span>
-        <span id="pack-all-nutrition-icon" class="pack-icon pack-all" data-section-id="nutrition" onclick="event.stopPropagation(); globalPackAllCategoryItems('nutrition', this)" title="Verify recommended intake">🎒</span>
-      </span>
-    </h3>
-    <div id="out-nutrition"></div>
-  </div>
-
-  <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
-    <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-      <span>📦 ESSENTIALS & EXTRAS</span>
-      <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
-        <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
-        <span onclick="globalOpenNewItemEditor(event, 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; margin-right: 5px;" title="Add custom item">✚</span>
-        <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items" aria-label="Toggle all items">🎒</span>
-      </span>
-    </h3>
-    <div id="checklist-container" style="margin-top: 15px;"></div>
-    <div id="custom-items-container"></div>
-    <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
+    <div class="card" id="essentials-card" style="background: linear-gradient(rgba(52, 152, 219, 0.1), rgba(0,0,0,0)); border-left: 4px solid var(--accent); position: relative;">
+      <h3 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <span>📦 ESSENTIALS & EXTRAS</span>
+        <span id="essentials-header-actions" style="display: flex; align-items: center; gap: 10px;">
+          <small id="essentials-count" style="font-size: 11px; opacity: 0.6; font-weight: normal;"></small>
+          <span onclick="globalOpenNewItemEditor(event, 'essentials')" class="pack-icon" style="font-size: 16px; color: var(--accent); opacity: 1; margin-right: 5px;" title="Add custom item">✚</span>
+          <span id="toggle-all-pack-icon" class="pack-icon pack-all" data-section-id="essentials" onclick="globalPackAllEssentialsAndExtras(this)" title="Toggle all items" aria-label="Toggle all items">🎒</span>
+        </span>
+      </h3>
+      <div id="checklist-container" style="margin-top: 15px;"></div>
+      <div id="custom-items-container"></div>
+      <div style="height: 1px; background: rgba(255,255,255,0.1); margin: 12px 0;"></div>
+    </div>
   </div>
 
   <button id="btn-mission-ready" class="next-step-btn" onclick="globalEnterMissionReadyMode()" style="margin-bottom: 20px;">

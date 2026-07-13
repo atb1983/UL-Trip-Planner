@@ -64,7 +64,7 @@ export const SavedLocationsPresenter = {
    */
   getDialogConfig(isSelectionDisabled = false) {
     try {
-      const template = HtmlService.createTemplateFromFile('Dialog_SavedLocation');
+      const template = HtmlService.createTemplateFromFile('src/views/DialogSavedLocation');
       template.isSelectionDisabled = isSelectionDisabled;
 
       return {
