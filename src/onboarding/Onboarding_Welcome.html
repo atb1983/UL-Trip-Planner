@@ -1,3 +1,170 @@
+<style>
+  /* ── Welcome preset cards (Basic / Pro) ───────────────────────────────
+     Used by both the inline dashboard welcome panel and the legacy modal.
+     Color coding: Basic = green (#10b981), Pro = gold (#f59e0b).        */
+  .preset-card {
+    position: relative;
+    flex: 1;
+    border-radius: 14px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-align: left;
+    border: 2px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.02);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .preset-card:hover:not(.preset-selected) {
+    border-color: rgba(255,255,255,0.15);
+    transform: translateY(-2px);
+  }
+  .preset-card.preset-selected-basic {
+    border-color: #10b981;
+    background: linear-gradient(135deg, rgba(16,185,129,0.10) 0%, rgba(255,255,255,0.02) 100%);
+    box-shadow: 0 8px 28px rgba(16,185,129,0.18);
+  }
+  .preset-card.preset-selected-pro {
+    border-color: #f59e0b;
+    background: linear-gradient(135deg, rgba(245,158,11,0.10) 0%, rgba(255,255,255,0.02) 100%);
+    box-shadow: 0 8px 28px rgba(245,158,11,0.18);
+  }
+  .preset-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 44px; /* clear the ? button */
+  }
+  .preset-card-icon {
+    font-size: 22px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .preset-card-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: #f8fafc;
+    letter-spacing: -0.3px;
+  }
+  .preset-card-badge {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .preset-card-badge-basic {
+    background: rgba(16,185,129,0.15);
+    color: #10b981;
+    border: 1px solid rgba(16,185,129,0.25);
+  }
+  .preset-card-badge-pro {
+    background: rgba(245,158,11,0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245,158,11,0.25);
+  }
+  .preset-card-desc {
+    font-size: 13.5px;
+    color: #94a3b8;
+    line-height: 1.5;
+    padding-right: 32px;
+  }
+  .preset-card-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .preset-card-features li {
+    font-size: 12.5px;
+    color: #cbd5e1;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.4;
+  }
+  .preset-card-features li::before {
+    content: '✓';
+    color: #10b981;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .preset-card-pro .preset-card-features li::before {
+    color: #f59e0b;
+  }
+  .preset-card-pro .preset-card-features li.pro-only::after {
+    content: 'PRO';
+    margin-left: auto;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(245,158,11,0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245,158,11,0.25);
+  }
+  .preset-options-panel {
+    margin-top: 8px;
+  }
+  .preset-options-panel p {
+    color: #94a3b8;
+    line-height: 1.5;
+    font-size: 14px;
+    text-align: left;
+    margin-bottom: 15px;
+  }
+  .preset-cta-primary {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 15px;
+    transition: all 0.2s ease;
+    color: #fff;
+  }
+  .preset-cta-primary-basic {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    box-shadow: 0 4px 14px rgba(16,185,129,0.35);
+  }
+  .preset-cta-primary-basic:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .preset-cta-primary-pro {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    box-shadow: 0 4px 14px rgba(245,158,11,0.35);
+  }
+  .preset-cta-primary-pro:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .preset-cta-secondary {
+    width: 100%;
+    padding: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #f8fafc;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 14px;
+    transition: all 0.2s ease;
+  }
+  .preset-cta-secondary:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.15);
+  }
+</style>
+
 <script>
 /**
  * src/onboarding/Onboarding_Welcome.html — Phase 51 extraction + modal migration
@@ -55,23 +222,24 @@ let selectedPreset = 'basic';
 // options container). optionsContainer is a #preset-options-container <div>
 // that only exists in the wizard; the welcome-back dialog doesn't render
 // it, so the options branch is a silent no-op there.
-window.globalSetPresetMode = function(mode) {
+window.globalSetPresetMode = function(mode, isUserAction = false) {
   selectedPreset = mode;
+  // Apply the chosen preset locally when the user clicks a card so the
+  // dashboard reflects the plugin/tier differences immediately. We skip
+  // this on initial render to avoid overwriting existing preferences
+  // before the user has made a choice.
+  if (isUserAction) {
+    applySelectedPreset(false);
+  }
+
   // Always: update Basic/Pro card highlight if both cards present.
   const basicCard = document.getElementById('preset-basic-card');
   const proCard = document.getElementById('preset-pro-card');
   if (basicCard && proCard) {
-    if (mode === 'basic') {
-      basicCard.style.borderColor = '#3498db';
-      basicCard.style.background = 'rgba(52,152,219,0.05)';
-      proCard.style.borderColor = 'rgba(255,255,255,0.08)';
-      proCard.style.background = 'rgba(255,255,255,0.02)';
-    } else {
-      proCard.style.borderColor = '#3498db';
-      proCard.style.background = 'rgba(52,152,219,0.05)';
-      basicCard.style.borderColor = 'rgba(255,255,255,0.08)';
-      basicCard.style.background = 'rgba(255,255,255,0.02)';
-    }
+    basicCard.classList.toggle('preset-selected-basic', mode === 'basic');
+    basicCard.classList.toggle('preset-selected-pro', false);
+    proCard.classList.toggle('preset-selected-pro', mode === 'pro');
+    proCard.classList.toggle('preset-selected-basic', false);
   }
 
   // Only the 4-step wizard renders the Continue / Import Recommended / Scratch
@@ -86,9 +254,12 @@ window.globalSetPresetMode = function(mode) {
       // {count} / {proCount} interpolation on popover subtitles; this
       // branch uses no placeholders, so just the static texts.
       optionsContainer.innerHTML = `
-          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;"><span data-i18n="onboarding.welcome.basic.options.desc">The basic workspace will be configured and recommended gear setup will be automatically imported.</span></p>            <button id="begin-setup-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-            <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
-          </button>
+          <div class="preset-options-panel">
+            <p><span data-i18n="onboarding.welcome.basic.options.desc">The basic workspace will be configured and recommended gear setup will be automatically imported.</span></p>
+            <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-basic">
+              <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
+            </button>
+          </div>
         `;
       document.getElementById('begin-setup-btn').addEventListener('click', () => {
         handleStartImport();
@@ -98,14 +269,16 @@ window.globalSetPresetMode = function(mode) {
       // bottom of this function (window.globalReapplyI18n) jointly
       // translate the live locale.
       optionsContainer.innerHTML = `
-          <p style="color: var(--color-text-secondary, #aaa); line-height: 1.5; font-size: 14px; text-align: left; margin-bottom: 15px;"><span data-i18n="onboarding.welcome.pro.options.desc">Choose how you want to initialize your gear repository for the Pro workspace preset:</span></p>
-          <div style="display: flex; flex-direction: column; gap: 10px;">
-            <button id="pro-import-sample-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-              <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.pro.options.importCta">Import Recommended Data</span>
-            </button>
-            <button id="pro-scratch-btn" style="width: 100%; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--color-text, #fff); border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 15px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-              <span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.pro.options.scratchCta">Start with a Blank Database</span>
-            </button>
+          <div class="preset-options-panel">
+            <p><span data-i18n="onboarding.welcome.pro.options.desc">Choose how you want to initialize your gear repository for the Pro workspace preset:</span></p>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <button id="pro-import-sample-btn" class="preset-cta-primary preset-cta-primary-pro">
+                <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.pro.options.importCta">Import Recommended Data</span>
+              </button>
+              <button id="pro-scratch-btn" class="preset-cta-secondary">
+                <span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.pro.options.scratchCta">Start with a Blank Database</span>
+              </button>
+            </div>
           </div>
         `;
       document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
@@ -144,7 +317,11 @@ window.globalSetPresetMode = function(mode) {
 };
 
 // ─── Apply preset (writes localStorage preferences + applies plugins) ──
-function applySelectedPreset() {
+// `saveToServer` controls whether the preferences are persisted to the
+// backend. During the welcome preview we apply locally so the dashboard
+// reflects the chosen preset immediately; the final POST happens when the
+// user confirms with Continue/OK.
+function applySelectedPreset(saveToServer = true) {
   const isPro = selectedPreset === 'pro';
   const preferences = {
     plugin_celestial: isPro ? 'true' : 'false',
@@ -184,15 +361,26 @@ function applySelectedPreset() {
     window.globalSetUserTierPersist(isPro ? 'pro' : 'basic');
   }
 
-  fetch('/api/auth/preferences', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ preferences })
-  }).catch(err => console.error("Failed to store welcome preferences:", err));
+  if (saveToServer) {
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferences })
+    }).catch(err => console.error("Failed to store welcome preferences:", err));
+  }
 
   if (typeof window.globalApplyPlugins === 'function') {
     window.globalApplyPlugins();
   }
+
+  // Sync the dashboard sidebar PRO-lock badges so the user sees the
+  // preset difference immediately, even while the welcome panel is open.
+  // We update the classes directly instead of calling
+  // globalSyncPreferencesSubnav(true) so we don't expand the subnav.
+  var userPro = isPro;
+  document.querySelectorAll('#sidebar-preferences-subnav .pref-sub-item[data-pro-only]').forEach(function(item) {
+    item.classList.toggle('pro-locked', !userPro);
+  });
 }
 
 // ─── Preset info popover (the "?" button plugin list) ──────────────────
@@ -556,6 +744,47 @@ window.globalClosePresetInfo = function () {
 // compact while the hit area meets the touch-target rule. The parent preset
 // card's title row also bumps `padding-right: 26px` → `48px` to clear the
 // larger button.
+// Renders the Basic or Pro preset card. `selected` pre-applies the
+// selection class so the initial render already has the right tint.
+const _renderPresetCard = (mode, selected = false) => {
+  const isBasic = mode === 'basic';
+  const selectedClass = selected ? (isBasic ? 'preset-selected-basic' : 'preset-selected-pro') : '';
+  const titleKey = isBasic ? 'onboarding.welcome.basic.title' : 'onboarding.welcome.pro.title';
+  const descKey = isBasic ? 'onboarding.welcome.basic.desc' : 'onboarding.welcome.pro.desc';
+  const icon = isBasic ? '🟢' : '🚀';
+  const badgeText = isBasic ? 'Basic' : 'Pro';
+  const badgeClass = isBasic ? 'preset-card-badge-basic' : 'preset-card-badge-pro';
+  const cardClass = isBasic ? 'preset-card-basic' : 'preset-card-pro';
+
+  // Feature list uses data-i18n keys so the bridge can translate them.
+  const features = isBasic
+    ? `<li data-i18n="onboarding.welcome.basic.feature1">Activities & Insights</li>
+       <li data-i18n="onboarding.welcome.basic.feature2">Travel Tips & History</li>
+       <li data-i18n="onboarding.welcome.basic.feature3">Weather & Geolocation</li>`
+    : `<li data-i18n="onboarding.welcome.pro.feature1">Everything in Basic</li>
+       <li data-i18n="onboarding.welcome.pro.feature2">Celestial, Lunar & Sky</li>
+       <li data-i18n="onboarding.welcome.pro.feature3">Pack Wizard, Map & Gear Inventory</li>
+       <li class="pro-only" data-i18n="onboarding.welcome.pro.feature4">Inspiration & Sponsors</li>`;
+
+  return `
+    <div id="preset-${mode}-card" class="preset-card ${cardClass} ${selectedClass}" role="button" tabindex="0"
+      onclick="window.globalSetPresetMode('${mode}', true)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('${mode}', true);}"
+      aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
+      ${_renderPresetInfoButton(mode)}
+      <div class="preset-card-header">
+        <span class="preset-card-icon" aria-hidden="true">${icon}</span>
+        <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic Version' : 'Pro Version'}</span>
+        <span class="preset-card-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Simpler workspace with core plugins enabled.' : 'Full-featured workspace with all advanced plugins.'}</div>
+      <ul class="preset-card-features">
+        ${features}
+      </ul>
+    </div>
+  `;
+};
+
 const _renderPresetInfoButton = (mode) => {
   const btnStyle = 'position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; background: transparent; border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 2; font-family: inherit;';
   const innerStyle = 'width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;';
@@ -698,27 +927,9 @@ function showWelcomeBackDialog() {
   const dialogInnerHTML = `
     <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
-    <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
-a      <!-- Basic Option Card -->
-      <div id="preset-basic-card" class="preset-card" role="button" tabindex="0"
-        onclick="window.globalSetPresetMode('basic')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('basic');}"
-        aria-label="Choose Basic workspace preset"
-        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
-        ${_renderPresetInfoButton('basic')}
-        <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🟢</span> <span data-i18n="onboarding.welcome.basic.title">Basic Version</span></div>
-        <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.basic.desc">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
-      </div>
-      <!-- Pro Option Card -->
-      <div id="preset-pro-card" class="preset-card" role="button" tabindex="0"
-        onclick="window.globalSetPresetMode('pro')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('pro');}"
-        aria-label="Choose Pro workspace preset"
-        style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
-        ${_renderPresetInfoButton('pro')}
-        <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🚀</span> <span data-i18n="onboarding.welcome.pro.title">Pro Version</span></div>
-        <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.pro.desc">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
-      </div>
+    <div style="display:flex; gap:14px; margin-bottom:25px; text-align:left; align-items: stretch;">
+      ${_renderPresetCard('basic', true)}
+      ${_renderPresetCard('pro', false)}
     </div>
 
     <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; margin-top: 10px;" data-i18n="onboarding.welcomeBack.ok">
@@ -819,22 +1030,10 @@ function showImportSampleDataDialog() {
     <div id="first-run-step-1">
       <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcome.fresh.subtitle">To get you started, choose your workspace preset and initialize your libraries.</p>
 
-      <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:8px; color:var(--color-accent, #3498db); text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
-      <div style="display:flex; gap:10px; margin-bottom:25px; text-align:left;">
-        <!-- Basic Option Card -->
-        <div id="preset-basic-card" class="preset-card" role="button" tabindex="0" onclick="window.globalSetPresetMode('basic')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('basic');}" aria-label="Choose Basic workspace preset" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid #3498db; border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
-          ${_renderPresetInfoButton('basic')}
-          <!-- padding-right: 48px clears the 44px _renderPresetInfoButton hit area -->
-          <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🟢</span> <span data-i18n="onboarding.welcome.basic.title">Basic Version</span></div>
-          <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.basic.desc">Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.</div>
-        </div>
-        <!-- Pro Option Card -->
-        <div id="preset-pro-card" class="preset-card" role="button" tabindex="0" onclick="window.globalSetPresetMode('pro')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('pro');}" aria-label="Choose Pro workspace preset" style="position: relative; flex:1; background:rgba(255,255,255,0.02); border:2px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; cursor:pointer; transition: border-color 0.2s ease, background 0.2s ease;">
-          ${_renderPresetInfoButton('pro')}
-          <!-- padding-right: 48px clears the 44px _renderPresetInfoButton hit area -->
-          <div style="font-weight:800; font-size:16px; display:flex; align-items:center; gap:6px; padding-right: 48px;"><span aria-hidden="true">🚀</span> <span data-i18n="onboarding.welcome.pro.title">Pro Version</span></div>
-          <div style="font-size:14px; color:#888; margin-top:6px; line-height:1.4; padding-right: 32px;" data-i18n="onboarding.welcome.pro.desc">Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.</div>
-        </div>
+      <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:10px; color:#06b6d4; text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
+      <div style="display:flex; gap:14px; margin-bottom:25px; text-align:left; align-items: stretch;">
+        ${_renderPresetCard('basic', true)}
+        ${_renderPresetCard('pro', false)}
       </div>
 
       <div id="preset-options-container"></div>
