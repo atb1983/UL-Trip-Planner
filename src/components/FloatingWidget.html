@@ -1,0 +1,437 @@
+<!--
+  src/components/FloatingWidget.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 107 PR-N: SHARED FLOATING WIDGET (drag, resize, pin).
+
+  Extracted from src/components/SponsorSlideshow.html's inline drag/resize/pin
+  logic (Phase 106 PR-N). Any floating widget can include this component and
+  get draggable, resizable, pinnable behaviour without duplicating ~120 lines
+  of geometry management.
+
+  Include this BEFORE your widget's script block:
+    <?!= include('src/components/FloatingWidget'); ?>
+
+  Then call in your widget's init:
+    FloatingWidget.init({
+      widget:       '#your-widget',          // selector or element
+      header:       '.your-header',          // drag handle (optional)
+      resizeHandle: '.your-resize-handle',   // resize grip (optional)
+      pinButton:    '.your-pin-button',      // pin toggle (optional)
+      namespace:    'your_widget',           // localStorage key prefix
+      defaultSize:  280,
+      minSize:      200,
+      maxSize:      500,
+      keepSquare:   true,                    // constrain resize to square
+      defaultTop:   -1,                      // -1 = CSS centering
+      defaultRight: -1,                      // -1 = CSS auto-position
+    });
+
+  CSS classes added by FloatingWidget at runtime:
+    .fw-dragging  — on widget during drag
+    .fw-resizing  — on widget during resize
+    .fw-pinned    — on widget when pinned (persisted to localStorage)
+    .fw-pin-btn.is-pinned — on pin button when pinned
+
+  Shared CSS rules (this file's <style> block):
+    • .fw-dragging *, .fw-resizing * → pointer-events: none (prevents
+      accidental clicks on slides/arrows/dots during drag/resize)
+    • .fw-pinned .fw-resize-handle → display: none (locked size)
+
+  Each host widget styles these classes further for its own chrome
+  (cursor, border, opacity, etc.).
+
+  Idempotent: multiple includes are safe — the IIFE skips re-init and
+  CSS rules with identical selectors are harmless duplicates.
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 107 PR-N row.
+-->
+
+<style>
+  /* ── Shared drag/resize behavioural CSS ────────────────────────────────
+     These rules are the bare-minimum shared behaviour. Each host widget
+     adds its own visual styling (cursor, border, opacity) for the same
+     classes in its own <style> block. */
+
+  /* During drag or resize, kill pointer events on ALL descendants so the
+     user doesn't accidentally click a slide/arrow/dot/CTA while dragging. */
+  .fw-dragging *,
+  .fw-resizing * {
+    pointer-events: none !important;
+  }
+  .fw-dragging,
+  .fw-resizing {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Pinned widget: hide the resize handle (size is locked). */
+  .fw-pinned .fw-resize-handle {
+    display: none;
+  }
+</style>
+
+<script>
+/**
+ * Phase 107 PR-N — Shared FloatingWidget runtime.
+ * Self-contained IIFE; assigns `window.FloatingWidget`. Idempotent on
+ * re-include (checks `window.FloatingWidget` before re-running).
+ *
+ * API:
+ *   FloatingWidget.init(cfg)         — bind drag/resize/pin to a widget
+ *   FloatingWidget.destroy(widgetEl) — tear down (clean up instance)
+ *   FloatingWidget.togglePin(inst)   — toggle pin state programmatically
+ *
+ * Config shape (all fields optional except widget + namespace):
+ *   {
+ *     widget:       string | HTMLElement,  // selector or element
+ *     header:       string | HTMLElement,  // drag handle (default: .fw-header)
+ *     resizeHandle: string | HTMLElement,  // resize grip (default: .fw-resize-handle)
+ *     pinButton:    string | HTMLElement,  // pin toggle (default: .fw-pin-btn)
+ *     namespace:    string,                // localStorage key prefix (required)
+ *     defaultSize:  number,                // default: 280
+ *     minSize:      number,                // default: 200
+ *     maxSize:      number,                // default: 500
+ *     keepSquare:   boolean,               // default: true
+ *     defaultTop:   number,                // -1 = CSS centering (default: -1)
+ *     defaultRight: number,                // -1 = CSS auto-position (default: -1)
+ *   }
+ */
+(function () {
+  'use strict';
+
+  if (window.FloatingWidget) return; // idempotent on re-include
+
+  // ── Instance registry (keyed by widget id) ──
+  var _instances = Object.create(null);
+
+  function i18n(key, fallback) {
+    try {
+      if (typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) { /* i18n bridge not loaded */ }
+    return fallback;
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(val, max));
+  }
+
+  // ── Public API ────────────────────────────────────────────────────────
+
+  var FloatingWidget = {
+
+    /**
+     * Bind drag/resize/pin to a widget. Idempotent on the same widget id.
+     * Call during your widget's init, AFTER the DOM is ready.
+     */
+    init: function (cfg) {
+      cfg = cfg || {};
+      var widget = typeof cfg.widget === 'string'
+        ? document.querySelector(cfg.widget)
+        : cfg.widget;
+      if (!widget) { console.warn('[FloatingWidget] widget not found:', cfg.widget); return; }
+
+      var id = widget.id || ('fw-' + Math.random().toString(36).slice(2, 8));
+      if (_instances[id]) return; // already initialised
+
+      var ns = cfg.namespace || 'fw_default';
+      var inst = {
+        id: id,
+        widget: widget,
+        header:       _resolve(cfg.header, widget, '.fw-header'),
+        resizeHandle: _resolve(cfg.resizeHandle, widget, '.fw-resize-handle'),
+        pinButton:    _resolve(cfg.pinButton, widget, '.fw-pin-btn'),
+        ns: ns,
+        defaultSize:  cfg.defaultSize || 280,
+        minSize:      cfg.minSize || 200,
+        maxSize:      cfg.maxSize || 500,
+        keepSquare:   cfg.keepSquare !== false,
+        defaultTop:   cfg.defaultTop !== undefined ? cfg.defaultTop : -1,
+        defaultRight: cfg.defaultRight !== undefined ? cfg.defaultRight : -1,
+        dragState:    null,
+        resizeState:  null,
+        geom:         null
+      };
+
+      _instances[id] = inst;
+
+      // Load saved geometry from localStorage
+      inst.geom = _loadGeometry(inst);
+      _applyGeometry(inst, inst.geom);
+
+      // Wire drag on header
+      if (inst.header) {
+        inst.header.addEventListener('mousedown', function (e) {
+          _startDrag(inst, e);
+        });
+        inst.header.addEventListener('touchstart', function (e) {
+          if (e.touches.length !== 1) return;
+          _startDrag(inst, {
+            clientX: e.touches[0].clientX,
+            clientY: e.touches[0].clientY,
+            preventDefault: function () {}
+          });
+        }, { passive: false });
+      }
+
+      // Wire resize handle
+      if (inst.resizeHandle) {
+        inst.resizeHandle.addEventListener('mousedown', function (e) {
+          e.stopPropagation();
+          _startResize(inst, e);
+        });
+        inst.resizeHandle.addEventListener('touchstart', function (e) {
+          if (e.touches.length !== 1) return;
+          e.preventDefault();
+          _startResize(inst, {
+            clientX: e.touches[0].clientX,
+            clientY: e.touches[0].clientY,
+            preventDefault: function () {},
+            stopPropagation: function () {}
+          });
+        }, { passive: false });
+      }
+
+      // Wire pin button
+      if (inst.pinButton) {
+        inst.pinButton.addEventListener('click', function (e) {
+          e.stopPropagation();
+          FloatingWidget.togglePin(inst);
+        });
+      }
+
+      // Global move/end handlers — bound ONCE for all instances
+      _ensureGlobalHandlers();
+    },
+
+    /**
+     * Tear down an instance. Safe to call after the widget is removed
+     * from the DOM.
+     */
+    destroy: function (widgetEl) {
+      if (!widgetEl) return;
+      var id = typeof widgetEl === 'string' ? widgetEl : widgetEl.id;
+      if (_instances[id]) delete _instances[id];
+    },
+
+    /**
+     * Toggle pin state. Can be called programmatically or from a button.
+     * Accepts either an instance object or a widget element/id.
+     */
+    togglePin: function (inst) {
+      if (!inst) return;
+      if (typeof inst === 'string') inst = _instances[inst];
+      if (!inst || !inst.widget) return;
+      var rect = inst.widget.getBoundingClientRect();
+      var top = rect.top;
+      var right = window.innerWidth - rect.right;
+      var size = parseInt(
+        inst.widget.style.width ||
+        inst.widget.style.getPropertyValue('--fw-size') ||
+        inst.defaultSize, 10
+      );
+      var wasPinned = inst.widget.classList.contains('fw-pinned');
+      inst.geom = { top: top, right: right, size: size, pinned: !wasPinned };
+      _applyGeometry(inst, inst.geom);
+      _saveGeometry(inst, inst.geom);
+    }
+
+  };
+
+  // ── Internal helpers ──────────────────────────────────────────────────
+
+  function _resolve(ref, widget, defaultSelector) {
+    if (!ref) return widget.querySelector(defaultSelector);
+    if (typeof ref === 'string') return widget.querySelector(ref);
+    return ref; // HTMLElement
+  }
+
+  function _loadGeometry(inst) {
+    var pos = null, size = null, pinned = false;
+    try { pos = JSON.parse(localStorage.getItem(inst.ns + '_pos')); } catch (_) {}
+    try { size = JSON.parse(localStorage.getItem(inst.ns + '_size')); } catch (_) {}
+    try { pinned = localStorage.getItem(inst.ns + '_pinned') === 'true'; } catch (_) {}
+    return {
+      top:    (pos && typeof pos.top === 'number') ? pos.top : inst.defaultTop,
+      right:  (pos && typeof pos.right === 'number') ? pos.right : inst.defaultRight,
+      size:   (size && typeof size === 'number' && size >= inst.minSize && size <= inst.maxSize)
+                ? size : inst.defaultSize,
+      pinned: !!pinned
+    };
+  }
+
+  function _saveGeometry(inst, geom) {
+    try {
+      localStorage.setItem(inst.ns + '_pos', JSON.stringify({ top: geom.top, right: geom.right }));
+      localStorage.setItem(inst.ns + '_size', JSON.stringify(geom.size));
+      localStorage.setItem(inst.ns + '_pinned', geom.pinned ? 'true' : 'false');
+    } catch (_) { /* quota / private mode — best-effort */ }
+  }
+
+  function _applyGeometry(inst, geom) {
+    var w = inst.widget;
+    if (geom.size) {
+      w.style.setProperty('--fw-size', geom.size + 'px');
+      w.style.width = geom.size + 'px';
+      w.style.height = geom.size + 'px';
+    }
+    if (geom.top >= 0) {
+      w.style.top = geom.top + 'px';
+      w.style.transform = 'none';
+    } else {
+      w.style.top = '50%';
+      w.style.transform = 'translateY(-50%)';
+    }
+    if (geom.right >= 0) {
+      w.style.right = geom.right + 'px';
+    } else {
+      w.style.right = ''; // let CSS handle it
+    }
+    w.classList.toggle('fw-pinned', !!geom.pinned);
+    if (inst.pinButton) {
+      inst.pinButton.classList.toggle('is-pinned', !!geom.pinned);
+      inst.pinButton.title = geom.pinned
+        ? i18n('floatingWidget.unpin', 'Unpin — allow dragging')
+        : i18n('floatingWidget.pin', 'Pin — lock position and size');
+    }
+  }
+
+  // ── Drag logic ────────────────────────────────────────────────────────
+
+  function _startDrag(inst, e) {
+    if (!inst || inst.widget.classList.contains('fw-pinned')) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) return;
+    var rect = inst.widget.getBoundingClientRect();
+    inst.dragState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startTop: rect.top,
+      startRight: window.innerWidth - rect.right
+    };
+    inst.widget.classList.add('fw-dragging');
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  function _doDrag(inst, e) {
+    if (!inst || !inst.dragState) return;
+    var dx = e.clientX - inst.dragState.startX;
+    var dy = e.clientY - inst.dragState.startY;
+    var h = inst.widget.offsetHeight || inst.defaultSize;
+    var w = inst.widget.offsetWidth || inst.defaultSize;
+    var newTop = clamp(inst.dragState.startTop + dy, 0, window.innerHeight - h - 16);
+    var newRight = clamp(inst.dragState.startRight - dx, 0, window.innerWidth - w - 16);
+    inst.widget.style.top = newTop + 'px';
+    inst.widget.style.transform = 'none';
+    inst.widget.style.right = newRight + 'px';
+  }
+
+  function _endDrag(inst) {
+    if (!inst || !inst.dragState) return;
+    inst.widget.classList.remove('fw-dragging');
+    var rect = inst.widget.getBoundingClientRect();
+    var size = parseInt(inst.widget.style.width || inst.defaultSize, 10);
+    inst.geom = {
+      top: rect.top,
+      right: window.innerWidth - rect.right,
+      size: size,
+      pinned: false
+    };
+    _saveGeometry(inst, inst.geom);
+    inst.dragState = null;
+  }
+
+  // ── Resize logic ──────────────────────────────────────────────────────
+
+  function _startResize(inst, e) {
+    if (!inst || inst.widget.classList.contains('fw-pinned')) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    var rect = inst.widget.getBoundingClientRect();
+    inst.resizeState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startSize: rect.width || inst.defaultSize,
+      startTop: rect.top
+    };
+    inst.widget.classList.add('fw-resizing');
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  function _doResize(inst, e) {
+    if (!inst || !inst.resizeState) return;
+    var dx = e.clientX - inst.resizeState.startX;
+    var dy = e.clientY - inst.resizeState.startY;
+    // For square widgets: grow by the larger delta (keeps 1:1 aspect).
+    // For freeform widgets: use a diagonal delta but keepSquare=true
+    // is the default for now (Phase 107 ships square-only; freeform
+    // is a Phase 108 follow-up if another widget needs it).
+    var delta = inst.keepSquare ? Math.max(dx, dy) : Math.sqrt(dx * dx + dy * dy);
+    var newSize = clamp(
+      inst.resizeState.startSize + delta,
+      inst.minSize,
+      Math.min(window.innerWidth - 32, inst.maxSize)
+    );
+    inst.widget.style.setProperty('--fw-size', newSize + 'px');
+    inst.widget.style.width = newSize + 'px';
+    inst.widget.style.height = newSize + 'px';
+  }
+
+  function _endResize(inst) {
+    if (!inst || !inst.resizeState) return;
+    inst.widget.classList.remove('fw-resizing');
+    var rect = inst.widget.getBoundingClientRect();
+    var top = Math.max(0, rect.top);
+    var right = Math.max(0, window.innerWidth - rect.right);
+    var size = parseInt(inst.widget.style.width || inst.defaultSize, 10);
+    inst.widget.style.top = top + 'px';
+    inst.widget.style.right = right + 'px';
+    inst.widget.style.transform = 'none';
+    inst.geom = { top: top, right: right, size: size, pinned: false };
+    _saveGeometry(inst, inst.geom);
+    inst.resizeState = null;
+  }
+
+  // ── Global move/end listeners (bound ONCE, shared by all instances) ──
+
+  function _ensureGlobalHandlers() {
+    if (FloatingWidget.__globalBound) return;
+    FloatingWidget.__globalBound = true;
+
+    document.addEventListener('mousemove', function (e) {
+      for (var k in _instances) {
+        _doDrag(_instances[k], e);
+        _doResize(_instances[k], e);
+      }
+    });
+    document.addEventListener('mouseup', function () {
+      for (var k in _instances) {
+        _endDrag(_instances[k]);
+        _endResize(_instances[k]);
+      }
+    });
+    document.addEventListener('touchmove', function (e) {
+      if (!e.touches || !e.touches.length) return;
+      var anyActive = false;
+      for (var k in _instances) {
+        if (_instances[k].dragState || _instances[k].resizeState) anyActive = true;
+        var t = e.touches[0];
+        _doDrag(_instances[k], { clientX: t.clientX, clientY: t.clientY });
+        _doResize(_instances[k], { clientX: t.clientX, clientY: t.clientY });
+      }
+      if (anyActive) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      for (var k in _instances) {
+        _endDrag(_instances[k]);
+        _endResize(_instances[k]);
+      }
+    });
+  }
+
+  // ── Side-effect attach ────────────────────────────────────────────────
+
+  window.FloatingWidget = FloatingWidget;
+})();
+</script>

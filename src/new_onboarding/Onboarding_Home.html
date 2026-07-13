@@ -100,6 +100,47 @@
     width: 20px;
     text-align: center;
   }
+  .db-sidebar-nav-item .tier-badge {
+    margin-left: auto;
+    font-size: 8px;
+    font-weight: 900;
+    padding: 2px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .db-sidebar-nav-item .tier-badge-basic {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+  .db-sidebar-nav-item .tier-badge-pro {
+    background: rgba(241, 196, 15, 0.15);
+    color: #f1c40f;
+    border: 1px solid rgba(241, 196, 15, 0.3);
+  }
+  /* Small PRO indicator attached to the header status badges toolbar */
+  #dashboard-status-badges {
+    position: relative;
+  }
+  #dashboard-status-badges .status-badge-pro-indicator {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 7px;
+    font-weight: 900;
+    padding: 1px 3px;
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    background: rgba(241, 196, 15, 0.2);
+    color: #f1c40f;
+    border: 1px solid rgba(241, 196, 15, 0.4);
+    z-index: 2;
+    pointer-events: none;
+  }
   .db-sidebar-footer {
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     padding-top: 16px;
@@ -152,6 +193,34 @@
     gap: 12px;
   }
 
+  /* Compact header action button (NEW TRIP in the header bar) */
+  .db-header-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+    font-family: inherit;
+    height: 36px;
+    position: relative;
+  }
+  .db-header-action-btn-primary {
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
+  }
+  .db-header-action-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(6, 182, 212, 0.4);
+    filter: brightness(1.05);
+  }
+
   /* Header badging & User pill styling */
   #dashboard-status-badges {
     display: flex;
@@ -189,6 +258,27 @@
     line-height: 1;
     color: #fff;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+    pointer-events: none;
+  }
+  /* Notification counter badge — sits on top of the bell icon */
+  .status-badge .notification-count-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    z-index: 2;
     pointer-events: none;
   }
 
@@ -571,7 +661,8 @@
   .db-user-pill:focus-visible,
   .db-sidebar-nav-item:focus-visible,
   .db-card-premium:focus-visible,
-  .db-action-btn:focus-visible {
+  .db-action-btn:focus-visible,
+  .db-header-action-btn:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
@@ -585,6 +676,13 @@
     cursor: not-allowed !important;
     user-select: none !important;
     transition: opacity 0.25s ease, filter 0.25s ease;
+  }
+
+  /* Tier badges are only visible while the welcome wizard is active */
+  #dashboard:not(.welcome-active-mode) .tier-badge,
+  #dashboard:not(.welcome-active-mode) .pref-sub-tier-badge,
+  #dashboard:not(.welcome-active-mode) .status-badge-pro-indicator {
+    display: none !important;
   }
 
   /* Wizard Setup Card & Option overrides */
@@ -862,16 +960,23 @@
     text-align: center;
     flex-shrink: 0;
   }
-  .pref-sub-item .pref-sub-pro-badge {
+  .pref-sub-item .pref-sub-tier-badge {
     margin-left: auto;
-    background: #f1c40f;
-    color: #000;
     font-size: 7px;
     font-weight: 900;
     padding: 1px 4px;
     border-radius: 3px;
     letter-spacing: 0.5px;
     flex-shrink: 0;
+  }
+  .pref-sub-item .pref-sub-pro-badge {
+    background: #f1c40f;
+    color: #000;
+  }
+  .pref-sub-item .pref-sub-basic-badge {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
   }
 
   .setup-step .pref-section {
@@ -942,11 +1047,21 @@
      across the entire integrated panel on wide screens, and center them
      with comfortable spacing above. */
   #step-welcome #welcome-inline-container .preset-cta-primary,
+  #step-welcome #welcome-inline-container .preset-cta-secondary,
   #step-welcome #welcome-inline-container #welcome-back-ok-btn,
   #step-welcome #welcome-inline-container #first-run-ok-btn {
     max-width: 420px;
     display: block;
-    margin: 32px auto 0;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #step-welcome #welcome-inline-container .preset-cta-primary,
+  #step-welcome #welcome-inline-container #welcome-back-ok-btn,
+  #step-welcome #welcome-inline-container #first-run-ok-btn {
+    margin-top: 32px;
+  }
+  #step-welcome #welcome-inline-container .preset-cta-secondary {
+    margin-top: 10px;
   }
   /* Keep the Basic/Pro preset cards from stretching too wide on large
      screens so the welcome panel feels balanced and not like a modal. */
@@ -956,6 +1071,13 @@
   #step-welcome #welcome-inline-container .preset-card {
     max-width: 520px;
     flex: 1 1 0;
+  }
+  /* Center the gear closet step cards (inside #gear-options-container)
+     the same way the CTA buttons are centered — cap width + auto margins. */
+  #step-welcome #welcome-inline-container #gear-options-container .preset-card {
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
   }
   @media (max-width: 600px) {
     #step-welcome #welcome-inline-container .welcome-preset-cards-row {
@@ -1124,6 +1246,8 @@
       <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
         <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
       </div>
+      <!-- Dynamic plugin sidebar items mount here (plugins with hasSidebarMode) -->
+      <div id="sidebar-dynamic-plugins-overview"></div>
       <!-- Preferences subnav: accordion-expanded sub-items that replace
            the internal .pref-sidenav. Visible only when the preferences
            step is active. Sync'd by globalSyncPreferencesSubnav(). -->
@@ -1133,18 +1257,15 @@
         </div>
         <div class="pref-sub-item pro-locked" data-pref-sub="sec-plugins" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-plugins');">
           <span class="pref-sub-icon">🧩</span> Plugins
-          <span class="pref-sub-pro-badge">PRO</span>
         </div>
         <div class="pref-sub-item" data-pref-sub="sec-apikeys" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-apikeys');">
           <span class="pref-sub-icon">🔑</span> API Keys
         </div>
         <div class="pref-sub-item pro-locked" data-pref-sub="sec-notifications" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-notifications');">
           <span class="pref-sub-icon">🔔</span> Notifications
-          <span class="pref-sub-pro-badge">PRO</span>
         </div>
         <div class="pref-sub-item pro-locked" data-pref-sub="sec-inspiration" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-inspiration');">
           <span class="pref-sub-icon">🚀</span> Inspiration
-          <span class="pref-sub-pro-badge">PRO</span>
         </div>
         <div class="pref-sub-item" data-pref-sub="sec-support" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-support');">
           <span class="pref-sub-icon">☕</span> Support
@@ -1192,20 +1313,15 @@
       </div>
     </div>
 
-    <!-- Welcome Wizard Sidebar Nav -->
-    <div id="db-sidebar-nav-welcome" class="db-sidebar-nav hidden" style="display: none;">
-      <div class="db-sidebar-nav-item active">
-        <span class="db-sidebar-nav-item-icon">🚀</span> Welcome Setup
-      </div>
-    </div>
-
     <div class="db-sidebar-footer">
       <!-- Favourites widget representation -->
       <div id="dashboard-saved-locations-card" class="db-sidebar-nav-item" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()" style="margin: 0; background: transparent;">
         <span class="db-sidebar-nav-item-icon db-accent-yellow">🌟</span> Saved Locations
-        <span id="saved-locations-count-badge" style="background: #06b6d4; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: auto; display: none;">0</span>
+        <span id="saved-locations-count-badge" style="background: #06b6d4; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; display: none;">0</span>
       </div>
-      <!-- Plugins manager widget representation -->
+      <!-- Dynamic plugin footer items mount here (plugins with hasSidebarMode) -->
+      <div id="sidebar-dynamic-plugins-footer"></div>
+      <!-- Plugins manager widget representation (not a plugin itself) -->
       <div id="dashboard-plugins-card" class="db-sidebar-nav-item" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline('plugins')" style="margin: 0; background: transparent;">
         <span class="db-sidebar-nav-item-icon db-accent-purple">🧩</span> Manage Plugins
       </div>
@@ -1232,8 +1348,15 @@
           <span id="base-weather-loc" style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
         </div>
 
+        <!-- NEW TRIP compact header button (moved from Quick Actions card) -->
+        <button id="header-new-trip-btn" onclick="window.globalStartFreshTrip()" class="db-header-action-btn db-header-action-btn-primary" data-i18n="dashboard.newTrip">
+          🆕 <span><b>NEW TRIP</b></span>
+          <span id="header-new-trip-warning-badge" style="position: absolute; top: -5px; right: -5px; background: #ef4444; color: #fff; font-size: 9px; min-width: 16px; height: 16px; padding: 0 4px; display: none; align-items: center; justify-content: center; border-radius: 8px; font-weight: 900; z-index: 2; animation: pulse-gps 1.5s infinite;">⚠️</span>
+        </button>
+
         <!-- System status indicators badge toolbar -->
         <div id="dashboard-status-badges">
+          <span class="status-badge-pro-indicator">PRO</span>
           <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
             onclick="globalHandleLocationBadgeClick(event, this)"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
@@ -1254,6 +1377,16 @@
             style="background: #4a5568;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
             <span class="status-badge-icon" aria-hidden="true">📡</span>
             <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
+          </div>
+          <!-- Notification bell badge — gated on Pro tier, shows count of recent browser notifications.
+               Clicking opens the notification center panel with full history + dismiss controls. -->
+          <div id="status-badge-notifications" class="has-tooltip status-badge" role="button" tabindex="0"
+            onclick="globalOpenNotificationCenter()"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenNotificationCenter();}"
+            style="background: #4a5568; display: none;" aria-label="Notifications" data-i18n-aria-label="dashboard.statusBadge.notifications">
+            <span class="status-badge-icon" aria-hidden="true">🔔</span>
+            <span id="notification-count-badge" class="notification-count-badge" style="display: none;">0</span>
+            <div class="custom-tooltip" data-i18n="dashboard.tooltip.notifications" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Notification preferences</div>
           </div>
         </div>
 
@@ -1495,10 +1628,6 @@
             <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="db-action-btn db-action-btn-primary hidden" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
               ▶️ <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
             </button>
-            <button id="btn-new-trip" onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary">
-              🆕 <span data-i18n="dashboard.newTrip"><b>NEW TRIP</b></span>
-              <span id="new-trip-warning-badge" style="background: #ef4444; color: #fff; font-size: 11px; width: 18px; height: 18px; display: none; align-items: center; justify-content: center; border-radius: 50%; animation: pulse-gps 1.5s infinite; font-weight: bold; margin-left: 6px;">⚠️</span>
-            </button>
             <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-action-btn db-action-btn-secondary">
               📜 <span data-i18n="dashboard.history"><b>HISTORY</b></span>
               <span id="history-count-badge" style="background: #ef4444; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; margin-left: auto;">0</span>
@@ -1514,28 +1643,13 @@
           <!-- Populated dynamically by JS -->
         </div>
 
-        <!-- Recent Activities Card -->
-        <div class="db-card-premium">
+        <!-- Recent Activities Card (hidden when empty) -->
+        <div id="dashboard-recent-activities-card" class="db-card-premium hidden">
           <div class="db-card-header">
             <h3 class="db-card-title">Recent Activities</h3>
             <span style="font-size: 14px;">⏱️</span>
           </div>
-          <div class="db-activity-list">
-            <div class="db-activity-item">
-              <div class="db-activity-thumb">🥾</div>
-              <div class="db-activity-details">
-                <div class="db-activity-title">Trailhead departure logged</div>
-                <div class="db-activity-meta">Today, 8:40 AM</div>
-              </div>
-            </div>
-            <div class="db-activity-item">
-              <div class="db-activity-thumb">🏕️</div>
-              <div class="db-activity-details">
-                <div class="db-activity-title">Camp 1 site established</div>
-                <div class="db-activity-meta">Yesterday, 4:15 PM</div>
-              </div>
-            </div>
-          </div>
+          <div id="dashboard-recent-activities-list" class="db-activity-list"></div>
         </div>
       </div>
       
@@ -1607,13 +1721,305 @@
       var el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !hasActiveTrip);
     });
+    // Refresh recent activities — they depend on trip + journal state.
+    if (typeof window.globalRefreshDashboardRecentActivities === 'function') {
+      window.globalRefreshDashboardRecentActivities();
+    }
   };
+
+  /* Recent Activities card: reads past trip logs + the current active trip
+     to build a list of recent activity entries. Hidden when there are none.
+     Called from globalUpdateDashboardTripWidgets + after journal saves. */
+  window.globalRefreshDashboardRecentActivities = function() {
+    var card = document.getElementById('dashboard-recent-activities-card');
+    var list = document.getElementById('dashboard-recent-activities-list');
+    if (!card || !list) return;
+
+    var entries = [];
+
+    // 1. Active trip (if any) — show it as a recent activity entry.
+    if (typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted) {
+      var r = lastApiResult;
+      var activity = r.activity || '';
+      var location = r.locationName || '';
+      if (activity || location) {
+        entries.push({
+          icon: '🥾',
+          title: activity ? ('Trip: ' + activity) : 'Active trip',
+          meta: location ? ('\uD83D\uDCCD ' + location) : '',
+          date: r.missionWindow && r.missionWindow.start ? new Date(r.missionWindow.start) : null
+        });
+      }
+    }
+
+    // 2. Past trip logs (from localStorage cache populated by PastTripLogs).
+    try {
+      var pastLogsRaw = localStorage.getItem('trip_dialed_pastLogs_cache');
+      if (pastLogsRaw) {
+        var pastLogs = JSON.parse(pastLogsRaw);
+        if (Array.isArray(pastLogs)) {
+          pastLogs.slice(0, 3).forEach(function(log) {
+            var metaParts = [];
+            if (log.locationName) metaParts.push('\uD83D\uDCCD ' + log.locationName);
+            if (log.distance) metaParts.push(log.distance + ' km');
+            entries.push({
+              icon: '\uD83C\uDFD5\uFE0F',
+              title: log.activity || 'Past trip',
+              meta: metaParts.join(' \u00B7 ') || '',
+              date: log.completedAt ? new Date(log.completedAt) : null
+            });
+          });
+        }
+      }
+    } catch(e) { /* best-effort */ }
+
+    // 3. Completed mission (archived in lastApiResult with isMissionCompleted=true).
+    if (typeof lastApiResult !== 'undefined' && lastApiResult && window.isMissionCompleted) {
+      var cr = lastApiResult;
+      if (cr.activity) {
+        entries.push({
+          icon: '\uD83C\uDFC6',
+          title: 'Completed: ' + cr.activity,
+          meta: cr.locationName ? ('\uD83D\uDCCD ' + cr.locationName) : '',
+          date: cr.missionWindow && cr.missionWindow.end ? new Date(cr.missionWindow.end) : null
+        });
+      }
+    }
+
+    if (entries.length === 0) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    // Sort by date descending (most recent first), nulls at the end.
+    entries.sort(function(a, b) {
+      if (!a.date && !b.date) return 0;
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return b.date - a.date;
+    });
+
+    // Take at most 3 entries.
+    entries = entries.slice(0, 3);
+
+    var html = '';
+    entries.forEach(function(e) {
+      var timeLabel = '';
+      if (e.date) {
+        try {
+          var now = new Date();
+          var diff = now - e.date;
+          if (diff < 24 * 60 * 60 * 1000) {
+            timeLabel = 'Today, ' + e.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          } else if (diff < 48 * 60 * 60 * 1000) {
+            timeLabel = 'Yesterday, ' + e.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          } else {
+            timeLabel = e.date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+          }
+        } catch(ex) { /* fall through */ }
+      }
+      html +=
+        '<div class="db-activity-item">' +
+          '<div class="db-activity-thumb">' + (e.icon || '\u2022') + '</div>' +
+          '<div class="db-activity-details">' +
+            '<div class="db-activity-title">' + (e.title || '') + '</div>' +
+            '<div class="db-activity-meta">' + (timeLabel + (e.meta ? ' \u00B7 ' + e.meta : '')) + '</div>' +
+          '</div>' +
+        '</div>';
+    });
+
+    list.innerHTML = html;
+    card.classList.remove('hidden');
+  };
+
+  /* Single Source of Truth for Basic/Pro Tier Status in Sidebar UI.
+     Plugin entries are added dynamically from the canonical plugin catalog
+     (window.globalGetAllPlugins) based on the hasSidebarMode flag. */
+  window.SIDEBAR_TIER_CONFIG = [
+    { selector: '#sidebar-overview', tier: 'basic' },
+    { selector: '#sidebar-trips', tier: 'basic' },
+    { selector: '#sidebar-gear', tier: 'basic' },
+    { selector: '#sidebar-routes', tier: 'basic' },
+    { selector: '#sidebar-crew', tier: 'basic' },
+    { selector: '#sidebar-preferences', tier: 'basic' },
+    { selector: '#dashboard-saved-locations-card', tier: 'basic' },
+    { selector: '#dashboard-plugins-card', tier: 'pro' },
+    { selector: '[data-pref-sub="sec-preferences"]', tier: 'basic', isSub: true },
+    { selector: '[data-pref-sub="sec-plugins"]', tier: 'pro', isSub: true },
+    { selector: '[data-pref-sub="sec-apikeys"]', tier: 'basic', isSub: true },
+    { selector: '[data-pref-sub="sec-notifications"]', tier: 'pro', isSub: true },
+    { selector: '[data-pref-sub="sec-inspiration"]', tier: 'pro', isSub: true },
+    { selector: '[data-pref-sub="sec-support"]', tier: 'basic', isSub: true },
+    { selector: '[data-pref-sub="sec-network"]', tier: 'basic', isSub: true }
+  ];
+
+  /* Action handlers for sidebar plugin items, keyed by plugin id.
+     Keeps the plugin catalog declarative while avoiding eval().
+     NOTE: any new plugin with hasSidebarMode must also add an entry here. */
+  var SIDEBAR_PLUGIN_ACTIONS = {
+    statusBar: function() { window.globalOpenPreferencesInline('plugins'); }
+  };
+
+  /* Render plugin sidebar items from the canonical plugin catalog.
+     Only plugins with hasSidebarMode: true get a sidebar entry.
+     Uses addEventListener and guards against duplicate registration. */
+  function renderPluginSidebarItems(attempt) {
+    attempt = attempt || 0;
+    if (window.__sidebarPluginItemsRendered) return;
+
+    if (typeof window.globalGetAllPlugins !== 'function') {
+      // Plugin catalog hasn't loaded yet; retry shortly. The catalog is
+      // defined in src/components/PluginsManager.html, which is included
+      // later in the shell than this dashboard fragment.
+      if (attempt < 60) {
+        setTimeout(function() { renderPluginSidebarItems(attempt + 1); }, 50);
+      } else {
+        console.warn('[SidebarPlugins] Plugin catalog did not become available; skipping dynamic sidebar items.');
+      }
+      return;
+    }
+
+    var allPlugins = window.globalGetAllPlugins();
+    var plugins = allPlugins.filter(function(p) {
+      return p.hasSidebarMode;
+    });
+
+    // If the catalog is empty, it may not have initialized yet. Retry a
+    // few times before giving up so we don't render nothing permanently.
+    if (allPlugins.length === 0 && attempt < 60) {
+      setTimeout(function() { renderPluginSidebarItems(attempt + 1); }, 50);
+      return;
+    }
+
+    window.__sidebarPluginItemsRendered = true;
+
+    plugins.forEach(function(plugin) {
+      var containerId = plugin.sidebarSection === 'footer' ? 'sidebar-dynamic-plugins-footer' : 'sidebar-dynamic-plugins-overview';
+      var container = document.getElementById(containerId);
+      if (!container) return;
+      var el = document.createElement('div');
+      el.id = 'sidebar-plugin-' + plugin.id;
+      el.className = 'db-sidebar-nav-item';
+      el.innerHTML = '<span class="db-sidebar-nav-item-icon">' + (plugin.icon || '') + '</span> ' + (plugin.label || plugin.id);
+      var actionFn = SIDEBAR_PLUGIN_ACTIONS[plugin.id];
+      if (actionFn) {
+        el.addEventListener('click', actionFn);
+      }
+      container.appendChild(el);
+      // Register tier for badge rendering
+      window.SIDEBAR_TIER_CONFIG.push({
+        selector: '#' + el.id,
+        tier: plugin.tier || 'basic'
+      });
+    });
+  }
+
+  /* Dynamically inject tier badges into the sidebar based on the SOT.
+     Badges are only visible while the welcome wizard is active (controlled
+     by the .welcome-active-mode class on #dashboard). */
+  function renderSidebarTierBadges() {
+    window.SIDEBAR_TIER_CONFIG.forEach(function(item) {
+      var el = document.querySelector(item.selector);
+      if (!el) return;
+      var badgeClass = item.isSub
+        ? 'pref-sub-tier-badge ' + (item.tier === 'pro' ? 'pref-sub-pro-badge' : 'pref-sub-basic-badge')
+        : 'tier-badge ' + (item.tier === 'pro' ? 'tier-badge-pro' : 'tier-badge-basic');
+      var badgeText = item.tier === 'pro' ? (item.isSub ? 'PRO' : 'Pro') : (item.isSub ? 'BASIC' : 'Basic');
+      var badge = document.createElement('span');
+      badge.className = badgeClass;
+      badge.textContent = badgeText;
+      el.appendChild(badge);
+    });
+  }
+
+  /* Show or hide sidebar plugin items based on their plugin_* localStorage
+     flags. Called from PluginsManager.html's globalApplyPlugins after each
+     preference save so the sidebar stays in sync with toggles. */
+  window.globalUpdateSidebarPluginVisibility = function() {
+    var plugins = (typeof window.globalGetAllPlugins === 'function' ? window.globalGetAllPlugins() : []).filter(function(p) {
+      return p.hasSidebarMode;
+    });
+    plugins.forEach(function(plugin) {
+      var el = document.getElementById('sidebar-plugin-' + plugin.id);
+      if (!el) return;
+      var enabled = localStorage.getItem('plugin_' + plugin.id) !== 'false';
+      el.style.display = enabled ? '' : 'none';
+    });
+  };
+
+  function initSidebarPluginsAndBadges() {
+    renderPluginSidebarItems();
+    renderSidebarTierBadges();
+    updateNotificationBadge();
+    // Populate the Recent Activities card on initial paint.
+    if (typeof window.globalRefreshDashboardRecentActivities === 'function') {
+      window.globalRefreshDashboardRecentActivities();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSidebarPluginsAndBadges);
+  } else {
+    initSidebarPluginsAndBadges();
+  }
+
+  /* Notification bell badge: counts fresh browser notification dedup memos
+     (notif_dedup_* keys in localStorage) and updates the counter on the
+     bell icon in the dashboard header. Gated on Pro tier — the bell is
+     hidden for Basic users since all notification types require Pro.
+     Called on DOM load + after every globalApplyPlugins so the badge
+     stays in sync when the user toggles notification preferences. */
+  window.updateNotificationBadge = function() {
+    var bell = document.getElementById('status-badge-notifications');
+    if (!bell) return;
+
+    // Gate: only show for Pro users (all notification types require Pro).
+    var isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
+    if (!isPro) {
+      bell.style.display = 'none';
+      return;
+    }
+
+    var count = 0;
+    var now = Date.now();
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key || key.indexOf('notif_dedup_') !== 0) continue;
+        var raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          var parsed = JSON.parse(raw);
+          if (parsed && (parsed.expires === 0 || (typeof parsed.expires === 'number' && parsed.expires > now))) {
+            count++;
+          }
+        } catch(e) { /* skip malformed entries */ }
+      }
+    } catch(e) { /* localStorage may be unreachable */ }
+
+    var badge = document.getElementById('notification-count-badge');
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.style.display = '';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    bell.style.display = '';
+  };
+  var updateNotificationBadge = window.updateNotificationBadge;
 
   /* Sync disabled state of dashboard chrome while the welcome flow is active.
      Grays out and disables pointer events on status badges, user profile,
      and sidebar options so the user can't navigate away from the welcome wizard. */
   window.globalUpdateWelcomeDisabledState = function() {
     var isWelcome = !!window.isWelcomeActive;
+
+    var dashboard = document.getElementById('dashboard');
+    if (dashboard) {
+      dashboard.classList.toggle('welcome-active-mode', isWelcome);
+    }
 
     // Hide the API warnings banner while the welcome wizard is active.
     var apiWarnings = document.getElementById('dashboard-api-warnings');
@@ -1633,6 +2039,7 @@
     var selectors = [
       '#dashboard-status-badges .status-badge',
       '#user-info-display',
+      '#header-new-trip-btn',
       '#db-sidebar-nav-overview .db-sidebar-nav-item',
       '#db-sidebar-nav-setup .db-sidebar-nav-item',
       '#db-sidebar-nav-trip .db-sidebar-nav-item',
@@ -1678,6 +2085,25 @@
         }
       }
     });
+
+    // Also sync the header NEW TRIP warning badge visibility.
+    var headerWarning = document.getElementById('header-new-trip-warning-badge');
+    if (headerWarning) {
+      // When welcome is active, hide the warning badge since the button is disabled.
+      // When welcome ends, restore it based on whatever state it was in.
+      if (isWelcome) {
+        if (!headerWarning.hasAttribute('data-original-display')) {
+          headerWarning.setAttribute('data-original-display', headerWarning.style.display);
+        }
+        headerWarning.style.display = 'none';
+      } else {
+        var orig = headerWarning.getAttribute('data-original-display');
+        if (orig !== null && orig !== 'none') {
+          headerWarning.style.display = orig;
+        }
+        headerWarning.removeAttribute('data-original-display');
+      }
+    }
   };
 
   /* Centralized setter for the welcome-active flag. Updates the flag and

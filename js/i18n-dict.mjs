@@ -104,6 +104,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.subtitle.basic': '{count} enabled • {proCount} Pro-only',
     'onboarding.presetInfo.section.enabled': 'Enabled',
     'onboarding.presetInfo.section.proOnly': 'Pro Only — upgrade to unlock',
+    'onboarding.presetInfo.seeDetails': 'See details',
+    'onboarding.presetInfo.hideDetails': 'Hide details',
+    'onboarding.presetInfo.toggleAriaLabel': 'See details for this workspace preset',
     // Phase 53d: the 19 keys below are the pre-existing static-HTML
     // onboarding strings that were forward-compat only before the
     // textContent walker landed. They're needed for the welcome dialog,
@@ -151,8 +154,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // identical to its English counterpart string-wise — different
     // translation would confuse users who relocale mid-session).
     'common.close': 'Close',
-    'onboarding.presetInfo.button.title': 'See all plugins in this preset',
-    'onboarding.presetInfo.button.ariaLabel': 'See all plugins in this preset',
     // Phase 54: locale.* keys for the floating language badge in the
     // .floating-support-cluster. Mirror the canonical strings in
     // src/auth/Login.html's locale dict (same keys, same en/es flip
@@ -195,10 +196,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // dashboard.tooltip.checkingConnection pattern.
     'dashboard.tooltip.dataStatus': 'Network status',
     'dashboard.statusBadge.data': 'Network status',
+    'dashboard.statusBadge.notifications': 'Notifications',
+    'dashboard.tooltip.notifications': 'Notification preferences',
     'dashboard.tooltip.newTrip': 'Begin a new adventure plan.',
     'dashboard.tooltip.history': 'View and manage your past trip logs.',
     'dashboard.tooltip.favourites': 'Browse your saved destinations.',
     'dashboard.tooltip.plugins': 'Toggle workspace modules.',
+    'preferences.tier.switchedToBasic': 'Switched to 👤 Basic mode.',
+    'preferences.tier.switchedToPro': 'Switched to ⭐ Pro mode.',
     // Phase 104 PR-N — geolocation prompt for home location. 12 new keys
     // (confirmation dialog + 5 toast variants + the tooltip update above).
     // Calibrated against the existing dashboard.* en voice (imperative,
@@ -222,9 +227,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'sponsorSlideshow.pill': 'SPONSORED',
     'sponsorSlideshow.featured': 'FEATURED',
     'sponsorSlideshow.cta': 'Shop Now',
+    'sponsorSlideshow.pin': 'Pin — lock position and size',
+    'sponsorSlideshow.unpin': 'Unpin — allow dragging',
     'sponsorSlideshow.empty': 'No active sponsors yet.',
     'sponsorSlideshow.prev': 'Previous slide',
     'sponsorSlideshow.next': 'Next slide',
+    // Phase 107 PR-N: shared FloatingWidget component (src/components/FloatingWidget.html).
+    // Generic pin/unpin tooltip strings — reusable by any floating widget
+    // that includes FloatingWidget. Mirrored in the `es` block below.
+    'floatingWidget.pin': 'Pin — lock position and size',
+    'floatingWidget.unpin': 'Unpin — allow dragging',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -278,6 +290,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.subtitle.basic': '{count} habilitados • {proCount} solo Pro',
     'onboarding.presetInfo.section.enabled': 'Habilitados',
     'onboarding.presetInfo.section.proOnly': 'Solo Pro — actualice para desbloquear',
+    'onboarding.presetInfo.seeDetails': 'Ver detalles',
+    'onboarding.presetInfo.hideDetails': 'Ocultar detalles',
+    'onboarding.presetInfo.toggleAriaLabel': 'Ver detalles de este espacio de trabajo',
     // Phase 53d Spanish translations for the 19 onboarding keys
     // above. Calibrated against the existing `dashboard.*` es style +
     // the earlier Phase 53 catalog. Native-speaker signoff is the
@@ -308,8 +323,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // the "?" button title and aria-label share an identical Spanish
     // string by design (see en comment).
     'common.close': 'Cerrar',
-    'onboarding.presetInfo.button.title': 'Ver todos los plugins de este perfil',
-    'onboarding.presetInfo.button.ariaLabel': 'Ver todos los plugins de este perfil',
     // Spanish translations for the 3 locale.* keys above: same
     // canonical flip pattern as src/auth/Login.html (current=Español,
     // target=English, switch=Cambiar idioma).
@@ -340,10 +353,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // src/views/Landing.html's "Elige tu" voice from Phase 53).
     'dashboard.tooltip.dataStatus': 'Estado de la red',
     'dashboard.statusBadge.data': 'Estado de la red',
+    'dashboard.statusBadge.notifications': 'Notificaciones',
+    'dashboard.tooltip.notifications': 'Preferencias de notificaciones',
     'dashboard.tooltip.newTrip': 'Empieza un nuevo plan de aventura.',
     'dashboard.tooltip.history': 'Ver y gestionar tus registros de viajes.',
     'dashboard.tooltip.favourites': 'Explora tus destinos guardados.',
     'dashboard.tooltip.plugins': 'Alternar módulos del espacio de trabajo.',
+    'preferences.tier.switchedToBasic': 'Cambiado a modo 👤 Basic.',
+    'preferences.tier.switchedToPro': 'Cambiado a modo ⭐ Pro.',
     // Spanish translations of the 12 Phase 104 PR-N keys above.
     // Calibrated against the existing dashboard.* es voice (informal tú,
     // same formal \u00bf\u00bf construction used in the auth pages' i18n helper).
@@ -366,9 +383,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'sponsorSlideshow.pill': 'PATROCINADO',
     'sponsorSlideshow.featured': 'DESTACADO',
     'sponsorSlideshow.cta': 'Comprar ahora',
+    'sponsorSlideshow.pin': 'Anclar — bloquear posición y tamaño',
+    'sponsorSlideshow.unpin': 'Desanclar — permitir arrastrar',
     'sponsorSlideshow.empty': 'A\u00fan no hay patrocinadores activos.',
     'sponsorSlideshow.prev': 'Diapositiva anterior',
     'sponsorSlideshow.next': 'Diapositiva siguiente',
+    // Phase 107 PR-N: Spanish translations for the 2 floatingWidget
+    // keys above. Calibrated against the existing sponsorSlideshow.*
+    // es voice (informal tú, brief).
+    'floatingWidget.pin': 'Anclar — bloquear posición y tamaño',
+    'floatingWidget.unpin': 'Desanclar — permitir arrastrar',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;
