@@ -2722,16 +2722,15 @@
         if (opts.id === 'smc-onboarding-welcome') {
           window.isWelcomeActive = true;
           if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
-          setTimeout(() => {
-            const okBtn = container.querySelector('#first-run-ok-btn');
-            if (okBtn) {
-              okBtn.addEventListener('click', function() {
-                window.isWelcomeActive = false;
-                if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
-                console.log('> [FIRST_RUN] Welcome inline completed. Welcome guard disabled.');
-              }, { capture: true });
+          
+          container.addEventListener('click', function(e) {
+            const target = e.target.closest('#first-run-ok-btn, #welcome-back-ok-btn, #begin-setup-btn');
+            if (target) {
+              window.isWelcomeActive = false;
+              if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
+              console.log(`> [FIRST_RUN] Welcome inline completed via click on #${target.id}. Welcome guard disabled.`);
             }
-          }, 100);
+          }, { capture: true });
         }
 
         if (typeof window.globalReapplyI18n === 'function') {
