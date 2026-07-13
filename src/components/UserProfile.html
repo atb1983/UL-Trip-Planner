@@ -60,8 +60,16 @@ async function globalOpenProfileModal() {
     ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #0f1225; line-height: 1; z-index: 3;">DEV</span>`
     : '';
 
+  // Phase 108 PR-N: render the user profile as an inline panel inside
+  // the onboarding dashboard surface (rather than a floating modal
+  // with a dark overlay backdrop). The visual chrome (gradient bg,
+  // border-radius, border, backdrop-blur, box-shadow) is now provided
+  // by the .shared-modal-overlay.panel CSS in src/styles/Styles.html
+  // so it blends with the dashboard cards. We keep only the inner
+  // padding + text-color here so the content sits 24px inside the
+  // panel card without competing with the panel chrome.
   const profileHtml = `
-    <div style="padding: 24px; color: #fff; background: linear-gradient(135deg, rgba(26, 31, 53, 0.7) 0%, rgba(15, 18, 37, 0.9) 100%); border-radius: 16px; border: 1px solid rgba(6, 182, 212, 0.25); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);">
+    <div style="padding: 24px; color: #fff;">
       <!-- Header -->
       <div style="display: flex; align-items: center; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid rgba(6,182,212,0.15); margin-bottom: 16px;">
         <div id="profile-user-avatar" style="width: 58px; height: 58px; border-radius: 50%; background-image: url('${imgUrl}'); background-size: cover; background-position: center; flex-shrink: 0; position: relative; box-shadow: 0 0 0 2px rgba(6,182,212,0.4), 0 4px 15px rgba(6,182,212,0.3);">
@@ -144,7 +152,18 @@ async function globalOpenProfileModal() {
              pattern so the back-stack lands cleanly. Class composition
              mirrors the row above (12px font, 7px gap, 8px radius) so
              the section reads uniformly. -->
-        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenNetworkStatsModal && globalOpenNetworkStatsModal(), 100);"
+        <!-- Phase 108 PR-N: stack the NetworkStats modal ON TOP of
+             the user-profile panel rather than close-then-open, so
+             the panel stays mounted as the background under the
+             temporary overlay. The close-then-open pattern was
+             needed back when user-profile was a fixed-position
+             modal with an overlay backdrop (close = restore page);
+             now that it's an in-flow panel, closing causes a jarring
+             layout shift. Stack-instead preserves the panel context
+             (the user can clearly return to it via the
+             shared-modal-stack's automatic N/M back-button affordance
+             rendered inside the modal's header). -->
+        <button onclick="setTimeout(() => globalOpenNetworkStatsModal && globalOpenNetworkStatsModal(), 100);"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.14); color: #2ecc71; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
           onmouseover="this.style.background='rgba(46,204,113,0.13)'"
           onmouseout="this.style.background='rgba(46,204,113,0.06)'">
@@ -153,7 +172,14 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalLogout(), 100);"
+        <!-- Phase 108 PR-N: same stack-instead pattern as NetworkStats
+             above. globalLogout triggers a /login.html redirect so
+             the page is leaving anyway, but we drop the explicit
+             close-then-open micro-task hop to keep the user-profile
+             panel's closing semantics consistent with the rest of
+             this row (and to avoid the layout-shift flash the panel
+             would briefly show during the close-then-redirect race). -->
+        <button onclick="setTimeout(() => globalLogout(), 100);"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;"
           onmouseover="this.style.filter='brightness(0.88)'"
           onmouseout="this.style.filter='brightness(1)'">
@@ -177,11 +203,37 @@ async function globalOpenProfileModal() {
          which sub-dialog is open and closes it via globalCloseSharedModal. -->
   `;
 
+  // Phase 108 PR-N: mountNode resolution. The panel needs to mount
+  // INSIDE the dashboard surface (not topDoc.body, which would dump
+  // it at the bottom of the page outside the onboarding chrome).
+  // We resolve progressively: #dashboard (Onboarding_Home — the
+  // onboarding wizard's wrapping chrome) → #main-content-wrapper
+  // (the index-shell page wrapper, exists everywhere) → document.body
+  // (last-resort fallback for any future dialog-only context). The
+  // progressive fallback means callers from Preferences.html,
+  // Landing.html, etc. also work without per-call edits.
+  const _resolveProfileMountNode = () => {
+    try {
+      var d = (typeof document !== 'undefined') ? document : null;
+      if (!d) return null;
+      return d.getElementById('dashboard') ||
+             d.getElementById('main-content-wrapper') ||
+             d.body;
+    } catch (_) { return null; }
+  };
+
   globalShowSharedModal({
       id: 'smc-user-profile',
       icon: '👥',
       title: 'USER PROFILE',
-      bodyHtml: profileHtml
+      bodyHtml: profileHtml,
+      // Phase 108 PR-N: opts.panel makes the chassis render as an
+      // inline panel — no fixed backdrop, no slide-in animation,
+      // no X close button. Programmatic globalCloseSharedModal still
+      // works so the 3 sub-dialogs (password / feedback / delete)
+      // continue to stack on top with their free back-button affordance.
+      panel: true,
+      mountNode: _resolveProfileMountNode()
     });
 
   // Re-apply the PRO pill after the modal is shown. globalUpdateUserAvatar()

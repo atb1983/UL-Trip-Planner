@@ -68,9 +68,68 @@ async function handleFirstRun() {
     }
   }
 
-  if (!hasServerData) {
-    console.log("> [FIRST_RUN] MongoDB has no gear data. Clearing local cache and showing welcome dialog.");
-    localStorage.removeItem('has_seen_welcome_message');
+  // Phase 110 PR-N: AUTH + COMPLETION GATE.
+  // Two conditions short-circuit the welcome dialog:
+  //   (a) `hasServerData` — the user has imported gear onto the server
+  //       before, which is the practical proof they've onboarded.
+  //   (b) `hasCompletedWelcome` — localStorage.has_seen_welcome_message === 'true'
+  //       (the OK-button click in Onboarding_Welcome.html sets this).
+  //       This flag is now STICKY across boots — the previous
+  //       localStorage.removeItem('has_seen_welcome_message') line on
+  //       the !hasServerData branch was the smoking gun that defeated
+  //       persistence: every page load would re-strip the flag and
+  //       re-show the welcome, even after the user had completed the
+  //       wizard. Closing that gap was the user-reported bug.
+  // A third condition gates anonymously-deep-linked users (shouldn't
+  // happen in practice since the dashboard is auth-gated, but
+  // defensive — the new td_signed_in_once flag is set by
+  // src/auth/Login.html after a successful sign-in, and the explicit
+  // check makes the auth → welcome contract auditable).
+  let hasCompletedWelcome = false;
+  let signedInOnce = false;
+  try {
+    hasCompletedWelcome = localStorage.getItem('has_seen_welcome_message') === 'true';
+    signedInOnce = localStorage.getItem('td_signed_in_once') === 'true';
+  } catch (e) { /* localStorage may be unavailable */ }
+
+  // Make the welcome-completion flag sticky across all boot paths
+  // (preserves the existing contract that any completed welcome sticks
+  // even if upstream code reintroduces removeItem later — a small
+  // belt-and-braces guard so future regressions are loud).
+  try { localStorage.setItem('has_seen_welcome_message', 'true'); } catch (e) {}
+
+  // Reusable helper: hide the boot loader once a branch decides not to
+  // show the welcome dialog. Centralised so the three skip branches
+  // below share the same hide logic and don't drift.
+  const hideLoaderOnce = () => {
+    if (typeof window.globalHideLoader === 'function') {
+      window.globalHideLoader({ skipMinDelay: true });
+    } else {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('hidden');
+    }
+  };
+
+  if (hasServerData) {
+    // (a) has data → onboarded → preserve preferences, skip welcome.
+    console.log("> [FIRST_RUN] MongoDB has gear data, preserving preferences.");
+    hideLoaderOnce();
+  } else if (hasCompletedWelcome) {
+    // (b) completed welcome previously → never re-show (Phase 110 PR-N
+    // smoking-gun fix — see the docblock above for the full rationale).
+    console.log("> [FIRST_RUN] User has previously completed welcome, skipping dialog.");
+    hideLoaderOnce();
+  } else if (!signedInOnce) {
+    // (c) defensive: no sign-in record → don't show welcome (shouldn't
+    // normally happen since the dashboard is auth-gated, but the
+    // explicit check makes the auth→welcome contract auditable).
+    console.log("> [FIRST_RUN] No sign-in record found, skipping welcome dialog.");
+    hideLoaderOnce();
+  } else {
+    // First sign-in (or refreshed mid-onboarding) → show the 4-step
+    // wizard. NOTE: do NOT removeItem('has_seen_welcome_message') here
+    // — that was the Phase 110 PR-N smoking-gun bug fix.
+    console.log("> [FIRST_RUN] Showing welcome dialog (fresh sign-in).");
     localStorage.removeItem('sampleDataImported');
     try {
       if (typeof window.GearDataImporter !== 'undefined') {
@@ -79,24 +138,10 @@ async function handleFirstRun() {
     } catch (e) {
       console.warn("Error clearing cached data:", e);
     }
-    if (typeof window.globalHideLoader === 'function') {
-      window.globalHideLoader({ skipMinDelay: true });
-    } else {
-      const loader = document.getElementById('loader');
-      if (loader) loader.classList.add('hidden');
-    }
+    hideLoaderOnce();
     // Cross-file: opens the 4-step onboarding wizard via the
     // shared-modal system (stable id: smc-onboarding-welcome).
     window.showImportSampleDataDialog();
-  } else {
-    localStorage.setItem('has_seen_welcome_message', 'true');
-    console.log("> [FIRST_RUN] User has existing gear data on MongoDB, preserving preferences.");
-    if (typeof window.globalHideLoader === 'function') {
-      window.globalHideLoader({ skipMinDelay: true });
-    } else {
-      const loader = document.getElementById('loader');
-      if (loader) loader.classList.add('hidden');
-    }
   }
   localStorage.removeItem('show_dashboard_on_load');
 

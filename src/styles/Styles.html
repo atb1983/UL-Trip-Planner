@@ -2346,6 +2346,111 @@ select option {
       border-color: rgba(162, 155, 254, 0.5);
     }
 
+    /* ═══════════ SHARED MODAL PANEL VARIANT (Phase 108 PR-N) ═══════════
+       Stripped-down inline-panel variant of the shared-modal chassis
+       for callers that need an in-flow surface (no fixed-overlay
+       backdrop, no slide-in animation, no X close button). Used by
+       src/components/UserProfile.html to render the user profile as
+       an inner onboarding surface that visually integrates with the
+       dashboard cards — replacing the legacy modal-with-overlay UX.
+
+       Mount contract (paired with the .panel changes in
+       js/shared-modal/core.mjs):
+       • Caller MUST pass `opts.mountNode` to globalShowSharedModal
+         when opts.panel:true. The JS falls back to topDoc.body but
+         the panel would then render outside the intended dashboard
+         surface (the fix was a Phase 108 PR-N sub-thread).
+       • Caller MUST NOT pair panel:true with fullscreen or
+         with an explicit close button — the panel uses the
+         onboarding-style chrome below + has no X (the noClose
+         derivation is a free side-effect of panel:true).
+       • FocusTrap + autofocus are GATED OFF at the JS level so
+         keyboard users retain nav access to the dashboard chrome
+         visible behind the panel (the standard tab order survives).
+
+       Visual contract (values derived from the existing .dashboard
+       tokens in src/onboarding/Onboarding_Home.html so the panel
+       reads as part of the same onboarding surface):
+       • Overlay: position relative (in-flow), background transparent
+         (no dark backdrop), padding 0 (hugs container), opacity 1
+         (no fade animation), z-index auto (stacks via DOM order),
+         pointer-events normal (interactable like a section).
+         Uses !important to win the cascade against the default
+         .shared-modal-overlay rules which set position:fixed etc.
+       • Card: onboarding-style 145deg gradient + 16px radius +
+         cyan-tinted border + soft 30px shadow — visually reads as a
+         dashboard card. Drops the modal's max-width + slide-in
+         animation so the panel fills its mount container naturally.
+       • Body padding: 0 — the inner bodyHtml provides its own
+         padding so the panel surface is the panel-chrome background.
+       • smc-header: hidden — panels don't use the modal header
+         (icon + title + actions row). The bodyHtml owns the header
+         UX (the user-profile uses its own h2 + avatar header).
+       • Z-index inline: the JS-side `overlay.style.zIndex = 'auto'`
+         in globalShowSharedModal wins over this CSS rule. Belt-
+         and-suspenders is intentional: if the JS branch is missed
+         in a future refactor, the CSS still keeps the panel in flow.
+
+       Mirrors verbatim in public/src/styles/Styles.html at build
+       time (vite.config.mjs's staticFilesPlugin re-mirrors this
+       file to public/, and a `npm run build:legacy` invocation is
+       sufficient to keep them in sync).
+
+       Re-audit gate: any new caller that wants panel:true MUST
+       pass `opts.mountNode` (don't rely on topDoc.body default)
+       AND MUST NOT pair with opts.fullscreen (the chassis class
+       composition picks panel or fullscreen, not both). Future
+       per-panel CSS overrides belong BELOW this block, scoped
+       via the dialog's id (e.g. `#smc-X-user-profile .smc-header`
+       overrides are valid per-instance styling, mirroring the
+       Phase 51 PR-N11 precedent at `.shared-modal-overlay#smc-
+       crew-quick-editor .shared-modal-card`). */
+    .shared-modal-overlay.panel {
+      position: relative !important;
+      display: block !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      align-items: stretch !important;
+      justify-content: stretch !important;
+      opacity: 1 !important;
+      transition: none !important;
+      z-index: auto !important;
+      pointer-events: auto !important;
+      width: auto !important;
+      height: auto !important;
+      top: auto !important;
+      left: auto !important;
+      animation: none !important;
+    }
+    .shared-modal-overlay.panel .shared-modal-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.7) 0%, rgba(8, 12, 24, 0.9) 100%) !important;
+      border: 1px solid rgba(6, 182, 212, 0.2) !important;
+      border-radius: 16px !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+      max-width: 100% !important;
+      max-height: none !important;
+      width: auto !important;
+      height: auto !important;
+      transform: none !important;
+      opacity: 1 !important;
+      transition: none !important;
+      animation: none !important;
+    }
+    .shared-modal-overlay.panel .smc-body {
+      padding: 0 !important;
+      overflow: visible !important;
+      max-height: none !important;
+    }
+    /* Phase 108 PR-N: panels don't carry the modal chrome (icon +
+       title row + actions). The bodyHtml owns its own header UX.
+       Hides the smc-header entirely so the panel surface starts
+       directly at the body content. */
+    .shared-modal-overlay.panel .smc-header {
+      display: none !important;
+    }
+
     .option-opt, .duration-opt {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.1);

@@ -1587,11 +1587,21 @@
     // (Landing, Login, Forgot, Reset) read `td_locale` via i18n.init()
     // on load, so persisting it here makes the whole site follow the
     // user's pick across page navigations and login sessions.
+    //
+    // Phase 110 PR-N: also preserve `td_signed_in_once` so the welcome
+    // dialog's auth gate (Onboarding_Handler.html::handleFirstRun) keeps
+    // its first-sign-in signal across successful sign-in cycles. Without
+    // this guard, the next login would re-fire the welcome dialog even
+    // though the user already completed the wizard on a previous
+    // session. (The user reported: "if the user completes the wizard
+    // we need to persist it and don't show it again.")
     function clearLocalStoragePreservingLocale() {
       try {
         const savedLocale = localStorage.getItem('td_locale');
+        const signedInOnce = localStorage.getItem('td_signed_in_once');
         localStorage.clear();
         if (savedLocale) localStorage.setItem('td_locale', savedLocale);
+        if (signedInOnce) localStorage.setItem('td_signed_in_once', signedInOnce);
       } catch (e) { /* localStorage may be unavailable */ }
     }
     // ── Generic auth action (login or register POST) ──────────────────────
@@ -1620,6 +1630,13 @@
             // Successful login — clear storage and redirect
             clearLocalStoragePreservingLocale();
             sessionStorage.clear();
+            // Phase 110 PR-N: mark this session as having signed in, so
+            // the welcome dialog's auth gate (handleFirstRun in
+            // Onboarding_Handler.html) knows the user has ever completed
+            // sign-in via this browser. The clearLocalStoragePreservingLocale
+            // wrapper above preserves any prior `td_signed_in_once` value
+            // across the wipe, so the flag survives future login cycles.
+            localStorage.setItem('td_signed_in_once', 'true');
             localStorage.setItem('show_dashboard_on_load', 'true');
             window.location.href = '/';
             return { ok: true, needsVerification: false };
@@ -1744,6 +1761,11 @@
       const btn = e.currentTarget;
       clearLocalStoragePreservingLocale();
       sessionStorage.clear();
+      // Phase 110 PR-N: persist the first-sign-in flag (matches the
+      // performAuthAction success branch — Google sign-in counts as a
+      // sign-in for the welcome dialog's auth gate, so the dashboard
+      // doesn't re-fire the welcome wizard on subsequent Google logins).
+      localStorage.setItem('td_signed_in_once', 'true');
       localStorage.setItem('show_dashboard_on_load', 'true');
       btn.classList.add('loading');
     }

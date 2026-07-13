@@ -187,6 +187,17 @@ function globalRenderSharedModal(opts) {
   const bodyHtml = opts.bodyHtml;
   const tour = opts.tour || null;
   const fullscreen = !!opts.fullscreen;
+  // Phase 108 PR-N: panel flag — render as an inline page panel
+  // (no fixed-overlay backdrop, no slide-in animation, in-flow
+  // canvas) so callers like src/components/UserProfile.html can
+  // integrate the dialog into the onboarding dashboard surface as
+  // an inner section rather than a floating modal. See the
+  // .shared-modal-overlay.panel CSS block in src/styles/Styles.html
+  // for the visual override. When panel:true, noClose is derived
+  // (X hidden, ESC gated) so the panel can only be dismissed
+  // programmatically via globalCloseSharedModal — preserving the
+  // sub-dialog stack semantics (Password → Back → user-profile).
+  const panel = !!opts.panel;
   // Phase 24 PR-N13: noClose flag — for modality-critical dialogs
   // (server error overlay, unclosable confirmations). Hides the X
   // close button, forces noBackdropClose, AND gates the ESC handler
@@ -194,7 +205,10 @@ function globalRenderSharedModal(opts) {
   // The user CANNOT dismiss the modal; they must use one of the
   // action buttons (Copy / Clear Cache / Reload / Report Bug).
   // Default false preserves the standard modal UX.
-  const noClose = !!opts.noClose;
+  // Phase 108 PR-N: panel:true implies noClose for the same reasons
+  // as the render path above — panels don't carry modal chrome so
+  // an X button is visual noise. Programmatic close still works.
+  const noClose = !!opts.noClose || panel;
   // Phase 51 PR-N12: fullscreen-toggle persistence. When the user
   // has the fullscreen toggle button AND hasn't explicitly set
   // `opts.initialFullscreen`, restore their last toggle choice
@@ -228,6 +242,7 @@ function globalRenderSharedModal(opts) {
   if (initialFullscreen && !fullscreen) {
     console.warn('[shared-modal] opts.initialFullscreen=true but opts.fullscreen=false — user has no UI to exit fullscreen. Pass fullscreen:true alongside.');
   }
+
   const dismissKey = (tour && tour.dismissKey) ? tour.dismissKey : ('smc-tour-dismissed-' + id);
   const tourText = (tour && tour.text) ? String(tour.text) : '';
   const tourAlreadyDismissed = (() => { try { return localStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } })();
@@ -266,7 +281,7 @@ function globalRenderSharedModal(opts) {
   // (10002), floating tooltips (99999), and any future webapp-modal z-index bump.
   // Inline (not CSS) so the contract survives stylesheet refactors.
   return `
-            <div id="${id}" class="${initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay'}" data-open="true" role="presentation" style="z-index: 100040;" title="API contract: z-index is derived from stack position at mount (100040 + stackIndex). Layering convention: 100040-100057 = shared-modal stack; 100060 = clothing-layout; 100070 = clothing-tooltip; 1000000 = loading-overlay.">
+            <div id="${id}" class="${panel ? 'shared-modal-overlay panel' : (initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay')}" data-open="true" role="presentation" style="z-index: 100040;" title="API contract: z-index is derived from stack position at mount (100040 + stackIndex). Layering convention: 100040-100057 = shared-modal stack; 100060 = clothing-layout; 100070 = clothing-tooltip; 1000000 = loading-overlay.">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
                       <div class="smc-header">
               <div class="smc-header-leading">
@@ -327,6 +342,23 @@ function globalShowSharedModal(opts) {
   if (!opts || !opts.id) throw new Error('globalShowSharedModal: opts.id required');
   const id = String(opts.id).replace(/[^a-z0-9_\-]/gi, '');
   const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+  // Phase 108 PR-N: panel flag — same semantics as the render fn
+  // (see globalRenderSharedModal docblock above). `panel:true`
+  // adds the .panel class, gates FocusTrap + autofocus off (panels
+  // are in-flow page sections, not modals — focus-trapping would
+  // steal tab focus from the dashboard nav/footer behind the
+  // panel; autofocus would scroll-jump to the appended panel),
+  // AND disables the modal z-index so the panel stacks via DOM
+  // order rather than above-page-content. Programmatic close
+  // via globalCloseSharedModal(id) still works so the sub-dialog
+  // stack semantics (Password → Back → user-profile) remain intact.
+  // Phase 108 PR-N: mountNode opt — when callers pass an Element
+  // via opts.mountNode (typically `#dashboard` or
+  // `#main-content-wrapper`), the panel mounts INSIDE that node
+  // instead of topDoc.body. Default topDoc.body preserves the
+  // legacy modal-mount contract for the ~47 shared-modal callers.
+  const panel = !!opts.panel;
+  const mountNode = (opts.mountNode instanceof Element) ? opts.mountNode : topDoc.body;
   // Backdrop-click opt-out for modality-critical dialogs (server
   // error overlay, unclosable confirmations). Default false
   // (backdrop closes) preserves the standard modal UX for the ~47
@@ -347,7 +379,13 @@ function globalShowSharedModal(opts) {
   // inline but never stored it — the reference below threw
   // `ReferenceError: noClose is not defined` at runtime. Storing it
   // here also DRYs the two reads (this line + the setAttribute gate).
-  const noClose = !!opts.noClose;
+  // Phase 108 PR-N: panel:true is folded into noClose so panels
+  // carry no modal X button (visual-noise-free in-flow section).
+  // ESC is also gated off via the data-no-close attribute path.
+  // Programmatic globalCloseSharedModal(id) still works because
+  // close fn doesn't gate on noClose — only ESC + the X affordance
+  // gate, neither of which make sense for a panel.
+  const noClose = !!opts.noClose || panel;
   const noBackdropClose = !!opts.noBackdropClose || noClose;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
@@ -497,10 +535,13 @@ function globalShowSharedModal(opts) {
   // 1000000 = loading-overlay) is documented in src/styles/Styles.html.
   try {
     const stackPosition = liveStack.length - 1;
-    overlay.style.zIndex = String(100040 + stackPosition);
+    // Phase 108 PR-N: panels use 'auto' so they stack via DOM
+    // order rather than above-page-content. The JS-side assignment
+    // overrides the panel CSS so we don't race the cascade.
+    overlay.style.zIndex = panel ? 'auto' : String(100040 + stackPosition);
   } catch (_) { /* non-fatal: z-index is polish, not correctness */ }
 
-  topDoc.body.appendChild(overlay);
+  mountNode.appendChild(overlay);
 
   // Re-render the back button + stack badge for ALL modals in the stack
   // (idempotent — the new modal's affordances were just set by the inline
@@ -515,29 +556,39 @@ function globalShowSharedModal(opts) {
       if (sibOverlay) _smcRefreshStackAffordances(sibOverlay, liveStack, topDoc);
     }
   } catch (_) { /* non-fatal */ }
-  topDoc.body.appendChild(overlay);
+  mountNode.appendChild(overlay);
 
-  // Focus first focusable inside the card for keyboard users (mirrors
-  // globalShowWebAppModal's autofocus but with our DOM identifiers).
-  try {
-    const card = overlay.querySelector('.shared-modal-card');
-    if (card) {
-      const focusable = card.querySelector('input, select, textarea, button:not([data-action="close-modal"])');
-      // Defer one tick so the scale-in transition doesn't steal focus
-      // while the CSS animation is mid-flight.
-      setTimeout(function () { try { focusable && focusable.focus({ preventScroll: true }); } catch (_) {} }, 60);
-    }
-  } catch (_) { /* non-fatal — keyboard users still get tab order */ }
+  // Phase 108 PR-N: autofocus + FocusTrap are BOTH gated off for
+  // panel:true. Panels are in-flow page sections, not floating
+  // modals — focus-trapping would lock keyboard users out of the
+  // dashboard nav/footer (which remain visible behind the panel);
+  // autofocus would aggressively scroll-jump to the appended panel.
+  // The standard tab order is preserved instead, matching the
+  // dashboard section semantics. see the per-instance override
+  // pattern §11.1 Phase 108 PR-N re-audit gate.
+  if (!panel) {
+    // Focus first focusable inside the card for keyboard users (mirrors
+    // globalShowWebAppModal's autofocus but with our DOM identifiers).
+    try {
+      const card = overlay.querySelector('.shared-modal-card');
+      if (card) {
+        const focusable = card.querySelector('input, select, textarea, button:not([data-action="close-modal"])');
+        // Defer one tick so the scale-in transition doesn't steal focus
+        // while the CSS animation is mid-flight.
+        setTimeout(function () { try { focusable && focusable.focus({ preventScroll: true }); } catch (_) {} }, 60);
+      }
+    } catch (_) { /* non-fatal — keyboard users still get tab order */ }
 
-  // FocusTrap if loaded. Mirrors the Phase 25 PR-F pattern from
-  // globalShowWebAppModal but no-ops if focus-trap.mjs hasn't loaded
-  // (ESM is deferred; first click after cold boot may race).
-  try {
-    if (typeof window.FocusTrap === 'function' && !overlay.__focusTrap) {
-      overlay.__focusTrap = new window.FocusTrap(overlay);
-      overlay.__focusTrap.activate();
-    }
-  } catch (_) { /* non-fatal — focus-trap is a polish, not a correctness gate */ }
+    // FocusTrap if loaded. Mirrors the Phase 25 PR-F pattern from
+    // globalShowWebAppModal but no-ops if focus-trap.mjs hasn't loaded
+    // (ESM is deferred; first click after cold boot may race).
+    try {
+      if (typeof window.FocusTrap === 'function' && !overlay.__focusTrap) {
+        overlay.__focusTrap = new window.FocusTrap(overlay);
+        overlay.__focusTrap.activate();
+      }
+    } catch (_) { /* non-fatal — focus-trap is a polish, not a correctness gate */ }
+  }
 
   return overlay;
 }

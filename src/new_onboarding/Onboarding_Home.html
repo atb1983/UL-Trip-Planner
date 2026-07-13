@@ -1648,13 +1648,43 @@
           <span id="base-weather-loc" style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
         </div>
 
-        <!-- NEW TRIP compact header button (moved from Quick Actions card) -->
-        <button id="header-new-trip-btn" onclick="window.globalStartFreshTrip()" class="db-header-action-btn db-header-action-btn-primary" data-i18n="dashboard.newTrip">
-          🆕 <span><b>NEW TRIP</b></span>
-          <span id="header-new-trip-warning-badge" style="position: absolute; top: -5px; right: -5px; background: #ef4444; color: #fff; font-size: 9px; min-width: 16px; height: 16px; padding: 0 4px; display: none; align-items: center; justify-content: center; border-radius: 8px; font-weight: 900; z-index: 2; animation: pulse-gps 1.5s infinite;">⚠️</span>
-        </button>
-
-        <!-- New Trip button → moved to header -->
+        <!-- Phase 109 PR-N: header-new-trip-btn removed per user request.
+             The quick-action card (now FloatingQuickActions) still owns
+             the "NEW TRIP" entry, so removing the header button doesn't
+             lose any navigation surface. The freed-up space is now
+             occupied by the 3 status badges (location / connection /
+             data) which the user reported missing — the dashboard-header
+             rebuild had inadvertently dropped them from the .db-header-
+             actions toolbar even though the CSS rules + Client_Onboarding
+             handlers (globalHandleLocationBadgeClick + globalToggleCustom
+             Tooltip + globalUpdateStatusBadges) still expect the
+             #status-badge-* elements to be in the live DOM. Re-adding the
+             markup here closes that drift. See the hub layout style at
+             .db-header-actions (flex row, gap 12) which now reads as
+             `weather-chip │ status-badges │ (room to grow)`. -->
+        <div id="dashboard-status-badges">
+          <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
+            onclick="globalHandleLocationBadgeClick(event, this)"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
+            style="background: #1e293b;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
+            <span class="status-badge-icon" aria-hidden="true">📍</span>
+            <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
+          </div>
+          <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
+            onclick="globalToggleCustomTooltip(event, this)"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+            style="background: #1e293b;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
+            <span class="status-badge-icon" aria-hidden="true">🔗</span>
+            <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
+          </div>
+          <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
+            onclick="globalToggleCustomTooltip(event, this)"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+            style="background: #1e293b;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
+            <span class="status-badge-icon" aria-hidden="true">📡</span>
+            <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
+          </div>
+        </div>
 
       </div>
     </div>
@@ -2421,7 +2451,11 @@
 
     var selectors = [
       '#user-info-display',
-      '#header-new-trip-btn',
+      // Phase 109 PR-N: '#header-new-trip-btn' removed — the button is
+      // no longer rendered (replaced by the 3 status badges in the same
+      // .db-header-actions slot). Leaving the orphan JS reference would
+      // be a silent no-op but the audit-html-orphans feature
+      // cross-references element IDs vs CSS vs JS; cleaner to drop.
       '#db-sidebar-nav-overview .db-sidebar-nav-item',
       '#db-sidebar-nav-system .db-sidebar-nav-item',
       '#db-sidebar-nav-overview .db-sidebar-section-header',
@@ -2469,24 +2503,14 @@
       }
     });
 
-    // Also sync the header NEW TRIP warning badge visibility.
-    var headerWarning = document.getElementById('header-new-trip-warning-badge');
-    if (headerWarning) {
-      // When welcome is active, hide the warning badge since the button is disabled.
-      // When welcome ends, restore it based on whatever state it was in.
-      if (isWelcome) {
-        if (!headerWarning.hasAttribute('data-original-display')) {
-          headerWarning.setAttribute('data-original-display', headerWarning.style.display);
-        }
-        headerWarning.style.display = 'none';
-      } else {
-        var orig = headerWarning.getAttribute('data-original-display');
-        if (orig !== null && orig !== 'none') {
-          headerWarning.style.display = orig;
-        }
-        headerWarning.removeAttribute('data-original-display');
-      }
-    }
+    // Phase 109 PR-N: header NEW TRIP warning badge logic removed —
+    // the parent #header-new-trip-btn is no longer rendered, so the
+    // sibling warning badge is also gone. The getElementById lookup would
+    // simply return null now (the code is already guarded with `if
+    // (headerWarning)`), but keeping the block risks a future agent
+    // adding the button back without realizing the warning badge needs
+    // to come with it. Drop the orphan logic; if the btn is reinstated,
+    // reinstate the badge logic alongside.
   };
 
   /* Centralized setter for the welcome-active flag. Updates the flag and
