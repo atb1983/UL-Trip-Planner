@@ -576,6 +576,59 @@
     outline-offset: 2px;
   }
 
+  /* Wizard Setup Card & Option overrides */
+  .db-card-premium .option-opt,
+  .db-card-premium .duration-opt {
+    background: rgba(255, 255, 255, 0.02) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-radius: 12px !important;
+    padding: 14px 10px !important;
+    color: #94a3b8 !important;
+    font-weight: 600 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .db-card-premium .option-opt:hover,
+  .db-card-premium .duration-opt:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f8fafc !important;
+  }
+  .db-card-premium .option-opt.active,
+  .db-card-premium .duration-opt.active {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(59, 130, 246, 0.04) 100%) !important;
+    border-color: #06b6d4 !important;
+    color: #06b6d4 !important;
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.18) !important;
+    transform: translateY(-2px) !important;
+  }
+  .db-card-premium .option-opt.active span,
+  .db-card-premium .duration-opt.active span {
+    color: #06b6d4 !important;
+  }
+  .db-card-premium .option-opt span,
+  .db-card-premium .duration-opt span {
+    font-size: 20px !important;
+    margin-bottom: 6px !important;
+    height: auto !important;
+  }
+  .db-card-premium .option-opt small,
+  .db-card-premium .duration-opt small {
+    display: block !important;
+    font-size: 9px !important;
+    margin-top: 6px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    opacity: 0.8 !important;
+  }
+
   /* Warning container styles */
   #dashboard-api-warnings {
     margin-bottom: 16px;
@@ -696,8 +749,8 @@
       <span class="db-sidebar-logo-text">TRAILFLOW</span>
     </div>
 
-    <div class="db-sidebar-nav">
-      <div class="db-sidebar-nav-item active">
+    <div id="db-sidebar-nav-overview" class="db-sidebar-nav">
+      <div class="db-sidebar-nav-item active" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
         <span class="db-sidebar-nav-item-icon">📊</span> Overview
       </div>
       <div class="db-sidebar-nav-item" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()">
@@ -711,6 +764,18 @@
       </div>
       <div class="db-sidebar-nav-item">
         <span class="db-sidebar-nav-item-icon">🌤️</span> Weather
+      </div>
+    </div>
+
+    <div id="db-sidebar-nav-setup" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
+        <span class="db-sidebar-nav-item-icon">📍</span> 1. Environment
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-step-2" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(2)">
+        <span class="db-sidebar-nav-item-icon">🏔️</span> 2. Trip Profile
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-step-3" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(3)">
+        <span class="db-sidebar-nav-item-icon">📅</span> 3. Dates &amp; Duration
       </div>
     </div>
 
@@ -1063,6 +1128,11 @@
     </div>
     
     <div id="dashboard-featured-card" class="hidden" style="display: none;"></div>
+
+    <!-- New Trip Flow Setup Wizard Step Panels -->
+    <?!= include('src/new_onboarding/Step_Environment'); ?>
+    <?!= include('src/new_onboarding/Step_TripProfile'); ?>
+    <?!= include('src/new_onboarding/Step_Duration'); ?>
 
   </div>
 </div>

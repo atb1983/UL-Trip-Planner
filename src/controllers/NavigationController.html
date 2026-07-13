@@ -238,12 +238,69 @@ function globalChangeStep(stepNumber) {
   // Ensure all tooltips are cleared before transitioning setup steps
   if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
 
-  document.querySelectorAll('.setup-step').forEach(step => step.classList.add('hidden'));
-  // Phase 90 NAMING: step 0 is the dashboard (id="dashboard"). Other steps keep id="step-1/2/3".
+  // If the dashboard is present, keep it visible for steps 0, 1, 2, 3
+  const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
+  document.querySelectorAll('.setup-step').forEach(step => {
+    if (hasNewDashboard && step.id === 'dashboard') {
+      step.classList.remove('hidden');
+    } else {
+      step.classList.add('hidden');
+    }
+  });
+
   const target = stepNumber === 0
     ? document.getElementById('dashboard')
     : document.getElementById('step-' + stepNumber);
   if (target) target.classList.remove('hidden');
+
+  // Toggle dashboard overview content grid vs setup steps
+  const dbGrid = document.getElementById('dashboard-content-grid');
+  const inspiration = document.getElementById('dashboard-inspiration-container');
+  const featured = document.getElementById('dashboard-featured-card');
+  const sideNavOverview = document.getElementById('db-sidebar-nav-overview');
+  const sideNavSetup = document.getElementById('db-sidebar-nav-setup');
+  const titleEl = document.getElementById('dashboard-title');
+  const subEl = document.getElementById('dashboard-subtext');
+
+  if (stepNumber === 0) {
+    if (dbGrid) dbGrid.classList.remove('hidden');
+    if (inspiration) inspiration.classList.remove('hidden');
+    if (featured) featured.classList.remove('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+    }
+    if (sideNavSetup) {
+      sideNavSetup.classList.add('hidden');
+      sideNavSetup.style.display = 'none';
+    }
+    if (typeof window.globalUpdateDashboardDynamicGreeting === 'function') {
+      window.globalUpdateDashboardDynamicGreeting();
+    }
+  } else {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.add('hidden');
+      sideNavOverview.style.display = 'none';
+    }
+    if (sideNavSetup) {
+      sideNavSetup.classList.remove('hidden');
+      sideNavSetup.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-setup .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === `sidebar-step-${stepNumber}`);
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'CREATE NEW TRIP';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = `Step ${stepNumber} of 3`;
+      subEl.removeAttribute('data-i18n');
+    }
+  }
 
   const setupHeader = document.getElementById('setup-header');
   if (setupHeader) setupHeader.classList.toggle('hidden', stepNumber === 0);
