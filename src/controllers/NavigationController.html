@@ -334,6 +334,8 @@ function globalChangeStep(stepNumber) {
       titleEl.innerText = 'WELCOME TO TRIP DIALED';
       titleEl.removeAttribute('data-i18n');
     }
+    // Sync disabled state of dashboard chrome while the welcome wizard is active.
+    if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
     if (subEl) {
       subEl.innerText = "Let's configure your workspace preset";
       subEl.removeAttribute('data-i18n');
