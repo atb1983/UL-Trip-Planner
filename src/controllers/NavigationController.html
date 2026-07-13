@@ -29,6 +29,39 @@
   } catch (e) { /* history API not available — silently skip */ }
 })();
 
+// ── Phase 109 PR-N: Escape key returns to dashboard overview ──────────
+// When the user is inside any inline step (preferences, gear closet, saved
+// routes, crew editor, gear optimizer, welcome wizard), pressing Escape
+// returns them to the dashboard overview. This matches the expectation that
+// Escape closes modals/overlays. The handler is a single document listener
+// that delegates to globalChangeStep(0) — no per-step wiring needed.
+(function globalSetupEscapeHandler() {
+  document.addEventListener('keydown', function(ev) {
+    // Only intercept bare Escape (no modifier keys held).
+    if (ev.key !== 'Escape' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+    // Don't fire if a text input, textarea, or contenteditable is focused —
+    // users expect Escape to blur/dismiss the editing context, not navigate.
+    var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
+        (document.activeElement && document.activeElement.isContentEditable)) return;
+    // Don't fire if a shared-modal overlay is currently open — the modal
+    // system has its own Escape handler (via smc-overlay) that closes the
+    // topmost modal. We only handle Escape when inline steps are visible.
+    var modalOverlay = document.querySelector('.shared-modal-overlay');
+    if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
+    // Check if any inline step is currently visible (not hidden).
+    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome');
+    var hasVisibleStep = false;
+    for (var i = 0; i < inlineSteps.length; i++) {
+      if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
+    }
+    if (hasVisibleStep && typeof window.globalChangeStep === 'function') {
+      ev.preventDefault();
+      window.globalChangeStep(0);
+    }
+  });
+})();
+
 function globalSwitchMainTab(tabId) {
   const previousTab = localStorage.getItem('last_active_tab');
 
@@ -267,6 +300,41 @@ function globalChangeStep(stepNumber) {
 
   // Ensure all tooltips are cleared before transitioning setup steps
   if (typeof globalCloseAllTooltips === 'function') globalCloseAllTooltips();
+
+  // ── Phase 109 PR-N: inline-step UX polish ───────────────────────────
+  // Toggle .step-active on the header title block so the back-to-dashboard
+  // button (← Dashboard) appears for all inline steps (preferences, gear
+  // closet, saved routes, crew editor, gear optimizer). The welcome wizard
+  // step is excluded — it has its own close flow via the preset cards.
+  var titleBlock = document.getElementById('db-header-title-block');
+  if (titleBlock) {
+    titleBlock.classList.toggle('step-active', stepNumber !== 0 && stepNumber !== 'welcome');
+  }
+  // Toggle .step-active-preferences on #dashboard so the duplicate
+  // "Manage Plugins" sidebar item is hidden while preferences is open.
+  var dash = document.getElementById('dashboard');
+  if (dash) {
+    dash.classList.toggle('step-active-preferences', stepNumber === 'preferences');
+  }
+  // ── Scroll position preservation: save the dashboard content scroll
+  //    before navigating to an inline step, and restore it when returning
+  //    to the dashboard overview (step 0). The .db-main-content element
+  //    is the scrollable panel inside the fixed-position dashboard.
+  var mainContent = document.querySelector('.db-main-content');
+  if (mainContent) {
+    // On any non-overview step, stash the current scroll position.
+    if (stepNumber !== 0 && !window.__dashboardSavedScrollTop) {
+      window.__dashboardSavedScrollTop = mainContent.scrollTop;
+    }
+    // On return to overview, restore the stashed position.
+    if (stepNumber === 0 && typeof window.__dashboardSavedScrollTop === 'number') {
+      requestAnimationFrame(function() {
+        mainContent.scrollTop = window.__dashboardSavedScrollTop;
+        window.__dashboardSavedScrollTop = undefined;
+      });
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────
 
   // If the dashboard is present, keep it visible for steps 0, 1, 2, 3, welcome, preferences, gear-closet, saved-routes
   const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');

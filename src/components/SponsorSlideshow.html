@@ -117,14 +117,14 @@
        precedence when the dashboard is hidden, e.g. on auth pages) ── */
   .sponsor-slideshow {
     --fw-size: 280px;
-    --ss-bg: rgba(15, 22, 36, 0.85);
-    --ss-border: rgba(255, 255, 255, 0.15);
-    --ss-accent: #3b82f6;
-    --ss-accent-strong: #1d4ed8;
-    --ss-text: #f3f4f6;
-    --ss-text-secondary: rgba(255, 255, 255, 0.65);
-    --ss-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-    --ss-shadow-hover: 0 18px 50px rgba(0, 0, 0, 0.5);
+    --ss-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
+    --ss-border: rgba(255, 255, 255, 0.1);
+    --ss-accent: #06b6d4;
+    --ss-accent-strong: #3b82f6;
+    --ss-text: #f8fafc;
+    --ss-text-secondary: #94a3b8;
+    --ss-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+    --ss-shadow-hover: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.04);
 
     /* Positioning: fixed, vertically centered, right edge sits OUTSIDE
        the 700px-max-width dashboard panel on wide screens.
@@ -145,7 +145,7 @@
     top: 50%;
     right: max(16px, calc(50vw - var(--fw-size) - 366px));
     transform: translateY(-50%);
-    z-index: 9000;
+    z-index: 10000;
     width: var(--fw-size);
     height: var(--fw-size);
     /* The aside itself is focusable for keyboard nav; only the inner
@@ -165,10 +165,10 @@
     background: var(--ss-bg);
     border: 1px solid var(--ss-border);
     border-top: 3px solid var(--ss-accent);
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: var(--ss-shadow);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -186,7 +186,8 @@
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
-    border-radius: 13px 13px 0 0;
+    border-radius: 15px 15px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
   .ss-header:active { cursor: grabbing; }
@@ -228,13 +229,14 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 8px;
     font-weight: 900;
-    background: var(--ss-accent);
+    background: linear-gradient(135deg, var(--ss-accent), var(--ss-accent-strong));
     color: #fff;
     padding: 3px 8px;
-    border-radius: 4px;
+    border-radius: 5px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
     line-height: 1;
+    box-shadow: 0 2px 6px rgba(6, 182, 212, 0.25);
   }
   .ss-close-btn {
     background: transparent;
@@ -281,14 +283,14 @@
     height: 64px;
     margin: 0 auto 6px auto;
     background: linear-gradient(135deg, var(--ss-accent), var(--ss-accent-strong));
-    border-radius: 12px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 30px;
     line-height: 1;
     color: #fff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
     flex-shrink: 0;
   }
   .ss-slide-image img {
@@ -348,8 +350,8 @@
     background: linear-gradient(135deg, var(--ss-accent), var(--ss-accent-strong));
     color: #fff;
     border: none;
-    border-radius: 8px;
-    padding: 7px 10px;
+    border-radius: 10px;
+    padding: 8px 10px;
     font-family: 'Inter', -apple-system, sans-serif;
     font-size: 10px;
     font-weight: 800;
@@ -361,10 +363,11 @@
     width: 100%;
     height: auto;
     line-height: 1.2;
+    box-shadow: 0 3px 10px rgba(6, 182, 212, 0.2);
   }
   .ss-slide-cta:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    box-shadow: 0 6px 16px rgba(6, 182, 212, 0.35);
     filter: brightness(1.05);
   }
 
@@ -373,11 +376,11 @@
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 26px;
-    height: 26px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #fff;
+    width: 28px;
+    height: 28px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
     border-radius: 50%;
     font-size: 16px;
     line-height: 1;
@@ -385,18 +388,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     z-index: 2;
     padding: 0;
     margin: 0;
     font-family: inherit;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   }
   .ss-arrow:hover {
-    background: rgba(59, 130, 246, 0.85);
+    background: rgba(6, 182, 212, 0.2);
     border-color: var(--ss-accent);
     transform: translateY(-50%) scale(1.1);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
   }
   .ss-arrow:focus-visible {
     outline: 2px solid var(--ss-accent);
@@ -418,7 +423,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.2);
     border: none;
     padding: 0;
     cursor: pointer;
@@ -427,10 +432,11 @@
   }
   .ss-dot.is-active {
     background: var(--ss-accent);
-    width: 18px;
+    width: 20px;
     border-radius: 3px;
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.35);
   }
-  .ss-dot:hover { background: rgba(255, 255, 255, 0.55); }
+  .ss-dot:hover { background: rgba(255, 255, 255, 0.45); }
   .ss-dot.is-active:hover { background: var(--ss-accent); }
   .ss-dot:focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 2px; }
 
@@ -440,7 +446,7 @@
     position: fixed;
     bottom: 60px;
     right: 16px;
-    z-index: 9000;
+    z-index: 10000;
     width: 48px;
     height: 48px;
     border-radius: 50%;
@@ -450,7 +456,7 @@
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
     align-items: center;
     justify-content: center;
     padding: 0;
@@ -460,7 +466,7 @@
   }
   .ss-mobile-pill:hover {
     transform: scale(1.08);
-    box-shadow: 0 10px 30px rgba(59, 130, 246, 0.5);
+    box-shadow: 0 10px 30px rgba(6, 182, 212, 0.5);
   }
   .ss-mobile-pill:focus-visible {
     outline: 2px solid var(--ss-accent);
@@ -511,11 +517,11 @@
     border-radius: 0 0 14px 0;
   }
   .sponsor-slideshow:hover .ss-resize-handle,
-  .sponsor-slideshow.ss-dragging .ss-resize-handle {
+  .sponsor-slideshow.fw-dragging .ss-resize-handle {
     opacity: 1;
   }
   .ss-resize-handle:hover {
-    background: rgba(59, 130, 246, 0.08);
+    background: rgba(6, 182, 212, 0.1);
   }
   /* During drag, cursor becomes grabbing. Pointer-events disable on
      children is handled by the shared FloatingWidget (.fw-dragging *). */
@@ -526,7 +532,8 @@
      The resize-handle hide is handled by the shared FloatingWidget
      (.fw-pinned .fw-resize-handle). */
   .sponsor-slideshow.fw-pinned .ss-container {
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(6, 182, 212, 0.15);
   }
 
   /* In-between desktop (1212–1291px): the 280px widget can't fit outside
@@ -831,17 +838,17 @@
     var bodyHtml =
       '<div style="padding: 4px 2px;">' +
         '<div style="display: flex; gap: 16px; align-items: center; margin-bottom: 16px;">' +
-          '<div style="width: 80px; height: 80px; border-radius: 14px; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; font-size: 36px; flex-shrink: 0; box-shadow: 0 6px 18px rgba(0,0,0,0.3);">' + emoji + '</div>' +
+          '<div style="width: 80px; height: 80px; border-radius: 14px; background: linear-gradient(135deg, #06b6d4, #3b82f6); display: flex; align-items: center; justify-content: center; font-size: 36px; flex-shrink: 0; box-shadow: 0 6px 18px rgba(6,182,212,0.3);">' + emoji + '</div>' +
           '<div style="flex: 1; min-width: 0;">' +
-            '<div style="font-size: 10px; font-weight: 900; color: #3b82f6; text-transform: uppercase; letter-spacing: 1.2px;">' + escapeHtml(slide.brand || '\u2014') + '</div>' +
+            '<div style="font-size: 10px; font-weight: 900; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.2px;">' + escapeHtml(slide.brand || '\u2014') + '</div>' +
             '<div style="font-size: 18px; font-weight: 800; color: #fff; margin-top: 4px; line-height: 1.25;">' + escapeHtml(slide.name) + '</div>' +
-            '<div style="font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px;">' + escapeHtml(catLabel) + (weightText ? ' \u00b7 ' + escapeHtml(weightText) : '') + '</div>' +
+            '<div style="font-size: 11px; color: #94a3b8; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px;">' + escapeHtml(catLabel) + (weightText ? ' \u00b7 ' + escapeHtml(weightText) : '') + '</div>' +
           '</div>' +
         '</div>' +
         '<p style="font-size: 13px; line-height: 1.55; color: #e2e8f0; margin: 16px 0;">' + escapeHtml(slide.description || slide.whyRecommended || '') + '</p>' +
         (sponsorUrl ?
           '<a href="' + escapeHtml(sponsorUrl) + '" target="_blank" rel="noopener noreferrer sponsored" ' +
-          'style="display: block; text-align: center; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; text-decoration: none; padding: 14px; border-radius: 10px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; margin-top: 16px; box-shadow: 0 6px 18px rgba(59,130,246,0.35);">' +
+          'style="display: block; text-align: center; background: linear-gradient(135deg, #06b6d4, #3b82f6); color: #fff; text-decoration: none; padding: 14px; border-radius: 10px; font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; margin-top: 16px; box-shadow: 0 6px 18px rgba(6,182,212,0.35);">' +
           'Shop at ' + escapeHtml((slide.sponsorLabel || slide.brand || 'Brand').toUpperCase()) + ' \u2192</a>' +
           '<div style="text-align: center; font-size: 9px; color: rgba(255,255,255,0.4); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px;">Sponsored \u00b7 Opens in new tab</div>'
           : '') +

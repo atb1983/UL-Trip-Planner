@@ -237,6 +237,18 @@ const TD_ATTR_BRIDGE_DICT = {
     // that includes FloatingWidget. Mirrored in the `es` block below.
     'floatingWidget.pin': 'Pin — lock position and size',
     'floatingWidget.unpin': 'Unpin — allow dragging',
+    // Phase 107 PR-N: notification center panel (globalOpenNotificationCenter
+    // in src/new_onboarding/Onboarding_Home.html). The bell badge opens a
+    // shared-modal showing browser notification history with dismiss controls.
+    'notificationCenter.title': 'NOTIFICATION CENTER',
+    'notificationCenter.emptyTitle': 'No notifications yet',
+    'notificationCenter.emptyDesc': 'They\u2019ll appear here when Trip Dialed alerts you about trips, weather, and celestial events.',
+    'notificationCenter.dismiss': 'Dismiss',
+    'notificationCenter.dismissAll': 'Dismiss All',
+    'notificationCenter.time.justNow': 'Just now',
+    'notificationCenter.time.minAgo': '{n}m ago',
+    'notificationCenter.time.hourAgo': '{n}h ago',
+    'notificationCenter.time.dayAgo': '{n}d ago',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -393,6 +405,17 @@ const TD_ATTR_BRIDGE_DICT = {
     // es voice (informal tú, brief).
     'floatingWidget.pin': 'Anclar — bloquear posición y tamaño',
     'floatingWidget.unpin': 'Desanclar — permitir arrastrar',
+    // Phase 107 PR-N: Spanish translations for the 5 notification center
+    // keys above. Calibrated against the existing dashboard.* es voice.
+    'notificationCenter.title': 'CENTRO DE NOTIFICACIONES',
+    'notificationCenter.emptyTitle': 'Aún no hay notificaciones',
+    'notificationCenter.emptyDesc': 'Aparecerán aquí cuando Trip Dialed te avise sobre viajes, clima y eventos celestiales.',
+    'notificationCenter.dismiss': 'Descartar',
+    'notificationCenter.dismissAll': 'Descartar todas',
+    'notificationCenter.time.justNow': 'Ahora mismo',
+    'notificationCenter.time.minAgo': 'hace {n} min',
+    'notificationCenter.time.hourAgo': 'hace {n} h',
+    'notificationCenter.time.dayAgo': 'hace {n} d',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

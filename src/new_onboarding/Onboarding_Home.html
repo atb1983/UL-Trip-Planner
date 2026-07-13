@@ -813,6 +813,39 @@
     --ld-accent-strong: #3b82f6 !important;
   }
 
+  /* Back-to-dashboard button — appears in the header title block when
+     the user is inside an inline step (preferences, gear closet, etc.).
+     Starts hidden; shown via .step-active class on the title block. */
+  #db-header-back-btn {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    margin-bottom: 6px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    width: fit-content;
+  }
+  #db-header-back-btn:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.18);
+    color: #f8fafc;
+  }
+  #db-header-back-btn:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+  #db-header-title-block.step-active #db-header-back-btn {
+    display: inline-flex;
+  }
+
   /* Flat styles for inline modals when mounted inside setup steps */
   .setup-step .shared-modal-card {
     box-shadow: none !important;
@@ -888,6 +921,21 @@
        fits naturally within the dashboard container. */
     min-height: 0 !important;
     background: transparent !important;
+  }
+  /* Inline-mode: override the pref-root's internal dark gradient so the
+     content inherits the dashboard's own background. The db-card-premium
+     wrapper already provides sufficient visual framing. */
+  .setup-step .pref-root {
+    background: transparent !important;
+  }
+  /* Inline-mode: compact the sticky search bar to save vertical space
+     in the already-constrained dashboard content area. */
+  .setup-step [data-pref-search-bar] {
+    margin: -12px -20px 4px -20px !important;
+    padding-top: 0 !important;
+    padding-bottom: 6px !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
   }
   /* Let the side-nav + main shell fill naturally without a
      hard-coded 740px floor (designed for modal viewports). */
@@ -1007,16 +1055,20 @@
     border-radius: 8px !important;
     padding: 10px 16px !important;
   }
+  /* Inline-mode toggle switches: keep the original green ON state
+     (don't override to cyan). The cyan accent belongs on section borders,
+     not on interactive state indicators. */
   .setup-step .pref-switch[aria-checked="true"] {
-    background: #06b6d4 !important;
+    /* background: #06b6d4 !important; — REMOVED: keep green, consistent with standalone modal */
   }
   .setup-step .pref-switch::before {
-    background: #ffffff !important;
+    /* background: #ffffff !important; — REMOVED: keep default knob color */
   }
-  .setup-step .pref-api-status-badge {
-    border-radius: 8px !important;
-    padding: 4px 8px !important;
-    font-weight: 600 !important;
+  /* Hide the duplicate 'Manage Plugins' sidebar item when the
+     preferences step is active — the sidebar subnav already provides
+     the same navigation entry ("Plugins") without the duplication. */
+  #dashboard.step-active-preferences #dashboard-plugins-card {
+    display: none !important;
   }
 
   /* Welcome wizard integration: make the inline welcome panel feel
@@ -1335,7 +1387,8 @@
     
     <!-- Top Content Header Bar -->
     <div class="db-content-header">
-      <div class="db-header-title-block">
+      <div class="db-header-title-block" id="db-header-title-block">
+        <button id="db-header-back-btn" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)" aria-label="Back to dashboard">← Dashboard</button>
         <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD MORNING</h2>
         <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your next adventure, planned.</p>
       </div>
@@ -1547,27 +1600,8 @@
           </div>
         </div>
 
-        <!-- Lifetime metrics statistics widget -->
-        <div id="mgmt-stats-card" class="db-card-premium has-tooltip" role="button" tabindex="0" onclick="globalOpenLifetimeStatsModal(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenLifetimeStatsModal(event);}" style="cursor: pointer; text-align: left; display: flex; align-items: center; gap: 14px;">
-          <div class="db-brand-logo" style="width: 38px; height: 38px; border-radius: 10px; margin: 0; box-shadow: none;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-              <polyline points="17 6 23 6 23 12" />
-            </svg>
-          </div>
-          <div style="flex: 1;">
-            <div style="font-size: 10px; color: #06b6d4; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700;">Lifetime Metrics</div>
-            <div id="mgmt-stats-label" style="font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px;">0km • 0 trips</div>
-          </div>
-          <span style="font-size: 16px; color: #64748b;" class="mgmt-tap-chevron">›</span>
-          <div id="mgmt-stats-tooltip" class="custom-tooltip" style="width: 320px; bottom: 115%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
-            <div id="mgmt-stats-tooltip-inner" style="padding: 12px 14px;">
-              <span class="skeleton-dots" role="status" aria-label="Loading">
-                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
-              </span>
-            </div>
-          </div>
-        </div>
+        <!-- Lifetime metrics → now a floating widget outside the dashboard.
+             See src/components/FloatingLifetimeMetrics.html -->
       </div>
 
       <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
@@ -1618,22 +1652,8 @@
           </div>
         </div>
 
-        <!-- Primary control actions card -->
-        <div class="db-card-premium" style="display: flex; flex-direction: column; gap: 10px;">
-          <div class="db-card-header" style="margin-bottom: 8px;">
-            <h3 class="db-card-title">Quick Actions</h3>
-          </div>
-          
-          <div id="dashboard-primary-actions" style="display: flex; flex-direction: column; gap: 10px;">
-            <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="db-action-btn db-action-btn-primary hidden" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
-              ▶️ <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
-            </button>
-            <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="db-action-btn db-action-btn-secondary">
-              📜 <span data-i18n="dashboard.history"><b>HISTORY</b></span>
-              <span id="history-count-badge" style="background: #ef4444; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; margin-left: auto;">0</span>
-            </button>
-          </div>
-        </div>
+        <!-- Quick Actions → now a floating widget outside the dashboard.
+             See src/components/FloatingQuickActions.html -->
 
         <!-- Dynamic Active Trip summary card placeholder -->
         <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
@@ -2009,6 +2029,238 @@
     bell.style.display = '';
   };
   var updateNotificationBadge = window.updateNotificationBadge;
+
+  /* ── Notification Center Panel ─────────────────────────────────────────
+     Opens a shared-modal showing recent browser notification history
+     (notif_dedup_* keys in localStorage). Each entry shows type, title,
+     body preview, and when it was sent. Supports dismissing individual
+     notifications or clearing all at once. */
+
+  var NOTIFICATION_CENTER_META = {
+    weather:          { icon: '⛈️', label: 'Weather Alert' },
+    celestial:        { icon: '🔭', label: 'Celestial Event' },
+    tripReady:        { icon: '🎒', label: 'Trip Ready' },
+    missionComplete:  { icon: '🏁', label: 'Mission Complete' },
+    tripDay:          { icon: '📅', label: 'Trip Reminder' }
+  };
+
+  function _ncI18n(key, fallback) {
+    try {
+      if (typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch(_) {}
+    return fallback;
+  }
+
+  function _ncEscapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function _ncTimeAgo(ms) {
+    if (!ms) return '';
+    var diff = Date.now() - ms;
+    if (diff < 60 * 1000) return _ncI18n('notificationCenter.time.justNow', 'Just now');
+    if (diff < 60 * 60 * 1000) {
+      var mins = Math.floor(diff / (60 * 1000));
+      return _ncI18n('notificationCenter.time.minAgo', '{n}m ago').replace('{n}', mins);
+    }
+    if (diff < 24 * 60 * 60 * 1000) {
+      var hrs = Math.floor(diff / (60 * 60 * 1000));
+      return _ncI18n('notificationCenter.time.hourAgo', '{n}h ago').replace('{n}', hrs);
+    }
+    if (diff < 7 * 24 * 60 * 60 * 1000) {
+      var days = Math.floor(diff / (24 * 60 * 60 * 1000));
+      return _ncI18n('notificationCenter.time.dayAgo', '{n}d ago').replace('{n}', days);
+    }
+    try { return new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' }); } catch(e) { return ''; }
+  }
+
+  function _ncParseId(type, id) {
+    // Parse the ID to extract human-readable title + subtitle.
+    // IDs follow the contract in src/components/NotificationCenter.html.
+    var parts = (id || '').split('|');
+    var title = '', subtitle = '';
+    switch (type) {
+      case 'weather':
+        title = parts[0] || 'Weather alert';
+        subtitle = parts[1] || '';
+        break;
+      case 'celestial':
+        title = parts[0] || 'Celestial event';
+        subtitle = parts[1] ? ('at ' + parts[1]) : '';
+        if (parts[2]) {
+          try {
+            var d = new Date(parts[2]);
+            subtitle += ' on ' + d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+          } catch(e) {}
+        }
+        break;
+      case 'tripReady':
+        title = parts[0] || 'Your trip';
+        subtitle = parts[1] || '';
+        break;
+      case 'missionComplete':
+        title = parts[0] || 'Your adventure';
+        subtitle = 'Completed';
+        break;
+      case 'tripDay':
+        title = 'Trip reminder';
+        subtitle = parts[0] || '';
+        break;
+      default:
+        title = id || 'Notification';
+    }
+    return { title: title, subtitle: subtitle };
+  }
+
+  function _ncBuildHistoryList() {
+    var entries = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key || key.indexOf('notif_dedup_') !== 0) continue;
+        // Extract type from key: "notif_dedup_<type>_<id>"
+        var afterPrefix = key.slice('notif_dedup_'.length);
+        var firstUnderscore = afterPrefix.indexOf('_');
+        if (firstUnderscore < 0) continue;
+        var type = afterPrefix.slice(0, firstUnderscore);
+        var id = afterPrefix.slice(firstUnderscore + 1);
+        var meta = NOTIFICATION_CENTER_META[type];
+        if (!meta) continue;
+        var raw = localStorage.getItem(key);
+        if (!raw) continue;
+        var parsed = null;
+        try { parsed = JSON.parse(raw); } catch(e) { continue; }
+        if (!parsed) continue;
+        // Skip expired entries (only when there's a real positive expiry;
+        // `expires: 0` is the indefinite sentinel used by tripDay memos).
+        if (parsed.expires > 0 && parsed.expires <= Date.now()) continue;
+        var sentAt = parsed.sentAt || 0;
+        entries.push({
+          key: key,
+          type: type,
+          id: id,
+          icon: meta.icon,
+          label: meta.label,
+          sentAt: sentAt,
+          parsed: _ncParseId(type, id)
+        });
+      }
+    } catch(e) { /* localStorage may be unreachable */ }
+    // Sort by sentAt descending (most recent first)
+    entries.sort(function(a, b) { return b.sentAt - a.sentAt; });
+    return entries;
+  }
+
+  function _ncRenderPanel(entries) {
+    if (!entries.length) {
+      return '<div style="text-align:center;padding:40px 20px;">' +
+        '<div style="font-size:40px;margin-bottom:14px;">🔔</div>' +
+        '<div style="font-size:15px;font-weight:800;color:#f8fafc;margin-bottom:6px;">' +
+          _ncEscapeHtml(_ncI18n('notificationCenter.emptyTitle', 'No notifications yet')) + '</div>' +
+        '<div style="font-size:12px;color:#94a3b8;line-height:1.5;">' +
+          _ncEscapeHtml(_ncI18n('notificationCenter.emptyDesc', 'They\u2019ll appear here when Trip Dialed alerts you about trips, weather, and celestial events.')) + '</div>' +
+      '</div>';
+    }
+
+    var html = '';
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var title = e.parsed.title;
+      var subtitle = e.parsed.subtitle;
+      var timeLabel = e.sentAt ? _ncTimeAgo(e.sentAt) : '';
+      html +=
+        '<div class="nc-history-item" style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:10px;margin-bottom:4px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);transition:background 0.2s;">' +
+          '<div style="font-size:22px;line-height:1;flex-shrink:0;margin-top:2px;" aria-hidden="true">' + e.icon + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">' +
+              '<span style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:0.8px;color:#06b6d4;background:rgba(6,182,212,0.1);padding:2px 6px;border-radius:4px;">' + _ncEscapeHtml(e.label) + '</span>' +
+              (timeLabel ? '<span style="font-size:10px;color:#64748b;">' + _ncEscapeHtml(timeLabel) + '</span>' : '') +
+            '</div>' +
+            '<div style="font-size:13px;font-weight:700;color:#f8fafc;line-height:1.3;">' + _ncEscapeHtml(title) + '</div>' +
+            (subtitle ? '<div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.3;">' + _ncEscapeHtml(subtitle) + '</div>' : '') +
+          '</div>' +
+          '<button type="button" class="nc-dismiss-btn" data-nc-dismiss="' + _ncEscapeHtml(e.key) + '" title="' + _ncEscapeHtml(_ncI18n('notificationCenter.dismiss', 'Dismiss')) + '" aria-label="' + _ncEscapeHtml(_ncI18n('notificationCenter.dismiss', 'Dismiss')) + '" style="background:transparent;border:none;color:rgba(255,255,255,0.3);font-size:16px;cursor:pointer;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s;font-family:inherit;line-height:1;padding:0;margin:0;">✕</button>' +
+        '</div>';
+    }
+
+    html +=
+      '<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:flex-end;">' +
+        '<button type="button" id="nc-dismiss-all-btn" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#ef4444;padding:8px 16px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;font-family:inherit;text-transform:uppercase;letter-spacing:0.5px;">' +
+          _ncEscapeHtml(_ncI18n('notificationCenter.dismissAll', 'Dismiss All')) +
+        '</button>' +
+      '</div>';
+
+    return html;
+  }
+
+  window.globalOpenNotificationCenter = function() {
+    var entries = _ncBuildHistoryList();
+    var bodyHtml = '<div id="nc-panel-root">' + _ncRenderPanel(entries) + '</div>';
+
+    if (typeof globalShowSharedModal === 'function') {
+      var overlay = globalShowSharedModal({
+        id: 'smc-notification-center',
+        icon: '🔔',
+        title: _ncI18n('notificationCenter.title', 'NOTIFICATION CENTER'),
+        bodyHtml: bodyHtml
+      });
+
+      // Wire dismiss buttons AFTER the modal is in the DOM.
+      // Single source of truth for wiring — _ncWireDismissButtons handles
+      // both initial wiring and re-wiring after panel refresh.
+      setTimeout(function() { _ncWireDismissButtons(); }, 80);
+    } else {
+      // Fallback: open preferences to the notifications section
+      if (typeof window.globalOpenPreferencesInline === 'function') {
+        window.globalOpenPreferencesInline('notifications');
+      }
+    }
+  };
+
+  /* Re-wire dismiss buttons after panel refresh. Called from
+     individual dismiss handlers so the refreshed panel still works. */
+  function _ncWireDismissButtons() {
+    var dismissBtns = document.querySelectorAll('#smc-notification-center .nc-dismiss-btn');
+    dismissBtns.forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var key = btn.getAttribute('data-nc-dismiss');
+        if (key) {
+          try { localStorage.removeItem(key); } catch(e) {}
+          var root = document.getElementById('nc-panel-root');
+          if (root) {
+            root.innerHTML = _ncRenderPanel(_ncBuildHistoryList());
+            _ncWireDismissButtons();
+          }
+          if (typeof window.updateNotificationBadge === 'function') {
+            window.updateNotificationBadge();
+          }
+        }
+      });
+    });
+    var dismissAll = document.getElementById('nc-dismiss-all-btn');
+    if (dismissAll) {
+      dismissAll.addEventListener('click', function() {
+        try {
+          var toRemove = [];
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf('notif_dedup_') === 0) toRemove.push(k);
+          }
+          toRemove.forEach(function(k) { try { localStorage.removeItem(k); } catch(e) {} });
+        } catch(e) {}
+        var root = document.getElementById('nc-panel-root');
+        if (root) { root.innerHTML = _ncRenderPanel([]); }
+        if (typeof window.updateNotificationBadge === 'function') {
+          window.updateNotificationBadge();
+        }
+      });
+    }
+  }
 
   /* Sync disabled state of dashboard chrome while the welcome flow is active.
      Grays out and disables pointer events on status badges, user profile,
@@ -2415,5 +2667,8 @@
 </script>
 
 <?!= include('src/components/SponsorSlideshow'); ?>
+<!-- Phase 108 PR-N: floating dashboard widgets (draggable, resizable, pinnable) -->
+<?!= include('src/components/FloatingQuickActions'); ?>
+<?!= include('src/components/FloatingLifetimeMetrics'); ?>
 <?!= include('src/components/ApiKeyWarning'); ?>
 <?!= include('src/components/LastAdventure'); ?>
