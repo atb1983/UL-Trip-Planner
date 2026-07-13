@@ -299,37 +299,21 @@ window.globalSetPresetMode = function(mode, isUserAction = false) {
         handleStartImport();
       });
     } else {
-      // Phase 53d: <span data-i18n> wrappers + the re-walk call at the
-      // bottom of this function (window.globalReapplyI18n) jointly
-      // translate the live locale.
+      // Phase — Pro: skip the import flow entirely. Apply the preset
+      // (localStorage flags + tier + plugin toggles) and jump straight
+      // to the success step. The gear onboarding is deferred to the
+      // Suggestions floating widget on the dashboard post-setup, as
+      // explained in the Pro options description above.
       optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.pro.options.desc">Choose how you want to initialize your gear repository for the Pro workspace preset:</span></p>
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-              <button id="pro-import-sample-btn" class="preset-cta-primary preset-cta-primary-pro">
-                <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.pro.options.importCta">Import Recommended Data</span>
-              </button>
-              <button id="pro-scratch-btn" class="preset-cta-secondary">
-                <span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.pro.options.scratchCta">Start with a Blank Database</span>
-              </button>
-            </div>
+            <p><span data-i18n="onboarding.welcome.pro.options.desc">The Pro workspace will be configured and all advanced plugins enabled. Import gear data anytime from the Suggestions widget on your dashboard.</span></p>
+            <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-pro">
+              <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
+            </button>
           </div>
         `;
-      document.getElementById('pro-import-sample-btn').addEventListener('click', () => {
-        handleStartImport();
-      });
-      document.getElementById('pro-scratch-btn').addEventListener('click', () => {
-        applySelectedPreset();
-        window.isWelcomeActive = false;
-        if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
-        globalCloseTopmostModal();
-        localStorage.setItem('has_seen_welcome_message', 'true');
-        if (typeof window.globalChangeStep === 'function') {
-          window.globalChangeStep(0);
-        }
-        if (typeof window.globalUpdateUserInfo === 'function') {
-          window.globalUpdateUserInfo();
-        }
+      document.getElementById('begin-setup-btn').addEventListener('click', () => {
+        handleProQuickSetup();
       });
     }
   }
@@ -740,25 +724,46 @@ async function handleStartImport() {
       progressMsg.innerText = msg;
     });
 
-    // Stash the rule-system counts on step-4's dataset so the gear-closet
-    // handler can include them in the final success message after the
-    // user picks a closet option.
-    const step4 = document.getElementById('first-run-step-4');
-    if (step4) {
-      step4.dataset.clothingCount = stats.clothingCount;
-      step4.dataset.sleepCount = stats.sleepCount;
+    // Phase 108 PR-N: skip step 3 ("Fill Your Gear Closet") for Basic
+    // users as well. The gear population is deferred to the floating
+    // Gear Closet Prompt widget on the dashboard post-setup. The CSV
+    // import (Clothing & Activities + Sleep System) was just completed,
+    // so build the success message directly and jump to step 4.
+    let successMsg = document.getElementById('first-run-success-msg');
+    if (successMsg) {
+      successMsg.innerHTML = 'Successfully configured workspace and imported:' +
+        '<br>• <b>' + stats.clothingCount + '</b> Clothing & Activities rules' +
+        '<br>• <b>' + stats.sleepCount + '</b> Sleep System recommendations' +
+        '<br><br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">Add gear items from the <b>Fill Your Gear Closet</b> prompt on your dashboard.</span>';
     }
-
-    // Land on the new Gear Closet step (was step-3 before, but the old
-    // step-3 success screen is now step-4). The user picks how to handle
-    // the master gear library; the success summary is built by
-    // globalHandleGearClosetChoice.
-    showStep(3);
+    showStep(4);
   } catch (error) {
     console.error("> [FIRST_RUN] Failed to import sample data:", error);
     showStep(1);
     alert('Import failed. Please try again.');
   }
+}
+
+// ─── Quick setup for Pro preset (skip import) ─────────────────────────
+// When the user taps Continue on the Pro preset, we skip the CSV import
+// flow entirely (no Clothing & Activities, no Sleep System, no Gear
+// Closet step). Just apply the preset flags and jump straight to the
+// success step. The gear onboarding is deferred to the Suggestions
+// floating widget on the dashboard post-setup.
+function handleProQuickSetup() {
+  console.log('> [FIRST_RUN] Quick setup for Pro preset (no import).');
+  applySelectedPreset();
+
+  // Set a zero-count success message so the user knows everything worked
+  // but no data was imported.
+  var successMsg = document.getElementById('first-run-success-msg');
+  if (successMsg) {
+    successMsg.innerHTML = 'Pro workspace configured with all advanced plugins enabled. ' +
+      'No gear data was imported. You can add items manually from the ' +
+      '<b>Gear Closet</b> or import sample data anytime from the ' +
+      '<b>Suggestions</b> widget on your dashboard.';
+  }
+  showStep(4);
 }
 
 // ─── Welcome BACK dialog (single-screen for users with existing data) ───

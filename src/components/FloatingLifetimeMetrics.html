@@ -28,7 +28,7 @@
 
 <?!= include('src/components/FloatingWidget'); ?>
 
-<aside id="fw-lifetime-metrics-widget" class="fw-lifetime-metrics"
+<aside id="fw-lifetime-metrics-widget" class="fw-lifetime-metrics fw-widget"
        role="complementary" aria-label="Lifetime metrics">
   <div class="flm-container">
     <div class="flm-header fw-header">
@@ -145,7 +145,7 @@
   .flm-title {
     font-family: 'Outfit', 'Inter', sans-serif;
     font-weight: 750;
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 1px;
     color: var(--flm-text-secondary);
@@ -273,6 +273,10 @@
     var widget = document.getElementById('fw-lifetime-metrics-widget');
     if (!widget) return;
 
+    // Calculate minimum top position to stay below the content header
+    var headerEl = document.querySelector('.db-content-header');
+    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
+
     // Init shared drag/resize/pin
     if (typeof window.FloatingWidget !== 'undefined') {
       FloatingWidget.init({
@@ -284,33 +288,14 @@
         defaultSize: 220,
         minSize: 180,
         maxSize: 400,
-        keepSquare: true
+        keepSquare: true,
+        minTop: minTop
       });
     }
 
-    // Visibility: show when dashboard overview is active, hide otherwise.
-    // Uses a MutationObserver on #dashboard with subtree:true to catch
-    // class changes on the grid, inline modal containers, and result-view.
-    var dashboard = document.getElementById('dashboard');
-    var MODAL_IDS = ['step-welcome', 'step-preferences', 'step-gear-closet',
-                     'step-saved-routes', 'step-gear-optimizer', 'step-crew-editor',
-                     'result-view'];
-    function syncVisibility() {
-      var grid = document.getElementById('dashboard-content-grid');
-      var gridVisible = grid && !grid.classList.contains('hidden');
-      var modalActive = false;
-      for (var i = 0; i < MODAL_IDS.length; i++) {
-        var el = document.getElementById(MODAL_IDS[i]);
-        if (el && !el.classList.contains('hidden')) { modalActive = true; break; }
-      }
-      widget.classList.toggle('fw-visible', gridVisible && !modalActive);
-    }
-    if (dashboard) {
-      syncVisibility();
-      var observer = new MutationObserver(function() { syncVisibility(); });
-      observer.observe(dashboard, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    } else {
-      widget.classList.add('fw-visible');
+    // Visibility: shared via FloatingWidget.initVisibility
+    if (typeof window.FloatingWidget !== 'undefined') {
+      FloatingWidget.initVisibility({ widget: widget });
     }
   }
 

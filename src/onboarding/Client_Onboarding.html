@@ -630,6 +630,8 @@ window.addEventListener('load', function() {
 
 /**
  * UX: Updates the dashboard greeting based on time of day and user history.
+ * Features dynamic time-of-day gradient colors, randomized motivational
+ * subtitles from a curated pool, and emoji accents.
  */
 window.globalUpdateDashboardDynamicGreeting = function() {
   const titleEl = document.getElementById('dashboard-title');
@@ -637,59 +639,114 @@ window.globalUpdateDashboardDynamicGreeting = function() {
   if (!titleEl || !subEl) return;
 
   const hour = new Date().getHours();
-  const month = new Date().getMonth(); // 0-11
   const isCompleted = window.isMissionCompleted === true;
 
+  // ── Time-of-day emoji accent ──
+  let emoji;
+  if (hour < 5) { emoji = '🌌'; }
+  else if (hour < 8) { emoji = '🌅'; }
+  else if (hour < 12) { emoji = '☀️'; }
+  else if (hour < 17) { emoji = '🏔️'; }
+  else if (hour < 20) { emoji = '🌇'; }
+  else { emoji = '🌙'; }
+
   // ── Title: time-of-day greeting (or "TRIP LOGGED" for completed) ──
-  // The prior revision wrote to `dashboard-welcome-icon` (the brand
-  // mark SVG) but that overwrote the inner SVG with a bare emoji, so
-  // the gradient mountain icon the CSS carefully composed was lost on
-  // every boot. The SVG is the better visual — the dynamic greeting
-  // now ignores the icon entirely. Title-only output.
+  // Also toggles CSS gradient class for vibrant color shifts.
+  titleEl.classList.remove('greeting-morning', 'greeting-afternoon', 'greeting-evening', 'greeting-completed');
+
   if (isCompleted) {
-    titleEl.innerText = 'TRIP LOGGED';
+    titleEl.innerText = '🏆 TRIP LOGGED';
+    titleEl.classList.add('greeting-completed');
   } else {
     let tod, suffix;
     if (hour < 12) { tod = 'Good Morning'; suffix = 'Scout'; }
     else if (hour < 18) { tod = 'Good Afternoon'; suffix = 'Explorer'; }
     else { tod = 'Good Evening'; suffix = 'Voyager'; }
-    // Upgrade suffix based on trip history — matches the legacy
-    // Pathfinder rule from the prior implementation.
+
+    // Upgrade suffix based on trip history
     const logs = journalRepo.getAll();
     if (logs.length > 5) suffix = 'Pathfinder';
+    if (logs.length > 15) suffix = 'Pioneer';
+    if (logs.length > 30) suffix = 'Legend';
+
+    // Apply time-of-day gradient class
+    if (hour < 12) titleEl.classList.add('greeting-morning');
+    else if (hour < 18) titleEl.classList.add('greeting-afternoon');
+    else titleEl.classList.add('greeting-evening');
+
     let title = tod + ', ' + suffix;
-    // Append current location if selected (mirrors the prior contract
-    // — same defensive null/Object checks so a half-cleared
-    // localStorage.user_location_name can't poison the greeting).
+
+    // Append current location if selected
     const cachedName = localStorage.getItem('user_location_name');
     if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
       const cityName = cachedName.split(',')[0].trim();
-      if (cityName) title += ' near ' + cityName;
+      if (cityName) {
+        var isCoord = /^-?\d+\.?\d*$/.test(cityName);
+        title += ' near ' + (isCoord ? 'Home' : cityName);
+      }
     }
-    titleEl.innerText = title.toUpperCase();
+
+    // Fade-out → update → fade-in for smooth transition
+    titleEl.style.opacity = '0';
+    setTimeout(function() {
+      titleEl.innerText = emoji + '  ' + title.toUpperCase();
+      titleEl.style.opacity = '1';
+    }, 300);
   }
 
-  // ── Subtitle: season-aware copy ──
-  // Northern-hemisphere month buckets deliberately match the rest of
-  // the codebase: src/services/WeatherProcessingService.mjs (insect thresholds),
-  // src/components/Inspiration.html (photo-idea season palette), and
-  // src/components/LifetimeStats.html (season distribution). Completed
-  // trips get a fixed completion copy (the user has done their work).
-  let subtitle;
+  // ── Subtitle: randomized from a curated pool of adventure copy ──
+  // Picks a random sentence every time the function runs, so each
+  // page load or dashboard visit shows something fresh.
+  const subtitles = [
+    // Morning vibes (hour < 12)
+    ['Dawn breaks, trails beckon. Pack light, dream big.', 'Fresh trail — scout your next line today.', 'Early bird catches the best view from the summit.', 'Coffee in hand, peak in sight. Let\'s move.', 'The morning mist is lifting — and so should you.'],
+    // Afternoon (12-17)
+    ['Long days, big ambitions. Plan your next summit.', 'Sun\'s high, pack\'s light. Perfect hiking weather.', 'Midday miles turn into sunset stories.', 'Trail mix, sunscreen, and a summit to claim.', 'The ridge line is waiting — time to earn those views.'],
+    // Evening (17-20)
+    ['Golden hour on the trail — pure magic.', 'Sunset paints the peaks. Your adventure awaits.', 'Cool evening air carries the scent of pine.', 'Wrap up the day with a plan for tomorrow\'s climb.', 'Evening light, peak delight — scout your next route.'],
+    // Night (20+)
+    ['Stars above, trails below. Dream of distant summits.', 'Night sky navigation — the ultimate orienteering.', 'Campfire planning for tomorrow\'s big push.', 'The mountains will still be there at first light.', 'Moonlit peaks call to the early riser.'],
+    // Pre-dawn (0-5)
+    ['Alpine start? The early trails are the quietest.', 'Before sunrise is when legends set out.', 'Headlamp charged, boots ready. Let\'s go.'],
+    // Completed mission
+    ['Adventure logged, memories secured. Where to next?', 'Trip complete — your ultralight legacy grows.', 'Another peak conquered. The map never stops unfolding.', 'Well travelled, well packed. Time to plan the next one.', 'Your adventure is complete and secured.'],
+    // Pathfinder / high-experience variants
+    ['Seasoned trailfinder — new horizons are calling.', 'The path less travelled suits you well.', 'Every trail is a story. Make this one epic.', 'Ultralight spirit, heavyweight ambition.', 'Your next great adventure is just around the bend.']
+  ];
+
+  let bucket;
   if (isCompleted) {
-    subtitle = 'Your adventure is complete and secured.';
-  } else if (month >= 2 && month <= 4) {
-    subtitle = 'Wildflowers are out — fresh trail ideas near you.';
-  } else if (month >= 5 && month <= 7) {
-    subtitle = 'Long days, big ambitions. Plan your next summit.';
-  } else if (month >= 8 && month <= 10) {
-    subtitle = 'Cool air, golden light. Perfect shoulder-season miles.';
+    bucket = subtitles[5];
+  } else if (hour < 5) {
+    bucket = subtitles[4];
+  } else if (hour < 12) {
+    bucket = subtitles[0];
+  } else if (hour < 17) {
+    bucket = subtitles[1];
+  } else if (hour < 20) {
+    bucket = subtitles[2];
   } else {
-    subtitle = 'Short days, big climbs. Snow-ready kit starts here.';
+    bucket = subtitles[3];
   }
-  subEl.innerText = subtitle;
 
-  // ── Base weather widget (unchanged from prior implementation) ──
+  // High-experience users (Pathfinder+) get an extra sprinkle from
+  // the veteran bucket
+  const logs = journalRepo.getAll();
+  if (logs.length > 5 && Math.random() < 0.3) {
+    bucket = subtitles[6];
+  }
+
+  const subtitle = bucket[Math.floor(Math.random() * bucket.length)];
+
+  // Fade subtitle too, but with a slight stagger so the eye tracks
+  // the title change first
+  subEl.style.opacity = '0';
+  setTimeout(function() {
+    subEl.innerText = subtitle;
+    subEl.style.opacity = '1';
+  }, 450);
+
+  // ── Base weather widget ──
   const cachedName = localStorage.getItem('user_location_name');
   if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
     const widget = document.getElementById('base-weather-widget');

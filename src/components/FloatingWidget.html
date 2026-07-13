@@ -68,6 +68,20 @@
   .fw-pinned .fw-resize-handle {
     display: none;
   }
+
+  /* ── Shared base font sizes for all floating widgets ───────────────────
+     Each widget overrides specific element sizes in its own CSS, but this
+     sets a readable baseline so widget content isn't too small by default. */
+  .fw-widget {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .fw-widget .fw-header {
+    font-size: 12px;
+  }
+  .fw-widget .fw-header .fw-pin-btn {
+    font-size: 15px;
+  }
 </style>
 
 <script>
@@ -94,6 +108,7 @@
  *     keepSquare:   boolean,               // default: true
  *     defaultTop:   number,                // -1 = CSS centering (default: -1)
  *     defaultRight: number,                // -1 = CSS auto-position (default: -1)
+ *     minTop:       number,                // minimum top px (above this is clipped); default 0
  *   }
  */
 (function () {
@@ -116,6 +131,75 @@
 
   function clamp(val, min, max) {
     return Math.max(min, Math.min(val, max));
+  }
+
+  /**
+   * Get the bounding client rect for an instance's boundary element.
+   * Falls back to the viewport if no boundary is configured or the
+   * element doesn't exist.
+   * @returns {{ top: number, right: number, bottom: number, left: number,
+   *             width: number, height: number }}
+   */
+  function _getBoundsRect(inst) {
+    if (inst && inst._boundaryEl) {
+      var r = inst._boundaryEl.getBoundingClientRect();
+      if (r && r.width > 0) return r;
+    }
+    // Fallback: viewport bounds (same as current behaviour)
+    return {
+      top: 0,
+      right: window.innerWidth,
+      bottom: window.innerHeight,
+      left: 0,
+      width: window.innerWidth,
+      height: window.innerHeight
+    };
+  }
+
+  /**
+   * Clamp a widget's (top, right) position so it stays fully inside
+   * its boundary element. Uses the boundary's getBoundingClientRect
+   * which returns viewport-relative coordinates, matching position:fixed.
+   *
+   * @param {object} inst  - widget instance
+   * @param {number} newTop    - proposed top (viewport-relative px)
+   * @param {number} newRight  - proposed right (distance from viewport right edge)
+   * @param {number} w         - widget width
+   * @param {number} h         - widget height
+   * @returns {{ top: number, right: number }}
+   */
+  function _clampToBoundary(inst, newTop, newRight, w, h) {
+    var b = _getBoundsRect(inst);
+    // Convert right to left for boundary checking
+    var newLeft = window.innerWidth - newRight - w;
+
+    // Clamp left: widget left edge must be >= boundary left
+    //    window.innerWidth - newRight - w >= b.left
+    // => newRight <= window.innerWidth - w - b.left
+    var maxRight = window.innerWidth - w - b.left;
+
+    // Clamp right edge: widget right edge must be <= boundary right
+    //    window.innerWidth - newRight <= b.right
+    // => newRight >= window.innerWidth - b.right
+    var minRight = window.innerWidth - b.right;
+
+    newRight = clamp(newRight, minRight, maxRight);
+
+    // Recompute left after right was clamped
+    newLeft = window.innerWidth - newRight - w;
+
+    // Clamp top: widget top edge >= boundary top
+    //    newTop >= b.top
+    var minTop = b.top;
+
+    // Clamp bottom edge: widget bottom edge <= boundary bottom
+    //    newTop + h <= b.bottom
+    // => newTop <= b.bottom - h
+    var maxTop = b.bottom - h;
+
+    newTop = clamp(newTop, minTop, maxTop);
+
+    return { top: Math.round(newTop), right: Math.round(newRight) };
   }
 
   // ── Public API ────────────────────────────────────────────────────────
@@ -150,12 +234,22 @@
         keepSquare:   cfg.keepSquare !== false,
         defaultTop:   cfg.defaultTop !== undefined ? cfg.defaultTop : -1,
         defaultRight: cfg.defaultRight !== undefined ? cfg.defaultRight : -1,
+        minTop:       cfg.minTop !== undefined ? cfg.minTop : 0,
+        boundary:     cfg.boundary || '.db-content-workspace',
         dragState:    null,
         resizeState:  null,
         geom:         null
       };
 
       _instances[id] = inst;
+
+      // Resolve boundary element
+      if (inst.boundary) {
+        var boundaryEl = typeof inst.boundary === 'string'
+          ? document.querySelector(inst.boundary)
+          : inst.boundary;
+        if (boundaryEl) inst._boundaryEl = boundaryEl;
+      }
 
       // Defensive: remove any stale .fw-dragging / .fw-resizing classes
       // left from a previous touchcancel / broken session so the widget
@@ -231,6 +325,63 @@
     },
 
     /**
+     * Shared visibility controller for all floating widgets.
+     *
+     * Watches #dashboard for class changes on dashboard-content-grid
+     * and all inline modal containers (step-welcome, step-preferences,
+     * step-gear-closet, step-saved-routes, step-gear-optimizer,
+     * step-crew-editor, result-view). When any modal step is active,
+     * the widget hides; when the overview grid is visible and no modal
+     * is active, it shows.
+     *
+     * Config:
+     *   widget       - HTMLElement or selector string for the widget
+     *   visibleClass - CSS class to toggle (default: 'fw-visible')
+     *   extraCheck   - optional function() returning boolean; called
+     *                  AFTER the grid+modal check passes. If it returns
+     *                  false, the widget stays hidden. Use this for
+     *                  widget-specific conditions (tier, dismissal, etc.)
+     *
+     * Returns a cleanup function that disconnects the observer.
+     */
+    initVisibility: function (cfg) {
+      cfg = cfg || {};
+      var widget = typeof cfg.widget === 'string'
+        ? document.querySelector(cfg.widget)
+        : cfg.widget;
+      if (!widget) return function () {};
+
+      var visibleClass = cfg.visibleClass || 'fw-visible';
+      var extraCheck = typeof cfg.extraCheck === 'function' ? cfg.extraCheck : function () { return true; };
+
+      var MODAL_IDS = ['step-welcome', 'step-preferences', 'step-gear-closet',
+                       'step-saved-routes', 'step-gear-optimizer', 'step-crew-editor',
+                       'result-view'];
+
+      function syncVisibility() {
+        var grid = document.getElementById('dashboard-content-grid');
+        var gridVisible = grid && !grid.classList.contains('hidden');
+        var modalActive = false;
+        for (var i = 0; i < MODAL_IDS.length; i++) {
+          var el = document.getElementById(MODAL_IDS[i]);
+          if (el && !el.classList.contains('hidden')) { modalActive = true; break; }
+        }
+        widget.classList.toggle(visibleClass, gridVisible && !modalActive && extraCheck());
+      }
+
+      var dashboard = document.getElementById('dashboard');
+      if (dashboard) {
+        syncVisibility();
+        var observer = new MutationObserver(function () { syncVisibility(); });
+        observer.observe(dashboard, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        return function () { observer.disconnect(); };
+      } else {
+        if (extraCheck()) widget.classList.add(visibleClass);
+        return function () {};
+      }
+    },
+
+    /**
      * Toggle pin state. Can be called programmatically or from a button.
      * Accepts either an instance object or a widget element/id.
      */
@@ -285,31 +436,145 @@
   }
 
   function _applyGeometry(inst, geom) {
-    var w = inst.widget;
-    if (geom.size) {
-      w.style.setProperty('--fw-size', geom.size + 'px');
-      w.style.width = geom.size + 'px';
-      w.style.height = geom.size + 'px';
-    }
-    if (geom.top >= 0) {
-      w.style.top = geom.top + 'px';
-      w.style.transform = 'none';
+    var el = inst.widget;
+    var size = geom.size || inst.defaultSize;
+    el.style.setProperty('--fw-size', size + 'px');
+    el.style.width = size + 'px';
+    el.style.height = size + 'px';
+
+    if (geom.top >= 0 && geom.right >= 0) {
+      // Clamp saved position to boundary (viewport may have resized since
+      // last session, or the workspace may have a different position)
+      var bounded = _clampToBoundary(inst, geom.top, geom.right, size, size);
+      el.style.top = bounded.top + 'px';
+      el.style.right = bounded.right + 'px';
+      el.style.transform = 'none';
+    } else if (geom.top >= 0) {
+      el.style.top = Math.max(geom.top, inst.minTop) + 'px';
+      el.style.transform = 'none';
+      if (geom.right >= 0) {
+        el.style.right = geom.right + 'px';
+      }
+    } else if (geom.right >= 0) {
+      el.style.right = geom.right + 'px';
+      el.style.top = '50%';
+      el.style.transform = 'translateY(-50%)';
     } else {
-      w.style.top = '50%';
-      w.style.transform = 'translateY(-50%)';
+      // No saved position — let CSS handle it (centered)
+      el.style.top = '50%';
+      el.style.transform = 'translateY(-50%)';
+      el.style.right = '';
     }
-    if (geom.right >= 0) {
-      w.style.right = geom.right + 'px';
-    } else {
-      w.style.right = ''; // let CSS handle it
-    }
-    w.classList.toggle('fw-pinned', !!geom.pinned);
+
+    el.classList.toggle('fw-pinned', !!geom.pinned);
     if (inst.pinButton) {
       inst.pinButton.classList.toggle('is-pinned', !!geom.pinned);
       inst.pinButton.title = geom.pinned
         ? i18n('floatingWidget.unpin', 'Unpin — allow dragging')
         : i18n('floatingWidget.pin', 'Pin — lock position and size');
     }
+  }
+
+  // ── Collision detection ────────────────────────────────────────────────
+  // Minimum gap in pixels between floating widgets.
+  var _COLLISION_GAP = 12;
+
+  /**
+   * Try to find a non-overlapping position for a widget within its
+   * boundary. Attempts snap to the 4 sides (right, left, below, above)
+   * of each overlapped widget. Only allows overlap when there's
+   * genuinely no room within the boundary.
+   *
+   * Returns { top, right } — adjusted to avoid overlap if possible,
+   * or the original position if no viable space exists.
+   */
+  function _checkCollision(inst, newTop, newRight, w, h) {
+    if (!inst) return { top: newTop, right: newRight };
+
+    var newLeft = window.innerWidth - newRight - w;
+
+    // Collect rects of all other visible, non-pinned widgets
+    var others = [];
+    for (var k in _instances) {
+      var other = _instances[k];
+      if (other === inst) continue;
+      if (!other.widget) continue;
+      if (other.widget.classList.contains('fw-pinned')) continue;
+      if (!other.widget.offsetParent) continue;
+      var or = other.widget.getBoundingClientRect();
+      others.push({
+        left: or.left, right: or.right,
+        top: or.top, bottom: or.bottom
+      });
+    }
+
+    // If no other widgets, nothing to collide with
+    if (others.length === 0) return { top: newTop, right: newRight };
+
+    // Quick check: does the proposed position overlap any widget?
+    function overlaps(left, top, w, h, rects, skipIdx) {
+      for (var i = 0; i < rects.length; i++) {
+        if (i === skipIdx) continue;
+        var r = rects[i];
+        if (left < r.right && left + w > r.left && top < r.bottom && top + h > r.top) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // If no overlap at all, return original position
+    if (!overlaps(newLeft, newTop, w, h, others, -1)) {
+      return { top: newTop, right: newRight };
+    }
+
+    // Overlap detected — try up to 4 snap directions per overlapped widget.
+    // A candidate is viable if it:
+    //   a) fits within the boundary (via _clampToBoundary)
+    //   b) doesn't overlap any OTHER widget
+    var bestSnap = null;
+    var bestDist = Infinity;
+
+    for (var i = 0; i < others.length; i++) {
+      var o = others[i];
+
+      // Only consider if actually overlapping THIS other widget
+      if (!(newLeft < o.right && newLeft + w > o.left && newTop < o.bottom && newTop + h > o.top)) continue;
+
+      // 4 candidates: right-of, left-of, below, above
+      var candidates = [
+        { top: newTop,               right: window.innerWidth - (o.right  + _COLLISION_GAP) - w }, // right
+        { top: newTop,               right: window.innerWidth - (o.left   - w - _COLLISION_GAP) },  // left
+        { top: o.bottom + _COLLISION_GAP, right: newRight },                                       // below
+        { top: o.top    - h - _COLLISION_GAP, right: newRight }                                    // above
+      ];
+
+      for (var c = 0; c < candidates.length; c++) {
+        var cand = candidates[c];
+
+        // (a) Clamp to boundary — ensures it fits within the workspace
+        var clamped = _clampToBoundary(inst, cand.top, cand.right, w, h);
+        var cTop = clamped.top;
+        var cRight = clamped.right;
+        var cLeft = window.innerWidth - cRight - w;
+
+        // (b) Check no new overlap with any other widget. We don't use
+        //     skipIdx here because _clampToBoundary may have shifted the
+        //     candidate back into overlap with the source widget.
+        if (overlaps(cLeft, cTop, w, h, others, -1)) continue;
+
+        var dist = Math.abs(cTop - newTop) + Math.abs(cRight - newRight);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestSnap = { top: Math.round(cTop), right: Math.round(cRight) };
+        }
+      }
+    }
+
+    // If we found a viable snap position, use it.
+    // Otherwise, return the original overlapping position — there's
+    // genuinely no room within the boundary.
+    return bestSnap || { top: newTop, right: newRight };
   }
 
   // ── Drag logic ────────────────────────────────────────────────────────
@@ -335,21 +600,32 @@
     var dy = e.clientY - inst.dragState.startY;
     var h = inst.widget.offsetHeight || inst.defaultSize;
     var w = inst.widget.offsetWidth || inst.defaultSize;
-    var newTop = clamp(inst.dragState.startTop + dy, 0, window.innerHeight - h - 16);
-    var newRight = clamp(inst.dragState.startRight - dx, 0, window.innerWidth - w - 16);
-    inst.widget.style.top = newTop + 'px';
+    var newTop = inst.dragState.startTop + dy;
+    var newRight = inst.dragState.startRight - dx;
+    // Collision avoidance: snap to nearest non-overlapping position
+    var collision = _checkCollision(inst, newTop, newRight, w, h);
+    // Clamp to boundary (ensures widget stays inside workspace)
+    var bounded = _clampToBoundary(inst, collision.top, collision.right, w, h);
+    inst.widget.style.top = bounded.top + 'px';
     inst.widget.style.transform = 'none';
-    inst.widget.style.right = newRight + 'px';
+    inst.widget.style.right = bounded.right + 'px';
   }
 
   function _endDrag(inst) {
     if (!inst || !inst.dragState) return;
     inst.widget.classList.remove('fw-dragging');
+    // Get final position, clamped to boundary
     var rect = inst.widget.getBoundingClientRect();
+    var w = rect.width || inst.defaultSize;
+    var h = rect.height || inst.defaultSize;
+    var bounded = _clampToBoundary(inst, rect.top, window.innerWidth - rect.right, w, h);
+    inst.widget.style.top = bounded.top + 'px';
+    inst.widget.style.right = bounded.right + 'px';
+    inst.widget.style.transform = 'none';
     var size = parseInt(inst.widget.style.width || inst.defaultSize, 10);
     inst.geom = {
-      top: rect.top,
-      right: window.innerWidth - rect.right,
+      top: bounded.top,
+      right: bounded.right,
       size: size,
       pinned: false
     };
@@ -382,10 +658,13 @@
     // is the default for now (Phase 107 ships square-only; freeform
     // is a Phase 108 follow-up if another widget needs it).
     var delta = inst.keepSquare ? Math.max(dx, dy) : Math.sqrt(dx * dx + dy * dy);
+    // Cap max size to boundary width so widget can't grow wider than its container
+    var b = _getBoundsRect(inst);
+    var maxSizeForBoundary = Math.min(inst.maxSize, b.width - 20);
     var newSize = clamp(
       inst.resizeState.startSize + delta,
       inst.minSize,
-      Math.min(window.innerWidth - 32, inst.maxSize)
+      Math.min(window.innerWidth - 32, maxSizeForBoundary)
     );
     inst.widget.style.setProperty('--fw-size', newSize + 'px');
     inst.widget.style.width = newSize + 'px';
@@ -396,13 +675,17 @@
     if (!inst || !inst.resizeState) return;
     inst.widget.classList.remove('fw-resizing');
     var rect = inst.widget.getBoundingClientRect();
-    var top = Math.max(0, rect.top);
-    var right = Math.max(0, window.innerWidth - rect.right);
     var size = parseInt(inst.widget.style.width || inst.defaultSize, 10);
-    inst.widget.style.top = top + 'px';
-    inst.widget.style.right = right + 'px';
+    var w = size;
+    var h = size;
+    // Collision avoidance: snap to nearest non-overlapping position
+    var collision = _checkCollision(inst, rect.top, window.innerWidth - rect.right, w, h);
+    // Clamp to boundary
+    var bounded = _clampToBoundary(inst, collision.top, collision.right, w, h);
+    inst.widget.style.top = bounded.top + 'px';
+    inst.widget.style.right = bounded.right + 'px';
     inst.widget.style.transform = 'none';
-    inst.geom = { top: top, right: right, size: size, pinned: false };
+    inst.geom = { top: bounded.top, right: bounded.right, size: size, pinned: false };
     _saveGeometry(inst, inst.geom);
     inst.resizeState = null;
   }

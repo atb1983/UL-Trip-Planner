@@ -44,7 +44,7 @@
       </div>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
-      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalToggleGlobalMenu(event)" title="Account options">
+      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalOpenProfileModal()" title="Account options">
         <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
         <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
       </div>
@@ -54,9 +54,9 @@
      actions). Three horizontal dots is the universal "more options"
      affordance and doesn't collide with any in-tab icon. Also adds
      aria-label + keyboard support to match the rest of the header. -->
-     <div id="main-header-gear" onclick="globalToggleGlobalMenu(event)" class="header-btn has-tooltip" role="button" tabindex="0"
-       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleGlobalMenu(event);}"
-       title="More Options" aria-label="More Options" data-i18n-aria-label="header.moreOptions"
+     <div id="main-header-gear" onclick="globalOpenProfileModal()" class="header-btn has-tooltip" role="button" tabindex="0"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenProfileModal();}"
+       title="Account &amp; Profile" aria-label="Account &amp; Profile" data-i18n-aria-label="header.moreOptions"
        style="font-size: 18px; padding: 4px 8px; letter-spacing: 0;">⋮
        <div class="custom-tooltip" data-i18n="header.moreOptions" style="width: 100px; top: 125%; bottom: auto;">More Options</div>
      </div>

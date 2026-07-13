@@ -1179,9 +1179,6 @@
       }
       return;
     }
-    if (typeof window.globalToggleGlobalMenu === 'function') {
-      window.globalToggleGlobalMenu();
-    }
     if (typeof window.globalOpenMapView === 'function') {
       window.globalOpenMapView(coords.lat, coords.lon, name);
     } else if (typeof globalShowToast === 'function') {

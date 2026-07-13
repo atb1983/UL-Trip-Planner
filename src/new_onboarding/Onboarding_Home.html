@@ -15,7 +15,9 @@
     background: transparent !important;
     display: flex !important;
     flex-direction: row !important;
-    overflow: hidden !important;
+    /* overflow intentionally NOT set here so absolute-positioned
+       custom tooltips can escape the dashboard bounds. Sidebar and
+       main-content handle their own overflow individually. */
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -36,6 +38,76 @@
     z-index: 10;
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
+  }
+  /* Sidebar user section (separator + avatar nav) */
+  .db-sidebar-user-section {
+    margin-top: auto;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .db-sidebar-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: #f8fafc;
+    text-decoration: none;
+  }
+  .db-sidebar-user-pill:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .db-sidebar-user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .db-sidebar-user-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .db-sidebar-user-email {
+    font-size: 10.5px;
+    color: #94a3b8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .db-sidebar-user-badges {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  .db-sidebar-user-pill .user-avatar-pro-pill,
+  .db-sidebar-user-pill .user-avatar-dev-pill {
+    font-size: 7px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+    line-height: 1;
+    pointer-events: none;
   }
   .db-sidebar-logo {
     display: flex;
@@ -111,6 +183,91 @@
     flex-shrink: 0;
     line-height: 1;
   }
+
+  /* Sidebar collapsible section headers */
+  .db-sidebar-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px 8px 14px;
+    margin-top: 8px;
+    border-radius: 10px;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    user-select: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .db-sidebar-section-header:hover {
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .db-sidebar-section-arrow {
+    font-size: 8px;
+    transition: transform 0.25s ease;
+    width: 14px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .db-sidebar-section-header.expanded .db-sidebar-section-arrow {
+    transform: rotate(90deg);
+  }
+  .db-sidebar-section-group {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 12px;
+    margin: 2px 0 4px 0;
+  }
+  .db-sidebar-section-group.expanded {
+    display: flex;
+  }
+  .db-sidebar-sub-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+  }
+  .db-sidebar-sub-item:hover, .db-sidebar-sub-item.active {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .db-sidebar-sub-item.active {
+    color: #06b6d4;
+    background: rgba(6, 182, 212, 0.1);
+    border-left: 2px solid #06b6d4;
+    padding-left: 12px;
+  }
+  .db-sidebar-sub-item .sub-item-icon {
+    font-size: 14px;
+    width: 20px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .db-sidebar-sub-item .tier-badge,
+  .db-sidebar-sub-item .pref-sub-tier-badge {
+    margin-left: auto;
+    font-size: 7px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    line-height: 1;
+  }
   .db-sidebar-nav-item .tier-badge-basic {
     background: rgba(16, 185, 129, 0.15);
     color: #10b981;
@@ -141,14 +298,6 @@
     z-index: 2;
     pointer-events: none;
   }
-  .db-sidebar-footer {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    padding-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
   /* Main content panel */
   .db-main-content {
     flex: 1;
@@ -162,14 +311,21 @@
                 transparent;
   }
 
+  /* Workspace container — wraps all content below the header bar. */
+  .db-content-workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
   /* Header bar */
   .db-content-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 28px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
   .db-header-title-block {
     text-align: left;
@@ -639,9 +795,9 @@
     border-radius: 8px;
     padding: 10px;
     position: absolute;
-    z-index: 10001;
+    z-index: 100060;
     opacity: 0;
-    transition: opacity 0.2s ease, bottom 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.2s ease;
     font-size: 12px;
     line-height: 1.4;
     white-space: normal;
@@ -653,7 +809,42 @@
   .has-tooltip.tooltip-open .custom-tooltip {
     visibility: visible;
     opacity: 1;
-    bottom: 125%;
+    bottom: auto;
+  }
+
+  /* Dynamic greeting gradient variants — time-of-day toggled by JS */
+  .greeting-morning {
+    background: linear-gradient(135deg, #f6d365 0%, #fda085 50%, #f093fb 100%) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    background-clip: text !important;
+    color: transparent !important;
+  }
+  .greeting-afternoon {
+    background: linear-gradient(135deg, #4facfe 0%, #3b82f6 40%, #06b6d4 100%) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    background-clip: text !important;
+    color: transparent !important;
+  }
+  .greeting-evening {
+    background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #f093fb 100%) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    background-clip: text !important;
+    color: transparent !important;
+  }
+  .greeting-completed {
+    background: linear-gradient(135deg, #2ecc71 0%, #10b981 100%) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    background-clip: text !important;
+    color: transparent !important;
+  }
+
+  /* Fade transition for dynamic greeting updates */
+  #dashboard-title, #dashboard-subtext {
+    transition: opacity 0.6s ease;
   }
 
   /* Focus rings */
@@ -1281,13 +1472,10 @@
 
     <div id="db-sidebar-nav-overview" class="db-sidebar-nav">
       <div class="db-sidebar-nav-item active" id="sidebar-overview" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
-        <span class="db-sidebar-nav-item-icon">📊</span> Overview
+        <span class="db-sidebar-nav-item-icon">📊</span> Dashboard
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-trips" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()">
-        <span class="db-sidebar-nav-item-icon">✈️</span> Trips
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-gear" onclick="window.globalOpenGearClosetInline &amp;&amp; window.globalOpenGearClosetInline()">
-        <span class="db-sidebar-nav-item-icon">📦</span> Gear Closet
+        <span class="db-sidebar-nav-item-icon">✈️</span> History
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Saved Routes
@@ -1295,11 +1483,48 @@
       <div class="db-sidebar-nav-item" id="sidebar-crew" onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
         <span class="db-sidebar-nav-item-icon">👥</span> Crew
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
-        <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
+      <div class="db-sidebar-nav-item" id="sidebar-map" onclick="window.globalOpenMapView &amp;&amp; window.globalOpenMapView()">
+        <span class="db-sidebar-nav-item-icon">🗺️</span> Map
+      </div>
+
+      <!-- Inventory section (collapsible) -->
+      <div class="db-sidebar-section-header" id="sidebar-section-header-inventory" onclick="globalToggleSidebarSection('inventory')">
+        <span class="db-sidebar-section-arrow">▶</span>
+        <span style="font-size: 13px; width: 20px; text-align: center;">📦</span>
+        INVENTORY
+      </div>
+      <div class="db-sidebar-section-group" id="sidebar-section-inventory">
+        <div class="db-sidebar-sub-item" id="sidebar-gear" onclick="window.globalOpenGearClosetInline &amp;&amp; window.globalOpenGearClosetInline()">
+          <span class="sub-item-icon">🎒</span> Gear Closet
+        </div>
+        <div class="db-sidebar-sub-item" id="sidebar-pack-optimizer" onclick="window.globalOpenGearConfigurationDirect &amp;&amp; window.globalOpenGearConfigurationDirect()">
+          <span class="sub-item-icon">⚙️</span> Pack Optimizer
+        </div>
+      </div>
+
+      <!-- Astronomy section (collapsible) -->
+      <div class="db-sidebar-section-header" id="sidebar-section-header-astronomy" onclick="globalToggleSidebarSection('astronomy')">
+        <span class="db-sidebar-section-arrow">▶</span>
+        <span style="font-size: 13px; width: 20px; text-align: center;">🔭</span>
+        ASTRONOMY
+      </div>
+      <div class="db-sidebar-section-group" id="sidebar-section-astronomy">
+        <div class="db-sidebar-sub-item" id="sidebar-astro" onclick="window.globalHandleMenuAction &amp;&amp; window.globalHandleMenuAction('astro')">
+          <span class="sub-item-icon">🔭</span> Celestial Outlook
+        </div>
+        <div class="db-sidebar-sub-item" id="sidebar-lunar" onclick="window.globalHandleMenuAction &amp;&amp; window.globalHandleMenuAction('lunar')">
+          <span class="sub-item-icon">🌙</span> Lunar Forecast
+        </div>
       </div>
       <!-- Dynamic plugin sidebar items mount here (plugins with hasSidebarMode) -->
       <div id="sidebar-dynamic-plugins-overview"></div>
+    </div>
+
+    <!-- Sidebar System Section (Preferences grouped below main nav) -->
+    <div id="db-sidebar-nav-system" class="db-sidebar-nav" style="flex: 0 0 auto; margin-top: auto;">
+      <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
+        <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
+      </div>
       <!-- Preferences subnav: accordion-expanded sub-items that replace
            the internal .pref-sidenav. Visible only when the preferences
            step is active. Sync'd by globalSyncPreferencesSubnav(). -->
@@ -1324,6 +1549,24 @@
         </div>
         <div class="pref-sub-item" data-pref-sub="sec-network" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-network');">
           <span class="pref-sub-icon">📡</span> Network
+        </div>
+        <div class="pref-sub-item" data-pref-sub="sec-developer" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-developer');" style="display: none;">
+          <span class="pref-sub-icon">🛠️</span> Developer
+          <span class="pref-sub-tier-badge" style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; border: none;">DEV</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar User Section (separator + user info) -->
+    <div class="db-sidebar-user-section">
+      <div id="user-info-display" class="db-sidebar-user-pill" role="button" tabindex="0"
+        onclick="globalOpenProfileModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenProfileModal();}"
+        title="View Profile &amp; Stats" data-i18n-title="dashboard.userPill.tooltip"
+        aria-label="User Profile" data-i18n-aria-label="dashboard.userPill.ariaLabel">
+        <div class="db-sidebar-user-avatar" id="user-avatar">U</div>
+        <div style="flex: 1; min-width: 0;">
+          <div class="db-sidebar-user-name" id="user-name" data-i18n="user.defaultName">User</div>
+          <div class="db-sidebar-user-email" id="user-email"></div>
         </div>
       </div>
     </div>
@@ -1365,21 +1608,6 @@
       </div>
     </div>
 
-    <div class="db-sidebar-footer">
-      <!-- Favourites widget representation -->
-      <div id="dashboard-saved-locations-card" class="db-sidebar-nav-item" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()" style="margin: 0; background: transparent;">
-        <span class="db-sidebar-nav-item-icon db-accent-yellow">🌟</span> Saved Locations
-        <span id="saved-locations-count-badge" style="background: #06b6d4; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; display: none;">0</span>
-      </div>
-      <!-- Dynamic plugin footer items mount here (plugins with hasSidebarMode) -->
-      <div id="sidebar-dynamic-plugins-footer"></div>
-      <!-- Plugins manager widget representation (not a plugin itself) -->
-      <div id="dashboard-plugins-card" class="db-sidebar-nav-item" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline('plugins')" style="margin: 0; background: transparent;">
-        <span class="db-sidebar-nav-item-icon db-accent-purple">🧩</span> Manage Plugins
-      </div>
-      <!-- BMC Repositioned button -->
-      <button id="bmc-corner-btn" class="db-action-btn db-action-btn-secondary" style="height: 38px; font-size: 11px;">☕ Support Us</button>
-    </div>
   </div>
 
   <!-- Main View Area -->
@@ -1407,57 +1635,15 @@
           <span id="header-new-trip-warning-badge" style="position: absolute; top: -5px; right: -5px; background: #ef4444; color: #fff; font-size: 9px; min-width: 16px; height: 16px; padding: 0 4px; display: none; align-items: center; justify-content: center; border-radius: 8px; font-weight: 900; z-index: 2; animation: pulse-gps 1.5s infinite;">⚠️</span>
         </button>
 
-        <!-- System status indicators badge toolbar -->
-        <div id="dashboard-status-badges">
-          <span class="status-badge-pro-indicator">PRO</span>
-          <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalHandleLocationBadgeClick(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
-            style="background: #4a5568;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
-            <span class="status-badge-icon" aria-hidden="true">📍</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
-          </div>
-          <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalToggleCustomTooltip(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-            style="background: #4a5568;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
-            <span class="status-badge-icon" aria-hidden="true">🔗</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
-          </div>
-          <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalToggleCustomTooltip(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-            style="background: #4a5568;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
-            <span class="status-badge-icon" aria-hidden="true">📡</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
-          </div>
-          <!-- Notification bell badge — gated on Pro tier, shows count of recent browser notifications.
-               Clicking opens the notification center panel with full history + dismiss controls. -->
-          <div id="status-badge-notifications" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalOpenNotificationCenter()"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenNotificationCenter();}"
-            style="background: #4a5568; display: none;" aria-label="Notifications" data-i18n-aria-label="dashboard.statusBadge.notifications">
-            <span class="status-badge-icon" aria-hidden="true">🔔</span>
-            <span id="notification-count-badge" class="notification-count-badge" style="display: none;">0</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.notifications" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Notification preferences</div>
-          </div>
-        </div>
+        <!-- New Trip button → moved to header -->
 
-        <!-- Authenticated User Menu dropdown pill -->
-        <div id="user-info-display" class="db-user-pill has-tooltip" role="button" tabindex="0"
-          onclick="globalToggleGlobalMenu(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleGlobalMenu(event);}"
-          title="Account &amp; System Status" data-i18n-title="dashboard.userPill.tooltip"
-          aria-label="Account &amp; System Status" data-i18n-aria-label="dashboard.userPill.ariaLabel">
-          <div style="position: relative; width: 28px; height: 28px; flex-shrink: 0;">
-            <div id="user-avatar" class="db-user-avatar" style="width: 100%; height: 100%; margin: 0;">U</div>
-          </div>
-          <span id="user-name" style="font-size: 11.5px; font-weight: 700; color: #e2e8f0; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" data-i18n="user.defaultName">User</span>
-        </div>
       </div>
     </div>
 
-    <!-- Warnings / Stale notices placeholders -->
-    <div id="dashboard-api-warnings"></div>
+    <!-- Content workspace — everything below the header bar, above the footer -->
+    <div class="db-content-workspace">
+      <!-- Warnings / Stale notices placeholders -->
+      <div id="dashboard-api-warnings"></div>
     
     <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.08); border: 1px solid rgba(230, 126, 34, 0.25); border-left: 4px solid #e67e22; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 12px;">
       <div style="font-size: 20px;">⏳</div>
@@ -1602,6 +1788,7 @@
 
         <!-- Lifetime metrics → now a floating widget outside the dashboard.
              See src/components/FloatingLifetimeMetrics.html -->
+<?!= include('src/components/FloatingSuggestions'); ?>
       </div>
 
       <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
@@ -1725,8 +1912,18 @@
       <?!= include('src/components/Footer'); ?>
     </div>
 
-  </div>
-</div>
+    <?!= include('src/components/SponsorSlideshow'); ?>
+    <!-- Phase 108 PR-N: floating dashboard widgets (draggable, resizable, pinnable) -->
+    <?!= include('src/components/FloatingQuickActions'); ?>
+    <?!= include('src/components/FloatingLifetimeMetrics'); ?>
+    <?!= include('src/components/FloatingSuggestions'); ?>
+    <?!= include('src/components/FloatingGearClosetPrompt'); ?>
+    <?!= include('src/components/ApiKeyWarning'); ?>
+    <?!= include('src/components/LastAdventure'); ?>
+
+    </div><!-- /db-content-workspace -->
+  </div><!-- /db-main-content -->
+</div><!-- /#dashboard -->
 
 <script>
   /* Trip-dependent widget visibility: mockup cards (Current Trip Summary,
@@ -1852,33 +2049,75 @@
     card.classList.remove('hidden');
   };
 
+  /* ── Collapsible sidebar section toggle ─────────────────────────────
+     Clicking an Inventory or Astronomy section header toggles the
+     .expanded class on both the header and its matching section-group,
+     revealing/hiding the sub-items. State is stored per-section in
+     localStorage so it persists across page reloads. */
+  window.globalToggleSidebarSection = function(sectionId) {
+    var header = document.getElementById('sidebar-section-header-' + sectionId);
+    var group = document.getElementById('sidebar-section-' + sectionId);
+    if (!header || !group) return;
+    var expanded = group.classList.contains('expanded');
+    if (expanded) {
+      group.classList.remove('expanded');
+      header.classList.remove('expanded');
+      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'false'); } catch(e) {}
+    } else {
+      group.classList.add('expanded');
+      header.classList.add('expanded');
+      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'true'); } catch(e) {}
+    }
+  };
+
+  /* Restore sidebar section expand/collapse state from localStorage on load.
+     Called once during init to re-apply whatever state the user left off in. */
+  window.globalRestoreSidebarSectionState = function() {
+    ['inventory', 'astronomy'].forEach(function(sectionId) {
+      var header = document.getElementById('sidebar-section-header-' + sectionId);
+      var group = document.getElementById('sidebar-section-' + sectionId);
+      if (!header || !group) return;
+      var stored;
+      try { stored = localStorage.getItem('td_sidebar_expanded_' + sectionId); } catch(e) {}
+      var expanded = stored === 'true';
+      if (expanded === true) {
+        group.classList.add('expanded');
+        header.classList.add('expanded');
+      } else {
+        group.classList.remove('expanded');
+        header.classList.remove('expanded');
+      }
+    });
+  };
+
   /* Single Source of Truth for Basic/Pro Tier Status in Sidebar UI.
      Plugin entries are added dynamically from the canonical plugin catalog
      (window.globalGetAllPlugins) based on the hasSidebarMode flag. */
   window.SIDEBAR_TIER_CONFIG = [
     { selector: '#sidebar-overview', tier: 'basic' },
     { selector: '#sidebar-trips', tier: 'basic' },
-    { selector: '#sidebar-gear', tier: 'basic' },
+    { selector: '#sidebar-gear', tier: 'basic', isSub: true },
     { selector: '#sidebar-routes', tier: 'basic' },
     { selector: '#sidebar-crew', tier: 'basic' },
+    { selector: '#sidebar-map', tier: 'basic' },
+    { selector: '#sidebar-pack-optimizer', tier: 'basic', isSub: true },
+    { selector: '#sidebar-astro', tier: 'basic', isSub: true },
+    { selector: '#sidebar-lunar', tier: 'basic', isSub: true },
     { selector: '#sidebar-preferences', tier: 'basic' },
-    { selector: '#dashboard-saved-locations-card', tier: 'basic' },
-    { selector: '#dashboard-plugins-card', tier: 'pro' },
     { selector: '[data-pref-sub="sec-preferences"]', tier: 'basic', isSub: true },
     { selector: '[data-pref-sub="sec-plugins"]', tier: 'pro', isSub: true },
     { selector: '[data-pref-sub="sec-apikeys"]', tier: 'basic', isSub: true },
     { selector: '[data-pref-sub="sec-notifications"]', tier: 'pro', isSub: true },
     { selector: '[data-pref-sub="sec-inspiration"]', tier: 'pro', isSub: true },
     { selector: '[data-pref-sub="sec-support"]', tier: 'basic', isSub: true },
-    { selector: '[data-pref-sub="sec-network"]', tier: 'basic', isSub: true }
+    { selector: '[data-pref-sub="sec-network"]', tier: 'basic', isSub: true },
+    { selector: '[data-pref-sub="sec-developer"]', tier: 'basic', isSub: true }
   ];
 
   /* Action handlers for sidebar plugin items, keyed by plugin id.
      Keeps the plugin catalog declarative while avoiding eval().
      NOTE: any new plugin with hasSidebarMode must also add an entry here. */
-  var SIDEBAR_PLUGIN_ACTIONS = {
-    statusBar: function() { window.globalOpenPreferencesInline('plugins'); }
-  };
+  var SIDEBAR_PLUGIN_ACTIONS = {};
 
   /* Render plugin sidebar items from the canonical plugin catalog.
      Only plugins with hasSidebarMode: true get a sidebar entry.
@@ -1971,6 +2210,10 @@
     renderPluginSidebarItems();
     renderSidebarTierBadges();
     updateNotificationBadge();
+    // Restore sidebar section expand/collapse state from localStorage.
+    if (typeof window.globalRestoreSidebarSectionState === 'function') {
+      window.globalRestoreSidebarSectionState();
+    }
     // Populate the Recent Activities card on initial paint.
     if (typeof window.globalRefreshDashboardRecentActivities === 'function') {
       window.globalRefreshDashboardRecentActivities();
@@ -1983,284 +2226,21 @@
     initSidebarPluginsAndBadges();
   }
 
-  /* Notification bell badge: counts fresh browser notification dedup memos
-     (notif_dedup_* keys in localStorage) and updates the counter on the
-     bell icon in the dashboard header. Gated on Pro tier — the bell is
-     hidden for Basic users since all notification types require Pro.
-     Called on DOM load + after every globalApplyPlugins so the badge
-     stays in sync when the user toggles notification preferences. */
-  window.updateNotificationBadge = function() {
-    var bell = document.getElementById('status-badge-notifications');
-    if (!bell) return;
-
-    // Gate: only show for Pro users (all notification types require Pro).
-    var isPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
-    if (!isPro) {
-      bell.style.display = 'none';
-      return;
-    }
-
-    var count = 0;
-    var now = Date.now();
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var key = localStorage.key(i);
-        if (!key || key.indexOf('notif_dedup_') !== 0) continue;
-        var raw = localStorage.getItem(key);
-        if (!raw) continue;
-        try {
-          var parsed = JSON.parse(raw);
-          if (parsed && (parsed.expires === 0 || (typeof parsed.expires === 'number' && parsed.expires > now))) {
-            count++;
-          }
-        } catch(e) { /* skip malformed entries */ }
-      }
-    } catch(e) { /* localStorage may be unreachable */ }
-
-    var badge = document.getElementById('notification-count-badge');
-    if (badge) {
-      if (count > 0) {
-        badge.textContent = count > 99 ? '99+' : String(count);
-        badge.style.display = '';
-      } else {
-        badge.style.display = 'none';
-      }
-    }
-    bell.style.display = '';
-  };
-  var updateNotificationBadge = window.updateNotificationBadge;
-
   /* ── Notification Center Panel ─────────────────────────────────────────
-     Opens a shared-modal showing recent browser notification history
-     (notif_dedup_* keys in localStorage). Each entry shows type, title,
-     body preview, and when it was sent. Supports dismissing individual
-     notifications or clearing all at once. */
-
-  var NOTIFICATION_CENTER_META = {
-    weather:          { icon: '⛈️', label: 'Weather Alert' },
-    celestial:        { icon: '🔭', label: 'Celestial Event' },
-    tripReady:        { icon: '🎒', label: 'Trip Ready' },
-    missionComplete:  { icon: '🏁', label: 'Mission Complete' },
-    tripDay:          { icon: '📅', label: 'Trip Reminder' }
-  };
-
-  function _ncI18n(key, fallback) {
-    try {
-      if (typeof window.globalT === 'function') {
-        var v = window.globalT(key);
-        if (v && v !== key) return v;
-      }
-    } catch(_) {}
-    return fallback;
-  }
-
-  function _ncEscapeHtml(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
-  function _ncTimeAgo(ms) {
-    if (!ms) return '';
-    var diff = Date.now() - ms;
-    if (diff < 60 * 1000) return _ncI18n('notificationCenter.time.justNow', 'Just now');
-    if (diff < 60 * 60 * 1000) {
-      var mins = Math.floor(diff / (60 * 1000));
-      return _ncI18n('notificationCenter.time.minAgo', '{n}m ago').replace('{n}', mins);
-    }
-    if (diff < 24 * 60 * 60 * 1000) {
-      var hrs = Math.floor(diff / (60 * 60 * 1000));
-      return _ncI18n('notificationCenter.time.hourAgo', '{n}h ago').replace('{n}', hrs);
-    }
-    if (diff < 7 * 24 * 60 * 60 * 1000) {
-      var days = Math.floor(diff / (24 * 60 * 60 * 1000));
-      return _ncI18n('notificationCenter.time.dayAgo', '{n}d ago').replace('{n}', days);
-    }
-    try { return new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' }); } catch(e) { return ''; }
-  }
-
-  function _ncParseId(type, id) {
-    // Parse the ID to extract human-readable title + subtitle.
-    // IDs follow the contract in src/components/NotificationCenter.html.
-    var parts = (id || '').split('|');
-    var title = '', subtitle = '';
-    switch (type) {
-      case 'weather':
-        title = parts[0] || 'Weather alert';
-        subtitle = parts[1] || '';
-        break;
-      case 'celestial':
-        title = parts[0] || 'Celestial event';
-        subtitle = parts[1] ? ('at ' + parts[1]) : '';
-        if (parts[2]) {
-          try {
-            var d = new Date(parts[2]);
-            subtitle += ' on ' + d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-          } catch(e) {}
-        }
-        break;
-      case 'tripReady':
-        title = parts[0] || 'Your trip';
-        subtitle = parts[1] || '';
-        break;
-      case 'missionComplete':
-        title = parts[0] || 'Your adventure';
-        subtitle = 'Completed';
-        break;
-      case 'tripDay':
-        title = 'Trip reminder';
-        subtitle = parts[0] || '';
-        break;
-      default:
-        title = id || 'Notification';
-    }
-    return { title: title, subtitle: subtitle };
-  }
-
-  function _ncBuildHistoryList() {
-    var entries = [];
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var key = localStorage.key(i);
-        if (!key || key.indexOf('notif_dedup_') !== 0) continue;
-        // Extract type from key: "notif_dedup_<type>_<id>"
-        var afterPrefix = key.slice('notif_dedup_'.length);
-        var firstUnderscore = afterPrefix.indexOf('_');
-        if (firstUnderscore < 0) continue;
-        var type = afterPrefix.slice(0, firstUnderscore);
-        var id = afterPrefix.slice(firstUnderscore + 1);
-        var meta = NOTIFICATION_CENTER_META[type];
-        if (!meta) continue;
-        var raw = localStorage.getItem(key);
-        if (!raw) continue;
-        var parsed = null;
-        try { parsed = JSON.parse(raw); } catch(e) { continue; }
-        if (!parsed) continue;
-        // Skip expired entries (only when there's a real positive expiry;
-        // `expires: 0` is the indefinite sentinel used by tripDay memos).
-        if (parsed.expires > 0 && parsed.expires <= Date.now()) continue;
-        var sentAt = parsed.sentAt || 0;
-        entries.push({
-          key: key,
-          type: type,
-          id: id,
-          icon: meta.icon,
-          label: meta.label,
-          sentAt: sentAt,
-          parsed: _ncParseId(type, id)
-        });
-      }
-    } catch(e) { /* localStorage may be unreachable */ }
-    // Sort by sentAt descending (most recent first)
-    entries.sort(function(a, b) { return b.sentAt - a.sentAt; });
-    return entries;
-  }
-
-  function _ncRenderPanel(entries) {
-    if (!entries.length) {
-      return '<div style="text-align:center;padding:40px 20px;">' +
-        '<div style="font-size:40px;margin-bottom:14px;">🔔</div>' +
-        '<div style="font-size:15px;font-weight:800;color:#f8fafc;margin-bottom:6px;">' +
-          _ncEscapeHtml(_ncI18n('notificationCenter.emptyTitle', 'No notifications yet')) + '</div>' +
-        '<div style="font-size:12px;color:#94a3b8;line-height:1.5;">' +
-          _ncEscapeHtml(_ncI18n('notificationCenter.emptyDesc', 'They\u2019ll appear here when Trip Dialed alerts you about trips, weather, and celestial events.')) + '</div>' +
-      '</div>';
-    }
-
-    var html = '';
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      var title = e.parsed.title;
-      var subtitle = e.parsed.subtitle;
-      var timeLabel = e.sentAt ? _ncTimeAgo(e.sentAt) : '';
-      html +=
-        '<div class="nc-history-item" style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:10px;margin-bottom:4px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);transition:background 0.2s;">' +
-          '<div style="font-size:22px;line-height:1;flex-shrink:0;margin-top:2px;" aria-hidden="true">' + e.icon + '</div>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">' +
-              '<span style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:0.8px;color:#06b6d4;background:rgba(6,182,212,0.1);padding:2px 6px;border-radius:4px;">' + _ncEscapeHtml(e.label) + '</span>' +
-              (timeLabel ? '<span style="font-size:10px;color:#64748b;">' + _ncEscapeHtml(timeLabel) + '</span>' : '') +
-            '</div>' +
-            '<div style="font-size:13px;font-weight:700;color:#f8fafc;line-height:1.3;">' + _ncEscapeHtml(title) + '</div>' +
-            (subtitle ? '<div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.3;">' + _ncEscapeHtml(subtitle) + '</div>' : '') +
-          '</div>' +
-          '<button type="button" class="nc-dismiss-btn" data-nc-dismiss="' + _ncEscapeHtml(e.key) + '" title="' + _ncEscapeHtml(_ncI18n('notificationCenter.dismiss', 'Dismiss')) + '" aria-label="' + _ncEscapeHtml(_ncI18n('notificationCenter.dismiss', 'Dismiss')) + '" style="background:transparent;border:none;color:rgba(255,255,255,0.3);font-size:16px;cursor:pointer;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s;font-family:inherit;line-height:1;padding:0;margin:0;">✕</button>' +
-        '</div>';
-    }
-
-    html +=
-      '<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:flex-end;">' +
-        '<button type="button" id="nc-dismiss-all-btn" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#ef4444;padding:8px 16px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;font-family:inherit;text-transform:uppercase;letter-spacing:0.5px;">' +
-          _ncEscapeHtml(_ncI18n('notificationCenter.dismissAll', 'Dismiss All')) +
-        '</button>' +
-      '</div>';
-
-    return html;
-  }
-
+     Notification center is now accessible from Preferences → Notifications.
+     The status bar badge that triggered this panel has been removed.
+     A simplified notification history view can be opened via Preferences. */
   window.globalOpenNotificationCenter = function() {
-    var entries = _ncBuildHistoryList();
-    var bodyHtml = '<div id="nc-panel-root">' + _ncRenderPanel(entries) + '</div>';
-
-    if (typeof globalShowSharedModal === 'function') {
-      var overlay = globalShowSharedModal({
-        id: 'smc-notification-center',
-        icon: '🔔',
-        title: _ncI18n('notificationCenter.title', 'NOTIFICATION CENTER'),
-        bodyHtml: bodyHtml
-      });
-
-      // Wire dismiss buttons AFTER the modal is in the DOM.
-      // Single source of truth for wiring — _ncWireDismissButtons handles
-      // both initial wiring and re-wiring after panel refresh.
-      setTimeout(function() { _ncWireDismissButtons(); }, 80);
-    } else {
-      // Fallback: open preferences to the notifications section
-      if (typeof window.globalOpenPreferencesInline === 'function') {
-        window.globalOpenPreferencesInline('notifications');
-      }
+    // Fallback: open preferences to the notifications section
+    if (typeof window.globalOpenPreferencesInline === 'function') {
+      window.globalOpenPreferencesInline('notifications');
     }
   };
 
-  /* Re-wire dismiss buttons after panel refresh. Called from
-     individual dismiss handlers so the refreshed panel still works. */
-  function _ncWireDismissButtons() {
-    var dismissBtns = document.querySelectorAll('#smc-notification-center .nc-dismiss-btn');
-    dismissBtns.forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        var key = btn.getAttribute('data-nc-dismiss');
-        if (key) {
-          try { localStorage.removeItem(key); } catch(e) {}
-          var root = document.getElementById('nc-panel-root');
-          if (root) {
-            root.innerHTML = _ncRenderPanel(_ncBuildHistoryList());
-            _ncWireDismissButtons();
-          }
-          if (typeof window.updateNotificationBadge === 'function') {
-            window.updateNotificationBadge();
-          }
-        }
-      });
-    });
-    var dismissAll = document.getElementById('nc-dismiss-all-btn');
-    if (dismissAll) {
-      dismissAll.addEventListener('click', function() {
-        try {
-          var toRemove = [];
-          for (var i = 0; i < localStorage.length; i++) {
-            var k = localStorage.key(i);
-            if (k && k.indexOf('notif_dedup_') === 0) toRemove.push(k);
-          }
-          toRemove.forEach(function(k) { try { localStorage.removeItem(k); } catch(e) {} });
-        } catch(e) {}
-        var root = document.getElementById('nc-panel-root');
-        if (root) { root.innerHTML = _ncRenderPanel([]); }
-        if (typeof window.updateNotificationBadge === 'function') {
-          window.updateNotificationBadge();
-        }
-      });
-    }
-  }
+  /* Notification badge stub — status bar badges were removed in sidebar
+     refactor. This empty function keeps callers (e.g. globalApplyPlugins)
+     from throwing ReferenceError. */
+  window.updateNotificationBadge = function() {};
 
   /* Sync disabled state of dashboard chrome while the welcome flow is active.
      Grays out and disables pointer events on status badges, user profile,
@@ -2289,14 +2269,14 @@
     }
 
     var selectors = [
-      '#dashboard-status-badges .status-badge',
       '#user-info-display',
       '#header-new-trip-btn',
       '#db-sidebar-nav-overview .db-sidebar-nav-item',
+      '#db-sidebar-nav-system .db-sidebar-nav-item',
+      '#db-sidebar-nav-overview .db-sidebar-section-header',
+      '#db-sidebar-nav-overview .db-sidebar-sub-item',
       '#db-sidebar-nav-setup .db-sidebar-nav-item',
-      '#db-sidebar-nav-trip .db-sidebar-nav-item',
-      '.db-sidebar-footer .db-sidebar-nav-item',
-      '#bmc-corner-btn'
+      '#db-sidebar-nav-trip .db-sidebar-nav-item'
     ];
     var seen = new Set();
     var elements = [];
@@ -2416,7 +2396,7 @@
   /* ── Preferences subnav integration ──────────────────────────────────
      Replaces the internal .pref-sidenav with an accordion expand in the
      dashboard sidebar. Called by NavigationController on step transitions:
-       - step 0 (overview): hides the subnav
+       - step 0 (dashboard): hides the subnav
        - step 'preferences': shows + syncs PRO-lock state + starts observer */
   window._prefSubObserver = null;
 
@@ -2440,6 +2420,12 @@
           item.classList.add('pro-locked');
         }
       });
+      // Hide the developer sub-item for non-developer users
+      var devSub = subnav.querySelector('[data-pref-sub="sec-developer"]');
+      if (devSub) {
+        var isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+        devSub.style.display = isDev ? '' : 'none';
+      }
       // Start IntersectionObserver to track which section is in view
       window._prefSubStartObserver();
     } else {
@@ -2666,9 +2652,4 @@
   };
 </script>
 
-<?!= include('src/components/SponsorSlideshow'); ?>
-<!-- Phase 108 PR-N: floating dashboard widgets (draggable, resizable, pinnable) -->
-<?!= include('src/components/FloatingQuickActions'); ?>
-<?!= include('src/components/FloatingLifetimeMetrics'); ?>
-<?!= include('src/components/ApiKeyWarning'); ?>
-<?!= include('src/components/LastAdventure'); ?>
+
