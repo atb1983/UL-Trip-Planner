@@ -227,6 +227,16 @@ export const APP_CONSTANTS = {
 // the JSON5 fixture required editing a copy of the same data in this file
 // too, with no compile/lint check that the two stayed in sync.
 
+// Phase 129 PR-N — boot-log line. Server.js requires the canonical
+// .mjs; the browser uses `window.__bootLog` defined inline at the top
+// of src/views/index-shell.html <head>. The `typeof` guard is harmless
+// for the server (always true → log emitted via the require'd module
+// later) and safe for the browser (the inline IIFE runs synchronously
+// before Config.mjs's deferred top-level code).
+if (typeof globalThis !== 'undefined' && typeof globalThis.__bootLog === 'function') {
+  globalThis.__bootLog('CONFIG', 'Loaded APP_CONSTANTS, MAP_CONFIG, PLUGIN_TIERS, UNIFIED_ACTIVITIES');
+}
+
 export const PLUGIN_TIERS = {
   celestial: 'pro',
   lunar: 'pro',

@@ -1,0 +1,190 @@
+<!--
+  src/utils/Storage.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 130 PR-N — Proxy-based Storage wrapper.
+
+  Re-introduces the §10.5 namespace abstraction that was deleted in
+  commit a27916a ("finishing the landing pages", 2026-07-12). That
+  refactor swept the `public/js/Storage.mjs` classic script away
+  with the rest of the `public/` mirrors, but no canonical
+  `src/utils/Storage.mjs` was ever created to replace it. The 20+
+  call sites in the codebase still use the defensive
+  `Storage?.agm?.X?.()` pattern (Phase 124 PR-N), silently falling
+  back to defaults. Phase 129's boot-log diagnostic surfaces this
+  gap as a loud `📦 [STORAGE] Storage.agm is undefined` error on
+  every page load. This file makes the error go away by actually
+  providing the Storage class.
+
+  USAGE — caller side (the defensive `?.` chain is now redundant
+  but kept for forward-compat with any pre-mount error path):
+
+    Storage?.agm?.getSearch()          // → localStorage.getItem('agm_search')  || ''  (silent fallback)
+    Storage?.agm?.setSearch('foo')     // → localStorage.setItem('agm_search', 'foo')
+    Storage?.emc?.dismissHint()        // → localStorage.setItem('emc_hintDismissed', 'true')
+    Storage?.emc?.wasHintDismissed()   // → localStorage.getItem('emc_hintDismissed')
+    Storage.glm.setActivity('hiking')  // → localStorage.setItem('glm_activity', 'hiking')
+    Storage.get('td_locale')           // → localStorage.getItem('td_locale')
+    Storage.set('key', 'value')        // → localStorage.setItem('key', 'value')
+    Storage.remove('key')              // → localStorage.removeItem('key')
+
+  KEY DERIVATION — method name → localStorage key:
+
+    1. Special-case: `dismissHint()` → writes `${prefix}_hintDismissed = 'true'`
+       (legacy command-style method; was the bug Phase 128 caught —
+       the naive `get/set/was/non/is` regex missed it entirely).
+    2. Iteratively strip ALL leading verb prefixes (get|set|was|non|is)
+       case-insensitively:
+         setNonStickyHeaders → NonStickyHeaders → StickyHeaders
+         nonStickyHeaders    → StickyHeaders
+         isNonStickyHeader   → NonStickyHeader → StickyHeader
+       This is the `stripVerbs` helper; the Phase 128 review caught
+       a key-mismatch bug where the original regex stripped only the
+       first prefix, so `getSearch` and `setSearch` would have
+       roundtripped the same key but `nonStickyHeaders` and
+       `setNonStickyHeaders` would have read/written different keys.
+    3. Lowercase the first character of the stripped name:
+         StickyHeaders → stickyHeaders
+         HintDismissed → hintDismissed
+    4. Key: `${prefix}_${lowercasedName}`.
+
+  Boot log: emits a `📦 [STORAGE] Storage proxy loaded (N namespaces)`
+  line via the unified `window.__bootLog` helper (Phase 129 PR-N).
+  This is the POSITIVE counterpart to the AllGearManager diagnostic's
+  "is undefined" error — once this file is included before
+  Component_AllGearManager, the error path no longer fires.
+
+  Loaded by `<?!= include('src/utils/Storage') ?>` in
+  src/views/index-shell.html, placed BEFORE
+  <?!= include('src/components/AllGearManager'); ?> so the
+  defensive `Storage?.agm?.X?.()` calls in AllGearManager resolve
+  to real localStorage operations instead of falling back to
+  defaults.
+-->
+<script>
+  (function () {
+    /**
+     * Build a Proxy that auto-derives the localStorage key from
+     * the method name. See file-header comment for the full
+     * key-derivation algorithm.
+     *
+     * @param {string} prefix - Namespace prefix (e.g. 'agm', 'emc', 'glm').
+     * @param {Object} [opts] - Options bag.
+     * @param {Object<string,string>} [opts.commands] - Map of
+     *   command-style method names → key suffixes. These methods
+     *   have no return value; calling them writes
+     *   `${prefix}_${suffix} = 'true'` to localStorage. Example:
+     *   `{ dismissHint: 'hintDismissed' }` lets `Storage.emc.dismissHint()`
+     *   persist a "hint was dismissed" flag that `wasHintDismissed()`
+     *   can read back.
+     * @returns {Proxy} A Proxy whose property reads return functions
+     *   that read/write localStorage under the derived key.
+     */
+    function makeStorageProxy(prefix, opts) {
+      opts = opts || {};
+      var commands = opts.commands || {};
+      var verbRe = /^(get|set|was|non|is)/i;
+
+      return new Proxy({}, {
+        get: function (_target, method) {
+          if (typeof method !== 'string') return undefined;
+
+          // 1. Special-case command-style methods (e.g. dismissHint).
+          //    The Phase 128 review caught that the naive
+          //    get/set/was/non/is regex misses these entirely.
+          if (Object.prototype.hasOwnProperty.call(commands, method)) {
+            var cmdKey = prefix + '_' + commands[method];
+            return function () {
+              try { localStorage.setItem(cmdKey, 'true'); } catch (e) { /* no-op (private mode / quota) */ }
+            };
+          }
+
+          // 2. Iteratively strip ALL leading verb prefixes
+          //    (get|set|was|non|is), case-insensitively. The
+          //    original (Phase 128 round-3) implementation only
+          //    stripped the first prefix, so `setNonStickyHeaders`
+          //    and `nonStickyHeaders` would have derived
+          //    DIFFERENT keys (agm_nonStickyHeaders vs
+          //    agm_stickyHeaders) and silently never roundtripped.
+          //    Iterative stripping fixes that.
+          var name = method;
+          var firstMatch = name.match(verbRe);
+          if (!firstMatch) return undefined;
+          var verb = firstMatch[0].toLowerCase();
+          while (verbRe.test(name)) {
+            name = name.replace(verbRe, '');
+          }
+          if (name.length === 0) return undefined;
+
+          // 3. Lowercase the first character: StickyHeaders → stickyHeaders.
+          var key = prefix + '_' + name.charAt(0).toLowerCase() + name.slice(1);
+
+          // 4. Read vs write by the FIRST verb detected (preserves
+          //    original semantic even if the name had multiple verb
+          //    prefixes — the verb is determined by the leading
+          //    prefix, not the stripped result).
+          if (verb === 'set') {
+            return function (value) {
+              try { localStorage.setItem(key, String(value)); } catch (e) { /* no-op */ }
+            };
+          }
+          // get, was, non, is are all reads.
+          return function () {
+            try { return localStorage.getItem(key); } catch (e) { return ''; }
+          };
+        }
+      });
+    }
+
+    // Expose the namespace proxies + a direct get/set/remove
+    // triumvirate for non-namespaced keys (e.g. `td_locale`).
+    //
+    // The 7 namespaces mirror the original 2026-07-10 Storage.mjs:
+    //   - agm           → All Gear Manager (src/components/AllGearManager.html)
+    //   - emc           → Edit Mode Controller (src/components/GearEditDialog.html)
+    //   - glm           → Gear Logic Manager (src/components/GearLogicManagerComponent.mjs)
+    //   - network       → Window Network Monitor (src/services/WindowNetworkMonitorService.mjs)
+    //   - importState   → Gear Data Importer (src/utils/GearDataImporter.html)
+    //   - flags         → feature flags / one-time banners
+    //   - gear          → master gear cache
+    //
+    // The emc.dismissHint command is the only custom command; the
+    // rest of the namespaces use the default verb-stripping key
+    // derivation. If a future caller needs another command-style
+    // method, add it to the `commands` bag of the relevant proxy.
+    var Storage = {
+      agm:         makeStorageProxy('agm',         { commands: { dismissHint: 'hintDismissed' } }),
+      emc:         makeStorageProxy('emc',         { commands: { dismissHint: 'hintDismissed' } }),
+      glm:         makeStorageProxy('glm',         { commands: { dismissHint: 'hintDismissed' } }),
+      network:     makeStorageProxy('network'),
+      importState: makeStorageProxy('importState'),
+      flags:       makeStorageProxy('flags'),
+      gear:        makeStorageProxy('gear'),
+      get: function (key) {
+        try { return localStorage.getItem(key); } catch (e) { return ''; }
+      },
+      set: function (key, value) {
+        try { localStorage.setItem(key, String(value)); } catch (e) { /* no-op */ }
+      },
+      remove: function (key) {
+        try { localStorage.removeItem(key); } catch (e) { /* no-op */ }
+      }
+    };
+
+    // Expose on window for classic-script callers (the 20+ `Storage?.agm?.X?.()`
+    // sites in src/components/*.html + src/views/*.html all use the
+    // global; an ESM `export` would force them to add `<script type="module">`
+    // wrapping which the build pipeline doesn't currently support for
+    // GAS-include-style fragments).
+    window.Storage = Storage;
+
+    // Phase 130 PR-N — boot log. This is the POSITIVE counterpart to
+    // the AllGearManager diagnostic's "Storage.agm is undefined"
+    // error. Once this file is included (before Component_AllGearManager),
+    // the error path no longer fires, and the user sees this
+    // confirmation instead. The `__bootLog` mirror is defined in
+    // src/views/index-shell.html <head> (Phase 129 PR-N).
+    if (typeof window.__bootLog === 'function') {
+      window.__bootLog('STORAGE', 'Storage proxy loaded (7 namespaces: .agm / .emc / .glm / .network / .importState / .flags / .gear + direct get/set/remove)');
+    }
+  })();
+</script>

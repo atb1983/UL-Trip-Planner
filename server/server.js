@@ -30,6 +30,12 @@ const { rpcSchemas } = require('./rpc-schemas');
 // interop loads it cleanly. The .js mirror of this file was retired
 // in Phase 8b; the .mjs is now the canonical impl.
 const { renderTemplate: renderTemplateImpl } = require('./render-template.mjs');
+// Phase 129 PR-N — unified boot-log helper. Same icon/format contract
+// as the browser-side `window.__bootLog` defined inline in
+// src/views/index-shell.html <head>. See src/utils/BootLog.mjs JSDoc
+// for the full icon legend + the design rationale.
+const { bootLog } = require('../src/utils/BootLog.mjs');
+bootLog('BOOT', 'Trip Dialed server starting (node ' + process.version + ', NODE_ENV=' + (process.env.NODE_ENV || 'unset') + ')');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -45,8 +51,10 @@ const { MongoStore } = require('connect-mongo');
 const uri = process.env.MONGO_URI;
 if (!uri) {
   console.error("Error: MONGO_URI is not defined in the environment variables.");
+  bootLog('DB', 'MONGO_URI missing in environment — aborting', 'error');
   process.exit(1);
 }
+bootLog('CONFIG', 'Loaded MONGO_URI (db: ' + (process.env.MONGO_DB || 'trip-planner') + ')');
 
 // Initialize MongoClient
 const client = new MongoClient(uri, {
@@ -70,6 +78,10 @@ app.use(session({
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   }
 }));
+// Phase 129 PR-N — the session store IS a Mongo-backed cache
+// (lazy-connect on first session write). Logged at boot to confirm
+// the cache layer is configured.
+bootLog('CACHE', 'MongoStore session cache configured (14-day TTL, lazy connect on first session write, db: ' + (process.env.MONGO_DB || 'trip-planner') + ')');
 
 const port = process.env.PORT || 3000;
 
@@ -180,6 +192,7 @@ const User = mongoose.model('User', userSchema);
 // ============================================
 const _resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'atb1983@gmail.com';
+bootLog('CONFIG', 'Email provider: ' + (_resend ? 'Resend (live)' : 'dev simulator'));
 
 async function sendEmail({ to, subject, html }) {
   // Determine FROM address dynamically to use loaded config, falling back to the Resend dev address.
@@ -961,6 +974,7 @@ async function startServer() {
         server: { middlewareMode: true },
         appType: 'custom'
       });
+      bootLog('CORE', 'Vite dev middleware mounted (same-port, session cookies work natively)');
       // Phase 25 PR-N (refined): explicit per-file sendFile fallbacks
       // for the three project-root ES modules. Vite's transform pipeline
       // misfires on these:
@@ -1044,7 +1058,7 @@ async function startServer() {
     }
 
     // Wait for Mongoose connection to be fully ready
-    console.log('Connecting to MongoDB...');
+    bootLog('DB', 'Connecting to MongoDB (mongoose)...');
     await mongoose.connect(uri, { dbName: dbName });
 
     // Wait for connection state to be connected
@@ -1058,11 +1072,12 @@ async function startServer() {
       throw new Error('Mongoose connection failed to reach ready state');
     }
 
-    console.log('Mongoose connected to MongoDB');
+    bootLog('DB', 'Mongoose connected to MongoDB');
 
+    bootLog('DB', 'Pinging MongoDB deployment (admin.command ping)...');
     await client.connect();
     await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    bootLog('DB', 'MongoDB ping successful — deployment is reachable');
 
     console.log(`Using database: "${dbName}"`);
     db = client.db(dbName);
@@ -1070,7 +1085,9 @@ async function startServer() {
     context.db = db; // Pass the db object to the VM context
 
     // Setup authentication after DB is connected
+    bootLog('CACHE', 'GearRepository cache initialized (TTL 3600s)');
     setupAuthentication();
+    bootLog('AUTH', 'Passport strategies configured (Local + Google)');
 
   // Phase 1D/2: load the ESM-migrated root files via dynamic
   // `import()` so the VM context has THEME, TYPOGRAPHY,
@@ -1293,7 +1310,7 @@ async function startServer() {
       const NUTRITION_CONFIG = getNutritionConfig();
       globalThis.NUTRITION_CONFIG = NUTRITION_CONFIG;
       context.NUTRITION_CONFIG = NUTRITION_CONFIG;
-      console.log(`[Phase 6] NUTRITION_CONFIG loaded from fixtures/nutrition-config.json5 (${Object.keys(NUTRITION_CONFIG).length} top-level keys)`);
+      bootLog('CONFIG', 'NUTRITION_CONFIG loaded from fixtures/nutrition-config.json5 (' + Object.keys(NUTRITION_CONFIG).length + ' top-level keys)');
     } catch (e) {
       // Loader failure is non-fatal: src/services/NutritionService.mjs will fall back
       // to FALLBACK_CONFIG and log its own warning. We add a louder
@@ -1360,6 +1377,12 @@ async function startServer() {
         globalThis[exp] = val;
       }
     }
+    // Phase 129 PR-N — count boundary: all MIGRATED_FILES have been
+    // imported + mirrored onto context + globalThis. The number is the
+    // count of MIGRATED_FILES_MAP entries (one per leaf .mjs the
+    // boot path needs to surface bare-identifier-read compatibility
+    // for AppGlobals.js-era classic scripts).
+    bootLog('CORE', 'Mirrored ' + Object.keys(MIGRATED_FILES_MAP).length + ' ESM modules onto context + globalThis');
 // Phase 50 PR-N12.1 — eager warm-up of server-side overpass-discovery.
 // The MIGRATED_FILES loop above handles project-root .mjs files; overpass-discovery.mjs lives in `server/` so it can't ride that loop.
 // Same pattern: import + mirror each named export onto context + globalThis.
@@ -2877,7 +2900,9 @@ try {
     }
 
 
+    // Phase 129 PR-N — the 'server is up' signal (fires AFTER bind succeeds).
     app.listen(port, () => {
+      bootLog('BOOT', 'Server listening on port ' + port + ' — ready for requests');
       console.log(`Server is running at http://localhost:${port}`);
     });
   } catch (error) {

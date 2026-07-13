@@ -81,6 +81,18 @@
    * Core global state, constants, and fundamental utilities accessible across all client-side components.
    */
 
+  // Phase 129 PR-N — boot-log line. `window.__bootLog` is defined inline
+  // at the top of src/views/index-shell.html <head>; the function is
+  // available synchronously because that classic <script> runs before
+  // any deferred module + before this include directive. The runtime
+  // no-op when the function is missing (e.g. legacy builds that didn't
+  // ship the inline mirror) is intentional: this is a debug log, not
+  // a hard dependency.
+  (function () {
+    var f = (typeof window !== 'undefined') ? window.__bootLog : null;
+    if (typeof f === 'function') f('CORE', 'GlobalCore loaded — shared state + theme tokens + UI helpers');
+  })();
+
   // Shared Global State (Declared first to avoid ReferenceErrors in components)
   let lastApiResult = null;
   let isProcessing = false;

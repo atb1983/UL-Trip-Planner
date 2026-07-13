@@ -78,13 +78,13 @@
 
 <style>
   .fw-lifetime-metrics {
-    --flm-bg: linear-gradient(180deg, rgba(10, 15, 30, 0.65) 0%, rgba(7, 10, 19, 0.85) 100%);
-    --flm-border: rgba(255, 255, 255, 0.1);
+    /* Phase 128 PR-N — dead CSS vars dropped (--flm-bg / --flm-border /
+       --flm-accent-strong / --flm-text / --flm-shadow were only used by
+       the per-widget inner-container chrome that Phase 126 PR-N removed
+       in favor of the shared `.fw-widget` rule). Kept --flm-accent + 
+       --flm-text-secondary since inner content still references them. */
     --flm-accent: #06b6d4;
-    --flm-accent-strong: #3b82f6;
-    --flm-text: #f8fafc;
     --flm-text-secondary: #94a3b8;
-    --flm-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.03);
 
     position: fixed;
     right: 16px;
@@ -99,24 +99,21 @@
   .fw-lifetime-metrics.fw-visible {
     display: block;
   }
-  .fw-lifetime-metrics:focus-visible {
-    outline: 2px solid var(--flm-accent);
-    outline-offset: 6px;
-    border-radius: 18px;
-  }
+  /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
+     `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
+     round-2) provides the unified focus ring (outline 2px solid #06b6d4,
+     outline-offset 2px) for all 6 Floating* widgets. */
 
   .flm-container {
-    position: relative;
+    /* Phase 128 PR-N — chrome stripped. The shared `.fw-widget` rule in
+       FloatingWidget.html (Phase 126 PR-N) provides background / border /
+       border-radius / box-shadow / backdrop-filter. The container is now
+       a transparent layout wrapper (width/height 100% + flex column).
+       position: relative + overflow: hidden were dropped so absolute-
+       positioned children (the resize handle) attach to the OUTER aside
+       (position: fixed) instead — keeps the handle at the visual border. */
     width: 100%;
     height: 100%;
-    background: var(--flm-bg);
-    border: 1px solid var(--flm-border);
-    border-top: 3px solid var(--flm-accent);
-    border-radius: 18px;
-    box-shadow: var(--flm-shadow);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    overflow: hidden;
     display: flex;
     flex-direction: column;
   }
@@ -251,11 +248,12 @@
     cursor: grabbing !important;
   }
 
-  /* Pinned state */
-  .fw-lifetime-metrics.fw-pinned .flm-container {
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(6, 182, 212, 0.15);
-  }
+  /* Phase 128 PR-N — per-widget pinned-override rule removed. The shared
+     `.fw-widget.fw-pinned` rule in FloatingWidget.html (Phase 126 PR-N)
+     provides the unified pinned glow (border + box-shadow with cyan accent)
+     on the OUTER aside for all 6 Floating* widgets. The per-widget override
+     was targeting the inner container's chrome (border + box-shadow) which
+     is no longer set on the container, so the rule is a no-op. */
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {

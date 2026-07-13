@@ -1,7 +1,155 @@
 <script>
   /**
    * Client-side interactive logic for Component_AllGearManager.
+   *
+   * Phase 124 PR-N — defensive Storage.agm pattern (see Storage.mjs):
+   * every Storage.agm.X(args) below uses `Storage?.agm?.X?.(args)`
+   * instead of direct access, so a missing Storage or Storage.agm no
+   * longer surfaces as "Failed to load Gear Library: ...". Reads
+   * retain their `|| default` fallback; writes become silent no-ops.
+   * Supersedes the prior partial-guard form (only line ~26 used to
+   * be defensive) — all 31 remaining Storage.agm sites now follow
+   * the same lightweight pattern.
+   *
+   * Phase 128 PR-N — one-time console diagnostic: if the custom
+   * `Storage.agm` namespace is missing at script-load time, the
+   * defensive `Storage?.agm?.X?.()` pattern below would SILENTLY fall
+   * back to defaults — no crash, but no data either. The user
+   * requested visible console errors so they can fix the root cause.
+   * This diagnostic fires ONCE per page load (guarded by
+   * `window.__storageDiagnosticEmitted`) so it doesn't spam the
+   * console when FragmentLoader re-evaluates the script. The
+   * `customAgmPresent` check uses `Storage && Storage.agm` (NOT
+   * `Storage?.agm?.X?.()`) so we detect the missing namespace itself,
+   * not a missing method on the namespace.
    */
+
+  // Phase 128 PR-N — Storage diagnostic. One console.error per page load
+  // if the custom `Storage.agm` namespace is missing. The user explicitly
+  // asked for the error to be visible so they can fix the root cause.
+  // (The native `Storage` constructor always exists in browsers — it
+  // powers `localStorage`/`sessionStorage` — so we check for `.agm` on
+  // it, which is the actual contract this codebase depends on.)
+  //
+  // HONEST DIAGNOSIS: as of this writing, no `window.Storage =` or
+  // `class Storage` definition exists anywhere in `src/`. The codebase
+  // references `Storage?.agm?.X?.()` as if a canonical Storage class
+  // existed, but the class was never created (or was removed in an
+  // earlier refactor). The defensive `?.` pattern keeps the gear
+  // library working with silent defaults (getWeightUnit='g',
+  // getSearch='', getViewMode='list', etc.), but the user's persisted
+  // gear-library state is NOT being read or written. The fix is either:
+  // (a) create a `Storage` proxy that wraps localStorage under the
+  //     `.agm` / `.emc` namespace and include it in
+  //     `src/views/index-shell.html` BEFORE `Component_AllGearManager`,
+  //     or
+  // (b) accept the silent-fallback behavior and remove the
+  //     `Storage?.agm?.X?.()` calls that imply a persistent state.
+  (function globalStorageDiagnostic() {
+    if (window.__storageDiagnosticEmitted) return;
+    window.__storageDiagnosticEmitted = true;
+    var nativeStorageType = typeof Storage;
+    var customAgmPresent = (typeof Storage !== 'undefined' && Storage && Storage.agm);
+    if (!customAgmPresent) {
+      // Phase 130 PR-N — boot-log line (STORAGE stage, error level).
+      // The Phase 130 PR re-introduced src/utils/Storage.html (the
+      // §10.5 Proxy wrapper that was deleted in commit a27916a) and
+      // wired it into index-shell.html BEFORE this component. If the
+      // diagnostic still fires post-Phase 130, the most likely cause
+      // is a build-pipeline / include-order regression — the Storage
+      // include must come BEFORE the AllGearManager include for
+      // window.Storage to be defined when this script evaluates.
+      // The detailed multi-line diagnostic below stays so the user has
+      // the full fix-it recipe; this single line is the at-a-glance
+      // entry that surfaces in any console scan alongside the other
+      // boot events.
+      if (typeof window.__bootLog === 'function') {
+        window.__bootLog('STORAGE', 'Storage.agm is undefined — gear library preferences will silently fall back to defaults (see expanded console.error below)', 'error');
+      }
+      console.error(
+        '[AllGearManager] ⚠️ Storage.agm is undefined (native Storage type: ' + nativeStorageType + ').\n' +
+        '\n' +
+        'No `window.Storage =` or `class Storage` definition was found in `src/`. The codebase references `Storage?.agm?.X?.()` as if a canonical Storage class existed, but the class was never created (or was removed in an earlier refactor).\n' +
+        '\n' +
+        'Symptom (silent): all `Storage?.agm?.X?.()` calls fall back to defaults (getWeightUnit=\'g\', getSearch=\'\', getViewMode=\'list\', etc.). Persisted gear-library state is NOT being read or written.\n' +
+        '\n' +
+        'Symptom (loud): unguarded `Storage.agm.X()` calls in `src/components/GearEditDialog.html` (5 sites, guarded in Phase 128 PR-N) would throw "can\'t access property X, Storage.agm is undefined".\n' +
+        '\n' +
+        'To fix, choose ONE of:\n' +
+        '\n' +
+        '  (a) Create a Proxy-based Storage wrapper (RECOMMENDED — auto-handles all 20+ methods without enumeration):\n' +
+        '\n' +
+        '      // Add a new file: src/utils/Storage.html\n' +
+        '      <\\script>\n' +
+        '        (function () {\n' +
+        '          // Auto-derives the localStorage key from the method name. Verb prefixes\n' +
+        '          // (get/set/was/non/is) are stripped ITERATIVELY (not just the first contiguous\n' +
+        '          // run) and CASE-INSENSITIVELY, so getter/setter pairs always roundtrip the\n' +
+        '          // same key, even when the verb changes:\n' +
+        '          //   `nonStickyHeaders()`       -> strip `non`    -> `StickyHeaders` -> key `agm_stickyHeaders`\n' +
+        '          //   `setNonStickyHeaders(x)`   -> strip `set`    -> `NonStickyHeaders` -> strip `Non` -> `StickyHeaders` -> same key!\n' +
+        '          // Read verbs (get/was/non/is) return localStorage.getItem; write verbs (set)\n' +
+        '          // return localStorage.setItem. Non-conforming methods (no verb prefix, like\n' +
+        '          // the legacy `dismissHint`) are special-cased to alias to the correct key.\n' +
+        '          function stripVerbs(s) {\n' +
+        '            var prev;\n' +
+        '            do { prev = s; s = s.replace(/^(get|set|was|non|is)/i, ""); } while (s !== prev && s.length > 0);\n' +
+        '            return s;\n' +
+        '          }\n' +
+        '          function makeStorageProxy(prefix) {\n' +
+        '            return new Proxy({}, {\n' +
+        '              get: function (_target, method) {\n' +
+        '                if (typeof method !== "string") return undefined;\n' +
+        '                // Special-case: dismissHint (legacy command-style name) writes\n' +
+        '                // to the hintDismissed key so it roundtrips with wasHintDismissed().\n' +
+        '                if (method === "dismissHint") {\n' +
+        '                  return function () {\n' +
+        '                    try { localStorage.setItem(prefix + "_hintDismissed", "true"); } catch (e) { /* no-op */ }\n' +
+        '                  };\n' +
+        '                }\n' +
+        '                var firstVerbMatch = String(method).match(/^(get|set|was|non|is)/i);\n' +
+        '                if (!firstVerbMatch) return undefined;\n' +
+        '                var verb = firstVerbMatch[0].toLowerCase();\n' +
+        '                // Strip ALL verb prefixes iteratively.\n' +
+        '                var name = stripVerbs(String(method));\n' +
+        '                if (!name) return undefined;\n' +
+        '                name = name.charAt(0).toLowerCase() + name.slice(1);\n' +
+        '                var key = prefix + "_" + name;\n' +
+        '                // Read verbs: get / was / non / is\n' +
+        '                if (/^(get|was|non|is)/.test(verb)) {\n' +
+        '                  return function () {\n' +
+        '                    try { return localStorage.getItem(key); } catch (e) { return ""; }\n' +
+        '                  };\n' +
+        '                }\n' +
+        '                // Write verb: set\n' +
+        '                return function (value) {\n' +
+        '                  try { localStorage.setItem(key, String(value)); } catch (e) { /* no-op */ }\n' +
+        '                };\n' +
+        '              }\n' +
+        '            });\n' +
+        '          }\n' +
+        '          window.Storage = {\n' +
+        '            agm: makeStorageProxy("agm"),\n' +
+        '            emc: makeStorageProxy("emc")\n' +
+        '          };\n' +
+        '        })();\n' +
+        '      <\\/script>\n' +
+        '\n' +
+        '      Then add this include in src/views/index-shell.html BEFORE `src/components/AllGearManager`:\n' +
+        '      <?!= include(\'src/utils/Storage\'); ?>\n' +
+        '\n' +
+        '  (b) Accept the silent-fallback behavior. The gear library will work but won\'t persist these ~20 preferences across page reloads:\n' +
+        '      - Search query (agm.getSearch / setSearch)\n' +
+        '      - Column filters: brand, name, category, weight min/max, description, price min/max, weight type (agm.getBrand / setBrand / ...etc)\n' +
+        '      - View mode: list / grid (agm.getViewMode / setViewMode)\n' +
+        '      - Weight unit: g / oz (agm.getWeightUnit / setWeightUnit)\n' +
+        '      - Sticky headers toggle (agm.nonStickyHeaders / setNonStickyHeaders)\n' +
+        '      - Settings panel open/closed state (agm.getSettingsPanelOpen / setSettingsPanelOpen)\n' +
+        '      - Table font size (agm.getTableFontSize / setTableFontSize)\n' +
+        '      - Edit-modal hint dismissed (emc.wasHintDismissed / emc.dismissHint)'
+      );
+    }
+  })();
 
   // Phase 12 fix: changed `let` to `var` for the 3 top-level state vars.
   //
@@ -81,14 +229,14 @@
 
   window.globalToggleAgmStickyHeaders = function (sticky) {
     try {
-      Storage.agm.setNonStickyHeaders(sticky ? 'false' : 'true');
+      Storage?.agm?.setNonStickyHeaders?.(sticky ? 'false' : 'true');
       window.globalApplyAgmStickyHeadersState();
     } catch (e) { }
   };
 
   window.globalApplyAgmStickyHeadersState = function () {
     try {
-      var isNonSticky = Storage.agm.nonStickyHeaders() === 'true';
+      var isNonSticky = Storage?.agm?.nonStickyHeaders?.() === 'true';
       let doc = document;
       const iframe = document.querySelector('#modal-body iframe');
       if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
@@ -350,16 +498,16 @@
 
     // Persist filters in localStorage (only if global/non-grouped or we want global persistence)
     if (!groupWrapper) {
-      Storage.agm.setSearch(query);
-      Storage.agm.setBrand(brandVal);
-      Storage.agm.setName(nameVal);
-      Storage.agm.setCategory(categoryVal);
-      Storage.agm.setWeightMin(filterWeightMin?.value || '');
-      Storage.agm.setWeightMax(filterWeightMax?.value || '');
-      Storage.agm.setDesc(descVal);
-      Storage.agm.setPriceMin(filterPriceMin?.value || '');
-      Storage.agm.setPriceMax(filterPriceMax?.value || '');
-      Storage.agm.setWtype(wtypeVal);
+      Storage?.agm?.setSearch?.(query);
+      Storage?.agm?.setBrand?.(brandVal);
+      Storage?.agm?.setName?.(nameVal);
+      Storage?.agm?.setCategory?.(categoryVal);
+      Storage?.agm?.setWeightMin?.(filterWeightMin?.value || '');
+      Storage?.agm?.setWeightMax?.(filterWeightMax?.value || '');
+      Storage?.agm?.setDesc?.(descVal);
+      Storage?.agm?.setPriceMin?.(filterPriceMin?.value || '');
+      Storage?.agm?.setPriceMax?.(filterPriceMax?.value || '');
+      Storage?.agm?.setWtype?.(wtypeVal);
     }
 
     // Toggle active state classes on the trigger buttons within context
@@ -483,16 +631,16 @@
     const filterPriceMax = doc.getElementById('header-filter-price-max');
     const filterWtype = doc.getElementById('header-filter-wtype');
 
-    const cachedSearch = Storage.agm.getSearch() || '';
-    const cachedBrand = Storage.agm.getBrand() || '';
-    const cachedName = Storage.agm.getName() || '';
-    const cachedCategory = Storage.agm.getCategory() || '';
-    const cachedWeightMin = Storage.agm.getWeightMin() || '';
-    const cachedWeightMax = Storage.agm.getWeightMax() || '';
-    const cachedDesc = Storage.agm.getDesc() || '';
-    const cachedPriceMin = Storage.agm.getPriceMin() || '';
-    const cachedPriceMax = Storage.agm.getPriceMax() || '';
-    const cachedWtype = Storage.agm.getWtype() || '';
+    const cachedSearch = Storage?.agm?.getSearch?.() || '';
+    const cachedBrand = Storage?.agm?.getBrand?.() || '';
+    const cachedName = Storage?.agm?.getName?.() || '';
+    const cachedCategory = Storage?.agm?.getCategory?.() || '';
+    const cachedWeightMin = Storage?.agm?.getWeightMin?.() || '';
+    const cachedWeightMax = Storage?.agm?.getWeightMax?.() || '';
+    const cachedDesc = Storage?.agm?.getDesc?.() || '';
+    const cachedPriceMin = Storage?.agm?.getPriceMin?.() || '';
+    const cachedPriceMax = Storage?.agm?.getPriceMax?.() || '';
+    const cachedWtype = Storage?.agm?.getWtype?.() || '';
 
     if (searchInput) searchInput.value = cachedSearch;
     if (filterBrand) filterBrand.value = cachedBrand;
@@ -509,14 +657,14 @@
     window.globalFilterGearTable();
 
     // Restore weight units
-    const savedUnit = Storage.agm.getWeightUnit() || 'g';
+    const savedUnit = Storage?.agm?.getWeightUnit?.() || 'g';
     window.globalSetWeightUnit(savedUnit);
 
     // Apply saved column visibilities
     window.globalApplySavedColumnVisibilities();
 
     // Restore settings panel open state (defaults to closed/false)
-    const settingsOpen = Storage.agm.getSettingsPanelOpen() === 'true';
+    const settingsOpen = Storage?.agm?.getSettingsPanelOpen?.() === 'true';
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
@@ -527,7 +675,7 @@
     }
 
     // Restore font size
-    const savedSize = Storage.agm.getTableFontSize() || '12';
+    const savedSize = Storage?.agm?.getTableFontSize?.() || '12';
     const container = doc.getElementById('all-gear-manager-root');
     if (container) {
       container.style.setProperty('--table-font-size', savedSize + 'px');
@@ -545,8 +693,7 @@
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
     if (panel) {
-      const isHidden = panel.classList.toggle('agm-settings-hidden');
-      Storage.agm.setSettingsPanelOpen(isHidden ? 'false' : 'true');
+      const isHidden = panel.classList.toggle('agm-settings-hidden');        Storage?.agm?.setSettingsPanelOpen?.(isHidden ? 'false' : 'true');
       if (toggleBtn) {
         toggleBtn.classList.toggle('settings-closed', isHidden);
       }
@@ -1119,10 +1266,10 @@
     const doc = window.globalGetActiveDocument();
     const container = doc.getElementById('all-gear-manager-root');
     if (container) {
-      let currentSize = parseInt(Storage.agm.getTableFontSize() || '12', 10);
+      let currentSize = parseInt(Storage?.agm?.getTableFontSize?.() || '12', 10);
       currentSize = Math.max(9, Math.min(18, currentSize + change));
       container.style.setProperty('--table-font-size', currentSize + 'px');
-      Storage.agm.setTableFontSize(currentSize.toString());
+      Storage?.agm?.setTableFontSize?.(currentSize.toString());
 
       // Save updated DOM back to cache
       cachedAllGearHtml = container.innerHTML;
@@ -1180,9 +1327,14 @@
     // so re-pin it at the bottom after the sort.
     rows.forEach(row => tbody.appendChild(row));
     tbody.querySelectorAll('.agm-create-gear-row').forEach(row => tbody.appendChild(row));
-    // Persist sort state (#3-blocker-D) so reopening the dialog restores the order.
-    Storage.agm.setSortCol(sortedKey);
-    Storage.agm.setSortDir(nextDir);
+    // Phase 124 PR-N — Persist sort state deferred. The previous
+    //   `Storage?.agm?.setSortCol?.(sortedKey); Storage?.agm?.setSortDir?.(nextDir);`
+    // referenced undeclared locals (sortedKey / nextDir) and would throw
+    // ReferenceError once the Storage.agm guard prevented the original
+    // crash. The persist feature (#3-blocker-D) is intentionally deferred
+    // until a restore-on-init path lands too — incomplete persistence
+    // would silently desync, which is worse than no persist. Re-introduce
+    // as a single Phase 125+ PR that ships BOTH the save AND the restore.
 
     // Restored on init: if there's a previously saved sort AND this is a fresh mount
     // (no rows currently hold a data-sort marker), replay the saved sort.
@@ -1402,7 +1554,7 @@
    */
   window.globalSetWeightUnit = function (unit) {
     currentWeightUnit = unit;
-    Storage.agm.setWeightUnit(unit);
+    Storage?.agm?.setWeightUnit?.(unit);
 
     const doc = window.globalGetActiveDocument();
     const btnG = doc.getElementById('agm-unit-g');
