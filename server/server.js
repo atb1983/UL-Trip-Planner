@@ -2171,6 +2171,99 @@ try {
       globalThis.seedCategoryServer = seedCategoryServer;
     }
 
+    // Phase 133 PR-N: register `addGearItemServer` — was previously
+    // allowlisted in rpc-schemas.js (line 86) but had no VM-context
+    // binding, so callers hit the
+    //   [RPC] Method 'addGearItemServer' is allowlisted but missing
+    //   from VM context
+    // warning at server.js:3126 (the dispatcher fallback path).
+    //
+    // The client caller in src/components/GearEditDialog.html (lines
+    // 1233 + 1607) constructs an `updatedItem` object derived from the
+    // local IndexedDB / cachedRichGearLibrary entry and posts it; the
+    // server holds the canonical Mongo row authoritative for
+    // cross-session syncing. Phase 133 ships the no-op stub mirroring
+    // seedCategoryServer's exact (if-guard, return-shape, note) pattern
+    // — the real GearRepository.addItem() write lives in
+    // src/repositories/GearRepository.mjs and waits for the
+    // Phase-134 followup PR to land a Mongo write through it. Until
+    // then, the client fallback (localStorage + IndexedDB + cached
+    // gear library) continues to be the user-facing source of truth —
+    // the RPC no-op stub succeeds silently so the client's optimistic
+    // UI update (await window.API.rpc(...) then renders from its own
+    // write cache) works. The `item_<name>` echo surfaces in any
+    // server-log grep-trace.
+    if (typeof context.addGearItemServer !== 'function') {
+      const addGearItemServer = (updatedItem) => {
+        const itemName = (updatedItem && typeof updatedItem === 'object' && typeof updatedItem.name === 'string')
+          ? updatedItem.name
+          : 'unknown';
+        return {
+          success: true,
+          persisted: false,
+          added: false,
+          item: itemName,
+          note: 'Phase 133 no-op stub (GearRepository add path pending — client-side IndexedDB + cachedRichGearLibrary writes carry the user-facing write)'
+        };
+      };
+      context.addGearItemServer = addGearItemServer;
+      globalThis.addGearItemServer = addGearItemServer;
+    }
+
+    // Phase 133 PR-N5: register `reverseGeocode` RPC — was previously
+    // allowlisted in server/rpc-schemas.js (line 55) but had no VM-context
+    // binding, so callers hit the
+    //   [RPC] Method 'reverseGeocode' is allowlisted but missing from VM context
+    // warning at server.js:3126 (the dispatcher fallback path).
+    //
+    // Three known client callers:
+    //   - src/onboarding/Client_Onboarding.html:1829 (home-location badge:
+    //     geolocation → reverse-geocode-to-name → establish home)
+    //   - src/views/DialogSavedLocation.html:1448 (saved-location reverse-lookup)
+    //   - src/views/DialogSavedLocation.html:1771 (saved-location by name)
+    // SCHEMA (server/rpc-schemas.js:55): z.tuple([z.object({
+    //   lat: z.number().optional(),
+    //   lon: z.number().optional(),
+    //   name: z.string().optional()
+    // }).passthrough()]) — a single object arg, lat/lon OR a name hint.
+    //
+    // The canonical client-side impl lives at
+    // src/services/WeatherCoordinator.mjs#reverseGeocode (line 48) and
+    // delegates to WeatherInteractor.reverseGeocode — which in turn uses
+    // the client's stored API keys (window.currentPluginsApiKeys.openweather
+    // or .ipgeolocation). When the client is unable to bypass to localWeather
+    // (e.g. direct server-injected RPC), this stub returns a best-effort
+    // human-readable name echo so the optimistic UI flow continues.
+    //
+    // Returns `{name, success: true, cached: false, note}` — the caller reads
+    // `res.name` (Client_Onboarding.html:1831 truthy-check shape). `cached:false`
+    // flags no-op writes for any future reconcile (mirrors addGearItemServer's
+    // `persisted:false` Phase 133 PR-N precedent).
+    if (typeof context.reverseGeocode !== 'function') {
+      const reverseGeocode = (input) => {
+        let label = 'Unknown location';
+        try {
+          if (input && typeof input === 'object') {
+            if (typeof input.name === 'string' && input.name.trim().length > 0) {
+              label = input.name.trim();
+            } else if (typeof input.lat === 'number' && typeof input.lon === 'number') {
+              label = `(no-server-geocoder) ${input.lat.toFixed(4)}, ${input.lon.toFixed(4)}`;
+            }
+          } else if (typeof input === 'string' && input.trim().length > 0) {
+            label = input.trim();
+          }
+        } catch (_) { /* defensive — keep label='Unknown location' */ }
+        return {
+          success: true,
+          cached: false,
+          name: label,
+          note: 'Phase 133 PR-N5 no-op stub (canonical reverse-geocode lives client-side in src/services/WeatherCoordinator.mjs; server fallback returns a best-effort label echo so direct-server RPC chains continue)'
+        };
+      };
+      context.reverseGeocode = reverseGeocode;
+      globalThis.reverseGeocode = reverseGeocode;
+    }
+
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).
     //    The original returned a { params, result } shape sourced from

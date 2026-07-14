@@ -1,4 +1,58 @@
 /**
+ * Phase 133 PR-N4: canonical fallback wrapper for the Gear Logic
+ * Tuner's `globalSoftUpdate` consumer pattern. The 5 consumer sites
+ * in src/components/logicTuner/logicTuner.html (+ 1 in its modal)
+ * call `window.parent.globalSoftUpdate || window.globalSoftUpdate`
+ * after every rule edit/add/delete/copy/import; the lookup path
+ * always resolved to `null` because the symbol was never defined,
+ * which surfaced as the runtime console message
+ *   [LOGIC TUNER] softUpdateFn not found
+ * every time a user saved a new rule (the globalDeleteLogicRuleRow
+ * path had a `else if (...globalProcessMission...)` fallback so
+ * deletions + copies stayed silent — adds/imports relied on this
+ * wrapper existing and broke).
+ *
+ * Semantic: a "soft update" re-processes the currently-active tab
+ * from the cached briefing + rules (no full RPC roundtrip). The
+ * closest existing canonical helper is `globalProcessMission(tab,
+ * true)` whose second positional `soft` flag does exactly that.
+ *
+ * Mount site: this file is `await import()`-ed early in the server
+ * boot (server.js MIGRATED_FILES loop) AND included globally in
+ * Dialog.html, so by the time any user clicks a gear tab the
+ * wrapper is on `window` (which is also what consumers reach via
+ * `window.parent.globalSoftUpdate` when they sit inside an iframe).
+ *
+ * Defensive: if `globalProcessMission` is undefined (e.g. a
+ * stripped-down legacy test bench), falls through to a no-op + warn
+ * rather than throwing — matches the Phase 31/32 server.js stub
+ * convention.
+ */
+window.globalSoftUpdate = function globalSoftUpdate() {
+  try {
+    const activeTab = (typeof localStorage !== 'undefined' && localStorage.getItem('last_active_tab')) || 'gear';
+    if (typeof window.globalProcessMission === 'function') {
+      window.globalProcessMission(activeTab, true);
+    } else {
+      // Phase 133 PR-N4 warn-level log: per AGENTS.md §17.6, this is
+      // a known-only-when-stripped path; the readable note makes the
+      // diagnostic grep-traceable without polluting the user's
+      // console at warn level.
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[LOGIC TUNER] globalSoftUpdate: globalProcessMission missing, no-op.');
+      }
+    }
+  } catch (e) {
+    // Defensive — never let a soft-update throw escape into the
+    // caller's post-save flow (the addLogicRule/copyLogicRule/import
+    // chains all continue executing after this fires).
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('[LOGIC TUNER] globalSoftUpdate error:', e && e.message);
+    }
+  }
+};
+
+/**
  * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
  */
 export var GearLogicManagerComponent = {
