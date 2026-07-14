@@ -92,60 +92,57 @@
   // href navigation, 'reset' cache-then-logout) just need the menu
   // to disappear, which is what the close above accomplishes; no
   // latency trade-off for those callers.
-  function globalHandleMenuAction(action) {
-    switch (action) {
-      case 'packwizard': globalOpenGearSheet(); break;
-      case 'astro':
-        // Phase 132 PR-N2: migrate from the briefing-tab inline-card
-        // approach (which required an active mission) to proper dashboard
-        // inline panels via the shared-modal interceptor pattern.
-        // openLazySharedModal opens a smc-astro-events shared modal which
-        // the interceptor catches and routes to the step-astro-events
-        // inline panel. The RPC handler showAstroEventsDialog returns
-        // server-rendered HTML; the interceptor injects it inline.
-        openLazySharedModal({
-          id: 'smc-astro-events',
-          icon: '🔭',
-          title: 'CELESTIAL OUTLOOK',
-          loadingHtml: '🔭 Loading celestial events…',
-          rpcName: 'showAstroEventsDialog'
-        });
-        break;
-      case 'lunar':
-        // Phase 132 PR-N2: same inline-panel migration as 'astro' above.
-        openLazySharedModal({
-          id: 'smc-lunar-phase',
-          icon: '🌙',
-          title: 'LUNAR FORECAST',
-          loadingHtml: '🌙 Loading lunar forecast…',
-          rpcName: 'showLunarPhaseDialog'
-        });
-        break;
-      case 'bucketList': globalOpenBucketListModal(); break;
-      case 'logicManager': globalOpenGearConfigurationDirect(); break;
-      case 'allGearManager': globalOpenAllGearManagerDirect(); break;
-      case 'plugins': window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'); break;
-      case 'bmc': window.open('https://www.buymeacoffee.com/atb1983', '_blank'); break;
-      case 'map': window.globalOpenMap(); break;
-      case 'importCsv': window.globalStartImportFlow(); break;
-      case 'logout': window.globalLogout(); break;
-      case 'reset':
-        globalClearCache();
-        window.globalLogout();
-        break;
-      case 'developer':
-        // Phase 45 PR-N: Developer Tools modal (dev-flag gated).
-        // Defense in depth — menu-admin-section is hidden when !isDeveloper,
-        // and the function itself re-checks globalIsUserDeveloper() before
-        // showing the modal. This case is the canonical entry point for the
-        // menu button in src/components/SystemOptions.html.
-        if (typeof window.globalOpenDeveloperToolsModal === 'function') {
-          window.globalOpenDeveloperToolsModal();
-        }
-        break;
+  // Phase 132 PR-N2: astro/lunar inline panel openers.
+  // Previously routed through globalHandleMenuAction (now removed — the
+  // system options menu was deleted in Phase 115, making the switch-based
+  // dispatcher unnecessary). These functions show the inline panel
+  // immediately with a loading state, fetch server-rendered HTML via
+  // RPC, then swap the content in place. The interceptor catches
+  // smc-astro-events / smc-lunar-phase and routes them to the dashboard
+  // inline panels.
+  async function globalOpenAstroEventsInline() {
+    globalShowSharedModal({
+      id: 'smc-astro-events',
+      icon: '🔭',
+      title: 'CELESTIAL OUTLOOK',
+      bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">🔭 Loading celestial events…</p></div>'
+    });
+    try {
+      const html = await window.API.rpc('showAstroEventsDialog');
+      const container = document.getElementById('astro-events-inline-container');
+      if (container) container.innerHTML = html;
+    } catch (err) {
+      console.error('[AstroEvents] RPC failed:', err);
+      const container = document.getElementById('astro-events-inline-container');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load celestial events.</p></div>';
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load celestial events.', 'error');
+      }
     }
   }
-  window.globalHandleMenuAction = globalHandleMenuAction;
+  window.globalOpenAstroEventsInline = globalOpenAstroEventsInline;
+
+  async function globalOpenLunarForecastInline() {
+    globalShowSharedModal({
+      id: 'smc-lunar-phase',
+      icon: '🌙',
+      title: 'LUNAR FORECAST',
+      bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">🌙 Loading lunar forecast…</p></div>'
+    });
+    try {
+      const html = await window.API.rpc('showLunarPhaseDialog');
+      const container = document.getElementById('lunar-phase-inline-container');
+      if (container) container.innerHTML = html;
+    } catch (err) {
+      console.error('[LunarForecast] RPC failed:', err);
+      const container = document.getElementById('lunar-phase-inline-container');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load lunar forecast.', 'error');
+      }
+    }
+  }
+  window.globalOpenLunarForecastInline = globalOpenLunarForecastInline;
 
   /**
    * Phase 51 PR-N5 helper: spinner-then-fetch shared-modal opener.
