@@ -553,6 +553,21 @@
     }
   }
 
+  /* Grid-mode override for floating widgets — when rendered inside the
+     dashboard grid, force position:relative so they flow as static grid
+     children without overlapping. The !important values override the
+     inline styles set by FloatingWidget.init(). */
+  .db-dashboard-grid .fw-widget {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    transform: none !important;
+  }
+
   /* Premium Card structure */
   .db-card-premium {
     background: rgba(15, 23, 42, 0.4);
@@ -1851,6 +1866,9 @@
             </div>
           </div>
         </div>
+
+        <?!= include('src/components/FloatingDashboardTripSummary'); ?>
+        <?!= include('src/components/FloatingLifetimeMetrics'); ?>
       </div>
 
       <!-- COLUMN 2: Map & Route details + Graphs -->
@@ -1901,6 +1919,7 @@
         <!-- Lifetime metrics → now a floating widget outside the dashboard.
              See src/components/FloatingLifetimeMetrics.html -->
 <?!= include('src/components/FloatingSuggestions'); ?>
+<?!= include('src/components/FloatingInspiration'); ?>
       </div>
 
       <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
@@ -1970,6 +1989,9 @@
           </div>
           <div id="dashboard-recent-activities-list" class="db-activity-list"></div>
         </div>
+
+        <?!= include('src/components/FloatingQuickActions'); ?>
+        <?!= include('src/components/FloatingGearClosetPrompt'); ?>
       </div>
       
     </div>
@@ -2032,13 +2054,6 @@
     </div>
 
     <?!= include('src/components/SponsorSlideshow'); ?>
-    <!-- Phase 108 PR-N: floating dashboard widgets (draggable, resizable, pinnable) -->
-    <?!= include('src/components/FloatingQuickActions'); ?>
-    <?!= include('src/components/FloatingLifetimeMetrics'); ?>
-    <?!= include('src/components/FloatingSuggestions'); ?>
-    <?!= include('src/components/FloatingGearClosetPrompt'); ?>
-    <?!= include('src/components/FloatingDashboardTripSummary'); ?>
-    <?!= include('src/components/FloatingInspiration'); ?>
     <?!= include('src/components/ApiKeyWarning'); ?>
     <?!= include('src/components/LastAdventure'); ?>
 
