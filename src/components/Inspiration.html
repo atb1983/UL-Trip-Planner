@@ -1,128 +1,186 @@
 <style>
   .insp-highlight-act { color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
   .insp-highlight-val { color: #2ecc71; font-weight: 800; background: rgba(46, 204, 113, 0.15); padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(46, 204, 113, 0.2); }
-  .insp-highlight-loc { color: var(--accent); font-weight: 800; border-bottom: 1px dashed rgba(52, 152, 219, 0.4); }
+  .insp-highlight-loc { color: #06b6d4; font-weight: 800; border-bottom: 1px dashed rgba(6, 182, 212, 0.4); }
   .insp-highlight-time { color: #f1c40f; font-weight: 700; font-size: 0.85em; text-transform: uppercase; }
 
   .inspiration-travel-pill {
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(4px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    padding: 2px 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 3px 10px;
     font-size: 10px;
-    font-weight: 800;
-    color: #eee;
+    font-weight: 700;
+    color: #cbd5e1;
     display: inline-flex;
     align-items: center;
     gap: 4px;
   }
 
+  /* ── Phase 135 PR-N: Modern glassmorphism inspiration card ── */
+  .featured-inspiration-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    min-height: 240px;
+    background-size: cover;
+    background-position: center;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    animation: inspEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .featured-inspiration-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(6, 182, 212, 0.25);
+    box-shadow: 0 12px 40px rgba(6, 182, 212, 0.1);
+  }
 
-  /* Phase 41 PR-N — Settings gear + refresh button + demo badge.
-     Settings is absolute top-right of the card (mirrors the existing
-     .insp-badge asymmetric identity accent at top-left). Refresh is a
-     quiet action pill below the card. Demo badge reuses the same
-     yellow tint vocabulary as the existing "missing key" UI. */
-  .insp-settings-btn {
+  @keyframes inspEntrance {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .insp-card-hero-overlay {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #fff;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
+    inset: 0;
+    background: linear-gradient(to top, rgba(10, 15, 30, 0.92) 0%, rgba(10, 15, 30, 0.45) 55%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .insp-badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    font-size: 9px;
+    font-weight: 900;
+    color: #06b6d4;
+    background: rgba(6, 182, 212, 0.12);
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 2;
+  }
+
+  .insp-card-body {
+    position: relative;
+    z-index: 1;
+    padding: 110px 18px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .insp-card-text {
+    font-size: 14px;
+    color: #f8fafc;
+    line-height: 1.5;
+    margin: 0;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+
+  .insp-card-fromto {
+    font-size: 9px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+  }
+
+  .insp-card-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .insp-card-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+
+  .insp-card-action-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 12px;
+    display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 17px;
-    z-index: 3;
-    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
+    transition: all 0.2s ease;
+    padding: 0;
+    margin: 0;
   }
-  .insp-settings-btn:hover {
-    background: rgba(255, 255, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.5);
-    transform: scale(1.08) rotate(35deg);
+  .insp-card-action-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.15);
   }
-  .insp-settings-btn:active { transform: scale(0.95); }
-  .insp-settings-btn:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.7);
+  .insp-card-action-btn:focus-visible {
+    outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
+
+  .insp-cta-btn {
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
+    align-self: flex-start;
+  }
+  .featured-inspiration-card:hover .insp-cta-btn {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(6, 182, 212, 0.4);
+    filter: brightness(1.08);
+  }
+  .insp-cta-btn:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+
   .insp-demo-badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 9px;
-    border-radius: 12px;
-    background: rgba(241, 196, 15, 0.18);
-    border: 1px solid rgba(241, 196, 15, 0.45);
-    color: #f1c40f;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(241, 196, 15, 0.12);
+    border: 1px solid rgba(241, 196, 15, 0.25);
+    color: #fbbf24;
     font-size: 9px;
-    font-weight: 900;
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.8px;
-    z-index: 2;
+    letter-spacing: 0.5px;
     cursor: help;
-    align-self: center;
-    margin-top: 2px;
-  }
-/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
-     INSIDE the .featured-inspiration-card (top-right, next to the
-     settings gear). Same visual vocabulary as .insp-settings-btn so the
-     two read as a paired control bar. Single tap = full-pool re-roll
-     (existing behavior); long-press (≥600ms) opens the idea-type
-     category popover via _inspirationInitLongPressHandlers delegation. */
-  .insp-refresh-btn {
-    position: absolute;
-    top: 10px;
-    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #fff;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 17px;
-    z-index: 3;
-    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-  .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.5);
-    transform: scale(1.08);
-  }
-  .insp-refresh-btn:disabled,
-  .insp-refresh-btn[aria-busy="true"] {
-    opacity: 0.45;
-    cursor: not-allowed;
-    transform: none;
-  }
-  .insp-refresh-btn:focus-visible {
-    outline: 2px solid var(--accent, #3498db);
-    outline-offset: 2px;
+    align-self: flex-start;
   }
 
-  /* Phase 42 PR-N — Long-press category popover. Anchored above the
-     refresh button via position:absolute on a body-appended element
-     (created lazily by _inspirationEnsurePopoverEl). z-index 9999 sits
-     above card chrome but below web-app modals (10002), respecting
-     modal-stacking invariants. The refresh button itself gets touch-
-     action + user-select hardening so the native long-press / system
-     magnifier doesn't hijack the gesture on iOS Safari. */
+  /* ── Category popover (unchanged) ── */
   .insp-refresh-btn {
     touch-action: manipulation;
     -webkit-touch-callout: none;
@@ -132,13 +190,13 @@
     position: absolute;
     z-index: 9999;
     min-width: 220px;
-    background: rgba(20, 20, 20, 0.96);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
     padding: 6px;
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     animation: inspPopoverIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     display: flex;
     flex-direction: column;
@@ -150,8 +208,8 @@
   }
   .insp-cat-popover-title {
     font-size: 9px;
-    font-weight: 900;
-    color: #aaa;
+    font-weight: 800;
+    color: #64748b;
     text-transform: uppercase;
     letter-spacing: 1px;
     padding: 6px 10px 4px 10px;
@@ -163,18 +221,18 @@
     padding: 8px 10px;
     border: 0;
     background: transparent;
-    color: #eee;
+    color: #e2e8f0;
     border-radius: 6px;
     cursor: pointer;
     text-align: left;
     font-family: inherit;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     transition: background 0.15s ease;
   }
   .insp-cat-popover-item:hover,
   .insp-cat-popover-item:focus-visible {
-    background: rgba(52, 152, 219, 0.22);
+    background: rgba(6, 182, 212, 0.15);
     color: #fff;
     outline: none;
   }
@@ -188,265 +246,57 @@
   }
   .insp-cat-popover-sep {
     height: 1px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.06);
     margin: 4px 2px;
   }
-  /* Phase 40 PR-N — slightly larger + width-bounded so the CTA
-     reads as a real primary action under centered copy. Width caps
-     at 80% so 3-line copy doesn't push it off-card. */
 
-  /* Phase 41 PR-N — Settings gear + refresh button + demo badge.
-     Settings: absolute top-right of the card (mirrors the existing
-     .insp-badge asymmetric identity accent at top-left). Refresh:
-     quiet action pill below the card. Demo badge: same yellow tint
-     vocabulary as the existing "missing key" UI. */
-  .insp-settings-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #fff;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 17px;
-    z-index: 3;
-    transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-  .insp-settings-btn:hover {
-    background: rgba(255, 255, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.5);
-    transform: scale(1.08) rotate(35deg);
-  }
-  .insp-settings-btn:active { transform: scale(0.95); }
-  .insp-settings-btn:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.7);
-    outline-offset: 2px;
-  }
-  .insp-demo-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 9px;
-    border-radius: 12px;
-    background: rgba(241, 196, 15, 0.18);
-    border: 1px solid rgba(241, 196, 15, 0.45);
-    color: #f1c40f;
-    font-size: 9px;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    z-index: 2;
-    cursor: help;
-    align-self: center;
-    margin-top: 2px;
-  }
-/* Phase 51 PR-N — refresh is now a compact icon-only button that lives
-     INSIDE the .featured-inspiration-card (top-right, next to the
-     settings gear). Same visual vocabulary as .insp-settings-btn so the
-     two read as a paired control bar. Single tap = full-pool re-roll
-     (existing behavior); long-press (≥600ms) opens the idea-type
-     category popover via _inspirationInitLongPressHandlers delegation. */
-  .insp-refresh-btn {
-    position: absolute;
-    top: 10px;
-    right: 58px; /* 10 (right inset) + 40 (settings width) + 8 (gap) */
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #fff;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 17px;
-    z-index: 3;
-    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-  .insp-refresh-btn:hover {
-    background: rgba(255, 255, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.5);
-    transform: scale(1.08);
-  }
-  .insp-refresh-btn:disabled,
-  .insp-refresh-btn[aria-busy="true"] {
-    opacity: 0.45;
-    cursor: not-allowed;
-    transform: none;
-  }
-  .insp-refresh-btn:focus-visible {
-    outline: 2px solid var(--accent, #3498db);
-    outline-offset: 2px;
-  }
-
-  .insp-cta-btn {
-    background: rgba(52, 152, 219, 0.32);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    padding: 8px 18px;
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border: 1px solid rgba(52, 152, 219, 0.55);
-    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.22);
-    align-self: center;
-    min-width: 140px;
-    max-width: 80%;
-    margin-top: 2px;
-  }
-
-  .featured-inspiration-card:hover .insp-cta-btn {
-    background: var(--accent);
-    border-color: rgba(255, 255, 255, 0.4);
-    transform: scale(1.05);
-    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
-  }
-
-  /* Phase 40 PR-N — Centered hero layout.
-     Rationale: the previous row layout anchored text left and the
-     CTA far-right, which read as "everything moved to the left"
-     on cards with shorter copy (e.g. CE Iberian trips). This block
-     flips the text container to a centered column, drops the
-     parallel row gap, and promotes the InspCta into a wider
-     stacked pill below the copy. The badge stays absolute
-     top-left as a deliberate asymmetric identity accent — moving
-     it would erode it as a recognition marker. */
-  .featured-inspiration-card {
-    width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 200px;
-    border-radius: 12px;
-    padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    background-color: #111;
-    background-size: cover;
-    background-position: center;
-    cursor: pointer;
-    text-align: center;
-    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .insp-text-container {
-    width: 100%;
-    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 70%, transparent 100%);
-    padding: 50px 20px 20px 20px;
-    box-sizing: border-box;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-  }
-
-  /* Phase 40 PR-N — inner stacked blocks (text + fromTo) and the
-     pill row always render centered/tight, regardless of pill
-     count. flex-wrap lets long pill lists corner-wrap to a second
-     row without overflowing horizontally. */
-  .insp-text-block {
-    width: 100%;
-    text-align: center;
-  }
-  .insp-pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-  }
-
-  .insp-badge {
-    position: absolute; top: 15px; left: 15px;
-    font-size: 9px; font-weight: 900; color: #fff;
-    background: rgba(52, 152, 219, 0.6);
-    padding: 4px 12px; border-radius: 20px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.2);
-    letter-spacing: 1px; z-index: 2; text-transform: uppercase;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-  }
-
-  .featured-inspiration-card:hover {
-    transform: translateY(-5px);
-    border-color: rgba(52, 152, 219, 0.4);
-    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.6);
-  }
-
-  @keyframes inspEntrance {
-    from { opacity: 0; filter: blur(20px) brightness(0.8); transform: scale(0.99); }
-    to { opacity: 1; filter: blur(0) brightness(1); transform: scale(1); }
-  }
-
+  /* ── Loader ── */
   .insp-loader {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 12px; min-height: 180px; width: 100%;
-    background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px; margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 180px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
   }
 
-  /* Mood Toggle Styles */
+  /* ── Mood bar ── */
   .mood-toggle-container {
     display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-    background: rgba(255,255,255,0.03);
+    gap: 6px;
+    margin-bottom: 10px;
+    background: rgba(255, 255, 255, 0.02);
     padding: 4px;
     border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.05);
+    border: 1px solid rgba(255, 255, 255, 0.05);
   }
   .mood-btn {
     flex: 1;
-    padding: 8px;
+    padding: 6px;
     border: none;
     background: transparent;
     cursor: pointer;
-    font-size: 16px;
-    border-radius: 6px;
-    transition: 0.3s;
-    opacity: 0.4;
+    font-size: 15px;
+    border-radius: 7px;
+    transition: 0.2s;
+    opacity: 0.35;
   }
   .mood-btn.active {
-    background: rgba(52, 152, 219, 0.2);
+    background: rgba(6, 182, 212, 0.12);
     opacity: 1;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
 
+  /* ── Settings row ── */
   .insp-settings-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 12px 15px;
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 12px;
   }
@@ -454,65 +304,72 @@
     margin: 0;
     font-size: 13px;
     font-weight: 700;
-    color: #eee;
+    color: #e2e8f0;
     text-transform: none;
     cursor: pointer;
   }
 
-  /* Empty-state CTA card shown when no basecamp is cached AND there are no favourites/discovery places. */
+  /* ── Empty-state CTA card ── */
   .insp-cta-card {
     width: 100%;
     box-sizing: border-box;
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    min-height: 180px;
-    padding: 24px 22px;
-    border-radius: 12px;
-    border: 1px solid rgba(52, 152, 219, 0.25);
-    background: linear-gradient(150deg, rgba(52, 152, 219, 0.18), rgba(46, 204, 113, 0.06));
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-    animation: inspEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    min-height: 200px;
+    padding: 32px 24px;
+    border-radius: 16px;
+    border: 1px solid rgba(6, 182, 212, 0.15);
+    background: rgba(15, 23, 42, 0.5);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    animation: inspEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .insp-cta-card:hover {
+    border-color: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 12px 40px rgba(6, 182, 212, 0.1);
+    transform: translateY(-2px);
   }
   .insp-cta-icon {
-    font-size: 36px;
-    margin-bottom: 10px;
-    filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4));
+    font-size: 40px;
+    margin-bottom: 12px;
   }
   .insp-cta-title {
+    font-family: 'Outfit', sans-serif;
     font-size: 16px;
-    font-weight: 900;
-    color: #fff;
+    font-weight: 800;
+    color: #f8fafc;
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 8px;
   }
   .insp-cta-text {
     font-size: 12px;
-    color: #c8d3e1;
+    color: #94a3b8;
     line-height: 1.5;
-    max-width: 360px;
-    margin: 0 auto 16px auto;
+    max-width: 320px;
+    margin: 0 auto 18px auto;
   }
   .insp-cta-button {
-    background: var(--accent);
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
     color: #fff;
-    padding: 10px 20px;
+    padding: 10px 22px;
     border-radius: 10px;
     font-size: 11px;
-    font-weight: 900;
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     border: none;
     cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: all 0.2s ease;
+    box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
   }
   .insp-cta-button:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(52, 152, 219, 0.35);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.4);
   }
 </style>
 
@@ -945,7 +802,7 @@
     const _isTip = choice.type === 'TIP';
     const _hasLatLon = choice.place && choice.place.lat != null && choice.place.lon != null;
     const _isActionable = !_isTip && _hasLatLon;
-    const _settingsBtnHtml = `<button type="button" class="insp-settings-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;
+    const _settingsBtnHtml = `<button type="button" class="insp-card-action-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;
     // Phase 51 PR-N — refresh button now lives INSIDE the card
     // (top-right, next to settings) so the old out-of-card text pill is
     // gone. Long-press (≥600ms) still works because
@@ -954,7 +811,7 @@
     // = full-pool re-roll (existing behavior). The aria-busy toggle
     // mirrors what the inline-onclick path does so the button shows
     // the disabled state during the re-roll regardless of entry point.
-    const _refreshBtnHtml = `<button type="button" class="insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll ideas (long-press for a specific type)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄</button>`;
+    const _refreshBtnHtml = `<button type="button" class="insp-card-action-btn insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll ideas (long-press for a specific type)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄</button>`;
     const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
       : '';
@@ -970,19 +827,20 @@
     // The previous row layout anchored copy left + CTA right which
     // read as "everything moved left" on cards with short copy.
     return (
-      '<div class="featured-inspiration-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url(\'' + safeImg + '\');">' +
-        '<div class="insp-badge">' + badge + '</div>' + _settingsBtnHtml + _refreshBtnHtml +
-          '<div class="insp-badge-spacer" style="height: 4px;"></div>' +
-        '<div class="insp-text-container">' +
-          '<div class="insp-text-block" style="font-size: 15px; line-height: 1.4; color: #fff;">' + (choice.text || '') + '</div>' +
-          (fromTo ? '<div class="insp-text-block" style="font-size: 9px; opacity: 0.65; letter-spacing: 1px; text-transform: uppercase; color: #c8d3e1;">' + fromTo + '</div>' : '') +
-          '<div class="insp-pill-row">' +
+      '<div class="featured-inspiration-card" style="background-image: url(\'' + safeImg + '\');">' +
+        '<div class="insp-card-hero-overlay"></div>' +
+        '<div class="insp-badge">' + badge + '</div>' +
+        '<div class="insp-card-body">' +
+          '<p class="insp-card-text">' + (choice.text || '') + '</p>' +
+          (fromTo ? '<div class="insp-card-fromto">' + fromTo + '</div>' : '') +
+          '<div class="insp-card-pills">' +
             travelLabel +
             '<span class="inspiration-travel-pill">⏱️ ' + timeLabel + '</span>' +
             '<span class="inspiration-travel-pill">🏃 ' + activity + '</span>' +
           '</div>' +
           _ctaHtml +
-        _demoBadgeHtml +
+          _demoBadgeHtml +
+          '<div class="insp-card-actions">' + _settingsBtnHtml + _refreshBtnHtml + '</div>' +
         '</div>' +
       '</div>'
     );
