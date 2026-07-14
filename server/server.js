@@ -2570,6 +2570,32 @@ try {
       globalThis.showAstroEventsDialog = showAstroEventsDialog;
     }
 
+    // 6b) getAstroEventsData — Phase 132 PR-N: server-side impl for the
+    //    template's fallback RPC. The AstroEventsDialog template calls
+    //    this.api.rpc('getAstroEventsData', ...) when initialEvents is
+    //    empty or missing. Previously had no server impl (schema-only)
+    //    and 500'd. Returns the same data shape as getForecast so the
+    //    template's handleSuccess(data) can process it directly.
+    //    Schema: z.tuple([z.any(), z.any(), z.any()]) — (locationInfo, mode, forceRefresh).
+    if (typeof context.getAstroEventsData !== 'function') {
+      const getAstroEventsData = (locationInfo = null, mode = null, forceRefresh = false) => {
+        try {
+          const forecast = context.AstroEventsPresenter.getForecast(locationInfo, mode, forceRefresh) || { events: [] };
+          return {
+            events: Array.isArray(forecast.events) ? forecast.events : [],
+            location: forecast.location || 'Current Location',
+            coords: forecast.coords || { lat: 40.41, lon: -3.70 },
+            lastUpdated: forecast.lastUpdated || Date.now()
+          };
+        } catch (e) {
+          console.warn('[Phase 132] getAstroEventsData failed:', e.message);
+          return { error: 'Could not load celestial events.' };
+        }
+      };
+      context.getAstroEventsData = getAstroEventsData;
+      globalThis.getAstroEventsData = getAstroEventsData;
+    }
+
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
     //    safety-net stub to a real server-side implementation, mirroring
     //    the Phase-15 showAstroEventsDialog pattern.
