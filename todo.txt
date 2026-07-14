@@ -16,12 +16,6 @@ perhaps if the user is a basic user we should have some kind of wizard where we 
 
 
 
-dahsboard -> 
-
- we have the  API Keys Required: NASA API Key, OpenWeather API Key, IP Geolocation API Key, OpenRouteService API Key 
- what about hte user location permissions?  
-
-
 backup copys of the mongodb? or how can we make sure our CICD is correct?
 
 - user profile 
