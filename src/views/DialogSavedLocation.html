@@ -1601,8 +1601,21 @@
         // 2. Reference Point Component Injection & Initialization
         const locSlot = document.getElementById('main-loc-input-slot');
 
-        if (locSlot && typeof window.parent.globalGetLocationInputHtml === 'function') {
-          locSlot.innerHTML = window.parent.globalGetLocationInputHtml({ prefix: 'modalRef', height: '48px' });
+        // Phase 132 PR-N: dialog now loads inline (not iframe) via
+        // _injectHtmlWithScripts → #saved-routes-inline-container.
+        // The iframe-era pattern `window.parent.globalGetLocationInputHtml`
+        // was necessary when this dialog executed inside a srcdoc iframe
+        // (the function lived on the parent's window). Now that the dialog
+        // runs in the parent page context, prefer the local window first
+        // (where the LocationInput include in this very template defines
+        // it), and fall back to window.parent for the legacy iframe path.
+        const _locInputHtml = typeof globalGetLocationInputHtml === 'function'
+          ? globalGetLocationInputHtml
+          : (typeof window.parent.globalGetLocationInputHtml === 'function'
+            ? window.parent.globalGetLocationInputHtml
+            : null);
+        if (locSlot && _locInputHtml) {
+          locSlot.innerHTML = _locInputHtml({ prefix: 'modalRef', height: '48px' });
 
           globalInitLocationComponent('modalRef', (res) => {
             this.state.coords = { lat: res.lat, lon: res.lon };
