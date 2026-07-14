@@ -197,32 +197,7 @@ window._renderCrewModalContent = function() {
       </div>
 
       <!-- 2. The Contextual Workspace -->
-      ${!hasSelection ? `
-        <div>
-           <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px;">
-                  <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1.5px; text-transform: uppercase;">📋 Active Roster Summary</span>
-              <div style="text-align: right;">
-                  <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1px;">👥 ACTIVE</span>
-                  <span style="font-size: 14px; font-weight: 900; color: #fff; margin-left: 8px;">${explorers.filter(e => e.isActive !== false).length + partners.filter(p => p.isActive !== false).length}</span>
-              </div>
-           </div>
-           <div class="summary-list">
-              ${explorers.map((exp, idx) => exp.isActive === false ? '' : `
-                <div class="summary-item" onclick="window._setActiveMember(${idx})" style="border-left: 2.5px solid var(--accent);">
-                   <span id="summary-label-${idx}">${exp.icon} ${exp.name}</span>
-                   <b id="summary-weight-${idx}">${exp.weight}kg</b>
-                </div>
-              `).join('')}
-              ${partners.map((p, idx) => p.isActive === false ? '' : `
-                <div class="summary-item partner" onclick="window._setActiveMember('p_${idx}')">
-                   <span id="summary-label-p-${idx}">${p.icon} ${p.name}</span>
-                   <b id="summary-weight-p-${idx}">${p.weight}kg</b>
-                </div>
-              `).join('')}
-           </div>
-           <div style="margin-top: 15px; text-align: center; font-size: 10px; opacity: 0.35; font-weight: 800; letter-spacing: 0.5px;">👆 CLICK ANY MEMBER TO CONFIGURE BIOMETRICS & SPECS</div>
-        </div>
-      ` : `
+      ${!hasSelection ? '' : `
       <div class="member-property-panel">
         <div class="panel-header" style="border-left-color: ${isPartner ? '#bf55ec' : 'var(--accent)'};">
           <div style="display:flex; flex-direction:column;">
@@ -659,22 +634,7 @@ window._renderCrewModalContent = function() {
         color: #fff;
       }
 
-      /* Summary Pane */
-      .team-summary-pane {
-        background: rgba(0, 0, 0, 0.15); border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 16px; padding: 20px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.4);
-      }
-      .summary-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-      .summary-item {
-        display: flex; justify-content: space-between; padding: 10px 14px;
-        background: rgba(255,255,255,0.02); border-radius: 10px; font-size: 12px;
-        border: 1px solid rgba(255,255,255,0.04); cursor: pointer; transition: all 0.2s;
-        font-weight: 700;
-      }
-      .summary-item:hover { border-color: var(--accent); background: rgba(6, 182, 212, 0.04); }
-      .summary-item.partner:hover { border-color: #bf55ec; background: rgba(191, 85, 236, 0.04); }
-      .summary-item.partner { color: #be90d4; border-left: 2.5px solid #bf55ec; }
-      .summary-item b { font-family: monospace; color: #fff; }
+
 
       /* Panel Styles */
       .member-property-panel {
