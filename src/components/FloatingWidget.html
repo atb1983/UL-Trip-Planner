@@ -44,7 +44,7 @@
   Idempotent: multiple includes are safe — the IIFE skips re-init and
   CSS rules with identical selectors are harmless duplicates.
 
-  Cross-reference: ARCHITECTURE.md §11.1 Phase 107 PR-N row.
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 107 PR-N row + Phase 137 PR-N row + Phase 138 PR-N row.
 -->
 
 <style>
@@ -70,12 +70,29 @@
     display: none;
   }
 
-  /* ── Phase 137 PR-N: Collapse/expand toggle ───────────────────────────
+  /* ── Phase 137/138 PR-N: Collapse/expand toggle ───────────────────────
      Widgets can be collapsed to header-only via a − button next to the
      pin button. Collapsed state persists to localStorage per widget.
      When collapsed, the widget shrinks to header-height (compact mode)
      — the inline height set by _applyGeometry is overridden so the
-     widget doesn't show a tall empty glass box. */
+     widget doesn't show a tall empty glass box.
+
+     Phase 138 PR-N — Click-to-expand on the whole bar:
+       • Larger collapsed padding (~12px 16px) so the header bar hits
+         the WCAG 2.5.5 44×44px touch target minimum (the header row
+         is the entire restored click surface, not the tiny ↕ button).
+       • `cursor: pointer` + cyan accent border + cyan-tint background
+         advertise that the collapsed bar IS clickable (not just a
+         non-interactive header strip).
+       • The `.fw-widget:hover { transform: translateY(-3px) }` rule
+         below is overridden by the later-declared `.fw-widget.fw-collapsed:hover`
+         — the collapsed bar must NOT shift on hover (otherwise the
+         user's pointer-aim drifts during the tap).
+       • The `.fw-collapse-btn` is also upgraded in the collapsed state
+         (30×30 with cyan-tinted background pill) so it stays as a
+         discoverable backup tap target + keyboard-accessible alternative
+         (the button has focus + Enter as before; the new whole-bar
+         click target is for mouse/touch users primarily). */
   .fw-widget.fw-collapsed > *:not(.fw-header):not(.fw-collapse-btn) {
     display: none !important;
   }
@@ -85,7 +102,11 @@
   .fw-widget.fw-collapsed {
     height: auto !important;
     min-height: unset;
-    padding: 6px 10px 6px 10px;
+    padding: 12px 16px 12px 16px;     /* Phase 138 PR-N: was 6px 10px — larger for touch-target + click affordance */
+    cursor: pointer;                   /* Phase 138 PR-N: advertise the whole bar is clickable */
+    border-color: rgba(6, 182, 212, 0.3);  /* Phase 138 PR-N: cyan accent (overrides the default low-alpha border) */
+    background: rgba(6, 182, 212, 0.04);  /* Phase 138 PR-N: subtle cyan tint to mark collapsed/inactive state */
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
   /* Hide the drag grip icon in collapsed mode — header is too narrow
      for a grip indicator to be meaningful. */
@@ -107,7 +128,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.2s ease, background 0.2s ease;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
     flex-shrink: 0;
     font-family: inherit;
   }
@@ -116,7 +137,20 @@
     background: rgba(255, 255, 255, 0.06);
   }
   .fw-widget.fw-collapsed .fw-collapse-btn {
-    color: rgba(6, 182, 212, 0.7);
+    /* Phase 138 PR-N: upgraded discoverability — 30×30 pill with cyan-tinted
+       bg + accent border. The bar is also clickable, but the button stays as
+       a visible affordance + keyboard-accessible alternative (Tab + Enter). */
+    color: #06b6d4;
+    background: rgba(6, 182, 212, 0.15);
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .fw-widget.fw-collapsed .fw-collapse-btn:hover {
+    background: rgba(6, 182, 212, 0.25);
+    border-color: rgba(6, 182, 212, 0.55);
   }
   .fw-collapse-btn:focus-visible {
     outline: 2px solid var(--fw-accent, #06b6d4);
@@ -237,12 +271,28 @@
   .fw-widget:focus-visible {
     box-shadow: 0 0 0 2px #06b6d4;
   }
+  /* Phase 138 PR-N — Collapsed-bar hover state. MUST come AFTER .fw-widget:hover
+     (same specificity = last-wins cascade). Overrides the default translateY(-3px)
+     lift so the collapsed bar stays put when the user is trying to click it;
+     upgrades the cyan accent border + tint + glow for clear click-affordance. */
+  .fw-widget.fw-collapsed:hover {
+    transform: none;
+    border-color: rgba(6, 182, 212, 0.6);
+    background: rgba(6, 182, 212, 0.1);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.3), 0 10px 28px rgba(6, 182, 212, 0.18);
+  }
   @media (prefers-reduced-motion: reduce) {
     .fw-widget {
       transition: none !important;
     }
     .fw-widget:hover {
       transform: none !important;
+    }
+    /* Phase 138 PR-N: also disable the collapsed-bar transitions so reduced-motion
+       users don't see the cyan-accent transition flash on tap. */
+    .fw-widget.fw-collapsed,
+    .fw-widget.fw-collapsed .fw-collapse-btn {
+      transition: none !important;
     }
   }
 
@@ -528,6 +578,30 @@
         });
       }
 
+      // Phase 138 PR-N — Click-to-expand on the whole collapsed widget.
+      // Mouse + touch: clicks anywhere on the bar = expand.
+      // Touch path: iOS Safari synthesizes click from tap when mousedown
+      // doesn't start a drag — _startDrag returns early when collapsed
+      // (see below) so click events fire naturally.
+      // Keyboard: the widget itself isn't tabbable (would add 6 tab stops
+      // for 6 floating widgets); the existing .fw-collapse-btn handles
+      // Tab + Enter keyboard a11y as before. The whole-bar click target
+      // is mouse/touch primary.
+      // Stop propagation: prevents future document/window-level analytics
+      // click listeners from seeing collapsed-bar clicks (intentional —
+      // drafted post code-reviewer finding 6).
+      inst.widget.addEventListener('click', function (e) {
+        if (!inst._collapsed) return;  // expanded — let drag handle body clicks
+        // Skip if click landed on a <button> descendant (pin / collapse
+        // have their own handlers with their own stopPropagation). Using
+        // just the `button` + `[role="button"]` selectors covers both
+        // .fw-collapse-btn AND the per-widget pin button (Phase 53+ a11y
+        // contract: every pin button is a `<button>`).
+        if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) return;
+        e.stopPropagation();
+        FloatingWidget.toggleCollapse(inst);
+      });
+
       // Global move/end handlers — bound ONCE for all instances
       _ensureGlobalHandlers();
     },
@@ -666,8 +740,15 @@
 
       if (inst._collapseBtn) {
         inst._collapseBtn.innerHTML = '<span aria-hidden="true">' + (inst._collapsed ? '↕' : '−') + '</span>';
-        inst._collapseBtn.title = inst._collapsed ? 'Restore widget' : 'Collapse widget';
-        inst._collapseBtn.setAttribute('aria-label', inst._collapsed ? 'Restore widget' : 'Collapse widget');
+        // Phase 138 PR-N — Route tooltip + aria-label through i18n() like
+        // the pin button does (it uses i18n('floatingWidget.pin', ...) in
+        // _applyGeometry). The keys follow the same `floatingWidget.X`
+        // namespace convention. English fallback matches the existing
+        // hardcoded text so untranslated locales see no behavior change.
+        var expandedTitle = i18n('floatingWidget.collapse', 'Collapse widget');
+        var collapsedTitle = i18n('floatingWidget.restore', 'Restore widget');
+        inst._collapseBtn.title = inst._collapsed ? collapsedTitle : expandedTitle;
+        inst._collapseBtn.setAttribute('aria-label', inst._collapsed ? collapsedTitle : expandedTitle);
       }
     }
 
@@ -698,8 +779,14 @@
     var btn = document.createElement('button');
     btn.className = 'fw-collapse-btn';
     btn.type = 'button';
-    btn.title = inst._collapsed ? 'Restore widget' : 'Collapse widget';
-    btn.setAttribute('aria-label', inst._collapsed ? 'Restore widget' : 'Collapse widget');
+    // Phase 138 PR-N — Run title + aria-label through i18n() like the pin
+    // button (see _applyGeometry) to allow translation. Matches the keys
+    // used by toggleCollapse() so the title stays consistent across both
+    // the initial inject and the post-toggle update.
+    var expandedTitle = i18n('floatingWidget.collapse', 'Collapse widget');
+    var collapsedTitle = i18n('floatingWidget.restore', 'Restore widget');
+    btn.title = inst._collapsed ? collapsedTitle : expandedTitle;
+    btn.setAttribute('aria-label', inst._collapsed ? collapsedTitle : expandedTitle);
     btn.innerHTML = '<span aria-hidden="true">' + (inst._collapsed ? '↕' : '−') + '</span>';
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -992,7 +1079,18 @@
   // ── Drag logic ────────────────────────────────────────────────────────
 
   function _startDrag(inst, e) {
-    if (!inst || inst.widget.classList.contains('fw-pinned')) return;
+    if (!inst) return;
+    // Phase 138 PR-N — If the widget is collapsed, skip drag entirely so
+    // a mousedown/mousedown+tap click event fires naturally on the widget
+    // body and triggers the click-to-expand handler registered in init().
+    // Without this guard, mousedown sets dragState + .fw-dragging, and
+    // either (a) the click event is swallowed by the .fw-dragging *
+    // pointer-events:none CSS rule, or (b) the user accidentally drags
+    // a collapsed bar 5px in some direction (a no-op visually but
+    // clobbers the click intent). Pin check stays after the collapsed
+    // check (pinned widgets still shouldn't drag regardless of state).
+    if (inst.widget.classList.contains('fw-collapsed')) return;
+    if (inst.widget.classList.contains('fw-pinned')) return;
     if (e.button !== undefined && e.button !== 0) return;
     if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) return;
     var rect = inst.widget.getBoundingClientRect();
