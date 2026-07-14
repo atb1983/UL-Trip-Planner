@@ -2485,7 +2485,7 @@ try {
     //         Madrid coords (lat:40.41, lon:-3.70) — same fallback path
     //         the client-side presenter already exercises when no
     //         mission is loaded.
-    //      b) renderTemplate('AstroEventsDialog', { initialLocation,
+    //      b) renderTemplate('src/views/AstroEventsDialog', { initialLocation,
     //         weatherMode, initialCoords, events }) — renderTemplate is
     //         a function declaration at the top of server.js, so we close
     //         over it inside this startServer() scope. The dashboard
@@ -2553,7 +2553,7 @@ try {
                 : 'No upcoming celestial events for the current location.'
             );
           }
-          return renderTemplate('AstroEventsDialog', {
+          return renderTemplate('src/views/AstroEventsDialog', {
             initialLocation: forecast.location || 'Current Location',
             weatherMode: forecast.weatherMode || 'live',
             initialCoords: forecast.coords || DEFAULT_COORDS,
@@ -2590,7 +2590,7 @@ try {
     //         (no forceRefresh — lunar data shifts slowly so the explicit
     //         invalidation point is the 10-minute TTL memo cache, keyed on
     //         UTC day). Cold calls always produce a 60-entry array.
-    //      b) renderTemplate('LunarPhaseDialog', { initialLocation,
+    //      b) renderTemplate('src/views/LunarPhaseDialog', { initialLocation,
     //         weatherMode, forecast }) — renderTemplate is hoisted at the
     //         top of server.js so we close over it inside this
     //         startServer() scope. The dialog reads those three vars via
@@ -2639,7 +2639,7 @@ try {
                 : 'No lunar forecast available for the current location.'
             );
           }
-          return renderTemplate('LunarPhaseDialog', {
+          return renderTemplate('src/views/LunarPhaseDialog', {
             initialLocation: forecast.location || 'Selected Location',
             weatherMode: forecast.weatherMode || 'live',
             initialCoords: forecast.coords || DEFAULT_COORDS,

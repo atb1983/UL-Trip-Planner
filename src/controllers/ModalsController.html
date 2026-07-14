@@ -144,67 +144,11 @@
   }
   window.globalOpenLunarForecastInline = globalOpenLunarForecastInline;
 
-  /**
-   * Phase 51 PR-N5 helper: spinner-then-fetch shared-modal opener.
-   * ────────────────────────────────────────────────────────────────
-   * Replaces the orphaned `globalOpenLazyModal(name, title, fn, _id)`
-   * abstraction (definition was removed in PR-N4, leaving the 3 call
-   * sites ReferenceErroring on click). Shows a centred spinner
-   * instantly via `globalShowSharedModal({...})` so the click feels
-   * live, then calls `window.API.rpc(opts.rpcName)` and swaps the
-   * body when the resolved HTML arrives. Re-opens use
-   * `globalShowSharedModal`'s idempotent stable-id mount, so no
-   * separate html cache is needed.
-   *
-   * Shape:
-   *   opts.id          string  stable modal id (idempotent reopen)
-   *   opts.icon        string  header icon
-   *   opts.title       string  header title (uppercase recommended)
-   *   opts.loadingHtml string  centred HTML for the spinner state
-   *   opts.rpcName     string  name registered with window.API.rpc
-   *
-   * Failure handling: a rejected RPC closes the modal + shows a
-   * toast, mirroring the globalOpenGearConfigurationDirect guard-rail.
-   */
-  function openLazySharedModal(opts) {
-    if (!opts || !opts.id || !opts.rpcName) {
-      console.error('[openLazySharedModal] missing required opts (id, rpcName):', opts);
-      return;
-    }
-    const bodyId = opts.id + '-content';
-    const spinnerHtml =
-      '<div id="' + bodyId + '" style="min-height: 320px; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;">' +
-        '<div class="spinner-ring" style="border-top-color: var(--accent); margin: 0 auto;"></div>' +
-        '<p style="color: #888; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; margin: 0;">' +
-          (opts.loadingHtml || '⏳ Loading…') +
-        '</p>' +
-      '</div>';
-    globalShowSharedModal({
-      id: opts.id,
-      icon: opts.icon,
-      title: opts.title,
-      bodyHtml: spinnerHtml
-    });
-    // Resolve the body node AFTER mount — globalShowSharedModal
-    // returns the overlay synchronously, but the body child is
-    // injected by the mount fn. Use the stable id we set on the
-    // content wrapper; document.getElementById is the lowest-friction
-    // lookup and matches the globalOpenProfileModal stats-container
-    // pattern.
-    Promise.resolve(window.API.rpc(opts.rpcName)).then(function (html) {
-      const body = document.getElementById(bodyId);
-      if (body) body.innerHTML = html;
-    }).catch(function (err) {
-      console.error('[openLazySharedModal] RPC "' + opts.rpcName + '" failed:', err);
-      if (typeof globalShowToast === 'function') {
-        globalShowToast('Failed to load ' + (opts.title || 'dialog') + '.', 'error');
-      }
-      if (typeof globalCloseSharedModal === 'function') {
-        globalCloseSharedModal(opts.id);
-      }
-    });
-  }
-  window.openLazySharedModal = openLazySharedModal;
+  // Phase 132 PR-N2: openLazySharedModal removed — all 3 callers
+  // (astro, lunar, bucketList) now use the direct spinner-then-RPC
+  // pattern (immediate globalShowSharedModal + await API.rpc + swap
+  // innerHTML). The interceptor catches smc-* IDs and routes to
+  // inline panels.
 
   /**
    * Phase 132 PR-N: globalExpandInlinePanel — single entry point for
@@ -266,17 +210,28 @@
     } catch (_) { /* requestAnimationFrame unavailable — fire sync as graceful fallback */ }
   };
 
-  function globalOpenBucketListModal() {
-    // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern as
-    // the astro/lunar menu cases above. See openLazySharedModal
-    // JSDoc for the contract.
-    openLazySharedModal({
+  // Phase 132 PR-N2: migrated from openLazySharedModal to the direct
+  // spinner-then-RPC pattern used by astro/lunar. The interceptor
+  // catches 'smc-bucket-list' and routes to saved-routes-inline-container.
+  async function globalOpenBucketListModal() {
+    globalShowSharedModal({
       id: 'smc-bucket-list',
       icon: '📂',
       title: 'FAVOURITE LOCATIONS',
-      loadingHtml: '📂 Loading favourite locations…',
-      rpcName: 'globalOpenBucketListModal'
+      bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">📂 Loading favourite locations…</p></div>'
     });
+    try {
+      const html = await window.API.rpc('globalOpenBucketListModal');
+      const container = document.getElementById('saved-routes-inline-container');
+      if (container) container.innerHTML = html;
+    } catch (err) {
+      console.error('[Favourites] RPC failed:', err);
+      const container = document.getElementById('saved-routes-inline-container');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load favourite locations.</p></div>';
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load favourite locations.', 'error');
+      }
+    }
   }
   window.globalOpenBucketListModal = globalOpenBucketListModal;
 
@@ -885,7 +840,7 @@
         '. Call sites that lack typeof guards will throw on click. ' +
         'Affected dialogs: Configurator, Gear Editor (both flavours), User Profile, Preferences, ' +
         'Environment, Packing Overview, Past-Trip-Logs, Journal social-card, Calendar Auth, ' +
-        'Sign-Out, AND the 3 spinner-then-fetch dialogs (bucketList / astro / lunar — openLazySharedModal mounts a shared-modal + swaps bodyHtml on RPC resolve).'
+        'Sign-Out, AND the 3 inline-panel dialogs (bucketList / astro / lunar — direct spinner-then-RPC via globalShowSharedModal + API.rpc).'
       );
     }
   });
