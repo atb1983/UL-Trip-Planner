@@ -23,12 +23,22 @@
  * wrapper is on `window` (which is also what consumers reach via
  * `window.parent.globalSoftUpdate` when they sit inside an iframe).
  *
+ * Cross-runtime: the module-level mount uses `globalThis` (NOT
+ * `window`) because the server's `await import()` during boot runs
+ * under Node, where no `window` global exists — referencing
+ * `window` at module-evaluation time throws ReferenceError and
+ * crashes server startup. `globalThis` resolves to `window` in the
+ * browser and to Node's `global` in Node, so the same line works
+ * for both mount sites (server-side the assignment is a harmless
+ * no-op since no client reads it; browser-side it lands on `window`
+ * exactly as the consumers expect).
+ *
  * Defensive: if `globalProcessMission` is undefined (e.g. a
  * stripped-down legacy test bench), falls through to a no-op + warn
  * rather than throwing — matches the Phase 31/32 server.js stub
  * convention.
  */
-window.globalSoftUpdate = function globalSoftUpdate() {
+globalThis.globalSoftUpdate = function globalSoftUpdate() {
   try {
     const activeTab = (typeof localStorage !== 'undefined' && localStorage.getItem('last_active_tab')) || 'gear';
     if (typeof window.globalProcessMission === 'function') {
