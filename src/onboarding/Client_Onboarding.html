@@ -718,7 +718,7 @@ window.globalUpdateDashboardDynamicGreeting = function() {
     if (cachedName && cachedName !== 'null' && cachedName !== '[object Object]') {
       const cityName = cachedName.split(',')[0].trim();
       if (cityName) {
-        var isCoord = /^-?\d+\.?\d*$/.test(cityName);
+        const isCoord = /^-?\d+\.?\d*$/.test(cityName);
         title += ' near ' + (isCoord ? 'Home' : cityName);
       }
     }
@@ -1594,12 +1594,14 @@ function globalUpdateStatusBadges() {
   const locBadge = document.getElementById('status-badge-location');
   const connBadge = document.getElementById('status-badge-connection');
   const dataBadge = document.getElementById('status-badge-data');
+  const locText = document.getElementById('status-badge-location-text');
   if (!locBadge && !connBadge && !dataBadge) return;
 
   // ── Location badge ──
   if (locBadge) {
     const coords = localStorage.getItem('user_location_coords');
     const hasLocation = coords && coords !== 'null' && coords !== '{"lat":null,"lon":null}';
+    const locName = localStorage.getItem('user_location_name');
     const locTooltip = locBadge.querySelector('.custom-tooltip');
     // Phase 104 PR-N: use the i18n walker (window.globalT) instead of
     // hardcoded English strings. The previous hardcoded text overwrote
@@ -1613,11 +1615,21 @@ function globalUpdateStatusBadges() {
       locBadge.style.background = '#3b82f6';
       locBadge.style.boxShadow = '0 0 8px rgba(59,130,246,0.6)';
       if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationIsSet', 'Home location is set.');
+      // Populate the expand-on-hover text with the full location name
+      if (locText && locName && locName !== 'null' && locName !== '[object Object]') {
+        const isCoord = /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(locName.trim());
+        locText.innerText = isCoord ? 'Home' : locName;
+      } else if (locText) {
+        locText.innerText = '';
+      }
     } else {
       locBadge.style.background = '#4a5568';
       locBadge.style.boxShadow = 'none';
       if (locTooltip) locTooltip.innerText = tLoc('dashboard.tooltip.locationNotSet', 'Home location not set. Click to set with GPS.');
+      if (locText) locText.innerText = '';
     }
+  } else if (locText) {
+    locText.innerText = '';
   }
 
   // ── Connection badge (async health check) ──

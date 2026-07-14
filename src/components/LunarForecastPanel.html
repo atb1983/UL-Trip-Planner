@@ -332,8 +332,13 @@
         _fetch: function () {
           if (!this.api || typeof this.api.rpc !== 'function') {
             var loading = document.getElementById('lunar-fc-loading');
-            if (loading) loading.innerHTML = '<span style="color:#ff7675;">⚠️ System link offline — sync to load lunar phases.</span>';
+            if (loading) { loading.style.display = ''; loading.innerHTML = '<span style="color:#ff7675;">⚠️ System link offline — sync to load lunar phases.</span>'; }
             return;
+          }
+          // Show loading if eager paint didn't already populate data.
+          if (!this.state.allLunarData || this.state.allLunarData.length === 0) {
+            var loading = document.getElementById('lunar-fc-loading');
+            if (loading) loading.style.display = '';
           }
           var self = this;
           this.api.rpc('getLunarForecastData', this.config.initialLoc, 'live')
@@ -355,7 +360,7 @@
             })
             .catch(function (err) {
               var loading = document.getElementById('lunar-fc-loading');
-              if (loading) loading.innerHTML = '<span style="color:#ff7675;">⚠️ ' + ((err && err.message) || String(err)) + '</span>';
+              if (loading) { loading.style.display = ''; loading.innerHTML = '<span style="color:#ff7675;">⚠️ ' + ((err && err.message) || String(err)) + '</span>'; }
             });
         },
 

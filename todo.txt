@@ -15,6 +15,8 @@ add
 perhaps if the user is a basic user we should have some kind of wizard where we ask teh user for permissions for the location, another one for the api keys explaining everything etc. before we let the user create a new trip
 
 
+ the firest time we show comopnent loader Adventure Insights  shows emtpy always 
+
 
 backup copys of the mongodb? or how can we make sure our CICD is correct?
 

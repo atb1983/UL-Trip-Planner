@@ -347,6 +347,20 @@
     color: #fff;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
     pointer-events: none;
+    flex-shrink: 0;
+  }
+
+  /* Expandable location badge: reveal city name on hover */
+  #status-badge-location:hover,
+  #status-badge-location:focus-within {
+    width: auto;
+    padding-right: 2px;
+  }
+  #status-badge-location:hover .status-badge-expand-text,
+  #status-badge-location:focus-within .status-badge-expand-text {
+    max-width: 160px;
+    opacity: 1;
+    padding-right: 10px;
   }
 
   /* focus-visible ring styles */
@@ -519,11 +533,13 @@
   <!-- Dashboard header strip -->
   <div id="dashboard-header">
     <div id="dashboard-status-badges">
-      <div id="status-badge-location" class="has-tooltip status-badge" role="button" tabindex="0"
+      <div id="status-badge-location" class="has-tooltip status-badge status-badge-expandable" role="button" tabindex="0"
         onclick="globalHandleLocationBadgeClick(event, this)"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
-        style="background: #1e293b;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
+        style="background: #1e293b; min-width: 36px;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
         <span class="status-badge-icon" aria-hidden="true">📍</span>
+        <span id="status-badge-location-text" class="status-badge-expand-text"
+          style="font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; max-width: 0; opacity: 0; padding-right: 0; transition: max-width 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.25s ease 0.1s, padding-right 0.35s ease;"></span>
         <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
       </div>
       <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
