@@ -101,18 +101,6 @@ async function globalOpenProfileModal() {
         </div>
       </div>
 
-      ${adventureTeamEnabled ? `
-      <!-- Adventure Team -->
-      <div style="margin-bottom: 20px;">
-        <button onclick="globalCloseSharedModal('smc-user-profile'); setTimeout(() => globalOpenCrewQuickEditor(), 100);"
-          style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s;"
-          onmouseover="this.style.filter='brightness(1.12)'"
-          onmouseout="this.style.filter='brightness(1)'">
-          👥 ADVENTURE TEAM
-        </button>
-      </div>
-      ` : ''}
-
       <!-- Account Settings -->
       <h4 style="margin: 0 0 10px 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">⚙️ ACCOUNT SETTINGS</h4>
       <div style="display: flex; flex-direction: column; gap: 7px; background: rgba(0,0,0,0.22); padding: 12px; border-radius: 10px; border: 1px solid rgba(52,152,219,0.08);">
@@ -144,25 +132,7 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <!-- Phase 65: Network stats. Opens smc-network-stats shared modal
-             (NOT the legacy inner `#profile-action-overlay`). The shared
-             modal stack provides a back button + ESC LIFO + N/M badge
-             for free, fixing the legacy pattern's missing-back-button
-             ergonomics for this row. Use the standard close-then-open
-             pattern so the back-stack lands cleanly. Class composition
-             mirrors the row above (12px font, 7px gap, 8px radius) so
-             the section reads uniformly. -->
-        <!-- Phase 108 PR-N: stack the NetworkStats modal ON TOP of
-             the user-profile panel rather than close-then-open, so
-             the panel stays mounted as the background under the
-             temporary overlay. The close-then-open pattern was
-             needed back when user-profile was a fixed-position
-             modal with an overlay backdrop (close = restore page);
-             now that it's an in-flow panel, closing causes a jarring
-             layout shift. Stack-instead preserves the panel context
-             (the user can clearly return to it via the
-             shared-modal-stack's automatic N/M back-button affordance
-             rendered inside the modal's header). -->
+    
         <button onclick="setTimeout(() => globalOpenNetworkStatsModal && globalOpenNetworkStatsModal(), 100);"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.14); color: #2ecc71; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
           onmouseover="this.style.background='rgba(46,204,113,0.13)'"
@@ -189,18 +159,7 @@ async function globalOpenProfileModal() {
       </div>
     </div>
 
-    <!-- Phase 67: 3 legacy sub-dialogs (password / feedback / delete) REMOVED.
-         They used to mount inside the legacy `<div id="profile-action-overlay">`
-         chassis with `display:flex` on open and `display:none` on close. The
-         shared-modal stack at js/shared-modal/core.mjs now owns the chassis,
-         focus-trap, ESC LIFO + N/M back-stack badge, and the per-modal
-         slide-in animation. Each sub-dialog mounts as its own shared-modal
-         instance on top of `smc-user-profile`, so a back-button returns to
-         the profile list cleanly (deeper modal-stack max drops from 3 → 2 per
-         §7.10.2 P6). The 3 opener functions live directly below this script
-         (replacing globalOpenAccountDialog(type)). The legacy
-         globalCloseAccountDialog() is preserved as a no-arg shim that detects
-         which sub-dialog is open and closes it via globalCloseSharedModal. -->
+   
   `;
 
   // Phase 108 PR-N: mountNode resolution. The panel needs to mount

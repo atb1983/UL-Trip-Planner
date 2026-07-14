@@ -198,7 +198,7 @@ window._renderCrewModalContent = function() {
 
       <!-- 2. The Contextual Workspace -->
       ${!hasSelection ? `
-        <div class="team-summary-pane dashboard-card-animate">
+        <div>
            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 15px;">
                   <span style="font-size: 8px; font-weight: 900; color: #888; letter-spacing: 1.5px; text-transform: uppercase;">📋 Active Roster Summary</span>
               <div style="text-align: right;">
@@ -1018,10 +1018,14 @@ window._onCrewDrop = function(e, type, targetIdx) {
 };
 
 window._addExplorerModal = function() {
-  if (window._crewExplorers.length >= 4) return window.globalShowToast("Max 4 explorers supported", "info");
+  if (window._crewExplorers.length >= 4) {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("Max 4 explorers supported", "info");
+    return;
+  }
   const icons = ['👤', '🧗', '🚵', '🏃', '🚶', '🧑‍🚀', '🏕️', '📸'];
   const randomIcon = icons[Math.floor(Math.random() * icons.length)];
-  const randomImg = window._EXPLORER_IMAGES[Math.floor(Math.random() * window._EXPLORER_IMAGES.length)];
+  const explorerImages = (Array.isArray(window._EXPLORER_IMAGES) && window._EXPLORER_IMAGES.length > 0) ? window._EXPLORER_IMAGES : [''];
+  const randomImg = explorerImages[Math.floor(Math.random() * explorerImages.length)];
   window._crewExplorers.push({ name: `Explorer ${window._crewExplorers.length + 1}`, weight: 75, icon: randomIcon, imgUrl: randomImg });
   window._activeEditIdx = window._crewExplorers.length - 1;
   window._renderCrewModalContent();
@@ -1044,10 +1048,14 @@ window._removeExplorerModal = function(idx) {
 };
 
 window._addPartnerModal = function() {
-  if (window._crewPartners.length >= 3) return window.globalShowToast("Max 3 pets supported", "info");
+  if (window._crewPartners.length >= 3) {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast("Max 3 pets supported", "info");
+    return;
+  }
   const icons = ['🐾', '🐕', '🐱', '🦜', '🦊', '🦄', '🦖']; 
   const randomIcon = icons[Math.floor(Math.random() * icons.length)];
-  const randomImg = window._DOG_IMAGES[Math.floor(Math.random() * window._DOG_IMAGES.length)];
+  const dogImages = (Array.isArray(window._DOG_IMAGES) && window._DOG_IMAGES.length > 0) ? window._DOG_IMAGES : [''];
+  const randomImg = dogImages[Math.floor(Math.random() * dogImages.length)];
   window._crewPartners.push({ name: `Partner ${window._crewPartners.length + 1}`, weight: 15, icon: randomIcon, imgUrl: randomImg });
   window._activeEditIdx = 'p_' + (window._crewPartners.length - 1);
   window._renderCrewModalContent();

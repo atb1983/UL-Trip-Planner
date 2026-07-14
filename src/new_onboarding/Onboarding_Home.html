@@ -1974,11 +1974,8 @@
       
     </div>
 
-    <!-- Secondary Inspiration slot -->
-    <div id="dashboard-inspiration-container" style="display: none;">
-      <?!= include('src/components/Inspiration'); ?>
-      <div id="inspiration-slot"></div>
-    </div>
+    <!-- Adventure Insights → now a floating widget outside the dashboard.
+         See src/components/FloatingInspiration.html -->
     
     <div id="dashboard-featured-card" class="hidden" style="display: none;"></div>
 
@@ -2041,6 +2038,7 @@
     <?!= include('src/components/FloatingSuggestions'); ?>
     <?!= include('src/components/FloatingGearClosetPrompt'); ?>
     <?!= include('src/components/FloatingDashboardTripSummary'); ?>
+    <?!= include('src/components/FloatingInspiration'); ?>
     <?!= include('src/components/ApiKeyWarning'); ?>
     <?!= include('src/components/LastAdventure'); ?>
 

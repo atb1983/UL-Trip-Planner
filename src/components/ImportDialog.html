@@ -541,7 +541,7 @@
             // Fallback fetch. CSVs live in <project>/fixtures/, served at /fixtures/ via
             // express.static in server/server.js. Keep this path in lockstep with the
             // server-side csvDir in the DriveApp mock and src/onboarding/Onboarding_Handler.html's fetches.
-            const res = await fetch("/fixtures/atb1983's Pack.csv");
+            const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
             const text = await res.text();
             const parsed2D = parseSimpleCSV(text);
             await window.API.rpc('seedCategoryServer', 'Master Gear', parsed2D);

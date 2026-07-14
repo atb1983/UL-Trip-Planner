@@ -1155,7 +1155,7 @@ async function globalImportMasterGearSample(onProgress) {
   reportProgress(10, "Loading atb1983's Master Gear Pack...");
   await new Promise(r => setTimeout(r, 400));
 
-  const masterCsvText = await fetch("/fixtures/atb1983's Pack.csv").then(res => {
+  const masterCsvText = await fetch("/fixtures/atb1983%27s%20Pack.csv").then(res => {
     if (!res.ok) throw new Error("Failed to fetch master gear CSV");
     return res.text();
   });
